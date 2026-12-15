@@ -1,0 +1,10 @@
+{
+  "name": "get-brolls-tools",
+  "version": "2.6.3",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Dependency manifest for the local Get B-rolls browser tools",
+  "dependencies": {
+    "@playwright/cli": "0.1.21"
+  }
+}

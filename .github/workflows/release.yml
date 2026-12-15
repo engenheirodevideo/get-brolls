@@ -1,0 +1,268 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: read
+# Duas execuções da mesma tag nunca disputam o mesmo rascunho.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  release:
+    # Confere a tag e cria (ou reaproveita) a release como rascunho. Nada fica público aqui:
+    # o job assets só publica depois de conferir os arquivos anexados.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            v*) ;;
+            *) printf 'Tag "%s" não começa com "v".\n' "$TAG" >&2; exit 1 ;;
+          esac
+          VERSION="${TAG#v}"
+          printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
+          printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install FFmpeg (the contact-sheet tests need it)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)
+        run: bash scripts/preflight.sh --version "$VERSION"
+      - name: Create or reuse the draft release
+        id: draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A publicação usa uma tag leve. Recusa também a troca por uma tag anotada.
+          SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)"
+          test "$SHA" = "$GITHUB_SHA"
+          if STATE="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>"$RUNNER_TEMP/gh-view.err")"; then
+            :
+          elif grep -q 'release not found' "$RUNNER_TEMP/gh-view.err"; then
+            STATE=missing
+          else
+            cat "$RUNNER_TEMP/gh-view.err" >&2
+            exit 1
+          fi
+          case "$STATE" in
+            true) printf 'Rascunho da release %s já existe; reaproveitado.\n' "$TAG" ;;
+            false) printf 'Release %s já publicada; o job assets só confere os arquivos dela.\n' "$TAG" ;;
+            missing)
+              PRERELEASE=()
+              case "$TAG" in
+                *-*) PRERELEASE=(--prerelease) ;;
+              esac
+              # A expansão guardada não falha com o array vazio sob `set -u` (bash 3.2).
+              gh release create "$TAG" \
+                --draft \
+                --title "GET B-ROLLS $VERSION" \
+                --notes "GET B-ROLLS $VERSION. README: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/$TAG/README.md" \
+                --verify-tag \
+                ${PRERELEASE[@]+"${PRERELEASE[@]}"}
+              ;;
+            *) printf 'Estado inesperado da release %s: %s\n' "$TAG" "$STATE" >&2; exit 1 ;;
+          esac
+          RELEASE_ID="$(gh release view "$TAG" --json databaseId --jq .databaseId)"
+          [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]]
+          printf 'release_id=%s\n' "$RELEASE_ID" >> "$GITHUB_OUTPUT"
+
+  assets:
+    # Monta sdist + wheel de um checkout limpo (para fora da raiz), testa exatamente esses
+    # arquivos, atesta a procedência, anexa ao rascunho, confere o que ficou anexado
+    # (nomes e SHA-256) e só então publica. Não edite a release manualmente durante o job.
+    needs: release
+    env:
+      RELEASE_ID: ${{ needs.release.outputs.release_id }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            v*) ;;
+            *) printf 'Tag "%s" não começa com "v".\n' "$TAG" >&2; exit 1 ;;
+          esac
+          VERSION="${TAG#v}"
+          printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
+          printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install uv
+        run: python -m pip install "uv==0.11.14"
+      - name: Read the release state
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Cada leitura prende tag, ID e estado. Os digests vêm do GitHub, e não dos nomes locais.
+          cat > "$RUNNER_TEMP/release-state.sh" <<'BASH'
+          read_release() {
+            [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]] || return 1
+            local ref snapshot state
+            ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" || return 1
+            if [ "$ref" != "$GITHUB_SHA" ]; then
+              printf 'A tag %s não aponta mais para %s.\n' "$TAG" "$GITHUB_SHA" >&2
+              return 1
+            fi
+            snapshot="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+              --jq '.tag_name, (.draft | tostring), (.assets[] | ((.digest // "missing") + "  " + .name))')" || return 1
+            [ "$(printf '%s\n' "$snapshot" | head -n 1)" = "$TAG" ] || return 1
+            state="$(printf '%s\n' "$snapshot" | sed -n '2p')"
+            case "$state" in
+              true) CURRENT_STATE=draft ;;
+              false) CURRENT_STATE=published ;;
+              *) return 1 ;;
+            esac
+            if [ "${RELEASE_STATE:-$CURRENT_STATE}" != "$CURRENT_STATE" ]; then
+              printf 'O estado da release mudou durante a execução.\n' >&2
+              return 1
+            fi
+            printf '%s\n' "$snapshot" | tail -n +3 | LC_ALL=C sort > "$RUNNER_TEMP/remote.sha256"
+          }
+          BASH
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/release-state.sh"
+          read_release
+          printf 'RELEASE_STATE=%s\n' "$CURRENT_STATE" >> "$GITHUB_ENV"
+      - name: Build sdist and wheel outside the checkout
+        run: |
+          set -euo pipefail
+          python -m uv build -o "$RUNNER_TEMP/dist" .
+          test ! -e dist
+          ls -l "$RUNNER_TEMP/dist"
+      - name: Check the built files and record their SHA-256
+        run: |
+          set -euo pipefail
+          SDIST_NAME="getbrolls-$VERSION.tar.gz"
+          WHEEL_NAME="getbrolls-$VERSION-py3-none-any.whl"
+          # O build deixa um `.gitignore` na pasta de saída; fora ele, só os dois arquivos.
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'A pasta do build tem: %s; esperado exatamente: %s\n' "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/dist/$SDIST_NAME"
+          test -s "$RUNNER_TEMP/dist/$WHEEL_NAME"
+          (cd "$RUNNER_TEMP/dist" && sha256sum "$SDIST_NAME" "$WHEEL_NAME") > "$RUNNER_TEMP/dist.sha256"
+          cat "$RUNNER_TEMP/dist.sha256"
+          printf 'SDIST_NAME=%s\nWHEEL_NAME=%s\n' "$SDIST_NAME" "$WHEEL_NAME" >> "$GITHUB_ENV"
+      - name: Point the runtime outside the checkout
+        run: echo "GB_RUNTIME_DIR=$RUNNER_TEMP/gb-runtime" >> "$GITHUB_ENV"
+      - name: Install runtime
+        run: bash scripts/install.sh
+      - name: Wheel smoke (the built files, installed as they are)
+        env:
+          GB_REQUIRE_WHEEL_TESTS: '1'
+          GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist
+        run: python -m unittest discover -s tests -p test_wheel_install.py -v
+      - name: Confirm the tested files before attesting them
+        run: |
+          set -euo pipefail
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'A pasta do build mudou depois do smoke: %s; esperado: %s\n' "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c "$RUNNER_TEMP/dist.sha256")
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          # Os dois arquivos conferidos, pelos sha256 gravados: um glob da pasta pegaria o `.gitignore` do build.
+          subject-checksums: ${{ runner.temp }}/dist.sha256
+      - name: Upload the files to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/release-state.sh"
+          read_release
+          if [ "$RELEASE_STATE" = draft ]; then
+            # Sem substituição nem exclusão. Se o primeiro envio passou, envie só o que falta.
+            for name in "$SDIST_NAME" "$WHEEL_NAME"; do
+              read_release
+              # Linha "<digest>  <nome>": compara a coluna do nome inteira, nunca um trecho dela.
+              if grep -Fxq -- "$name" < <(cut -d ' ' -f 3- "$RUNNER_TEMP/remote.sha256"); then
+                continue
+              fi
+              printf 'Authorization: Bearer %s\n' "$GH_TOKEN" | curl --disable --fail --silent --show-error \
+                --header @- --header 'Content-Type: application/octet-stream' \
+                --data-binary "@$RUNNER_TEMP/dist/$name" --output /dev/null \
+                "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name"
+            done
+          fi
+      - name: Verify the release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/release-state.sh"
+          read_release
+          CHECK="$(mktemp -d "$RUNNER_TEMP/release-assets.XXXXXX")"
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND=""
+          if gh release download "$TAG" --dir "$CHECK"; then
+            FOUND="$(find "$CHECK" -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          fi
+          if [ "$FOUND" != "$EXPECTED" ] || ! (cd "$CHECK" && test -s "$SDIST_NAME" && test -s "$WHEEL_NAME" && sha256sum -c "$RUNNER_TEMP/dist.sha256"); then
+            printf 'Os arquivos da release %s não são os testados e atestados (esperado: %s; encontrado: %s).\n' "$TAG" "$EXPECTED" "${FOUND:-nenhum}" >&2
+            if [ "${RELEASE_STATE:-}" = published ]; then
+              printf 'A release já está publicada: nada foi alterado.\n' >&2
+            else
+              printf 'No GitHub, confira %s e %s no rascunho, remova apenas anexos extras ou divergentes e rode este workflow de novo.\n' "$SDIST_NAME" "$WHEEL_NAME" >&2
+            fi
+            exit 1
+          fi
+          printf 'ASSETS_VERIFIED=%s\n' "$(sha256sum < "$RUNNER_TEMP/dist.sha256" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERIFIED="$(sha256sum < "$RUNNER_TEMP/dist.sha256" | cut -d' ' -f1)"
+          if [ "${ASSETS_VERIFIED:-}" != "$VERIFIED" ]; then
+            printf 'Arquivos da release %s não conferidos; nada foi publicado.\n' "$TAG" >&2
+            exit 1
+          fi
+          # Releia pelo ID após o download: falhe se trocaram a tag, a release ou os anexos.
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/release-state.sh"
+          sed 's/^/sha256:/' "$RUNNER_TEMP/dist.sha256" | LC_ALL=C sort > "$RUNNER_TEMP/expected.sha256"
+          read_release
+          cmp "$RUNNER_TEMP/expected.sha256" "$RUNNER_TEMP/remote.sha256"
+          if [ "$RELEASE_STATE" = draft ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false --silent
+            printf 'Release %s publicada.\n' "$TAG"
+          else
+            printf 'Release %s já estava publicada com estes arquivos; nada a fazer.\n' "$TAG"
+          fi

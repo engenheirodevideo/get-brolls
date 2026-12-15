@@ -1,0 +1,26 @@
+# Local settings
+.env
+.env.*
+!.env.example
+!.env.example.pt-BR
+
+# Python, editor and tool caches
+*.py[cod]
+__pycache__/
+.DS_Store
+.venv/
+node_modules/
+.tools/
+
+# User output and media
+brolls/
+*.mp4
+*.mov
+*.zip
+*.gif
+*.conf
+.getbrolls-sources/
+
+# Test fixtures that stay tracked
+!tests/fixtures/golden_v25/**
+tests/fixtures/golden_v25/**/.DS_Store

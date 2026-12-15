@@ -1,0 +1,15 @@
+Get B-rolls
+
+Copyright (c) 2026 Bruno Moreira (@zbrunomoreira)
+
+Licensed under the GNU Affero General Public License v3.0 only
+(AGPL-3.0-only). The full license text is in LICENSE.
+
+Related files:
+
+- PLUGIN_EXCEPTION.md: additional permission under section 7 of the AGPL for
+  plugins that use only the documented public plugin SDK interface.
+- TRADEMARKS.md: rules for use of the project name and logo.
+- THIRD_PARTY_NOTICES.md: third-party dependencies keep their own licenses.
+
+This program is distributed WITHOUT ANY WARRANTY; see sections 15 and 16 of LICENSE.
