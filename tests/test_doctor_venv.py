@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import CLI_ARGV, ROOT, WHEEL_MODE
+from _paths import CLI_ARGV, ROOT, WHEEL_MODE, pinned_version
 
 from getbrolls import _paths as gb_paths
 from getbrolls import cli, runtime_parts, venv_check, venv_state
@@ -68,8 +68,8 @@ class VenvReportTests(unittest.TestCase):
         self.pins = venv_check.pinned_versions(ROOT)
 
     def test_the_pins_come_from_both_requirements_files(self):
-        self.assertEqual("2026.10.23", self.pins["certifi"])
-        self.assertEqual("26.3", self.pins["pip"])
+        self.assertEqual(pinned_version("certifi"), self.pins["certifi"])
+        self.assertEqual(pinned_version("pip"), self.pins["pip"])
         for pypy_only in ("brotlicffi", "cffi", "pycparser"):
             self.assertNotIn(pypy_only, self.pins, "dependência só do PyPy não é cobrada no CPython")
 
@@ -84,8 +84,8 @@ class VenvReportTests(unittest.TestCase):
         base = make_venv(self.tmp, PINS_2_5_0)
         report = venv_check.venv_report(base, ROOT)
         self.assertEqual("stale", report["status"])
-        self.assertIn("certifi 2026.7.22 (fixado 2026.10.23)", report["differences"])
-        self.assertIn("pip 24.0 (fixado 26.3)", report["differences"])
+        self.assertIn(f"certifi 2026.7.22 (fixado {pinned_version('certifi')})", report["differences"])
+        self.assertIn(f"pip 24.0 (fixado {pinned_version('pip')})", report["differences"])
         [entry] = venv_check.missing_entries(report, "INSTALLER")
         self.assertEqual("venv", entry["item"])
         self.assertEqual("INSTALLER", entry["fix"])
@@ -94,16 +94,17 @@ class VenvReportTests(unittest.TestCase):
 
     def test_versions_compare_without_leading_zeros(self):
         # O certifi publica `2026.07.22` no __version__ e `2026.7.22` no METADATA: é a mesma versão.
-        pins = {**self.pins, "certifi": "2026.10.23"}
-        base = make_venv(self.tmp, {**pins, "certifi": "2026.010.023"})
+        padded = ".".join(part.zfill(3) for part in pinned_version("certifi").split("."))
+        self.assertNotEqual(pinned_version("certifi"), padded)
+        base = make_venv(self.tmp, {**self.pins, "certifi": padded})
         self.assertEqual("ok", venv_check.venv_report(base, ROOT)["status"])
 
     def test_a_half_built_venv_lists_what_is_absent(self):
         base = make_venv(self.tmp, {"pip": self.pins["pip"]}, ytdlp=False)
         report = venv_check.venv_report(base, ROOT)
         self.assertEqual("stale", report["status"])
-        self.assertIn("certifi ausente (fixado 2026.10.23)", report["differences"])
-        self.assertIn("yt-dlp ausente (fixado 2026.10.26)", report["differences"])
+        self.assertIn(f"certifi ausente (fixado {pinned_version('certifi')})", report["differences"])
+        self.assertIn(f"yt-dlp ausente (fixado {pinned_version('yt-dlp')})", report["differences"])
 
     def test_no_venv_at_all_is_reported_but_left_to_the_ytdlp_entry(self):
         # Sem venv nenhuma o yt-dlp vem do PATH (que vale) ou falta, e aí o item `yt-dlp` já leva o conserto.
@@ -133,7 +134,7 @@ class VenvReportTests(unittest.TestCase):
         (old / "METADATA").write_text("Metadata-Version: 2.1\nName: certifi\nVersion: 2026.7.22\n", encoding="utf-8")
         report = venv_check.venv_report(base, ROOT)
         self.assertEqual("stale", report["status"])
-        self.assertIn("certifi duplicado (2026.10.23, 2026.7.22)", report["differences"])
+        self.assertIn(f"certifi duplicado ({pinned_version('certifi')}, 2026.7.22)", report["differences"])
         self.assertTrue(report["certifi_distrusted_root"])
 
     @unittest.skipIf(os.name == "nt", "symlink")
@@ -203,7 +204,7 @@ class DoctorVenvTests(unittest.TestCase):
             payload, _decoy = self.doctor(tmp, venv)
             entries = [e for e in payload["summary"]["missing"] if e["item"] == "venv"]
             self.assertEqual(1, len(entries), payload["summary"])
-            self.assertIn("certifi 2026.7.22 (fixado 2026.10.23)", entries[0]["note"])
+            self.assertIn(f"certifi 2026.7.22 (fixado {pinned_version('certifi')})", entries[0]["note"])
             # A venv é a de GB_VENV_PATH: o `setup` não mexe nela, então o conserto diz o que fazer com ela.
             self.assertIn("GB_VENV_PATH", entries[0]["fix"])
             self.assertIn("setup", entries[0]["fix"])
@@ -224,7 +225,7 @@ class DoctorVenvTests(unittest.TestCase):
             self.assertEqual("gb_home", payload["venv"]["source"])
             self.assertEqual("stale", payload["venv"]["status"])
             [entry] = [e for e in payload["summary"]["missing"] if e["item"] == "venv"]
-            self.assertIn("certifi 2026.7.22 (fixado 2026.10.23)", entry["note"])
+            self.assertIn(f"certifi 2026.7.22 (fixado {pinned_version('certifi')})", entry["note"])
             # O conserto é o instalador desta instalação: o `install.sh` no checkout, o `setup` no pacote.
             installer = "getbrolls setup" if WHEEL_MODE else str(ROOT / "scripts" / "install.sh")
             self.assertIn(installer, entry["fix"])
@@ -270,7 +271,7 @@ class DoctorVenvTests(unittest.TestCase):
             self.assertEqual("stale", report["status"])
             self.assertIn("yt-dlp 2026.12.1 (fixado 2026.11.30)", report["differences"])
             # Sem o yt-dlp registrado instalado, o marcador antigo não vale para o EJS: ele volta ao pino original.
-            self.assertIn("yt-dlp-ejs 9.9.9 (fixado 0.8.0)", report["differences"])
+            self.assertIn(f"yt-dlp-ejs 9.9.9 (fixado {pinned_version('yt-dlp-ejs')})", report["differences"])
 
     def test_an_upgrade_recorded_for_other_pins_does_not_hide_a_stale_venv(self):
         # Os pinos mudaram depois do `setup --upgrade ytdlp`: o marcador é de outro `requirements.txt` e o `setup`
@@ -287,7 +288,7 @@ class DoctorVenvTests(unittest.TestCase):
             runtime_parts.write_marker("venv", root, "ready", {**upgraded, "sha": "0" * 64})
             report = venv_check.venv_report(venv, ROOT)
             self.assertEqual("stale", report["status"], report)
-            self.assertIn("yt-dlp 2026.12.1 (fixado 2026.10.26)", report["differences"])
+            self.assertIn(f"yt-dlp 2026.12.1 (fixado {pinned_version('yt-dlp')})", report["differences"])
             self.assertNotEqual("ready", venv_state._part_state("venv", root))  # pylint: disable=protected-access
             # Marcador da versão atual, mas sem estar `ready` (a troca não terminou): nenhum dos dois aceita.
             runtime_parts.write_marker("venv", root, "upgrading", upgraded)
@@ -321,7 +322,7 @@ class DoctorVenvTests(unittest.TestCase):
             for name in ("requirements.txt", "requirements-bootstrap.txt", "docs/RULES.md", "assets/brand-logo.png"):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / name, root / name)
-            venv = make_venv(root, {"pip": "26.3"}, ytdlp=False)
+            venv = make_venv(root, {"pip": pinned_version("pip")}, ytdlp=False)
             payload, decoy = self.doctor(tmp, None, argv=(sys.executable, str(root / "scripts" / "gb.py")))
             self.assertEqual(str((decoy / "yt-dlp").resolve()), payload["resolved"]["yt-dlp"])
             self.assertEqual(str(venv), payload["venv"]["path"])

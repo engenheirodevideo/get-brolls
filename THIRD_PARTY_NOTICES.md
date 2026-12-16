@@ -28,10 +28,10 @@ O `requirements.txt` fixa, com hash, os pacotes abaixo, e o `requirements-bootst
 |---|---|---|
 | brotli | 1.2.1 | MIT |
 | brotlicffi (só fora do CPython) | 1.2.1.0 | MIT |
-| certifi | 2026.10.23 | MPL-2.0 |
+| certifi | 2026.11.20 | MPL-2.0 |
 | cffi | 2.1.1 | MIT-0 |
-| charset-normalizer | 3.5.2 | MIT |
-| idna | 3.20 | BSD-3-Clause |
+| charset-normalizer | 3.5.3 | MIT |
+| idna | 3.21 | BSD-3-Clause |
 | mutagen | 1.48.1 | GPL-2.0-or-later |
 | pip | 26.3 | MIT |
 | pycparser | 3.12 | BSD-3-Clause |
