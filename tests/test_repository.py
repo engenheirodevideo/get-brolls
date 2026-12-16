@@ -218,16 +218,42 @@ class RepositoryDocumentationTests(unittest.TestCase):
         english = (ROOT / "README.en.md").read_text(encoding="utf-8")
         self.assertIn('href="README.en.md">English</a>', portuguese)
         self.assertIn('href="README.md">Português</a>', english)
-        self.assertIn("<h1>GET BROLLS</h1>", portuguese)
-        self.assertIn("<h1>GET BROLLS</h1>", english)
+        self.assertIn("<h1>GET B-ROLLS</h1>", portuguese)
+        self.assertIn("<h1>GET B-ROLLS</h1>", english)
         for readme in (portuguese, english):
             self.assertIn("Bruno Moreira — Engenheiro de Vídeo", readme)
             self.assertIn("https://www.instagram.com/zbrunomoreira/", readme)
             self.assertIn("<strong>Bruno Moreira (@zbrunomoreira)</strong></a>", readme)
             self.assertIn("img.shields.io/badge/Instagram-@zbrunomoreira-E4405F", readme)
-            self.assertIn("[Bruno Moreira (@zbrunomoreira)", readme)
-        self.assertIn("Engenheiro de Vídeo</p>", portuguese)
-        self.assertIn("Video Engineer</p>", english)
+            self.assertIn("[@zbrunomoreira](https://www.instagram.com/zbrunomoreira/)", readme)
+        badges = (
+            "badge/platform-macOS-lightgrey?style=flat-square&logo=apple",
+            "badge/platform-Windows-0078D6?style=flat-square",
+            "badge/platform-Linux-FCC624?style=flat-square&logo=linux",
+            "badge/agent-Claude%20Code-D97757?style=flat-square&logo=claude",
+            "badge/agent-Codex-412991?style=flat-square",
+            "badge/agent-Gemini%20CLI-4285F4?style=flat-square&logo=googlegemini",
+            "badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram",
+        )
+        for readme in (portuguese, english):
+            header = readme.split("</div>", 1)[0]
+            for badge in badges:
+                self.assertIn(f"img.shields.io/{badge}", header)
+            self.assertNotIn("badge/agents-", header)
+            self.assertNotIn("badge/platform-macOS%20", header)
+        community = (
+            "https://engenheirodevideo.com.br/comunidade/"
+            "?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls"
+        )
+        for readme, label in ((portuguese, "Comunidade"), (english, "Community")):
+            header = readme.split("</div>", 1)[0]
+            self.assertIn(f'<a href="{community}&amp;utm_content=topo">{label}</a>', header)
+            self.assertIn("https://www.instagram.com/engenheirodevideo/", readme)
+            self.assertIn("<strong>@engenheirodevideo</strong></a>", header)
+            self.assertIn(f'<a href="{community}&amp;utm_content=versao-comunidade">', readme)
+            section = readme.split("## Versão da comunidade" if readme is portuguese else "## Community version")
+            self.assertEqual(len(section), 2)
+            self.assertIn("utm_content=versao-comunidade", section[1].split("\n## ", 1)[0])
 
     def test_native_windows_entrypoints_are_present_and_documented(self):
         installer = ROOT / "scripts/install.ps1"
@@ -241,7 +267,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path)
         self.assertIn("Invoke-Native", installer.read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("macOS e Windows", readme)
+        self.assertIn("Plataforma: Windows", readme)
         self.assertIn("scripts/install.ps1", readme)
 
     def test_ci_runs_primary_matrix_on_macos_and_windows(self):
@@ -787,8 +813,8 @@ class LicenseDeclarationTests(unittest.TestCase):
     def test_both_readmes_license_the_whole_project(self):
         # A licença vale para o projeto inteiro, não só para o pacote de código; PT e EN dizem o mesmo.
         for name, sentence in (
-            ("README.md", "O Get B-rolls é distribuído sob a [licença AGPL-3.0-only](LICENSE)."),
-            ("README.en.md", "Get B-rolls is distributed under the [AGPL-3.0-only license](LICENSE)."),
+            ("README.md", "O GET B-ROLLS é distribuído sob a [licença AGPL-3.0-only](LICENSE)."),
+            ("README.en.md", "GET B-ROLLS is distributed under the [AGPL-3.0-only license](LICENSE)."),
         ):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn(sentence, text, name)

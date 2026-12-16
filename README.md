@@ -1,14 +1,18 @@
 <div align="center">
   <p><strong>Português</strong> · <a href="README.en.md">English</a></p>
   <img src="assets/brand-logo.png" alt="Engenheiro de vídeo" width="104">
-  <h1>GET BROLLS</h1>
+  <h1>GET B-ROLLS</h1>
   <p><strong>Da ideia ao trecho certo para a sua edição.</strong></p>
   <p>Encontre imagens de apoio, veja o movimento e revise cada escolha<br>antes de receber os cortes finais com suas fontes.</p>
-  <p>Criado por <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira (@zbrunomoreira)</strong></a>, Engenheiro de Vídeo</p>
+  <p>Criado por <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira (@zbrunomoreira)</strong></a> e <a href="https://www.instagram.com/engenheirodevideo/"><strong>@engenheirodevideo</strong></a> · <a href="https://engenheirodevideo.com.br/comunidade/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=topo">Comunidade</a></p>
   <p><a href="#comece-aqui">Comece aqui</a> · <a href="#plugins">Plugins</a> · <a href="#documentação">Documentação</a> · <a href="docs/MANUAL.md">Manual e tutorial</a> · <a href="docs/GUIDE.md#instalação">Guia completo</a></p>
   <p align="center">
-    <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey?style=flat-square" alt="macOS e Windows">
-    <img src="https://img.shields.io/badge/agents-Codex%20%7C%20Claude%20Code-orange?style=flat-square" alt="Codex e Claude Code">
+    <img src="https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple&logoColor=white" alt="Plataforma: macOS">
+    <img src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square" alt="Plataforma: Windows">
+    <img src="https://img.shields.io/badge/platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Plataforma: Linux">
+    <img src="https://img.shields.io/badge/agent-Claude%20Code-D97757?style=flat-square&logo=claude&logoColor=white" alt="Agente: Claude Code">
+    <img src="https://img.shields.io/badge/agent-Codex-412991?style=flat-square" alt="Agente: Codex">
+    <img src="https://img.shields.io/badge/agent-Gemini%20CLI-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="Agente: Gemini CLI">
     <img src="https://img.shields.io/badge/python-3.11%E2%80%933.14-blue?style=flat-square" alt="Python 3.11 a 3.14">
     <img src="https://img.shields.io/badge/node-22%2B-green?style=flat-square" alt="Node 22+">
     <img src="https://img.shields.io/badge/FFmpeg-required-007808?style=flat-square" alt="FFmpeg obrigatório">
@@ -18,10 +22,11 @@
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Status dos testes">
     <img src="https://img.shields.io/badge/version-2.6.3-blue?style=flat-square" alt="Versão 2.6.3">
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram de Bruno Moreira, @zbrunomoreira"></a>
+    <a href="https://www.instagram.com/engenheirodevideo/"><img src="https://img.shields.io/badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram do @engenheirodevideo"></a>
   </p>
 </div>
 
-O getbrolls é uma skill para coletar os vídeos e imagens que apoiam uma fala, ilustram uma ideia ou mostram exatamente a pessoa, o produto e o acontecimento citados no roteiro. Você descreve o que precisa; o agente pesquisa, prepara as prévias e reúne as escolhas em um storyboard para sua revisão.
+O GET B-ROLLS é uma skill para coletar os vídeos e imagens que apoiam uma fala, ilustram uma ideia ou mostram exatamente a pessoa, o produto e o acontecimento citados no roteiro. Você descreve o que precisa; o agente pesquisa, prepara as prévias e reúne as escolhas em um storyboard para sua revisão.
 
 - **Escolha com contexto.** Cada trecho pode reunir fala, motivo da escolha, intervalo, autor e fonte original.
 - **Veja antes de decidir.** GIFs e sequências de quadros ajudam a avaliar ação, enquadramento e textos sobrepostos.
@@ -32,7 +37,7 @@ O agente procura a fonte literal do que você cita: o fato, a pessoa, o produto,
 
 A prévia pode baixar mídia de trabalho para mostrar o movimento. A entrega final depende da decisão humana e do registro das condições de uso da fonte. Se o intervalo ou o contexto mudar, o trecho volta para revisão.
 
-O getbrolls não edita nem renderiza o vídeo. Ele coleta, mostra a prévia e entrega os clipes com origem e condições de uso; quem monta e renderiza é o seu editor ou o HyperFrames.
+O GET B-ROLLS não edita nem renderiza o vídeo. Ele coleta, mostra a prévia e entrega os clipes com origem e condições de uso; quem monta e renderiza é o seu editor ou o HyperFrames.
 
 ## Como funciona
 
@@ -53,9 +58,15 @@ São oito passos, como num fluxo de edição: ingest, seleção, aprovação do 
 
 <p align="center"><img src="assets/formats.svg" alt="Formatos: video vira MP4 1080p do intervalo aprovado; imagens locais são copiadas sem alteração; capturas de página saem em PNG/JPG com procedência" width="700"></p>
 
+## Versão da comunidade
+
+Esta é a versão open source do GET B-ROLLS. O projeto continua na Comunidade dos Engenheiros de Vídeo, onde [@zbrunomoreira](https://www.instagram.com/zbrunomoreira/) desenvolve as versões mais novas e a biblioteca de plugins junto com os membros.
+
+<p align="center"><a href="https://engenheirodevideo.com.br/comunidade/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=versao-comunidade"><strong>Conhecer a Comunidade →</strong></a></p>
+
 ## Novidades da 2.6
 
-- **Comando no terminal.** O getbrolls instala como o comando `getbrolls`. O `setup` prepara o yt-dlp e o Playwright, e o `doctor` diz se está pronto.
+- **Comando no terminal.** O GET B-ROLLS instala como o comando `getbrolls`. O `setup` prepara o yt-dlp e o Playwright, e o `doctor` diz se está pronto.
 - **O vídeo nasce do roteiro.** Você escreve as cenas num `ROTEIRO.md`, revisa o texto e os beats de b-roll nascem dele. Só gênero `reels`, experimental.
 - **Projeto com `project.json`.** O `init` cria a pasta do vídeo com `aroll/`, `assets/`, `broll/` e `analysis/`. Projeto da 2.5 continua igual.
 - **Clientes e receitas.** A marca, os sons e as trilhas de cada cliente ficam numa pasta dele. Um projeto novo pode nascer de uma receita do cliente.
@@ -252,12 +263,12 @@ Projeto da 2.5, sem `project.json`, continua igual: os clipes ficam em `brolls/c
 
 ## Plugins
 
-Um plugin acrescenta ao getbrolls uma fonte de busca, uma rota de download, um comando próprio (`getbrolls x`) ou um exportador de projeto de edição. Não é o plugin do Claude Code: é uma extensão do próprio getbrolls.
+Um plugin acrescenta ao GET B-ROLLS uma fonte de busca, uma rota de download, um comando próprio (`getbrolls x`) ou um exportador de projeto de edição. Não é o plugin do Claude Code: é uma extensão do próprio GET B-ROLLS.
 
 | Tipo | Onde fica neste repositório | Como chega até você |
 |---|---|---|
 | Ponte oficial | `plugins/bridges/` | Vem no pacote, conferida pelo core. Hoje: a [ponte HyperFrames](plugins/bridges/hyperframes/README.md). |
-| Plugin oficial do getbrolls | [`plugins/getbrolls/`](plugins/getbrolls/README.md) | Viria no pacote, como as pontes. Hoje não há nenhum. |
+| Plugin oficial do GET B-ROLLS | [`plugins/getbrolls/`](plugins/getbrolls/README.md) | Viria no pacote, como as pontes. Hoje não há nenhum. |
 | Comunidade | [`plugins/community/`](plugins/community/README.md) | Feito por terceiros, no repositório deles, listado por um marketplace. |
 | Exemplo | `plugins/examples/` | Modelos para copiar: [`pasta_local`](plugins/examples/pasta_local/README.md), [`banco_http`](plugins/examples/banco_http/README.md) e [`exporter_example`](plugins/examples/exporter_example/README.md). |
 
@@ -280,11 +291,11 @@ getbrolls plugins --action install --id <id>@<marketplace> --yes --expect <expec
 Plugin sem permissões: o `expect` é o próprio `sha256` do conteúdo. Plugin com permissões (listadas em `permissions_added`): o `expect` é outro valor, que amarra o conteúdo às permissões, e o `sha256` sozinho é recusado.
 
 - `plugins --action list` mostra cada plugin com o estado e a origem; as pontes oficiais aparecem à parte.
-- Um plugin local não tem a verificação de ninguém: o getbrolls só confere que o conteúdo é o que você aprovou. Ele só roda depois que você o habilita, e se o conteúdo mudar ele fica suspenso até você revisar de novo.
+- Um plugin local não tem a verificação de ninguém: o GET B-ROLLS só confere que o conteúdo é o que você aprovou. Ele só roda depois que você o habilita, e se o conteúdo mudar ele fica suspenso até você revisar de novo.
 - Um plugin local com o id de uma ponte ou de um plugin oficial é recusado.
 - Plugin roda como código seu, sem caixa de areia: instale só o que você leu.
 
-**A ponte HyperFrames.** O getbrolls coleta, mostra a prévia e entrega os clipes com origem e condições de uso. Quem monta e renderiza o vídeo é o próprio HyperFrames (ou o seu editor). A ponte só faz a passagem entre os dois: o getbrolls não exporta uma timeline do HyperFrames, e isso é de propósito. `getbrolls environment --action list` mostra a versão e o estado dela.
+**A ponte HyperFrames.** O GET B-ROLLS coleta, mostra a prévia e entrega os clipes com origem e condições de uso. Quem monta e renderiza o vídeo é o próprio HyperFrames (ou o seu editor). A ponte só faz a passagem entre os dois: o GET B-ROLLS não exporta uma timeline do HyperFrames, e isso é de propósito. `getbrolls environment --action list` mostra a versão e o estado dela.
 
 Usar plugins: [Manual → Plugins](docs/MANUAL.md#plugins). Criar um: [guia rápido](docs/PLUGIN_DEV_QUICKSTART.md) e [referência do SDK](docs/SDK.md).
 
@@ -376,8 +387,8 @@ Rode um comando por projeto de cada vez. Se o registro foi salvo e a página fal
 
 ## Autor
 
-Criado e mantido por **Bruno Moreira — Engenheiro de Vídeo**. Siga [Bruno Moreira (@zbrunomoreira) no Instagram](https://www.instagram.com/zbrunomoreira/).
+Criado e mantido por **Bruno Moreira — Engenheiro de Vídeo**. Siga [@zbrunomoreira](https://www.instagram.com/zbrunomoreira/) e [@engenheirodevideo](https://www.instagram.com/engenheirodevideo/) no Instagram.
 
-O Get B-rolls é distribuído sob a [licença AGPL-3.0-only](LICENSE). Veja o [aviso de direitos autorais](NOTICE).
+O GET B-ROLLS é distribuído sob a [licença AGPL-3.0-only](LICENSE). Veja o [aviso de direitos autorais](NOTICE).
 
 Você pode escolher a licença do seu plugin se usar apenas a interface pública do SDK e respeitar os limites de reutilização de código da [permissão adicional](PLUGIN_EXCEPTION.md). A [política de marcas](TRADEMARKS.md) trata dos nomes e do logotipo. Os [avisos de terceiros](THIRD_PARTY_NOTICES.md) listam as licenças das dependências externas.
