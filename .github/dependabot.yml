@@ -27,6 +27,11 @@ updates:
       - dependency-name: ruff
       - dependency-name: pylint
       - dependency-name: astroid
+      # O yt-dlp e o yt-dlp-ejs são fixados em par: cada versão do yt-dlp exige uma
+      # versão exata do yt-dlp-ejs. O Dependabot atualiza um pacote por vez e nenhum
+      # dos dois resolve sozinho; sobem à mão, juntos, numa mesma mudança.
+      - dependency-name: yt-dlp
+      - dependency-name: yt-dlp-ejs
   - package-ecosystem: npm
     directory: /
     schedule:

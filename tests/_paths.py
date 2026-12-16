@@ -46,6 +46,20 @@ if WHEEL_MODE and not WHEEL_PYTHON:
 CLI_ARGV: tuple[str, ...] = (str(WHEEL_PYTHON), "-P", "-m", "getbrolls") if WHEEL_MODE else (sys.executable, str(CLI))
 
 
+def pinned_version(name: str) -> str:
+    """The version `name` is pinned to in `requirements.txt` (or `requirements-bootstrap.txt`, for `pip`).
+
+    Read straight from the files with a pattern of its own, not through `venv_check.pinned_versions`, so a test that
+    compares against the product's reading of the pins still has an independent source of truth.
+    """
+    for filename in ("requirements.txt", "requirements-bootstrap.txt"):
+        text = (ROOT / filename).read_text(encoding="utf-8")
+        found = re.search(rf"^{re.escape(name)}==([^\s\\;]+)", text, re.MULTILINE)
+        if found:
+            return found.group(1)
+    raise LookupError(f"{name} is not pinned in requirements.txt or requirements-bootstrap.txt")
+
+
 def cli(*args) -> list[str]:
     """Argv completo de uma chamada à CLI sob teste."""
     return [*CLI_ARGV, *map(str, args)]
