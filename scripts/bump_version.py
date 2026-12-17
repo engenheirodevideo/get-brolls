@@ -15,6 +15,9 @@ escreve, numa passada só, a versão nova em:
 - `README.md` / `README.en.md` (badge: URL e `alt`);
 - `docs/QUALITY.md` (título `# Qualidade e evidências — GET B-ROLLS <v>`);
 - `docs/MANUAL.md` (linha `Versão <v>.` do começo);
+- as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.md`, `README.en.md`,
+  `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`, o `requires = "==<v>"` do exemplo do `docs/GUIDE.md` e a saída
+  `getbrolls <v> (Python …` de exemplo do `docs/MANUAL.md`;
 - `schemas/*.schema.json` (`$id` de cada schema publicado, apontando para a tag
   `v<v>` em `SCHEMA_ID_BASE`; todo arquivo que casar com o glob entra);
 - `skills/get-brolls/SKILL.md`, regerado chamando `gen_skill_mirror.py`;
@@ -278,6 +281,56 @@ def _write_manual_md(root: Path, version: str, _date_str: str) -> None:
     _write(path, text)
 
 
+# -- referências de instalação presas à versão (plugin, clone, exemplos) ---------------------
+
+# Só o número, delimitado pelo texto de cada uso: `#v2.6.4` (plugin), `--branch v2.6.4` (clone), `requires = "==2.6.4"`
+# (exemplo de manifesto) e `getbrolls 2.6.4 (Python …` (saída de exemplo de `--version`).
+_REFERENCE_PATTERNS = {
+    "plugin": re.compile(r"(?<=#v)\d+\.\d+\.\d+"),
+    "clone": re.compile(r"(?<=--branch v)\d+\.\d+\.\d+"),
+    "requires": re.compile(r'(?<=requires = "==)\d+\.\d+\.\d+(?=")'),
+    "saida": re.compile(r"(?<=getbrolls )\d+\.\d+\.\d+(?= \(Python )"),
+}
+# Cada arquivo e as referências que ele tem de trazer (todas as ocorrências valem a versão).
+REFERENCE_FILES = {
+    "README.md": ("plugin", "clone"),
+    "README.en.md": ("plugin", "clone"),
+    "AGENTS.md": ("plugin",),
+    "docs/GUIDE.md": ("plugin", "clone", "requires"),
+    "docs/MANUAL.md": ("plugin", "clone", "saida"),
+}
+
+
+def _check_references(path: Path, kinds: tuple[str, ...], version: str) -> bool:
+    text = _read(path)
+    for kind in kinds:
+        found = _REFERENCE_PATTERNS[kind].findall(text)
+        if not found or set(found) != {version}:
+            return False
+    return True
+
+
+def _write_references(path: Path, kinds: tuple[str, ...], version: str) -> None:
+    text = _read(path)
+    for kind in kinds:
+        text, count = _REFERENCE_PATTERNS[kind].subn(version, text)
+        if count == 0:
+            raise ValueError(f"referência {kind!r} não encontrada em {path}")
+    _write(path, text)
+
+
+def reference_targets() -> list[Target]:
+    """Um alvo por arquivo de `REFERENCE_FILES`."""
+    return [
+        Target(
+            f"{rel} (referências de instalação)",
+            lambda r, v, rel=rel, kinds=kinds: _check_references(r / rel, kinds, v),
+            lambda r, v, _d, rel=rel, kinds=kinds: _write_references(r / rel, kinds, v),
+        )
+        for rel, kinds in REFERENCE_FILES.items()
+    ]
+
+
 # -- schemas/*.schema.json ($id de cada schema publicado aponta para a tag da versão) ---
 
 # Endereço de onde os schemas são servidos. Quando o repositório mudar de nome, só esta
@@ -439,6 +492,7 @@ TARGETS: list[Target] = [
     Target("README.en.md", _check_readme_en, _write_readme_en),
     Target("docs/QUALITY.md", _check_quality_md, _write_quality_md),
     Target("docs/MANUAL.md", _check_manual_md, _write_manual_md),
+    *reference_targets(),
 ]
 # A regeneração do espelho depende do SKILL.md já escrito; roda por último tanto na
 # checagem quanto na escrita.

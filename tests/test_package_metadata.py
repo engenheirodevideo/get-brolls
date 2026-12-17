@@ -123,7 +123,7 @@ class InstallDocsTests(unittest.TestCase):
             self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n`]*getbrolls==", relative)
 
     def test_every_pinned_release_reference_in_the_docs_is_the_current_version(self):
-        """Plugin, clone e reinstalação citam a versão em uso: o `bump_version.py` não as reescreve, este teste as trava."""
+        """Plugin, clone e exemplos citam a versão em uso: o `bump_version.py` as reescreve e este teste confere os documentos."""
         pattern = re.compile(r"#v(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)|getbrolls==(\d+\.\d+\.\d+)")
         for relative in (*self.DOCS, "AGENTS.md"):
             found = [next(part for part in match.groups() if part) for match in pattern.finditer(self.read(relative))]
