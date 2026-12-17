@@ -283,13 +283,17 @@ def _write_manual_md(root: Path, version: str, _date_str: str) -> None:
 
 # -- referências de instalação presas à versão (plugin, clone, exemplos) ---------------------
 
-# Só o número, delimitado pelo texto de cada uso: `#v2.6.4` (plugin), `--branch v2.6.4` (clone), `requires = "==2.6.4"`
-# (exemplo de manifesto) e `getbrolls 2.6.4 (Python …` (saída de exemplo de `--version`).
+# Só o número, delimitado pelo texto de cada uso: `engenheirodevideo/get-brolls#v2.6.4` (plugin),
+# `--branch v2.6.4 --depth 1 <url do repositório>` (clone), a chave `requires = "==2.6.4"` (exemplo de manifesto) e
+# `getbrolls 2.6.4 (Python …` (saída de exemplo de `--version`). O número termina onde o texto da versão termina:
+# `-rc1`, `+build` ou um quarto número não são deste repositório e não mudam.
+REPOSITORY = "engenheirodevideo/get-brolls"
+_NUMBER = r"\d+\.\d+\.\d+(?![\w+-]|\.\d)"
 _REFERENCE_PATTERNS = {
-    "plugin": re.compile(r"(?<=#v)\d+\.\d+\.\d+"),
-    "clone": re.compile(r"(?<=--branch v)\d+\.\d+\.\d+"),
-    "requires": re.compile(r'(?<=requires = "==)\d+\.\d+\.\d+(?=")'),
-    "saida": re.compile(r"(?<=getbrolls )\d+\.\d+\.\d+(?= \(Python )"),
+    "plugin": re.compile(rf"(?<={re.escape(REPOSITORY)}#v){_NUMBER}"),
+    "clone": re.compile(rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git)"),
+    "requires": re.compile(rf'(?m)(?<=^requires = "==){_NUMBER}(?=")'),
+    "saida": re.compile(rf"(?<![\w.-])(?<=getbrolls ){_NUMBER}(?= \(Python )"),
 }
 # Cada arquivo e as referências que ele tem de trazer (todas as ocorrências valem a versão).
 REFERENCE_FILES = {

@@ -27,6 +27,8 @@ from getbrolls import __version__
 OLD = "1.0.0"
 NEW = "2.3.4"
 DATE = "2026-05-06"
+REPO = "engenheirodevideo/get-brolls"
+CLONE_URL = f"https://github.com/{REPO}.git"
 
 SKILL_TEXT = (
     "---\nname: demo\nmetadata:\n  version: "
@@ -61,18 +63,21 @@ class BumpFixture(unittest.TestCase):
             self.put(
                 name,
                 f'![badge](https://img/badge/version-{OLD}-blue) <img alt="{word} {OLD}">\n'
-                f"/plugin marketplace add owner/repo#v{OLD}\ngit clone --branch v{OLD} --depth 1 url\n",
+                f"/plugin marketplace add {REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n",
             )
-        self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add owner/repo#v{OLD}` |\n")
+        self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add {REPO}#v{OLD}` |\n")
         self.put(
             "docs/GUIDE.md",
-            f"/plugin marketplace add owner/repo#v{OLD}\ngit clone --branch v{OLD} --depth 1 url\n"
+            f"/plugin marketplace add {REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
             f'requires = "=={OLD}"\n',
         )
         self.put("docs/QUALITY.md", f"# Qualidade e evidências — GET B-ROLLS {OLD}\n\ntexto\n")
         self.put(
             "docs/MANUAL.md",
-            f"# Manual\n\nVersão {OLD}.\n#v{OLD} --branch v{OLD}\n# getbrolls {OLD} (Python 3.12.4; dados: wheel)\n",
+            (
+                f"# Manual\n\nVersão {OLD}.\n{REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
+                f"# getbrolls {OLD} (Python 3.12.4; dados: wheel)\n"
+            ),
         )
         self.put("schemas/a.schema.json", '{\n  "$id": "https://old.example/x/schemas/a.schema.json"\n}\n')
         shutil.copy(ROOT / "scripts" / "gen_skill_mirror.py", self.root / "scripts" / "gen_skill_mirror.py")
@@ -140,7 +145,28 @@ class BumpWriteTests(BumpFixture):
                 self.assertIn(NEW, text)
         self.assertIn(f'requires = "=={NEW}"', self.get("docs/GUIDE.md"))
         self.assertIn(f"getbrolls {NEW} (Python 3.12.4; dados: wheel)", self.get("docs/MANUAL.md"))
-        self.assertIn(f"git clone --branch v{NEW} --depth 1 url", self.get("README.md"))
+        self.assertIn(f"git clone --branch v{NEW} --depth 1 {CLONE_URL}", self.get("README.md"))
+
+    def test_versions_of_other_projects_and_other_keys_stay_byte_identical(self):
+        unrelated = (
+            "widget/tools#v1.2.3-rc1\n"
+            "widget/tools#v1.2.3\n"
+            f"{REPO}#v{OLD}-rc1\n"
+            f"{REPO}#v{OLD}.1\n"
+            "git clone --branch v3.4.5.6 --depth 1 https://github.com/widget/tools.git\n"
+            "git clone --branch v3.4.5 --depth 1 https://github.com/widget/tools.git\n"
+            f"git clone --branch v{OLD}.1 --depth 1 {CLONE_URL}\n"
+            'other_requires = "==1.0.0"\n'
+            'requires = "==1.0.0-rc1"\n'
+            "getbrolls 1.0.0.1 (Python 3.12.4)\n"
+        )
+        for relative in bump_version.REFERENCE_FILES:
+            self.put(relative, self.get(relative) + unrelated)
+        self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
+        for relative in bump_version.REFERENCE_FILES:
+            with self.subTest(relative=relative):
+                self.assertTrue(self.get(relative).endswith(unrelated), self.get(relative))
+        self.assertEqual(0, self.run_main(NEW, "--check")[0])
 
     def put_official(self, folder: str) -> None:
         """A ponte HyperFrames em `OLD`, copiada para `folder` (uma das pastas oficiais)."""
@@ -224,7 +250,7 @@ class BumpCheckTests(BumpFixture):
 
     def test_check_flags_an_install_reference_left_behind(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
-        self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add owner/repo#v{OLD}` |\n")
+        self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add {REPO}#v{OLD}` |\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(
             (1, f"fora de sincronia com a versão {NEW}:\n  - AGENTS.md (referências de instalação)\n"), (code, err)
@@ -232,7 +258,7 @@ class BumpCheckTests(BumpFixture):
 
     def test_check_flags_one_stale_occurrence_among_current_ones(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
-        self.put("docs/GUIDE.md", self.get("docs/GUIDE.md") + f"git clone --branch v{OLD} --depth 1 url\n")
+        self.put("docs/GUIDE.md", self.get("docs/GUIDE.md") + f"git clone --branch v{OLD} --depth 1 {CLONE_URL}\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
         self.assertIn("  - docs/GUIDE.md (referências de instalação)\n", err)
@@ -346,7 +372,7 @@ class BumpRefusalTests(BumpFixture):
 
     def test_a_reference_document_without_its_references_is_refused(self):
         self.assert_write_refused(
-            "docs/GUIDE.md", f"/plugin marketplace add o/r#v{OLD}\n", "referência 'clone' não encontrada"
+            "docs/GUIDE.md", f"/plugin marketplace add {REPO}#v{OLD}\n", "referência 'clone' não encontrada"
         )
 
     def test_schema_without_id(self):
