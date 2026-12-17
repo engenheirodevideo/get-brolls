@@ -106,14 +106,18 @@ class LauncherProcessTests(unittest.TestCase):
     def env(self, **extra):
         return {"PATH": f"{self.bin}:/usr/bin:/bin", "FAKE_LOG": str(self.log), **extra}
 
-    def run_launcher(self, *args, stdin="", **extra):
+    def run_launcher(self, *args, stdin="", cwd=None, path=None, **extra):
+        env = self.env(**extra)
+        if path is not None:
+            env["PATH"] = path
         return subprocess.run(
             [str(NODE), str(BIN), *args],
             input=stdin,
             capture_output=True,
             text=True,
             encoding="utf-8",
-            env=self.env(**extra),
+            env=env,
+            cwd=cwd,
             timeout=60,
             check=False,
         )
@@ -149,6 +153,20 @@ class LauncherProcessTests(unittest.TestCase):
         done = self.run_launcher("doctor", FAKE_EXIT="4")
         self.assertEqual(4, done.returncode)
         self.assertFalse((self.log / "pipx.argv").exists())
+
+    def test_a_uvx_planted_in_the_working_directory_never_runs(self):
+        project = self.tmp / "project"
+        project.mkdir()
+        marker = self.tmp / "planted-ran"
+        planted = project / "uvx"
+        planted.write_text(f"#!/bin/sh\n: > '{marker}'\n", encoding="utf-8")
+        planted.chmod(0o755)
+        for path in ("", ":", ".", ":/usr/bin:", f"{project}", "relative/bin:./", "/usr/bin:/bin:."):
+            with self.subTest(path=path):
+                marker.unlink(missing_ok=True)
+                done = self.run_launcher("doctor", cwd=project, path=path)
+                self.assertEqual(127, done.returncode, done.stderr)
+                self.assertFalse(marker.exists())
 
     def test_without_uvx_or_pipx_it_says_how_to_install_uv_and_fails(self):
         done = self.run_launcher("doctor")

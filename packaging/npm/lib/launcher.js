@@ -1,7 +1,9 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const os = require('node:os');
+const nodePath = require('node:path');
 
 const PYTHON = '3.13';
 const NOT_FOUND = 127;
@@ -25,6 +27,65 @@ const HINT = [
 function runners(version, args) {
   const requirement = `getbrolls==${version}`;
   return [{ command: 'uvx', args: ['--python', PYTHON, requirement, ...args] }];
+}
+
+function pathVariable(env, platform) {
+  if (platform !== 'win32') {
+    return env.PATH;
+  }
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
+  return key === undefined ? undefined : env[key];
+}
+
+function isExecutableFile(file, platform) {
+  try {
+    if (!fs.statSync(file).isFile()) {
+      return false;
+    }
+    if (platform !== 'win32') {
+      fs.accessSync(file, fs.constants.X_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
+ * Empty, relative and current-directory entries are skipped, so a file planted in the working directory is
+ * never picked (Windows looks there first for a bare name). On Windows only `<name>.exe` counts.
+ */
+function findExecutable(name, options = {}) {
+  const platform = options.platform || process.platform;
+  const pathModule = options.pathModule || nodePath;
+  const env = options.env || process.env;
+  const isExecutable = options.isExecutable || ((file) => isExecutableFile(file, platform));
+  const windows = platform === 'win32';
+  const realpath = options.realpath || ((value) => fs.realpathSync(value));
+  const canonical = (value) => {
+    let resolved = pathModule.resolve(value);
+    try {
+      resolved = realpath(resolved);
+    } catch {
+      // A directory that does not exist keeps its lexical form.
+    }
+    return windows ? resolved.toLowerCase() : resolved;
+  };
+  const here = canonical(options.cwd || process.cwd());
+  const file = windows ? `${name}.exe` : name;
+  const entries = (pathVariable(env, platform) || '').split(pathModule.delimiter);
+  for (const raw of entries) {
+    const entry = windows ? raw.replace(/^"(.*)"$/, '$1') : raw;
+    if (entry === '' || !pathModule.isAbsolute(entry) || canonical(entry) === here) {
+      continue;
+    }
+    const candidate = pathModule.join(entry, file);
+    if (isExecutable(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
 }
 
 function exitCodeFor(signal) {
@@ -77,14 +138,18 @@ function attempt(runner, { spawnFn, proc }) {
 }
 
 /** Runs the Python package and ends the process with the child's outcome. */
-async function main({ version, args, spawnFn = spawn, proc = process, stderr = process.stderr }) {
+async function main({ version, args, spawnFn = spawn, proc = process, stderr = process.stderr, ...host }) {
   for (const runner of runners(version, args)) {
-    const result = await attempt(runner, { spawnFn, proc });
+    const file = findExecutable(runner.command, host);
+    if (file === null) {
+      continue;
+    }
+    const result = await attempt({ ...runner, command: file }, { spawnFn, proc });
     if (result.missing) {
       continue;
     }
     if (result.error) {
-      stderr.write(`getbrolls: could not start ${runner.command}: ${result.error.message}\n`);
+      stderr.write(`getbrolls: could not start ${file}: ${result.error.message}\n`);
       return proc.exit(NOT_RUNNABLE);
     }
     if (result.signal) {
@@ -98,4 +163,4 @@ async function main({ version, args, spawnFn = spawn, proc = process, stderr = p
   return proc.exit(NOT_FOUND);
 }
 
-module.exports = { main, runners, attempt, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARDED, PYTHON };
+module.exports = { main, runners, attempt, findExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARDED, PYTHON };

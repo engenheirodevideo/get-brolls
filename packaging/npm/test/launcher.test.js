@@ -4,7 +4,18 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const test = require('node:test');
 
-const { main, runners, FORWARDED, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
+const path = require('node:path');
+
+const { main, runners, findExecutable, FORWARDED, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
+
+const POSIX_HOST = {
+  platform: 'linux',
+  pathModule: path.posix,
+  cwd: '/work/project',
+  env: { PATH: '/usr/local/bin:/usr/bin' },
+  isExecutable: (file) => file === '/usr/bin/uvx',
+  realpath: (value) => value,
+};
 
 class FakeChild extends EventEmitter {
   constructor() {
@@ -34,7 +45,7 @@ class FakeProcess extends EventEmitter {
   }
 }
 
-function setup(behaviour) {
+function setup(behaviour, host = POSIX_HOST) {
   const calls = [];
   const proc = new FakeProcess();
   const lines = [];
@@ -43,7 +54,7 @@ function setup(behaviour) {
     return behaviour(command, calls.length);
   };
   const stderr = { write: (text) => lines.push(text) };
-  return { calls, proc, lines, spawnFn, stderr };
+  return { calls, proc, lines, spawnFn, stderr, ...host };
 }
 
 function enoent() {
@@ -63,23 +74,22 @@ test('runs the exact version through uvx with the arguments untouched', async ()
   const args = ['search', 'two words', '--flag=$(x)', '', '*'];
   await main({ version: '9.8.7', args, ...env });
   assert.equal(env.calls.length, 1);
-  assert.equal(env.calls[0].command, 'uvx');
+  assert.equal(env.calls[0].command, '/usr/bin/uvx');
   assert.deepEqual(env.calls[0].args, ['--python', '3.13', 'getbrolls==9.8.7', ...args]);
   assert.equal(env.calls[0].options.shell, false);
   assert.equal(env.calls[0].options.stdio, 'inherit');
   assert.deepEqual(env.proc.exits, [0]);
 });
 
-test('never starts pipx, even when uvx is missing', async () => {
-  const env = setup(() => {
-    throw enoent();
-  });
-  await main({ version: '1.2.3', args: ['doctor'], ...env });
-  assert.deepEqual(
-    env.calls.map((call) => call.command),
-    ['uvx'],
+test('never starts anything but uvx, and nothing at all when uvx is not on the PATH', async () => {
+  const env = setup(
+    () => exitsWith(0),
+    { ...POSIX_HOST, isExecutable: (file) => file.endsWith('/pipx') },
   );
+  await main({ version: '1.2.3', args: ['doctor'], ...env });
+  assert.deepEqual(env.calls, []);
   assert.deepEqual(env.proc.exits, [NOT_FOUND]);
+  assert.deepEqual(env.lines, [HINT]);
 });
 
 test('treats an asynchronous ENOENT like a missing executable', async () => {
@@ -93,7 +103,7 @@ test('treats an asynchronous ENOENT like a missing executable', async () => {
   assert.deepEqual(env.lines, [HINT]);
 });
 
-test('prints how to install uv and exits non-zero when neither exists', async () => {
+test('prints how to install uv and exits non-zero when uvx does not exist', async () => {
   const env = setup(() => {
     throw enoent();
   });
@@ -122,7 +132,7 @@ test('reports a runner that exists but cannot start', async () => {
   await main({ version: '1.2.3', args: [], ...env });
   assert.equal(env.calls.length, 1);
   assert.deepEqual(env.proc.exits, [NOT_RUNNABLE]);
-  assert.match(env.lines.join(''), /could not start uvx: spawn EACCES/);
+  assert.match(env.lines.join(''), /could not start \/usr\/bin\/uvx: spawn EACCES/);
 });
 
 test('forwards signals to the child and removes its listeners afterwards', async () => {
@@ -154,4 +164,63 @@ test('the only runner is uvx, pinned to the version', () => {
   assert.equal(list.length, 1);
   assert.equal(list[0].command, 'uvx');
   assert.deepEqual(list[0].args, ['--python', '3.13', 'getbrolls==2.6.4', 'x']);
+});
+
+const WINDOWS = {
+  platform: 'win32',
+  pathModule: path.win32,
+  cwd: 'C:\\Users\\reviewer\\project',
+  realpath: (value) => value,
+};
+
+test('Windows: only uvx.exe is looked up, in absolute PATH entries, never in the current directory', () => {
+  const seen = [];
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { Path: ';.;bin;C:\\Users\\reviewer\\project;"C:\\Users\\reviewer\\PROJECT\\";C:\\Tools;D:' },
+    isExecutable: (file) => {
+      seen.push(file);
+      return file === 'C:\\Tools\\uvx.exe';
+    },
+  });
+  assert.equal(found, 'C:\\Tools\\uvx.exe');
+  assert.deepEqual(seen, ['C:\\Tools\\uvx.exe']);
+});
+
+test('Windows: a PATH holding only the current directory finds nothing', () => {
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: '.;C:\\Users\\reviewer\\project\\' },
+    isExecutable: () => true,
+  });
+  assert.equal(found, null);
+});
+
+test('POSIX: empty, relative and current-directory entries are skipped, the first absolute hit wins', () => {
+  const seen = [];
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: ':.:bin:../x:/work/project:/work/project/:/opt/uv/bin:/usr/bin' },
+    isExecutable: (file) => {
+      seen.push(file);
+      return file.startsWith('/opt/uv') || file === '/usr/bin/uvx';
+    },
+  });
+  assert.equal(found, '/opt/uv/bin/uvx');
+  assert.deepEqual(seen, ['/opt/uv/bin/uvx']);
+});
+
+test('without a PATH nothing is found', () => {
+  assert.equal(findExecutable('uvx', { ...POSIX_HOST, env: {}, isExecutable: () => true }), null);
+});
+
+test('Windows: the absolute uvx.exe is spawned without a shell', async () => {
+  const env = setup(() => exitsWith(0), {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Tools' },
+    isExecutable: (file) => file === 'C:\\Tools\\uvx.exe',
+  });
+  await main({ version: '1.2.3', args: ['doctor'], ...env });
+  assert.equal(env.calls[0].command, 'C:\\Tools\\uvx.exe');
+  assert.equal(env.calls[0].options.shell, false);
 });
