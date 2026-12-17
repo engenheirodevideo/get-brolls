@@ -81,5 +81,41 @@ class ProjectMetadataTests(unittest.TestCase):
         self.assertNotIn("packaging", allowlist)
 
 
+class InstallDocsTests(unittest.TestCase):
+    DOCS = ("README.md", "README.en.md", "docs/GUIDE.md", "docs/MANUAL.md")
+
+    def read(self, relative):
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_every_install_doc_gives_the_short_uv_and_pipx_forms_and_the_npx_alternative(self):
+        for relative in self.DOCS:
+            text = self.read(relative)
+            for command in (
+                "uv tool install --python 3.13 getbrolls",
+                "pipx install --python python3 getbrolls",
+                "npx getbrolls",
+            ):
+                self.assertIn(command, text, f"{relative}: {command}")
+
+    def test_the_plugin_and_clone_routes_stay_documented_on_the_release_tag(self):
+        for relative in ("README.md", "README.en.md", "docs/GUIDE.md"):
+            text = self.read(relative)
+            self.assertRegex(text, r"/plugin marketplace add engenheirodevideo/get-brolls#v\d+\.\d+\.\d+", relative)
+            self.assertRegex(text, r"git clone --branch v\d+\.\d+\.\d+ --depth 1", relative)
+
+    def test_update_and_reinstall_use_the_index_not_a_git_url(self):
+        manual = self.read("docs/MANUAL.md")
+        self.assertIn("uv tool upgrade getbrolls", manual)
+        self.assertIn("pipx upgrade getbrolls", manual)
+        self.assertRegex(manual, r"uv tool install --reinstall --python 3\.13 getbrolls==\d+\.\d+\.\d+")
+        for relative in (*self.DOCS, "docs/SDK.md"):
+            self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n]*git\+", relative)
+
+    def test_issue_templates_name_npx_as_an_install_kind(self):
+        for name in ("bug_report.md", "question.md"):
+            text = self.read(f".github/ISSUE_TEMPLATE/{name}")
+            self.assertIn("`npx getbrolls`", text, name)
+
+
 if __name__ == "__main__":
     unittest.main()

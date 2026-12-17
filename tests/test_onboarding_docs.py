@@ -124,7 +124,9 @@ class PythonVersionTests(unittest.TestCase):
             commands = re.findall(r"pipx install [^\n`]*", text)
             self.assertTrue(commands, relative)
             for command in commands:
-                self.assertRegex(command, r"^pipx install (--force )?--python python3 git\+", f"{relative}: {command}")
+                self.assertRegex(
+                    command, r"^pipx install (--force )?--python python3 getbrolls", f"{relative}: {command}"
+                )
             for paragraph in re.split(r"\n\s*\n", text):
                 if "`pipx install " not in paragraph:
                     continue

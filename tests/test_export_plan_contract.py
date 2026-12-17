@@ -283,8 +283,8 @@ class CheckExporterGuardTests(unittest.TestCase):
         self.assertIn("do getbrolls", message)
         self.assertIn(_paths.REINSTALL_COMMAND, message)
         self.assertIn(_paths.DATA_REINSTALL, message)
-        # O repositório se chama get-brolls; fora do endereço de instalação a prosa diz "getbrolls".
-        self.assertNotIn("get-brolls", message.replace(_paths.INSTALL_SOURCE, ""))
+        # O repositório se chama get-brolls; a prosa e o comando de instalação dizem "getbrolls".
+        self.assertNotIn("get-brolls", message)
 
 
 class EvolutionDocTests(unittest.TestCase):

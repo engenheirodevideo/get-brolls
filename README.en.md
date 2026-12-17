@@ -149,12 +149,12 @@ This route uses `uv` (or `pipx`). Without either, install `uv` with the official
 - Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
 ```sh
-uv tool install --python 3.13 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3
+uv tool install --python 3.13 getbrolls
 getbrolls setup
 getbrolls doctor
 ```
 
-`--python 3.13` picks a Python in the validated range (3.11 to 3.14; 3.14 works too), and `uv` downloads that Python if it is missing. With pipx, replace the first line with `pipx install --python python3 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3`: pipx does not download a Python by itself and uses the `python3` on `PATH`, the one from step 0 (on Windows, use `--python 3.13` instead, which pipx finds through `py`). Seeing `getbrolls: command not found`? Run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal.
+`--python 3.13` picks a Python in the validated range (3.11 to 3.14; 3.14 works too), and `uv` downloads that Python if it is missing. With pipx, replace the first line with `pipx install --python python3 getbrolls`: pipx does not download a Python by itself and uses the `python3` on `PATH`, the one from step 0 (on Windows, use `--python 3.13` instead, which pipx finds through `py`). Seeing `getbrolls: command not found`? Run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal. To just try it, without installing, `npx getbrolls <command>` runs the same version through `uvx` (or `pipx run`), which must be on the `PATH`; for daily use, prefer the install above.
 
 The examples in this README use the `getbrolls …` command. In a clone, without installing the package, `python3 scripts/gb.py …` runs the same commands (on Windows, `python scripts/gb.py …`; from another folder, use the absolute path of `scripts/gb.py`).
 

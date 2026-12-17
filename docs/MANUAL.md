@@ -56,12 +56,12 @@ São três jeitos. O passo a passo completo, com a lista de ferramentas do siste
 **Como comando no terminal:**
 
 ```bash
-uv tool install --python 3.13 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3
+uv tool install --python 3.13 getbrolls
 getbrolls setup
 getbrolls doctor
 ```
 
-O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`).
+O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Para só experimentar, `npx getbrolls <comando>` roda a mesma versão pelo `uvx` (ou `pipx run`), que precisa estar no `PATH`; para o uso diário, prefira a instalação acima.
 
 **Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.md#como-skill-codex-claude-code-e-outros-agentes).
 
@@ -872,7 +872,8 @@ getbrolls status --project "$PROJETO" | jq -r '.summary.line'
 
 Reinstalar não mexe nos seus projetos. Refaça a instalação desta versão pelo mesmo caminho em que instalou:
 
-- **Comando no terminal:** `uv tool install --reinstall --python 3.13 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3` (com o pipx, `pipx install --force --python python3 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`).
+- **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls==2.6.3` (com o pipx, `pipx install --force --python python3 getbrolls==2.6.3`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`).
+- **Atualizar para a versão mais nova:** `uv tool upgrade getbrolls` (com o pipx, `pipx upgrade getbrolls`).
 - **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.3` e `/plugin install get-brolls@engenheirodevideo`.
 - **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.3 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
 

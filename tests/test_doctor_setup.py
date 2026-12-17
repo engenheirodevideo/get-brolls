@@ -119,7 +119,7 @@ class DoctorReadyTests(unittest.TestCase):
         with patch.object(_paths, "install", return_value=fake):
             summary = commands.doctor_summary({}, (), ["docs/RULES.md"])
         entry = next(e for e in summary["missing"] if e["item"] == "dados da instalação")
-        source = f"git+https://github.com/engenheirodevideo/get-brolls@v{__version__}"
+        source = f"getbrolls=={__version__}"
         # O pacote pode ter vindo do `uv tool` ou do `pipx`: o conserto traz os dois, cada um executável como está.
         self.assertIn(f"`uv tool install --reinstall --python 3.13 {source}`", entry["fix"])
         self.assertIn(f"`pipx install --force --python python3 {source}`", entry["fix"])
