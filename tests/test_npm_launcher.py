@@ -186,7 +186,7 @@ class LauncherProcessTests(unittest.TestCase):
 
     def test_pipx_is_never_started_when_uvx_is_missing(self):
         self.fake("pipx")
-        done = self.run_launcher("doctor", "--live")
+        done = self.run_launcher("doctor", "--live", path=str(self.bin))
         self.assertEqual(127, done.returncode)
         self.assertIn("pipx install getbrolls", done.stderr)
         self.assertEqual([], list(self.log.iterdir()))
