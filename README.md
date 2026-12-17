@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/Playwright-browser-2EAD33?style=flat-square" alt="Playwright para fontes que pedem navegador">
     <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="Licença AGPL-3.0-only">
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Status dos testes">
-    <img src="https://img.shields.io/badge/version-2.6.3-blue?style=flat-square" alt="Versão 2.6.3">
+    <img src="https://img.shields.io/badge/version-2.6.4-blue?style=flat-square" alt="Versão 2.6.4">
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram de Bruno Moreira, @zbrunomoreira"></a>
     <a href="https://www.instagram.com/engenheirodevideo/"><img src="https://img.shields.io/badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram do @engenheirodevideo"></a>
   </p>
@@ -134,7 +134,7 @@ São três jeitos. Escolha um.
 Cole estas duas linhas no Claude Code:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.3
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -161,7 +161,7 @@ Os exemplos deste README usam o comando `getbrolls …`. Num clone, sem instalar
 #### Como skill (Codex, Claude Code e outros agentes)
 
 ```sh
-git clone --branch v2.6.3 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
+git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
 cd get-brolls
 ```
 

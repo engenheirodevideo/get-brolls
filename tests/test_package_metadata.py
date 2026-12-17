@@ -7,6 +7,8 @@ import unittest
 import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
+from getbrolls import __version__
+
 REPO = "https://github.com/engenheirodevideo/get-brolls"
 LONG_DESCRIPTION = "packaging/PYPI.md"
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
@@ -110,6 +112,14 @@ class InstallDocsTests(unittest.TestCase):
         self.assertRegex(manual, r"uv tool install --reinstall --python 3\.13 getbrolls==\d+\.\d+\.\d+")
         for relative in (*self.DOCS, "docs/SDK.md"):
             self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n]*git\+", relative)
+
+    def test_every_pinned_release_reference_in_the_docs_is_the_current_version(self):
+        """Plugin, clone e reinstalação citam a versão em uso: o `bump_version.py` não as reescreve, este teste as trava."""
+        pattern = re.compile(r"#v(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)|getbrolls==(\d+\.\d+\.\d+)")
+        for relative in (*self.DOCS, "AGENTS.md"):
+            found = [next(part for part in match.groups() if part) for match in pattern.finditer(self.read(relative))]
+            self.assertTrue(found, relative)
+            self.assertEqual({__version__}, set(found), relative)
 
     def test_issue_templates_name_npx_as_an_install_kind(self):
         for name in ("bug_report.md", "question.md"):

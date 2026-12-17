@@ -8,7 +8,7 @@ tags: [get-brolls, manual, tutorial, commands]
 
 # getbrolls: manual e tutorial
 
-Versão 2.6.3. Feito para **videomaker que está começando a mexer com código**.
+Versão 2.6.4. Feito para **videomaker que está começando a mexer com código**.
 
 Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** vira corte final, com a fonte anotada. O getbrolls não edita nem renderiza o vídeo: ele coleta, mostra e entrega os clipes com origem e condições de uso. Quem monta é o seu editor (ou o HyperFrames).
 
@@ -51,7 +51,7 @@ Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** vira cor
 
 São três jeitos. O passo a passo completo, com a lista de ferramentas do sistema (Python 3.11 a 3.14, recomendado 3.13 ou 3.14; FFmpeg, Node 22+, curl, Git) e o jeito de conseguir o `uv`, está no [README](../README.md#comece-aqui).
 
-**No Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.3`, depois `/plugin install get-brolls@engenheirodevideo` e `/get-brolls:get-brolls-setup`. Nada mais: o agente roda os comandos por você.
+**No Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4`, depois `/plugin install get-brolls@engenheirodevideo` e `/get-brolls:get-brolls-setup`. Nada mais: o agente roda os comandos por você.
 
 **Como comando no terminal:**
 
@@ -659,7 +659,7 @@ O primeiro mostra o que ele fixaria e o `sha256`; o segundo confirma. Editou o a
 # Lista todos os comandos
 getbrolls --help
 
-# Mostra a versão, o Python e de onde vêm os dados: getbrolls 2.6.3 (Python 3.12.4; dados: wheel)
+# Mostra a versão, o Python e de onde vêm os dados: getbrolls 2.6.4 (Python 3.12.4; dados: wheel)
 # (num clone, o script dele diz dados: checkout)
 getbrolls --version
 
@@ -872,10 +872,10 @@ getbrolls status --project "$PROJETO" | jq -r '.summary.line'
 
 Reinstalar não mexe nos seus projetos. Refaça a instalação desta versão pelo mesmo caminho em que instalou:
 
-- **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls==2.6.3` (com o pipx, `pipx install --force --python python3 getbrolls==2.6.3`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`).
+- **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls==2.6.4` (com o pipx, `pipx install --force --python python3 getbrolls==2.6.4`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`).
 - **Atualizar para a versão mais nova:** `uv tool upgrade getbrolls` (com o pipx, `pipx upgrade getbrolls`).
-- **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.3` e `/plugin install get-brolls@engenheirodevideo`.
-- **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.3 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
+- **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4` e `/plugin install get-brolls@engenheirodevideo`.
+- **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
 
 Depois, rode o `setup` de novo (o que já está pronto não é refeito) e confira com o `doctor`.
 

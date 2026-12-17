@@ -17,7 +17,7 @@ Este arquivo é o índice central para agentes e contribuidores: tudo que um age
 | Operar a skill (coletar, prever, revisar, entregar) | [SKILL.md](SKILL.md) — contrato de operação e fonte canônica; no plugin do Claude Code a skill descoberta é o espelho [skills/get-brolls/SKILL.md](skills/get-brolls/SKILL.md). |
 | Instalar no Codex | Clone o repositório, apresente-o pelo [agents/openai.yaml](agents/openai.yaml) e acione com `$get-brolls`. |
 | Instalar no Claude Code como skill | Clone o repositório na pasta de skills do agente e acione com `/get-brolls`. |
-| Instalar no Claude Code como plugin | `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.3` e `/plugin install get-brolls@engenheirodevideo`, acione com `/get-brolls:get-brolls` e prepare o ambiente com [`/get-brolls:get-brolls-setup`](commands/get-brolls-setup.md). |
+| Instalar no Claude Code como plugin | `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4` e `/plugin install get-brolls@engenheirodevideo`, acione com `/get-brolls:get-brolls` e prepare o ambiente com [`/get-brolls:get-brolls-setup`](commands/get-brolls-setup.md). |
 | Instalar no Gemini CLI | [GEMINI.md](GEMINI.md) — o snippet de importação `@` que o usuário acrescenta ao próprio `GEMINI.md`. |
 | Índice da documentação, por público (quem usa e referência técnica) | [docs/README.md](docs/README.md) |
 | Guia operacional (instalação, provedores, navegador, Storyboard, `status`) | [GUIDE.md](docs/GUIDE.md) |
