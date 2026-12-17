@@ -870,10 +870,10 @@ getbrolls status --project "$PROJETO" | jq -r '.summary.line'
 
 ## Reinstalar
 
-Reinstalar não mexe nos seus projetos. Refaça a instalação desta versão pelo mesmo caminho em que instalou:
+Reinstalar não mexe nos seus projetos. Refaça a instalação pelo mesmo caminho em que instalou:
 
-- **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls==2.6.4` (com o pipx, `pipx install --force --python python3 getbrolls==2.6.4`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`).
-- **Atualizar para a versão mais nova:** `uv tool upgrade getbrolls` (com o pipx, `pipx upgrade getbrolls`).
+- **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls` (com o pipx, `pipx install --force --python python3 getbrolls`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`, e com `--force` mantém o Python do ambiente que já existe; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). O comando traz a versão mais nova do PyPI e serve também para quem instalou pelo Git.
+- **Atualizar para a versão mais nova:** `uv tool upgrade getbrolls` (com o pipx, `pipx upgrade getbrolls`). Uma instalação feita pelo Git não vê o PyPI: `uv tool upgrade getbrolls` e um `uv tool install getbrolls` simples a deixam na versão que estava; use o comando de reinstalar acima. Não fixe a versão (`getbrolls==2.6.4`): o `uv tool` guarda a fixação e o `uv tool upgrade` não sai dela.
 - **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4` e `/plugin install get-brolls@engenheirodevideo`.
 - **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
 

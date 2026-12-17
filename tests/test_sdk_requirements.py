@@ -53,7 +53,7 @@ class PythonRequirementTests(unittest.TestCase):
     def test_missing_package_gives_uv_hint_in_wheel_mode_and_pip_hint_in_checkout(self):
         with patch.object(requirements, "installed_version", side_effect=lambda name: "1.0" if name == "pip" else None):
             wheel, checkout = self._hints(_manifest(python=[f"{MISSING_DIST}>=1.0", "pip"]))
-        source = f"getbrolls=={__version__}"
+        source = "getbrolls"
         self.assertIn(f'uv tool install {source} --with "{MISSING_DIST}>=1.0"', wheel)
         self.assertNotIn("git+", wheel)
         self.assertIn(f'pipx inject getbrolls "{MISSING_DIST}>=1.0"', wheel)

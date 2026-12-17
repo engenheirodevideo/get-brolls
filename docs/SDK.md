@@ -191,8 +191,8 @@ nada nem executa os binários do plugin para conferir. `plugins --action check` 
 o bloco `requires` com o que foi conferido (`python[].installed`, `binaries[].found`,
 `runtimes[].ok`, que fica `null` quando não é verificado) e, em `hint`, o comando
 para instalar os pacotes Python que faltam: no pacote,
-`uv tool install getbrolls==<versão> --with "<requisito>"`
-(na versão em uso; ou `pipx inject getbrolls "<requisito>"`); no checkout, `<python> -m pip install "<requisito>"` com o mesmo
+`uv tool install getbrolls --with "<requisito>"`
+(ou `pipx inject getbrolls "<requisito>"`); no checkout, `<python> -m pip install "<requisito>"` com o mesmo
 interpretador que roda o getbrolls. O `doctor` mostra o mesmo bloco em cada linha
 de `plugins[]` e, quando algo falta, uma linha `plugins_requires` no `summary`; o
 `ready` não muda. A conferência usa o nome da distribuição, que pode diferir do

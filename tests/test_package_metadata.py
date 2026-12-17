@@ -114,9 +114,13 @@ class InstallDocsTests(unittest.TestCase):
         manual = self.read("docs/MANUAL.md")
         self.assertIn("uv tool upgrade getbrolls", manual)
         self.assertIn("pipx upgrade getbrolls", manual)
-        self.assertRegex(manual, r"uv tool install --reinstall --python 3\.13 getbrolls==\d+\.\d+\.\d+")
+        self.assertIn("`uv tool install --reinstall --python 3.13 getbrolls`", manual)
+        self.assertIn("`pipx install --force --python python3 getbrolls`", manual)
+        self.assertIn("Uma instalação feita pelo Git", manual)
         for relative in (*self.DOCS, "docs/SDK.md"):
             self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n]*git\+", relative)
+        for relative in (*self.DOCS, "docs/SDK.md", "packaging/PYPI.md", "packaging/npm/README.md"):
+            self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n`]*getbrolls==", relative)
 
     def test_every_pinned_release_reference_in_the_docs_is_the_current_version(self):
         """Plugin, clone e reinstalação citam a versão em uso: o `bump_version.py` não as reescreve, este teste as trava."""
