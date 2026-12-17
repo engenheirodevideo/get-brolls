@@ -1,0 +1,32 @@
+# getbrolls
+
+npm launcher for [GET B-ROLLS](https://github.com/engenheirodevideo/get-brolls), the b-roll collection CLI with human review. The program is the Python package [`getbrolls` on PyPI](https://pypi.org/project/getbrolls/); this package only starts the PyPI release of the **same version** and passes everything through.
+
+```sh
+npx getbrolls --version
+npx getbrolls setup
+npx getbrolls doctor
+```
+
+## What it does
+
+- Runs `uvx --python 3.13 getbrolls==<version> <arguments>`. Without `uvx` it runs `pipx run --spec getbrolls==<version> getbrolls <arguments>`.
+- Without either, it prints how to install `uv` and exits with status 127. It never downloads or installs `uv` or anything else.
+- No shell is involved: arguments reach the program exactly as typed. Standard input, output and error are inherited, the exit status is forwarded, and `SIGINT`, `SIGTERM` and `SIGHUP` reach the program. A program ended by a signal ends the launcher with the same signal.
+- No dependencies and no install scripts. Requires Node 22 or later.
+
+## Install it for regular use
+
+`setup` keeps its runtime (yt-dlp, Playwright CLI and the pinned tools) in the `getbrolls` home folder, so later `npx getbrolls` calls find it. For daily use, install the command once instead of resolving it on every call:
+
+```sh
+uv tool install --python 3.13 getbrolls
+getbrolls setup
+getbrolls doctor
+```
+
+With pipx: `pipx install --python python3 getbrolls`. Prerequisites per system, the Claude Code plugin and the clone-as-a-skill route are in the [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.en.md#getting-started).
+
+## License
+
+AGPL-3.0-only, with an additional permission for plugins. See [LICENSE](LICENSE) and the [project notices](https://github.com/engenheirodevideo/get-brolls/blob/main/NOTICE).
