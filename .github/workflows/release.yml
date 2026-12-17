@@ -361,12 +361,17 @@ jobs:
           # A versão no índice tem de ser só os dois arquivos testados e nenhum deles retirado (yanked): outro
           # arquivo da mesma versão (uma roda com tag de build, por exemplo) poderia ser o escolhido na instalação.
           require_inventory() {
-            local extra yanked
+            local extra yanked repeated
             extra="$(jq -r --arg a "$SDIST_NAME" --arg b "$WHEEL_NAME" \
               '[.urls[] | select(.filename != $a and .filename != $b) | .filename] | sort | join(" ")' "$RUNNER_TEMP/pypi.json")" || return 1
+            repeated="$(jq -r '[.urls[].filename] | group_by(.) | map(select(length > 1) | .[0]) | join(" ")' "$RUNNER_TEMP/pypi.json")" || return 1
             yanked="$(jq -r '[.urls[] | select(.yanked == true) | .filename] | sort | join(" ")' "$RUNNER_TEMP/pypi.json")" || return 1
             if [ -n "$extra" ]; then
               printf 'O PyPI tem arquivos inesperados em getbrolls %s: %s\n' "$VERSION" "$extra" >&2
+              return 1
+            fi
+            if [ -n "$repeated" ]; then
+              printf 'O PyPI lista o mesmo arquivo mais de uma vez em getbrolls %s: %s\n' "$VERSION" "$repeated" >&2
               return 1
             fi
             if [ -n "$yanked" ]; then

@@ -70,6 +70,8 @@ else:
         {{"filename": name, "digests": {{"sha256": digest}}, "yanked": name in yanked}}
         for name, digest in index.items()
     ]
+    for name in json.loads(os.environ.get("FAKE_DUPLICATED", "[]")):
+        urls.append({{"filename": name, "digests": {{"sha256": "d" * 64}}, "yanked": False}})
     Path(out).write_text(json.dumps({{"urls": urls}}), encoding="utf-8")
     print(200, end="")
 '''
@@ -174,6 +176,39 @@ def _job_text() -> str:
     return WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1]
 
 
+def _job_outputs(job: str) -> dict[str, str]:
+    """O bloco `outputs:` do job, como `nome -> expressão`."""
+    after = WORKFLOW.read_text(encoding="utf-8").split(f"\n  {job}:\n", 1)[1]
+    body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + after)[0]
+    block = body.split("    outputs:\n", 1)[1]
+    found = {}
+    for line in block.splitlines():
+        if not line.startswith("      "):
+            break
+        if not line.strip().startswith("#"):
+            key, _, value = line.strip().partition(": ")
+            found[key] = value
+    return found
+
+
+def _step_id(step: Step) -> str:
+    return step.keys.get("id", "")
+
+
+def _resolve(expression: str, steps: dict[str, dict[str, str]]) -> str:
+    """`${{ steps.<id>.outputs.<nome> }}` como o runner: vazio quando o passo não existe."""
+    found = re.fullmatch(r"\$\{\{\s*steps\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_]+)\s*\}\}", expression)
+    assert found is not None, expression
+    return steps.get(found.group(1), {}).get(found.group(2), "")
+
+
+def _assets_outputs(recorded: str) -> dict[str, str]:
+    """As saídas do job assets: o passo de hashes, de verdade, ligado pelo `id` e pelo mapa `outputs:` do job."""
+    (hashes,) = (step for step in workflow_steps(WORKFLOW)["assets"] if step.name == HASHES)
+    steps = {_step_id(hashes): dict(line.split("=", 1) for line in recorded.splitlines())}
+    return {name: _resolve(expression, steps) for name, expression in _job_outputs("assets").items()}
+
+
 class PypiJobContractTests(unittest.TestCase):
     def test_it_runs_after_the_assets_job_and_only_for_a_stable_tag(self):
         job = _job_text()
@@ -270,6 +305,30 @@ class PypiJobContractTests(unittest.TestCase):
     def test_the_release_id_reaches_the_job_from_the_release_job(self):
         self.assertIn("RELEASE_ID: ${{ needs.release.outputs.release_id }}", _job_text())
 
+    def test_each_job_output_is_wired_to_the_step_that_produces_it(self):
+        release = workflow_steps(WORKFLOW)["release"]
+        assets = workflow_steps(WORKFLOW)["assets"]
+        by_name = {step.name: _step_id(step) for step in release + assets + _pypi_steps()}
+        self.assertEqual("kind", by_name["Classify the tag"])
+        self.assertEqual("draft", by_name["Create or reuse the draft release"])
+        self.assertEqual("hashes", by_name[HASHES])
+        self.assertEqual("plan", by_name[PLAN])
+        self.assertEqual(
+            {"release_id": "${{ steps.draft.outputs.release_id }}", "stable": "${{ steps.kind.outputs.stable }}"},
+            _job_outputs("release"),
+        )
+        self.assertEqual(
+            {
+                "sdist_sha256": "${{ steps.hashes.outputs.sdist_sha256 }}",
+                "wheel_sha256": "${{ steps.hashes.outputs.wheel_sha256 }}",
+            },
+            _job_outputs("assets"),
+        )
+
+    def test_the_action_skips_files_that_already_exist(self):
+        (step,) = (step for step in _pypi_steps() if step.uses)
+        self.assertEqual("true", step.with_.get("skip-existing"))
+
 
 @unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
 class PypiJobSimulationTests(unittest.TestCase):
@@ -302,15 +361,17 @@ class PypiJobSimulationTests(unittest.TestCase):
         self.runner_temp = Path(tempfile.mkdtemp(prefix="runner-", dir=self.tmp))
         self.github_env = self.runner_temp / "github_env"
         self.github_env.touch()
-        self.output = self.runner_temp / "github_output"
-        self.output.touch()
+        self.step_outputs: dict[str, dict[str, str]] = {}
         self.env_extra: dict[str, str] = {}
         sums = "".join(f"{_sha(data)}  {name}\n" for name, data in self.files.items())
         code, recorded = _recorded_hashes(sums)
         self.assertEqual(0, code)
-        self.assets_outputs = dict(line.split("=", 1) for line in recorded.splitlines())
-        self.expected = {SDIST: self.assets_outputs["sdist_sha256"], WHEEL: self.assets_outputs["wheel_sha256"]}
-        self.assertEqual({name: _sha(data) for name, data in self.files.items()}, self.expected)
+        self.assets_outputs = _assets_outputs(recorded)
+        self.expected = {name: _sha(data) for name, data in self.files.items()}
+        self.assertEqual(
+            self.expected,
+            {SDIST: self.assets_outputs.get("sdist_sha256"), WHEEL: self.assets_outputs.get("wheel_sha256")},
+        )
         self.shipped = dict(self.files)
 
     # -- cenário ---------------------------------------------------------------------------------------
@@ -340,7 +401,6 @@ class PypiJobSimulationTests(unittest.TestCase):
             "FAKE_API": str(self.api_file),
             "GITHUB_REPOSITORY": "example/getbrolls",
             "GITHUB_ENV": str(self.github_env),
-            "GITHUB_OUTPUT": str(self.output),
             "RUNNER_TEMP": str(self.runner_temp),
             "FAKE_INDEX": str(self.index_file),
             "FAKE_RELEASE": str(self.release),
@@ -384,14 +444,48 @@ class PypiJobSimulationTests(unittest.TestCase):
             self.after_publish()
         return ok
 
+    def _condition(self, step: Step) -> bool:
+        """O `if:` do passo, no único formato que o job usa: `steps.<id>.outputs.<nome> == '<valor>'`."""
+        expression = step.keys.get("if")
+        if not expression:
+            return True
+        found = re.fullmatch(r"steps\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_]+) == '([^']*)'", expression)
+        self.assertIsNotNone(found, expression)
+        assert found is not None
+        return self.step_outputs.get(found.group(1), {}).get(found.group(2), "") == found.group(3)
+
+    def _run_step(self, step: Step, env: dict[str, str]) -> int:
+        """Um bloco `run:` no bash do runner; guarda a saída, o código e as saídas do passo pelo `id`."""
+        script = self.runner_temp / "step.sh"
+        script.write_text(step.run, encoding="utf-8")
+        step_env = dict(env)
+        step_env.update(dict.fromkeys(step.env, "token-de-teste"))
+        output = self.runner_temp / "github_output"
+        output.write_text("", encoding="utf-8")
+        step_env["GITHUB_OUTPUT"] = str(output)
+        done = subprocess.run(
+            [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=self.tmp,
+            env=step_env,
+            timeout=120,
+            check=False,
+        )
+        self.results.append((step.name, done.returncode, done.stdout + done.stderr))
+        if _step_id(step):
+            self.step_outputs[_step_id(step)] = dict(
+                line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line
+            )
+        return done.returncode
+
     def run_job(self, *, publish_effect: bool = True) -> bool:
         for name, data in self.shipped.items():
             (self.release / name).write_bytes(data)
         env = self._env()
         for step in _pypi_steps():
-            if step.keys.get("if") == "steps.plan.outputs.upload == 'true'" and "upload=true" not in (
-                self.output.read_text(encoding="utf-8")
-            ):
+            if not self._condition(step):
                 continue
             if step.uses:
                 if publish_effect:
@@ -401,25 +495,11 @@ class PypiJobSimulationTests(unittest.TestCase):
                     folder = re.sub(r"\$\{\{\s*runner\.temp\s*\}\}", str(self.runner_temp), step.with_["packages-dir"])
                     self.uploaded.extend(sorted(item.name for item in Path(folder).iterdir()))
                 continue
-            script = self.runner_temp / "step.sh"
-            script.write_text(step.run, encoding="utf-8")
-            step_env = dict(env)
-            step_env.update(dict.fromkeys(step.env, "token-de-teste"))
-            done = subprocess.run(
-                [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                cwd=self.tmp,
-                env=step_env,
-                timeout=120,
-                check=False,
-            )
-            self.results.append((step.name, done.returncode, done.stdout + done.stderr))
+            code = self._run_step(step, env)
             for line in self.github_env.read_text(encoding="utf-8").splitlines():
                 key, _, value = line.partition("=")
                 env[key] = value
-            if done.returncode != 0:
+            if code != 0:
                 return False
         return True
 
@@ -504,6 +584,14 @@ class PypiJobSimulationTests(unittest.TestCase):
         self.assertFalse(self.run_job())
         self.assertEqual(PLAN, self.failed())
         self.assertIn(extra, self.text(PLAN))
+        self.assertEqual([], self.uploaded)
+
+    def test_a_filename_listed_twice_on_the_index_stops_the_planning(self):
+        self.index(self.expected)
+        self.env_extra["FAKE_DUPLICATED"] = json.dumps([SDIST])
+        self.assertFalse(self.run_job())
+        self.assertEqual(PLAN, self.failed())
+        self.assertIn(SDIST, self.text(PLAN))
         self.assertEqual([], self.uploaded)
 
     def test_a_yanked_expected_file_stops_the_planning(self):
