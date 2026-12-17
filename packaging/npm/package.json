@@ -1,7 +1,7 @@
 {
   "name": "getbrolls",
   "version": "2.6.4",
-  "description": "Launcher for the getbrolls Python package: runs the PyPI release of the same version through uvx or pipx.",
+  "description": "Launcher for the getbrolls Python package: runs the PyPI release of the same version through uvx.",
   "license": "AGPL-3.0-only",
   "author": "Bruno Moreira",
   "homepage": "https://github.com/engenheirodevideo/get-brolls",

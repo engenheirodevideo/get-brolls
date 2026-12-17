@@ -79,6 +79,14 @@ class ManifestTests(unittest.TestCase):
         self.assertNotRegex(source, r"shell:\s*true|\bexec(Sync|File|FileSync)?\(|\bfork\(")
         self.assertIn("shell: false", source)
 
+    def test_the_description_and_readme_promise_nothing_about_pipx_or_permanent_installs(self):
+        description = _manifest()["description"]
+        self.assertIn("uvx", description)
+        self.assertNotIn("pipx", description)
+        text = (NPM / "README.md").read_text(encoding="utf-8")
+        self.assertIn("No permanent CLI installation is required", text)
+        self.assertNotIn("Nothing is installed permanently", text)
+
     def test_the_readme_names_the_python_package_the_launcher_runs(self):
         text = (NPM / "README.md").read_text(encoding="utf-8")
         for needle in ("uvx", "pipx", "uv tool install", "npx getbrolls", "AGPL-3.0-only"):

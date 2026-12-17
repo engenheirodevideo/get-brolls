@@ -11,7 +11,7 @@ npx getbrolls doctor
 ## What it does
 
 - Runs `uvx --isolated --python 3.13 getbrolls==<version> <arguments>`. `--isolated` keeps uvx from reusing an already installed tool environment, so the PyPI release is what runs; resolution still follows the uv indexes you have configured. `uvx` (part of [uv](https://docs.astral.sh/uv/)) is the only runner: `pipx run` can pick a local `__pypackages__` application over the pinned package, so it is not used.
-- Nothing is installed permanently, but nothing is free of downloads either: npm fetches this launcher, `uvx` downloads the PyPI package into its cache and, if no suitable Python exists, downloads Python as well. `setup` then keeps its runtime (yt-dlp, Playwright CLI and the pinned tools) in the `getbrolls` home folder.
+- No permanent CLI installation is required, but nothing is free of downloads either: npm fetches this launcher, `uvx` downloads the PyPI package into its cache and, if no suitable Python exists, downloads Python as well. `setup` then keeps its runtime (yt-dlp, Playwright CLI and the pinned tools) in the `getbrolls` home folder.
 - Without `uvx` it prints how to install `uv` (and the separate `pipx install getbrolls` route) and exits with status 127. The launcher never installs `uv` itself.
 - The launcher looks for `uvx` in the absolute `PATH` entries only: it skips the current directory, every `node_modules/.bin` and any executable that resolves into one of them. npm itself can still pick a locally installed command before the launcher starts, so run `npx getbrolls` from a trusted folder.
 - No shell is involved: arguments reach the program exactly as typed. Standard input, output and error are inherited and the exit status of `uvx` is the exit status of the launcher.
