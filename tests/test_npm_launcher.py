@@ -116,7 +116,7 @@ class ManifestTests(unittest.TestCase):
         if not NODE:
             self.skipTest("node ausente no PATH")
         done = subprocess.run(
-            [NODE, "--test", str(NPM / "test")],
+            [NODE, "--test", str(NPM / "test" / "launcher.test.js")],
             capture_output=True,
             text=True,
             encoding="utf-8",
