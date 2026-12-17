@@ -6,6 +6,7 @@ escreve, numa passada só, a versão nova em:
 
 - `scripts/getbrolls/__init__.py` (`__version__`);
 - `package.json` (`version`, round-trip `json.dumps(indent=2)` + `\n`);
+- `packaging/npm/package.json` (`version` do lançador npm, que roda o PyPI da mesma versão);
 - `package-lock.json` (`version` na raiz e em `packages[""]`, duas
   ocorrências);
 - `.claude-plugin/plugin.json` (`version`);
@@ -99,7 +100,7 @@ def _write_init(root: Path, version: str, _date_str: str) -> None:
     _write(path, new_text)
 
 
-# -- package.json and .claude-plugin/plugin.json: a top-level "version" ------
+# -- package.json, packaging/npm/package.json and .claude-plugin/plugin.json: a top-level "version" ------
 
 
 def _json_version_target(rel: str) -> Target:
@@ -425,6 +426,7 @@ def pins_targets(root: Path) -> list[Target]:
 TARGETS: list[Target] = [
     Target("scripts/getbrolls/__init__.py", _check_init, _write_init),
     _json_version_target("package.json"),
+    _json_version_target("packaging/npm/package.json"),
     Target("package-lock.json", _check_package_lock, _write_package_lock),
     _json_version_target(".claude-plugin/plugin.json"),
     Target(

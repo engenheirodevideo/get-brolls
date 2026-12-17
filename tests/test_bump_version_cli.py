@@ -46,6 +46,7 @@ class BumpFixture(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.put("scripts/getbrolls/__init__.py", f'"""x."""\n__version__ = "{OLD}"\n')
         self.put("package.json", _dump({"name": "x", "version": OLD}))
+        self.put("packaging/npm/package.json", _dump({"name": "y", "version": OLD, "bin": {"y": "bin/y.js"}}))
         self.put(
             "package-lock.json",
             _dump(
@@ -91,6 +92,9 @@ class BumpWriteTests(BumpFixture):
         self.assertEqual(f"versão atualizada para {NEW}.\n", out)
         self.assertIn(f'__version__ = "{NEW}"', self.get("scripts/getbrolls/__init__.py"))
         self.assertEqual({"name": "x", "version": NEW}, json.loads(self.get("package.json")))
+        self.assertEqual(
+            {"name": "y", "version": NEW, "bin": {"y": "bin/y.js"}}, json.loads(self.get("packaging/npm/package.json"))
+        )
         lock = json.loads(self.get("package-lock.json"))
         self.assertEqual(
             (NEW, NEW, "9"),
@@ -155,7 +159,8 @@ class BumpWriteTests(BumpFixture):
 
     def test_package_lock_without_root_entry_only_bumps_the_top_level(self):
         self.put("package-lock.json", _dump({"version": OLD, "packages": {"node_modules/a": {"version": "9"}}}))
-        bump_version.targets(self.root)[2].write(self.root, NEW, DATE)
+        (lock_target,) = (target for target in bump_version.targets(self.root) if target.name == "package-lock.json")
+        lock_target.write(self.root, NEW, DATE)
         lock = json.loads(self.get("package-lock.json"))
         self.assertEqual(NEW, lock["version"])
         self.assertEqual({"node_modules/a": {"version": "9"}}, lock["packages"])
@@ -171,6 +176,7 @@ class BumpCheckTests(BumpFixture):
         for name in (
             "scripts/getbrolls/__init__.py",
             "package.json",
+            "packaging/npm/package.json",
             "package-lock.json",
             ".claude-plugin/plugin.json",
             ".claude-plugin/marketplace.json",
