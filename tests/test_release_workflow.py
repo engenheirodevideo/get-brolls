@@ -122,7 +122,9 @@ class Run:
         if job == "release":
             output.write_text("", encoding="utf-8")
         else:
-            outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line)
+            outputs = dict(
+                line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line
+            )
             env["RELEASE_ID"] = outputs["release_id"]
         for step in workflow_steps(WORKFLOW)[job]:
             if step.uses or step.name in NOT_SIMULATED:
@@ -389,7 +391,39 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual(1, len(run.calls("edit")))
             self.assert_no_upload_to_a_published_release(run)
 
+    def test_a_prerelease_version_cannot_pass_the_real_version_gate(self):
+        """O preflight e o `bump_version` de verdade recusam uma versão com sufixo: tag de pré-lançamento não publica."""
+        tag_version = "2.7.0-rc.1"
+        bump = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "bump_version.py"), tag_version, "--check"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        self.assertEqual(2, bump.returncode, bump.stdout + bump.stderr)
+        self.assertIn("versão inválida", bump.stderr)
+        shell = shutil.which("bash")
+        if not shell:
+            self.skipTest("bash ausente no PATH")
+        preflight = subprocess.run(
+            [shell, str(ROOT / "scripts" / "preflight.sh"), "--version", tag_version],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={
+                "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}",
+                "HOME": str(self.tmp),
+            },
+            timeout=300,
+            check=False,
+        )
+        self.assertEqual(1, preflight.returncode, preflight.stdout[-1500:] + preflight.stderr[-1500:])
+        self.assertIn("PREFLIGHT FALHOU: versão coerente", preflight.stderr)
+
     def test_prerelease_tag_is_created_as_a_draft_prerelease(self):
+        # Defesa em profundidade: se o preflight deixasse passar uma versão com sufixo, a release sairia marcada
+        # como pré-lançamento (e o job pypi não roda: ver `stable` em test_pypi_publish).
         for index, shell in enumerate(_shells()):
             with self.subTest(shell=shell):
                 base = self.tmp / f"pre-{index}"

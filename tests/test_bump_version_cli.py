@@ -66,7 +66,8 @@ class BumpFixture(unittest.TestCase):
         self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add owner/repo#v{OLD}` |\n")
         self.put(
             "docs/GUIDE.md",
-            f'/plugin marketplace add owner/repo#v{OLD}\ngit clone --branch v{OLD} --depth 1 url\nrequires = "=={OLD}"\n',
+            f"/plugin marketplace add owner/repo#v{OLD}\ngit clone --branch v{OLD} --depth 1 url\n"
+            f'requires = "=={OLD}"\n',
         )
         self.put("docs/QUALITY.md", f"# Qualidade e evidências — GET B-ROLLS {OLD}\n\ntexto\n")
         self.put(
@@ -225,7 +226,9 @@ class BumpCheckTests(BumpFixture):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add owner/repo#v{OLD}` |\n")
         code, _, err = self.run_main(NEW, "--check")
-        self.assertEqual((1, f"fora de sincronia com a versão {NEW}:\n  - AGENTS.md (referências de instalação)\n"), (code, err))
+        self.assertEqual(
+            (1, f"fora de sincronia com a versão {NEW}:\n  - AGENTS.md (referências de instalação)\n"), (code, err)
+        )
 
     def test_check_flags_one_stale_occurrence_among_current_ones(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
@@ -342,7 +345,9 @@ class BumpRefusalTests(BumpFixture):
         self.assert_write_refused("docs/MANUAL.md", "# Manual\n", "linha de versão não encontrada")
 
     def test_a_reference_document_without_its_references_is_refused(self):
-        self.assert_write_refused("docs/GUIDE.md", f"/plugin marketplace add o/r#v{OLD}\n", "referência 'clone' não encontrada")
+        self.assert_write_refused(
+            "docs/GUIDE.md", f"/plugin marketplace add o/r#v{OLD}\n", "referência 'clone' não encontrada"
+        )
 
     def test_schema_without_id(self):
         self.assert_write_refused("schemas/a.schema.json", '{"type": "object"}\n', r"\$id não encontrado")

@@ -113,8 +113,53 @@ sys.exit(2)
 """
 
 
+# Os inputs que a versão fixada da Action (`pypa/gh-action-pypi-publish`) declara no `action.yml`.
+ACTION_INPUTS = frozenset(
+    {
+        "user",
+        "password",
+        "repository-url",
+        "repository_url",
+        "packages-dir",
+        "packages_dir",
+        "verify-metadata",
+        "verify_metadata",
+        "skip-existing",
+        "skip_existing",
+        "verbose",
+        "print-hash",
+        "print_hash",
+        "attestations",
+    }
+)
 SHA = "a" * 40
 RELEASE_ID = 4242
+
+
+def _recorded_hashes(sums: str) -> tuple[int, str]:
+    """O passo `Record the verified SHA-256 values` do job assets, de verdade, sobre um `dist.sha256`."""
+    (step,) = (step for step in workflow_steps(WORKFLOW)["assets"] if step.name == HASHES)
+    with tempfile.TemporaryDirectory(prefix="gb-hashes-") as folder:
+        temp = Path(folder)
+        (temp / "dist.sha256").write_text(sums, encoding="utf-8")
+        output = temp / "output"
+        output.touch()
+        done = subprocess.run(
+            [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={
+                "PATH": os.environ.get("PATH", ""),
+                "RUNNER_TEMP": folder,
+                "GITHUB_OUTPUT": str(output),
+                "SDIST_NAME": SDIST,
+                "WHEEL_NAME": WHEEL,
+            },
+            timeout=60,
+            check=False,
+        )
+        return done.returncode, output.read_text(encoding="utf-8")
 
 
 def _sha(data: bytes) -> str:
@@ -260,7 +305,12 @@ class PypiJobSimulationTests(unittest.TestCase):
         self.output = self.runner_temp / "github_output"
         self.output.touch()
         self.env_extra: dict[str, str] = {}
-        self.expected = {name: _sha(data) for name, data in self.files.items()}
+        sums = "".join(f"{_sha(data)}  {name}\n" for name, data in self.files.items())
+        code, recorded = _recorded_hashes(sums)
+        self.assertEqual(0, code)
+        self.assets_outputs = dict(line.split("=", 1) for line in recorded.splitlines())
+        self.expected = {SDIST: self.assets_outputs["sdist_sha256"], WHEEL: self.assets_outputs["wheel_sha256"]}
+        self.assertEqual({name: _sha(data) for name, data in self.files.items()}, self.expected)
         self.shipped = dict(self.files)
 
     # -- cenário ---------------------------------------------------------------------------------------
@@ -287,46 +337,69 @@ class PypiJobSimulationTests(unittest.TestCase):
             "LC_ALL": "C",
             "GITHUB_REF_NAME": TAG,
             "GITHUB_SHA": SHA,
-            "RELEASE_ID": str(RELEASE_ID),
             "FAKE_API": str(self.api_file),
             "GITHUB_REPOSITORY": "example/getbrolls",
             "GITHUB_ENV": str(self.github_env),
             "GITHUB_OUTPUT": str(self.output),
             "RUNNER_TEMP": str(self.runner_temp),
-            "EXPECTED_SDIST_SHA256": self.expected[SDIST],
-            "EXPECTED_WHEEL_SHA256": self.expected[WHEEL],
             "FAKE_INDEX": str(self.index_file),
             "FAKE_RELEASE": str(self.release),
             "VERSION_TAG": TAG,
             "PYPI_POLL_SECONDS": "0",
         }
+        env.update(self._job_env())
         env.update(self.env_extra)
         return env
 
-    def _publish(self) -> None:
-        upload = self.runner_temp / "pypi-upload"
+    def _job_env(self) -> dict[str, str]:
+        """O `env:` do job, resolvido como o runner: as saídas do job assets e do job release."""
+        values = {"needs.assets.outputs." + key: value for key, value in self.assets_outputs.items()}
+        values["needs.release.outputs.release_id"] = str(RELEASE_ID)
+        block = _job_text().split("    env:\n", 1)[1].split("    steps:\n", 1)[0]
+        resolved = {}
+        for line in block.splitlines():
+            key, _, raw = line.strip().partition(": ")
+            expression = re.fullmatch(r"\$\{\{\s*(.+?)\s*\}\}", raw)
+            self.assertIsNotNone(expression, line)
+            assert expression is not None
+            resolved[key] = values[expression.group(1)]  # KeyError: o workflow lê uma saída que não existe
+        return resolved
+
+    def _publish(self, step: Step) -> bool:
+        """A Action: envia o que está em `packages-dir` ao índice, com os inputs que o passo declara."""
+        self.assertLessEqual(set(step.with_), ACTION_INPUTS, "input que a Action fixada não declara")
+        folder = Path(re.sub(r"\$\{\{\s*runner\.temp\s*\}\}", str(self.runner_temp), step.with_["packages-dir"]))
+        skip_existing = step.with_.get("skip-existing", "false") == "true"
         index = self.indexed()
-        for path in sorted(upload.iterdir()):
+        ok = True
+        for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+            if path.name in index and not skip_existing:
+                self.results.append((step.name, 1, f"{path.name} já existe"))
+                ok = False
+                break
             self.uploaded.append(path.name)
-            index.setdefault(path.name, _sha(path.read_bytes()))  # skip-existing: o que já existe não muda
+            index.setdefault(path.name, _sha(path.read_bytes()))
         self.index(index)
-        if self.after_publish:
+        if ok and self.after_publish:
             self.after_publish()
+        return ok
 
     def run_job(self, *, publish_effect: bool = True) -> bool:
         for name, data in self.shipped.items():
             (self.release / name).write_bytes(data)
         env = self._env()
         for step in _pypi_steps():
-            if step.uses:
-                if self.output.read_text(encoding="utf-8").count("upload=true") and publish_effect:
-                    self._publish()
-                elif self.output.read_text(encoding="utf-8").count("upload=true"):
-                    self.uploaded.extend(sorted(p.name for p in (self.runner_temp / "pypi-upload").iterdir()))
-                continue
             if step.keys.get("if") == "steps.plan.outputs.upload == 'true'" and "upload=true" not in (
                 self.output.read_text(encoding="utf-8")
             ):
+                continue
+            if step.uses:
+                if publish_effect:
+                    if not self._publish(step):
+                        return False
+                elif step.with_.get("packages-dir"):
+                    folder = re.sub(r"\$\{\{\s*runner\.temp\s*\}\}", str(self.runner_temp), step.with_["packages-dir"])
+                    self.uploaded.extend(sorted(item.name for item in Path(folder).iterdir()))
                 continue
             script = self.runner_temp / "step.sh"
             script.write_text(step.run, encoding="utf-8")
@@ -480,7 +553,7 @@ class PypiJobSimulationTests(unittest.TestCase):
 
     def test_the_release_is_rechecked_before_the_upload(self):
         self.assertTrue(self.run_job(), self.results)
-        self.assertEqual(0, [code for name, code, _out in self.results if name == RECHECK][0])
+        self.assertEqual([0], [code for name, code, _out in self.results if name == RECHECK])
 
     def test_nothing_is_rechecked_when_there_is_nothing_to_upload(self):
         self.index(self.expected)
@@ -527,28 +600,7 @@ class PypiJobSimulationTests(unittest.TestCase):
 
 class RecordedHashesTests(unittest.TestCase):
     def run_step(self, sums: str) -> tuple[int, str]:
-        (step,) = (step for step in workflow_steps(WORKFLOW)["assets"] if step.name == HASHES)
-        with tempfile.TemporaryDirectory(prefix="gb-hashes-") as folder:
-            temp = Path(folder)
-            (temp / "dist.sha256").write_text(sums, encoding="utf-8")
-            output = temp / "output"
-            output.touch()
-            done = subprocess.run(
-                [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                env={
-                    "PATH": os.environ.get("PATH", ""),
-                    "RUNNER_TEMP": folder,
-                    "GITHUB_OUTPUT": str(output),
-                    "SDIST_NAME": SDIST,
-                    "WHEEL_NAME": WHEEL,
-                },
-                timeout=60,
-                check=False,
-            )
-            return done.returncode, output.read_text(encoding="utf-8")
+        return _recorded_hashes(sums)
 
     def test_the_outputs_are_the_recorded_hash_of_each_file_by_whole_name(self):
         sdist, wheel = "a" * 64, "b" * 64

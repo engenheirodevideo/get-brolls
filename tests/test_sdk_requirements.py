@@ -13,7 +13,7 @@ import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: d
 from _cli import run_cli
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
-from getbrolls import __version__, _paths
+from getbrolls import _paths
 from getbrolls.sdk import requirements
 
 EMPTY = {"python": [], "binaries": [], "runtimes": {}, "services": []}

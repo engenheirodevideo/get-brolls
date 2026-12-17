@@ -123,7 +123,7 @@ class InstallDocsTests(unittest.TestCase):
             self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n`]*getbrolls==", relative)
 
     def test_every_pinned_release_reference_in_the_docs_is_the_current_version(self):
-        """Plugin, clone e exemplos citam a versão em uso: o `bump_version.py` as reescreve e este teste confere os documentos."""
+        """Plugin, clone e exemplos citam a versão em uso: o `bump_version.py` as reescreve; aqui se confere."""
         pattern = re.compile(r"#v(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)|getbrolls==(\d+\.\d+\.\d+)")
         for relative in (*self.DOCS, "AGENTS.md"):
             found = [next(part for part in match.groups() if part) for match in pattern.finditer(self.read(relative))]
@@ -133,8 +133,12 @@ class InstallDocsTests(unittest.TestCase):
     def test_npx_needs_uvx_only_and_the_docs_do_not_claim_that_nothing_is_downloaded(self):
         for relative in (*self.DOCS, "packaging/PYPI.md", "packaging/npm/README.md"):
             text = self.read(relative)
-            self.assertNotRegex(text, r"(?i)never downloads|without installing anything|sem instalar nada.{0,40}npx", relative)
-            self.assertNotRegex(text, r"(?i)npx[^\n]{0,200}\(or `pipx run`\)|npx[^\n]{0,200}\(ou `pipx run`\)", relative)
+            self.assertNotRegex(
+                text, r"(?i)never downloads|without installing anything|sem instalar nada.{0,40}npx", relative
+            )
+            self.assertNotRegex(
+                text, r"(?i)npx[^\n]{0,200}\(or `pipx run`\)|npx[^\n]{0,200}\(ou `pipx run`\)", relative
+            )
             for sentence in re.findall(r"[^.\n]*`npx getbrolls <(?:command|comando)>`[^\n]*", text):
                 self.assertIn("uvx", sentence, relative)
                 self.assertRegex(sentence, r"(?i)cache", relative)
