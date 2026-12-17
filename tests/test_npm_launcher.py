@@ -51,7 +51,7 @@ class ManifestTests(unittest.TestCase):
         manifest = _manifest()
         self.assertEqual("getbrolls", manifest["name"])
         self.assertEqual("AGPL-3.0-only", manifest["license"])
-        self.assertEqual({"getbrolls": "bin/getbrolls.js"}, manifest["bin"])
+        self.assertEqual({"getbrolls": "bin/getbrolls.js", "get-brolls": "bin/getbrolls.js"}, manifest["bin"])
         for key in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "scripts"):
             self.assertNotIn(key, manifest, key)
         self.assertNotIn("bundleDependencies", manifest)

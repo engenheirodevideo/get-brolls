@@ -43,6 +43,7 @@ Security = "https://github.com/engenheirodevideo/get-brolls/security/policy"
 
 [project.scripts]
 getbrolls = "getbrolls.cli:entrypoint"
+get-brolls = "getbrolls.cli:entrypoint"
 
 [tool.hatch.version]
 path = "scripts/getbrolls/__init__.py"

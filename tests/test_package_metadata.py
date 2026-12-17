@@ -62,6 +62,11 @@ class ProjectMetadataTests(unittest.TestCase):
         for url in urls.values():
             self.assertTrue(url.startswith(REPO), url)
 
+    def test_both_command_names_start_the_same_entry_point(self):
+        scripts = _project()["scripts"]
+        self.assertEqual({"getbrolls", "get-brolls"}, set(scripts))
+        self.assertEqual({"getbrolls.cli:entrypoint"}, set(scripts.values()))
+
     def test_keywords_are_present_and_unique(self):
         keywords = _project()["keywords"]
         self.assertGreaterEqual(len(keywords), 5)

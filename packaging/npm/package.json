@@ -23,7 +23,8 @@
     "agent-skill"
   ],
   "bin": {
-    "getbrolls": "bin/getbrolls.js"
+    "getbrolls": "bin/getbrolls.js",
+    "get-brolls": "bin/getbrolls.js"
   },
   "files": [
     "bin",

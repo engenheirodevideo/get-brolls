@@ -309,6 +309,12 @@ class WheelInstallTests(unittest.TestCase):
             self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
             self.assertIn("dados: wheel", done.stdout)
 
+    def test_the_hyphenated_command_is_the_same_program(self):
+        script = self.venv_bin / ("get-brolls.exe" if os.name == "nt" else "get-brolls")
+        done = self.run_argv([script, "--version"])
+        self.assertEqual(0, done.returncode, _tail(done))
+        self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
+
     def test_rules_init_rules_init_brief_review(self):
         project = self.project("fluxo")
         self.gb_json("rules", "--project", project)
