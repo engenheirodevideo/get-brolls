@@ -1,0 +1,85 @@
+"""Os metadados do pacote no PyPI: descrição longa própria, links absolutos, URLs e palavras-chave."""
+
+import re
+import tomllib
+import unittest
+
+import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT
+
+REPO = "https://github.com/engenheirodevideo/get-brolls"
+LONG_DESCRIPTION = "packaging/PYPI.md"
+LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
+
+
+def _project():
+    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+
+
+def _description():
+    return (ROOT / LONG_DESCRIPTION).read_text(encoding="utf-8")
+
+
+class LongDescriptionTests(unittest.TestCase):
+    def test_pyproject_uses_the_dedicated_description_not_the_readme(self):
+        self.assertEqual(LONG_DESCRIPTION, _project()["readme"])
+
+    def test_every_link_is_absolute_because_pypi_has_no_repository_to_resolve_against(self):
+        links = [next(part for part in match.groups() if part) for match in LINK.finditer(_description())]
+        self.assertTrue(links)
+        for link in links:
+            self.assertTrue(link.startswith("https://"), link)
+        self.assertNotRegex(_description(), r"!\[")
+
+    def test_repository_links_point_at_the_default_branch_or_the_repository_root(self):
+        for link in re.findall(rf"{re.escape(REPO)}\S*?(?=[)>\s]|$)", _description()):
+            self.assertRegex(link, rf"^{re.escape(REPO)}(/blob/main/\S+|/security/policy|)$", link)
+
+    def test_it_installs_with_uv_then_runs_setup_and_doctor_in_that_order(self):
+        block = re.search(r"```sh\n(.*?)```", _description(), re.DOTALL)
+        self.assertIsNotNone(block)
+        lines = block.group(1).splitlines() if block else []
+        self.assertEqual(["uv tool install --python 3.13 getbrolls", "getbrolls setup", "getbrolls doctor"], lines)
+
+    def test_english_comes_first_and_the_portuguese_section_is_short(self):
+        text = _description()
+        portuguese = text.index("## Português")
+        self.assertLess(text.index("## Install"), portuguese)
+        english_tail = text.index("## License and links")
+        self.assertLess(english_tail - portuguese, 1800)
+
+
+class ProjectMetadataTests(unittest.TestCase):
+    def test_urls_cover_documentation_source_issues_and_security(self):
+        urls = _project()["urls"]
+        for name in ("Homepage", "Documentation", "Source", "Issues", "Security"):
+            self.assertIn(name, urls)
+        self.assertEqual(REPO, urls["Source"])
+        self.assertEqual(f"{REPO}/issues", urls["Issues"])
+        self.assertEqual(f"{REPO}/security/policy", urls["Security"])
+        for url in urls.values():
+            self.assertTrue(url.startswith(REPO), url)
+
+    def test_keywords_are_present_and_unique(self):
+        keywords = _project()["keywords"]
+        self.assertGreaterEqual(len(keywords), 5)
+        self.assertEqual(len(keywords), len(set(keywords)))
+        self.assertIn("b-roll", keywords)
+
+    def test_license_stays_an_spdx_expression_without_a_license_classifier(self):
+        project = _project()
+        self.assertEqual("AGPL-3.0-only", project["license"])
+        self.assertFalse([item for item in project["classifiers"] if item.startswith("License ::")])
+        self.assertIn("Topic :: Multimedia :: Video", project["classifiers"])
+
+    def test_the_sdist_ships_the_description_and_keeps_the_npm_launcher_out(self):
+        allowlist = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"][
+            "targets"
+        ]["sdist"]["only-include"]
+        self.assertIn(LONG_DESCRIPTION, allowlist)
+        self.assertIn("packaging/data_manifest.txt", allowlist)
+        self.assertNotIn("packaging", allowlist)
+
+
+if __name__ == "__main__":
+    unittest.main()
