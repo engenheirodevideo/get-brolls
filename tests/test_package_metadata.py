@@ -130,6 +130,15 @@ class InstallDocsTests(unittest.TestCase):
             self.assertTrue(found, relative)
             self.assertEqual({__version__}, set(found), relative)
 
+    def test_npx_needs_uvx_only_and_the_docs_do_not_claim_that_nothing_is_downloaded(self):
+        for relative in (*self.DOCS, "packaging/PYPI.md", "packaging/npm/README.md"):
+            text = self.read(relative)
+            self.assertNotRegex(text, r"(?i)never downloads|without installing anything|sem instalar nada.{0,40}npx", relative)
+            self.assertNotRegex(text, r"(?i)npx[^\n]{0,200}\(or `pipx run`\)|npx[^\n]{0,200}\(ou `pipx run`\)", relative)
+            for sentence in re.findall(r"[^.\n]*`npx getbrolls <(?:command|comando)>`[^\n]*", text):
+                self.assertIn("uvx", sentence, relative)
+                self.assertRegex(sentence, r"(?i)cache", relative)
+
     def test_issue_templates_name_npx_as_an_install_kind(self):
         for name in ("bug_report.md", "question.md"):
             text = self.read(f".github/ISSUE_TEMPLATE/{name}")

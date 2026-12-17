@@ -61,7 +61,7 @@ getbrolls setup
 getbrolls doctor
 ```
 
-O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Para só experimentar, `npx getbrolls <comando>` roda a mesma versão pelo `uvx`, que precisa estar no `PATH`; para o uso diário, prefira a instalação acima.
+O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Para só experimentar, sem instalar o comando de forma permanente, `npx getbrolls <comando>` precisa apenas do `uvx` (que vem com o `uv`) no `PATH`: o `uvx` baixa o pacote e o guarda em cache e, se faltar, baixa também o Python, e o `setup` guarda o runtime em `$GB_HOME`; para o uso diário, prefira a instalação acima.
 
 **Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.md#como-skill-codex-claude-code-e-outros-agentes).
 
