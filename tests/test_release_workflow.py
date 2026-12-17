@@ -270,7 +270,8 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 
     def test_release_workflow_publishes_only_a_verified_draft(self):
         """A release nasce rascunho e só vira pública no último passo, depois de os arquivos conferirem."""
-        release = WORKFLOW.read_text(encoding="utf-8")
+        # O job `pypi` vem depois e só lê a release já pública (tests/test_pypi_publish.py).
+        release = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[0]
         steps = release.split("\n      - ")[1:]
         names = [re.match(r"(?:name: (.+)|uses: )", step) for step in steps]
         self.assertEqual("Publish the release", names[-1] and names[-1].group(1))
