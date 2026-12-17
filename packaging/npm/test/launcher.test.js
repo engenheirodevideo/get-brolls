@@ -87,7 +87,7 @@ test('runs the exact version through uvx with the arguments untouched', async ()
   await main({ version: '9.8.7', args, ...env });
   assert.equal(env.calls.length, 1);
   assert.equal(env.calls[0].command, '/usr/bin/uvx');
-  assert.deepEqual(env.calls[0].args, ['--python', '3.13', 'getbrolls==9.8.7', ...args]);
+  assert.deepEqual(env.calls[0].args, ['--isolated', '--python', '3.13', 'getbrolls==9.8.7', ...args]);
   assert.equal(env.calls[0].options.shell, false);
   assert.equal(env.calls[0].options.stdio, 'inherit');
   assert.deepEqual(env.proc.exits, [0]);
@@ -212,7 +212,7 @@ test('the only runner is uvx, pinned to the version', () => {
   const list = runners('2.6.4', ['x']);
   assert.equal(list.length, 1);
   assert.equal(list[0].command, 'uvx');
-  assert.deepEqual(list[0].args, ['--python', '3.13', 'getbrolls==2.6.4', 'x']);
+  assert.deepEqual(list[0].args, ['--isolated', '--python', '3.13', 'getbrolls==2.6.4', 'x']);
 });
 
 

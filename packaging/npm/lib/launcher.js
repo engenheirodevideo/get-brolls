@@ -25,7 +25,7 @@ const HINT = [
 /** The runners to try, in order (only uvx: pipx run can pick a local `__pypackages__` app), for exactly `version` of the PyPI package. */
 function runners(version, args) {
   const requirement = `getbrolls==${version}`;
-  return [{ command: 'uvx', args: ['--python', PYTHON, requirement, ...args] }];
+  return [{ command: 'uvx', args: ['--isolated', '--python', PYTHON, requirement, ...args] }];
 }
 
 /**

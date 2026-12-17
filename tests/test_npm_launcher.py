@@ -175,7 +175,7 @@ class LauncherProcessTests(unittest.TestCase):
         args = ["review", "--project", "/tmp/a b", "$(touch pwned)", "*", "", "--", "--x=1"]
         done = self.run_launcher(*args, stdin="entrada\n")
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(["--python", "3.13", f"getbrolls=={__version__}", *args], self.argv("uvx"))
+        self.assertEqual(["--isolated", "--python", "3.13", f"getbrolls=={__version__}", *args], self.argv("uvx"))
         self.assertEqual("entrada\n", (self.log / "uvx.stdin").read_text(encoding="utf-8"))
         self.assertFalse((Path.cwd() / "pwned").exists())
 
@@ -408,6 +408,9 @@ class RealUvxTests(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertEqual(args, json.loads(done.stdout.splitlines()[-1]))
         self.assertEqual(7, self.run_launcher("doctor", WHEEL_EXIT="7").returncode)
+        version = self.run_launcher("--version")
+        self.assertEqual(0, version.returncode, version.stderr[-2000:])
+        self.assertEqual(["--version"], json.loads(version.stdout.splitlines()[-1]))
 
 
 if __name__ == "__main__":
