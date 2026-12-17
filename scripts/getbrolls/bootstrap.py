@@ -61,6 +61,7 @@ from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tes
     PIP_NETWORK_FAILED,
     PIP_VERSION_FAILED,
     PROBE_FAILED,
+    PYTHON_UNSUPPORTED,
     RUNTIME_STEPS,
     STEP_IDS,
     STEP_TIMEOUT_S,
@@ -502,8 +503,18 @@ def _hold_failed(steps: list[dict], entries: list[dict]) -> None:
         step.update(ok=False, note=entry["error"], commands=[fix])
 
 
+def _require_supported_python() -> None:
+    """Recusa, antes de tocar no runtime, um Python fora de 3.11–3.14 (o `uv` ignora o limite superior do pacote)."""
+    major, minor = sys.version_info[:2]
+    if (3, 11) <= (major, minor) <= (3, 14):
+        return
+    message = PYTHON_UNSUPPORTED.format(version=f"{major}.{minor}", command=_paths.REINSTALL_COMMAND)
+    raise _refused("python_unsupported", UsageError(message))
+
+
 def install(upgrade: str | None = None) -> dict:
     """Instala as duas partes do runtime e devolve o `check()` com o que foi feito."""
+    _require_supported_python()
     started = time.monotonic()
     _progress("conferindo a venv do yt-dlp")
     venv, upgraded = ensure_venv(upgrade == "ytdlp")
