@@ -8,7 +8,7 @@ tags: [get-brolls, documentation]
 
 # Contribuição
 
-Leia [AGENTS](AGENTS.md) antes de alterar o código e [GUIDE](docs/GUIDE.md#instalação) para preparar dependências. O fluxo YouTube sem API key e o processo Instagram de dois canais fazem parte do contrato do produto.
+Leia [AGENTS](AGENTS.md) antes de alterar o código e [GUIDE](docs/GUIDE.md#instalação) para preparar dependências. O fluxo YouTube sem API key e o processo Instagram de dois canais fazem parte do contrato do produto. A participação segue o [Código de conduta](CODE_OF_CONDUCT.md).
 
 ## Alterações
 
