@@ -15,8 +15,8 @@ escreve, numa passada só, a versão nova em:
 - `README.md` / `README.en.md` (badge: URL e `alt`);
 - `docs/QUALITY.md` (título `# Qualidade e evidências — GET B-ROLLS <v>`);
 - `docs/MANUAL.md` (linha `Versão <v>.` do começo);
-- as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.md`, `README.en.md`,
-  `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`, o `requires = "==<v>"` do exemplo do `docs/GUIDE.md` e a saída
+- as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.md`,
+  `README.en.md`, `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`, o `requires = "==<v>"` do exemplo do `docs/GUIDE.md` e a saída
   `getbrolls <v> (Python …` de exemplo do `docs/MANUAL.md`;
 - `schemas/*.schema.json` (`$id` de cada schema publicado, apontando para a tag
   `v<v>` em `SCHEMA_ID_BASE`; todo arquivo que casar com o glob entra);
