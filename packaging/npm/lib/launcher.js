@@ -8,9 +8,8 @@ const nodePath = require('node:path');
 const PYTHON = '3.13';
 const NOT_FOUND = 127;
 const NOT_RUNNABLE = 126;
-// The signals the launcher passes on to the child. Windows only raises SIGINT, SIGTERM, SIGHUP (console
-// closed) and SIGBREAK; listening for the others there is a no-op.
-const FORWARDED = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT', 'SIGBREAK'];
+const FORWARD = 'forward';
+const WAIT = 'wait';
 
 const HINT = [
   'getbrolls runs the Python package of the same version and needs uv (uvx) on the PATH.',
@@ -27,6 +26,28 @@ const HINT = [
 function runners(version, args) {
   const requirement = `getbrolls==${version}`;
   return [{ command: 'uvx', args: ['--python', PYTHON, requirement, ...args] }];
+}
+
+/**
+ * What to do with each signal the launcher listens for. `WAIT` keeps a listener (so the default action does not
+ * end the launcher before its child) and does nothing else; `FORWARD` sends the signal to the child.
+ *
+ * With a terminal, Ctrl-C, Ctrl-backslash and the hangup reach the whole foreground group, the child included, so
+ * forwarding them would deliver each one twice. Without a terminal nothing but the launcher gets them, so they
+ * are forwarded. SIGTERM is always aimed at one process and is forwarded on POSIX. On Windows `child.kill` ends
+ * the child abruptly instead of signalling it, so nothing is forwarded: the console delivers Ctrl-C and
+ * Ctrl-Break to every process attached to it.
+ */
+function signalPlan({ platform, terminal }) {
+  if (platform === 'win32') {
+    return { SIGINT: WAIT, SIGBREAK: WAIT, SIGHUP: WAIT };
+  }
+  const group = terminal ? WAIT : FORWARD;
+  return { SIGINT: group, SIGQUIT: group, SIGHUP: group, SIGTERM: FORWARD };
+}
+
+function hasTerminal(proc) {
+  return [proc.stdin, proc.stdout, proc.stderr].some((stream) => Boolean(stream && stream.isTTY));
 }
 
 function pathVariable(env, platform) {
@@ -97,7 +118,7 @@ function exitCodeFor(signal) {
  * `{ missing: true }` when the executable does not exist, `{ error }` for any other failure to start,
  * `{ code, signal }` once it exits. The command is never run through a shell and the arguments are untouched.
  */
-function attempt(runner, { spawnFn, proc }) {
+function attempt(runner, { spawnFn, proc, plan }) {
   return new Promise((resolve) => {
     let child;
     try {
@@ -106,8 +127,11 @@ function attempt(runner, { spawnFn, proc }) {
       resolve(error.code === 'ENOENT' ? { missing: true } : { error });
       return;
     }
-    const listeners = FORWARDED.map((signal) => {
+    const listeners = Object.entries(plan).map(([signal, action]) => {
       const listener = () => {
+        if (action !== FORWARD) {
+          return;
+        }
         try {
           child.kill(signal);
         } catch {
@@ -139,12 +163,15 @@ function attempt(runner, { spawnFn, proc }) {
 
 /** Runs the Python package and ends the process with the child's outcome. */
 async function main({ version, args, spawnFn = spawn, proc = process, stderr = process.stderr, ...host }) {
+  const platform = host.platform || process.platform;
+  const terminal = host.terminal === undefined ? hasTerminal(proc) : host.terminal;
+  const plan = signalPlan({ platform, terminal });
   for (const runner of runners(version, args)) {
     const file = findExecutable(runner.command, host);
     if (file === null) {
       continue;
     }
-    const result = await attempt({ ...runner, command: file }, { spawnFn, proc });
+    const result = await attempt({ ...runner, command: file }, { spawnFn, proc, plan });
     if (result.missing) {
       continue;
     }
@@ -163,4 +190,4 @@ async function main({ version, args, spawnFn = spawn, proc = process, stderr = p
   return proc.exit(NOT_FOUND);
 }
 
-module.exports = { main, runners, attempt, findExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARDED, PYTHON };
+module.exports = { main, runners, attempt, findExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARD, WAIT, signalPlan, PYTHON };

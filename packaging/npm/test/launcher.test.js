@@ -6,7 +6,7 @@ const test = require('node:test');
 
 const path = require('node:path');
 
-const { main, runners, findExecutable, FORWARDED, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
+const { main, runners, findExecutable, signalPlan, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
 
 const POSIX_HOST = {
   platform: 'linux',
@@ -44,6 +44,13 @@ class FakeProcess extends EventEmitter {
     this.kills.push([pid, signal]);
   }
 }
+
+const WINDOWS = {
+  platform: 'win32',
+  pathModule: path.win32,
+  cwd: 'C:\\Users\\reviewer\\project',
+  realpath: (value) => value,
+};
 
 function setup(behaviour, host = POSIX_HOST) {
   const calls = [];
@@ -135,21 +142,58 @@ test('reports a runner that exists but cannot start', async () => {
   assert.match(env.lines.join(''), /could not start \/usr\/bin\/uvx: spawn EACCES/);
 });
 
-test('forwards signals to the child and removes its listeners afterwards', async () => {
+async function signalled(host, signals) {
   const child = new FakeChild();
-  const env = setup(() => child);
+  const env = setup(() => child, host);
   const done = main({ version: '1.2.3', args: [], ...env });
-  for (const signal of FORWARDED) {
-    assert.equal(env.proc.listenerCount(signal), 1, signal);
+  const listening = signals.filter((signal) => env.proc.listenerCount(signal) === 1);
+  for (const signal of signals) {
+    env.proc.emit(signal);
   }
-  env.proc.emit('SIGTERM');
-  env.proc.emit('SIGINT');
-  assert.deepEqual(child.killed, ['SIGTERM', 'SIGINT']);
   child.emit('exit', 0, null);
   await done;
-  for (const signal of FORWARDED) {
-    assert.equal(env.proc.listenerCount(signal), 0, signal);
+  const left = signals.filter((signal) => env.proc.listenerCount(signal) !== 0);
+  return { killed: child.killed, listening, left };
+}
+
+test('with a terminal the group already delivers SIGINT, SIGQUIT and SIGHUP: wait, do not forward; SIGTERM is forwarded', async () => {
+  const result = await signalled({ ...POSIX_HOST, terminal: true }, ['SIGINT', 'SIGQUIT', 'SIGHUP', 'SIGTERM']);
+  assert.deepEqual(result.listening, ['SIGINT', 'SIGQUIT', 'SIGHUP', 'SIGTERM']);
+  assert.deepEqual(result.killed, ['SIGTERM']);
+  assert.deepEqual(result.left, []);
+});
+
+test('without a terminal every signal is forwarded once', async () => {
+  const result = await signalled({ ...POSIX_HOST, terminal: false }, ['SIGINT', 'SIGQUIT', 'SIGHUP', 'SIGTERM']);
+  assert.deepEqual(result.killed, ['SIGINT', 'SIGQUIT', 'SIGHUP', 'SIGTERM']);
+  assert.deepEqual(result.left, []);
+});
+
+test('Windows never kills the child on SIGINT or SIGBREAK, with or without a terminal', async () => {
+  for (const terminal of [true, false]) {
+    const result = await signalled({ ...WINDOWS, env: { PATH: 'C:\\Tools' }, isExecutable: () => true, terminal }, [
+      'SIGINT',
+      'SIGBREAK',
+      'SIGHUP',
+    ]);
+    assert.deepEqual(result.listening, ['SIGINT', 'SIGBREAK', 'SIGHUP']);
+    assert.deepEqual(result.killed, []);
+    assert.deepEqual(result.left, []);
   }
+});
+
+test('the plan is decided by platform and terminal only', () => {
+  assert.deepEqual(signalPlan({ platform: 'darwin', terminal: true }), {
+    SIGINT: 'wait',
+    SIGQUIT: 'wait',
+    SIGHUP: 'wait',
+    SIGTERM: 'forward',
+  });
+  assert.deepEqual(signalPlan({ platform: 'win32', terminal: false }), {
+    SIGINT: 'wait',
+    SIGBREAK: 'wait',
+    SIGHUP: 'wait',
+  });
 });
 
 test('ends with the same signal the child died from', async () => {
@@ -166,12 +210,6 @@ test('the only runner is uvx, pinned to the version', () => {
   assert.deepEqual(list[0].args, ['--python', '3.13', 'getbrolls==2.6.4', 'x']);
 });
 
-const WINDOWS = {
-  platform: 'win32',
-  pathModule: path.win32,
-  cwd: 'C:\\Users\\reviewer\\project',
-  realpath: (value) => value,
-};
 
 test('Windows: only uvx.exe is looked up, in absolute PATH entries, never in the current directory', () => {
   const seen = [];

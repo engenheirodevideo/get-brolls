@@ -12,7 +12,8 @@ npx getbrolls doctor
 
 - Runs `uvx --python 3.13 getbrolls==<version> <arguments>`. `uvx` (part of [uv](https://docs.astral.sh/uv/)) is the only runner: `pipx run` can pick a local `__pypackages__` application over the pinned package, so it is not used.
 - Without `uvx` it prints how to install `uv` (and the separate `pipx install getbrolls` route) and exits with status 127. The launcher never installs `uv` itself.
-- No shell is involved: arguments reach the program exactly as typed. Standard input, output and error are inherited, the exit status is forwarded, and `SIGINT`, `SIGTERM` and `SIGHUP` reach the program. A program ended by a signal ends the launcher with the same signal.
+- No shell is involved: arguments reach the program exactly as typed. Standard input, output and error are inherited and the exit status of `uvx` is the exit status of the launcher.
+- Signals: in a terminal, Ctrl-C reaches the launcher and the program together, so the launcher only waits (a second copy would interrupt the program twice). Without a terminal it forwards `SIGINT`, `SIGQUIT` and `SIGHUP`; `SIGTERM` is always forwarded on macOS and Linux. On Windows nothing is forwarded: the console delivers Ctrl-C to every attached process and the launcher never ends the program abruptly. Through `uvx` a program ended by a signal is reported as exit status `128 + n` (143 for `SIGTERM`), and the launcher passes that status on; it ends with the signal itself only if `uvx` is killed by one.
 - No dependencies and no install scripts. Requires Node 22 or later.
 
 ## Install it for regular use

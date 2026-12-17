@@ -6,6 +6,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -26,6 +27,18 @@ FAKE = """#!/bin/sh
 printf '%s\\0' "$@" > "$FAKE_LOG/$(basename "$0").argv"
 cat > "$FAKE_LOG/$(basename "$0").stdin"
 exit "${FAKE_EXIT:-0}"
+"""
+
+
+# Um `uvx` de mentira que conta cada SIGINT/SIGQUIT/SIGHUP recebido e fica vivo tempo suficiente para um segundo chegar.
+COUNTER = """#!{node}
+'use strict';
+const fs = require('node:fs');
+for (const name of ['SIGINT', 'SIGQUIT', 'SIGHUP', 'SIGTERM']) {{
+  process.on(name, () => fs.appendFileSync(process.env.FAKE_LOG + '/signals', name + '\\n'));
+}}
+fs.writeFileSync(process.env.FAKE_LOG + '/ready', '');
+setTimeout(() => process.exit(0), 2500);
 """
 
 
@@ -205,6 +218,88 @@ class LauncherProcessTests(unittest.TestCase):
                 process.kill()
                 process.wait()
         self.assertEqual("got\n", (self.log / "got").read_text(encoding="utf-8"))
+
+    def counter(self):
+        self.fake("uvx", COUNTER.format(node=NODE))
+
+    def wait_for(self, name):
+        deadline = time.monotonic() + 30
+        while not (self.log / name).exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertTrue((self.log / name).exists(), f"{name} não apareceu")
+
+    def received(self):
+        path = self.log / "signals"
+        return path.read_text(encoding="utf-8").split() if path.exists() else []
+
+    def test_ctrl_c_on_a_terminal_reaches_the_program_once(self):
+        """O grupo em primeiro plano já recebe o SIGINT do terminal: o lançador espera e não repassa de novo."""
+        import pty  # pylint: disable=import-outside-toplevel  # só existe em POSIX
+
+        self.counter()
+        main_fd, tty_fd = pty.openpty()
+        self.addCleanup(os.close, main_fd)
+        code = (
+            "import fcntl, os, sys, termios\n"
+            "os.setsid()\n"
+            "fcntl.ioctl(0, termios.TIOCSCTTY, 0)\n"
+            "os.execv(sys.argv[1], sys.argv[1:])\n"
+        )
+        process = subprocess.Popen(
+            [sys.executable, "-I", "-c", code, str(NODE), str(BIN), "serve"],
+            stdin=tty_fd,
+            stdout=tty_fd,
+            stderr=tty_fd,
+            env=self.env(),
+        )
+        os.close(tty_fd)
+        try:
+            self.wait_for("ready")
+            os.write(main_fd, b"\x03")
+            self.assertEqual(0, process.wait(timeout=30))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        self.assertEqual(["SIGINT"], self.received())
+
+    def test_sigint_without_a_terminal_is_forwarded_once(self):
+        self.counter()
+        process = subprocess.Popen(
+            [str(NODE), str(BIN), "serve"],
+            env=self.env(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            self.wait_for("ready")
+            process.send_signal(signal.SIGINT)
+            self.assertEqual(0, process.wait(timeout=30))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        self.assertEqual(["SIGINT"], self.received())
+
+    def test_sigterm_is_forwarded_once(self):
+        self.counter()
+        process = subprocess.Popen(
+            [str(NODE), str(BIN), "serve"],
+            env=self.env(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            self.wait_for("ready")
+            process.send_signal(signal.SIGTERM)
+            self.assertEqual(0, process.wait(timeout=30))
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+        self.assertEqual(["SIGTERM"], self.received())
 
     def test_the_version_comes_from_the_package_manifest_only(self):
         self.fake("uvx")
