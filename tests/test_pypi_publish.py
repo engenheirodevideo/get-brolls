@@ -23,10 +23,11 @@ VERSION = "2.6.4"
 TAG = f"v{VERSION}"
 SDIST = f"getbrolls-{VERSION}.tar.gz"
 WHEEL = f"getbrolls-{VERSION}-py3-none-any.whl"
-RESOLVE, DOWNLOAD, PLAN, PUBLISH, VERIFY = (
+RESOLVE, DOWNLOAD, PLAN, RECHECK, PUBLISH, VERIFY = (
     "Resolve tag and version",
     "Download the released files and check their SHA-256",
     "Work out what the index still needs",
+    "Recheck the release right before the upload",
     "Publish to PyPI",
     "Verify the index serves the tested files",
 )
@@ -44,6 +45,19 @@ url = args[-1]
 assert url == "https://pypi.org/pypi/getbrolls/" + os.environ["VERSION"] + "/json", url
 index = json.loads(Path(os.environ["FAKE_INDEX"]).read_text(encoding="utf-8"))
 status = os.environ.get("FAKE_PYPI_STATUS")
+window = os.environ.get("FAKE_PYPI_FAIL_RANGE")  # "a,b": as leituras de número a até b-1 (a partir de 0) falham
+counter = Path(os.environ["FAKE_INDEX"] + ".calls")
+calls = int(counter.read_text(encoding="utf-8")) if counter.exists() else 0
+counter.write_text(str(calls + 1), encoding="utf-8")
+if window:
+    first, last = (int(part) for part in window.split(","))
+    if first <= calls < last:
+        sys.exit(6)
+window = os.environ.get("FAKE_PYPI_STATUS_RANGE")  # o mesmo, mas respondendo 503
+if window:
+    first, last = (int(part) for part in window.split(","))
+    if first <= calls < last:
+        status = "503"
 if status:
     Path(out).write_text("{{}}", encoding="utf-8")
     print(status, end="")
@@ -51,17 +65,56 @@ elif not index:
     Path(out).write_text("not found", encoding="utf-8")
     print(404, end="")
 else:
-    urls = [{{"filename": name, "digests": {{"sha256": digest}}}} for name, digest in index.items()]
+    yanked = set(json.loads(os.environ.get("FAKE_YANKED", "[]")))
+    urls = [
+        {{"filename": name, "digests": {{"sha256": digest}}, "yanked": name in yanked}}
+        for name, digest in index.items()
+    ]
     Path(out).write_text(json.dumps({{"urls": urls}}), encoding="utf-8")
     print(200, end="")
 '''
-FAKE_GH = """#!/bin/sh
-# gh de mentira: só `gh release download TAG --repo R --dir D`, que copia os arquivos de FAKE_RELEASE para D.
-[ "$1 $2" = "release download" ] || { echo "gh inesperado: $*" >&2; exit 2; }
-[ "$3" = "$VERSION_TAG" ] || { echo "tag inesperada: $3" >&2; exit 2; }
-while [ $# -gt 0 ]; do [ "$1" = "--dir" ] && dir="$2"; shift; done
-cp "$FAKE_RELEASE"/* "$dir"/
+FAKE_GH = """#!{python}
+\"\"\"gh de mentira: `release download TAG --repo R --dir D` copia os arquivos de FAKE_RELEASE para D;
+`api <caminho> --jq <expressão>` aplica o jq de verdade ao JSON de FAKE_API (tag e release).\"\"\"
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if args[:2] == ["release", "download"]:
+    assert args[2] == os.environ["VERSION_TAG"], args[2]
+    target = Path(args[args.index("--dir") + 1])
+    for item in Path(os.environ["FAKE_RELEASE"]).iterdir():
+        shutil.copy(item, target / item.name)
+    sys.exit(0)
+if args[:1] == ["api"]:
+    state = json.loads(Path(os.environ["FAKE_API"]).read_text(encoding="utf-8"))
+    path = args[1]
+    prefix = "repos/example/getbrolls/"
+    assert path.startswith(prefix), path
+    path = path[len(prefix):]
+    if path == "git/ref/tags/" + os.environ["VERSION_TAG"]:
+        document = {{"object": {{"sha": state["tag_sha"]}}}}
+    elif path == "releases/" + str(state["release"]["id"]):
+        document = state["release"]
+    else:
+        print("gh: Not Found (HTTP 404)", file=sys.stderr)
+        sys.exit(1)
+    expression = args[args.index("--jq") + 1]
+    done = subprocess.run(["jq", "-r", expression], input=json.dumps(document), text=True, capture_output=True, check=False)
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+    sys.exit(done.returncode)
+print("gh inesperado: " + " ".join(args), file=sys.stderr)
+sys.exit(2)
 """
+
+
+SHA = "a" * 40
+RELEASE_ID = 4242
 
 
 def _sha(data: bytes) -> str:
@@ -77,12 +130,47 @@ def _job_text() -> str:
 
 
 class PypiJobContractTests(unittest.TestCase):
-    def test_it_runs_after_the_assets_job_and_never_for_a_prerelease_tag(self):
+    def test_it_runs_after_the_assets_job_and_only_for_a_stable_tag(self):
         job = _job_text()
         self.assertIn("needs: [release, assets]", job)
-        self.assertIn("if: ${{ !contains(github.ref_name, '-') }}", job)
-        # O mesmo critério que o job `release` usa para marcar a release como pré-lançamento.
-        self.assertIn("*-*) PRERELEASE=(--prerelease)", WORKFLOW.read_text(encoding="utf-8"))
+        self.assertIn("if: ${{ needs.release.outputs.stable == 'true' }}", job)
+        self.assertIn("stable: ${{ steps.kind.outputs.stable }}", WORKFLOW.read_text(encoding="utf-8"))
+
+    def test_only_a_tag_of_exactly_three_numbers_is_stable(self):
+        (step,) = (step for step in workflow_steps(WORKFLOW)["release"] if step.name == "Classify the tag")
+        cases = {
+            "v2.6.4": "true",
+            "v10.0.12": "true",
+            "v2.6.4-rc.1": "false",
+            "v2.6.4rc1": "false",
+            "v2.6.4.1": "false",
+            "v2.6.4+build": "false",
+            "v2.6": "false",
+            "v2": "false",
+            "vv2.6.4": "false",
+            "2.6.4": "false",
+            "v2.6.x": "false",
+            "v2.6.4 ": "false",
+        }
+        for tag, expected in cases.items():
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory(prefix="gb-kind-") as folder:
+                output = Path(folder) / "output"
+                output.touch()
+                done = subprocess.run(
+                    [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    env={"PATH": os.environ.get("PATH", ""), "TAG": tag, "GITHUB_OUTPUT": str(output)},
+                    timeout=30,
+                    check=False,
+                )
+                self.assertEqual(0, done.returncode, done.stderr)
+                self.assertEqual(f"stable={expected}\n", output.read_text(encoding="utf-8"))
+
+    def test_the_job_itself_refuses_a_tag_that_is_not_three_numbers(self):
+        (step,) = (step for step in _pypi_steps() if step.name == RESOLVE)
+        self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", step.run)
 
     def test_trusted_publishing_with_the_minimum_permissions_and_the_pypi_environment(self):
         job = _job_text()
@@ -119,7 +207,8 @@ class PypiJobContractTests(unittest.TestCase):
         self.assertEqual("${{ runner.temp }}/pypi-upload", steps[PUBLISH].with_["packages-dir"])
         self.assertEqual("steps.plan.outputs.upload == 'true'", steps[PUBLISH].keys["if"])
         order = [step.name for step in _pypi_steps()]
-        self.assertEqual([RESOLVE, DOWNLOAD, PLAN, PUBLISH, VERIFY], order)
+        self.assertEqual([RESOLVE, DOWNLOAD, PLAN, RECHECK, PUBLISH, VERIFY], order)
+        self.assertEqual("steps.plan.outputs.upload == 'true'", steps[RECHECK].keys["if"])
 
     def test_the_expected_hashes_come_from_the_assets_job_outputs(self):
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -131,7 +220,10 @@ class PypiJobContractTests(unittest.TestCase):
 
     def test_the_token_is_only_in_the_step_that_calls_gh(self):
         for step in _pypi_steps():
-            self.assertEqual(step.name == DOWNLOAD, "GH_TOKEN" in step.env, step.name)
+            self.assertEqual(step.name in (DOWNLOAD, RECHECK), "GH_TOKEN" in step.env, step.name)
+
+    def test_the_release_id_reaches_the_job_from_the_release_job(self):
+        self.assertIn("RELEASE_ID: ${{ needs.release.outputs.release_id }}", _job_text())
 
 
 @unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
@@ -142,7 +234,7 @@ class PypiJobSimulationTests(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         (self.bin / "curl").write_text(FAKE_CURL.format(python=sys.executable), encoding="utf-8")
-        (self.bin / "gh").write_text(FAKE_GH, encoding="utf-8")
+        (self.bin / "gh").write_text(FAKE_GH.format(python=sys.executable), encoding="utf-8")
         for name in ("curl", "gh"):
             (self.bin / name).chmod(0o755)
         if not shutil.which("sha256sum") and shutil.which("shasum"):
@@ -153,6 +245,13 @@ class PypiJobSimulationTests(unittest.TestCase):
         self.release.mkdir()
         self.index_file = self.tmp / "index.json"
         self.index_file.write_text("{}", encoding="utf-8")
+        self.api_file = self.tmp / "api.json"
+        self.api_state = {
+            "tag_sha": SHA,
+            "release": {"id": RELEASE_ID, "tag_name": TAG, "draft": False, "prerelease": False},
+        }
+        self.write_api()
+        self.after_publish = None
         self.uploaded: list[str] = []
         self.results: list[tuple[str, int, str]] = []
         self.runner_temp = Path(tempfile.mkdtemp(prefix="runner-", dir=self.tmp))
@@ -173,6 +272,9 @@ class PypiJobSimulationTests(unittest.TestCase):
     def index(self, entries: dict[str, str]) -> None:
         self.index_file.write_text(json.dumps(entries), encoding="utf-8")
 
+    def write_api(self) -> None:
+        self.api_file.write_text(json.dumps(self.api_state), encoding="utf-8")
+
     def indexed(self) -> dict[str, str]:
         return json.loads(self.index_file.read_text(encoding="utf-8"))
 
@@ -184,6 +286,9 @@ class PypiJobSimulationTests(unittest.TestCase):
             "HOME": str(self.tmp),
             "LC_ALL": "C",
             "GITHUB_REF_NAME": TAG,
+            "GITHUB_SHA": SHA,
+            "RELEASE_ID": str(RELEASE_ID),
+            "FAKE_API": str(self.api_file),
             "GITHUB_REPOSITORY": "example/getbrolls",
             "GITHUB_ENV": str(self.github_env),
             "GITHUB_OUTPUT": str(self.output),
@@ -205,6 +310,8 @@ class PypiJobSimulationTests(unittest.TestCase):
             self.uploaded.append(path.name)
             index.setdefault(path.name, _sha(path.read_bytes()))  # skip-existing: o que já existe não muda
         self.index(index)
+        if self.after_publish:
+            self.after_publish()
 
     def run_job(self, *, publish_effect: bool = True) -> bool:
         for name, data in self.shipped.items():
@@ -216,6 +323,10 @@ class PypiJobSimulationTests(unittest.TestCase):
                     self._publish()
                 elif self.output.read_text(encoding="utf-8").count("upload=true"):
                     self.uploaded.extend(sorted(p.name for p in (self.runner_temp / "pypi-upload").iterdir()))
+                continue
+            if step.keys.get("if") == "steps.plan.outputs.upload == 'true'" and "upload=true" not in (
+                self.output.read_text(encoding="utf-8")
+            ):
                 continue
             script = self.runner_temp / "step.sh"
             script.write_text(step.run, encoding="utf-8")
@@ -312,6 +423,105 @@ class PypiJobSimulationTests(unittest.TestCase):
         self.assertFalse(self.run_job())
         self.assertEqual(PLAN, self.failed())
         self.assertIn("503", self.text(PLAN))
+        self.assertEqual([], self.uploaded)
+
+    def test_an_extra_file_of_the_version_on_the_index_stops_the_planning(self):
+        extra = f"getbrolls-{VERSION}-1-py3-none-any.whl"
+        self.index({**self.expected, extra: "e" * 64})
+        self.assertFalse(self.run_job())
+        self.assertEqual(PLAN, self.failed())
+        self.assertIn(extra, self.text(PLAN))
+        self.assertEqual([], self.uploaded)
+
+    def test_a_yanked_expected_file_stops_the_planning(self):
+        self.index(self.expected)
+        self.env_extra["FAKE_YANKED"] = json.dumps([WHEEL])
+        self.assertFalse(self.run_job())
+        self.assertEqual(PLAN, self.failed())
+        self.assertIn("yanked", self.text(PLAN))
+        self.assertIn(WHEEL, self.text(PLAN))
+
+    def test_an_extra_file_that_appears_after_the_planning_fails_the_final_check(self):
+        extra = f"getbrolls-{VERSION}-1-py3-none-any.whl"
+        self.after_publish = lambda: self.index({**self.indexed(), extra: "e" * 64})
+        self.assertFalse(self.run_job())
+        self.assertEqual(VERIFY, self.failed())
+        self.assertIn(extra, self.text(VERIFY))
+        self.assertEqual(sorted([SDIST, WHEEL]), sorted(self.uploaded))
+
+    def test_a_conflicting_hash_that_appears_after_the_planning_fails_the_final_check(self):
+        # Entre o plano e o fim, outro envio põe um arquivo diferente com o mesmo nome (a Action pula o que existe).
+        self.after_publish = lambda: self.index({**self.indexed(), WHEEL: "0" * 64})
+        self.assertFalse(self.run_job())
+        self.assertEqual(VERIFY, self.failed())
+        self.assertIn("não serve", self.text(VERIFY))
+
+    def test_a_failed_read_while_planning_stops_the_job_instead_of_assuming_an_empty_index(self):
+        self.env_extra["FAKE_PYPI_FAIL_RANGE"] = "0,1"
+        self.assertFalse(self.run_job())
+        self.assertEqual(PLAN, self.failed())
+        self.assertEqual([], self.uploaded)
+
+    def test_the_final_check_retries_transient_errors_and_then_passes(self):
+        # A leitura do plano (nº 0) passa; as duas do passo final (nº 1 e 2) falham e a seguinte passa.
+        self.env_extra["FAKE_PYPI_FAIL_RANGE"] = "1,3"
+        self.assertTrue(self.run_job(), self.results)
+        self.assertEqual(sorted([SDIST, WHEEL]), sorted(self.uploaded))
+
+    def test_an_unexpected_status_during_the_final_check_is_also_retried(self):
+        self.env_extra["FAKE_PYPI_STATUS_RANGE"] = "1,3"
+        self.assertTrue(self.run_job(), self.results)
+
+    def test_the_final_check_gives_up_after_its_limit_of_transient_errors(self):
+        self.index(self.expected)
+        self.env_extra["FAKE_PYPI_FAIL_RANGE"] = "1,1000"
+        self.assertFalse(self.run_job())
+        self.assertEqual(VERIFY, self.failed())
+
+    def test_the_release_is_rechecked_before_the_upload(self):
+        self.assertTrue(self.run_job(), self.results)
+        self.assertEqual(0, [code for name, code, _out in self.results if name == RECHECK][0])
+
+    def test_nothing_is_rechecked_when_there_is_nothing_to_upload(self):
+        self.index(self.expected)
+        self.assertTrue(self.run_job())
+        self.assertNotIn(RECHECK, [name for name, _code, _out in self.results])
+
+    def test_a_tag_moved_to_another_commit_stops_before_the_upload(self):
+        self.api_state["tag_sha"] = "b" * 40
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertIn("não aponta mais", self.text(RECHECK))
+        self.assertEqual([], self.uploaded)
+
+    def test_a_release_turned_back_into_a_draft_stops_before_the_upload(self):
+        self.api_state["release"]["draft"] = True
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertEqual([], self.uploaded)
+
+    def test_a_release_marked_as_prerelease_stops_before_the_upload(self):
+        self.api_state["release"]["prerelease"] = True
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertIn("pré-lançamento", self.text(RECHECK))
+        self.assertEqual([], self.uploaded)
+
+    def test_a_release_recreated_under_another_id_stops_before_the_upload(self):
+        self.api_state["release"]["id"] = RELEASE_ID + 1
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertEqual([], self.uploaded)
+
+    def test_a_release_whose_tag_name_differs_stops_before_the_upload(self):
+        self.api_state["release"]["tag_name"] = "v9.9.9"
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
         self.assertEqual([], self.uploaded)
 
 

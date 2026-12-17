@@ -122,7 +122,8 @@ class Run:
         if job == "release":
             output.write_text("", encoding="utf-8")
         else:
-            env["RELEASE_ID"] = output.read_text(encoding="utf-8").strip().removeprefix("release_id=")
+            outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line)
+            env["RELEASE_ID"] = outputs["release_id"]
         for step in workflow_steps(WORKFLOW)[job]:
             if step.uses or step.name in NOT_SIMULATED:
                 continue
