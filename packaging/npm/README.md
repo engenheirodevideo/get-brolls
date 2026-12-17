@@ -10,8 +10,8 @@ npx getbrolls doctor
 
 ## What it does
 
-- Runs `uvx --python 3.13 getbrolls==<version> <arguments>`. Without `uvx` it runs `pipx run --spec getbrolls==<version> getbrolls <arguments>`.
-- Without either, it prints how to install `uv` and exits with status 127. It never downloads or installs `uv` or anything else.
+- Runs `uvx --python 3.13 getbrolls==<version> <arguments>`. `uvx` (part of [uv](https://docs.astral.sh/uv/)) is the only runner: `pipx run` can pick a local `__pypackages__` application over the pinned package, so it is not used.
+- Without `uvx` it prints how to install `uv` (and the separate `pipx install getbrolls` route) and exits with status 127. The launcher never installs `uv` itself.
 - No shell is involved: arguments reach the program exactly as typed. Standard input, output and error are inherited, the exit status is forwarded, and `SIGINT`, `SIGTERM` and `SIGHUP` reach the program. A program ended by a signal ends the launcher with the same signal.
 - No dependencies and no install scripts. Requires Node 22 or later.
 

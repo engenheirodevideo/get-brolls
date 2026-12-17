@@ -136,13 +136,12 @@ class LauncherProcessTests(unittest.TestCase):
         for code in (0, 1, 4, 7):
             self.assertEqual(code, self.run_launcher("doctor", FAKE_EXIT=str(code)).returncode, code)
 
-    def test_pipx_runs_the_same_version_when_uvx_is_missing(self):
+    def test_pipx_is_never_started_when_uvx_is_missing(self):
         self.fake("pipx")
         done = self.run_launcher("doctor", "--live")
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(
-            ["run", "--spec", f"getbrolls=={__version__}", "getbrolls", "doctor", "--live"], self.argv("pipx")
-        )
+        self.assertEqual(127, done.returncode)
+        self.assertIn("pipx install getbrolls", done.stderr)
+        self.assertEqual([], list(self.log.iterdir()))
 
     def test_a_failing_uvx_does_not_hand_the_command_to_pipx(self):
         self.fake("uvx")

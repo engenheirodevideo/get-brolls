@@ -12,7 +12,7 @@ getbrolls setup
 getbrolls doctor
 ```
 
-With pipx: `pipx install --python python3 getbrolls`. Without installing anything, `npx getbrolls <command>` runs the same version through `uvx` (or `pipx run`), which must be on the `PATH`.
+With pipx: `pipx install --python python3 getbrolls`. Without installing anything, `npx getbrolls <command>` runs the same version through `uvx`, which must be on the `PATH`.
 
 `getbrolls doctor` lists what is still missing and exits with `4` when something is.
 

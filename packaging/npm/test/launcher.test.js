@@ -70,30 +70,27 @@ test('runs the exact version through uvx with the arguments untouched', async ()
   assert.deepEqual(env.proc.exits, [0]);
 });
 
-test('falls back to pipx run when uvx does not exist', async () => {
-  const env = setup((command) => {
-    if (command === 'uvx') {
-      throw enoent();
-    }
-    return exitsWith(0);
+test('never starts pipx, even when uvx is missing', async () => {
+  const env = setup(() => {
+    throw enoent();
   });
   await main({ version: '1.2.3', args: ['doctor'], ...env });
   assert.deepEqual(
     env.calls.map((call) => call.command),
-    ['uvx', 'pipx'],
+    ['uvx'],
   );
-  assert.deepEqual(env.calls[1].args, ['run', '--spec', 'getbrolls==1.2.3', 'getbrolls', 'doctor']);
+  assert.deepEqual(env.proc.exits, [NOT_FOUND]);
 });
 
 test('treats an asynchronous ENOENT like a missing executable', async () => {
-  const env = setup((command) => {
+  const env = setup(() => {
     const child = new FakeChild();
-    setImmediate(() => child.emit(command === 'uvx' ? 'error' : 'exit', ...(command === 'uvx' ? [enoent()] : [0, null])));
+    setImmediate(() => child.emit('error', enoent()));
     return child;
   });
   await main({ version: '1.2.3', args: [], ...env });
-  assert.deepEqual(env.proc.exits, [0]);
-  assert.equal(env.calls[1].command, 'pipx');
+  assert.deepEqual(env.proc.exits, [NOT_FOUND]);
+  assert.deepEqual(env.lines, [HINT]);
 });
 
 test('prints how to install uv and exits non-zero when neither exists', async () => {
@@ -106,6 +103,7 @@ test('prints how to install uv and exits non-zero when neither exists', async ()
   assert.match(HINT, /brew install uv/);
   assert.match(HINT, /winget install --id=astral-sh\.uv -e/);
   assert.match(HINT, /astral\.sh\/uv\/install\.sh/);
+  assert.match(HINT, /pipx install getbrolls/);
 });
 
 test('never falls back after the first runner ran and failed', async () => {
@@ -151,10 +149,9 @@ test('ends with the same signal the child died from', async () => {
   assert.deepEqual(env.proc.exits, [143]);
 });
 
-test('the runner list is uvx first, pipx second, both pinned to the version', () => {
-  const [first, second] = runners('2.6.4', ['x']);
-  assert.equal(first.command, 'uvx');
-  assert.equal(second.command, 'pipx');
-  assert.ok(first.args.includes('getbrolls==2.6.4'));
-  assert.ok(second.args.includes('getbrolls==2.6.4'));
+test('the only runner is uvx, pinned to the version', () => {
+  const list = runners('2.6.4', ['x']);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].command, 'uvx');
+  assert.deepEqual(list[0].args, ['--python', '3.13', 'getbrolls==2.6.4', 'x']);
 });

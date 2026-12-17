@@ -11,22 +11,20 @@ const NOT_RUNNABLE = 126;
 const FORWARDED = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT', 'SIGBREAK'];
 
 const HINT = [
-  'getbrolls runs the Python package of the same version and needs uv (or pipx) on the PATH.',
+  'getbrolls runs the Python package of the same version and needs uv (uvx) on the PATH.',
   'Install uv, open a new terminal and run the command again:',
   '  macOS:   brew install uv',
   '  Windows: winget install --id=astral-sh.uv -e',
   '  Linux:   curl -LsSf https://astral.sh/uv/install.sh | sh',
   'More options: https://docs.astral.sh/uv/getting-started/installation/',
+  'Without npx, install the command with pipx instead: pipx install getbrolls',
   '',
 ].join('\n');
 
-/** The runners to try, in order, for exactly `version` of the PyPI package. */
+/** The runners to try, in order (only uvx: pipx run can pick a local `__pypackages__` app), for exactly `version` of the PyPI package. */
 function runners(version, args) {
   const requirement = `getbrolls==${version}`;
-  return [
-    { command: 'uvx', args: ['--python', PYTHON, requirement, ...args] },
-    { command: 'pipx', args: ['run', '--spec', requirement, 'getbrolls', ...args] },
-  ];
+  return [{ command: 'uvx', args: ['--python', PYTHON, requirement, ...args] }];
 }
 
 function exitCodeFor(signal) {
