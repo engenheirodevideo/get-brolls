@@ -122,10 +122,9 @@ class Run:
         if job == "release":
             output.write_text("", encoding="utf-8")
         else:
-            outputs = dict(
+            env["RELEASE_ID"] = dict(
                 line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line
-            )
-            env["RELEASE_ID"] = outputs["release_id"]
+            )["release_id"]
         for step in workflow_steps(WORKFLOW)[job]:
             if step.uses or step.name in NOT_SIMULATED:
                 continue
@@ -392,7 +391,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assert_no_upload_to_a_published_release(run)
 
     def test_a_prerelease_version_cannot_pass_the_real_version_gate(self):
-        """O preflight e o `bump_version` de verdade recusam uma versão com sufixo: tag de pré-lançamento não publica."""
+        """O preflight e o `bump_version` de verdade recusam versão com sufixo: pré-lançamento não publica."""
         tag_version = "2.7.0-rc.1"
         bump = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "bump_version.py"), tag_version, "--check"],

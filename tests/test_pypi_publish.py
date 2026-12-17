@@ -331,7 +331,7 @@ class PypiJobContractTests(unittest.TestCase):
 
 
 @unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
-class PypiJobSimulationTests(unittest.TestCase):
+class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-instance-attributes  # peças do cenário
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-pypi-sim-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
