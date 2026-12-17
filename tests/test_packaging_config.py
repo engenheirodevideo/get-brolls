@@ -69,7 +69,7 @@ class DistributionMetadata(unittest.TestCase):
         config = _config()
         project = config["project"]
         self.assertEqual("getbrolls", project["name"])
-        self.assertEqual(">=3.11", project["requires-python"])
+        self.assertEqual(">=3.11,<3.15", project["requires-python"])
         self.assertEqual([], project["dependencies"])
         self.assertEqual(["version"], project["dynamic"])
         self.assertEqual(

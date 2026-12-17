@@ -11,7 +11,7 @@ name = "getbrolls"
 dynamic = ["version"]
 description = "Human-reviewed b-roll collection: search, preview, approval, rights and delivery."
 readme = "packaging/PYPI.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.15"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE", "PLUGIN_EXCEPTION.md", "TRADEMARKS.md", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Bruno Moreira" }]
