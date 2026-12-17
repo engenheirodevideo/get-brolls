@@ -253,8 +253,8 @@
   {
    "id": "doctor-ready-install",
    "lista": "doctor-ready-install",
-   "accepted_at": "2026-12-11",
-   "diferencas_sha256": "7e2c6a7aedb6c85b325bf2c2e7a34216d98879e02687d224deb7d35c53ccd47a",
+   "accepted_at": "2026-12-17",
+   "diferencas_sha256": "6d8ad4700428f502b0db3aeefcac0dd60422f5cc9abcbb6a554f36d888f2c72f",
    "match": [
     {
      "case": "fluxo/doctor",
