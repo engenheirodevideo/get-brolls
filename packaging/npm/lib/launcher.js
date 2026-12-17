@@ -72,10 +72,36 @@ function isExecutableFile(file, platform) {
   }
 }
 
+/** Splits a Windows PATH on `;` outside double quotes and drops the quotes. */
+function splitWindowsPath(value) {
+  const entries = [];
+  let current = '';
+  let quoted = false;
+  for (const char of value) {
+    if (char === '"') {
+      quoted = !quoted;
+    } else if (char === ';' && !quoted) {
+      entries.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  entries.push(current);
+  return entries;
+}
+
+function inNodeModulesBin(resolved) {
+  const parts = resolved.split(/[\\/]+/);
+  return parts.some((part, index) => part === 'node_modules' && parts[index + 1] === '.bin');
+}
+
 /**
  * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
- * Empty, relative and current-directory entries are skipped, so a file planted in the working directory is
- * never picked (Windows looks there first for a bare name). On Windows only `<name>.exe` counts.
+ * Skipped: empty, relative and current-directory entries (a file planted in the working directory is never
+ * picked; Windows looks there first for a bare name), every `node_modules/.bin` entry (npm puts the project's
+ * own ones first) and any executable whose real path is inside a `node_modules/.bin` or in the current
+ * directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
  */
 function findExecutable(name, options = {}) {
   const platform = options.platform || process.platform;
@@ -89,22 +115,35 @@ function findExecutable(name, options = {}) {
     try {
       resolved = realpath(resolved);
     } catch {
-      // A directory that does not exist keeps its lexical form.
+      // A path that does not exist keeps its lexical form.
     }
     return windows ? resolved.toLowerCase() : resolved;
   };
+  const inside = (child, parent) => {
+    const relative = pathModule.relative(parent, child);
+    return relative === '' || (!relative.startsWith('..') && !pathModule.isAbsolute(relative));
+  };
   const here = canonical(options.cwd || process.cwd());
   const file = windows ? `${name}.exe` : name;
-  const entries = (pathVariable(env, platform) || '').split(pathModule.delimiter);
-  for (const raw of entries) {
-    const entry = windows ? raw.replace(/^"(.*)"$/, '$1') : raw;
-    if (entry === '' || !pathModule.isAbsolute(entry) || canonical(entry) === here) {
+  const value = pathVariable(env, platform) || '';
+  const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
+  for (const entry of entries) {
+    if (entry === '' || !pathModule.isAbsolute(entry)) {
+      continue;
+    }
+    const directory = canonical(entry);
+    if (directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || inNodeModulesBin(directory)) {
       continue;
     }
     const candidate = pathModule.join(entry, file);
-    if (isExecutable(candidate)) {
-      return candidate;
+    if (!isExecutable(candidate)) {
+      continue;
     }
+    const target = canonical(candidate);
+    if (inNodeModulesBin(target) || (inside(target, here) && !inside(directory, here))) {
+      continue;
+    }
+    return candidate;
   }
   return null;
 }

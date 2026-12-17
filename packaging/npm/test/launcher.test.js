@@ -2,9 +2,14 @@
 
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
 const test = require('node:test');
 
 const path = require('node:path');
+
+const nodePath = path;
+const nodePathJoin = path.join;
 
 const { main, runners, findExecutable, signalPlan, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
 
@@ -261,4 +266,77 @@ test('Windows: the absolute uvx.exe is spawned without a shell', async () => {
   await main({ version: '1.2.3', args: ['doctor'], ...env });
   assert.equal(env.calls[0].command, 'C:\\Tools\\uvx.exe');
   assert.equal(env.calls[0].options.shell, false);
+});
+
+test('node_modules/.bin entries are skipped, whether lexical or reached through a link', () => {
+  const seen = [];
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/work/project/node_modules/.bin:/work/node_modules/.bin:/link/bin:/usr/bin' },
+    realpath: (value) => (value === '/link/bin' ? '/work/other/node_modules/.bin' : value),
+    isExecutable: (file) => {
+      seen.push(file);
+      return true;
+    },
+  });
+  assert.equal(found, '/usr/bin/uvx');
+  assert.deepEqual(seen, ['/usr/bin/uvx']);
+});
+
+test('a PATH entry that is the current directory through a link is skipped', () => {
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/shortcut:/usr/bin' },
+    realpath: (value) => (value === '/shortcut' ? '/work/project' : value),
+    isExecutable: () => true,
+  });
+  assert.equal(found, '/usr/bin/uvx');
+});
+
+test('Windows: a quoted directory, even one holding a semicolon, is selected', () => {
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: '"C:\\Tools;uv\\bin";C:\\Other' },
+    isExecutable: (file) => file === 'C:\\Tools;uv\\bin\\uvx.exe' || file === 'C:\\Other\\uvx.exe',
+  });
+  assert.equal(found, 'C:\\Tools;uv\\bin\\uvx.exe');
+});
+
+test('Windows: a node_modules\\.bin entry is skipped', () => {
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Users\\reviewer\\app\\Node_Modules\\.bin;C:\\Tools' },
+    isExecutable: () => true,
+  });
+  assert.equal(found, 'C:\\Tools\\uvx.exe');
+});
+
+test('POSIX files: the execute bit and symlinked targets decide', { skip: process.platform === 'win32' }, () => {
+  const root = fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-find-'));
+  try {
+    const make = (dir, mode) => {
+      fs.mkdirSync(dir, { recursive: true });
+      const file = nodePathJoin(dir, 'uvx');
+      fs.writeFileSync(file, '#!/bin/sh\n');
+      fs.chmodSync(file, mode);
+      return file;
+    };
+    const work = fs.realpathSync(fs.mkdtempSync(nodePathJoin(root, 'w-')));
+    const plain = make(nodePathJoin(root, 'plain'), 0o644);
+    const good = make(nodePathJoin(root, 'good'), 0o755);
+    const local = make(nodePathJoin(work, 'node_modules', '.bin'), 0o755);
+    const planted = make(nodePathJoin(work, 'planted'), 0o755);
+    fs.mkdirSync(nodePathJoin(root, 'links', 'a'), { recursive: true });
+    fs.mkdirSync(nodePathJoin(root, 'links', 'b'), { recursive: true });
+    fs.symlinkSync(local, nodePathJoin(root, 'links', 'a', 'uvx'));
+    fs.symlinkSync(planted, nodePathJoin(root, 'links', 'b', 'uvx'));
+    const dirs = (list) => list.map((dir) => nodePathJoin(root, dir)).join(nodePath.delimiter);
+    const find = (list) => findExecutable('uvx', { env: { PATH: dirs(list) }, cwd: work });
+    assert.equal(find(['plain']), null);
+    assert.equal(find(['plain', 'good']), good);
+    assert.equal(find(['links/a', 'good']), good);
+    assert.equal(find(['links/b', 'good']), good);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
