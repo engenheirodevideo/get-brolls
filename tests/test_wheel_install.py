@@ -17,6 +17,7 @@ Tudo roda com `GB_HOME` próprio, sem `PYTHONPATH` e com a pasta atual fora do r
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,13 @@ RUN_TIMEOUT = 120
 LOCATE_PACKAGE = "import getbrolls, pathlib; print(pathlib.Path(getbrolls.__file__).parent)"
 SDIST_EXTRAS = ("pyproject.toml", "PKG-INFO", ".gitignore")
 FORBIDDEN_IN_SDIST = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "eval", "tests", ".github")
+# Nomes que nunca entram num arquivo publicado, mesmo que alguém os rastreie por engano.
+SENSITIVE_NAME = re.compile(
+    r"(^|/)(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.DS_Store|__pycache__|cookies\.txt"
+    r"|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?)(/|$)"
+    r"|\.(pem|key|p12|pfx|crt|cer|keystore|jks|sqlite3?|db|pyc|log|mp4|mov|zip)$",
+    re.IGNORECASE,
+)
 
 PLUGIN_MANIFEST = {
     "id": "chama_cli",
@@ -91,22 +99,41 @@ def _tail(done):
     return (done.stderr or done.stdout or "")[-2000:]
 
 
-def _export_tracked_tree(target):
-    """Copia para `target` só os arquivos rastreados da allowlist, com o conteúdo atual."""
+def _tracked_files(*paths: str) -> list[str]:
+    """Os arquivos que o git rastreia em `paths` e que existem na árvore de trabalho (os apagados ficam de fora)."""
     git = shutil.which("git")
     if not git:
-        _unavailable("git ausente: sem ele não há como exportar só os arquivos rastreados")
-    listed = subprocess.run(
-        [git, "-C", str(ROOT), "ls-files", "-z", "--", *_sdist_allowlist(), *SDIST_EXTRAS],
-        capture_output=True,
-        check=False,
-    )
+        _unavailable("git ausente: sem ele não há como listar só os arquivos rastreados")
+    listed = subprocess.run([git, "-C", str(ROOT), "ls-files", "-z", "--", *paths], capture_output=True, check=False)
     if listed.returncode != 0:
         _unavailable(f"git ls-files falhou: {listed.stderr.decode('utf-8', 'replace')[-500:]}")
-    for name in filter(None, listed.stdout.decode("utf-8").split("\0")):
+    return [name for name in filter(None, listed.stdout.decode("utf-8").split("\0")) if (ROOT / name).is_file()]
+
+
+def _expected_sdist() -> set[str]:
+    """O inventário do sdist, arquivo por arquivo: os rastreados da allowlist (os extras gerados ficam à parte)."""
+    return set(_tracked_files(*_sdist_allowlist()))
+
+
+def _expected_wheel(version: str) -> set[str]:
+    """O inventário do wheel, arquivo por arquivo: as fontes mapeadas, os arquivos forçados e o dist-info."""
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    wheel = config["tool"]["hatch"]["build"]["targets"]["wheel"]
+    sources: dict[str, str] = wheel["sources"]
+    expected = set(wheel["force-include"].values())
+    for name in _tracked_files(*wheel["only-include"]):
+        source = next(item for item in sources if name.startswith(f"{item}/"))
+        expected.add(sources[source] + name[len(source) :])
+    info = f"getbrolls-{version}.dist-info"
+    expected |= {f"{info}/{name}" for name in ("METADATA", "RECORD", "WHEEL", "entry_points.txt")}
+    expected |= {f"{info}/licenses/{name}" for name in config["project"]["license-files"]}
+    return expected
+
+
+def _export_tracked_tree(target):
+    """Copia para `target` só os arquivos rastreados da allowlist, com o conteúdo atual."""
+    for name in _tracked_files(*_sdist_allowlist(), *SDIST_EXTRAS):
         source = ROOT / name
-        if not source.is_file():  # apagado na árvore de trabalho: fica de fora, como no commit
-            continue
         dest = target / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, dest)
@@ -291,14 +318,29 @@ class WheelInstallTests(unittest.TestCase):
         for label in ("Documentation", "Source", "Issues", "Security"):
             self.assertIn(f"Project-URL: {label}, https://github.com/engenheirodevideo/get-brolls", header)
 
-    def test_sdist_has_only_the_allowlist(self):
-        allowed = (*_sdist_allowlist(), *SDIST_EXTRAS)
+    def test_wheel_holds_exactly_the_tracked_inventory(self):
+        with zipfile.ZipFile(self.wheel) as archive:
+            names = {name for name in archive.namelist() if not name.endswith("/")}
+        expected = _expected_wheel(__version__)
+        self.assertEqual(set(), names - expected, "arquivos no wheel fora do inventário")
+        self.assertEqual(set(), expected - names, "arquivos do inventário fora do wheel")
+
+    def test_sdist_holds_exactly_the_tracked_inventory(self):
         with tarfile.open(self.sdist) as archive:
-            members = [member.name.split("/", 1)[1] for member in archive.getmembers() if member.isfile()]
-        self.assertTrue(members)
+            members = {member.name.split("/", 1)[1] for member in archive.getmembers() if member.isfile()}
+        expected = _expected_sdist()
+        self.assertEqual(set(), members - expected - set(SDIST_EXTRAS), "arquivos no sdist fora do inventário")
+        self.assertEqual(set(), expected - members, "arquivos do inventário fora do sdist")
+        self.assertLessEqual({"pyproject.toml", "PKG-INFO"}, members)
         for name in members:
-            self.assertTrue(any(name == item or name.startswith(f"{item}/") for item in allowed), name)
             self.assertNotIn(name.split("/", 1)[0], FORBIDDEN_IN_SDIST, name)
+
+    def test_no_archive_carries_a_sensitive_name(self):
+        with zipfile.ZipFile(self.wheel) as archive:
+            names = archive.namelist()
+        with tarfile.open(self.sdist) as archive:
+            names += [member.name for member in archive.getmembers()]
+        self.assertEqual([], [name for name in names if SENSITIVE_NAME.search(name)])
 
     # -- a CLI instalada --------------------------------------------------------------
 
