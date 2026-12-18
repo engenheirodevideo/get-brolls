@@ -12,6 +12,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
@@ -43,8 +44,49 @@ setTimeout(() => process.exit(0), 2500);
 """
 
 
+# Variáveis de sistema do Windows sem as quais o Node não inicializa o gerador aleatório
+# e o shim `npm.cmd` não resolve o interpretador de comandos.
+WINDOWS_SYSTEM_VARIABLES = ("SystemRoot", "SYSTEMROOT", "windir", "ComSpec", "PATHEXT", "TEMP", "TMP")
+
+
+def _isolated_npm_env(home: str) -> dict:
+    """Ambiente mínimo para o npm: perfil e cache dentro de `home`, mais as variáveis de sistema do Windows."""
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": home,
+        "USERPROFILE": home,
+        "APPDATA": home,
+        "LOCALAPPDATA": home,
+        "npm_config_cache": str(Path(home) / "cache"),
+        "npm_config_update_notifier": "false",
+    }
+    for name in WINDOWS_SYSTEM_VARIABLES:
+        if name in os.environ:
+            env[name] = os.environ[name]
+    return env
+
+
 def _manifest():
     return json.loads((NPM / "package.json").read_text(encoding="utf-8"))
+
+
+class IsolatedNpmEnvTests(unittest.TestCase):
+    def test_windows_system_variables_are_carried_over_when_present(self):
+        with mock.patch.dict(os.environ, {"SystemRoot": r"C:\Windows", "PATH": "p"}, clear=True):
+            env = _isolated_npm_env("/h")
+        self.assertEqual(r"C:\Windows", env["SystemRoot"])
+        self.assertNotIn("ComSpec", env)
+
+    def test_absent_system_variables_stay_absent(self):
+        with mock.patch.dict(os.environ, {"PATH": "p"}, clear=True):
+            env = _isolated_npm_env("/h")
+        self.assertFalse(set(WINDOWS_SYSTEM_VARIABLES) & set(env))
+
+    def test_profile_directories_point_at_the_given_home(self):
+        with mock.patch.dict(os.environ, {"HOME": "/real", "APPDATA": "/real"}, clear=True):
+            env = _isolated_npm_env("/h")
+        for key in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
+            self.assertEqual("/h", env[key], key)
 
 
 class ManifestTests(unittest.TestCase):
@@ -103,13 +145,7 @@ class ManifestTests(unittest.TestCase):
                 text=True,
                 encoding="utf-8",
                 cwd=NPM,
-                env={
-                    "PATH": os.environ.get("PATH", ""),
-                    "HOME": home,
-                    "USERPROFILE": home,
-                    "npm_config_cache": str(Path(home) / "cache"),
-                    "npm_config_update_notifier": "false",
-                },
+                env=_isolated_npm_env(home),
                 timeout=120,
                 check=False,
             )
