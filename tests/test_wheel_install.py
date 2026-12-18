@@ -15,10 +15,12 @@ ativa a conferência do runtime real de `GB_RUNTIME_DIR` no job de release.
 Tudo roda com `GB_HOME` próprio, sem `PYTHONPATH` e com a pasta atual fora do repositório.
 """
 
+import io
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -26,6 +28,7 @@ import tempfile
 import tomllib
 import unittest
 import urllib.request
+import warnings
 import zipfile
 from pathlib import Path
 from typing import NoReturn
@@ -130,6 +133,42 @@ def _expected_wheel(version: str) -> set[str]:
     return expected
 
 
+def _repeated(names: list[str]) -> list[str]:
+    seen: set[str] = set()
+    return sorted({name for name in names if name in seen or seen.add(name)})
+
+
+def _wheel_members(wheel: Path) -> set[str]:
+    """Os arquivos do wheel; falha com nome repetido (o instalador fica com um só) ou com link simbólico."""
+    with zipfile.ZipFile(wheel) as archive:
+        infos = archive.infolist()
+    repeated = _repeated([info.filename for info in infos])
+    if repeated:
+        raise AssertionError(f"{wheel.name}: membros repetidos {repeated}")
+    links = [info.filename for info in infos if stat.S_ISLNK(info.external_attr >> 16)]
+    if links:
+        raise AssertionError(f"{wheel.name}: links simbólicos {links}")
+    return {info.filename for info in infos if not info.is_dir()}
+
+
+def _sdist_members(sdist: Path, version: str) -> set[str]:
+    """Os arquivos do sdist, relativos à raiz `getbrolls-<versão>/`; falha com nome repetido, membro fora da raiz
+    ou qualquer tipo que não seja arquivo comum ou pasta (link, dispositivo, FIFO)."""
+    root = f"getbrolls-{version}"
+    with tarfile.open(sdist) as archive:
+        members = archive.getmembers()
+    repeated = _repeated([member.name for member in members])
+    if repeated:
+        raise AssertionError(f"{sdist.name}: membros repetidos {repeated}")
+    outside = [member.name for member in members if member.name != root and not member.name.startswith(f"{root}/")]
+    if outside:
+        raise AssertionError(f"{sdist.name}: membros fora de {root}/: {outside}")
+    odd = [member.name for member in members if not (member.isfile() or member.isdir())]
+    if odd:
+        raise AssertionError(f"{sdist.name}: membros que não são arquivo nem pasta: {odd}")
+    return {member.name[len(root) + 1 :] for member in members if member.isfile()}
+
+
 def _export_tracked_tree(target):
     """Copia para `target` só os arquivos rastreados da allowlist, com o conteúdo atual."""
     for name in _tracked_files(*_sdist_allowlist(), *SDIST_EXTRAS):
@@ -155,6 +194,116 @@ def _supplied_files(dist: Path) -> tuple[Path, Path]:
     if missing:
         raise AssertionError(f"GB_TEST_WHEEL_DIST: wheel incompleto, faltam {missing}")
     return wheel, sdist
+
+
+class ArchiveReaderTests(unittest.TestCase):
+    """A leitura dos arquivos publicados recusa o que um conjunto de nomes esconderia (arquivos sintéticos)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="gb-archive-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def zip_with(self, entries: list[tuple[str, bytes, int]]) -> Path:
+        path = self.tmp / "x.whl"
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)  # o zipfile avisa do nome repetido, que é o caso testado
+            with zipfile.ZipFile(path, "w") as archive:
+                for name, data, mode in entries:
+                    info = zipfile.ZipInfo(name)
+                    info.external_attr = mode << 16
+                    archive.writestr(info, data)
+        return path
+
+    def tar_with(self, entries: list[tuple[str, bytes, bytes]]) -> Path:
+        path = self.tmp / "x.tar.gz"
+        with tarfile.open(path, "w:gz") as archive:
+            for name, data, kind in entries:
+                info = tarfile.TarInfo(name)
+                info.type = kind
+                if kind == tarfile.SYMTYPE:
+                    info.linkname = "../outside"
+                else:
+                    info.size = len(data)
+                archive.addfile(info, io.BytesIO(data) if kind == tarfile.REGTYPE else None)
+        return path
+
+    def test_a_wheel_member_listed_twice_is_rejected(self):
+        wheel = self.zip_with([("getbrolls/a.py", b"1", 0o100644), ("getbrolls/a.py", b"2", 0o100644)])
+        with self.assertRaisesRegex(AssertionError, "getbrolls/a.py"):
+            _wheel_members(wheel)
+
+    def test_a_wheel_symlink_is_rejected(self):
+        wheel = self.zip_with([("getbrolls/a.py", b"x", 0o120777)])
+        with self.assertRaisesRegex(AssertionError, "getbrolls/a.py"):
+            _wheel_members(wheel)
+
+    def test_a_clean_wheel_lists_its_files(self):
+        wheel = self.zip_with([("getbrolls/", b"", 0o040755), ("getbrolls/a.py", b"x", 0o100644)])
+        self.assertEqual({"getbrolls/a.py"}, _wheel_members(wheel))
+
+    def test_an_sdist_member_outside_the_versioned_root_is_rejected(self):
+        for name in ("other-1.0/a.py", "getbrolls-1.0x/a.py", "a.py"):
+            sdist = self.tar_with([("getbrolls-1.0/PKG-INFO", b"x", tarfile.REGTYPE), (name, b"x", tarfile.REGTYPE)])
+            with self.subTest(name=name), self.assertRaisesRegex(AssertionError, re.escape(name)):
+                _sdist_members(sdist, "1.0")
+
+    def test_an_sdist_symlink_or_device_is_rejected(self):
+        for kind in (tarfile.SYMTYPE, tarfile.CHRTYPE, tarfile.FIFOTYPE):
+            sdist = self.tar_with([("getbrolls-1.0/link", b"", kind)])
+            with self.subTest(kind=kind), self.assertRaisesRegex(AssertionError, "getbrolls-1.0/link"):
+                _sdist_members(sdist, "1.0")
+
+    def test_an_sdist_member_listed_twice_is_rejected(self):
+        sdist = self.tar_with(
+            [("getbrolls-1.0/a.py", b"1", tarfile.REGTYPE), ("getbrolls-1.0/a.py", b"2", tarfile.REGTYPE)]
+        )
+        with self.assertRaisesRegex(AssertionError, "getbrolls-1.0/a.py"):
+            _sdist_members(sdist, "1.0")
+
+    def test_a_clean_sdist_lists_its_files_under_the_root(self):
+        sdist = self.tar_with(
+            [
+                ("getbrolls-1.0", b"", tarfile.DIRTYPE),
+                ("getbrolls-1.0/assets", b"", tarfile.DIRTYPE),
+                ("getbrolls-1.0/assets/a.json", b"x", tarfile.REGTYPE),
+            ]
+        )
+        self.assertEqual({"assets/a.json"}, _sdist_members(sdist, "1.0"))
+
+    def test_every_known_sensitive_name_is_caught_and_ordinary_names_are_not(self):
+        sensitive = [
+            "getbrolls/_data/.env",
+            "getbrolls-1.0/.env.local",
+            "assets/server.pem",
+            "assets/private.KEY",
+            "a/cert.p12",
+            "a/cert.pfx",
+            "a/id_rsa",
+            "a/id_ed25519.pub",
+            "a/.netrc",
+            "a/.npmrc",
+            "a/.pypirc",
+            "a/.DS_Store",
+            "getbrolls/__pycache__/x.cpython-313.pyc",
+            "a/cookies.txt",
+            "a/state.sqlite3",
+            "a/state.db",
+            "a/run.log",
+            "a/clip.mp4",
+            "a/clip.mov",
+            "a/bundle.zip",
+        ]
+        # `.env.example` também fica de fora: o build já exclui `**/.env.*`, e nenhum arquivo publicado traz um.
+        self.assertTrue(SENSITIVE_NAME.search("a/.env.example"))
+        ordinary = [
+            "getbrolls/cli.py",
+            "getbrolls/_data/assets/logo.svg",
+            "a/keys.md",
+            "a/dbx.json",
+            "a/environment.py",
+        ]
+        self.assertEqual([], [name for name in sensitive if not SENSITIVE_NAME.search(name)])
+        self.assertEqual([], [name for name in ordinary if SENSITIVE_NAME.search(name)])
 
 
 class WheelInstallTests(unittest.TestCase):
@@ -319,15 +468,13 @@ class WheelInstallTests(unittest.TestCase):
             self.assertIn(f"Project-URL: {label}, https://github.com/engenheirodevideo/get-brolls", header)
 
     def test_wheel_holds_exactly_the_tracked_inventory(self):
-        with zipfile.ZipFile(self.wheel) as archive:
-            names = {name for name in archive.namelist() if not name.endswith("/")}
+        names = _wheel_members(self.wheel)
         expected = _expected_wheel(__version__)
         self.assertEqual(set(), names - expected, "arquivos no wheel fora do inventário")
         self.assertEqual(set(), expected - names, "arquivos do inventário fora do wheel")
 
     def test_sdist_holds_exactly_the_tracked_inventory(self):
-        with tarfile.open(self.sdist) as archive:
-            members = {member.name.split("/", 1)[1] for member in archive.getmembers() if member.isfile()}
+        members = _sdist_members(self.sdist, __version__)
         expected = _expected_sdist()
         self.assertEqual(set(), members - expected - set(SDIST_EXTRAS), "arquivos no sdist fora do inventário")
         self.assertEqual(set(), expected - members, "arquivos do inventário fora do sdist")
