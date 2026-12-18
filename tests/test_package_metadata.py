@@ -1,6 +1,7 @@
 """Os metadados do pacote no PyPI: descrição longa própria, links absolutos, URLs e palavras-chave."""
 
 import re
+import shlex
 import tomllib
 import unittest
 
@@ -149,6 +150,50 @@ class InstallDocsTests(unittest.TestCase):
             self.assertIn("`npx getbrolls`", text, name)
 
 
+PIP_INSTALL = re.compile(r"(?:-m|\buv) pip install\b(.*)")
+PINNED = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$")
+# Opções do `pip install`/`uv pip install` que consomem o argumento seguinte (nenhuma delas é um pacote).
+PIP_VALUE_OPTIONS = frozenset(
+    {
+        "-r",
+        "--requirement",
+        "-c",
+        "--constraint",
+        "--python",
+        "-i",
+        "--index-url",
+        "--extra-index-url",
+        "-f",
+        "--find-links",
+        "-t",
+        "--target",
+        "--prefix",
+        "--root",
+    }
+)
+
+
+def _unpinned_pip_operands(text: str) -> list[str]:
+    """Os pacotes de cada `pip install` do texto que não estão fixados com `==`.
+
+    Linhas continuadas com `\\` contam como uma; o comando termina em `&&`, `||`, `;`, `|` ou comentário. Opções e
+    seus valores ficam de fora, e um argumento que começa com `$` (o wheel recém-montado, ou a linha `==` tirada do
+    arquivo de requisitos) é expansão do shell, não nome de pacote.
+    """
+    found = []
+    for match in PIP_INSTALL.finditer(text.replace("\\\n", " ")):
+        command = re.split(r"&&|\|\||;|\||\s#", match.group(1), maxsplit=1)[0]
+        skip_value = False
+        for token in shlex.split(command):
+            if skip_value:
+                skip_value = False
+            elif token.startswith("-"):
+                skip_value = token in PIP_VALUE_OPTIONS
+            elif not token.startswith("$") and not PINNED.match(token):
+                found.append(token)
+    return found
+
+
 class ReproducibleBuildTests(unittest.TestCase):
     """O release reconstrói o sdist e o wheel a cada execução completa: o backend e as ferramentas ficam fixos."""
 
@@ -160,12 +205,23 @@ class ReproducibleBuildTests(unittest.TestCase):
     def test_every_tool_the_workflows_install_with_pip_is_pinned(self):
         for name in ("release.yml", "test.yml"):
             text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
-            for found in re.finditer(r"-m pip install (?:--quiet )?(\S+)", text):
-                argument = found.group(1).strip("\"'")
-                if argument.startswith(("-r", "$")):
-                    continue  # arquivo de requisitos com versões fixas, ou o wheel recém-montado
-                with self.subTest(workflow=name, argument=argument):
-                    self.assertRegex(argument, r"^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$")
+            with self.subTest(workflow=name):
+                self.assertEqual([], _unpinned_pip_operands(text))
+
+    def test_every_package_operand_of_a_pip_install_is_checked(self):
+        cases = {
+            'run: python -m pip install "uv==0.11.14"': [],
+            "run: python -m pip install uv==0.11.14 other": ["other"],
+            "run: python -m pip install --quiet a==1 b>=2 && echo done": ["b>=2"],
+            "run: python -m pip install -r requirements-dev.txt extra": ["extra"],
+            'run: python -m uv pip install --python "$PY" "$RUNNER_TEMP"/dist/x.whl tool': ["tool"],
+            "run: python -m pip install --index-url https://example.invalid/simple pkg==1.0": [],
+            "run: python -m pip install \\\n            first==1 \\\n            second": ["second"],
+            "run: python -m pip install \"$(grep -E '^coverage==' requirements-dev.txt)\"": [],
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(expected, _unpinned_pip_operands(text))
 
 
 if __name__ == "__main__":
