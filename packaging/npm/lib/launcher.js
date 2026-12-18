@@ -58,6 +58,14 @@ function pathVariable(env, platform) {
   return key === undefined ? undefined : env[key];
 }
 
+function isRegularFile(file) {
+  try {
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function isExecutableFile(file, platform) {
   try {
     if (!fs.statSync(file).isFile()) {
@@ -108,17 +116,28 @@ function inNodeModulesBin(resolved) {
 }
 
 /**
- * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
- * Skipped: empty, relative, drive-less rooted (Windows) and current-directory entries (a file planted in the
- * working directory is never picked; Windows looks there first for a bare name), every `node_modules/.bin` entry
- * (npm puts the project's own ones first) and any executable whose real path is inside a `node_modules/.bin` or
- * in the current directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
+ * Walks `PATH` like `locateExecutable` and returns the absolute path of the first executable `name`, or `null`.
  */
 function findExecutable(name, options = {}) {
+  return locateExecutable(name, options).file;
+}
+
+/**
+ * Walks `PATH` and returns `{ file, unusable }`: `file` is the absolute path of the first `name` that is an
+ * executable file (or `null`); `unusable` is the first one that is a regular file without execute permission (or
+ * `null`), reported when no executable is found, as a shell does.
+ * Skipped: empty, relative, drive-less rooted (Windows) and current-directory entries (a file planted in the
+ * working directory is never picked; Windows looks there first for a bare name), every `node_modules/.bin` entry
+ * (npm puts the project's own ones first) and any file whose real path is inside a `node_modules/.bin` or in the
+ * current directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
+ */
+function locateExecutable(name, options = {}) {
   const platform = options.platform || process.platform;
   const pathModule = options.pathModule || nodePath;
   const env = options.env || process.env;
   const isExecutable = options.isExecutable || ((file) => isExecutableFile(file, platform));
+  // An injected `isExecutable` without `isFile` describes the whole file system: nothing else exists.
+  const isFile = options.isFile || (options.isExecutable ? () => false : isRegularFile);
   const windows = platform === 'win32';
   const realpath = options.realpath || ((value) => fs.realpathSync(value));
   const canonical = (value) => {
@@ -140,6 +159,7 @@ function findExecutable(name, options = {}) {
   const file = windows ? `${name}.exe` : name;
   const value = pathVariable(env, platform) || '';
   const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
+  let unusable = null;
   for (const entry of entries) {
     if (entry === '' || !isFixedDirectory(entry, windows, pathModule)) {
       continue;
@@ -149,7 +169,8 @@ function findExecutable(name, options = {}) {
       continue;
     }
     const candidate = pathModule.join(entry, file);
-    if (!isExecutable(candidate)) {
+    const executable = isExecutable(candidate);
+    if (!executable && !isFile(candidate)) {
       continue;
     }
     const target = canonical(candidate);
@@ -158,9 +179,12 @@ function findExecutable(name, options = {}) {
     if (inNodeModulesBin(target) || atRoot || (inside(target, here) && !inside(directory, here))) {
       continue;
     }
-    return candidate;
+    if (executable) {
+      return { file: candidate, unusable };
+    }
+    unusable = unusable || candidate;
   }
-  return null;
+  return { file: null, unusable };
 }
 
 function exitCodeFor(signal) {
@@ -221,7 +245,11 @@ async function main({ version, args, spawnFn = spawn, proc = process, stderr = p
   const terminal = host.terminal === undefined ? hasTerminal(proc) : host.terminal;
   const plan = signalPlan({ platform, terminal });
   for (const runner of runners(version, args)) {
-    const file = findExecutable(runner.command, host);
+    const { file, unusable } = locateExecutable(runner.command, host);
+    if (file === null && unusable !== null) {
+      stderr.write(`getbrolls: ${unusable} is not executable; give it execute permission or reinstall uv.\n`);
+      return proc.exit(NOT_RUNNABLE);
+    }
     if (file === null) {
       continue;
     }
@@ -244,4 +272,4 @@ async function main({ version, args, spawnFn = spawn, proc = process, stderr = p
   return proc.exit(NOT_FOUND);
 }
 
-module.exports = { main, runners, attempt, findExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARD, WAIT, signalPlan, PYTHON };
+module.exports = { main, runners, attempt, findExecutable, locateExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARD, WAIT, signalPlan, PYTHON };

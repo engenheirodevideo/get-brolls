@@ -147,6 +147,31 @@ test('reports a runner that exists but cannot start', async () => {
   assert.match(env.lines.join(''), /could not start \/usr\/bin\/uvx: spawn EACCES/);
 });
 
+test('a uvx that exists but is not executable ends with 126 and says so, without starting anything', async () => {
+  const env = setup(() => exitsWith(0), {
+    ...POSIX_HOST,
+    isFile: (file) => file === '/usr/local/bin/uvx',
+    isExecutable: () => false,
+  });
+  await main({ version: '1.2.3', args: [], ...env });
+  assert.deepEqual(env.calls, []);
+  assert.deepEqual(env.proc.exits, [NOT_RUNNABLE]);
+  const text = env.lines.join('');
+  assert.match(text, /\/usr\/local\/bin\/uvx is not executable/);
+  assert.doesNotMatch(text, /brew install uv/);
+});
+
+test('an executable uvx later on the PATH wins over an earlier one that is not executable', async () => {
+  const env = setup(() => exitsWith(0), {
+    ...POSIX_HOST,
+    isFile: (file) => file === '/usr/local/bin/uvx' || file === '/usr/bin/uvx',
+    isExecutable: (file) => file === '/usr/bin/uvx',
+  });
+  await main({ version: '1.2.3', args: [], ...env });
+  assert.equal(env.calls[0].command, '/usr/bin/uvx');
+  assert.deepEqual(env.proc.exits, [0]);
+});
+
 async function signalled(host, signals) {
   const child = new FakeChild();
   const env = setup(() => child, host);
@@ -404,7 +429,7 @@ test('Windows: a node_modules\\.bin entry is skipped', () => {
   assert.equal(found, 'C:\\Tools\\uvx.exe');
 });
 
-test('POSIX files: the execute bit and symlinked targets decide', { skip: process.platform === 'win32' }, () => {
+test('POSIX files: the execute bit and symlinked targets decide', { skip: process.platform === 'win32' }, async () => {
   const root = fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-find-'));
   try {
     const make = (dir, mode) => {
@@ -426,6 +451,21 @@ test('POSIX files: the execute bit and symlinked targets decide', { skip: proces
     const dirs = (list) => list.map((dir) => nodePathJoin(root, dir)).join(nodePath.delimiter);
     const find = (list) => findExecutable('uvx', { env: { PATH: dirs(list) }, cwd: work });
     assert.equal(find(['plain']), null);
+    const proc = new FakeProcess();
+    const lines = [];
+    const spawned = [];
+    await main({
+      version: '1.2.3',
+      args: [],
+      proc,
+      stderr: { write: (text) => lines.push(text) },
+      spawnFn: (command) => spawned.push(command),
+      env: { PATH: dirs(['plain']) },
+      cwd: work,
+    });
+    assert.deepEqual(spawned, []);
+    assert.deepEqual(proc.exits, [NOT_RUNNABLE]);
+    assert.match(lines.join(''), new RegExp(`${plain.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} is not executable`));
     assert.equal(find(['plain', 'good']), good);
     assert.equal(find(['links/a', 'good']), good);
     assert.equal(find(['links/b', 'good']), good);
