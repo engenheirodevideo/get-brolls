@@ -25,9 +25,13 @@ WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 TAG = "v2.6.3"
 VERSION = "2.6.3"
 BUILD_STEP = "Build sdist and wheel outside the checkout"
-# Passos que precisam de rede, apt, uv ou da suíte: ficam de fora da simulação.
+GUARD_STEP = "Require the canonical repository and a tag on main"
+CANONICAL = "engenheirodevideo/get-brolls"
+# Passos que precisam de rede, apt, uv ou da suíte: ficam de fora da simulação (a guarda de origem busca a main
+# no remoto e roda em ReleaseOriginGuardTests, contra um remoto git local).
 NOT_SIMULATED = frozenset(
     {
+        GUARD_STEP,
         "Install FFmpeg (the contact-sheet tests need it)",
         "Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)",
         "Install FFmpeg",
@@ -611,6 +615,106 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         self.assertTrue(run.workflow(), run.results)
         self.assertNotIn("unbound variable", "".join(output for *_rest, output in run.results))
         self.assertEqual(1, len(run.calls("create")))
+
+
+def _git(cwd: Path, *args: str) -> str:
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": str(cwd),
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "reviewer",
+        "GIT_AUTHOR_EMAIL": "reviewer@example.invalid",
+        "GIT_COMMITTER_NAME": "reviewer",
+        "GIT_COMMITTER_EMAIL": "reviewer@example.invalid",
+    }
+    done = subprocess.run(
+        ["git", "-c", "init.defaultBranch=main", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        timeout=60,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+@unittest.skipUnless(shutil.which("git"), "git ausente")
+@unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
+class ReleaseOriginGuardTests(unittest.TestCase):
+    """A guarda do job release, de verdade, num clone de um remoto git local com `main` e um ramo sem revisão."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="gb-release-guard-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        work = self.tmp / "work"
+        work.mkdir()
+        _git(work, "init", "-q")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "base")
+        self.base = _git(work, "rev-parse", "HEAD")
+        _git(work, "switch", "-q", "-c", "side")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "unreviewed")
+        self.side = _git(work, "rev-parse", "HEAD")
+        _git(work, "switch", "-q", "main")
+        self.remote = self.tmp / "remote.git"
+        _git(self.tmp, "clone", "-q", "--bare", str(work), str(self.remote))
+        self.work = work
+        # O checkout do job: um clone cuja `origin/main` local ainda é a do momento do clone.
+        self.checkout = self.tmp / "checkout"
+        _git(self.tmp, "clone", "-q", str(self.remote), str(self.checkout))
+
+    def guard(self, sha: str, repository: str = CANONICAL) -> subprocess.CompletedProcess:
+        (step,) = (step for step in workflow_steps(WORKFLOW)["release"] if step.name == GUARD_STEP)
+        return subprocess.run(
+            [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
+            cwd=self.checkout,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={
+                "PATH": os.environ.get("PATH", ""),
+                "HOME": str(self.tmp),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GITHUB_REPOSITORY": repository,
+                "GITHUB_SHA": sha,
+                "GITHUB_REF_NAME": "v9.9.9",
+            },
+            timeout=60,
+            check=False,
+        )
+
+    def test_a_tag_on_a_commit_of_main_passes(self):
+        done = self.guard(self.base)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_a_tag_on_a_commit_outside_main_is_refused(self):
+        done = self.guard(self.side)
+        self.assertNotEqual(0, done.returncode)
+        self.assertIn(self.side, done.stderr)
+
+    def test_any_other_repository_is_refused_before_touching_git(self):
+        self.remote.rename(self.tmp / "gone.git")
+        done = self.guard(self.base, repository="someone/get-brolls")
+        self.assertNotEqual(0, done.returncode)
+        self.assertIn("someone/get-brolls", done.stderr)
+
+    def test_main_is_fetched_from_the_remote_instead_of_trusting_the_checkout(self):
+        _git(self.work, "merge", "-q", "--ff-only", "side")
+        _git(self.work, "push", "-q", str(self.remote), "main")
+        done = self.guard(self.side)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_the_guard_runs_first_on_a_full_history_checkout(self):
+        steps = workflow_steps(WORKFLOW)["release"]
+        names = [step.name for step in steps]
+        self.assertEqual(1, names.index(GUARD_STEP), names)
+        self.assertEqual("0", steps[0].with_.get("fetch-depth"))
+        self.assertIn("git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main", steps[1].run)
+
+    def test_the_pypi_job_also_requires_the_canonical_repository(self):
+        job = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1]
+        self.assertIn(f"github.repository == '{CANONICAL}'", job.split("    steps:\n", 1)[0])
 
 
 if __name__ == "__main__":

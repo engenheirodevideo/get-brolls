@@ -24,6 +24,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Histórico completo: a guarda abaixo confere se o commit da tag está na main.
+          fetch-depth: 0
+      - name: Require the canonical repository and a tag on main
+        run: |
+          set -euo pipefail
+          # Release só sai deste repositório e de um commit que já está na main (revisado e mergeado); uma tag
+          # num ramo de trabalho ou num fork para aqui, antes de qualquer rascunho.
+          if [ "$GITHUB_REPOSITORY" != "engenheirodevideo/get-brolls" ]; then
+            printf 'Releases só saem de engenheirodevideo/get-brolls; este é %s.\n' "$GITHUB_REPOSITORY" >&2
+            exit 1
+          fi
+          # A main vem do remoto agora, não do que o checkout trouxe.
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            printf 'O commit %s da tag %s não está na main.\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
       - name: Resolve tag and version
         run: |
           set -euo pipefail
@@ -299,7 +316,7 @@ jobs:
     # anexou à release: baixa-os da release, confere o SHA-256 contra o que o job assets gravou e envia só
     # o que o índice ainda não tem. Nada é reconstruído aqui. Só uma tag vN.N.N exata publica.
     needs: [release, assets]
-    if: ${{ needs.release.outputs.stable == 'true' }}
+    if: ${{ github.repository == 'engenheirodevideo/get-brolls' && needs.release.outputs.stable == 'true' }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

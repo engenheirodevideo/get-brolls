@@ -213,7 +213,10 @@ class PypiJobContractTests(unittest.TestCase):
     def test_it_runs_after_the_assets_job_and_only_for_a_stable_tag(self):
         job = _job_text()
         self.assertIn("needs: [release, assets]", job)
-        self.assertIn("if: ${{ needs.release.outputs.stable == 'true' }}", job)
+        self.assertIn(
+            "if: ${{ github.repository == 'engenheirodevideo/get-brolls' && needs.release.outputs.stable == 'true' }}",
+            job,
+        )
         self.assertIn("stable: ${{ steps.kind.outputs.stable }}", WORKFLOW.read_text(encoding="utf-8"))
 
     def test_only_a_tag_of_exactly_three_numbers_is_stable(self):
