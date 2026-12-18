@@ -1,0 +1,232 @@
+'use strict';
+
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const nodePath = require('node:path');
+
+const PYTHON = '3.13';
+const NOT_FOUND = 127;
+const NOT_RUNNABLE = 126;
+const FORWARD = 'forward';
+const WAIT = 'wait';
+
+const HINT = [
+  'getbrolls runs the Python package of the same version and needs uv (uvx) on the PATH.',
+  'Install uv, open a new terminal and run the command again:',
+  '  macOS:   brew install uv',
+  '  Windows: winget install --id=astral-sh.uv -e',
+  '  Linux:   curl -LsSf https://astral.sh/uv/install.sh | sh',
+  'More options: https://docs.astral.sh/uv/getting-started/installation/',
+  'Without npx, install the command with pipx instead: pipx install getbrolls',
+  '',
+].join('\n');
+
+/** The runners to try, in order (only uvx: pipx run can pick a local `__pypackages__` app), for exactly `version` of the PyPI package. */
+function runners(version, args) {
+  const requirement = `getbrolls==${version}`;
+  return [{ command: 'uvx', args: ['--isolated', '--python', PYTHON, requirement, ...args] }];
+}
+
+/**
+ * What to do with each signal the launcher listens for. `WAIT` keeps a listener (so the default action does not
+ * end the launcher before its child) and does nothing else; `FORWARD` sends the signal to the child.
+ *
+ * With a terminal, Ctrl-C, Ctrl-backslash and the hangup reach the whole foreground group, the child included, so
+ * forwarding them would deliver each one twice. Without a terminal nothing but the launcher gets them, so they
+ * are forwarded. SIGTERM is always aimed at one process and is forwarded on POSIX. On Windows `child.kill` ends
+ * the child abruptly instead of signalling it, so nothing is forwarded: the console delivers Ctrl-C and
+ * Ctrl-Break to every process attached to it.
+ */
+function signalPlan({ platform, terminal }) {
+  if (platform === 'win32') {
+    return { SIGINT: WAIT, SIGBREAK: WAIT, SIGHUP: WAIT };
+  }
+  const group = terminal ? WAIT : FORWARD;
+  return { SIGINT: group, SIGQUIT: group, SIGHUP: group, SIGTERM: FORWARD };
+}
+
+function hasTerminal(proc) {
+  return [proc.stdin, proc.stdout, proc.stderr].some((stream) => Boolean(stream && stream.isTTY));
+}
+
+function pathVariable(env, platform) {
+  if (platform !== 'win32') {
+    return env.PATH;
+  }
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
+  return key === undefined ? undefined : env[key];
+}
+
+function isExecutableFile(file, platform) {
+  try {
+    if (!fs.statSync(file).isFile()) {
+      return false;
+    }
+    if (platform !== 'win32') {
+      fs.accessSync(file, fs.constants.X_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Splits a Windows PATH on `;` outside double quotes and drops the quotes. */
+function splitWindowsPath(value) {
+  const entries = [];
+  let current = '';
+  let quoted = false;
+  for (const char of value) {
+    if (char === '"') {
+      quoted = !quoted;
+    } else if (char === ';' && !quoted) {
+      entries.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  entries.push(current);
+  return entries;
+}
+
+function inNodeModulesBin(resolved) {
+  const parts = resolved.split(/[\\/]+/);
+  return parts.some((part, index) => part === 'node_modules' && parts[index + 1] === '.bin');
+}
+
+/**
+ * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
+ * Skipped: empty, relative and current-directory entries (a file planted in the working directory is never
+ * picked; Windows looks there first for a bare name), every `node_modules/.bin` entry (npm puts the project's
+ * own ones first) and any executable whose real path is inside a `node_modules/.bin` or in the current
+ * directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
+ */
+function findExecutable(name, options = {}) {
+  const platform = options.platform || process.platform;
+  const pathModule = options.pathModule || nodePath;
+  const env = options.env || process.env;
+  const isExecutable = options.isExecutable || ((file) => isExecutableFile(file, platform));
+  const windows = platform === 'win32';
+  const realpath = options.realpath || ((value) => fs.realpathSync(value));
+  const canonical = (value) => {
+    let resolved = pathModule.resolve(value);
+    try {
+      resolved = realpath(resolved);
+    } catch {
+      // A path that does not exist keeps its lexical form.
+    }
+    return windows ? resolved.toLowerCase() : resolved;
+  };
+  const inside = (child, parent) => {
+    const relative = pathModule.relative(parent, child);
+    return relative === '' || (!relative.startsWith('..') && !pathModule.isAbsolute(relative));
+  };
+  const here = canonical(options.cwd || process.cwd());
+  const file = windows ? `${name}.exe` : name;
+  const value = pathVariable(env, platform) || '';
+  const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
+  for (const entry of entries) {
+    if (entry === '' || !pathModule.isAbsolute(entry)) {
+      continue;
+    }
+    const directory = canonical(entry);
+    if (directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || inNodeModulesBin(directory)) {
+      continue;
+    }
+    const candidate = pathModule.join(entry, file);
+    if (!isExecutable(candidate)) {
+      continue;
+    }
+    const target = canonical(candidate);
+    if (inNodeModulesBin(target) || (inside(target, here) && !inside(directory, here))) {
+      continue;
+    }
+    return candidate;
+  }
+  return null;
+}
+
+function exitCodeFor(signal) {
+  return 128 + (os.constants.signals[signal] || 0);
+}
+
+/**
+ * Starts `runner` with the terminal inherited and resolves with how it ended:
+ * `{ missing: true }` when the executable does not exist, `{ error }` for any other failure to start,
+ * `{ code, signal }` once it exits. The command is never run through a shell and the arguments are untouched.
+ */
+function attempt(runner, { spawnFn, proc, plan }) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawnFn(runner.command, runner.args, { stdio: 'inherit', shell: false });
+    } catch (error) {
+      resolve(error.code === 'ENOENT' ? { missing: true } : { error });
+      return;
+    }
+    const listeners = Object.entries(plan).map(([signal, action]) => {
+      const listener = () => {
+        if (action !== FORWARD) {
+          return;
+        }
+        try {
+          child.kill(signal);
+        } catch {
+          // The child already ended; its exit event settles the result.
+        }
+      };
+      try {
+        proc.on(signal, listener);
+      } catch {
+        return null;
+      }
+      return [signal, listener];
+    }).filter(Boolean);
+    const detach = () => {
+      for (const [signal, listener] of listeners) {
+        proc.removeListener(signal, listener);
+      }
+    };
+    child.once('error', (error) => {
+      detach();
+      resolve(error.code === 'ENOENT' ? { missing: true } : { error });
+    });
+    child.once('exit', (code, signal) => {
+      detach();
+      resolve({ code, signal });
+    });
+  });
+}
+
+/** Runs the Python package and ends the process with the child's outcome. */
+async function main({ version, args, spawnFn = spawn, proc = process, stderr = process.stderr, ...host }) {
+  const platform = host.platform || process.platform;
+  const terminal = host.terminal === undefined ? hasTerminal(proc) : host.terminal;
+  const plan = signalPlan({ platform, terminal });
+  for (const runner of runners(version, args)) {
+    const file = findExecutable(runner.command, host);
+    if (file === null) {
+      continue;
+    }
+    const result = await attempt({ ...runner, command: file }, { spawnFn, proc, plan });
+    if (result.missing) {
+      continue;
+    }
+    if (result.error) {
+      stderr.write(`getbrolls: could not start ${file}: ${result.error.message}\n`);
+      return proc.exit(NOT_RUNNABLE);
+    }
+    if (result.signal) {
+      // Die from the same signal so the parent shell sees what happened; fall back to the usual 128+n.
+      proc.kill(proc.pid, result.signal);
+      return proc.exit(exitCodeFor(result.signal));
+    }
+    return proc.exit(result.code);
+  }
+  stderr.write(HINT);
+  return proc.exit(NOT_FOUND);
+}
+
+module.exports = { main, runners, attempt, findExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARD, WAIT, signalPlan, PYTHON };

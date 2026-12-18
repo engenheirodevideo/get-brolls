@@ -210,8 +210,9 @@ CHECKOUT_MANIFEST = "packaging/data_manifest.txt"  # relativo à raiz do reposit
 _REPO_SENTINELS = ("docs/RULES.md", "assets/brand-logo.png")
 
 REPO_URL = "https://github.com/engenheirodevideo/get-brolls"
-# O pacote não está num índice de pacotes: instala do repositório público, na tag da versão em uso.
-INSTALL_SOURCE = f"git+{REPO_URL}@v{__version__}"
+# O pacote vem do PyPI, sem versão fixa: o `uv tool` guarda a restrição de uma instalação fixada e o
+# `uv tool upgrade` não sai dela; sem a fixação, o mesmo comando reinstala e depois atualiza.
+INSTALL_SOURCE = "getbrolls"
 # Um arquivo do repositório que falta num checkout (ou na cópia do plugin) só volta com a cópia da tag.
 CHECKOUT_RESTORE = (
     f"Restaure a cópia da tag v{__version__}: clone de novo (`git clone --branch v{__version__} {REPO_URL}`) "

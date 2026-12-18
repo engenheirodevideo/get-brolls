@@ -281,6 +281,16 @@ class WheelInstallTests(unittest.TestCase):
         for name in names:
             self.assertFalse(name.startswith(("tests/", ".github/", "eval/", "getbrolls/tests/")), name)
 
+    def test_wheel_metadata_carries_the_dedicated_description_and_the_project_urls(self):
+        with zipfile.ZipFile(self.wheel) as archive:
+            name = next(item for item in archive.namelist() if item.endswith(".dist-info/METADATA"))
+            metadata = archive.read(name).decode("utf-8")
+        header, _, body = metadata.partition("\n\n")
+        self.assertEqual((ROOT / "packaging/PYPI.md").read_text(encoding="utf-8").strip(), body.strip())
+        self.assertIn("Description-Content-Type: text/markdown", header)
+        for label in ("Documentation", "Source", "Issues", "Security"):
+            self.assertIn(f"Project-URL: {label}, https://github.com/engenheirodevideo/get-brolls", header)
+
     def test_sdist_has_only_the_allowlist(self):
         allowed = (*_sdist_allowlist(), *SDIST_EXTRAS)
         with tarfile.open(self.sdist) as archive:
@@ -298,6 +308,12 @@ class WheelInstallTests(unittest.TestCase):
             self.assertEqual(0, done.returncode, _tail(done))
             self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
             self.assertIn("dados: wheel", done.stdout)
+
+    def test_the_hyphenated_command_is_the_same_program(self):
+        script = self.venv_bin / ("get-brolls.exe" if os.name == "nt" else "get-brolls")
+        done = self.run_argv([script, "--version"])
+        self.assertEqual(0, done.returncode, _tail(done))
+        self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
 
     def test_rules_init_rules_init_brief_review(self):
         project = self.project("fluxo")

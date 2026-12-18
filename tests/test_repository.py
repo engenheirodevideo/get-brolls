@@ -53,6 +53,7 @@ TRACKED_TOP_LEVEL = frozenset(
         ".gitignore",
         "AGENTS.md",
         "CLAUDE.md",
+        "CODE_OF_CONDUCT.md",
         "CONTRIBUTING.md",
         "GEMINI.md",
         "LICENSE",
@@ -665,6 +666,16 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "python3 -m unittest discover -s tests -v",
         ):
             self.assertIn(command, template, command)
+
+    def test_code_of_conduct_reports_through_the_documented_private_channel_only(self):
+        text = (ROOT / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
+        self.assertLess(len(text.splitlines()), 40, "o código de conduta é curto")
+        # O único canal privado documentado é o formulário do repositório: nenhum e-mail inventado.
+        self.assertIn("https://github.com/engenheirodevideo/get-brolls/security/advisories/new", text)
+        self.assertIn("(docs/SECURITY.md)", text)
+        self.assertNotRegex(text, r"[\w.+-]+@[\w-]+\.[\w.]+|mailto:")
+        self.assertIn("[Código de conduta](CODE_OF_CONDUCT.md)", (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8"))
+        self.assertIn("(CODE_OF_CONDUCT.md)", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
 
     def test_tracked_top_level_entries_are_known(self):
         """Só entra no índice o que pertence ao pacote: cada entrada de topo rastreada

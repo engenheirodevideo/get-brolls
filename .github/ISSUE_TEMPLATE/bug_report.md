@@ -10,7 +10,7 @@ assignees: ''
 
 - Sistema operacional e versão:
 - Versão do Python (`python3 --version`):
-- Instalação: pacote (`uv tool install` ou `pipx install`), clone como skill (Codex) ou plugin do Claude Code:
+- Instalação: pacote (`uv tool install`, `pipx install` ou `npx getbrolls`), clone como skill (Codex) ou plugin do Claude Code:
 
 ## Saída do doctor
 

@@ -9,12 +9,13 @@ build-backend = "hatchling.build"
 [project]
 name = "getbrolls"
 dynamic = ["version"]
-description = "Coleta de b-roll com revisão humana: pesquisa, prévia, aprovação, direitos e entrega."
-readme = "README.md"
-requires-python = ">=3.11"
+description = "Human-reviewed b-roll collection: search, preview, approval, rights and delivery."
+readme = "packaging/PYPI.md"
+requires-python = ">=3.11,<3.15"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE", "PLUGIN_EXCEPTION.md", "TRADEMARKS.md", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Bruno Moreira" }]
+keywords = ["b-roll", "video", "video-editing", "footage", "yt-dlp", "ffmpeg", "storyboard", "cli", "agent-skill"]
 dependencies = []
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -26,13 +27,23 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Topic :: Multimedia :: Video",
+    "Programming Language :: Python :: 3 :: Only",
 ]
 
 [project.urls]
 Homepage = "https://github.com/engenheirodevideo/get-brolls"
+Documentation = "https://github.com/engenheirodevideo/get-brolls/blob/main/docs/README.md"
+Source = "https://github.com/engenheirodevideo/get-brolls"
+Issues = "https://github.com/engenheirodevideo/get-brolls/issues"
+Security = "https://github.com/engenheirodevideo/get-brolls/security/policy"
 
 [project.scripts]
 getbrolls = "getbrolls.cli:entrypoint"
+get-brolls = "getbrolls.cli:entrypoint"
 
 [tool.hatch.version]
 path = "scripts/getbrolls/__init__.py"
@@ -77,7 +88,8 @@ only-include = [
     "plugins",
     "docs/RULES.md",
     "docs/BRIEF.md",
-    "packaging",
+    "packaging/data_manifest.txt",
+    "packaging/PYPI.md",
     "requirements-bootstrap.txt",
     "requirements.txt",
     "package.json",

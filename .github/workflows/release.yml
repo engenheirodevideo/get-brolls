@@ -18,6 +18,8 @@ jobs:
       contents: write
     outputs:
       release_id: ${{ steps.draft.outputs.release_id }}
+      # `true` só para uma tag vN.N.N exata: o job pypi não roda (nem pede aprovação) para as demais.
+      stable: ${{ steps.kind.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,6 +35,17 @@ jobs:
           VERSION="${TAG#v}"
           printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
           printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
+      - name: Classify the tag
+        id: kind
+        run: |
+          set -euo pipefail
+          # Só vN.N.N, sem sufixo, publica no PyPI; qualquer outra forma (pré-lançamento, build, quarto número) não.
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf 'stable=true\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'stable=false\n' >> "$GITHUB_OUTPUT"
+            printf 'A tag %s não é vN.N.N: a release não vai para o PyPI.\n' "$TAG"
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -91,6 +104,10 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+    outputs:
+      # Os SHA-256 dos arquivos testados e atestados: o job pypi só publica o que bater com eles.
+      sdist_sha256: ${{ steps.hashes.outputs.sdist_sha256 }}
+      wheel_sha256: ${{ steps.hashes.outputs.wheel_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,6 +261,16 @@ jobs:
             exit 1
           fi
           printf 'ASSETS_VERIFIED=%s\n' "$(sha256sum < "$RUNNER_TEMP/dist.sha256" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Record the verified SHA-256 values for the PyPI job
+        id: hashes
+        run: |
+          set -euo pipefail
+          # Os valores gravados antes do smoke, os mesmos que o passo anterior conferiu na release.
+          SDIST_SHA256="$(awk -v name="$SDIST_NAME" '$2 == name { print $1 }' "$RUNNER_TEMP/dist.sha256")"
+          WHEEL_SHA256="$(awk -v name="$WHEEL_NAME" '$2 == name { print $1 }' "$RUNNER_TEMP/dist.sha256")"
+          [[ "$SDIST_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'SHA-256 inválido em SDIST_SHA256.\n' >&2; exit 1; }
+          [[ "$WHEEL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'SHA-256 inválido em WHEEL_SHA256.\n' >&2; exit 1; }
+          printf 'sdist_sha256=%s\nwheel_sha256=%s\n' "$SDIST_SHA256" "$WHEEL_SHA256" >> "$GITHUB_OUTPUT"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -266,3 +293,157 @@ jobs:
           else
             printf 'Release %s já estava publicada com estes arquivos; nada a fazer.\n' "$TAG"
           fi
+
+  pypi:
+    # Publica no PyPI, por trusted publishing, os mesmos arquivos que o job assets testou, atestou e
+    # anexou à release: baixa-os da release, confere o SHA-256 contra o que o job assets gravou e envia só
+    # o que o índice ainda não tem. Nada é reconstruído aqui. Só uma tag vN.N.N exata publica.
+    needs: [release, assets]
+    if: ${{ needs.release.outputs.stable == 'true' }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_ID: ${{ needs.release.outputs.release_id }}
+      EXPECTED_SDIST_SHA256: ${{ needs.assets.outputs.sdist_sha256 }}
+      EXPECTED_WHEEL_SHA256: ${{ needs.assets.outputs.wheel_sha256 }}
+    steps:
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf 'Tag "%s" não é vN.N.N.\n' "$TAG" >&2; exit 1; }
+          VERSION="${TAG#v}"
+          SDIST_NAME="getbrolls-$VERSION.tar.gz"
+          WHEEL_NAME="getbrolls-$VERSION-py3-none-any.whl"
+          printf 'TAG=%s\nVERSION=%s\nSDIST_NAME=%s\nWHEEL_NAME=%s\n' "$TAG" "$VERSION" "$SDIST_NAME" "$WHEEL_NAME" >> "$GITHUB_ENV"
+      - name: Download the released files and check their SHA-256
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SDIST_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'SHA-256 inválido em EXPECTED_SDIST_SHA256.\n' >&2; exit 1; }
+          [[ "$EXPECTED_WHEEL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'SHA-256 inválido em EXPECTED_WHEEL_SHA256.\n' >&2; exit 1; }
+          DIST="$RUNNER_TEMP/pypi-dist"
+          mkdir "$DIST"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$DIST"
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$DIST" -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'A release %s tem: %s; esperado exatamente: %s\n' "$TAG" "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          printf '%s  %s\n%s  %s\n' "$EXPECTED_SDIST_SHA256" "$SDIST_NAME" "$EXPECTED_WHEEL_SHA256" "$WHEEL_NAME" > "$RUNNER_TEMP/pypi-dist.sha256"
+          (cd "$DIST" && sha256sum -c "$RUNNER_TEMP/pypi-dist.sha256")
+          printf 'PYPI_DIST=%s\n' "$DIST" >> "$GITHUB_ENV"
+      - name: Work out what the index still needs
+        id: plan
+        run: |
+          set -euo pipefail
+          # Cada leitura do PyPI (200 ou 404) deixa o JSON da versão em pypi.json.
+          cat > "$RUNNER_TEMP/pypi-state.sh" <<'BASH'
+          fetch_index() {
+            local code
+            code="$(curl --silent --show-error --location --header 'Cache-Control: no-cache' \
+              --output "$RUNNER_TEMP/pypi.json" --write-out '%{http_code}' \
+              "https://pypi.org/pypi/getbrolls/$VERSION/json")" || return 1
+            case "$code" in
+              200) ;;
+              404) printf '{"urls":[]}\n' > "$RUNNER_TEMP/pypi.json" ;;
+              *) printf 'O PyPI respondeu %s ao consultar getbrolls %s.\n' "$code" "$VERSION" >&2; return 1 ;;
+            esac
+          }
+          index_sha256() {
+            jq -r --arg name "$1" '[.urls[] | select(.filename == $name) | .digests.sha256] | .[0] // ""' "$RUNNER_TEMP/pypi.json"
+          }
+          # A versão no índice tem de ser só os dois arquivos testados e nenhum deles retirado (yanked): outro
+          # arquivo da mesma versão (uma roda com tag de build, por exemplo) poderia ser o escolhido na instalação.
+          require_inventory() {
+            local extra yanked repeated
+            extra="$(jq -r --arg a "$SDIST_NAME" --arg b "$WHEEL_NAME" \
+              '[.urls[] | select(.filename != $a and .filename != $b) | .filename] | sort | join(" ")' "$RUNNER_TEMP/pypi.json")" || return 1
+            repeated="$(jq -r '[.urls[].filename] | group_by(.) | map(select(length > 1) | .[0]) | join(" ")' "$RUNNER_TEMP/pypi.json")" || return 1
+            yanked="$(jq -r '[.urls[] | select(.yanked == true) | .filename] | sort | join(" ")' "$RUNNER_TEMP/pypi.json")" || return 1
+            if [ -n "$extra" ]; then
+              printf 'O PyPI tem arquivos inesperados em getbrolls %s: %s\n' "$VERSION" "$extra" >&2
+              return 1
+            fi
+            if [ -n "$repeated" ]; then
+              printf 'O PyPI lista o mesmo arquivo mais de uma vez em getbrolls %s: %s\n' "$VERSION" "$repeated" >&2
+              return 1
+            fi
+            if [ -n "$yanked" ]; then
+              printf 'O PyPI marcou como retirado (yanked): %s\n' "$yanked" >&2
+              return 1
+            fi
+          }
+          BASH
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/pypi-state.sh"
+          fetch_index
+          require_inventory
+          UPLOAD="$RUNNER_TEMP/pypi-upload"
+          mkdir "$UPLOAD"
+          for name in "$SDIST_NAME" "$WHEEL_NAME"; do
+            LOCAL="$(sha256sum "$PYPI_DIST/$name" | cut -d ' ' -f 1)"
+            REMOTE="$(index_sha256 "$name")"
+            if [ -z "$REMOTE" ]; then
+              cp "$PYPI_DIST/$name" "$UPLOAD/$name"
+            elif [ "$REMOTE" = "$LOCAL" ]; then
+              printf '%s já está no PyPI com o mesmo SHA-256; nada a enviar.\n' "$name"
+            else
+              printf '%s já está no PyPI com outro SHA-256 (PyPI: %s; testado: %s). Nada foi publicado.\n' "$name" "$REMOTE" "$LOCAL" >&2
+              exit 1
+            fi
+          done
+          if [ -n "$(ls -A "$UPLOAD")" ]; then
+            printf 'upload=true\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'upload=false\n' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Recheck the release right before the upload
+        if: steps.plan.outputs.upload == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # O que o job assets conferiu pode ter mudado enquanto a aprovação do ambiente esperava.
+          [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]] || { printf 'ID de release inválido: "%s".\n' "$RELEASE_ID" >&2; exit 1; }
+          REF="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)"
+          if [ "$REF" != "$GITHUB_SHA" ]; then
+            printf 'A tag %s não aponta mais para %s. Nada foi publicado.\n' "$TAG" "$GITHUB_SHA" >&2
+            exit 1
+          fi
+          STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '[.tag_name, (.draft | tostring), (.prerelease | tostring)] | join(" ")')"
+          if [ "$STATE" != "$TAG false false" ]; then
+            printf 'A release %s não está publicada como versão final (tag, rascunho, pré-lançamento): %s. Nada foi publicado.\n' "$RELEASE_ID" "$STATE" >&2
+            exit 1
+          fi
+      - name: Publish to PyPI
+        if: steps.plan.outputs.upload == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: ${{ runner.temp }}/pypi-upload
+          skip-existing: true
+      - name: Verify the index serves the tested files
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/pypi-state.sh"
+          # O índice pode levar alguns minutos para listar o arquivo recém-enviado; cada rodada relê a página.
+          # Erro de rede ou resposta inesperada do índice é passageiro: tenta de novo até o limite. Arquivo extra e
+          # arquivo retirado não passam com o tempo: falham na hora.
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            if fetch_index; then
+              require_inventory || exit 1
+              if [ "$(index_sha256 "$SDIST_NAME")" = "$EXPECTED_SDIST_SHA256" ] && [ "$(index_sha256 "$WHEEL_NAME")" = "$EXPECTED_WHEEL_SHA256" ]; then
+                printf 'O PyPI serve getbrolls %s com os arquivos testados.\n' "$VERSION"
+                exit 0
+              fi
+            fi
+            sleep "${PYPI_POLL_SECONDS:-15}"
+          done
+          printf 'O PyPI não serve getbrolls %s com os SHA-256 testados.\n' "$VERSION" >&2
+          exit 1

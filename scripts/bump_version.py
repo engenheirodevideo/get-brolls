@@ -6,6 +6,7 @@ escreve, numa passada só, a versão nova em:
 
 - `scripts/getbrolls/__init__.py` (`__version__`);
 - `package.json` (`version`, round-trip `json.dumps(indent=2)` + `\n`);
+- `packaging/npm/package.json` (`version` do lançador npm, que roda o PyPI da mesma versão);
 - `package-lock.json` (`version` na raiz e em `packages[""]`, duas
   ocorrências);
 - `.claude-plugin/plugin.json` (`version`);
@@ -14,6 +15,10 @@ escreve, numa passada só, a versão nova em:
 - `README.md` / `README.en.md` (badge: URL e `alt`);
 - `docs/QUALITY.md` (título `# Qualidade e evidências — GET B-ROLLS <v>`);
 - `docs/MANUAL.md` (linha `Versão <v>.` do começo);
+- as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.md`,
+  `README.en.md`, `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`,
+  o `requires = "==<v>"` do exemplo do `docs/GUIDE.md` e a saída
+  `getbrolls <v> (Python …` de exemplo do `docs/MANUAL.md`;
 - `schemas/*.schema.json` (`$id` de cada schema publicado, apontando para a tag
   `v<v>` em `SCHEMA_ID_BASE`; todo arquivo que casar com o glob entra);
 - `skills/get-brolls/SKILL.md`, regerado chamando `gen_skill_mirror.py`;
@@ -99,7 +104,7 @@ def _write_init(root: Path, version: str, _date_str: str) -> None:
     _write(path, new_text)
 
 
-# -- package.json and .claude-plugin/plugin.json: a top-level "version" ------
+# -- package.json, packaging/npm/package.json and .claude-plugin/plugin.json: a top-level "version" ------
 
 
 def _json_version_target(rel: str) -> Target:
@@ -277,6 +282,60 @@ def _write_manual_md(root: Path, version: str, _date_str: str) -> None:
     _write(path, text)
 
 
+# -- referências de instalação presas à versão (plugin, clone, exemplos) ---------------------
+
+# Só o número, delimitado pelo texto de cada uso: `engenheirodevideo/get-brolls#v2.6.4` (plugin),
+# `--branch v2.6.4 --depth 1 <url do repositório>` (clone), a chave `requires = "==2.6.4"` (exemplo de manifesto) e
+# `getbrolls 2.6.4 (Python …` (saída de exemplo de `--version`). O número termina onde o texto da versão termina:
+# `-rc1`, `+build` ou um quarto número não são deste repositório e não mudam.
+REPOSITORY = "engenheirodevideo/get-brolls"
+_NUMBER = r"\d+\.\d+\.\d+(?![\w+-]|\.\d)"
+_REFERENCE_PATTERNS = {
+    "plugin": re.compile(rf"(?<={re.escape(REPOSITORY)}#v){_NUMBER}"),
+    "clone": re.compile(rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git)"),
+    "requires": re.compile(rf'(?m)(?<=^requires = "==){_NUMBER}(?=")'),
+    "saida": re.compile(rf"(?<![\w.-])(?<=getbrolls ){_NUMBER}(?= \(Python )"),
+}
+# Cada arquivo e as referências que ele tem de trazer (todas as ocorrências valem a versão).
+REFERENCE_FILES = {
+    "README.md": ("plugin", "clone"),
+    "README.en.md": ("plugin", "clone"),
+    "AGENTS.md": ("plugin",),
+    "docs/GUIDE.md": ("plugin", "clone", "requires"),
+    "docs/MANUAL.md": ("plugin", "clone", "saida"),
+}
+
+
+def _check_references(path: Path, kinds: tuple[str, ...], version: str) -> bool:
+    text = _read(path)
+    for kind in kinds:
+        found = _REFERENCE_PATTERNS[kind].findall(text)
+        if not found or set(found) != {version}:
+            return False
+    return True
+
+
+def _write_references(path: Path, kinds: tuple[str, ...], version: str) -> None:
+    text = _read(path)
+    for kind in kinds:
+        text, count = _REFERENCE_PATTERNS[kind].subn(version, text)
+        if count == 0:
+            raise ValueError(f"referência {kind!r} não encontrada em {path}")
+    _write(path, text)
+
+
+def reference_targets() -> list[Target]:
+    """Um alvo por arquivo de `REFERENCE_FILES`."""
+    return [
+        Target(
+            f"{rel} (referências de instalação)",
+            lambda r, v, rel=rel, kinds=kinds: _check_references(r / rel, kinds, v),
+            lambda r, v, _d, rel=rel, kinds=kinds: _write_references(r / rel, kinds, v),
+        )
+        for rel, kinds in REFERENCE_FILES.items()
+    ]
+
+
 # -- schemas/*.schema.json ($id de cada schema publicado aponta para a tag da versão) ---
 
 # Endereço de onde os schemas são servidos. Quando o repositório mudar de nome, só esta
@@ -425,6 +484,7 @@ def pins_targets(root: Path) -> list[Target]:
 TARGETS: list[Target] = [
     Target("scripts/getbrolls/__init__.py", _check_init, _write_init),
     _json_version_target("package.json"),
+    _json_version_target("packaging/npm/package.json"),
     Target("package-lock.json", _check_package_lock, _write_package_lock),
     _json_version_target(".claude-plugin/plugin.json"),
     Target(
@@ -437,6 +497,7 @@ TARGETS: list[Target] = [
     Target("README.en.md", _check_readme_en, _write_readme_en),
     Target("docs/QUALITY.md", _check_quality_md, _write_quality_md),
     Target("docs/MANUAL.md", _check_manual_md, _write_manual_md),
+    *reference_targets(),
 ]
 # A regeneração do espelho depende do SKILL.md já escrito; roda por último tanto na
 # checagem quanto na escrita.

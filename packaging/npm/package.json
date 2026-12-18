@@ -1,0 +1,38 @@
+{
+  "name": "getbrolls",
+  "version": "2.6.4",
+  "description": "Launcher for the getbrolls Python package: runs the PyPI release of the same version through uvx.",
+  "license": "AGPL-3.0-only",
+  "author": "Bruno Moreira",
+  "homepage": "https://github.com/engenheirodevideo/get-brolls",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/engenheirodevideo/get-brolls.git",
+    "directory": "packaging/npm"
+  },
+  "bugs": {
+    "url": "https://github.com/engenheirodevideo/get-brolls/issues"
+  },
+  "keywords": [
+    "b-roll",
+    "video",
+    "footage",
+    "ffmpeg",
+    "yt-dlp",
+    "cli",
+    "agent-skill"
+  ],
+  "bin": {
+    "getbrolls": "bin/getbrolls.js",
+    "get-brolls": "bin/getbrolls.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

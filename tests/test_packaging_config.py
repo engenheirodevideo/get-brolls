@@ -69,10 +69,12 @@ class DistributionMetadata(unittest.TestCase):
         config = _config()
         project = config["project"]
         self.assertEqual("getbrolls", project["name"])
-        self.assertEqual(">=3.11", project["requires-python"])
+        self.assertEqual(">=3.11,<3.15", project["requires-python"])
         self.assertEqual([], project["dependencies"])
         self.assertEqual(["version"], project["dynamic"])
-        self.assertEqual({"getbrolls": "getbrolls.cli:entrypoint"}, project["scripts"])
+        self.assertEqual(
+            {"getbrolls": "getbrolls.cli:entrypoint", "get-brolls": "getbrolls.cli:entrypoint"}, project["scripts"]
+        )
         self.assertEqual("scripts/getbrolls/__init__.py", config["tool"]["hatch"]["version"]["path"])
         self.assertEqual("hatchling.build", config["build-system"]["build-backend"])
         self.assertTrue(any(req.startswith("hatchling") for req in config["build-system"]["requires"]))

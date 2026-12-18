@@ -119,7 +119,7 @@ class DoctorReadyTests(unittest.TestCase):
         with patch.object(_paths, "install", return_value=fake):
             summary = commands.doctor_summary({}, (), ["docs/RULES.md"])
         entry = next(e for e in summary["missing"] if e["item"] == "dados da instalação")
-        source = f"git+https://github.com/engenheirodevideo/get-brolls@v{__version__}"
+        source = "getbrolls"
         # O pacote pode ter vindo do `uv tool` ou do `pipx`: o conserto traz os dois, cada um executável como está.
         self.assertIn(f"`uv tool install --reinstall --python 3.13 {source}`", entry["fix"])
         self.assertIn(f"`pipx install --force --python python3 {source}`", entry["fix"])
@@ -165,6 +165,8 @@ class RunnableCommandsTests(unittest.TestCase):
                 self._assert_runnable(command)
 
     def test_the_reinstall_command_pins_the_python_the_docs_use(self):
+        # Sem versão fixa: o `uv tool` guarda a fixação e o `uv tool upgrade` não sairia mais dela.
+        self.assertEqual("getbrolls", _paths.INSTALL_SOURCE)
         self.assertEqual(f"uv tool install --reinstall --python 3.13 {_paths.INSTALL_SOURCE}", _paths.REINSTALL_COMMAND)
         self.assertEqual(f"pipx install --force --python python3 {_paths.INSTALL_SOURCE}", _paths.REINSTALL_PIPX)
         self._assert_runnable(_paths.REINSTALL_COMMAND)

@@ -48,6 +48,10 @@ PIP_VERSION_FAILED = (
     "em Python 3.11–3.14. Rode o getbrolls com um Python dessa faixa ou atualize requirements.txt "
     "como um conjunto revisado."
 )
+PYTHON_UNSUPPORTED = (
+    "O Python {version} que roda o getbrolls está fora da faixa suportada (3.11 a 3.14); o `setup` não montou "
+    "o runtime. Reinstale com um Python dessa faixa: `{command}`."
+)
 PIP_NETWORK_FAILED = (
     "Falha ao baixar as dependências Python: sem acesso à rede ou ao índice de pacotes (PyPI, proxy, "
     "certificado). Confira a conexão e rode o `setup` de novo."

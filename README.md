@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/Playwright-browser-2EAD33?style=flat-square" alt="Playwright para fontes que pedem navegador">
     <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="Licença AGPL-3.0-only">
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Status dos testes">
-    <img src="https://img.shields.io/badge/version-2.6.3-blue?style=flat-square" alt="Versão 2.6.3">
+    <img src="https://img.shields.io/badge/version-2.6.4-blue?style=flat-square" alt="Versão 2.6.4">
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram de Bruno Moreira, @zbrunomoreira"></a>
     <a href="https://www.instagram.com/engenheirodevideo/"><img src="https://img.shields.io/badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram do @engenheirodevideo"></a>
   </p>
@@ -134,7 +134,7 @@ São três jeitos. Escolha um.
 Cole estas duas linhas no Claude Code:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.3
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -149,19 +149,19 @@ Este caminho usa o `uv` (ou o `pipx`). Sem nenhum dos dois, instale o `uv` pelo 
 - Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
 ```sh
-uv tool install --python 3.13 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3
+uv tool install --python 3.13 getbrolls
 getbrolls setup
 getbrolls doctor
 ```
 
-O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14; o 3.14 também serve), e o `uv` baixa esse Python se ele faltar. Com o pipx, troque a primeira linha por `pipx install --python python3 git+https://github.com/engenheirodevideo/get-brolls@v2.6.3`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, o do passo 0 (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Apareceu `getbrolls: command not found`? Rode `uv tool update-shell` (ou `pipx ensurepath`) e abra um terminal novo.
+O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14; o 3.14 também serve), e o `uv` baixa esse Python se ele faltar. Com o pipx, troque a primeira linha por `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, o do passo 0 (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Apareceu `getbrolls: command not found`? Rode `uv tool update-shell` (ou `pipx ensurepath`) e abra um terminal novo. Para só experimentar, sem instalar o comando de forma permanente, `npx getbrolls <comando>` precisa apenas do `uvx` (que vem com o `uv`) no `PATH`: o `uvx` baixa o pacote e o guarda em cache e, se faltar, baixa também o Python, e o `setup` guarda o runtime em `$GB_HOME`; para o uso diário, prefira a instalação acima.
 
 Os exemplos deste README usam o comando `getbrolls …`. Num clone, sem instalar o pacote, `python3 scripts/gb.py …` roda os mesmos comandos (no Windows, `python scripts/gb.py …`; de outra pasta, use o caminho absoluto de `scripts/gb.py`).
 
 #### Como skill (Codex, Claude Code e outros agentes)
 
 ```sh
-git clone --branch v2.6.3 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
+git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
 cd get-brolls
 ```
 

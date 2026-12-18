@@ -92,10 +92,11 @@ class InstallerToolTests(unittest.TestCase):
 
 
 class PythonVersionTests(unittest.TestCase):
-    def test_requires_python_floor_matches_the_classifiers(self):
-        low, _high = _validated_python_range()
+    def test_requires_python_matches_the_classifiers_floor_and_ceiling(self):
+        """Acima do último minor validado o `setup` falha (sem wheel das dependências): o metadado fecha a faixa."""
+        low, high = _validated_python_range()
         requires = tomllib.loads(_read("pyproject.toml"))["project"]["requires-python"]
-        self.assertEqual(f">=3.{low}", requires)
+        self.assertEqual(f">=3.{low},<3.{high + 1}", requires)
 
     def test_docs_name_the_validated_range_and_never_an_open_ended_floor(self):
         low, high = _validated_python_range()
@@ -124,7 +125,9 @@ class PythonVersionTests(unittest.TestCase):
             commands = re.findall(r"pipx install [^\n`]*", text)
             self.assertTrue(commands, relative)
             for command in commands:
-                self.assertRegex(command, r"^pipx install (--force )?--python python3 git\+", f"{relative}: {command}")
+                self.assertRegex(
+                    command, r"^pipx install (--force )?--python python3 getbrolls", f"{relative}: {command}"
+                )
             for paragraph in re.split(r"\n\s*\n", text):
                 if "`pipx install " not in paragraph:
                     continue
