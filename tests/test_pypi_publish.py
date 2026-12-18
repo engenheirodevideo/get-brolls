@@ -70,7 +70,11 @@ else:
         {{"filename": name, "digests": {{"sha256": digest}}, "yanked": name in yanked}}
         for name, digest in index.items()
     ]
-    for name in json.loads(os.environ.get("FAKE_DUPLICATED", "[]")):
+    duplicated = json.loads(os.environ.get("FAKE_DUPLICATED", "[]"))
+    later = Path(os.environ["FAKE_INDEX"] + ".duplicated")  # escrito no meio do job: vale a partir daí
+    if later.exists():
+        duplicated += json.loads(later.read_text(encoding="utf-8"))
+    for name in duplicated:
         urls.append({{"filename": name, "digests": {{"sha256": "d" * 64}}, "yanked": False}})
     Path(out).write_text(json.dumps({{"urls": urls}}), encoding="utf-8")
     print(200, end="")
@@ -596,6 +600,15 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.assertEqual(PLAN, self.failed())
         self.assertIn(SDIST, self.text(PLAN))
         self.assertEqual([], self.uploaded)
+
+    def test_a_filename_listed_twice_after_the_planning_fails_the_final_check(self):
+        # A segunda entrada traz outro SHA-256; ler só a primeira passaria. O nome repetido falha por si só.
+        later = Path(f"{self.index_file}.duplicated")
+        self.after_publish = lambda: later.write_text(json.dumps([WHEEL]), encoding="utf-8")
+        self.assertFalse(self.run_job())
+        self.assertEqual(VERIFY, self.failed())
+        self.assertIn("mais de uma vez", self.text(VERIFY))
+        self.assertIn(WHEEL, self.text(VERIFY))
 
     def test_a_yanked_expected_file_stops_the_planning(self):
         self.index(self.expected)
