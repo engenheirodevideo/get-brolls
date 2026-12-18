@@ -3,7 +3,7 @@
 # pyright e pylint são dev-only, instalados por quem desenvolve via requirements-dev.txt.
 
 [build-system]
-requires = ["hatchling>=1.27,<2"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]

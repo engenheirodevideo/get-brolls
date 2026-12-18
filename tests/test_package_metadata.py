@@ -149,5 +149,24 @@ class InstallDocsTests(unittest.TestCase):
             self.assertIn("`npx getbrolls`", text, name)
 
 
+class ReproducibleBuildTests(unittest.TestCase):
+    """O release reconstrói o sdist e o wheel a cada execução completa: o backend e as ferramentas ficam fixos."""
+
+    def test_the_build_backend_is_pinned_to_one_exact_version(self):
+        config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]
+        self.assertEqual("hatchling.build", config["build-backend"])
+        self.assertEqual(["hatchling==1.33.0"], config["requires"])
+
+    def test_every_tool_the_workflows_install_with_pip_is_pinned(self):
+        for name in ("release.yml", "test.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            for found in re.finditer(r"-m pip install (?:--quiet )?(\S+)", text):
+                argument = found.group(1).strip("\"'")
+                if argument.startswith(("-r", "$")):
+                    continue  # arquivo de requisitos com versões fixas, ou o wheel recém-montado
+                with self.subTest(workflow=name, argument=argument):
+                    self.assertRegex(argument, r"^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$")
+
+
 if __name__ == "__main__":
     unittest.main()
