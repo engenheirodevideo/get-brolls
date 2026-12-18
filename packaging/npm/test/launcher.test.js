@@ -361,6 +361,31 @@ test('a link to a sibling folder of the project is outside it and still selected
   assert.equal(found, '/opt/link/uvx');
 });
 
+test('Windows: a rooted PATH entry without a drive is skipped (it depends on the current drive)', () => {
+  const seen = [];
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: '\\Tools;/Tools;C:\\Good' },
+    isExecutable: (file) => {
+      seen.push(file);
+      return true;
+    },
+  });
+  assert.equal(found, 'C:\\Good\\uvx.exe');
+  assert.deepEqual(seen, ['C:\\Good\\uvx.exe']);
+});
+
+test('Windows: drive-qualified and UNC PATH entries are accepted', () => {
+  for (const [entry, expected] of [
+    ['C:\\Tools', 'C:\\Tools\\uvx.exe'],
+    ['d:/uv/bin', 'd:\\uv\\bin\\uvx.exe'],
+    ['\\\\server\\share\\bin', '\\\\server\\share\\bin\\uvx.exe'],
+  ]) {
+    const found = findExecutable('uvx', { ...WINDOWS, env: { PATH: entry }, isExecutable: () => true });
+    assert.equal(found, expected, entry);
+  }
+});
+
 test('Windows: a quoted directory, even one holding a semicolon, is selected', () => {
   const found = findExecutable('uvx', {
     ...WINDOWS,

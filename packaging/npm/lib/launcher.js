@@ -91,6 +91,17 @@ function splitWindowsPath(value) {
   return entries;
 }
 
+/**
+ * Whether a PATH entry names one fixed folder. On Windows a rooted entry without a drive (`\Tools`) is relative to
+ * the current drive, so only drive-qualified (`C:\`) and UNC (`\\server\share`) paths count.
+ */
+function isFixedDirectory(entry, windows, pathModule) {
+  if (windows) {
+    return /^[A-Za-z]:[\\/]/.test(entry) || /^[\\/]{2}[^\\/]/.test(entry);
+  }
+  return pathModule.isAbsolute(entry);
+}
+
 function inNodeModulesBin(resolved) {
   const parts = resolved.split(/[\\/]+/);
   return parts.some((part, index) => part === 'node_modules' && parts[index + 1] === '.bin');
@@ -98,10 +109,10 @@ function inNodeModulesBin(resolved) {
 
 /**
  * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
- * Skipped: empty, relative and current-directory entries (a file planted in the working directory is never
- * picked; Windows looks there first for a bare name), every `node_modules/.bin` entry (npm puts the project's
- * own ones first) and any executable whose real path is inside a `node_modules/.bin` or in the current
- * directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
+ * Skipped: empty, relative, drive-less rooted (Windows) and current-directory entries (a file planted in the
+ * working directory is never picked; Windows looks there first for a bare name), every `node_modules/.bin` entry
+ * (npm puts the project's own ones first) and any executable whose real path is inside a `node_modules/.bin` or
+ * in the current directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
  */
 function findExecutable(name, options = {}) {
   const platform = options.platform || process.platform;
@@ -130,7 +141,7 @@ function findExecutable(name, options = {}) {
   const value = pathVariable(env, platform) || '';
   const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
   for (const entry of entries) {
-    if (entry === '' || !pathModule.isAbsolute(entry)) {
+    if (entry === '' || !isFixedDirectory(entry, windows, pathModule)) {
       continue;
     }
     const directory = canonical(entry);
