@@ -1,6 +1,6 @@
 {
   "name": "get-brolls-tools",
-  "version": "2.6.4",
+  "version": "2.6.5",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Dependency manifest for the local Get B-rolls browser tools",
