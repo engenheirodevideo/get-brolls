@@ -293,6 +293,74 @@ test('a PATH entry that is the current directory through a link is skipped', () 
   assert.equal(found, '/usr/bin/uvx');
 });
 
+test('a link into a project folder whose name starts with two dots is inside the project and skipped', () => {
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/opt/link:/usr/bin' },
+    realpath: (value) => (value === '/opt/link/uvx' ? '/work/project/..tools/uvx' : value),
+    isExecutable: () => true,
+  });
+  assert.equal(found, '/usr/bin/uvx');
+});
+
+test('Windows: a link into a project folder whose name starts with two dots is skipped', () => {
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Links;C:\\Tools' },
+    realpath: (value) => (value === 'C:\\Links\\uvx.exe' ? 'C:\\Users\\reviewer\\project\\..tools\\uvx.exe' : value),
+    isExecutable: () => true,
+  });
+  assert.equal(found, 'C:\\Tools\\uvx.exe');
+});
+
+test('a project subfolder on the PATH whose uvx links to the project root is skipped', () => {
+  for (const entry of ['/work/project/..tools', '/work/project/bin']) {
+    const found = findExecutable('uvx', {
+      ...POSIX_HOST,
+      env: { PATH: `${entry}:/usr/bin` },
+      realpath: (value) => (value === `${entry}/uvx` ? '/work/project/uvx' : value),
+      isExecutable: () => true,
+    });
+    assert.equal(found, '/usr/bin/uvx', entry);
+  }
+});
+
+test('Windows: a project subfolder on the PATH whose uvx.exe links to the project root is skipped', () => {
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Users\\reviewer\\project\\..tools;C:\\Tools' },
+    realpath: (value) =>
+      value === 'C:\\Users\\reviewer\\project\\..tools\\uvx.exe' ? 'C:\\Users\\reviewer\\Project\\uvx.exe' : value,
+    isExecutable: () => true,
+  });
+  assert.equal(found, 'C:\\Tools\\uvx.exe');
+});
+
+test('a project subfolder such as .venv/bin listed on the PATH is still selected', () => {
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/work/project/.venv/bin:/usr/bin' },
+    isExecutable: () => true,
+  });
+  assert.equal(found, '/work/project/.venv/bin/uvx');
+  const windows = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Users\\reviewer\\project\\.venv\\Scripts;C:\\Tools' },
+    isExecutable: () => true,
+  });
+  assert.equal(windows, 'C:\\Users\\reviewer\\project\\.venv\\Scripts\\uvx.exe');
+});
+
+test('a link to a sibling folder of the project is outside it and still selected', () => {
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/opt/link:/usr/bin' },
+    realpath: (value) => (value === '/opt/link/uvx' ? '/work/tools/uvx' : value),
+    isExecutable: () => true,
+  });
+  assert.equal(found, '/opt/link/uvx');
+});
+
 test('Windows: a quoted directory, even one holding a semicolon, is selected', () => {
   const found = findExecutable('uvx', {
     ...WINDOWS,

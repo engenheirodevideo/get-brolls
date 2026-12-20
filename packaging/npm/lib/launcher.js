@@ -119,9 +119,11 @@ function findExecutable(name, options = {}) {
     }
     return windows ? resolved.toLowerCase() : resolved;
   };
+  // Outside means `..` itself or a path that starts with `..` and a separator: `..tools` is a folder inside.
   const inside = (child, parent) => {
     const relative = pathModule.relative(parent, child);
-    return relative === '' || (!relative.startsWith('..') && !pathModule.isAbsolute(relative));
+    const up = relative === '..' || relative.startsWith(`..${pathModule.sep}`);
+    return !up && !pathModule.isAbsolute(relative);
   };
   const here = canonical(options.cwd || process.cwd());
   const file = windows ? `${name}.exe` : name;
@@ -140,7 +142,9 @@ function findExecutable(name, options = {}) {
       continue;
     }
     const target = canonical(candidate);
-    if (inNodeModulesBin(target) || (inside(target, here) && !inside(directory, here))) {
+    // A file sitting directly in the current directory is never picked, whatever PATH entry leads to it.
+    const atRoot = pathModule.dirname(target) === here;
+    if (inNodeModulesBin(target) || atRoot || (inside(target, here) && !inside(directory, here))) {
       continue;
     }
     return candidate;
