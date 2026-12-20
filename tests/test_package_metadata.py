@@ -239,27 +239,34 @@ def _shell_commands(script: str) -> list[list[str]]:
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 
-def _command_start(command: list[str]) -> int:
-    """Onde o programa do comando começa: depois de atribuições `NOME=valor` e de um `env` com opções e atribuições."""
+def _command_start(command: list[str]) -> tuple[int, bool]:
+    """Onde o programa do comando começa, depois de atribuições `NOME=valor`, e se esse programa é `env`."""
     index = 0
     while index < len(command) and ASSIGNMENT.match(command[index]):
         index += 1
-    if index < len(command) and command[index].rsplit("/", 1)[-1] == "env":
-        index += 1
-        while index < len(command) and (command[index].startswith("-") or ASSIGNMENT.match(command[index])):
-            index += 1
-    return index
+    through_env = index < len(command) and command[index].rsplit("/", 1)[-1] == "env"
+    return index, through_env
 
 
 def _pip_installs(script: str) -> list[list[str]]:
     """Os argumentos depois de `install` de cada `pip install`, `pip3 install`, `python -m pip install` e
-    `uv pip install` do script, com ou sem atribuições ou `env` à frente."""
+    `uv pip install` do script, com ou sem atribuições ou `env` à frente.
+
+    Depois de um `env`, cujas opções podem levar um argumento separado (`-u NOME`, `-C pasta`, `-S texto`), qualquer
+    `pip install` adiante conta: o primeiro achado é o comando.
+    """
     found = []
     for command in _shell_commands(script):
-        start = _command_start(command)
+        start, through_env = _command_start(command)
         for index, token in enumerate(command[:-1]):
-            # `pip` na posição de comando: o programa do comando, depois de `-m` ou depois de `uv`.
-            runs = index == start or command[index - 1] == "-m" or command[index - 1].rsplit("/", 1)[-1] == "uv"
+            # `pip` na posição de comando: o programa do comando (ou qualquer argumento depois de um `env`), depois de
+            # `-m` ou depois de `uv`.
+            runs = (
+                index == start
+                or (through_env and index > start)
+                or command[index - 1] == "-m"
+                or command[index - 1].rsplit("/", 1)[-1] == "uv"
+            )
             if runs and token.rsplit("/", 1)[-1] in ("pip", "pip3") and command[index + 1] == "install":
                 found.append(command[index + 2 :])
                 break
@@ -435,6 +442,9 @@ class ReproducibleBuildTests(unittest.TestCase):
             "A=1 B=2 python -m pip install other": ["other"],
             "env pip3 install other": ["other"],
             "env -i PIP_QUIET=1 /usr/bin/pip install other": ["other"],
+            "env -u PIP_CACHE_DIR pip install other": ["other"],
+            "env --unset PIP_CACHE_DIR -C /tmp pip3 install other": ["other"],
+            "/usr/bin/env -S x --chdir /tmp pip install other": ["other"],
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
