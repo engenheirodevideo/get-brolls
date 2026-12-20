@@ -81,7 +81,8 @@ else:
 '''
 FAKE_GH = """#!{python}
 \"\"\"gh de mentira: `release download TAG --repo R --dir D` copia os arquivos de FAKE_RELEASE para D;
-`api <caminho> --jq <expressão>` aplica o jq de verdade ao JSON de FAKE_API (tag e release).\"\"\"
+`api <caminho> --jq <expressão>` aplica o jq de verdade ao JSON de FAKE_API (tag, release e a comparação com a
+main, cujo `status` vem de `compare`).\"\"\"
 import json
 import os
 import shutil
@@ -106,6 +107,8 @@ if args[:1] == ["api"]:
         document = {{"object": {{"sha": state["tag_sha"]}}}}
     elif path == "releases/" + str(state["release"]["id"]):
         document = state["release"]
+    elif path == "compare/main..." + os.environ["GITHUB_SHA"]:
+        document = {{"status": state["compare"]}}
     else:
         print("gh: Not Found (HTTP 404)", file=sys.stderr)
         sys.exit(1)
@@ -295,7 +298,8 @@ class PypiJobContractTests(unittest.TestCase):
         self.assertEqual("steps.plan.outputs.upload == 'true'", steps[PUBLISH].keys["if"])
         order = [step.name for step in _pypi_steps()]
         self.assertEqual([RESOLVE, DOWNLOAD, PLAN, RECHECK, PUBLISH, VERIFY], order)
-        self.assertEqual("steps.plan.outputs.upload == 'true'", steps[RECHECK].keys["if"])
+        # A reconferência roda também quando não há nada a enviar: uma reexecução sem efeito ainda confere o estado.
+        self.assertNotIn("if", steps[RECHECK].keys)
 
     def test_the_expected_hashes_come_from_the_assets_job_outputs(self):
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -360,6 +364,8 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.api_state = {
             "tag_sha": SHA,
             "release": {"id": RELEASE_ID, "tag_name": TAG, "draft": False, "prerelease": False},
+            # `main...<sha>`: `identical` quando o commit é a ponta da main, `behind` quando é um ancestral dela.
+            "compare": "identical",
         }
         self.write_api()
         self.after_publish = None
@@ -659,10 +665,46 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.assertTrue(self.run_job(), self.results)
         self.assertEqual([0], [code for name, code, _out in self.results if name == RECHECK])
 
-    def test_nothing_is_rechecked_when_there_is_nothing_to_upload(self):
+    def test_a_rerun_with_nothing_to_upload_still_rechecks_the_release(self):
         self.index(self.expected)
-        self.assertTrue(self.run_job())
-        self.assertNotIn(RECHECK, [name for name, _code, _out in self.results])
+        self.assertTrue(self.run_job(), self.results)
+        self.assertEqual([0], [code for name, code, _out in self.results if name == RECHECK])
+        self.assertEqual([], self.uploaded)
+
+    def test_a_rerun_with_nothing_to_upload_fails_when_the_tag_moved(self):
+        self.index(self.expected)
+        self.api_state["tag_sha"] = "b" * 40
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertIn("não aponta mais", self.text(RECHECK))
+
+    def test_an_older_commit_still_reachable_from_main_passes_the_recheck(self):
+        self.api_state["compare"] = "behind"
+        self.write_api()
+        self.assertTrue(self.run_job(), self.results)
+        self.assertEqual(sorted([SDIST, WHEEL]), sorted(self.uploaded))
+
+    def assert_stopped_off_main(self, status: str) -> None:
+        self.api_state["compare"] = status
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertIn("não está na main", self.text(RECHECK))
+        self.assertEqual([], self.uploaded)
+
+    def test_a_commit_that_diverged_from_main_stops_before_the_upload(self):
+        self.assert_stopped_off_main("diverged")
+
+    def test_a_commit_ahead_of_main_stops_before_the_upload(self):
+        self.assert_stopped_off_main("ahead")
+
+    def test_a_failed_comparison_with_main_stops_before_the_upload(self):
+        self.api_state["compare"] = None
+        self.write_api()
+        self.assertFalse(self.run_job())
+        self.assertEqual(RECHECK, self.failed())
+        self.assertEqual([], self.uploaded)
 
     def test_a_tag_moved_to_another_commit_stops_before_the_upload(self):
         self.api_state["tag_sha"] = "b" * 40

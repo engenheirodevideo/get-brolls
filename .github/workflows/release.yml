@@ -421,18 +421,27 @@ jobs:
             printf 'upload=false\n' >> "$GITHUB_OUTPUT"
           fi
       - name: Recheck the release right before the upload
-        if: steps.plan.outputs.upload == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # O que o job assets conferiu pode ter mudado enquanto a aprovação do ambiente esperava.
+          # O que os jobs anteriores conferiram pode ter mudado enquanto a aprovação do ambiente esperava, e uma
+          # reexecução só deste job não repete a guarda do job release. Roda também quando não há nada a enviar.
           [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]] || { printf 'ID de release inválido: "%s".\n' "$RELEASE_ID" >&2; exit 1; }
           REF="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)"
           if [ "$REF" != "$GITHUB_SHA" ]; then
             printf 'A tag %s não aponta mais para %s. Nada foi publicado.\n' "$TAG" "$GITHUB_SHA" >&2
             exit 1
           fi
+          # Ancestralidade pela API, contra a main de agora: `identical` (a ponta) ou `behind` (um ancestral dela).
+          RELATION="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)"
+          case "$RELATION" in
+            identical | behind) ;;
+            *)
+              printf 'O commit %s da tag %s não está na main (comparação: %s). Nada foi publicado.\n' "$GITHUB_SHA" "$TAG" "$RELATION" >&2
+              exit 1
+              ;;
+          esac
           STATE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '[.tag_name, (.draft | tostring), (.prerelease | tostring)] | join(" ")')"
           if [ "$STATE" != "$TAG false false" ]; then
             printf 'A release %s não está publicada como versão final (tag, rascunho, pré-lançamento): %s. Nada foi publicado.\n' "$RELEASE_ID" "$STATE" >&2
