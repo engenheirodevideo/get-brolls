@@ -603,3 +603,60 @@ test(
     }
   },
 );
+
+/** Runs `body` with `fs.realpathSync.native` throwing EACCES for the paths `fails` accepts; the JS resolver is kept. */
+function withNativeFault(fails, body) {
+  const native = fs.realpathSync.native;
+  fs.realpathSync.native = (value, ...rest) => {
+    if (fails(String(value))) {
+      throw Object.assign(new Error(`EACCES: ${value}`), { code: 'EACCES' });
+    }
+    return native(value, ...rest);
+  };
+  try {
+    return body();
+  } finally {
+    fs.realpathSync.native = native;
+  }
+}
+
+test(
+  'a native resolver failure skips the entry and never falls back to the spelling of the path',
+  { skip: process.platform === 'win32' },
+  (t) => {
+    const root = fs.realpathSync.native(fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-fault-')));
+    try {
+      if (!caseInsensitive(root)) {
+        t.skip('the temporary folder is on a case-sensitive volume');
+        return;
+      }
+      for (const dir of ['Project', 'good']) {
+        fs.mkdirSync(nodePathJoin(root, dir));
+        fs.writeFileSync(nodePathJoin(root, dir, 'uvx'), '#!/bin/sh\n');
+        fs.chmodSync(nodePathJoin(root, dir, 'uvx'), 0o755);
+      }
+      const work = nodePathJoin(root, 'Project');
+      const alias = nodePathJoin(root, 'PROJECT');
+      const options = { env: { PATH: `${alias}:${nodePathJoin(root, 'good')}` }, cwd: work };
+      const found = withNativeFault((value) => value.startsWith(alias), () => findExecutable('uvx', options));
+      assert.equal(found, nodePathJoin(root, 'good', 'uvx'));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test('a current directory the native resolver cannot resolve finds nothing', { skip: process.platform === 'win32' }, () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-fault-cwd-')));
+  try {
+    fs.mkdirSync(nodePathJoin(root, 'good'));
+    fs.writeFileSync(nodePathJoin(root, 'good', 'uvx'), '#!/bin/sh\n');
+    fs.chmodSync(nodePathJoin(root, 'good', 'uvx'), 0o755);
+    const work = fs.mkdtempSync(nodePathJoin(root, 'w-'));
+    const options = { env: { PATH: nodePathJoin(root, 'good') }, cwd: work };
+    assert.equal(findExecutable('uvx', options), nodePathJoin(root, 'good', 'uvx'));
+    assert.equal(withNativeFault((value) => value === work, () => findExecutable('uvx', options)), null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

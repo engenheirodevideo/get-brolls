@@ -121,18 +121,11 @@ function hasParentSegment(entry) {
 
 /**
  * The real path of `value` with the spelling stored on disk (`realpath(3)` on POSIX, the final path on Windows), so
- * another capitalisation or a Windows short name cannot pass as a different folder. Falls back to the JavaScript
- * resolution only when the native call is unavailable for that path; throws when neither resolves it.
+ * another capitalisation or a Windows short name cannot pass as a different folder. Throws when the native call
+ * cannot resolve it: there is no fallback to a resolution that keeps the spelling given.
  */
 function realpathOnDisk(value) {
-  try {
-    return fs.realpathSync.native(value);
-  } catch (error) {
-    if (error && error.code === 'ENOENT') {
-      throw error;
-    }
-    return fs.realpathSync(value);
-  }
+  return fs.realpathSync.native(value);
 }
 
 function inNodeModulesBin(resolved) {
@@ -183,8 +176,11 @@ function locateExecutable(name, options = {}) {
     const up = relative === '..' || relative.startsWith(`..${pathModule.sep}`);
     return !up && !pathModule.isAbsolute(relative);
   };
-  const cwd = options.cwd || process.cwd();
-  const here = canonical(cwd) || (windows ? pathModule.resolve(cwd).toLowerCase() : pathModule.resolve(cwd));
+  const here = canonical(options.cwd || process.cwd());
+  if (here === null) {
+    // Without the real current directory nothing can be compared with it: no candidate is safe to pick.
+    return { file: null, unusable: null };
+  }
   // A folder is an npm bin folder when it is one by name, or when `<grandparent>/node_modules/.bin` resolves to it:
   // on a case-insensitive volume `Node_Modules/.BIN` is stored with another spelling but is the same folder.
   const npmBin = (folder) => {
