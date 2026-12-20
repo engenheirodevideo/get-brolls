@@ -673,6 +673,18 @@ def _git(cwd: Path, *args: str) -> str:
     return done.stdout.strip()
 
 
+def _evaluate_condition(condition: str, context: dict[str, str]) -> bool:
+    """Um `if:` de job no único formato que o workflow usa: `${{ a == 'x' && b == 'y' }}`, avaliado como o runner."""
+    found = re.fullmatch(r"\$\{\{\s*(.+?)\s*\}\}", condition)
+    assert found is not None, condition
+    result = True
+    for clause in found.group(1).split("&&"):
+        comparison = re.fullmatch(r"\s*([a-z_.]+) == '([^']*)'\s*", clause)
+        assert comparison is not None, clause  # outro operador exigiria outro avaliador
+        result = result and context[comparison.group(1)] == comparison.group(2)
+    return result
+
+
 @unittest.skipUnless(shutil.which("git"), "git ausente")
 @unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
 class ReleaseOriginGuardTests(unittest.TestCase):
@@ -683,13 +695,16 @@ class ReleaseOriginGuardTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         work = self.tmp / "work"
         work.mkdir()
+        # O nome da branch é dado aqui, sem depender do `init.defaultBranch` nem do `git switch` da versão instalada.
         _git(work, "init", "-q")
+        _git(work, "symbolic-ref", "HEAD", "refs/heads/main")
         _git(work, "commit", "-q", "--allow-empty", "-m", "base")
         self.base = _git(work, "rev-parse", "HEAD")
-        _git(work, "switch", "-q", "-c", "side")
-        _git(work, "commit", "-q", "--allow-empty", "-m", "unreviewed")
+        _git(work, "checkout", "-q", "-b", "side")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "unmerged")
         self.side = _git(work, "rev-parse", "HEAD")
-        _git(work, "switch", "-q", "main")
+        _git(work, "checkout", "-q", "main")
+        self.assertEqual("main", _git(work, "rev-parse", "--abbrev-ref", "HEAD"))
         self.remote = self.tmp / "remote.git"
         _git(self.tmp, "clone", "-q", "--bare", str(work), str(self.remote))
         self.work = work
@@ -720,6 +735,21 @@ class ReleaseOriginGuardTests(unittest.TestCase):
     def test_a_tag_on_a_commit_of_main_passes(self):
         done = self.guard(self.base)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_an_older_commit_still_reachable_from_main_passes_after_main_moved_on(self):
+        # Igualdade com a ponta da main não bastaria: o commit da tag é um ancestral, não a ponta.
+        _git(self.work, "commit", "-q", "--allow-empty", "-m", "later")
+        _git(self.work, "push", "-q", str(self.remote), "main")
+        self.assertNotEqual(self.base, _git(self.remote, "rev-parse", "refs/heads/main"))
+        done = self.guard(self.base)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_a_commit_that_is_not_an_ancestor_of_main_is_refused_after_main_moved_on(self):
+        _git(self.work, "commit", "-q", "--allow-empty", "-m", "later")
+        _git(self.work, "push", "-q", str(self.remote), "main")
+        done = self.guard(self.side)
+        self.assertNotEqual(0, done.returncode)
+        self.assertIn(self.side, done.stderr)
 
     def test_a_tag_on_a_commit_outside_main_is_refused(self):
         done = self.guard(self.side)
@@ -756,6 +786,22 @@ class ReleaseOriginGuardTests(unittest.TestCase):
     def test_the_pypi_job_also_requires_the_canonical_repository(self):
         job = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1]
         self.assertIn(f"github.repository == '{CANONICAL}'", job.split("    steps:\n", 1)[0])
+
+    def test_the_pypi_job_condition_as_a_truth_table(self):
+        job = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1].split("    steps:\n", 1)[0]
+        (condition,) = re.findall(r"(?m)^    if: (.+)$", job)
+        cases = {
+            (CANONICAL, "true"): True,
+            (CANONICAL, "false"): False,
+            (CANONICAL, ""): False,
+            ("someone/get-brolls", "true"): False,
+            (f"{CANONICAL}-fork", "true"): False,
+            ("someone/get-brolls", "false"): False,
+        }
+        for (repository, stable), expected in cases.items():
+            context = {"github.repository": repository, "needs.release.outputs.stable": stable}
+            with self.subTest(repository=repository, stable=stable):
+                self.assertEqual(expected, _evaluate_condition(condition, context))
 
 
 if __name__ == "__main__":
