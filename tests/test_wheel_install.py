@@ -84,6 +84,14 @@ def register(api):
 """
 
 
+BUILD_CONSTRAINTS = ROOT / "packaging" / "build-constraints.txt"
+
+
+def uv_build_command(uv: str, out: Path, source: Path) -> list[str]:
+    """O `uv build` dos testes, com as mesmas restrições do build isolado que os workflows usam."""
+    return [uv, "build", "--build-constraints", str(BUILD_CONSTRAINTS), "-o", str(out), str(source)]
+
+
 def _sdist_allowlist():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     return tuple(config["tool"]["hatch"]["build"]["targets"]["sdist"]["only-include"])
@@ -446,7 +454,7 @@ class WheelInstallTests(unittest.TestCase):
         source, cls.dist = cls.tmp / "src", cls.tmp / "dist"
         _export_tracked_tree(source)
         built = subprocess.run(
-            [uv, "build", "-o", str(cls.dist), str(source)],
+            uv_build_command(uv, cls.dist, source),
             capture_output=True,
             text=True,
             encoding="utf-8",

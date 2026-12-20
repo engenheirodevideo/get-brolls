@@ -326,6 +326,22 @@ class ReproducibleBuildTests(unittest.TestCase):
                 for build in builds:
                     self.assertIn(f"--build-constraints {BUILD_CONSTRAINTS}", build)
 
+    def test_every_build_in_the_tests_uses_the_build_constraints(self):
+        # Sem GB_TEST_WHEEL_DIST, os testes do wheel montam a própria distribuição: com as mesmas restrições do CI.
+        import test_wheel_install  # pylint: disable=import-outside-toplevel  # só este teste precisa do módulo
+
+        command = test_wheel_install.uv_build_command("uv", Path("out"), Path("src"))
+        self.assertEqual("build", command[1])
+        index = command.index("--build-constraints")
+        self.assertEqual(ROOT / BUILD_CONSTRAINTS, Path(command[index + 1]))
+        self.assertTrue((ROOT / BUILD_CONSTRAINTS).is_file())
+        # O único `uv build` dos testes é o de `uv_build_command`; qualquer outro passaria sem as restrições.
+        found = {
+            path.name: len(re.findall(r'\buv, "build"', path.read_text(encoding="utf-8")))
+            for path in sorted((ROOT / "tests").glob("*.py"))
+        }
+        self.assertEqual({"test_wheel_install.py": 1}, {name: count for name, count in found.items() if count})
+
     def test_every_tool_the_workflows_install_with_pip_is_pinned(self):
         for name in ("release.yml", "test.yml"):
             with self.subTest(workflow=name):

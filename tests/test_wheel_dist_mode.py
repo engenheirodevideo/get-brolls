@@ -18,7 +18,7 @@ from pathlib import Path
 # A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
 import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
-from test_wheel_install import BUILD_TIMEOUT, _export_tracked_tree, _tail, _unavailable
+from test_wheel_install import BUILD_TIMEOUT, _export_tracked_tree, _tail, _unavailable, uv_build_command
 
 from getbrolls import __version__
 
@@ -55,7 +55,7 @@ class SuppliedDistTests(unittest.TestCase):
             source, cls.good = cls.tmp / "src", cls.tmp / "good"
             _export_tracked_tree(source)
             built = subprocess.run(
-                [uv, "build", "-o", str(cls.good), str(source)],
+                uv_build_command(uv, cls.good, source),
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
