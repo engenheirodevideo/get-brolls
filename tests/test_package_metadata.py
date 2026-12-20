@@ -15,6 +15,13 @@ from getbrolls import __version__
 
 REPO = "https://github.com/engenheirodevideo/get-brolls"
 LONG_DESCRIPTION = "packaging/PYPI.md"
+# As referências de versão deste repositório e deste pacote, e só elas: `other-<repositório>#v…` ou o clone de outro
+# projeto não contam.
+RELEASE_REFERENCE = re.compile(
+    r"(?<![\w./-])engenheirodevideo/get-brolls#v(\d+\.\d+\.\d+)"
+    r"|--branch v(\d+\.\d+\.\d+) --depth 1 https://github\.com/engenheirodevideo/get-brolls\.git"
+    r"|(?<![\w./-])getbrolls==(\d+\.\d+\.\d+)"
+)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
 
 
@@ -128,11 +135,25 @@ class InstallDocsTests(unittest.TestCase):
 
     def test_every_pinned_release_reference_in_the_docs_is_the_current_version(self):
         """Plugin, clone e exemplos citam a versão em uso: o `bump_version.py` as reescreve; aqui se confere."""
-        pattern = re.compile(r"#v(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)|getbrolls==(\d+\.\d+\.\d+)")
         for relative in (*self.DOCS, "AGENTS.md"):
-            found = [next(part for part in match.groups() if part) for match in pattern.finditer(self.read(relative))]
+            found = [
+                next(part for part in match.groups() if part)
+                for match in RELEASE_REFERENCE.finditer(self.read(relative))
+            ]
             self.assertTrue(found, relative)
             self.assertEqual({__version__}, set(found), relative)
+
+    def test_the_reference_pattern_reads_only_this_repository_and_this_package(self):
+        text = (
+            "widget/tools#v1.2.3\n"
+            "other-engenheirodevideo/get-brolls#v0.0.1\n"
+            "git clone --branch v0.0.2 --depth 1 https://github.com/widget/tools.git\n"
+            "other-getbrolls==0.0.3\n"
+            "engenheirodevideo/get-brolls#v9.9.1 "
+            "--branch v9.9.2 --depth 1 https://github.com/engenheirodevideo/get-brolls.git getbrolls==9.9.3\n"
+        )
+        found = [next(part for part in match.groups() if part) for match in RELEASE_REFERENCE.finditer(text)]
+        self.assertEqual(["9.9.1", "9.9.2", "9.9.3"], found)
 
     def test_npx_needs_uvx_only_and_the_docs_do_not_claim_that_nothing_is_downloaded(self):
         for relative in (*self.DOCS, "packaging/PYPI.md", "packaging/npm/README.md"):
