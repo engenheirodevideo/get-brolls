@@ -294,7 +294,9 @@ _NUMBER = r"\d+\.\d+\.\d+(?![\w+-]|\.\d)"
 # `other-getbrolls 2.6.4 (Python …` são de outro projeto e não mudam.
 _REFERENCE_PATTERNS = {
     "plugin": re.compile(rf"(?<={re.escape(REPOSITORY)}#v)(?<![\w./-]{re.escape(REPOSITORY)}#v){_NUMBER}"),
-    "clone": re.compile(rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git)"),
+    "clone": re.compile(
+        rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git(?![\w-]|\.\w))"
+    ),
     "requires": re.compile(rf'(?m)(?<=^requires = "==){_NUMBER}(?=")'),
     "saida": re.compile(rf"(?<=getbrolls )(?<![\w./-]getbrolls ){_NUMBER}(?= \(Python )"),
 }

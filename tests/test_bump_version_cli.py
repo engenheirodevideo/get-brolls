@@ -156,6 +156,8 @@ class BumpWriteTests(BumpFixture):
             f"other-{REPO}#v{OLD}\n"
             f"see other.{REPO}#v{OLD}\n"
             f"other-getbrolls {OLD} (Python 3.12.4)\n"
+            f"git clone --branch v{OLD} --depth 1 {CLONE_URL}-mirror\n"
+            f"git clone --branch v{OLD} --depth 1 {CLONE_URL}.bak\n"
             "git clone --branch v3.4.5.6 --depth 1 https://github.com/widget/tools.git\n"
             "git clone --branch v3.4.5 --depth 1 https://github.com/widget/tools.git\n"
             f"git clone --branch v{OLD}.1 --depth 1 {CLONE_URL}\n"
