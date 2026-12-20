@@ -110,6 +110,31 @@ function isFixedDirectory(entry, windows, pathModule) {
   return pathModule.isAbsolute(entry);
 }
 
+/**
+ * Whether a PATH entry has a `..` component. Joining or resolving it would collapse `..` before the file system is
+ * asked, so `missing/..` or `link/..` could name a folder other than the one the shell would use: such an entry is
+ * skipped.
+ */
+function hasParentSegment(entry) {
+  return entry.split(/[\\/]/).includes('..');
+}
+
+/**
+ * The real path of `value` with the spelling stored on disk (`realpath(3)` on POSIX, the final path on Windows), so
+ * another capitalisation or a Windows short name cannot pass as a different folder. Falls back to the JavaScript
+ * resolution only when the native call is unavailable for that path; throws when neither resolves it.
+ */
+function realpathOnDisk(value) {
+  try {
+    return fs.realpathSync.native(value);
+  } catch (error) {
+    if (error && error.code === 'ENOENT') {
+      throw error;
+    }
+    return fs.realpathSync(value);
+  }
+}
+
 function inNodeModulesBin(resolved) {
   const parts = resolved.split(/[\\/]+/);
   return parts.some((part, index) => part === 'node_modules' && parts[index + 1] === '.bin');
@@ -126,10 +151,12 @@ function findExecutable(name, options = {}) {
  * Walks `PATH` and returns `{ file, unusable }`: `file` is the absolute path of the first `name` that is an
  * executable file (or `null`); `unusable` is the first one that is a regular file without execute permission (or
  * `null`), reported when no executable is found, as a shell does.
- * Skipped: empty, relative, drive-less rooted (Windows) and current-directory entries (a file planted in the
- * working directory is never picked; Windows looks there first for a bare name), every `node_modules/.bin` entry
- * (npm puts the project's own ones first) and any file whose real path is inside a `node_modules/.bin` or in the
- * current directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
+ * Skipped: empty, relative, drive-less rooted (Windows), `..`-bearing and current-directory entries (a file planted
+ * in the working directory is never picked; Windows looks there first for a bare name), every `node_modules/.bin`
+ * entry (npm puts the project's own ones first), any file whose real path is inside a `node_modules/.bin` or in the
+ * current directory tree while its PATH entry is not, and any entry or file whose real path cannot be resolved.
+ * Folders are compared by their real path as stored on disk, so a different capitalisation on a case-insensitive
+ * volume names the same folder. On Windows only `<name>.exe` counts.
  */
 function locateExecutable(name, options = {}) {
   const platform = options.platform || process.platform;
@@ -139,15 +166,16 @@ function locateExecutable(name, options = {}) {
   // An injected `isExecutable` without `isFile` describes the whole file system: nothing else exists.
   const isFile = options.isFile || (options.isExecutable ? () => false : isRegularFile);
   const windows = platform === 'win32';
-  const realpath = options.realpath || ((value) => fs.realpathSync(value));
+  const realpath = options.realpath || realpathOnDisk;
+  // The real path as the file system spells it, or `null` when it cannot be resolved: a path that cannot be
+  // canonicalised is never compared by its spelling.
   const canonical = (value) => {
-    let resolved = pathModule.resolve(value);
     try {
-      resolved = realpath(resolved);
+      const resolved = realpath(pathModule.resolve(value));
+      return windows ? resolved.toLowerCase() : resolved;
     } catch {
-      // A path that does not exist keeps its lexical form.
+      return null;
     }
-    return windows ? resolved.toLowerCase() : resolved;
   };
   // Outside means `..` itself or a path that starts with `..` and a separator: `..tools` is a folder inside.
   const inside = (child, parent) => {
@@ -155,17 +183,18 @@ function locateExecutable(name, options = {}) {
     const up = relative === '..' || relative.startsWith(`..${pathModule.sep}`);
     return !up && !pathModule.isAbsolute(relative);
   };
-  const here = canonical(options.cwd || process.cwd());
+  const cwd = options.cwd || process.cwd();
+  const here = canonical(cwd) || (windows ? pathModule.resolve(cwd).toLowerCase() : pathModule.resolve(cwd));
   const file = windows ? `${name}.exe` : name;
   const value = pathVariable(env, platform) || '';
   const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
   let unusable = null;
   for (const entry of entries) {
-    if (entry === '' || !isFixedDirectory(entry, windows, pathModule)) {
+    if (entry === '' || !isFixedDirectory(entry, windows, pathModule) || hasParentSegment(entry)) {
       continue;
     }
     const directory = canonical(entry);
-    if (directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || inNodeModulesBin(directory)) {
+    if (directory === null || directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || inNodeModulesBin(directory)) {
       continue;
     }
     const candidate = pathModule.join(entry, file);
@@ -174,6 +203,9 @@ function locateExecutable(name, options = {}) {
       continue;
     }
     const target = canonical(candidate);
+    if (target === null) {
+      continue;
+    }
     // A file sitting directly in the current directory is never picked, whatever PATH entry leads to it.
     const atRoot = pathModule.dirname(target) === here;
     if (inNodeModulesBin(target) || atRoot || (inside(target, here) && !inside(directory, here))) {

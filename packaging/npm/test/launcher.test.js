@@ -473,3 +473,98 @@ test('POSIX files: the execute bit and symlinked targets decide', { skip: proces
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a PATH entry with a .. component is skipped, even when the folder it collapses to holds uvx', () => {
+  const seen = [];
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/opt/missing/../bin:/opt/bin/..:/usr/bin' },
+    isExecutable: (file) => {
+      seen.push(file);
+      return true;
+    },
+  });
+  assert.equal(found, '/usr/bin/uvx');
+  assert.deepEqual(seen, ['/usr/bin/uvx']);
+  const windows = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Missing\\..\\Tools;D:\\Tools' },
+    isExecutable: () => true,
+  });
+  assert.equal(windows, 'D:\\Tools\\uvx.exe');
+});
+
+test('a uvx whose real path cannot be resolved is skipped instead of compared by its spelling', () => {
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/opt/odd:/usr/bin' },
+    realpath: (value) => {
+      if (value === '/opt/odd/uvx') {
+        throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+      }
+      return value;
+    },
+    isExecutable: () => true,
+  });
+  assert.equal(found, '/usr/bin/uvx');
+});
+
+test('POSIX files: a .. entry through a missing folder is not followed', { skip: process.platform === 'win32' }, () => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-dots-')));
+  try {
+    for (const dir of ['good', 'other']) {
+      fs.mkdirSync(nodePathJoin(root, dir));
+      fs.writeFileSync(nodePathJoin(root, dir, 'uvx'), '#!/bin/sh\n');
+      fs.chmodSync(nodePathJoin(root, dir, 'uvx'), 0o755);
+    }
+    const work = fs.mkdtempSync(nodePathJoin(root, 'w-'));
+    const entry = [nodePathJoin(root, 'missing'), '..', 'good'].join('/');
+    const found = findExecutable('uvx', { env: { PATH: [entry, nodePathJoin(root, 'other')].join(':') }, cwd: work });
+    assert.equal(found, nodePathJoin(root, 'other', 'uvx'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** Whether `dir` sits on a volume that treats `name` and `NAME` as the same entry. */
+function caseInsensitive(dir) {
+  const probe = nodePathJoin(dir, 'CaseProbe');
+  fs.mkdirSync(probe);
+  try {
+    const upper = nodePathJoin(dir, 'CASEPROBE');
+    return fs.existsSync(upper) && fs.statSync(upper).ino === fs.statSync(probe).ino;
+  } finally {
+    fs.rmdirSync(probe);
+  }
+}
+
+test(
+  'case-insensitive volume: the current directory and node_modules/.bin spelled in another case are still skipped',
+  { skip: process.platform === 'win32' },
+  (t) => {
+    const root = fs.realpathSync.native(fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-case-')));
+    try {
+      if (!caseInsensitive(root)) {
+        t.skip('the temporary folder is on a case-sensitive volume');
+        return;
+      }
+      const make = (dir) => {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(nodePathJoin(dir, 'uvx'), '#!/bin/sh\n');
+        fs.chmodSync(nodePathJoin(dir, 'uvx'), 0o755);
+      };
+      const work = nodePathJoin(root, 'Project');
+      make(work);
+      make(nodePathJoin(work, 'node_modules', '.bin'));
+      make(nodePathJoin(root, 'good'));
+      const good = nodePathJoin(root, 'good', 'uvx');
+      const find = (entry) => findExecutable('uvx', { env: { PATH: `${entry}:${nodePathJoin(root, 'good')}` }, cwd: work });
+      assert.equal(find(nodePathJoin(root, 'PROJECT')), good);
+      assert.equal(find(nodePathJoin(root, 'project')), good);
+      assert.equal(find(nodePathJoin(root, 'Project', 'Node_Modules', '.BIN')), good);
+      assert.equal(find(nodePathJoin(root, 'PROJECT', 'NODE_MODULES', '.bin')), good);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
