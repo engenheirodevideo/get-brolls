@@ -134,6 +134,16 @@ class ManifestTests(unittest.TestCase):
         for needle in ("uvx", "pipx", "uv tool install", "npx getbrolls", "AGPL-3.0-only"):
             self.assertIn(needle, text, needle)
 
+    def test_the_readme_states_when_each_exit_status_applies(self):
+        text = (NPM / "README.md").read_text(encoding="utf-8")
+        (line,) = [line for line in text.splitlines() if "126" in line]
+        # 126 só para um arquivo comum sem permissão de execução e nenhum executável depois dele no PATH; um uvx
+        # que existe mas não acha o interpretador termina em 127, como o caso sem uvx.
+        self.assertIn("without execute permission", line)
+        self.assertIn("no executable `uvx` later on the `PATH`", line)
+        self.assertIn("127", line)
+        self.assertNotIn("found but is not executable ends it with status 126", text)
+
     def test_the_npm_packlist_is_exactly_the_launcher_files(self):
         npm = shutil.which("npm")
         if not npm:
