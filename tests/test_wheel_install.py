@@ -163,6 +163,11 @@ def _unsafe_path(name: str) -> bool:
     return any(part in ("", ".", "..") for part in name.split("/"))
 
 
+def _empty_folders(folders: list[str], files: list[str]) -> list[str]:
+    """As pastas sem nenhum arquivo listado abaixo delas: não chegariam ao inventário, que compara só arquivos."""
+    return [folder for folder in folders if not any(name.startswith(folder.rstrip("/") + "/") for name in files)]
+
+
 def _wheel_members(wheel: Path) -> set[str]:
     """Os arquivos do wheel. Todo membro é conferido antes de qualquer filtro: falha com nome repetido (o instalador
     fica com um só), caminho inseguro, tipo que não seja arquivo comum ou pasta (link, FIFO, dispositivo, socket) e
@@ -183,7 +188,11 @@ def _wheel_members(wheel: Path) -> set[str]:
             raise AssertionError(f"{wheel.name}: membro de tipo {oct(kind)} não aceito: {info.filename}")
         if folder and (info.file_size or info.compress_size):
             raise AssertionError(f"{wheel.name}: pasta com dados: {info.filename}")
-    return {info.filename for info in infos if not info.is_dir()}
+    files = [info.filename for info in infos if not info.is_dir()]
+    empty = _empty_folders([info.filename for info in infos if info.is_dir()], files)
+    if empty:
+        raise AssertionError(f"{wheel.name}: pastas sem arquivo listado {empty}")
+    return set(files)
 
 
 def _sdist_members(sdist: Path, version: str) -> set[str]:
@@ -205,7 +214,14 @@ def _sdist_members(sdist: Path, version: str) -> set[str]:
     odd = [member.name for member in members if not (member.isfile() or member.isdir())]
     if odd:
         raise AssertionError(f"{sdist.name}: membros que não são arquivo nem pasta: {odd}")
-    return {member.name[len(root) + 1 :] for member in members if member.isfile()}
+    loaded = [member.name for member in members if member.isdir() and member.size]
+    if loaded:
+        raise AssertionError(f"{sdist.name}: pastas com dados: {loaded}")
+    files = [member.name for member in members if member.isfile()]
+    empty = _empty_folders([member.name for member in members if member.isdir()], files)
+    if empty:
+        raise AssertionError(f"{sdist.name}: pastas sem arquivo listado {empty}")
+    return {name[len(root) + 1 :] for name in files}
 
 
 def _export_tracked_tree(target):
@@ -263,7 +279,8 @@ class ArchiveReaderTests(unittest.TestCase):
                     info.linkname = "../outside"
                 else:
                     info.size = len(data)
-                archive.addfile(info, io.BytesIO(data) if kind == tarfile.REGTYPE else None)
+                carries = kind == tarfile.REGTYPE or (kind == tarfile.DIRTYPE and data)
+                archive.addfile(info, io.BytesIO(data) if carries else None)
         return path
 
     def test_a_wheel_member_listed_twice_is_rejected(self):
@@ -328,6 +345,33 @@ class ArchiveReaderTests(unittest.TestCase):
             sdist = self.tar_with([(name, b"x", tarfile.REGTYPE)])
             with self.subTest(name=name), self.assertRaisesRegex(AssertionError, re.escape(name)):
                 _sdist_members(sdist, "1.0")
+
+    def test_an_sdist_folder_carrying_data_is_rejected(self):
+        sdist = self.tar_with(
+            [
+                ("getbrolls-1.0/PKG-INFO", b"x", tarfile.REGTYPE),
+                ("getbrolls-1.0/sub/a.py", b"x", tarfile.REGTYPE),
+                ("getbrolls-1.0/sub", b"abc", tarfile.DIRTYPE),
+            ]
+        )
+        with self.assertRaisesRegex(AssertionError, "getbrolls-1.0/sub"):
+            _sdist_members(sdist, "1.0")
+
+    def test_an_sdist_folder_without_any_listed_file_is_rejected(self):
+        # Uma pasta vazia não chega ao inventário de arquivos: é conferida antes de as pastas saírem da lista.
+        sdist = self.tar_with(
+            [
+                ("getbrolls-1.0/PKG-INFO", b"x", tarfile.REGTYPE),
+                ("getbrolls-1.0/tests/unexpected", b"", tarfile.DIRTYPE),
+            ]
+        )
+        with self.assertRaisesRegex(AssertionError, "getbrolls-1.0/tests/unexpected"):
+            _sdist_members(sdist, "1.0")
+
+    def test_a_wheel_folder_without_any_listed_file_is_rejected(self):
+        wheel = self.zip_with([("getbrolls/a.py", b"x", 0o100644), ("tests/", b"", 0o040755)])
+        with self.assertRaisesRegex(AssertionError, "tests/"):
+            _wheel_members(wheel)
 
     def test_an_sdist_member_listed_twice_is_rejected(self):
         sdist = self.tar_with(
