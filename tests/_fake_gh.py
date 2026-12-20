@@ -146,6 +146,9 @@ def _api(state: dict, args: list[str], path: Path) -> int:
         return _fail(f"operação de API inesperada: {options}")
     sys.stdout.write(f"{release['tag']}\n{json.dumps(release['draft'])}\n")
     for name in release["assets"]:
+        if name in state.get("missing_digest", []):
+            sys.stdout.write(f"missing  {name}\n")  # anexo sem `digest` na API: o `// "missing"` da consulta
+            continue
         digest = hashlib.sha256((asset_dir(path, release) / name).read_bytes()).hexdigest()
         sys.stdout.write(f"sha256:{digest}  {name}\n")
     return 0

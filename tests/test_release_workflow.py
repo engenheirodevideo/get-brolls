@@ -562,10 +562,41 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             original = run.files(wheel=b"different")
             run.seed(draft=True, assets=original)
             self.assertFalse(run.workflow())
-            self.assertEqual(VERIFY_STEP, run.failed_step())
+            # O anexo com o nome do wheel e outro digest para já no envio, com o passo de recuperação.
+            self.assertEqual(UPLOAD_STEP, run.failed_step())
+            self.assertIn("remova só o anexo " + _names(VERSION)[1], run.output(UPLOAD_STEP))
             self.assertEqual(original, run.assets(run.gh_state()["releases"][0]))
             self.assertEqual([], run.calls("upload"))
             self.assertEqual([], run.calls("edit"))
+
+    def test_a_partially_uploaded_asset_is_not_skipped_by_its_name_on_a_rerun(self):
+        for run in self.each_shell():
+            sdist, wheel = _names(VERSION)
+            run.seed(draft=True, assets={sdist: run.files()[sdist], wheel: b"wheel by"})
+            self.assertFalse(run.workflow())
+            self.assertEqual(UPLOAD_STEP, run.failed_step())
+            output = run.output(UPLOAD_STEP)
+            self.assertIn(wheel, output)
+            self.assertIn("rode este workflow de novo", output)
+            self.assertEqual([], run.calls("upload"))
+            # Feita a recuperação indicada (só o anexo incompleto sai do rascunho), a reexecução envia e publica.
+            state = run.gh_state()
+            state["releases"][0]["assets"].remove(wheel)
+            save_state(run.state, state)
+            self.assertTrue(run.workflow(), run.results)
+            (release,) = run.gh_state()["releases"]
+            self.assertFalse(release["draft"])
+            self.assertEqual(run.files(), run.assets(release))
+
+    def test_an_asset_without_a_digest_is_not_skipped_by_its_name(self):
+        for run in self.each_shell():
+            sdist, _wheel = _names(VERSION)
+            run.seed(draft=True, assets={sdist: run.files()[sdist]})
+            save_state(run.state, {**run.gh_state(), "missing_digest": [sdist]})
+            self.assertFalse(run.workflow())
+            self.assertEqual(UPLOAD_STEP, run.failed_step())
+            self.assertIn("missing", run.output(UPLOAD_STEP))
+            self.assertEqual([], run.calls("upload"))
 
     def test_build_with_unexpected_files_stops_before_any_upload(self):
         for run in self.each_shell():

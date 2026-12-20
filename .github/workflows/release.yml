@@ -242,12 +242,20 @@ jobs:
           source "$RUNNER_TEMP/release-state.sh"
           read_release
           if [ "$RELEASE_STATE" = draft ]; then
-            # Sem substituição nem exclusão. Se o primeiro envio passou, envie só o que falta.
+            # Sem substituição nem exclusão. Se o primeiro envio passou, envie só o que falta; um anexo com o mesmo
+            # nome só é pulado com o digest do arquivo testado (um envio interrompido deixa outro ou nenhum).
             for name in "$SDIST_NAME" "$WHEEL_NAME"; do
               read_release
               # Linha "<digest>  <nome>": compara a coluna do nome inteira, nunca um trecho dela.
-              if grep -Fxq -- "$name" < <(cut -d ' ' -f 3- "$RUNNER_TEMP/remote.sha256"); then
-                continue
+              REMOTE="$(awk -v name="$name" 'substr($0, index($0, "  ") + 2) == name { print $1 }' "$RUNNER_TEMP/remote.sha256")"
+              if [ -n "$REMOTE" ]; then
+                LOCAL="sha256:$(sha256sum "$RUNNER_TEMP/dist/$name" | cut -d ' ' -f 1)"
+                if [ "$REMOTE" = "$LOCAL" ]; then
+                  continue
+                fi
+                printf 'O anexo %s do rascunho tem digest %s, e o arquivo testado tem %s. Nada foi substituído.\n' "$name" "$REMOTE" "$LOCAL" >&2
+                printf 'No GitHub, remova só o anexo %s do rascunho e rode este workflow de novo.\n' "$name" >&2
+                exit 1
               fi
               printf 'Authorization: Bearer %s\n' "$GH_TOKEN" | curl --disable --fail --silent --show-error \
                 --header @- --header 'Content-Type: application/octet-stream' \
