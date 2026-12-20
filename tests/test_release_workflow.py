@@ -712,6 +712,14 @@ class ReleaseOriginGuardTests(unittest.TestCase):
         self.assertEqual("0", steps[0].with_.get("fetch-depth"))
         self.assertIn("git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main", steps[1].run)
 
+    def test_the_guard_describes_only_what_it_checks(self):
+        # Repositório e ancestralidade na main; quem pode criar a tag e aprovar o ambiente fica nas regras do
+        # repositório, não nesta verificação.
+        (step,) = (step for step in workflow_steps(WORKFLOW)["release"] if step.name == GUARD_STEP)
+        self.assertIn("ancestral", step.run)
+        self.assertNotRegex(step.run, r"(?i)revisad|mergead|review|procedência garantida")
+        self.assertIn("não prova", step.run)
+
     def test_the_pypi_job_also_requires_the_canonical_repository(self):
         job = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1]
         self.assertIn(f"github.repository == '{CANONICAL}'", job.split("    steps:\n", 1)[0])

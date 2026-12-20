@@ -29,8 +29,9 @@ jobs:
       - name: Require the canonical repository and a tag on main
         run: |
           set -euo pipefail
-          # Release só sai deste repositório e de um commit que já está na main (revisado e mergeado); uma tag
-          # num ramo de trabalho ou num fork para aqui, antes de qualquer rascunho.
+          # Confere só duas coisas, antes de qualquer rascunho: o repositório e se o commit da tag é ancestral da
+          # main do remoto. Uma tag num ramo de trabalho ou num fork para aqui. Isso não prova que o commit passou
+          # por revisão nem quem criou a tag: essas garantias dependem das regras de tag e do ambiente `pypi`.
           if [ "$GITHUB_REPOSITORY" != "engenheirodevideo/get-brolls" ]; then
             printf 'Releases só saem de engenheirodevideo/get-brolls; este é %s.\n' "$GITHUB_REPOSITORY" >&2
             exit 1
