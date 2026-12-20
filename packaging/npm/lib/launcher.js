@@ -101,11 +101,12 @@ function splitWindowsPath(value) {
 
 /**
  * Whether a PATH entry names one fixed folder. On Windows a rooted entry without a drive (`\Tools`) is relative to
- * the current drive, so only drive-qualified (`C:\`) and UNC (`\\server\share`) paths count.
+ * the current drive, so only drive-qualified (`C:\`) and UNC share (`\\server\share`) paths count; a host without a
+ * share and the device namespaces (`\\.\`, `\\?\`) do not.
  */
 function isFixedDirectory(entry, windows, pathModule) {
   if (windows) {
-    return /^[A-Za-z]:[\\/]/.test(entry) || /^[\\/]{2}[^\\/]/.test(entry);
+    return /^[A-Za-z]:[\\/]/.test(entry) || /^[\\/]{2}(?![.?][\\/])[^\\/]+[\\/][^\\/]+/.test(entry);
   }
   return pathModule.isAbsolute(entry);
 }

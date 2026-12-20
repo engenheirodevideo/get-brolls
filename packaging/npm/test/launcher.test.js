@@ -660,3 +660,17 @@ test('a current directory the native resolver cannot resolve finds nothing', { s
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('Windows: a UNC host without a share and device namespace paths are skipped', () => {
+  const seen = [];
+  const found = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: '\\\\server;\\\\.\\Tools;\\\\?\\C:\\Tools;//./Tools;\\\\server\\share\\bin' },
+    isExecutable: (file) => {
+      seen.push(file);
+      return true;
+    },
+  });
+  assert.equal(found, '\\\\server\\share\\bin\\uvx.exe');
+  assert.deepEqual(seen, ['\\\\server\\share\\bin\\uvx.exe']);
+});
