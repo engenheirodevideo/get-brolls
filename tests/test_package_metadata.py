@@ -342,7 +342,7 @@ class ReproducibleBuildTests(unittest.TestCase):
         requires = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]["requires"]
         self.assertLessEqual(set(requires), set(lines))
         # As dependências do hatchling que o build isolado instala (a lista do metadado da versão fixada).
-        self.assertLessEqual({"packaging", "pathspec", "pluggy", "trove-classifiers"}, names)
+        self.assertLessEqual({"packaging", "pathspec", "pluggy", "tomlkit", "trove-classifiers"}, names)
 
     def test_every_build_in_the_workflows_uses_the_build_constraints(self):
         for name in ("release.yml", "test.yml"):
