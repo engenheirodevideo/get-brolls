@@ -17,10 +17,12 @@ REPO = "https://github.com/engenheirodevideo/get-brolls"
 LONG_DESCRIPTION = "packaging/PYPI.md"
 # As referências de versão deste repositório e deste pacote, e só elas: `other-<repositório>#v…` ou o clone de outro
 # projeto não contam.
+# A versão inteira, sufixo incluído (`-rc1`, `.1`, `+build`, `rc1`): um ponto final de frase fica de fora.
+_VERSION_TEXT = r"(\d+\.\d+\.\d+(?:\.\d+|[-+][0-9A-Za-z.]*[0-9A-Za-z]|[A-Za-z]\w*)*)"
 RELEASE_REFERENCE = re.compile(
-    r"(?<![\w./-])engenheirodevideo/get-brolls#v(\d+\.\d+\.\d+)"
-    r"|--branch v(\d+\.\d+\.\d+) --depth 1 https://github\.com/engenheirodevideo/get-brolls\.git"
-    r"|(?<![\w./-])getbrolls==(\d+\.\d+\.\d+)"
+    rf"(?<![\w./-])engenheirodevideo/get-brolls#v{_VERSION_TEXT}"
+    rf"|--branch v{_VERSION_TEXT} --depth 1 https://github\.com/engenheirodevideo/get-brolls\.git"
+    rf"|(?<![\w./-])getbrolls=={_VERSION_TEXT}"
 )
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
 
@@ -154,6 +156,17 @@ class InstallDocsTests(unittest.TestCase):
         )
         found = [next(part for part in match.groups() if part) for match in RELEASE_REFERENCE.finditer(text)]
         self.assertEqual(["9.9.1", "9.9.2", "9.9.3"], found)
+
+    def test_the_reference_pattern_reads_the_whole_version_text(self):
+        # Um sufixo é outra versão: sai inteiro e não passa por igual à atual.
+        text = (
+            "engenheirodevideo/get-brolls#v9.9.1-rc1 getbrolls==9.9.1.1 engenheirodevideo/get-brolls#v9.9.1+build "
+            "getbrolls==9.9.1rc1 "
+            "--branch v9.9.1-rc.2 --depth 1 https://github.com/engenheirodevideo/get-brolls.git "
+            "use getbrolls==9.9.1.\n"
+        )
+        found = [next(part for part in match.groups() if part) for match in RELEASE_REFERENCE.finditer(text)]
+        self.assertEqual(["9.9.1-rc1", "9.9.1.1", "9.9.1+build", "9.9.1rc1", "9.9.1-rc.2", "9.9.1"], found)
 
     def test_npx_needs_uvx_only_and_the_docs_do_not_claim_that_nothing_is_downloaded(self):
         for relative in (*self.DOCS, "packaging/PYPI.md", "packaging/npm/README.md"):
