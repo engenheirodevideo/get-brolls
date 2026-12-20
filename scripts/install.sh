@@ -12,6 +12,13 @@ if command -v python3 >/dev/null 2>&1 \
   printf 'getbrolls precisa de Python 3.11 ou mais novo; você tem %s.\n' "$python_version" >&2
   exit 4
 fi
+# Acima da faixa do pacote (requires-python >=3.11,<3.15) também para: o pip recusaria o getbrolls nesse Python.
+if command -v python3 >/dev/null 2>&1 \
+  && ! python3 -c 'import sys; sys.exit(0 if sys.version_info[:2] <= (3, 14) else 1)' 2>/dev/null; then
+  python_version="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || printf '?')"
+  printf 'getbrolls roda com Python 3.11 a 3.14; você tem %s.\n' "$python_version" >&2
+  exit 4
+fi
 missing=0
 for tool in python3 ffmpeg ffprobe curl bash awk node npm npx; do
   if ! command -v "$tool" >/dev/null 2>&1; then

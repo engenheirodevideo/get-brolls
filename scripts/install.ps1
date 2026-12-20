@@ -27,6 +27,14 @@ if (Get-Command 'python' -CommandType Application -ErrorAction SilentlyContinue)
         [Console]::Error.WriteLine("getbrolls precisa de Python 3.11 ou mais novo; você tem $PythonVersion.")
         exit 4
     }
+    # Acima da faixa do pacote (requires-python >=3.11,<3.15) também para: o pip recusaria o getbrolls nesse Python.
+    & python -c 'import sys; sys.exit(0 if sys.version_info[:2] <= (3, 14) else 1)' 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        $PythonVersion = (& python -c 'import sys; print(''%d.%d'' % sys.version_info[:2])' 2>$null | Out-String).Trim()
+        if (-not $PythonVersion) { $PythonVersion = '?' }
+        [Console]::Error.WriteLine("getbrolls roda com Python 3.11 a 3.14; você tem $PythonVersion.")
+        exit 4
+    }
 }
 $Missing = $false
 foreach ($Tool in @('python', 'ffmpeg', 'ffprobe', 'curl', 'node', 'npm', 'npx')) {

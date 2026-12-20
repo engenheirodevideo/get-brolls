@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -310,10 +311,13 @@ class InstallerTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             bindir = Path(tmp)
-            for name in ("bash", "dirname", "python3", "ffmpeg", "ffprobe", "curl", "awk", "npm", "npx"):
+            for name in ("bash", "dirname", "ffmpeg", "ffprobe", "curl", "awk", "npm", "npx"):
                 actual = shutil.which(name)
                 if actual:
                     (bindir / name).symlink_to(actual)
+            # O Python que roda a suíte está na faixa aceita; o `python3` do sistema pode estar fora dela, e o
+            # instalador pararia na versão do Python antes de chegar ao Node.
+            (bindir / "python3").symlink_to(sys.executable)
             node = bindir / "node"
             node.write_text('#!/bin/sh\nprintf "v20.0.0\\n"\n', encoding="utf-8")
             node.chmod(0o755)

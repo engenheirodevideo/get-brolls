@@ -1,4 +1,5 @@
-"""Python abaixo do 3.11: `gb.py` e os instaladores param com mensagem legível e código 4.
+"""Python abaixo do 3.11: `gb.py` e os instaladores param com mensagem legível e código 4. Python 3.15 ou mais novo,
+fora da faixa do pacote (`requires-python`): os instaladores param do mesmo jeito.
 
 Não há um Python 3.10 garantido nesta máquina: o guarda do `gb.py` é testado pela função
 dele (com uma versão de mentira) e por um `ast.parse` com a gramática mais antiga que o
@@ -11,7 +12,9 @@ import importlib.util
 import io
 import os
 import subprocess
+import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -21,6 +24,7 @@ from _paths import ROOT
 
 GB = ROOT / "scripts" / "gb.py"
 MESSAGE = "getbrolls precisa de Python 3.11 ou mais novo; você tem 3.10."
+NEWER_MESSAGE = "getbrolls roda com Python 3.11 a 3.14; você tem 3.15."
 
 
 def _load_shim():
@@ -54,19 +58,23 @@ class ShimGuardTests(unittest.TestCase):
         ast.parse(GB.read_text(encoding="utf-8"), feature_version=(3, 6))
 
 
+def _fake_python(version: tuple[int, int]) -> str:
+    """Um `python3` de mentira: executa o `-c` do instalador num Python de verdade com `sys.version_info` trocado."""
+    return (
+        "#!/bin/sh\n"
+        f'exec "{sys.executable}" -c "import sys; sys.version_info = {version!r} + (0, \'final\', 0); exec(sys.argv[1])" "$2"\n'
+    )
+
+
 @unittest.skipIf(os.name == "nt", "install.sh é o instalador POSIX")
 class InstallShGuardTests(unittest.TestCase):
-    def test_install_sh_stops_with_the_friendly_message_and_exit_4(self):
+    def check_with(self, version: tuple[int, int]) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp) / "python3"
-            # Responde como um Python 3.10: a conferência de versão falha e a versão é 3.10.
-            fake.write_text(
-                '#!/bin/sh\ncase "$2" in *exit*) exit 1;; *) echo 3.10;; esac\n',
-                encoding="utf-8",
-            )
+            fake.write_text(_fake_python(version), encoding="utf-8")
             fake.chmod(0o755)
             env = {"PATH": f"{tmp}:/usr/bin:/bin", "HOME": tmp}
-            done = subprocess.run(
+            return subprocess.run(
                 ["/bin/bash", str(ROOT / "scripts" / "install.sh"), "--check"],
                 capture_output=True,
                 text=True,
@@ -75,13 +83,47 @@ class InstallShGuardTests(unittest.TestCase):
                 timeout=60,
                 check=False,
             )
+
+    def test_install_sh_stops_with_the_friendly_message_and_exit_4(self):
+        done = self.check_with((3, 10))
         self.assertEqual(4, done.returncode, done.stdout + done.stderr)
         self.assertIn(MESSAGE, done.stderr)
+
+    def test_install_sh_check_refuses_a_python_newer_than_the_supported_range(self):
+        for version in ((3, 15), (4, 0)):
+            with self.subTest(version=version):
+                done = self.check_with(version)
+                self.assertEqual(4, done.returncode, done.stdout + done.stderr)
+                self.assertIn("getbrolls roda com Python 3.11 a 3.14; você tem", done.stderr)
+        self.assertIn(NEWER_MESSAGE, self.check_with((3, 15)).stderr)
+
+    def test_install_sh_accepts_both_ends_of_the_supported_range(self):
+        for version in ((3, 11), (3, 14)):
+            with self.subTest(version=version):
+                done = self.check_with(version)
+                self.assertNotIn("getbrolls precisa", done.stderr)
+                self.assertNotIn("getbrolls roda com", done.stderr)
 
     def test_install_ps1_has_the_same_guard(self):
         text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("getbrolls precisa de Python 3.11 ou mais novo; você tem", text)
         self.assertIn("exit 4", text)
+
+
+class InstallerRangeTests(unittest.TestCase):
+    """A faixa que os instaladores aceitam é a do `requires-python` do pacote."""
+
+    def test_the_supported_range_matches_requires_python(self):
+        requires = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["requires-python"]
+        self.assertEqual(">=3.11,<3.15", requires)
+
+    def test_install_ps1_refuses_a_python_newer_than_the_supported_range(self):
+        text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("sys.version_info[:2] <= (3, 14)", text)
+        self.assertIn("getbrolls roda com Python 3.11 a 3.14; você tem $PythonVersion.", text)
+        newer = text.index("sys.version_info[:2] <= (3, 14)")
+        self.assertIn("exit 4", text[newer : newer + 600])
+        self.assertLess(newer, text.index("$Missing = $false"))
 
 
 if __name__ == "__main__":
