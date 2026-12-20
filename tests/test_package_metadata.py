@@ -22,7 +22,7 @@ LONG_DESCRIPTION = "packaging/PYPI.md"
 _VERSION_TEXT = r"(\d+\.\d+\.\d+(?:\.\d+|\.[A-Za-z]\w*|[-+][0-9A-Za-z.]*[0-9A-Za-z]|[A-Za-z]\w*)*)"
 RELEASE_REFERENCE = re.compile(
     rf"(?<![\w./-])engenheirodevideo/get-brolls#v{_VERSION_TEXT}"
-    rf"|--branch v{_VERSION_TEXT} --depth 1 https://github\.com/engenheirodevideo/get-brolls\.git(?![\w-]|\.\w)"
+    rf"|--branch v{_VERSION_TEXT} --depth 1 https://github\.com/engenheirodevideo/get-brolls\.git(?=$|[\s\x22\x27\x60])"
     rf"|(?<![\w./-])getbrolls=={_VERSION_TEXT}"
 )
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
@@ -157,8 +157,13 @@ class InstallDocsTests(unittest.TestCase):
         )
         found = [next(part for part in match.groups() if part) for match in RELEASE_REFERENCE.finditer(text)]
         self.assertEqual(["9.9.1", "9.9.2", "9.9.3"], found)
-        mirror = "--branch v0.0.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git-mirror\n"
-        self.assertEqual([], list(RELEASE_REFERENCE.finditer(mirror)))
+        clone = "--branch v{} --depth 1 https://github.com/engenheirodevideo/get-brolls.git"
+        for suffix in ("-mirror", ".-mirror.git", "..mirror.git", ".bak"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual([], list(RELEASE_REFERENCE.finditer(clone.format("0.0.4") + suffix + "\n")))
+        ended = f"{clone.format('0.0.5')}`\n'{clone.format('0.0.6')}'\n{clone.format('0.0.7')}"
+        found = [next(part for part in match.groups() if part) for match in RELEASE_REFERENCE.finditer(ended)]
+        self.assertEqual(["0.0.5", "0.0.6", "0.0.7"], found)
 
     def test_the_reference_pattern_reads_the_whole_version_text(self):
         # Um sufixo é outra versão: sai inteiro e não passa por igual à atual.

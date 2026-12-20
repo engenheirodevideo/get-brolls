@@ -291,11 +291,13 @@ def _write_manual_md(root: Path, version: str, _date_str: str) -> None:
 REPOSITORY = "engenheirodevideo/get-brolls"
 _NUMBER = r"\d+\.\d+\.\d+(?![\w+-]|\.\d)"
 # O nome do repositório e o `getbrolls` da saída começam a palavra: `other-engenheirodevideo/get-brolls#v…` ou
-# `other-getbrolls 2.6.4 (Python …` são de outro projeto e não mudam.
+# `other-getbrolls 2.6.4 (Python …` são de outro projeto e não mudam. A URL do clone termina logo depois de `.git`
+# (fim do texto, espaço, aspas ou crase): `get-brolls.git-mirror` ou `get-brolls.git.-mirror.git` são outro
+# repositório.
 _REFERENCE_PATTERNS = {
     "plugin": re.compile(rf"(?<={re.escape(REPOSITORY)}#v)(?<![\w./-]{re.escape(REPOSITORY)}#v){_NUMBER}"),
     "clone": re.compile(
-        rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git(?![\w-]|\.\w))"
+        rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git(?=$|[\s\x22\x27\x60]))"
     ),
     "requires": re.compile(rf'(?m)(?<=^requires = "==){_NUMBER}(?=")'),
     "saida": re.compile(rf"(?<=getbrolls )(?<![\w./-]getbrolls ){_NUMBER}(?= \(Python )"),
