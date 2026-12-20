@@ -185,6 +185,20 @@ function locateExecutable(name, options = {}) {
   };
   const cwd = options.cwd || process.cwd();
   const here = canonical(cwd) || (windows ? pathModule.resolve(cwd).toLowerCase() : pathModule.resolve(cwd));
+  // A folder is an npm bin folder when it is one by name, or when `<grandparent>/node_modules/.bin` resolves to it:
+  // on a case-insensitive volume `Node_Modules/.BIN` is stored with another spelling but is the same folder.
+  const npmBin = (folder) => {
+    if (inNodeModulesBin(folder)) {
+      return true;
+    }
+    for (let current = folder; pathModule.dirname(current) !== current; current = pathModule.dirname(current)) {
+      const grandparent = pathModule.dirname(pathModule.dirname(current));
+      if (canonical(pathModule.join(grandparent, 'node_modules', '.bin')) === current) {
+        return true;
+      }
+    }
+    return false;
+  };
   const file = windows ? `${name}.exe` : name;
   const value = pathVariable(env, platform) || '';
   const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
@@ -194,7 +208,7 @@ function locateExecutable(name, options = {}) {
       continue;
     }
     const directory = canonical(entry);
-    if (directory === null || directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || inNodeModulesBin(directory)) {
+    if (directory === null || directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || npmBin(directory)) {
       continue;
     }
     const candidate = pathModule.join(entry, file);
@@ -208,7 +222,7 @@ function locateExecutable(name, options = {}) {
     }
     // A file sitting directly in the current directory is never picked, whatever PATH entry leads to it.
     const atRoot = pathModule.dirname(target) === here;
-    if (inNodeModulesBin(target) || atRoot || (inside(target, here) && !inside(directory, here))) {
+    if (npmBin(pathModule.dirname(target)) || atRoot || (inside(target, here) && !inside(directory, here))) {
       continue;
     }
     if (executable) {

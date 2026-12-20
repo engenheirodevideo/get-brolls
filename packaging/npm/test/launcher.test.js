@@ -568,3 +568,38 @@ test(
     }
   },
 );
+
+test(
+  'case-insensitive volume: a project npm bin stored on disk as Node_Modules/.BIN is still skipped',
+  { skip: process.platform === 'win32' },
+  (t) => {
+    const root = fs.realpathSync.native(fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-npmcase-')));
+    try {
+      if (!caseInsensitive(root)) {
+        t.skip('the temporary folder is on a case-sensitive volume');
+        return;
+      }
+      const make = (dir) => {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(nodePathJoin(dir, 'uvx'), '#!/bin/sh\n');
+        fs.chmodSync(nodePathJoin(dir, 'uvx'), 0o755);
+      };
+      const work = nodePathJoin(root, 'project');
+      const stored = nodePathJoin(work, 'Node_Modules', '.BIN');
+      make(stored);
+      make(nodePathJoin(root, 'good'));
+      assert.deepEqual(fs.readdirSync(work), ['Node_Modules']);
+      assert.deepEqual(fs.readdirSync(nodePathJoin(work, 'Node_Modules')), ['.BIN']);
+      fs.mkdirSync(nodePathJoin(root, 'link'));
+      fs.symlinkSync(nodePathJoin(stored, 'uvx'), nodePathJoin(root, 'link', 'uvx'));
+      const good = nodePathJoin(root, 'good', 'uvx');
+      const find = (entry) => findExecutable('uvx', { env: { PATH: `${entry}:${nodePathJoin(root, 'good')}` }, cwd: work });
+      assert.equal(find(stored), good);
+      assert.equal(find(nodePathJoin(work, 'NODE_MODULES', '.bin')), good);
+      assert.equal(find(nodePathJoin(work, 'node_modules', '.bin')), good);
+      assert.equal(find(nodePathJoin(root, 'link')), good);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
