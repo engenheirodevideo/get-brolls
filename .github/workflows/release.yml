@@ -181,10 +181,27 @@ jobs:
             fi
             printf '%s\n' "$snapshot" | tail -n +3 | LC_ALL=C sort > "$RUNNER_TEMP/remote.sha256"
           }
+          # O commit da tag ainda é a ponta da main de agora ou um ancestral dela. A ponta vem da ref completa da
+          # branch e a comparação usa só SHAs; a main pode ter sido reescrita depois da guarda do job release.
+          require_on_main() {
+            local main_sha relation
+            main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" || return 1
+            [[ "$main_sha" =~ ^[0-9a-f]{40}$ ]] || { printf 'Ponta da main inválida: "%s".\n' "$main_sha" >&2; return 1; }
+            relation="$(gh api "repos/$GITHUB_REPOSITORY/compare/$main_sha...$GITHUB_SHA" --jq .status)" || return 1
+            case "$relation" in
+              identical | behind) ;;
+              *)
+                printf 'O commit %s da tag %s não está na main (comparação: %s).\n' "$GITHUB_SHA" "$TAG" "$relation" >&2
+                return 1
+                ;;
+            esac
+          }
           BASH
           # shellcheck disable=SC1091
           source "$RUNNER_TEMP/release-state.sh"
           read_release
+          # Também numa reexecução só deste job: nada é enviado nem publicado para um commit fora da main.
+          require_on_main
           printf 'RELEASE_STATE=%s\n' "$CURRENT_STATE" >> "$GITHUB_ENV"
       - name: Build sdist and wheel outside the checkout
         run: |
@@ -313,6 +330,7 @@ jobs:
           sed 's/^/sha256:/' "$RUNNER_TEMP/dist.sha256" | LC_ALL=C sort > "$RUNNER_TEMP/expected.sha256"
           read_release
           cmp "$RUNNER_TEMP/expected.sha256" "$RUNNER_TEMP/remote.sha256"
+          require_on_main
           if [ "$RELEASE_STATE" = draft ]; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false --silent
             printf 'Release %s publicada.\n' "$TAG"

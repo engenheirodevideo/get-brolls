@@ -127,12 +127,27 @@ def _download(state: dict, args: list[str], path: Path) -> int:
     return 0
 
 
+def _main_api(state: dict, options: list[str], root: str) -> str | None:
+    """A ponta da main (`git/ref/heads/main`) e a comparação dela com o commit da tag; `None` para outra chamada."""
+    main = state.get("main_sha", "c" * 40)
+    if options == [f"{root}/git/ref/heads/main", "--jq", ".object.sha"]:
+        return main
+    if options == [f"{root}/compare/{main}...{os.environ['GITHUB_SHA']}", "--jq", ".status"]:
+        # `identical` (a ponta da main) ou `behind` (um ancestral); `diverged` quando a main foi reescrita.
+        return state.get("compare", "identical")
+    return None
+
+
 def _api(state: dict, args: list[str], path: Path) -> int:
     """Lê a tag ou a release pelo ID e aceita somente o PATCH de publicação."""
     tag, *options = args
     root = f"repos/{os.environ['GITHUB_REPOSITORY']}"
     if options == [f"{root}/git/ref/tags/{tag}", "--jq", ".object.sha"]:
         sys.stdout.write(state.get("sha", os.environ["GITHUB_SHA"]) + "\n")
+        return 0
+    answer = _main_api(state, options, root)
+    if answer is not None:
+        sys.stdout.write(answer + "\n")
         return 0
     release = _find(state, tag)
     if not release:
@@ -165,6 +180,8 @@ def _after_download(state: dict, release: dict, path: Path) -> None:
             release["draft"] = False
         case "asset":
             (asset_dir(path, release) / release["assets"][0]).write_bytes(b"changed")
+        case "main":
+            state["compare"] = "diverged"
 
 
 def main(argv: list[str]) -> int:

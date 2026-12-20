@@ -550,6 +550,31 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
                 self.assertEqual(PUBLISH_STEP, run.failed_step(), run.results)
                 self.assertEqual([], run.calls("edit"))
 
+    def test_main_rewritten_after_the_download_stops_before_the_release_is_published(self):
+        for run in self.each_shell():
+            save_state(run.state, {**run.gh_state(), "after_download": "main"})
+            self.assertFalse(run.workflow())
+            self.assertEqual(PUBLISH_STEP, run.failed_step(), run.results)
+            self.assertIn("não está na main", run.output(PUBLISH_STEP))
+            self.assertEqual([], run.calls("edit"))
+            self.assertTrue(run.gh_state()["releases"][0]["draft"])
+
+    def test_a_rerun_of_the_assets_job_rechecks_main_before_touching_the_draft(self):
+        for run in self.each_shell():
+            sdist, _wheel = _names(VERSION)
+            run.seed(draft=True, assets={sdist: run.files()[sdist]})
+            save_state(run.state, {**run.gh_state(), "compare": "diverged"})
+            self.assertFalse(run.workflow())
+            self.assertEqual("Read the release state", run.failed_step(), run.results)
+            self.assertEqual([], run.calls("upload"))
+            self.assertEqual([], run.calls("edit"))
+
+    def test_an_older_commit_of_main_still_publishes(self):
+        for run in self.each_shell():
+            save_state(run.state, {**run.gh_state(), "compare": "behind"})
+            self.assertTrue(run.workflow(), run.results)
+            self.assertFalse(run.gh_state()["releases"][0]["draft"])
+
     def test_manual_publication_after_first_upload_stops_the_second(self):
         for run in self.each_shell():
             save_state(run.state, {**run.gh_state(), "publish_after_upload": True})
