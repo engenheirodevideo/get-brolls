@@ -327,7 +327,9 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist", smoke)
         self.assertIn("GB_REQUIRE_WHEEL_TESTS: '1'", smoke)
         self.assertEqual(1, assets_job.count("uv build"))
-        self.assertIn('uv build -o "$RUNNER_TEMP/dist" .', assets_job)
+        self.assertIn(
+            'uv build --build-constraints packaging/build-constraints.txt -o "$RUNNER_TEMP/dist" .', assets_job
+        )
         # Nenhuma outra instalação do wheel fora do próprio smoke.
         self.assertNotIn("uv pip install", assets_job)
         self.assertNotIn("GB_TEST_WHEEL_PYTHON", assets_job)

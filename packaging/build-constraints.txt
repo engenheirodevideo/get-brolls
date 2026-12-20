@@ -1,0 +1,9 @@
+# Versões exatas das dependências do build isolado (`uv build --build-constraints`), usadas pelos workflows de
+# release e de testes: com o backend fixado em pyproject.toml e estas fixadas, uma reexecução monta o sdist e o
+# wheel com as mesmas ferramentas. Atualização manual, junto com o pino do hatchling em pyproject.toml.
+hatchling==1.33.0
+packaging==26.4
+pathspec==1.1.1
+pluggy==1.7.0
+tomlkit==0.15.3
+trove-classifiers==2026.9.21.13

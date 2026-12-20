@@ -189,7 +189,7 @@ jobs:
       - name: Build sdist and wheel outside the checkout
         run: |
           set -euo pipefail
-          python -m uv build -o "$RUNNER_TEMP/dist" .
+          python -m uv build --build-constraints packaging/build-constraints.txt -o "$RUNNER_TEMP/dist" .
           test ! -e dist
           ls -l "$RUNNER_TEMP/dist"
       - name: Check the built files and record their SHA-256

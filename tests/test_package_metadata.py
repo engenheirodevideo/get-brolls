@@ -150,6 +150,7 @@ class InstallDocsTests(unittest.TestCase):
             self.assertIn("`npx getbrolls`", text, name)
 
 
+BUILD_CONSTRAINTS = "packaging/build-constraints.txt"
 PIP_INSTALL = re.compile(r"(?:-m|\buv) pip install\b(.*)")
 PINNED = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$")
 # Opções do `pip install`/`uv pip install` que consomem o argumento seguinte (nenhuma delas é um pacote).
@@ -201,6 +202,31 @@ class ReproducibleBuildTests(unittest.TestCase):
         config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]
         self.assertEqual("hatchling.build", config["build-backend"])
         self.assertEqual(["hatchling==1.33.0"], config["requires"])
+
+    def test_the_dependencies_of_the_build_backend_are_pinned_in_a_constraints_file(self):
+        lines = [
+            line.strip()
+            for line in (ROOT / BUILD_CONSTRAINTS).read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertRegex(line, PINNED, line)
+        names = {line.split("==", 1)[0].lower() for line in lines}
+        self.assertEqual(len(lines), len(names), lines)
+        requires = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["build-system"]["requires"]
+        self.assertLessEqual(set(requires), set(lines))
+        # As dependências do hatchling que o build isolado instala (a lista do metadado da versão fixada).
+        self.assertLessEqual({"packaging", "pathspec", "pluggy", "trove-classifiers"}, names)
+
+    def test_every_build_in_the_workflows_uses_the_build_constraints(self):
+        for name in ("release.yml", "test.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            builds = re.findall(r"uv build\b[^\n]*", text)
+            with self.subTest(workflow=name):
+                self.assertTrue(builds)
+                for build in builds:
+                    self.assertIn(f"--build-constraints {BUILD_CONSTRAINTS}", build)
 
     def test_every_tool_the_workflows_install_with_pip_is_pinned(self):
         for name in ("release.yml", "test.yml"):

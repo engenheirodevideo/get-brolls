@@ -163,7 +163,7 @@ jobs:
           python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['tool']['hatch']['build']['targets']['sdist']['only-include']))" > "$RUNNER_TEMP/sdist-paths.txt"
           dirty="$(tr -d '\r' < "$RUNNER_TEMP/sdist-paths.txt" | xargs git status --porcelain --untracked-files=all --ignored -- pyproject.toml)"
           if [ -n "$dirty" ]; then echo "$dirty"; exit 1; fi
-          python -m uv build -o "$RUNNER_TEMP/dist" .
+          python -m uv build --build-constraints packaging/build-constraints.txt -o "$RUNNER_TEMP/dist" .
           test ! -e dist
           python -m uv venv "$RUNNER_TEMP/venv" --python "$(python -c 'import sys; print(sys.executable)')"
           PY="$RUNNER_TEMP/venv/bin/python"; [ -x "$PY" ] || PY="$RUNNER_TEMP/venv/Scripts/python.exe"
