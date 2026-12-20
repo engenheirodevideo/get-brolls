@@ -138,28 +138,49 @@ def _repeated(names: list[str]) -> list[str]:
     return sorted({name for name in names if name in seen or seen.add(name)})
 
 
+def _unsafe_path(name: str) -> bool:
+    """Caminho que não é relativo e limpo: absoluto, com unidade, barra invertida ou parte vazia, `.` ou `..`."""
+    if name.startswith("/") or "\\" in name or re.match(r"^[A-Za-z]:", name):
+        return True
+    return any(part in ("", ".", "..") for part in name.split("/"))
+
+
 def _wheel_members(wheel: Path) -> set[str]:
-    """Os arquivos do wheel; falha com nome repetido (o instalador fica com um só) ou com link simbólico."""
+    """Os arquivos do wheel. Todo membro é conferido antes de qualquer filtro: falha com nome repetido (o instalador
+    fica com um só), caminho inseguro, tipo que não seja arquivo comum ou pasta (link, FIFO, dispositivo, socket) e
+    pasta que traga dados."""
     with zipfile.ZipFile(wheel) as archive:
         infos = archive.infolist()
     repeated = _repeated([info.filename for info in infos])
     if repeated:
         raise AssertionError(f"{wheel.name}: membros repetidos {repeated}")
-    links = [info.filename for info in infos if stat.S_ISLNK(info.external_attr >> 16)]
-    if links:
-        raise AssertionError(f"{wheel.name}: links simbólicos {links}")
+    for info in infos:
+        folder = info.filename.endswith("/")
+        if _unsafe_path(info.filename[:-1] if folder else info.filename):
+            raise AssertionError(f"{wheel.name}: caminho inseguro: {info.filename}")
+        kind = stat.S_IFMT(info.external_attr >> 16)
+        if stat.S_ISLNK(info.external_attr >> 16):
+            raise AssertionError(f"{wheel.name}: links simbólicos {[info.filename]}")
+        if kind not in (0, stat.S_IFDIR if folder else stat.S_IFREG):
+            raise AssertionError(f"{wheel.name}: membro de tipo {oct(kind)} não aceito: {info.filename}")
+        if folder and (info.file_size or info.compress_size):
+            raise AssertionError(f"{wheel.name}: pasta com dados: {info.filename}")
     return {info.filename for info in infos if not info.is_dir()}
 
 
 def _sdist_members(sdist: Path, version: str) -> set[str]:
-    """Os arquivos do sdist, relativos à raiz `getbrolls-<versão>/`; falha com nome repetido, membro fora da raiz
-    ou qualquer tipo que não seja arquivo comum ou pasta (link, dispositivo, FIFO)."""
+    """Os arquivos do sdist, relativos à raiz `getbrolls-<versão>/`. Todo membro é conferido antes de qualquer
+    filtro: falha com nome repetido, caminho inseguro, membro fora da raiz ou tipo que não seja arquivo comum ou
+    pasta (link, dispositivo, FIFO)."""
     root = f"getbrolls-{version}"
     with tarfile.open(sdist) as archive:
         members = archive.getmembers()
     repeated = _repeated([member.name for member in members])
     if repeated:
         raise AssertionError(f"{sdist.name}: membros repetidos {repeated}")
+    unsafe = [member.name for member in members if _unsafe_path(member.name)]
+    if unsafe:
+        raise AssertionError(f"{sdist.name}: caminhos inseguros {unsafe}")
     outside = [member.name for member in members if member.name != root and not member.name.startswith(f"{root}/")]
     if outside:
         raise AssertionError(f"{sdist.name}: membros fora de {root}/: {outside}")
@@ -251,6 +272,43 @@ class ArchiveReaderTests(unittest.TestCase):
         for kind in (tarfile.SYMTYPE, tarfile.CHRTYPE, tarfile.FIFOTYPE):
             sdist = self.tar_with([("getbrolls-1.0/link", b"", kind)])
             with self.subTest(kind=kind), self.assertRaisesRegex(AssertionError, "getbrolls-1.0/link"):
+                _sdist_members(sdist, "1.0")
+
+    def test_a_wheel_member_of_an_unsupported_type_is_rejected(self):
+        for mode in (0o010644, 0o020644, 0o060644, 0o140755):  # FIFO, dispositivo de caractere e de bloco, socket
+            wheel = self.zip_with([("getbrolls/a.py", b"x", 0o100644), ("getbrolls/odd", b"", mode)])
+            with self.subTest(mode=oct(mode)), self.assertRaisesRegex(AssertionError, "getbrolls/odd"):
+                _wheel_members(wheel)
+
+    def test_a_wheel_folder_entry_carrying_data_is_rejected(self):
+        wheel = self.zip_with([("getbrolls/", b"hidden", 0o040755), ("getbrolls/a.py", b"x", 0o100644)])
+        with self.assertRaisesRegex(AssertionError, "getbrolls/"):
+            _wheel_members(wheel)
+
+    def test_a_wheel_member_with_an_unsafe_path_is_rejected(self):
+        for name in (
+            "/etc/x",
+            "getbrolls/../x",
+            "../x",
+            "getbrolls/./a.py",
+            "getbrolls//a.py",
+            "C:/x",
+            "getbrolls\\a.py",
+        ):
+            wheel = self.zip_with([(name, b"x", 0o100644)])
+            with self.subTest(name=name), self.assertRaisesRegex(AssertionError, re.escape(name)):
+                _wheel_members(wheel)
+
+    def test_an_sdist_member_with_a_parent_component_is_rejected_even_as_a_folder(self):
+        for name, kind in (("getbrolls-1.0/..", tarfile.DIRTYPE), ("getbrolls-1.0/a/../../x", tarfile.REGTYPE)):
+            sdist = self.tar_with([("getbrolls-1.0/PKG-INFO", b"x", tarfile.REGTYPE), (name, b"", kind)])
+            with self.subTest(name=name), self.assertRaisesRegex(AssertionError, re.escape(name)):
+                _sdist_members(sdist, "1.0")
+
+    def test_an_sdist_member_with_an_absolute_or_empty_component_is_rejected(self):
+        for name in ("getbrolls-1.0//a.py", "getbrolls-1.0/./a.py"):
+            sdist = self.tar_with([(name, b"x", tarfile.REGTYPE)])
+            with self.subTest(name=name), self.assertRaisesRegex(AssertionError, re.escape(name)):
                 _sdist_members(sdist, "1.0")
 
     def test_an_sdist_member_listed_twice_is_rejected(self):
