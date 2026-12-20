@@ -107,7 +107,9 @@ if args[:1] == ["api"]:
         document = {{"object": {{"sha": state["tag_sha"]}}}}
     elif path == "releases/" + str(state["release"]["id"]):
         document = state["release"]
-    elif path == "compare/main..." + os.environ["GITHUB_SHA"]:
+    elif path == "git/ref/heads/main":
+        document = {{"object": {{"sha": state["main_sha"]}}}}
+    elif path == "compare/" + state["main_sha"] + "..." + os.environ["GITHUB_SHA"]:
         document = {{"status": state["compare"]}}
     else:
         print("gh: Not Found (HTTP 404)", file=sys.stderr)
@@ -336,6 +338,17 @@ class PypiJobContractTests(unittest.TestCase):
             _job_outputs("assets"),
         )
 
+    def test_main_is_named_only_by_its_full_branch_ref(self):
+        # Um `main` solto é ambíguo (uma tag com esse nome seria resolvida no lugar da branch): a ponta da main vem
+        # de `git/ref/heads/main` e a comparação usa só SHAs; o fetch do job release usa `refs/heads/main`.
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertNotRegex(text, r"compare/[^\s\"]*\bmain\b")
+        self.assertIn("git/ref/heads/main", _job_text())
+        self.assertRegex(_job_text(), r"compare/\$MAIN_SHA\.\.\.\$GITHUB_SHA")
+        for line in text.splitlines():
+            if "git fetch" in line or "is-ancestor" in line:
+                self.assertNotRegex(line, r"(?<![/\w])main(?![\w/])", line)
+
     def test_the_action_skips_files_that_already_exist(self):
         (step,) = (step for step in _pypi_steps() if step.uses)
         self.assertEqual("true", step.with_.get("skip-existing"))
@@ -366,6 +379,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
             "release": {"id": RELEASE_ID, "tag_name": TAG, "draft": False, "prerelease": False},
             # `main...<sha>`: `identical` quando o commit é a ponta da main, `behind` quando é um ancestral dela.
             "compare": "identical",
+            "main_sha": "c" * 40,
         }
         self.write_api()
         self.after_publish = None

@@ -435,7 +435,11 @@ jobs:
             exit 1
           fi
           # Ancestralidade pela API, contra a main de agora: `identical` (a ponta) ou `behind` (um ancestral dela).
-          RELATION="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)"
+          # A ponta vem da ref completa da branch e a comparação usa só SHAs: um `main` solto também casaria com uma
+          # tag de mesmo nome.
+          MAIN_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]] || { printf 'Ponta da main inválida: "%s".\n' "$MAIN_SHA" >&2; exit 1; }
+          RELATION="$(gh api "repos/$GITHUB_REPOSITORY/compare/$MAIN_SHA...$GITHUB_SHA" --jq .status)"
           case "$RELATION" in
             identical | behind) ;;
             *)
