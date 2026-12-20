@@ -2,11 +2,14 @@
 
 import re
 import shlex
+import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
+from _workflow import workflow_steps
 
 from getbrolls import __version__
 
@@ -151,7 +154,6 @@ class InstallDocsTests(unittest.TestCase):
 
 
 BUILD_CONSTRAINTS = "packaging/build-constraints.txt"
-PIP_INSTALL = re.compile(r"(?:-m|\buv) pip install\b(.*)")
 PINNED = re.compile(r"^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$")
 # Opções do `pip install`/`uv pip install` que consomem o argumento seguinte (nenhuma delas é um pacote).
 PIP_VALUE_OPTIONS = frozenset(
@@ -172,27 +174,102 @@ PIP_VALUE_OPTIONS = frozenset(
         "--root",
     }
 )
+REQUIREMENT_OPTIONS = frozenset({"-r", "--requirement"})
+# Os únicos operandos dinâmicos aceitos: o wheel recém-montado pelo próprio job (arquivo local, não um nome do índice).
+LOCAL_WHEELS = frozenset({"$RUNNER_TEMP/dist/getbrolls-*.whl"})
+# `"$(grep -E '^<pacote>==' <arquivo>)"`: a linha fixada tirada de um arquivo de requisitos, conferida no arquivo.
+GREPPED_PIN = re.compile(r"^\$\(grep -E '\^([A-Za-z0-9_.-]+)==' ([A-Za-z0-9_./-]+)\)$")
+SHELL_OPERATOR = re.compile(r"^[;&|()<>]+$")
 
 
-def _unpinned_pip_operands(text: str) -> list[str]:
-    """Os pacotes de cada `pip install` do texto que não estão fixados com `==`.
+def _shell_commands(script: str) -> list[list[str]]:
+    """Os comandos simples do script, já em argumentos: linhas continuadas com `\\` juntas, divididos em `&&`, `||`,
+    `;`, `|` e quebra de linha, sem comentários."""
+    commands = []
+    for line in script.replace("\\\n", " ").splitlines():
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        current: list[str] = []
+        for token in lexer:
+            if SHELL_OPERATOR.match(token):
+                commands.append(current)
+                current = []
+            else:
+                current.append(token)
+        commands.append(current)
+    return [command for command in commands if command]
 
-    Linhas continuadas com `\\` contam como uma; o comando termina em `&&`, `||`, `;`, `|` ou comentário. Opções e
-    seus valores ficam de fora, e um argumento que começa com `$` (o wheel recém-montado, ou a linha `==` tirada do
-    arquivo de requisitos) é expansão do shell, não nome de pacote.
+
+def _pip_installs(script: str) -> list[list[str]]:
+    """Os argumentos depois de `install` de cada `pip install`, `pip3 install`, `python -m pip install` e
+    `uv pip install` do script."""
+    found = []
+    for command in _shell_commands(script):
+        for index, token in enumerate(command[:-1]):
+            # `pip` na posição de comando: o primeiro argumento, depois de `-m` ou depois de `uv`.
+            runs = index == 0 or command[index - 1] == "-m" or command[index - 1].rsplit("/", 1)[-1] == "uv"
+            if runs and token.rsplit("/", 1)[-1] in ("pip", "pip3") and command[index + 1] == "install":
+                found.append(command[index + 2 :])
+                break
+    return found
+
+
+def _unpinned_requirements(path) -> list[str]:
+    """As linhas de um arquivo de requisitos (e dos que ele inclui com `-r`) que não fixam a versão com `==`."""
+    if not path.is_file():
+        return [f"{path.name}: arquivo ausente"]
+    found = []
+    for raw in path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines():
+        tokens = shlex.split(raw, comments=True)
+        if not tokens:
+            continue
+        if tokens[0] in REQUIREMENT_OPTIONS and len(tokens) > 1:
+            found += _unpinned_requirements(path.parent / tokens[1])
+        elif not PINNED.match(tokens[0]):
+            found.append(f"{path.name}: {raw.strip()}")
+    return found
+
+
+def _grepped_pin_problems(token: str, root) -> list[str]:
+    match = GREPPED_PIN.match(token)
+    if match is None:
+        return [token]
+    name, filename = match.groups()
+    lines = [
+        line for line in (root / filename).read_text(encoding="utf-8").splitlines() if line.startswith(name + "==")
+    ]
+    if len(lines) != 1 or not PINNED.match(lines[0].strip()):
+        return [f"{filename}: {name} não está fixado uma única vez ({lines})"]
+    return []
+
+
+def _unpinned_pip_operands(script: str, root=ROOT) -> list[str]:
+    """Os pacotes de cada `pip install` do script que não estão fixados com `==`.
+
+    Cada comando é lido sozinho; opções e seus valores ficam de fora, os arquivos de `-r` são lidos linha a linha (a
+    partir de `root`) e um argumento dinâmico só passa se for o wheel local do job ou a linha `==` tirada de um
+    arquivo de requisitos que fixa aquele pacote.
     """
     found = []
-    for match in PIP_INSTALL.finditer(text.replace("\\\n", " ")):
-        command = re.split(r"&&|\|\||;|\||\s#", match.group(1), maxsplit=1)[0]
-        skip_value = False
-        for token in shlex.split(command):
-            if skip_value:
-                skip_value = False
+    for arguments in _pip_installs(script):
+        option = None
+        for token in arguments:
+            if option is not None:
+                if option in REQUIREMENT_OPTIONS:
+                    found += _unpinned_requirements(root / token)
+                option = None
             elif token.startswith("-"):
-                skip_value = token in PIP_VALUE_OPTIONS
-            elif not token.startswith("$") and not PINNED.match(token):
+                option = token if token in PIP_VALUE_OPTIONS else None
+            elif token.startswith("$"):
+                if token not in LOCAL_WHEELS:
+                    found += _grepped_pin_problems(token, root)
+            elif not PINNED.match(token):
                 found.append(token)
     return found
+
+
+def _workflow_scripts(name: str) -> list[str]:
+    return [step.run for steps in workflow_steps(ROOT / ".github" / "workflows" / name).values() for step in steps]
 
 
 class ReproducibleBuildTests(unittest.TestCase):
@@ -230,24 +307,75 @@ class ReproducibleBuildTests(unittest.TestCase):
 
     def test_every_tool_the_workflows_install_with_pip_is_pinned(self):
         for name in ("release.yml", "test.yml"):
-            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
             with self.subTest(workflow=name):
-                self.assertEqual([], _unpinned_pip_operands(text))
+                self.assertEqual(
+                    [], [item for script in _workflow_scripts(name) for item in _unpinned_pip_operands(script)]
+                )
+
+    def test_the_parser_finds_every_pip_install_of_the_workflows(self):
+        # Sem isso, um parser que não acha nada passaria o teste acima sem conferir coisa alguma.
+        found = {
+            name: [args for script in _workflow_scripts(name) for args in _pip_installs(script)]
+            for name in ("release.yml", "test.yml")
+        }
+        self.assertEqual([["uv==0.11.14"]], found["release.yml"])
+        self.assertEqual(
+            [
+                ["$(grep -E '^coverage==' requirements-dev.txt)"],
+                ["-r", "requirements-dev.txt"],
+                ["uv==0.11.14"],
+                ["--python", "$PY", "$RUNNER_TEMP/dist/getbrolls-*.whl"],
+                ["--quiet", "$RUNNER_TEMP/dist/getbrolls-*.whl"],
+            ],
+            found["test.yml"],
+        )
+
+    def test_requirements_dev_pins_the_line_the_workflow_greps(self):
+        text = (ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+        self.assertEqual(1, len(re.findall(r"(?m)^coverage==[0-9][0-9A-Za-z.]*$", text)))
+        self.assertEqual([], _unpinned_requirements(ROOT / "requirements-dev.txt"))
 
     def test_every_package_operand_of_a_pip_install_is_checked(self):
         cases = {
-            'run: python -m pip install "uv==0.11.14"': [],
-            "run: python -m pip install uv==0.11.14 other": ["other"],
-            "run: python -m pip install --quiet a==1 b>=2 && echo done": ["b>=2"],
-            "run: python -m pip install -r requirements-dev.txt extra": ["extra"],
-            'run: python -m uv pip install --python "$PY" "$RUNNER_TEMP"/dist/x.whl tool': ["tool"],
-            "run: python -m pip install --index-url https://example.invalid/simple pkg==1.0": [],
-            "run: python -m pip install \\\n            first==1 \\\n            second": ["second"],
-            "run: python -m pip install \"$(grep -E '^coverage==' requirements-dev.txt)\"": [],
+            'python -m pip install "uv==0.11.14"': [],
+            "python -m pip install uv==0.11.14 other": ["other"],
+            "python -m pip install --quiet a==1 b>=2 && echo done": ["b"],  # sem aspas, `>=2` é redirecionamento
+            "python -m pip install uv==1 && python -m pip install other": ["other"],
+            "pip install other": ["other"],
+            "pip3 install other; echo ok": ["other"],
+            "/usr/bin/pip install other | tee log": ["other"],
+            'python -m uv pip install --python "$PY" "$RUNNER_TEMP"/dist/x.whl tool': [
+                "$RUNNER_TEMP/dist/x.whl",
+                "tool",
+            ],
+            "python -m pip install --index-url https://example.invalid/simple pkg==1.0": [],
+            "python -m pip install \\\n            first==1 \\\n            second": ["second"],
+            "python -m pip install $EXTRA": ["$EXTRA"],
+            "echo pip install is in a message": [],
         }
         for text, expected in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(expected, _unpinned_pip_operands(text))
+
+    def test_requirement_files_and_grepped_lines_are_read_from_the_files(self):
+        with tempfile.TemporaryDirectory(prefix="gb-pins-") as folder:
+            root = Path(folder)
+            (root / "floating.txt").write_text("# comentário\nrequests\nidna==3.10\n", encoding="utf-8")
+            (root / "pinned.txt").write_text("-r nested.txt\nidna==3.10 \\\n    --hash=sha256:abc\n", encoding="utf-8")
+            (root / "nested.txt").write_text("urllib3>=2\n", encoding="utf-8")
+            (root / "dev.txt").write_text("coverage==7.0\nruff\n", encoding="utf-8")
+            cases = {
+                "python -m pip install -r floating.txt": ["floating.txt: requests"],
+                "python -m pip install -r pinned.txt": ["nested.txt: urllib3>=2"],
+                "python -m pip install --requirement missing.txt": ["missing.txt: arquivo ausente"],
+                "python -m pip install \"$(grep -E '^coverage==' dev.txt)\"": [],
+                "python -m pip install \"$(grep -E '^ruff==' dev.txt)\"": [
+                    "dev.txt: ruff não está fixado uma única vez ([])"
+                ],
+            }
+            for text, expected in cases.items():
+                with self.subTest(text=text):
+                    self.assertEqual(expected, _unpinned_pip_operands(text, root))
 
 
 if __name__ == "__main__":
