@@ -182,15 +182,26 @@ function locateExecutable(name, options = {}) {
     // Without the real current directory nothing can be compared with it: no candidate is safe to pick.
     return { file: null, unusable: null };
   }
+  // Whether `value` resolves to `folder`: `true`, `false`, or `null` when the file system cannot tell (an error other
+  // than the path not existing), which the caller treats as a match.
+  const resolvesTo = (value, folder) => {
+    try {
+      const resolved = realpath(pathModule.resolve(value));
+      return (windows ? resolved.toLowerCase() : resolved) === folder;
+    } catch (error) {
+      return error && (error.code === 'ENOENT' || error.code === 'ENOTDIR') ? false : null;
+    }
+  };
   // A folder is an npm bin folder when it is one by name, or when `<grandparent>/node_modules/.bin` resolves to it:
-  // on a case-insensitive volume `Node_Modules/.BIN` is stored with another spelling but is the same folder.
+  // on a case-insensitive volume `Node_Modules/.BIN` is stored with another spelling but is the same folder. A probe
+  // that cannot be answered counts as an npm bin folder, so the entry is skipped.
   const npmBin = (folder) => {
     if (inNodeModulesBin(folder)) {
       return true;
     }
     for (let current = folder; pathModule.dirname(current) !== current; current = pathModule.dirname(current)) {
       const grandparent = pathModule.dirname(pathModule.dirname(current));
-      if (canonical(pathModule.join(grandparent, 'node_modules', '.bin')) === current) {
+      if (resolvesTo(pathModule.join(grandparent, 'node_modules', '.bin'), current) !== false) {
         return true;
       }
     }

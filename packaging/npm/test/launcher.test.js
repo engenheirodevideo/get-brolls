@@ -674,3 +674,32 @@ test('Windows: a UNC host without a share and device namespace paths are skipped
   assert.equal(found, '\\\\server\\share\\bin\\uvx.exe');
   assert.deepEqual(seen, ['\\\\server\\share\\bin\\uvx.exe']);
 });
+
+test(
+  'case-insensitive volume: a failed probe of node_modules/.bin skips the entry instead of reading it as another folder',
+  { skip: process.platform === 'win32' },
+  (t) => {
+    const root = fs.realpathSync.native(fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-probe-')));
+    try {
+      if (!caseInsensitive(root)) {
+        t.skip('the temporary folder is on a case-sensitive volume');
+        return;
+      }
+      const make = (dir) => {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(nodePathJoin(dir, 'uvx'), '#!/bin/sh\n');
+        fs.chmodSync(nodePathJoin(dir, 'uvx'), 0o755);
+      };
+      const work = nodePathJoin(root, 'project');
+      const stored = nodePathJoin(work, 'Node_Modules', '.BIN');
+      make(stored);
+      make(nodePathJoin(root, 'good'));
+      const probe = nodePathJoin(work, 'node_modules', '.bin');
+      const options = { env: { PATH: `${stored}:${nodePathJoin(root, 'good')}` }, cwd: work };
+      const found = withNativeFault((value) => value === probe, () => findExecutable('uvx', options));
+      assert.equal(found, nodePathJoin(root, 'good', 'uvx'));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
