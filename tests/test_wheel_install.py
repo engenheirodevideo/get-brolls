@@ -102,15 +102,25 @@ def _tail(done):
     return (done.stderr or done.stdout or "")[-2000:]
 
 
-def _tracked_files(*paths: str) -> list[str]:
-    """Os arquivos que o git rastreia em `paths` e que existem na árvore de trabalho (os apagados ficam de fora)."""
+def _tracked_files(*paths: str, root: Path = ROOT) -> list[str]:
+    """Os arquivos que o git rastreia em `paths` e que existem na árvore de trabalho (os apagados ficam de fora).
+
+    Falha com um link simbólico rastreado (modo 120000 no índice): o export copiaria o destino dele e o inventário
+    aprovaria um arquivo que o repositório não tem.
+    """
     git = shutil.which("git")
     if not git:
         _unavailable("git ausente: sem ele não há como listar só os arquivos rastreados")
-    listed = subprocess.run([git, "-C", str(ROOT), "ls-files", "-z", "--", *paths], capture_output=True, check=False)
+    listed = subprocess.run(
+        [git, "-C", str(root), "ls-files", "-z", "--stage", "--", *paths], capture_output=True, check=False
+    )
     if listed.returncode != 0:
         _unavailable(f"git ls-files falhou: {listed.stderr.decode('utf-8', 'replace')[-500:]}")
-    return [name for name in filter(None, listed.stdout.decode("utf-8").split("\0")) if (ROOT / name).is_file()]
+    entries = [entry.split("\t", 1) for entry in filter(None, listed.stdout.decode("utf-8").split("\0"))]
+    links = [name for info, name in entries if info.split(" ", 1)[0] == "120000"]
+    if links:
+        raise AssertionError(f"links simbólicos rastreados no que vai para o pacote: {links}")
+    return [name for _info, name in entries if (root / name).is_file()]
 
 
 def _expected_sdist() -> set[str]:
@@ -362,6 +372,41 @@ class ArchiveReaderTests(unittest.TestCase):
         ]
         self.assertEqual([], [name for name in sensitive if not SENSITIVE_NAME.search(name)])
         self.assertEqual([], [name for name in ordinary if SENSITIVE_NAME.search(name)])
+
+
+@unittest.skipUnless(shutil.which("git"), "git ausente")
+class TrackedFilesTests(unittest.TestCase):
+    """O inventário esperado vem do índice do git: um link simbólico rastreado é recusado, não seguido."""
+
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp(prefix="gb-tracked-"))
+        self.addCleanup(shutil.rmtree, self.repo, True)
+        self.git("init", "-q")
+        (self.repo / "assets").mkdir()
+        (self.repo / "assets" / "a.json").write_text("{}\n", encoding="utf-8")
+        self.git("add", "assets/a.json")
+
+    def git(self, *args: str, stdin: str = "") -> str:
+        done = subprocess.run(
+            ["git", "-C", str(self.repo), *args],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+            check=True,
+        )
+        return done.stdout.strip()
+
+    def test_regular_tracked_files_are_listed(self):
+        self.assertEqual(["assets/a.json"], _tracked_files("assets", root=self.repo))
+
+    def test_a_tracked_symlink_is_rejected_even_without_one_on_disk(self):
+        # Só no índice (modo 120000): o mesmo resultado em qualquer sistema, com ou sem suporte a links no checkout.
+        blob = self.git("hash-object", "-w", "--stdin", stdin="../outside.json")
+        self.git("update-index", "--add", "--cacheinfo", f"120000,{blob},assets/link.json")
+        with self.assertRaisesRegex(AssertionError, "assets/link.json"):
+            _tracked_files("assets", root=self.repo)
 
 
 class WheelInstallTests(unittest.TestCase):
