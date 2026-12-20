@@ -11,6 +11,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -60,10 +61,8 @@ class ShimGuardTests(unittest.TestCase):
 
 def _fake_python(version: tuple[int, int]) -> str:
     """Um `python3` de mentira: executa o `-c` do instalador num Python de verdade com `sys.version_info` trocado."""
-    return (
-        "#!/bin/sh\n"
-        f'exec "{sys.executable}" -c "import sys; sys.version_info = {version!r} + (0, \'final\', 0); exec(sys.argv[1])" "$2"\n'
-    )
+    patch_version = f"import sys; sys.version_info = {version!r} + (0, 'final', 0); exec(sys.argv[1])"
+    return f'#!/bin/sh\nexec "{sys.executable}" -c "{patch_version}" "$2"\n'
 
 
 @unittest.skipIf(os.name == "nt", "install.sh é o instalador POSIX")
@@ -103,6 +102,9 @@ class InstallShGuardTests(unittest.TestCase):
                 done = self.check_with(version)
                 self.assertNotIn("getbrolls precisa", done.stderr)
                 self.assertNotIn("getbrolls roda com", done.stderr)
+                # Passou da guarda: segue para os executáveis (sem ffmpeg neste PATH, sai 1 com a lista), nunca 4.
+                self.assertIn(done.returncode, (0, 1), done.stdout + done.stderr)
+                self.assertRegex(done.stdout, r"MISSING: |Pré-requisitos do instalador encontrados")
 
     def test_install_ps1_has_the_same_guard(self):
         text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
@@ -116,6 +118,37 @@ class InstallerRangeTests(unittest.TestCase):
     def test_the_supported_range_matches_requires_python(self):
         requires = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["requires-python"]
         self.assertEqual(">=3.11,<3.15", requires)
+
+    def test_install_ps1_guards_decide_like_the_supported_range(self):
+        """Sem PowerShell: cada `python -c` da guarda roda de verdade e o `if` seguinte decide pelo operador dele."""
+        lines = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8-sig").splitlines()
+        guards = []
+        for index, line in enumerate(lines):
+            check = re.fullmatch(r"\s*& python -c '(.+)' 2>\$null", line)
+            if check is None or "sys.exit" not in check.group(1):
+                continue
+            condition = re.fullmatch(r"\s*if \(\$LASTEXITCODE -(ne|eq) 0\) \{", lines[index + 1])
+            self.assertIsNotNone(condition, lines[index + 1])
+            assert condition is not None
+            block = "\n".join(lines[index + 2 : index + 7])
+            self.assertIn("exit 4", block)
+            guards.append((check.group(1).replace("''", "'"), condition.group(1), block))
+        self.assertEqual(2, len(guards))
+
+        def refusals(version: tuple[int, int]) -> list[str]:
+            found = []
+            for code, operator, block in guards:
+                patched = f"import sys; sys.version_info = {version!r} + (0, 'final', 0); exec({code!r})"
+                status = subprocess.run([sys.executable, "-c", patched], check=False, timeout=30).returncode
+                if (status != 0) if operator == "ne" else (status == 0):
+                    found.append(block[block.index("getbrolls ") : block.index(";", block.index("getbrolls ")) + 1])
+            return found
+
+        self.assertEqual(["getbrolls precisa de Python 3.11 ou mais novo;"], refusals((3, 10)))
+        self.assertEqual([], refusals((3, 11)))
+        self.assertEqual([], refusals((3, 14)))
+        self.assertEqual(["getbrolls roda com Python 3.11 a 3.14;"], refusals((3, 15)))
+        self.assertEqual(["getbrolls roda com Python 3.11 a 3.14;"], refusals((4, 0)))
 
     def test_install_ps1_refuses_a_python_newer_than_the_supported_range(self):
         text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
