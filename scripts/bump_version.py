@@ -297,7 +297,8 @@ _NUMBER = r"\d+\.\d+\.\d+(?![\w+-]|\.\d)"
 _REFERENCE_PATTERNS = {
     "plugin": re.compile(rf"(?<={re.escape(REPOSITORY)}#v)(?<![\w./-]{re.escape(REPOSITORY)}#v){_NUMBER}"),
     "clone": re.compile(
-        rf"(?<=--branch v){_NUMBER}(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git(?=$|[\s\x22\x27\x60]))"
+        rf"(?<=--branch v){_NUMBER}"
+        rf"(?= --depth 1 https://github\.com/{re.escape(REPOSITORY)}\.git(?=$|[\s\x22\x27\x60]))"
     ),
     "requires": re.compile(rf'(?m)(?<=^requires = "==){_NUMBER}(?=")'),
     "saida": re.compile(rf"(?<=getbrolls )(?<![\w./-]getbrolls ){_NUMBER}(?= \(Python )"),
