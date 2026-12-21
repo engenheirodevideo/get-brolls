@@ -32,6 +32,7 @@ import warnings
 import zipfile
 from pathlib import Path
 from typing import NoReturn
+from unittest import mock
 
 # A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
 import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
@@ -170,8 +171,8 @@ def _empty_folders(folders: list[str], files: list[str]) -> list[str]:
 
 def _wheel_members(wheel: Path) -> set[str]:
     """Os arquivos do wheel. Todo membro é conferido antes de qualquer filtro: falha com nome repetido (o instalador
-    fica com um só), caminho inseguro, tipo que não seja arquivo comum ou pasta (link, FIFO, dispositivo, socket) e
-    pasta que traga dados."""
+    fica com um só), caminho inseguro (no nome gravado no arquivo), tipo que não seja arquivo comum ou pasta (link,
+    FIFO, dispositivo, socket) e pasta que traga dados."""
     with zipfile.ZipFile(wheel) as archive:
         infos = archive.infolist()
     repeated = _repeated([info.filename for info in infos])
@@ -179,8 +180,11 @@ def _wheel_members(wheel: Path) -> set[str]:
         raise AssertionError(f"{wheel.name}: membros repetidos {repeated}")
     for info in infos:
         folder = info.filename.endswith("/")
-        if _unsafe_path(info.filename[:-1] if folder else info.filename):
-            raise AssertionError(f"{wheel.name}: caminho inseguro: {info.filename}")
+        # `orig_filename` é o nome gravado no arquivo: onde `os.sep` é a barra invertida, o zipfile a troca por `/`
+        # em `filename` ao ler, e só o nome gravado mostra a barra invertida.
+        stored = info.orig_filename
+        if _unsafe_path(stored.removesuffix("/")):
+            raise AssertionError(f"{wheel.name}: caminho inseguro: {stored}")
         kind = stat.S_IFMT(info.external_attr >> 16)
         if stat.S_ISLNK(info.external_attr >> 16):
             raise AssertionError(f"{wheel.name}: links simbólicos {[info.filename]}")
@@ -264,7 +268,10 @@ class ArchiveReaderTests(unittest.TestCase):
             warnings.simplefilter("ignore", UserWarning)  # o zipfile avisa do nome repetido, que é o caso testado
             with zipfile.ZipFile(path, "w") as archive:
                 for name, data, mode in entries:
-                    info = zipfile.ZipInfo(name)
+                    # O nome entra depois de criar o `ZipInfo`: onde `os.sep` é a barra invertida, o construtor a
+                    # trocaria por `/`, e o arquivo gravado não teria o nome do caso testado.
+                    info = zipfile.ZipInfo()
+                    info.filename = name
                     info.external_attr = mode << 16
                     archive.writestr(info, data)
         return path
@@ -332,6 +339,15 @@ class ArchiveReaderTests(unittest.TestCase):
         ):
             wheel = self.zip_with([(name, b"x", 0o100644)])
             with self.subTest(name=name), self.assertRaisesRegex(AssertionError, re.escape(name)):
+                _wheel_members(wheel)
+
+    def test_a_backslash_member_name_is_rejected_where_zipfile_rewrites_the_separator(self):
+        # Onde `os.sep` é a barra invertida, o zipfile troca a barra invertida do nome por `/` ao criar o `ZipInfo` e
+        # ao ler o arquivo: o nome gravado continua com a barra invertida e só aparece em `orig_filename`.
+        with mock.patch("os.sep", "\\"):
+            wheel = self.zip_with([("getbrolls\\a.py", b"x", 0o100644)])
+            self.assertIn(b"getbrolls\\a.py", wheel.read_bytes())
+            with self.assertRaisesRegex(AssertionError, re.escape("getbrolls\\a.py")):
                 _wheel_members(wheel)
 
     def test_an_sdist_member_with_a_parent_component_is_rejected_even_as_a_folder(self):
