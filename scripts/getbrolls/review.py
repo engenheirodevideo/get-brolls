@@ -134,7 +134,9 @@ def latest_review_file(root):
     folder = Path(root) / "reviews"
     if not _paths.strict_is_dir(folder):
         return None
-    files = [p for p in folder.glob("*.json") if _paths.strict_is_file(p)]
+    # `iterdir` and not `glob`: `glob` takes a folder that cannot be read for an empty one, and the person would be
+    # told to decide again what is already saved there.
+    files = [p for p in folder.iterdir() if p.suffix.lower() == ".json" and _paths.strict_is_file(p)]
     if not files:
         return None
     return max(files, key=_review_sort_key)

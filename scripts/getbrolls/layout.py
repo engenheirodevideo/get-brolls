@@ -11,6 +11,7 @@ The `id` of `project.json` is the same `project_id` as in `brolls/manifest.json`
 has only one identity, and whoever reads it prefers the one in `project.json`.
 """
 
+import fnmatch
 import hashlib
 import json
 import math
@@ -542,5 +543,7 @@ def clip_taken(project, rel):
 
 def existing_clips(project, pattern):
     """Logical paths (`clips/<name>`, in order) of the files that match `pattern` in any clip folder."""
-    names = {path.name for root in clip_roots(project) if strict_is_dir(root) for path in root.glob(pattern)}
+    # `iterdir` and not `glob`: `glob` takes a folder that cannot be read for an empty one.
+    listed = (path.name for root in clip_roots(project) if strict_is_dir(root) for path in root.iterdir())
+    names = {name for name in listed if fnmatch.fnmatch(name, pattern)}
     return [CLIPS_PREFIX + name for name in sorted(names)]
