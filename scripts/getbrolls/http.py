@@ -603,7 +603,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
             code = error.code
             retry_after = (getattr(error, "headers", None) or {}).get("Retry-After")
             body = b""
-            with contextlib.suppress(OSError, ValueError):
+            with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
                 body = error.read(300)
             error.close()
             detail = ""
@@ -903,7 +903,7 @@ def download(  # noqa: C901, PLR0912, PLR0915
         raise
     except urllib.error.HTTPError as error:
         body = b""
-        with contextlib.suppress(OSError, ValueError):
+        with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
             body = error.read(300)
         error.close()
         detail = ""

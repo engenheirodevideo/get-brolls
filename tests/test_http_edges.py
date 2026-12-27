@@ -9,6 +9,7 @@ import unittest
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
+from http.client import IncompleteRead
 from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock, patch
@@ -69,6 +70,12 @@ def http_error(code, retry_after=None):
     if retry_after is not None:
         headers["Retry-After"] = retry_after
     return urllib.error.HTTPError("https://api.example.org/v1", code, "error", headers, io.BytesIO(b""))
+
+
+def broken_http_error(code):
+    """HTTP error whose body breaks while it is read, as with a chunk size that is not valid."""
+    body = MagicMock(read=MagicMock(side_effect=IncompleteRead(b"")))
+    return urllib.error.HTTPError("https://api.example.org/v1", code, "error", email.message.Message(), body)
 
 
 class FakeSocket:
@@ -286,6 +293,10 @@ class GetJsonEdgeTests(unittest.TestCase):
         event = _logs.events(cm.output, "request")[0]
         self.assertEqual(("json", None, "1"), (event["op"], event["status"], event["attempt"]))
 
+    def test_an_http_error_with_a_broken_body_still_gives_its_status(self):
+        with self.assertRaisesRegex(ProviderError, "HTTP 404$"):
+            self.get(broken_http_error(404))
+
     def test_a_429_with_retry_after_on_the_last_attempt_ends_without_data(self):
         steps = (http_error(500), http_error(500), http_error(429, retry_after="1"))
         with self.assertRaisesRegex(ProviderError, "did not answer"):
@@ -316,6 +327,11 @@ class DownloadEdgeTests(unittest.TestCase):
     def test_a_body_shorter_than_content_length_is_refused_and_leaves_no_file(self):
         with self.assertRaisesRegex(ProviderError, "The download is incomplete"):
             self.download(FakeResponse(b"12345", headers={"Content-Length": "10"}))
+        self.assertFalse(self.target.exists())
+
+    def test_an_http_error_with_a_broken_body_still_gives_its_status(self):
+        with self.assertRaisesRegex(ProviderError, "HTTP 404 for the media download$"):
+            self.download(broken_http_error(404))
         self.assertFalse(self.target.exists())
 
     def test_a_non_positive_byte_limit_is_refused_before_any_request(self):
