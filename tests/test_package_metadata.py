@@ -1,6 +1,7 @@
 """The metadata of the package on PyPI: its own long description, absolute links, URLs and keywords.
 
-Also what has to follow `pyproject.toml`: the tools that build the package and the Python that the installers accept.
+Also what has to follow `pyproject.toml`: the tools that build the package and the Python that the installers accept,
+and what `install.sh --check` says about FFmpeg.
 """
 
 import os
@@ -179,6 +180,38 @@ class InstallerPythonRangeTests(unittest.TestCase):
         for version, accepted in self.VERSIONS:
             with self.subTest(version=version):
                 self.assertEqual(accepted, all(_passes(code, version) for code, _block in guards))
+
+
+@unittest.skipIf(os.name == "nt", "install.sh is the POSIX installer")
+class InstallerFfmpegTests(unittest.TestCase):
+    """`install.sh --check` reads the whole list of filters before it says that `drawtext` is missing."""
+
+    def check(self, first_filter):
+        # More output than a pipe holds after the first filter: a reader that stops at the match ends this process early.
+        ffmpeg = f"echo ' T. {first_filter} V->V'\ni=0\nwhile [ $i -lt 5000 ]; do echo ' .. other V->V {'x' * 40}'; i=$((i+1)); done"
+        stubs = {"python3": f'exec "{sys.executable}" "$@"', "ffmpeg": ffmpeg, "node": "echo v22.0.0"}
+        with tempfile.TemporaryDirectory() as tmp:
+            for tool in ("python3", "ffmpeg", "ffprobe", "curl", "node", "npm", "npx"):
+                stub = Path(tmp) / tool
+                stub.write_text(f"#!/bin/sh\n{stubs.get(tool, 'exit 0')}\n", encoding="utf-8")
+                stub.chmod(0o755)
+            done = subprocess.run(
+                ["/bin/bash", str(ROOT / "scripts" / "install.sh"), "--check"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env={"PATH": f"{tmp}:/usr/bin:/bin", "HOME": tmp},
+                timeout=60,
+                check=False,
+            )
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        return done.stdout
+
+    def test_an_ffmpeg_with_drawtext_gets_no_warning(self):
+        self.assertNotIn("WARNING", self.check("drawtext"))
+
+    def test_an_ffmpeg_without_drawtext_gets_the_warning(self):
+        self.assertIn("WARNING: this FFmpeg does not have the drawtext filter", self.check("drawbox"))
 
 
 class InstallDocsTests(unittest.TestCase):
