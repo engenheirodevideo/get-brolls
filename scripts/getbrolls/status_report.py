@@ -1,9 +1,8 @@
 """State of the flow of a project: `status`, `deliver`, the state of the `brief` and what comes next."""
 
-import json
 import logging
 
-from . import _paths, labels, layout, logs
+from . import _paths, json_read, labels, layout, logs
 from .guidance import next_action
 from .models import now
 from .summaries import (
@@ -26,10 +25,10 @@ def status_journal(root):
     path = root / "events.jsonl"
     if not _paths.strict_is_file(path):
         return {"events": 0, "last": None}
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    lines = [line for line in path.read_bytes().split(b"\n") if line.strip()]
     try:
-        last = json.loads(lines[-1]) if lines else None
-    except json.JSONDecodeError:
+        last = json_read.loads(lines[-1]) if lines else None
+    except json_read.JsonReadError:
         # Reporting the state cannot fail because of a corrupted log.
         return {
             "events": len(lines),
@@ -41,17 +40,15 @@ def status_journal(root):
 
 def status_references(root):
     """How many saved references the project has, without breaking the report."""
-    path = root / "references.json"
-    if not _paths.strict_is_file(path):
+    from .memory import REFERENCES_FILE, load_references
+
+    if not _paths.strict_is_file(root / REFERENCES_FILE):
         return 0, None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        data = None
-    items = data.get("items") if isinstance(data, dict) else None
-    if not isinstance(items, list):
-        return 0, ("references.json is not valid or not compatible. Keep the file and restore a valid copy.")
-    return len(items), None
+        with logs.handled():  # it goes into the report, it does not refuse the command
+            return len(load_references(root)["items"]), None
+    except ValueError as exc:
+        return 0, str(exc)
 
 
 def _format_pending(c, rules):

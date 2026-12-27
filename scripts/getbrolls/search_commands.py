@@ -468,7 +468,12 @@ def _resolve_local_metadata(c, args):
     if args.captured_at:
         from datetime import datetime
 
-        datetime.fromisoformat(args.captured_at)
+        try:
+            datetime.fromisoformat(args.captured_at)
+        except ValueError:
+            raise ValueError(
+                "--captured-at needs a date such as 2026-09-14 (with the time, if you know it: 2026-09-14T10:30)."
+            ) from None
         c["captured_at"] = args.captured_at
 
 

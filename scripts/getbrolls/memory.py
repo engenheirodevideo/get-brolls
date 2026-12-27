@@ -3,14 +3,17 @@
 # pylint: disable=missing-function-docstring
 # Legacy: pre-existing occurrence (body identical to the code before 2.6.0).
 
+import errno
 import json
 
-from . import effects, versioning
+from . import effects, json_read, versioning
 from ._paths import strict_exists
 from .models import now, signature
 from .sdk import jsonschema, schemas
 
 REFERENCES_FILE = "references.json"
+
+INVALID_REFERENCES = f"{REFERENCES_FILE} is not valid or not compatible. Keep the file and restore a valid copy."
 
 
 def load_references(root):
@@ -22,14 +25,18 @@ def load_references(root):
     path = root / REFERENCES_FILE
     if not strict_exists(path):
         return {"items": []}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json_read.read(path)
+    except json_read.JsonReadError as exc:
+        if exc.reason == "not_regular":
+            # A folder or a FIFO in place of the file is I/O (IO_ERROR), as in a direct read.
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
+        raise ValueError(INVALID_REFERENCES) from None
     if not isinstance(data, dict):
-        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
-            f"{REFERENCES_FILE} is not compatible: it must be a JSON object."
-        )
-    versioning.read_version(data, REFERENCES_FILE, schemas.version("references"))
-    if jsonschema.errors(data, schemas.load("references")):
-        raise ValueError(f"{REFERENCES_FILE} is not compatible: it does not match the schema `references`.")
+        raise ValueError(INVALID_REFERENCES)  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
+    versioning.read_version(data, REFERENCES_FILE, schemas.version("references"), invalid=INVALID_REFERENCES)
+    if not isinstance(data.get("items"), list) or jsonschema.errors(data, schemas.load("references")):
+        raise ValueError(INVALID_REFERENCES)
     return data
 
 

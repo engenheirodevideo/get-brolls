@@ -127,9 +127,9 @@ class MemoryRefusalTests(unittest.TestCase):
 
     def test_non_object_references_file_is_refused_and_left_untouched(self):
         self.path.write_text("[1, 2]", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "references.json is not compatible: it must be a JSON object"):
+        with self.assertRaisesRegex(ValueError, "references.json is not valid or not compatible"):
             memory.load_references(self.ledger.root)
-        with self.assertRaisesRegex(ValueError, "it must be a JSON object"):
+        with self.assertRaisesRegex(ValueError, "Keep the file and restore a valid copy"):
             memory.remember(self.ledger, self.c, "rejected", "does not work", "reviewer")
         self.assertEqual("[1, 2]", self.path.read_text(encoding="utf-8"))
 
