@@ -7,6 +7,7 @@ without the content of the file; the caller translates it into its own refusal (
 
 from __future__ import annotations
 
+import errno
 import json
 import math
 import os
@@ -184,3 +185,17 @@ def read(
     with stream:
         raw = stream.read(limit + 1)
     return loads(raw, max_bytes=limit, max_depth=max_depth, allow_lone_surrogates=allow_lone_surrogates)
+
+
+def read_document(path: Path, *, max_bytes: int | None = None) -> object:
+    """`read` for a file of the project or of the library.
+
+    A folder, a FIFO or a device in the place of the file is an I/O problem (`IO_ERROR`), as in a direct read: the
+    file is not a wrong document, and nobody should be told to fix or delete it.
+    """
+    try:
+        return read(path, max_bytes=max_bytes)
+    except JsonReadError as exc:
+        if exc.reason == "not_regular":
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
+        raise

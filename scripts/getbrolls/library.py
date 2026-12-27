@@ -15,7 +15,6 @@ client never appears (`search`, `hints`, source counters).
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import contextlib
-import errno
 import hashlib
 import json
 import logging
@@ -150,11 +149,8 @@ def load_index():
     if not enabled() or not strict_exists(path):
         return empty_index()
     try:
-        data = json_read.read(path)
-    except json_read.JsonReadError as exc:
-        if exc.reason == "not_regular":
-            # A folder or FIFO in place of the index is I/O (IO_ERROR), as in a direct read: no advice to delete it.
-            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
+        data = json_read.read_document(path)
+    except json_read.JsonReadError:
         raise ValueError(
             f"{labels.shown(path)} is not valid JSON. Keep the file and fix it, or "
             "delete it to start a new library; no project depends on it."

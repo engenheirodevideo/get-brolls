@@ -3,7 +3,6 @@
 # pylint: disable=missing-function-docstring,too-many-branches,missing-class-docstring
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
-import errno
 import hashlib
 import json
 import uuid
@@ -76,10 +75,8 @@ def _read_state(path, refusal, non_finite=None) -> Any:
 
     A folder or a FIFO in place of the file is an I/O problem (IO_ERROR), as in a direct read."""
     try:
-        return json_read.read(path, max_bytes=_STATE_MAX_BYTES)
+        return json_read.read_document(path, max_bytes=_STATE_MAX_BYTES)
     except json_read.JsonReadError as exc:
-        if exc.reason == "not_regular":
-            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         raise ValueError(non_finite if non_finite and exc.reason == "non_finite" else refusal) from None
 
 
