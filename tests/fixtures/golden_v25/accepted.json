@@ -786,15 +786,15 @@
    "id": "storyboard-reason",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "008387ba6f5d33152721b9edbbf11eed58721075849ecfb9cd137326da3d9a8b",
+   "differences_sha256": "e87fd527ce3b4570ecd2b2b5f3787a70c9ce1e44f12f295c57ac67a557b5b5fd",
    "match": [
     {
      "case": "fluxo/preview",
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 82692,
-      "sha256": "a92a5dcefc72002fab455818475b7f4750bc6ffff91826c98bfc5a9acbcf0bd0"
+      "bytes": 83038,
+      "sha256": "db2ae9b5ab247116b5b5e7a97d9c754b1cd1aa1293fc5cf4d29704ba03fd5617"
      }
     },
     {
@@ -802,8 +802,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 82693,
-      "sha256": "b2dff9ae9f9539188c64be4e2cf96b3b88f7a3fd6187df035e6bdb842f73f223"
+      "bytes": 83039,
+      "sha256": "f138683bd5e2d01c0570003296ccbc6647555dd248abb44b83f1e40e19b74b21"
      }
     },
     {
@@ -811,8 +811,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 82707,
-      "sha256": "de33be82bba2a6087adbec290398ad0e8906e122f9aa1b2f152ce425e8fa19ad"
+      "bytes": 83053,
+      "sha256": "f9fe826ec1797cf5ae7ac531468b0556d963af026059d63106f1f317f8240f4a"
      }
     },
     {
@@ -820,8 +820,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 82859,
-      "sha256": "30a67b31fc24e2c2b2ce692279fc5b4c14e82328d40a3eaeb70b4d2d1e69576e"
+      "bytes": 83205,
+      "sha256": "be47b46fca2f0c47e2426276707360f6cc92a54521fb9bac048a3efc43b16560"
      }
     },
     {
@@ -829,8 +829,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 86186,
-      "sha256": "512750e0ecd9541707a62a50dcca59a3feb3d792027bc86422ec56d0c73cd612"
+      "bytes": 86532,
+      "sha256": "510dfa912126ab145f12b487b3f2e3642a57b2edb2b7da85c677e389a844777a"
      }
     },
     {
@@ -838,8 +838,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 82709,
-      "sha256": "1d42e9ec6af1176d5b00a8ff323f3da72a37b49810eba2a72168446dd9e54d0d"
+      "bytes": 83055,
+      "sha256": "ec78bad6405432d6ed3e4990255b475905ac01237d122b4b263d779bc85c4253"
      }
     }
    ]
