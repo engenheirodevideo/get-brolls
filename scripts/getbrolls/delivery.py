@@ -135,7 +135,7 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                 {
                     "id": c["id"],
                     "reason": (
-                        "the file in brolls/ no longer matches what was collected: restore the original, or delete "
+                        "the original no longer matches what was collected: restore the original, or delete "
                         "that file and run `fetch` again; then run `verify`."
                     ),
                 }
@@ -705,15 +705,15 @@ def _edited_orphan(ctx, rel, c):
     )
     if vanished:
         return (
-            f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan, and its clip is missing from "
-            f"brolls/ ({vanished}). This file may be the only copy, so it was not deleted. Copy it back to "
+            f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan, and its clip is missing "
+            f"({vanished}). This file may be the only copy, so it was not deleted. Copy it back to "
             f"{vanished} and run `verify`, or move it out of `entrega/`; then run `deliver` again."
         ), (f"the clip `{vanished}` is missing and this may be its only copy, so it was not deleted")
     return (
-        f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any file in "
-        "brolls/ (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
+        f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any "
+        "collected clip (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
         "`deliver` again."
-    ), "no longer in the plan, and it does not match any file in `brolls/` (it may be your edit), so it was not deleted"
+    ), "no longer in the plan, and it does not match any collected clip (it may be your edit), so it was not deleted"
 
 
 def _deliver_sweep(ctx, items, acc):

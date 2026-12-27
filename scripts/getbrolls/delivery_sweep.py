@@ -101,7 +101,7 @@ def _restore_mode(src, mode):
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
-            f"Could not make {labels.shown(src)} read-only again ({labels.reason(exc)}): the clip in brolls/ "
+            f"Could not make {labels.shown(src)} read-only again ({labels.reason(exc)}): the collected clip "
             "stayed editable.",
         )
 

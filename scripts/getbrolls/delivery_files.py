@@ -128,7 +128,7 @@ def _freeze(path, method):
         record_warning(
             "DELIVERY_FREEZE_FAILED",
             f"Could not make {labels.shown(path)} read-only ({labels.reason(exc)}): the delivered file shares "
-            "the inode with the original in brolls/, but it stayed editable.",
+            "the inode with the collected original, but it stayed editable.",
         )
 
 
@@ -148,7 +148,7 @@ def _writable(path, shown=None):
         record_warning(
             "DELIVERY_COPY_READ_ONLY",
             f"Could not make the copy {labels.shown(shown or path)} editable ({labels.reason(exc)}): "
-            "it is independent of the original in brolls/, but it stayed read-only.",
+            "it is independent of the collected original, but it stayed read-only.",
         )
 
 

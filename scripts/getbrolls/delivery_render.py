@@ -14,14 +14,14 @@ from .runtime import one_line
 # Note in ORIGEM.md when the file is an independent copy.
 COPY_NOTE = (
     "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not "
-    "allow a link). Edit it freely: the original in `brolls/` does not change. Running "
+    "allow a link). Edit it freely: the collected original does not change. Running "
     "`deliver` again does not touch a copy that you edited: it stops and tells you its name."
 )
 
 # Warning that goes into README.md and into each ORIGEM.md: a hardlink is the same file.
 EDIT_WARNING = (
-    "**Editing here is editing the original.** These files are the same files as in "
-    "`brolls/` under another name (hardlinks), and that is why they are read-only: "
+    "**Editing here is editing the original.** These files are the collected "
+    "originals under another name (hardlinks), and that is why they are read-only: "
     "copy a file before you change it. If you want to edit inside `entrega/`, run "
     "`deliver` with `GB_DELIVERY_COPY=1` to get independent copies."
 )
@@ -202,7 +202,7 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
         "",
         (
             "This file is written by `deliver`. The whole `entrega/` folder can be deleted "
-            "and rebuilt: what counts is `brolls/`."
+            "and rebuilt: what counts is the collected original."
         ),
         "",
     ]
@@ -213,8 +213,8 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
 # says "editing here is editing the original" about files that are independent copies, the
 # other says the opposite about hardlinks. The answer becomes a column, row by row.
 MIXED_NOTE = (
-    "**This delivery has both cases.** Some files are the same files as in "
-    "`brolls/` under another name (hardlinks), and some are independent copies, because the "
+    "**This delivery has both cases.** Some files are the collected "
+    "originals under another name (hardlinks), and some are independent copies, because the "
     "system did not allow a link for all of them. The **Editing** column says which is which: "
     "`shared original` is read-only, and editing it edits the original "
     "(copy it before you change it); `editable` is yours to change freely. To get everything "
@@ -274,8 +274,8 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
         if edited:
             lines += [
                 (
-                    "These clips were not rebuilt because the file in `entrega/` differs from the one in "
-                    "`brolls/`: it looks like your edit, so it was not overwritten. "
+                    "These clips were not rebuilt because the file in `entrega/` differs from the "
+                    "collected original: it looks like your edit, so it was not overwritten. "
                     "Rename or delete the file and run `deliver` again:"
                 ),
                 "",
