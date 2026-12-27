@@ -1,9 +1,9 @@
 """Discovery adapters: yt-dlp for YouTube and official stock APIs."""
 
 # pylint: disable=cyclic-import
-# Legado: o ciclo (getbrolls.providers <-> getbrolls.social) já existia antes
-# da 2.6.0: `_youtube` importa `social` tardiamente (dentro de função)
-# exatamente para quebrar esse ciclo em tempo de execução.
+# Legacy: the cycle (getbrolls.providers <-> getbrolls.social) already existed before
+# 2.6.0: `_youtube` imports `social` late (inside a function)
+# precisely to break that cycle at run time.
 
 import hashlib
 import html
@@ -72,10 +72,10 @@ def _text(raw):
 
 
 MEDIA_CHOICES = ("image", "video", "any")
-# Fontes que publicam foto e vídeo no mesmo acervo; nas outras `--media` não muda nada.
+# Sources that publish photos and videos in the same archive; in the others `--media` changes nothing.
 MEDIA_AWARE = ("nasa", "commons")
 
-# `youtube-nocookie.com` é o host de embed do YouTube (o `embed_url` que o próprio getbrolls grava).
+# `youtube-nocookie.com` is YouTube's embed host (the `embed_url` that getbrolls itself writes).
 YOUTUBE_HOSTS = (
     "youtube.com",
     "www.youtube.com",
@@ -118,8 +118,8 @@ BUILTIN_CAPABILITIES = {
         url_hosts=("images.nasa.gov", "www.images.nasa.gov"),
     ),
     "local": ProviderCapabilities(seek="local", transport="local"),
-    # Sem `url_hosts`: valem para o host que nenhuma outra fonte (nem plugin) reclama.
-    # Rota `open_web`: `direct_stream` é o link de vídeo (.m3u8/.mp4); `embedded_player` é a página com player embutido.
+    # Without `url_hosts`: they serve a host that no other source (or plugin) claims.
+    # `open_web` route: `direct_stream` = video link (.m3u8/.mp4); `embedded_player` = page with an embedded player.
     "direct_stream": ProviderCapabilities(resolve_url=True, transport="yt-dlp"),
     "embedded_player": ProviderCapabilities(resolve_url=True, transport="page-reader / yt-dlp"),
 }
@@ -133,46 +133,46 @@ BUILTIN_SEARCH = {
 
 
 class _Builtin:
-    """Fonte embutida no registro. A função de busca é resolvida pelo nome na hora
-    da chamada: `patch.object(providers, "_youtube")` continua valendo nos testes."""
+    """Built-in source in the registry. The search function is resolved by name at the time
+    of the call: `patch.object(providers, "_youtube")` still works in the tests."""
 
     def __init__(self, name):
         self.name = name
         self.capabilities = BUILTIN_CAPABILITIES[name]
 
     def search(self, query, limit, media):
-        """Busca na função embutida deste nome, ciente de mídia quando a fonte suportar."""
+        """Search with the built-in function of this name, aware of media when the source supports it."""
         fn = globals()[BUILTIN_SEARCH[self.name]]
         return fn(query, limit, media) if self.name in MEDIA_AWARE else fn(query, limit)
 
     def resolve(self, url):
-        """Resolve a URL na fonte embutida correspondente."""
+        """Resolve the URL in the matching built-in source."""
         return _resolve_builtin(url)
 
     def refresh(self, item):
-        """Renova a URL de mídia temporária do item na fonte embutida."""
+        """Renew the temporary media URL of the item in the built-in source."""
         return _refresh_builtin(item)
 
 
 def register_builtins(registry):
-    """Registra cada fonte embutida no registro, com o core como dono."""
+    """Register each built-in source in the registry, with the core as the owner."""
     for name in BUILTIN_CAPABILITIES:
         registry.add_provider(_Builtin(name), owner=CORE)
 
 
 def _registry():
-    """Registro carregado do SDK (fontes embutidas mais as de plugins habilitados)."""
+    """The loaded SDK registry (built-in sources plus the ones from enabled plugins)."""
     from .sdk.registry import get_registry
 
     return get_registry()
 
 
 def capabilities():
-    """Capacidades de cada fonte carregada: busca, resolução, transporte e configuração."""
+    """Capabilities of each loaded source: search, resolution, transport and configuration."""
     reg = _registry()
     result = {}
     for name in reg.provider_names():
-        caps = reg.provider(name).capabilities  # type: ignore[union-attr] - name veio de provider_names()
+        caps = reg.provider(name).capabilities  # type: ignore[union-attr] - name came from provider_names()
         row = {
             "search": caps.search,
             "resolve_url": caps.resolve_url,
@@ -193,8 +193,8 @@ def capabilities():
 
 
 def _source_unavailable_error(name):
-    """Fonte não registrada: se for de um plugin instalado (só não carregado agora),
-    a mensagem nomeia o plugin e o status; senão, mantém o "fonte desconhecida" de hoje."""
+    """Source that is not registered: if it is from an installed plugin (just not loaded now), the
+    message names the plugin and the status; otherwise, it stays "This source has no search"."""
     from .sdk import loader
 
     row = loader.declared_by(name)
@@ -205,7 +205,7 @@ def _source_unavailable_error(name):
 
 
 def search(provider, query, limit=8, media="any"):
-    """Busca candidatos na fonte pedida, validando limite e query antes de despachar."""
+    """Search for candidates in the requested source, checking the limit and the query before dispatching."""
     if not isinstance(limit, int) or not 1 <= limit <= 50:  # noqa: PLR2004 - matches the "from 1 to 50" message below
         raise ProviderError("The limit must be from 1 to 50")
     max_query_len = 500
@@ -219,8 +219,8 @@ def search(provider, query, limit=8, media="any"):
         raise _source_unavailable_error(provider)
     if not source.capabilities.search:
         raise ProviderError("This source has no search; give a URL or a local file")
-    # YouTube e os bancos só devolvem vídeo: pedir imagem ali não é erro do usuário,
-    # é fonte errada — e quem escolhe a fonte é o beat, não esta função.
+    # YouTube and the stock libraries only return video: asking for an image there is not the person's error,
+    # it is the wrong source, and the beat is what chooses the source, not this function.
     owner = _registry().owner("provider", provider)
     if owner == CORE:
         items = source.search(query.strip(), limit, media)
@@ -245,7 +245,7 @@ def search(provider, query, limit=8, media="any"):
 
 
 def _pick_largest(variants, cap=1920):
-    """Maior variante cujo lado maior não passe de `cap`; sem isso, a maior de todas."""
+    """Largest variant whose longer side does not go over `cap`; without one, the largest of all."""
     fitting = [v for v in variants if max(v.get("width") or 0, v.get("height") or 0) <= cap]
     return max(
         fitting or variants,
@@ -364,7 +364,7 @@ def _commons(query, limit, media="any"):
 
 
 def _commons_item(row, info):
-    """Um arquivo do Commons vira candidato: mesma leitura na busca e na página dele."""
+    """A Commons file becomes a candidate: the same reading in the search and on its own page."""
     item = _base("commons", row["pageid"], row["title"], info.get("descriptionurl"))
     metadata = info.get("extmetadata", {})
 
@@ -385,8 +385,8 @@ def _commons_item(row, info):
         item["asset_type"] = "image"
     elif mime.startswith("video/"):
         item["media"]["kind"] = "video"
-        # `iiprop=size` já traz a duração do vídeo: com ela, `inspect` não precisa
-        # baixar o arquivo inteiro só para descobrir quanto tempo ele tem.
+        # `iiprop=size` already brings the duration of the video: with it, `inspect` does not have
+        # to download the whole file just to find out how long it is.
         raw = info.get("duration")
         if isinstance(raw, (int, float)) and not isinstance(raw, bool) and raw > 0:
             duration = float(raw)
@@ -395,10 +395,10 @@ def _commons_item(row, info):
 
 
 def _commons_file(title):
-    """`commons.wikimedia.org/wiki/File:…` vira candidato pela mesma API pública da busca.
+    """`commons.wikimedia.org/wiki/File:…` becomes a candidate through the same public API as the search.
 
-    Recusar a página enquanto `search --provider commons` existe deixava quem já tem o
-    link do arquivo sem rota nenhuma — e o Commons é onde mora a foto histórica literal.
+    Refusing the page while `search --provider commons` exists left whoever already has the link
+    of the file with no route at all, and Commons is where the literal historical photo lives.
     """
     data = get_json(
         "https://commons.wikimedia.org/w/api.php",
@@ -448,7 +448,7 @@ def _nasa(query, limit, media="any"):
             "https://images.nasa.gov/details/" + quote(ident, safe=""),
         )
         item["creator"]["name"] = meta.get("secondary_creator") or meta.get("center")
-        # Sem isto o relatório da busca mostrava `media.kind: None` para todo item da NASA.
+        # Without this the search report showed `media.kind: None` for every NASA item.
         item["media"]["kind"] = kind
         if kind == "image":
             item["asset_type"] = "image"
@@ -473,25 +473,25 @@ def _nasa(query, limit, media="any"):
     return out
 
 
-# Arquivos de imagem que o acervo da NASA publica para um mesmo item.
+# Image files that the NASA archive publishes for the same item.
 NASA_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".tif", ".tiff")
-# Versões de uma foto no acervo, da maior para a menor.
+# Versions of a photo in the archive, from the largest to the smallest.
 NASA_IMAGE_RENDITIONS = ("~orig", "~large", "~medium", "~small", "~thumb")
 
 
 def _nasa_image_rank(url):
-    """Foto: JPG/PNG antes de qualquer TIFF; dentro de cada formato, da original para a menor."""
+    """Photo: JPG/PNG before any TIFF; within each format, from the original to the smallest."""
     path = urlsplit(url).path.lower()
     rank = next((i for i, tag in enumerate(NASA_IMAGE_RENDITIONS) if tag in path), len(NASA_IMAGE_RENDITIONS))
     return (path.endswith((".tif", ".tiff")), rank, len(url))
 
 
 def _nasa_asset_urls(ident, suffixes):
-    """Arquivos públicos deste item na ordem de uso.
+    """Public files of this item in the order of use.
 
-    Foto sai na versão original (a `~medium` tem 1280 px e era entregue mesmo com a
-    `~orig` publicada). Vídeo segue com a `~medium.mp4` primeiro: é o arquivo de
-    trabalho leve da fonte, e a `~orig` fica por último.
+    A photo comes out in the original version (`~medium` is 1280 px and was delivered even with
+    `~orig` published). A video still has `~medium.mp4` first: it is the light working
+    file of the source, and `~orig` stays last.
     """
     data = get_json("https://images-api.nasa.gov/asset/" + quote(ident, safe=""), cache_ttl=86400)
     urls = [
@@ -507,10 +507,10 @@ def _nasa_asset_urls(ident, suffixes):
 
 
 def _nasa_details(ident):
-    """`images.nasa.gov/details/<id>` vira candidato pela mesma API pública da busca.
+    """`images.nasa.gov/details/<id>` becomes a candidate through the same public API as the search.
 
-    Recusar esta página enquanto `search --provider nasa` existe deixava o beat de
-    foto estática sem rota nenhuma: a pessoa tem o link do item e não consegue usá-lo.
+    Refusing this page while `search --provider nasa` exists left the still photo beat
+    with no route at all: the person has the link of the item and cannot use it.
     """
     data = get_json("https://images-api.nasa.gov/search", {"nasa_id": ident}, cache_ttl=86400)
     rows = data.get("collection", {}).get("items", [])
@@ -520,8 +520,8 @@ def _nasa_details(ident):
     nasa_id = str(meta["nasa_id"])
     kind = meta.get("media_type")
     if kind not in ("image", "video"):
-        # O acervo também publica áudio: virar candidato de foto daria um "arquivo" que
-        # não abre como imagem. Só foto e vídeo saem desta página.
+        # The archive also publishes audio: making it a photo candidate would give a "file" that
+        # does not open as an image. Only photos and videos come out of this page.
         what = "is audio" if kind == "audio" else f"is of the type {kind!r}" if kind else "does not say its media type"
         raise ProviderError(
             f"The item {nasa_id!r} in the NASA archive {what}; this source delivers only photos and videos for B-roll."
@@ -567,7 +567,7 @@ def _resolve_builtin(url, read_pages=True, referer=None):  # noqa: C901
             else (parse_qs(p.query).get("v") or [None])[0]
             if path == "watch"
             else path.split("/")[1]
-            # "shorts/<id>" ou "embed/<id>": exatamente 2 partes
+            # "shorts/<id>" or "embed/<id>": exactly 2 parts
             if path.startswith(("shorts/", "embed/")) and len(path.split("/")) == 2  # noqa: PLR2004
             else None
         )
@@ -617,7 +617,7 @@ def _resolve_builtin(url, read_pages=True, referer=None):  # noqa: C901
     return item
 
 
-# Caminho que termina num arquivo de vídeo que o yt-dlp lê direto (HLS ou MP4).
+# Path that ends in a video file that yt-dlp reads directly (HLS or MP4).
 DIRECT_SUFFIXES = (".m3u8", ".mp4")
 
 
@@ -629,7 +629,7 @@ DIRECT_LABELS = {
 
 
 def _direct_item(url, provider="direct_stream", ident=None, referer=None):
-    """Link de vídeo num host público vira candidato do yt-dlp; `referer` é a página de onde ele veio."""
+    """A video link on a public host becomes a yt-dlp candidate; `referer` is the page it came from."""
     try:
         http.public_destination(url)
     except ProviderError as error:
@@ -652,17 +652,17 @@ def _direct_item(url, provider="direct_stream", ident=None, referer=None):
 
 
 def _source_for_host(host):
-    """Nome da fonte que atende `host` pelos `url_hosts` do registro (embutida ou de plugin), ou `None`."""
+    """Name of the source that serves `host` by the `url_hosts` of the registry (built-in or plugin), or `None`."""
     source = _registry().provider_for_host(host)
     return source.name if source else None
 
 
 def _resolve_open_web(url, read_pages=True, referer=None):
-    """Host que nenhuma fonte reclama: link direto de vídeo, ou página com player embutido.
+    """Host that no source claims: a direct video link, or a page with an embedded player.
 
-    Com `read_pages=False` (a fila, que só aceita fontes conhecidas) a página nunca é aberta. A
-    página que não tem rota levanta `RouteRefusal` com o `suggested_route` do que ela mostra. O HLS
-    achado na página é conferido já aqui (`stream_check.vet`): o DRM de CDM para o `resolve`, com rota.
+    With `read_pages=False` (the queue, which only accepts known sources) the page is never opened. A
+    page that has no route raises `RouteRefusal` with the `suggested_route` for what it shows. The HLS
+    found on the page is checked right here (`stream_check.vet`): CDM DRM stops `resolve`, with a route.
     """
     if urlsplit(url).path.lower().endswith(DIRECT_SUFFIXES):
         return _direct_item(url, referer=referer)
@@ -683,7 +683,7 @@ def _resolve_open_web(url, read_pages=True, referer=None):
 
 
 def _page_referer(referer):
-    """O `--referer` do `resolve`: página HTTPS pública, guardada sem query nem fragmento."""
+    """The `--referer` of `resolve`: a public HTTPS page, kept without query or fragment."""
     if referer is None:
         return None
     if not public_url(referer):
@@ -692,11 +692,11 @@ def _page_referer(referer):
 
 
 def resolve(url, read_pages=True, referer=None):
-    """Resolve a URL na fonte cujo host bate, embutida ou de plugin.
+    """Resolve the URL in the source whose host matches, built-in or from a plugin.
 
-    Host que ninguém reclama: link direto de vídeo, ou a página lida atrás de um
-    player embutido; `read_pages=False` recusa a página sem abri-la. `referer` (o `--referer`) só vale
-    para o link direto, e vai para `acquisition.referer`.
+    Host that nobody claims: a direct video link, or the page read in search of an
+    embedded player; `read_pages=False` refuses the page without opening it. `referer` (the `--referer`) only
+    applies to the direct link, and goes to `acquisition.referer`.
     """
     referer = _page_referer(referer)
     if public_url(url):
@@ -726,14 +726,14 @@ def resolve(url, read_pages=True, referer=None):
 
 
 def _nasa_refresh(current, ident):
-    """Arquivo atual do item da NASA; foto traz as versões menores como plano B."""
+    """Current file of the NASA item; a photo brings the smaller versions as plan B."""
     image = (current.get("media") or {}).get("kind") == "image"
     urls = _nasa_asset_urls(ident, NASA_IMAGE_SUFFIXES if image else (".mp4",))
     if not urls:
         raise ProviderError("The file is no longer available at the source")
     current["media_url"] = urls[0]
     if image:
-        # Acima do teto de download, a coleta cai para a próxima versão menor.
+        # Over the download limit, the collection falls back to the next smaller version.
         current["media_url_fallbacks"] = urls[1:]
     return current
 
@@ -777,8 +777,8 @@ def _refresh_builtin(item):
         )
         pages = data.get("query", {}).get("pages", {})
         info = (pages.get(ident, {}).get("imageinfo") or [{}])[0]
-        # A busca devolve foto e vídeo; o arquivo renovado precisa ser do mesmo tipo
-        # que a pessoa viu e aprovou. Só `video/*` deixava toda foto incoletável.
+        # The search returns photos and videos; the renewed file has to be of the same type
+        # that the person saw and approved. With only `video/*`, no photo could be collected.
         wanted = "image/" if (item.get("media") or {}).get("kind") == "image" else "video/"
         media_url = public_url(info.get("url")) if info.get("mime", "").startswith(wanted) else None
         if not media_url:

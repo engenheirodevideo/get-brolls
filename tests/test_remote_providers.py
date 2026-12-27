@@ -9,18 +9,18 @@ import urllib.error
 from http.client import HTTPResponse
 from pathlib import Path
 
-# Any só aparece citado em cast("Any", ...); o pyright resolve a string, o pylint não.
+# Any only appears quoted in cast("Any", ...); pyright resolves the string, pylint does not.
 from typing import Any, cast  # pylint: disable=unused-import
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import cli, http, providers, rules, web_text
 
 
 class _Socket:
-    """Socket falso: o `HTTPResponse` da stdlib lê a resposta crua daqui."""
+    """Fake socket: the `HTTPResponse` of the stdlib reads the raw response from here."""
 
     def __init__(self, raw):
         self.raw = raw
@@ -30,25 +30,25 @@ class _Socket:
 
 
 def _response(raw):
-    """Resposta HTTP de verdade (parse da stdlib) sobre bytes fixos."""
+    """Real HTTP response (parsed by the stdlib) over fixed bytes."""
     response = HTTPResponse(cast("Any", _Socket(raw)), method="GET")
     response.begin()
     return response
 
 
-# Corpo chunked que anuncia 0x40 bytes e termina antes: `read()` levanta IncompleteRead.
+# Chunked body that announces 0x40 bytes and ends before that: `read()` raises IncompleteRead.
 TRUNCATED_CHUNKED = (
     b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n"
     b'40\r\n{"query": {"pages": {}'
 )
 
 
-# Linha de status quebrada, longa e com cara de segredo: `BadStatusLine` traz ela crua, com CR/LF.
+# Broken status line, long and looking like a secret: `BadStatusLine` carries it raw, with CR/LF.
 GARBLED_STATUS = b"XHTTP/1.1 " + b"a" * 5000 + b" api_key=SECRET123456\r\n\r\n"
 
 
 class _GarbledOpener:
-    """Opener falso cujo servidor responde sempre a mesma linha de status quebrada."""
+    """Fake opener whose server always answers the same broken status line."""
 
     def __init__(self):
         self.calls = 0
@@ -66,7 +66,7 @@ def _json_response(payload):
 
 
 class _Opener:
-    """Opener falso: o Commons devolve o corpo truncado; a NASA responde a busca e os arquivos."""
+    """Fake opener: Commons returns the truncated body; NASA answers the search and the files."""
 
     def __init__(self):
         self.hosts = []
@@ -100,9 +100,9 @@ class ProvidersTests(unittest.TestCase):
             "https://instagram.com/reel/ABC/?access_token=secret",
             "https://user:pass@youtube.com/watch?v=abcdefghijk",
         ):
-            # O sósia do YouTube é host desconhecido: a página seria lida; aqui ela não abre, sem rede.
+            # The YouTube lookalike is an unknown host: its page would be read; here it does not open, with no network.
             with (
-                patch.object(web_text, "get_text", side_effect=http.ProviderError("sem rede no teste")),
+                patch.object(web_text, "get_text", side_effect=http.ProviderError("no network in the test")),
                 self.assertRaises(ValueError),
             ):
                 providers.resolve(url)
@@ -151,7 +151,7 @@ class ProvidersTests(unittest.TestCase):
 
     @patch.object(providers, "get_json")
     def test_commons_search_and_file_page_ask_for_a_thumbnail(self, get):
-        # Sem `iiurlwidth` a API não devolve `thumburl` e o --reference-only fica sem pôster.
+        # Without `iiurlwidth` the API does not return `thumburl` and --reference-only is left without a poster.
         page = {
             "pageid": 7,
             "title": "File:Thumb.jpg",
@@ -204,8 +204,8 @@ class ProvidersTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["creator"]["name"], "Name")
         self.assertIsNone(rows[0]["rights"]["license_url"])
-        # Sem filtro, a foto do acervo também é candidato legítimo: era essa a rota
-        # que faltava para um beat de imagem estática.
+        # With no filter, the photo of the archive is a legitimate candidate too: that was the
+        # route missing for a beat that asks for a still image.
         self.assertEqual(2, len(providers.search("commons", "science", 3)))
 
     @patch.object(providers, "get_json")
@@ -236,7 +236,7 @@ class ProvidersTests(unittest.TestCase):
 
     @patch.object(providers, "get_json")
     def test_a_nasa_details_page_resolves_as_an_image_candidate(self, get):
-        """`search --provider nasa` existia e a página do item era recusada: sem rota."""
+        """`search --provider nasa` existed and the page of the item was refused: there was no route."""
         get.side_effect = [
             {
                 "collection": {
@@ -271,15 +271,15 @@ class ProvidersTests(unittest.TestCase):
         self.assertEqual("https", item["acquisition"]["method"])
         self.assertTrue(item["media_url"].endswith(".jpg"))
         self.assertEqual("JSC", item["creator"]["name"])
-        # Nenhuma licença é inventada: continua "unknown" até alguém registrar `permit`.
+        # No license is made up: it stays "unknown" until someone records `permit`.
         self.assertEqual("unknown", item["rights"]["status"])
 
     @patch.object(providers, "get_json")
     def test_an_unknown_nasa_id_says_so_instead_of_inventing_a_candidate(self, get):
         get.return_value = {"collection": {"items": []}}
         with self.assertRaises(providers.ProviderError) as caught:
-            providers.resolve("https://images.nasa.gov/details/nao-existe")
-        self.assertIn("nao-existe", str(caught.exception))
+            providers.resolve("https://images.nasa.gov/details/does-not-exist")
+        self.assertIn("does-not-exist", str(caught.exception))
 
     def test_a_nasa_url_without_an_item_id_is_refused_with_the_shape_to_use(self):
         with self.assertRaises(providers.ProviderError) as caught:
@@ -287,12 +287,12 @@ class ProvidersTests(unittest.TestCase):
         self.assertIn("images.nasa.gov/details/", str(caught.exception))
 
     def test_an_unsupported_url_points_at_the_bank_search(self):
-        # A página de host desconhecido é lida atrás de um player; sem player nela, a recusa segue a mesma.
+        # The page of an unknown host is read to look for a player; with no player in it, the refusal is the same.
         with (
-            patch.object(web_text, "get_text", return_value=("https://example.org/algum-video", "<html></html>")),
+            patch.object(web_text, "get_text", return_value=("https://example.org/some-video", "<html></html>")),
             self.assertRaises(providers.ProviderError) as caught,
         ):
-            providers.resolve("https://example.org/algum-video")
+            providers.resolve("https://example.org/some-video")
         self.assertIn("search --provider", str(caught.exception))
 
     @patch.object(providers, "get_json")
@@ -365,7 +365,7 @@ class HTTPTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as cache,
             patch.dict(os.environ, {"GETBROLLS_CACHE_DIR": cache}),
         ):
-            os.environ.pop("GB_CACHE_DIR", None)  # o nome novo venceria o antigo
+            os.environ.pop("GB_CACHE_DIR", None)  # the new name would win over the old one
             first = http.get_json("https://example.org/api", {"key": "secret"}, cache_ttl=86400)
             second = http.get_json("https://example.org/api", {"key": "secret"}, cache_ttl=86400)
             self.assertEqual(first, second)
@@ -424,13 +424,13 @@ class HTTPTests(unittest.TestCase):
     def test_truncated_chunked_json_is_a_provider_error_after_retries(self, _sleep):
         opener = _Opener()
         with patch.object(http, "_opener", return_value=opener), self.assertRaises(http.ProviderError) as caught:
-            http.get_json("https://commons.wikimedia.org/w/api.php", {"q": "resposta-truncada"})
+            http.get_json("https://commons.wikimedia.org/w/api.php", {"q": "truncated-response"})
         self.assertEqual(3, len(opener.hosts))
         self.assertIn("IncompleteRead", str(caught.exception))
 
     @patch.object(http.time, "sleep")
     def test_a_garbled_status_line_reaches_the_message_redacted_and_short(self, _sleep):
-        """O texto cru do servidor chega cortado, numa linha, sem segredo; com `quiet_errors`, só o tipo."""
+        """The raw text of the server arrives cut, on one line, with no secret; with `quiet_errors`, only the type."""
         url = "https://commons.wikimedia.org/w/api.php"
         opener = _GarbledOpener()
         with patch.object(http, "_opener", return_value=opener), self.assertRaises(http.ProviderError) as caught:
@@ -466,7 +466,7 @@ class HTTPTests(unittest.TestCase):
                 patch.object(http, "_opener", return_value=opener),
                 patch.object(rules, "load_rules", side_effect=commons_then_nasa),
             ):
-                result = cli.main([*argv, "--query", "resposta truncada", "--dry-run"])
+                result = cli.main([*argv, "--query", "truncated response", "--dry-run"])
         self.assertTrue(any("nasa" in host for host in opener.hosts), opener.hosts)
         self.assertIn("PROVIDER_FAILED", [w["code"] for w in result["warnings"]])
         self.assertTrue(any("commons" in str(e) for e in result["errors"]), result["errors"])
@@ -501,7 +501,7 @@ COMMONS_FILE = {
 
 
 class CommonsFilePageTests(unittest.TestCase):
-    """Quem já tem o link do arquivo no Commons precisa conseguir registrá-lo."""
+    """Whoever already has the link to the file on Commons must be able to register it."""
 
     @patch.object(providers, "get_json", return_value=COMMONS_FILE)
     def test_a_file_page_becomes_an_image_candidate(self, fetched):
@@ -512,7 +512,7 @@ class CommonsFilePageTests(unittest.TestCase):
         self.assertEqual("NASA", item["creator"]["name"])
         self.assertEqual("Public domain", item["rights"]["license_name"])
         self.assertEqual("https://upload.wikimedia.org/apollo.jpg", item["media_url"])
-        # O underscore da URL vira espaço, como a API espera no `titles`.
+        # The underscore of the URL becomes a space, as the API expects in `titles`.
         self.assertEqual("File:Apollo 11 Launch.jpg", fetched.call_args[0][1]["titles"])
 
     @patch.object(providers, "get_json", return_value=COMMONS_FILE)
@@ -527,7 +527,7 @@ class CommonsFilePageTests(unittest.TestCase):
     @patch.object(providers, "get_json", return_value={"query": {"pages": {"-1": {"missing": ""}}}})
     def test_a_missing_file_says_so_instead_of_registering_nothing(self, _fetched):
         with self.assertRaises(ValueError) as caught:
-            providers.resolve("https://commons.wikimedia.org/wiki/File:Nao_existe.jpg")
+            providers.resolve("https://commons.wikimedia.org/wiki/File:Does_not_exist.jpg")
         self.assertIn("Commons does not have the file", str(caught.exception))
 
     def test_a_page_that_is_not_a_file_is_refused_with_the_right_shape(self):
@@ -540,7 +540,7 @@ class CommonsFilePageTests(unittest.TestCase):
         payload = json.loads(json.dumps(COMMONS_FILE))
         payload["query"]["pages"]["123"]["imageinfo"][0]["mime"] = "audio/ogg"
         with patch.object(providers, "get_json", return_value=payload), self.assertRaises(ValueError) as caught:
-            providers.resolve("https://commons.wikimedia.org/wiki/File:Som.ogg")
+            providers.resolve("https://commons.wikimedia.org/wiki/File:Sound.ogg")
         self.assertIn("is not a video or an image", str(caught.exception))
 
 
@@ -548,11 +548,11 @@ NASA_SEARCH = {
     "collection": {
         "items": [
             {
-                "data": [{"nasa_id": "foto-1", "title": "SLS na plataforma", "media_type": "image"}],
-                "links": [{"rel": "preview", "href": "https://images-assets.nasa.gov/foto-1/thumb.jpg"}],
+                "data": [{"nasa_id": "photo-1", "title": "SLS on the pad", "media_type": "image"}],
+                "links": [{"rel": "preview", "href": "https://images-assets.nasa.gov/photo-1/thumb.jpg"}],
             },
             {
-                "data": [{"nasa_id": "video-1", "title": "Decolagem", "media_type": "video"}],
+                "data": [{"nasa_id": "video-1", "title": "Liftoff", "media_type": "video"}],
                 "links": [{"rel": "preview", "href": "https://images-assets.nasa.gov/video-1/thumb.jpg"}],
             },
         ]
@@ -561,7 +561,7 @@ NASA_SEARCH = {
 NASA_ASSETS = {
     "collection": {
         "items": [
-            {"href": "https://images-assets.nasa.gov/foto-1/foto-1~orig.jpg"},
+            {"href": "https://images-assets.nasa.gov/photo-1/photo-1~orig.jpg"},
             {"href": "https://images-assets.nasa.gov/video-1/video-1~orig.mp4"},
         ]
     }
@@ -569,7 +569,7 @@ NASA_ASSETS = {
 
 
 class SearchMediaFlagTests(unittest.TestCase):
-    """`--media` abre a rota das fontes que publicam foto e vídeo no mesmo acervo."""
+    """`--media` opens the route of the sources that publish photos and videos in the same archive."""
 
     def fetch(self, media_types):
         def fake(url, params=None, headers=None, cache_ttl=None):
@@ -593,7 +593,7 @@ class SearchMediaFlagTests(unittest.TestCase):
             items = providers.search("nasa", "SLS", 5, media="image")
         self.assertEqual(["image"], seen)
         self.assertEqual(["image"], [i["media"]["kind"] for i in items])
-        # O arquivo escolhido é a foto, não o mp4 do outro item.
+        # The chosen file is the photo, not the mp4 of the other item.
         self.assertTrue(items[0]["media_url"].endswith(".jpg"))
 
     def test_asking_for_video_only_keeps_the_clips(self):

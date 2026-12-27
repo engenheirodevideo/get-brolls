@@ -17,10 +17,10 @@ from types import SimpleNamespace
 from typing import Any, ClassVar
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 
-# efeito de import: insere scripts/ em sys.path
+# import effect: puts scripts/ on sys.path
 from _paths import CLI, CLI_ARGV, ROOT  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls import commands, queue
@@ -88,7 +88,7 @@ def queue_args(project, action, **extra):
 
 
 class LoadIntegrityTests(unittest.TestCase):
-    """Achado 1: `load()` chama `_check()` e recusa um queue.json inconsistente."""
+    """Finding 1: `load()` calls `_check()` and refuses an inconsistent queue.json."""
 
     def _write(self, tmp, data):
         path = queue.queue_path(tmp)
@@ -176,7 +176,7 @@ class LoadIntegrityTests(unittest.TestCase):
 
 
 class FinishedSinceCountsMissingAsNowTests(unittest.TestCase):
-    """`_finished_since` não deve deixar um item sem finished_at escapar da janela."""
+    """`_finished_since` must not let an item without finished_at escape the window."""
 
     def test_missing_finished_at_counts_as_now(self):
         data = queue.empty_state()
@@ -197,22 +197,22 @@ class FinishedSinceCountsMissingAsNowTests(unittest.TestCase):
 
 
 class ClaimNextRenameTests(unittest.TestCase):
-    """Achado 7: `claim_next` é o nome atual; `next_item` continua funcionando como alias."""
+    """Finding 7: `claim_next` is the current name; `next_item` still works as an alias."""
 
     def test_next_item_is_an_alias_of_claim_next(self):
         self.assertIs(queue.next_item, queue.claim_next)
 
     def test_report_and_hint_do_not_mutate_provider_state(self):
-        # Achado 7: _provider_state fazia setdefault em caminhos somente leitura.
+        # Finding 7: _provider_state did a setdefault on read-only paths.
         data = queue.empty_state()
         queue.add(data, "instagram", [REEL], at=T0)
         self.assertNotIn("instagram", data["providers"])
         queue.report(data, at=T0)
-        self.assertNotIn("instagram", data["providers"], "report() não deve gravar estado do provedor")
+        self.assertNotIn("instagram", data["providers"], "report() must not write provider state")
 
 
 class MarkTerminalTransitionTests(unittest.TestCase):
-    """Achado 8: mark() recusa transição a partir de um estado final."""
+    """Finding 8: mark() refuses a transition out of a final state."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -233,7 +233,7 @@ class MarkTerminalTransitionTests(unittest.TestCase):
 
 
 class SkippedDoesNotConsumeQuotaTests(unittest.TestCase):
-    """Achado 17: itens `skipped` não contam para os tetos de hora/dia."""
+    """Finding 17: `skipped` items do not count towards the hour/day limits."""
 
     def setUp(self):
         patcher = patch.dict(
@@ -257,7 +257,7 @@ class SkippedDoesNotConsumeQuotaTests(unittest.TestCase):
 
 
 class ActiveItemNextTests(unittest.TestCase):
-    """Achado 18: next de item ativo devolve reason=active, wait 0, sem tocar timestamps."""
+    """Finding 18: next on an active item returns reason=active, wait 0, without touching timestamps."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -323,7 +323,7 @@ class ActiveItemNextTests(unittest.TestCase):
 
 
 class MultiProviderClaimNextTests(unittest.TestCase):
-    """Achado 16: instagram em cooldown não deve bloquear tiktok livre."""
+    """Finding 16: instagram in cooldown must not block a free tiktok."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -342,7 +342,7 @@ class MultiProviderClaimNextTests(unittest.TestCase):
 
 
 class CorruptedTimestampPropagatesTests(unittest.TestCase):
-    """Achado 32: timestamp corrompido vira erro de fila, não "allowed now" silencioso."""
+    """Finding 32: a corrupted timestamp becomes a queue error, not a silent "allowed now"."""
 
     def test_report_raises_instead_of_masking_the_hold(self):
         data = queue.empty_state()
@@ -375,7 +375,7 @@ class CorruptedTimestampPropagatesTests(unittest.TestCase):
 
 
 class Schema99StatusStaysExit0Tests(unittest.TestCase):
-    """Achado 14: queue.json com schema estranho não derruba `status`, hint só reporta erro."""
+    """Finding 14: a queue.json with an odd schema does not bring `status` down, hint only reports the error."""
 
     def test_status_exit_0_and_hint_returns_error_without_rewriting(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -399,7 +399,7 @@ class Schema99StatusStaysExit0Tests(unittest.TestCase):
 
 
 class HintMinOverFreeProvidersTests(unittest.TestCase):
-    """Achado 57: hint() usa MIN entre provedores pendentes e livres, não MAX dos bloqueados."""
+    """Finding 57: hint() uses the MIN among pending and free providers, not the MAX of the blocked ones."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -456,7 +456,7 @@ class HintMinOverFreeProvidersTests(unittest.TestCase):
 
 
 class HintConsultsRulesTests(unittest.TestCase):
-    """Achado 51: hint() consulta RULES.md (load_rules, somente leitura) para o ritmo."""
+    """Finding 51: hint() reads RULES.md (load_rules, read only) for the pacing."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -486,7 +486,7 @@ class HintConsultsRulesTests(unittest.TestCase):
 
 
 class QueueActionReadOnlyTests(unittest.TestCase):
-    """Achado 61: `queue --action status` não deve tomar a trava exclusiva do projeto."""
+    """Finding 61: `queue --action status` must not take the exclusive lock of the project."""
 
     def test_queue_status_is_registered_as_read_only(self):
         self.assertIn(("queue", "status"), READ_ONLY_ACTIONS)
@@ -507,8 +507,8 @@ class QueueActionReadOnlyTests(unittest.TestCase):
 
 
 class RulesPacingReachesQueueTests(unittest.TestCase):
-    """Achado 19/5: RULES.md inválido levanta; RULES.md válido chega ao `next`;
-    RULES.md quebrado ao ler pelo comando `queue` cai para defaults com aviso."""
+    """Finding 19/5: an invalid RULES.md raises; a valid RULES.md reaches `next`;
+    a broken RULES.md read by the `queue` command falls back to the defaults with a warning."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -550,12 +550,13 @@ if __name__ == "__main__":
 
 
 class CooldownReasonSkillMessagesTests(unittest.TestCase):
-    """As mensagens de bloqueio que a própria skill emite (social.py): limite abre cooldown, recusa para a fila."""
+    """The blocking messages that the skill itself wrote in Portuguese (social.py) are still read: a limit opens a
+    cooldown, a refusal stops the queue. The English ones are in `test_both_languages`."""
 
     def test_skill_messages_trigger_and_local_errors_do_not(self):
         cooldowns = [
             "limite de requisições da fonte (429); aguarde e tente de novo",
-            "rate-limit atingido",
+            "rate-limit reached",
             "HTTP 429",
         ]
         refusals = [
@@ -563,7 +564,7 @@ class CooldownReasonSkillMessagesTests(unittest.TestCase):
             "A fonte bloqueou o IP desta rede para esse post; download não concluído.",
             "HTTP 403",
         ]
-        negatives = ["ffmpeg falhou: bitrate inválido", "inaccurate seek", "frame= 429 fps=30 is not here"]
+        negatives = ["ffmpeg failed: invalid bitrate", "inaccurate seek", "frame= 429 fps=30 is not here"]
         for text in cooldowns:
             self.assertTrue(queue.is_cooldown_reason(text), text)
             self.assertEqual("rate_limit", queue.failure_kind(text), text)

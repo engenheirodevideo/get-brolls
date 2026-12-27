@@ -14,9 +14,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import acquisition, delivery, delivery_files, queue
 from getbrolls.ledger import Ledger
@@ -26,8 +26,8 @@ from getbrolls.rules import allowed, load_rules, sync_formats
 T0 = datetime(2026, 9, 19, 12, 0, tzinfo=UTC)
 REEL = "https://www.instagram.com/reel/ABC123xyz/"
 
-SECRET_TITLE = "Roteiro Secreto Do Episodio"
-SECRET_CREATOR = "creator-secreto"
+SECRET_TITLE = "Secret Script Of The Episode"
+SECRET_CREATOR = "secret-creator"
 SECRET_URL_TAIL = "?token=SUPER-SECRET-TOKEN-9Q7"
 
 
@@ -46,7 +46,7 @@ class RulesLayersLoggingTests(unittest.TestCase):
     """rules.py: `rules_layers` logs once per load; `_strip_never_inherited` per key."""
 
     def setUp(self):
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # The life cycle covers the whole test (or class); addCleanup/tearDownClass already do the cleaning.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "home"
@@ -93,7 +93,7 @@ class RulesLayersLoggingTests(unittest.TestCase):
                 "copyright": {
                     "mode": "user_declaration",
                     "responsible_person": "reviewer",
-                    "declaration": "Assumo tudo.",
+                    "declaration": "I take full responsibility.",
                 }
             },
         )
@@ -278,7 +278,7 @@ class QueueMarkAndCooldownLoggingTests(unittest.TestCase):
         queue.add(data, "instagram", [REEL], at=T0)
         claimed = queue.claim_next(data, at=T0, rng=rng(0.0))
         item_id = claimed["item"]["id"]
-        free_text_reason = "HTTP 429 Too Many Requests: sessao bloqueada, tente mais tarde"
+        free_text_reason = "HTTP 429 Too Many Requests: session blocked, try again later"
         with self.assertLogs("getbrolls.queue", "INFO") as cm:
             queue.mark(data, item_id, "failed", reason=free_text_reason, at=T0)
         joined = _joined(cm)
@@ -288,7 +288,7 @@ class QueueMarkAndCooldownLoggingTests(unittest.TestCase):
         self.assertIn("reason_class=http_429", joined)
         # The category reaches the log; the free-text reason never does.
         self.assertNotIn(free_text_reason, joined)
-        self.assertNotIn("sessao bloqueada", joined)
+        self.assertNotIn("session blocked", joined)
 
         queue.add(data, "instagram", [REEL.replace("ABC123xyz", "DEF456uvw")], at=T0)
         claimed2 = queue.claim_next(data, at=T0 + timedelta(hours=1), rng=rng(0.0))
@@ -347,8 +347,8 @@ class AcquisitionSourceCacheLoggingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             media = cache / "clip.mp4"
-            media.write_bytes(b"conteudo")
-            sha = hashlib.sha256(b"conteudo").hexdigest()
+            media.write_bytes(b"content")
+            sha = hashlib.sha256(b"content").hexdigest()
             index = {"cand-1": [{"path": str(media), "sha": sha, "start": 0, "duration": 10}]}
             (cache / acquisition.INDEX_NAME).write_text(json.dumps(index), encoding="utf-8")
             with self.assertLogs("getbrolls.acquisition", "INFO") as cm:
@@ -361,8 +361,8 @@ class AcquisitionSourceCacheLoggingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
             media = cache / "clip.mp4"
-            media.write_bytes(b"conteudo-novo")
-            index = {"cand-1": [{"path": str(media), "sha": "sha-antigo-errado", "start": 0, "duration": 10}]}
+            media.write_bytes(b"new-content")
+            index = {"cand-1": [{"path": str(media), "sha": "old-wrong-sha", "start": 0, "duration": 10}]}
             (cache / acquisition.INDEX_NAME).write_text(json.dumps(index), encoding="utf-8")
             with self.assertLogs("getbrolls.acquisition", "INFO") as cm:
                 result = acquisition._reuse_from_index(cache, "cand-1", 0, 5)
@@ -382,7 +382,7 @@ class AcquisitionMaterializationLoggingTests(unittest.TestCase):
             ledger = Ledger(project)
             c = candidate("pexels", "vid1", SECRET_TITLE, source_url="https://pexels.com/vid1")
             c["media_url"] = "https://cdn.pexels.com/vid1.mp4" + SECRET_URL_TAIL
-            content = b"conteudo do video de teste"
+            content = b"content of the test video"
 
             def fake_download(url, target):
                 Path(target).write_bytes(content)
@@ -417,11 +417,11 @@ class AcquisitionMaterializationLoggingTests(unittest.TestCase):
             c["media_url"] = "https://cdn.pexels.com/vid2.mp4"
             cache = ledger.root.parent / ".getbrolls-sources"
             cache.mkdir(parents=True, exist_ok=True)
-            content = b"conteudo esperado"
+            content = b"expected content"
             sha = hashlib.sha256(content).hexdigest()
             stem = id_stem(c["id"])
             final = cache / f"{stem}-{sha}.mp4"
-            final.write_bytes(b"bytes completamente diferentes")
+            final.write_bytes(b"completely different bytes")
 
             def fake_download(url, target):
                 Path(target).write_bytes(content)
@@ -442,7 +442,7 @@ class AcquisitionMaterializationLoggingTests(unittest.TestCase):
             self.assertIn("reason=digest_mismatch", joined)
 
 
-# Tamanho já existente: um campo por atributo do candidato que a fixture monta.
+# Existing size: one field per attribute of the candidate that the fixture builds.
 def _fetched(  # noqa: PLR0913, PLR0917  # pylint: disable=too-many-arguments,too-many-positional-arguments
     source_id, title, shot=None, clip="clips/x.mp4", sheet=None, creator=None
 ):
@@ -457,10 +457,10 @@ def _fetched(  # noqa: PLR0913, PLR0917  # pylint: disable=too-many-arguments,to
         "at": now(),
         "revision": 1,
         "channel": "chat",
-        "statement": "aprovo",
+        "statement": "I approve",
     }
     c["rights"]["status"] = "permitted"
-    c["rights"]["evidence"] = ["Condicoes conferidas na pagina da fonte"]
+    c["rights"]["evidence"] = ["Conditions checked on the source page"]
     c["output"] = {"path": clip, "sha256": "a" * 64, "verified": True}
     c["state"] = "verified"
     if shot:
@@ -481,19 +481,19 @@ def _project(tmp, items):
         if rel:
             path = ledger.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"conteudo de " + rel.encode())
+            path.write_bytes(b"content of " + rel.encode())
     return ledger
 
 
 class DeliveryItemLoggingTests(unittest.TestCase):
     def test_delivered_item_logs_beat_and_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
-            _project(tmp, [_fetched("a", SECRET_TITLE, shot="abertura", creator=SECRET_CREATOR)])
+            _project(tmp, [_fetched("a", SECRET_TITLE, shot="opening", creator=SECRET_CREATOR)])
             with self.assertLogs("getbrolls.delivery", "INFO") as cm:
                 delivery.build_delivery(tmp)
             joined = _joined(cm)
             self.assertIn("event=deliver_item", joined)
-            self.assertIn("beat=abertura", joined)
+            self.assertIn("beat=opening", joined)
             self.assertIn("mode=hardlink", joined)
             self.assertIn("event=sweep", joined)
             self.assertNotIn(SECRET_TITLE, joined)
@@ -501,7 +501,7 @@ class DeliveryItemLoggingTests(unittest.TestCase):
 
     def test_env_copy_logs_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
-            _project(tmp, [_fetched("a", "T", shot="abertura")])
+            _project(tmp, [_fetched("a", "T", shot="opening")])
             with (
                 patch.dict(os.environ, {"GB_DELIVERY_COPY": "1"}),
                 self.assertLogs("getbrolls.delivery", "INFO") as cm,
@@ -515,7 +515,7 @@ class DeliveryItemLoggingTests(unittest.TestCase):
 class DeliverySkippedLoggingTests(unittest.TestCase):
     def test_unverified_item_logs_skipped_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
-            c = _fetched("a", "T", shot="abertura")
+            c = _fetched("a", "T", shot="opening")
             c["output"]["verified"] = False
             _project(tmp, [c])
             with self.assertLogs("getbrolls.delivery", "INFO") as cm:
@@ -527,7 +527,7 @@ class DeliverySkippedLoggingTests(unittest.TestCase):
 
     def test_rejected_item_logs_skipped_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
-            c = _fetched("a", "T", shot="abertura")
+            c = _fetched("a", "T", shot="opening")
             c["approval"]["status"] = "rejected"
             _project(tmp, [c])
             with self.assertLogs("getbrolls.delivery", "INFO") as cm:
@@ -540,10 +540,10 @@ class DeliverySkippedLoggingTests(unittest.TestCase):
 class DeliveryConflictLoggingTests(unittest.TestCase):
     def test_foreign_file_conflict_logs_kind(self):
         with tempfile.TemporaryDirectory() as tmp:
-            _project(tmp, [_fetched("a", "T", shot="abertura")])
-            beat_dir = Path(tmp) / delivery.DELIVERY_DIR / "01-abertura-t"
+            _project(tmp, [_fetched("a", "T", shot="opening")])
+            beat_dir = Path(tmp) / delivery.DELIVERY_DIR / "01-opening-t"
             beat_dir.mkdir(parents=True)
-            (beat_dir / "01-abertura-t.mp4").write_bytes(b"edicao da pessoa, bytes diferentes")
+            (beat_dir / "01-opening-t.mp4").write_bytes(b"the person's edit, different bytes")
             with self.assertLogs("getbrolls.delivery", "WARNING") as cm, self.assertRaises(ValueError):
                 delivery.build_delivery(tmp)
             joined = _joined(cm)
@@ -552,12 +552,12 @@ class DeliveryConflictLoggingTests(unittest.TestCase):
 
     def test_io_error_conflict_logs_kind(self):
         with tempfile.TemporaryDirectory() as tmp:
-            _project(tmp, [_fetched("a", "T", shot="abertura")])
+            _project(tmp, [_fetched("a", "T", shot="opening")])
             broken = delivery_files._CompareError("[Errno 13] Permission denied")
             with patch.object(delivery_files, "_same_file", side_effect=broken):
-                beat_dir = Path(tmp) / delivery.DELIVERY_DIR / "01-abertura-t"
+                beat_dir = Path(tmp) / delivery.DELIVERY_DIR / "01-opening-t"
                 beat_dir.mkdir(parents=True)
-                (beat_dir / "01-abertura-t.mp4").write_bytes(b"qualquer coisa")
+                (beat_dir / "01-opening-t.mp4").write_bytes(b"anything")
                 with self.assertLogs("getbrolls.delivery", "WARNING") as cm, self.assertRaises(ValueError):
                     delivery.build_delivery(tmp)
             joined = _joined(cm)
@@ -568,7 +568,7 @@ class DeliveryConflictLoggingTests(unittest.TestCase):
 class DeliveryRefusalLoggingTests(unittest.TestCase):
     def test_symlinked_entrega_logs_refusal(self):
         with tempfile.TemporaryDirectory() as tmp:
-            _project(tmp, [_fetched("a", "T", shot="abertura")])
+            _project(tmp, [_fetched("a", "T", shot="opening")])
             outside = Path(tmp) / "outside"
             outside.mkdir()
             (Path(tmp) / delivery.DELIVERY_DIR).symlink_to(outside)

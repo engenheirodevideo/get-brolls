@@ -1,7 +1,7 @@
-"""Escrita do marcador de uma parte do runtime (`venv`, `tools`).
+"""Writing the marker of a part of the runtime (`venv`, `tools`).
 
-A leitura e o formato do marcador moram em `_paths`; gravar usa `effects`, que importa `_paths`,
-por isso este módulo fica uma camada acima.
+Reading the marker and its format live in `_paths`; writing uses `effects`, which imports `_paths`, so this module is
+one layer above.
 """
 
 import json
@@ -13,14 +13,14 @@ from . import _paths, effects
 
 
 def write_marker(part: str, root: Path, status: str, extra: Mapping[str, object] | None = None) -> Path:
-    """Grava o marcador da parte (troca atômica do arquivo); devolve o caminho.
+    """Write the marker of the part (atomic swap of the file); return the path.
 
-    Registra a versão da parte e, na `.venv`, o Python base que a criou; `extra` acrescenta
-    campos informativos (o `upgraded` do `setup --upgrade`, por exemplo).
+    It records the version of the part and, in the `.venv`, the base Python that created it; `extra` adds informative
+    fields (the `upgraded` of `setup --upgrade`, for example).
     """
     if status not in _paths.MARKER_STATUSES:
         raise ValueError(f"unknown marker status: {status}")
-    from . import __version__  # tardio: evita ciclo com o pacote
+    from . import __version__  # late import: avoids a cycle with the package
 
     python = getattr(sys, "_base_executable", None) or sys.executable
     marker = {

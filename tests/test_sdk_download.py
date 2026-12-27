@@ -1,4 +1,4 @@
-"""Download autenticado: `http.download(headers, allow_signed)` e `api.download` presa ao workdir."""
+"""Authenticated download: `http.download(headers, allow_signed)` and `api.download` confined to the workdir."""
 
 import email.message
 import hashlib
@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_sdk_loader import LoaderTestCase
 
 from getbrolls import http
@@ -22,12 +22,12 @@ from getbrolls.sdk.api import PluginApi, route_scope
 from getbrolls.sdk.manifest import read_manifest
 from getbrolls.sdk.registry import Registry
 
-SIGNED = "https://cdn.demo.example/v.mp4?X-Amz-Signature=abc123&X-Amz-Credential=chave"
-TOKEN = "Bearer segredo-do-teste"
+SIGNED = "https://cdn.demo.example/v.mp4?X-Amz-Signature=abc123&X-Amz-Credential=key"
+TOKEN = "Bearer test-secret"
 
 
 def _assert_secret_absent_everywhere(case, exc, secret):
-    """`secret` não pode aparecer em `str`/`repr` da exceção nem na cadeia `__cause__`/`__context__`."""
+    """`secret` must not appear in `str`/`repr` of the exception or in the `__cause__`/`__context__` chain."""
     case.assertNotIn(secret, str(exc))
     case.assertNotIn(secret, repr(exc))
     case.assertNotIn(secret, repr(exc.__cause__))
@@ -75,7 +75,7 @@ class HttpDownloadTests(unittest.TestCase):
         ):
             http.download("https://videos.demo.example/v.mp4", Path(tmp) / "v.mp4", headers={"Authorization": TOKEN})
         self.assertEqual(TOKEN, opener.requests[0].get_header("Authorization"))
-        self.assertNotIn("segredo-do-teste", "\n".join(cm.output))
+        self.assertNotIn("test-secret", "\n".join(cm.output))
         self.assertNotIn("Authorization", "\n".join(cm.output))
 
     def test_signed_url_needs_allow_signed(self):
@@ -102,11 +102,11 @@ class HttpDownloadTests(unittest.TestCase):
         self.assertEqual(SIGNED, http.public_url(SIGNED, allow_signed=True))
 
     def test_header_injection_reaching_http_client_never_leaks_the_value(self):
-        """Segunda camada (defesa em profundidade): mesmo se algo chamar `http.download`
-        direto, pulando o validador do SDK, e o transporte recusar o header (como
-        `http.client.putheader` faz para CR/LF), a exceção nunca ecoa o valor — nem em
-        `str`/`repr`, nem em `__cause__`/`__context__` (`from None` sozinho não some com
-        `__context__`; ver o comentário em `download()`)."""
+        """Second layer (defense in depth): even if something calls `http.download`
+        directly, skipping the SDK validator, and the transport refuses the header (as
+        `http.client.putheader` does for CR/LF), the exception never echoes the value, neither
+        in `str`/`repr` nor in `__cause__`/`__context__` (`from None` alone does not remove
+        `__context__`; see the comment in `download()`)."""
 
         class _RejectingOpener:
             def open(self, request, timeout=None):
@@ -115,7 +115,7 @@ class HttpDownloadTests(unittest.TestCase):
                         raise ValueError(f"Invalid header value b{value.encode('utf-8', 'backslashreplace')!r}")
                 return _Response(b"0123456789")
 
-        for bad_headers in ({"Authorization": "Token segredo\n"}, {"X-Api-Key": "segredo\n"}):
+        for bad_headers in ({"Authorization": "Token secret\n"}, {"X-Api-Key": "secret\n"}):
             with (
                 self.subTest(bad_headers=bad_headers),
                 tempfile.TemporaryDirectory() as tmp,
@@ -123,10 +123,10 @@ class HttpDownloadTests(unittest.TestCase):
                 self.assertRaises(ProviderError) as caught,
             ):
                 http.download("https://videos.demo.example/v.mp4", Path(tmp) / "v.mp4", headers=bad_headers)
-            _assert_secret_absent_everywhere(self, caught.exception, "segredo")
+            _assert_secret_absent_everywhere(self, caught.exception, "secret")
 
     def test_http_error_body_is_not_echoed_when_headers_are_present(self):
-        body = b'{"Code":"AccessDenied","AWSAccessKeyId":"CHAVE-FALSA-DE-TESTE"}'
+        body = b'{"Code":"AccessDenied","AWSAccessKeyId":"FAKE-TEST-KEY"}'
 
         class _ErrorOpener:
             def open(self, request, timeout=None):
@@ -141,10 +141,10 @@ class HttpDownloadTests(unittest.TestCase):
         ):
             http.download("https://videos.demo.example/v.mp4", Path(tmp) / "v.mp4", headers={"Authorization": TOKEN})
         self.assertEqual("The source returned HTTP 403 for the media download", str(caught.exception))
-        self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
+        self.assertNotIn("FAKE-TEST-KEY", str(caught.exception))
 
     def test_http_error_body_is_not_echoed_when_allow_signed(self):
-        body = b'{"Code":"AccessDenied","AWSAccessKeyId":"CHAVE-FALSA-DE-TESTE"}'
+        body = b'{"Code":"AccessDenied","AWSAccessKeyId":"FAKE-TEST-KEY"}'
 
         class _ErrorOpener:
             def open(self, request, timeout=None):
@@ -159,12 +159,12 @@ class HttpDownloadTests(unittest.TestCase):
         ):
             http.download(SIGNED, Path(tmp) / "v.mp4", allow_signed=True)
         self.assertEqual("The source returned HTTP 403 for the media download", str(caught.exception))
-        self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
+        self.assertNotIn("FAKE-TEST-KEY", str(caught.exception))
 
     def test_http_error_body_is_still_echoed_without_headers_or_allow_signed(self):
-        """Comportamento anterior preservado: sem header nem URL assinada, o corpo do
-        erro (truncado por `stderr_tail`) ainda ajuda a diagnosticar — não há segredo
-        de plugin em jogo nesse caminho."""
+        """Earlier behavior kept: with no header and no signed URL, the error body
+        (cut short by `stderr_tail`) still helps to diagnose; no plugin secret is at
+        stake on this path."""
         body = b"quota exceeded for this key"
 
         class _ErrorOpener:
@@ -182,11 +182,11 @@ class HttpDownloadTests(unittest.TestCase):
         self.assertIn("quota exceeded for this key", str(caught.exception))
 
     def test_get_json_403_body_is_still_echoed_for_a_builtin_style_call_with_headers(self):
-        """O gate depende só de `quiet_errors` — um parâmetro explícito que só o SDK
-        seta — nunca de `headers` estar presente. Sem plugins, a saída não muda: um provider
-        built-in que manda header (ex.: Pexels com `Authorization`) e não passa
-        `quiet_errors` mantém a mensagem de sempre, corpo incluído."""
-        body = b'{"error":"forbidden","fake_key":"CHAVE-FALSA-DE-TESTE"}'
+        """The gate depends only on `quiet_errors`, an explicit parameter that only the SDK
+        sets, never on whether `headers` is present. Without plugins the output does not change:
+        a built-in provider that sends a header (such as Pexels with `Authorization`) and does
+        not pass `quiet_errors` keeps the usual message, body included."""
+        body = b'{"error":"forbidden","fake_key":"FAKE-TEST-KEY"}'
 
         class _ErrorOpener:
             def open(self, request, timeout=None):
@@ -200,12 +200,12 @@ class HttpDownloadTests(unittest.TestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             http.get_json("https://api.example.com/v1/videos/1", headers={"Authorization": TOKEN})
-        self.assertIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
+        self.assertIn("FAKE-TEST-KEY", str(caught.exception))
 
     def test_get_json_403_body_is_dropped_with_quiet_errors(self):
-        """Mesma chamada da anterior, agora com `quiet_errors=True` explícito (o que o
-        SDK sempre faz) — o corpo some da mensagem."""
-        body = b'{"error":"forbidden","fake_key":"CHAVE-FALSA-DE-TESTE"}'
+        """The same call as the previous one, now with an explicit `quiet_errors=True` (what
+        the SDK always does): the body disappears from the message."""
+        body = b'{"error":"forbidden","fake_key":"FAKE-TEST-KEY"}'
 
         class _ErrorOpener:
             def open(self, request, timeout=None):
@@ -223,13 +223,13 @@ class HttpDownloadTests(unittest.TestCase):
             "The source refused the request because of authentication, permission or quota (HTTP 403)",
             str(caught.exception),
         )
-        self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
+        self.assertNotIn("FAKE-TEST-KEY", str(caught.exception))
 
     def test_get_json_403_body_is_not_echoed_when_keep_signed(self):
         """`keep_signed=True` implies `quiet_errors`, even without passing it explicitly
         (a signed URL kept in the response is exactly the kind of call whose error
         body might reflect it back)."""
-        body = b'{"error":"forbidden","fake_key":"CHAVE-FALSA-DE-TESTE"}'
+        body = b'{"error":"forbidden","fake_key":"FAKE-TEST-KEY"}'
 
         class _ErrorOpener:
             def open(self, request, timeout=None):
@@ -243,12 +243,12 @@ class HttpDownloadTests(unittest.TestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             http.get_json("https://api.example.com/v1/videos/1", keep_signed=True)
-        self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
+        self.assertNotIn("FAKE-TEST-KEY", str(caught.exception))
 
     def test_get_json_403_body_is_still_echoed_by_default(self):
-        """Comportamento anterior preservado (providers built-in sem `quiet_errors`,
-        ex. NASA/Commons/Pixabay via query string): o corpo de erro ainda ajuda a
-        diagnosticar quando ninguém pediu silêncio."""
+        """Earlier behavior kept (built-in providers without `quiet_errors`, such as
+        NASA/Commons/Pixabay through the query string): the error body still helps to
+        diagnose when nobody asked for silence."""
         body = b"quota exceeded for this key"
 
         class _ErrorOpener:
@@ -286,7 +286,7 @@ class PluginDownloadTests(LoaderTestCase):
             self.assertEqual(b"0123456789", target.read_bytes())
         self.assertEqual(TOKEN, opener.requests[0].get_header("Authorization"))
         joined = "\n".join(cm.output)
-        self.assertNotIn("segredo-do-teste", joined)
+        self.assertNotIn("test-secret", joined)
         self.assertNotIn("signature=abc", joined)
 
     def test_download_outside_a_route_is_refused(self):
@@ -295,7 +295,7 @@ class PluginDownloadTests(LoaderTestCase):
         self.assertIn("Route.prepare", str(caught.exception))
 
     def test_scope_of_another_plugin_does_not_count(self):
-        with tempfile.TemporaryDirectory() as work, route_scope("outro", Path(work)), self.assertRaises(ProviderError):
+        with tempfile.TemporaryDirectory() as work, route_scope("other", Path(work)), self.assertRaises(ProviderError):
             self.api().download("https://demo.example/files/1", "a.mp4")
 
     def test_host_outside_permissions_is_refused_and_logged(self):
@@ -306,7 +306,7 @@ class PluginDownloadTests(LoaderTestCase):
             self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
             self.assertRaises(ProviderError),
         ):
-            api.download("https://outro.example/files/1?token=x", "a.mp4")
+            api.download("https://other.example/files/1?token=x", "a.mp4")
         self.assertIn("event=plugin_request_refused", "\n".join(cm.output))
         self.assertNotIn("token=x", "\n".join(cm.output))
 
@@ -314,15 +314,15 @@ class PluginDownloadTests(LoaderTestCase):
         api = self.api()
         with tempfile.TemporaryDirectory() as work, route_scope("demo", Path(work)):
             for bad in (
-                "../fora.mp4",
-                "sub/pasta.mp4",
-                ".escondido",
+                "../outside.mp4",
+                "sub/folder.mp4",
+                ".hidden",
                 "a..b",
                 "",
                 "x" * 200,
-                # Nomes reservados do Windows (case-insensitive, stem = antes do 1º ponto)
-                # e nome terminando em ".": mesmo fora do Windows, o arquivo pode acabar
-                # sincronizado ou aberto lá.
+                # Windows reserved names (case-insensitive, stem = before the first dot)
+                # and a name that ends in ".": even outside Windows, the file can end up
+                # synced or opened there.
                 "CON.mp4",
                 "con",
                 "NUL",
@@ -335,16 +335,16 @@ class PluginDownloadTests(LoaderTestCase):
 
     def test_headers_must_be_text(self):
         api = self.api()
-        not_text: Any = {"Authorization": 123}  # tipo errado de propósito: a recusa é em tempo de execução
+        not_text: Any = {"Authorization": 123}  # wrong type on purpose: the refusal happens at run time
         with tempfile.TemporaryDirectory() as work, route_scope("demo", Path(work)), self.assertRaises(ProviderError):
             api.download("https://demo.example/files/1", "a.mp4", not_text)
 
     def test_header_control_characters_are_rejected_and_never_echoed(self):
-        """Camada 1 (validador do SDK, `PluginApi._validate_headers`, usada por
-        `download` e `get_json`): CR/LF/NUL no valor de um header nunca chega perto do
-        transporte, e a mensagem de erro nunca ecoa o valor — só o nome do header."""
+        """Layer 1 (the SDK validator, `PluginApi._validate_headers`, used by `download`
+        and `get_json`): CR/LF/NUL in a header value never gets near the transport, and the
+        error message never echoes the value, only the header name."""
         api = self.api()
-        for bad_headers in ({"Authorization": "Token segredo\n"}, {"X-Api-Key": "segredo\n"}):
+        for bad_headers in ({"Authorization": "Token secret\n"}, {"X-Api-Key": "secret\n"}):
             with (
                 self.subTest(bad_headers=bad_headers),
                 tempfile.TemporaryDirectory() as work,
@@ -352,18 +352,18 @@ class PluginDownloadTests(LoaderTestCase):
                 self.assertRaises(ProviderError) as caught,
             ):
                 api.download("https://demo.example/files/1", "a.mp4", bad_headers)
-            _assert_secret_absent_everywhere(self, caught.exception, "segredo")
+            _assert_secret_absent_everywhere(self, caught.exception, "secret")
 
     def test_get_json_header_control_characters_are_rejected_and_never_echoed(self):
         api = self.api()
         with self.assertRaises(ProviderError) as caught:
-            api.get_json("https://demo.example/files/1", headers={"Authorization": "Token segredo\n"})
-        _assert_secret_absent_everywhere(self, caught.exception, "segredo")
+            api.get_json("https://demo.example/files/1", headers={"Authorization": "Token secret\n"})
+        _assert_secret_absent_everywhere(self, caught.exception, "secret")
 
     def test_forbidden_transport_header_names_are_rejected(self):
-        """Sem isso um plugin poderia fazer domain fronting: a conexão TLS vai para o
-        host validado em permissions.network, mas um `Host` escolhido pelo plugin
-        rotearia a requisição de origem para outro destino."""
+        """Without this, a plugin could do domain fronting: the TLS connection goes to the
+        host validated in permissions.network, but a `Host` chosen by the plugin would
+        route the origin request to another destination."""
         api = self.api()
         for name in ("Host", "host", "Content-Length", "Transfer-Encoding", "Connection"):
             with (
@@ -375,37 +375,37 @@ class PluginDownloadTests(LoaderTestCase):
                 api.download("https://demo.example/files/1", "a.mp4", {name: "evil.example"})
 
     def test_invalid_header_name_never_echoes_the_name(self):
-        """Um nome de header inválido pode carregar o cabeçalho inteiro
-        contrabandeado ali dentro (`{"Authorization: Bearer <segredo>": ""}` tem nome
-        com ':' e espaço, então falha no regex de token) — a mensagem não pode ecoar
-        esse `name`, nem em posição de causa/contexto."""
+        """An invalid header name can carry the whole header smuggled inside it
+        (`{"Authorization: Bearer <secret>": ""}` has a name with ':' and a space, so
+        it fails the token regex): the message must not echo that `name`, not even in
+        the cause or context."""
         api = self.api()
-        bad_headers = {"Authorization: Bearer segredo-vazado": ""}
+        bad_headers = {"Authorization: Bearer leaked-secret": ""}
         with (
             tempfile.TemporaryDirectory() as work,
             route_scope("demo", Path(work)),
             self.assertRaises(ProviderError) as caught,
         ):
             api.download("https://demo.example/files/1", "a.mp4", bad_headers)
-        _assert_secret_absent_everywhere(self, caught.exception, "segredo-vazado")
+        _assert_secret_absent_everywhere(self, caught.exception, "leaked-secret")
 
     def test_header_value_out_of_latin1_never_leaks_via_context(self):
-        """A checagem de latin-1 não pode usar
-        `try/except UnicodeEncodeError` — o `UnicodeEncodeError` do stdlib inclui o
-        valor no próprio `repr`, e isso sobrevive em `exc.__context__` mesmo com
-        `raise ... from None` (só `__cause__`/`__suppress_context__` são limpos)."""
+        """The latin-1 check must not use `try/except UnicodeEncodeError`: the
+        stdlib's `UnicodeEncodeError` includes the value in its own `repr`, and that
+        survives in `exc.__context__` even with `raise ... from None` (only
+        `__cause__`/`__suppress_context__` are cleared)."""
         api = self.api()
-        bad_headers = {"X-Api-Key": "segredo-éĀ"}  # Ā está fora de latin-1
+        bad_headers = {"X-Api-Key": "secret-éĀ"}  # Ā is outside latin-1
         with (
             tempfile.TemporaryDirectory() as work,
             route_scope("demo", Path(work)),
             self.assertRaises(ProviderError) as caught,
         ):
             api.download("https://demo.example/files/1", "a.mp4", bad_headers)
-        _assert_secret_absent_everywhere(self, caught.exception, "segredo-")
+        _assert_secret_absent_everywhere(self, caught.exception, "secret-")
 
     def test_other_control_characters_in_header_value_are_rejected(self):
-        """Não só `\\r`/`\\n`/NUL — todo `0x01`-`0x1f` e `0x7f` (DEL)."""
+        """Not only `\\r`/`\\n`/NUL: every `0x01`-`0x1f` and `0x7f` (DEL)."""
         api = self.api()
         for bad_char in ("\x01", "\x1f", "\x7f"):
             with (
@@ -414,14 +414,14 @@ class PluginDownloadTests(LoaderTestCase):
                 route_scope("demo", Path(work)),
                 self.assertRaises(ProviderError),
             ):
-                api.download("https://demo.example/files/1", "a.mp4", {"X-Api-Key": f"segredo{bad_char}fim"})
+                api.download("https://demo.example/files/1", "a.mp4", {"X-Api-Key": f"secret{bad_char}end"})
 
     def test_get_json_through_the_plugin_path_always_drops_the_error_body(self):
-        """`PluginApi.get_json` sempre passa `quiet_errors=True` para o core
-        — diferente de um provider built-in, que nunca seta esse parâmetro e mantém a
-        mensagem de sempre (ver `HttpDownloadTests` para o lado built-in)."""
+        """`PluginApi.get_json` always passes `quiet_errors=True` to the core, unlike
+        a built-in provider, which never sets this parameter and keeps the usual
+        message (see `HttpDownloadTests` for the built-in side)."""
         api = self.api()
-        body = b'{"error":"forbidden","fake_key":"CHAVE-FALSA-DE-TESTE"}'
+        body = b'{"error":"forbidden","fake_key":"FAKE-TEST-KEY"}'
 
         class _ErrorOpener:
             def open(self, request, timeout=None):
@@ -435,7 +435,7 @@ class PluginDownloadTests(LoaderTestCase):
             "The source refused the request because of authentication, permission or quota (HTTP 403)",
             str(caught.exception),
         )
-        self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
+        self.assertNotIn("FAKE-TEST-KEY", str(caught.exception))
 
 
 class SignedJsonTests(unittest.TestCase):

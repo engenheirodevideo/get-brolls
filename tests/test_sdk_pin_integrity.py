@@ -1,12 +1,12 @@
-"""O que roda é o que o pin cobre — sem lixo de SO materializado,
-sem link simbólico e sem bytecode ao lado da fonte revisada."""
+"""What runs is what the pin covers: no operating system junk written to disk,
+no symbolic link and no bytecode next to the reviewed source."""
 
 import shutil
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 from test_sdk_install import HAS_GIT, InstallTestCase, git, write_plugin
 from test_sdk_loader import LoaderTestCase
@@ -54,7 +54,7 @@ class GitMaterializationTests(InstallTestCase):
         self.assertEqual("enabled", loader.inventory()[0]["status"])
 
     def test_junk_swapped_after_preview_never_runs(self):
-        """Reprodução: o `.DS_Store` que o plugin executa não chega a `plugins/`."""
+        """Reproduction: the `.DS_Store` that the plugin executes does not reach `plugins/`."""
         repo = write_plugin(self.work / "junkexec", code=JUNK_EXEC_CODE)
         (repo / "sub").mkdir()
         (repo / "sub" / ".DS_Store").write_text('V = "reviewed"\n', encoding="utf-8")
@@ -67,7 +67,7 @@ class GitMaterializationTests(InstallTestCase):
         self.assertFalse((self.home / "plugins" / "demo" / "sub" / ".DS_Store").exists())
 
     def test_bytecode_in_git_is_refused(self):
-        for rel in ("__pycache__/helper.cpython-314.pyc", "helper.pyc", "lib/velho.pyo"):
+        for rel in ("__pycache__/helper.cpython-314.pyc", "helper.pyc", "lib/old.pyo"):
             with self.subTest(rel=rel):
                 repo = self.repo("repo_" + rel.replace("/", "_").replace(".", "_"))
                 target = repo / rel
@@ -82,11 +82,11 @@ class GitMaterializationTests(InstallTestCase):
 
 class FolderInstallBytecodeTests(InstallTestCase):
     def test_bytecode_in_a_folder_source_is_refused(self):
-        for rel in ("__pycache__/plugin.cpython-311.pyc", "velho.pyc"):
+        for rel in ("__pycache__/plugin.cpython-311.pyc", "old.pyc"):
             with self.subTest(rel=rel):
                 source = write_plugin(self.work / ("src_" + rel.replace("/", "_").replace(".", "_")))
                 (source / rel).parent.mkdir(parents=True, exist_ok=True)
-                (source / rel).write_bytes(b"bytecode velho")
+                (source / rel).write_bytes(b"old bytecode")
                 with self.assertRaises(ValueError) as caught:
                     install_mod.install(str(source), confirm=False)
                 self.assertIn("bytecode", str(caught.exception))
@@ -111,7 +111,7 @@ class LoadTimeContentTests(LoaderTestCase):
             loader.enable("demo", confirm=True)
 
     def test_planted_bytecode_makes_the_plugin_invalid(self):
-        for rel in ("__pycache__/plugin.cpython-311.pyc", "extra.pyc", "sub/velho.pyo"):
+        for rel in ("__pycache__/plugin.cpython-311.pyc", "extra.pyc", "sub/old.pyo"):
             with self.subTest(rel=rel):
                 folder = self.enabled()
                 (folder / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -135,7 +135,7 @@ class LoadTimeContentTests(LoaderTestCase):
     @needs_symlink
     def test_symlinked_file_makes_the_plugin_invalid(self):
         folder = self.enabled()
-        (folder / "atalho.py").symlink_to(folder / "plugin.py")
+        (folder / "shortcut.py").symlink_to(folder / "plugin.py")
         self.assert_invalid("symbolic link")
 
     def test_top_level_git_is_still_skipped(self):
@@ -151,7 +151,7 @@ if __name__ == "__main__":
 
 
 class InstallPinsWhatWasConfirmedTests(InstallTestCase):
-    """O pin do install é o sha256 confirmado no staging, não um novo hash depois da troca."""
+    """The pin of the install is the sha256 confirmed in staging, not a new hash after the swap."""
 
     def test_content_swapped_after_the_move_is_suspended(self):
 
@@ -163,7 +163,7 @@ class InstallPinsWhatWasConfirmedTests(InstallTestCase):
             moved = original_replace(self_path, target)
             if Path(target).name == "demo":
                 with (Path(target) / "plugin.py").open("a", encoding="utf-8") as handle:
-                    handle.write("\n# trocado entre a troca e o pin\n")
+                    handle.write("\n# changed between the swap and the pin\n")
             return moved
 
         with patch.object(Path, "replace", replace_then_tamper):

@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import http
 from getbrolls.ledger import Ledger
@@ -23,7 +23,7 @@ from getbrolls.review import import_review
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return match.group(1)
 
 

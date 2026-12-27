@@ -1,7 +1,7 @@
 {
   "export_version": 2,
-  "exporter": "exemplo",
-  "out_dir": "exports/exemplo/001",
+  "exporter": "example",
+  "out_dir": "exports/example/001",
   "generated_at": "2026-01-01T00:00:00Z",
   "getbrolls_version": "2.6.0",
   "plan_version": 3,
@@ -10,7 +10,7 @@
     "legenda": true,
     "duracao_alvo_s": null,
     "genero": "reels",
-    "tema": "Como achar b-roll sem perder a tarde",
+    "tema": "How to find B-roll without losing the afternoon",
     "projeto_id": "5f1c2d3e-8a9b-4c7d-9e0f-123456789abc",
     "cliente": null,
     "estilo": null,
@@ -22,7 +22,7 @@
   "scenes": [
     {
       "id": "c01",
-      "title": "Gancho",
+      "title": "Hook",
       "line": 7,
       "start_s": 0.0,
       "duration_s": 4.8,
@@ -53,67 +53,67 @@
       "words_source": "transcript",
       "words_timed": [
         {
-          "text": "Você",
+          "text": "You",
           "start": 0.0,
           "end": 0.3
         },
         {
-          "text": "grava",
+          "text": "record",
           "start": 0.35,
           "end": 0.66
         },
         {
-          "text": "a",
+          "text": "the",
           "start": 0.71,
           "end": 1.01
         },
         {
-          "text": "fala",
+          "text": "line",
           "start": 1.06,
           "end": 1.37
         },
         {
-          "text": "e",
+          "text": "and",
           "start": 1.42,
           "end": 1.72
         },
         {
-          "text": "o",
+          "text": "the",
           "start": 1.77,
           "end": 2.07
         },
         {
-          "text": "resto",
+          "text": "rest",
           "start": 2.12,
           "end": 2.43
         },
         {
-          "text": "aparece",
+          "text": "appears",
           "start": 2.48,
           "end": 2.78
         },
         {
-          "text": "Sem",
+          "text": "No",
           "start": 2.83,
           "end": 3.13
         },
         {
-          "text": "abrir",
+          "text": "stock",
           "start": 3.18,
           "end": 3.49
         },
         {
-          "text": "banco",
+          "text": "library",
           "start": 3.54,
           "end": 3.84
         },
         {
-          "text": "de",
+          "text": "to",
           "start": 3.89,
           "end": 4.2
         },
         {
-          "text": "imagem",
+          "text": "open",
           "start": 4.25,
           "end": 4.55
         }
@@ -122,8 +122,8 @@
         {
           "kind": "LETTERING",
           "args": [
-            "3 minutos",
-            "destaque"
+            "3 minutes",
+            "highlight"
           ],
           "quoted": [
             true,
@@ -133,8 +133,8 @@
           "anchor": 1,
           "word_offset": 8,
           "at_s": 2.954,
-          "text": "3 minutos",
-          "name": "destaque",
+          "text": "3 minutes",
+          "name": "highlight",
           "media_id": null,
           "component_status": "pending",
           "ref": null
@@ -160,13 +160,13 @@
       ],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Você grava a fala e o resto aparece.\nSem abrir banco de imagem.",
+      "speech_clean": "You record the line and the rest appears.\nNo stock library to open.",
       "notes": [],
-      "content_hash": "5ada5889cd83c1cb2f6432a1ebe0a2b6156bfe769ca3826e949f2e6edf9d8513"
+      "content_hash": "1cff27966c7cea5aca65e48a9caf024e13453f9e2418f372368c7b52b289cdcc"
     },
     {
       "id": "c02",
-      "title": "Problema",
+      "title": "Problem",
       "line": 14,
       "start_s": 4.8,
       "duration_s": 2.0,
@@ -176,7 +176,7 @@
       "layout": {
         "kind": "BROLL",
         "args": [
-          "timeline cheia de cortes"
+          "timeline full of cuts"
         ],
         "quoted": [
           false
@@ -186,7 +186,7 @@
           {
             "slot": "main",
             "role": "broll",
-            "text": "timeline cheia de cortes",
+            "text": "timeline full of cuts",
             "beat_id": "c02",
             "take": null,
             "prompt": null,
@@ -222,13 +222,13 @@
       ],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Horas procurando o plano certo.",
+      "speech_clean": "Hours chasing the right shot.",
       "notes": [],
-      "content_hash": "87dbc3fd48cce564b01245974037912255576be1b9ebfb667cd626347e863e85"
+      "content_hash": "47ce59325b837b512199c367a810d361f15de0b2853254a16f5f385b964857be"
     },
     {
       "id": "c03",
-      "title": "Prova",
+      "title": "Proof",
       "line": 19,
       "start_s": 6.8,
       "duration_s": 3.6,
@@ -238,7 +238,7 @@
       "layout": {
         "kind": "SPLIT",
         "args": [
-          "tela do get-brolls",
+          "get-brolls screen",
           "A-ROLL"
         ],
         "quoted": [
@@ -250,7 +250,7 @@
           {
             "slot": "a",
             "role": "broll",
-            "text": "tela do get-brolls",
+            "text": "get-brolls screen",
             "beat_id": "c03-a",
             "take": null,
             "prompt": null,
@@ -277,9 +277,9 @@
       "layers": [],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Ele busca, corta e organiza por cena.",
+      "speech_clean": "It searches, cuts and organizes by scene.",
       "notes": [],
-      "content_hash": "3d7c519bbed4ff42a8c1c8ff3a15c2bb533ee03c5df573701a8ab7efc2c78dd3"
+      "content_hash": "305da3ded321e537bbc26dca4f14b5c4c88dae17a472290e040752e93dd80a22"
     },
     {
       "id": "c04",
@@ -320,9 +320,9 @@
       "layers": [],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Comenta BROLL que eu te mando.",
+      "speech_clean": "Comment BROLL and I send it.",
       "notes": [],
-      "content_hash": "d573b9bf46d0dbd88cd1d690ba6e3de775891298b3c6681e842519f39ee476a7"
+      "content_hash": "c4deb18b20ddc1438f6e4468505d3a27fd311b30820d93d13c0d1141c4616abd"
     }
   ],
   "media": {
@@ -339,7 +339,7 @@
       "duration_s": 4.5,
       "width": 1080,
       "height": 1920,
-      "credit": "Editor cortando na timeline — pexels (https://example.com/123)",
+      "credit": "Editor cutting on the timeline — pexels (https://example.com/123)",
       "expected": null
     },
     "clip:pixabay:456": {
@@ -355,7 +355,7 @@
       "duration_s": 4.5,
       "width": 1080,
       "height": 1920,
-      "credit": "Tela de busca de vídeos — pixabay (https://example.com/456)",
+      "credit": "Video search screen — pixabay (https://example.com/456)",
       "expected": null
     },
     "aroll:c01": {
@@ -451,7 +451,7 @@
       "duration_s": null,
       "width": null,
       "height": null,
-      "credit": "Logo do canal — uso próprio (arquivo da marca do canal)",
+      "credit": "Channel logo — own use (channel brand file)",
       "expected": null
     },
     "aroll:c04": {

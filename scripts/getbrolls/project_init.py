@@ -1,11 +1,11 @@
-"""`init`: cria um projeto de layout 1 numa pasta nova ou ainda sem projeto.
+"""`init`: creates a layout 1 project in a new folder or in one that has no project yet.
 
-Grava `project.json` com um id novo e cria as pastas de trabalho: `aroll/`, as sete
-pastas de `assets/`, `broll/` (clipes finais) e `analysis/`. `--client` tem que ser um
-cliente registrado; com `--recipe`, o projeto nasce de uma versão de receita do
-cliente (`recipe_init`). Não cria manifesto,
-candidatos nem clipes em `brolls/`; um projeto que já tem `brolls/manifest.json` é
-adotado pelo `migrate`, nunca recriado aqui.
+It writes `project.json` with a new id and creates the working folders: `aroll/`, the seven
+folders of `assets/`, `broll/` (final clips) and `analysis/`. `--client` has to be a
+registered client; with `--recipe`, the project starts from a version of a recipe of the
+client (`recipe_init`). It creates no manifest,
+candidates or clips in `brolls/`; a project that already has `brolls/manifest.json` is
+adopted by `migrate`, never created again here.
 """
 
 import contextlib
@@ -24,12 +24,12 @@ FOLDERS = layout.PROJECT_FOLDERS
 
 
 def _refused(reason, exc):
-    """Registra a recusa (`init_refused`: motivo e `error_code`) e devolve `exc` para levantar."""
+    """Log the refusal (`init_refused`: reason and `error_code`) and return `exc` to raise."""
     return logs.refusal(_log, "init_refused", exc, reason=reason)
 
 
 def _recipe_args(args):
-    """`--recipe` pede `--client` e `--tema`; `--tema` só vale com `--recipe`; `--template` saiu (erro de uso)."""
+    """`--recipe` needs `--client` and `--tema`; `--tema` only with `--recipe`; `--template` is gone (usage error)."""
     if getattr(args, "old_template", None):
         raise renamed.refuse(renamed.init_template())
     # lenient: dynamic getattr over argparse flag names, not an existence check on a path
@@ -52,7 +52,7 @@ def _recipe_args(args):
 
 
 def _refuse_existing(project, typed):
-    """Recusa criar onde já há algo (`layout.refuse_existing`) e onde há pasta de trabalho que é link."""
+    """Refuse to create where there is already something (`layout.refuse_existing`) or a working folder is a link."""
     layout.refuse_existing(project, typed, _refused)
     layout.refuse_linked_folders(project)
 
@@ -64,11 +64,11 @@ def _remove_if_empty(path):
 
 @contextlib.contextmanager
 def creating(project):
-    """Trava do projeto para gravar, e desfaz o que só ela criou quando a gravação falha.
+    """Project lock for writing, which also undoes what only it created when the write fails.
 
-    Tudo é validado ANTES daqui: um `init` recusado não chega a criar a pasta do
-    projeto nem `brolls/`. Se a gravação falhar depois, sai a trava e as pastas que
-    esta execução criou (vazias); nada que já existia é tocado.
+    Everything is validated BEFORE this point: a refused `init` does not even create the project
+    folder or `brolls/`. If the write fails after that, the lock and the folders that
+    this run created (empty) are removed; nothing that already existed is touched.
     """
     had_project = strict_exists(project)
     had_brolls = strict_lexists(project / "brolls")
@@ -87,7 +87,7 @@ def creating(project):
 
 @contextlib.contextmanager
 def _labelled_lookup(path, root):
-    """O `OSError` de olhar `path` (uma pasta travada: o 3.11 o levanta, o 3.14 só mais adiante) sai como o de criar."""
+    """Give an `OSError` from a look at `path` (locked folder: 3.11 raises it, 3.14 only later) the create message."""
     try:
         yield
     except OSError as exc:
@@ -96,10 +96,10 @@ def _labelled_lookup(path, root):
 
 
 def _target(args):
-    """(pasta do projeto, como as mensagens a nomeiam): `--project` ou `<pasta do cliente>/projetos/<slug>/`."""
+    """(project folder, how the messages name it): `--project` or `<client folder>/projetos/<slug>/`."""
     if args.project:
         typed = getattr(args, "project_typed", None) or args.project
-        # O último trecho como digitado, antes de resolver: um link (vivo ou pendurado) levaria o projeto ao seu alvo.
+        # The last part as typed, before resolving: a link (live or broken) would take the project to its target.
         if is_link(Path(args.project).expanduser()):
             raise _refused(
                 "project_link",
@@ -109,7 +109,7 @@ def _target(args):
     from . import clients
 
     root = clients.client_root(args.client)
-    if root is None:  # `run` já carregou o cliente; só para o pyright
+    if root is None:  # `run` already loaded the client; only for pyright
         raise _refused("client_unregistered", ValueError(f'The client "{args.client}" is not registered.'))
     projects = root / clients.PROJECTS
     with _labelled_lookup(projects / args.slug, root):
@@ -131,7 +131,7 @@ def _target(args):
         )
     target = projects / args.slug
     typed = labels.shown(target, extra=[(root, "<client>")])
-    if target_linked:  # também o link pendurado: criar o projeto seguiria o link para fora do cliente
+    if target_linked:  # a broken link too: creating the project would follow the link out of the client
         raise _refused(
             "project_link",
             ValueError(f"{typed} is a link; getbrolls does not create projects through links."),
@@ -141,17 +141,17 @@ def _target(args):
 
 @contextlib.contextmanager
 def _labelled_io(args, typed):
-    """Com `--client --slug`, o `OSError` de criar o projeto sai com a marca `<client>/…`, sem o caminho da máquina."""
+    """With `--client --slug`, the `OSError` of creating the project says `<client>/…`, without the machine path."""
     try:
         yield
     except OSError as exc:
-        if args.project:  # o `--project` digitado já sai pela mensagem de E/S do comando, com o caminho dele
+        if args.project:  # a typed `--project` already comes out in the command's I/O message, with its path
             raise
         raise OSError(f"Could not create {typed} ({labels.reason(exc)}). Check the permissions and try again.") from exc
 
 
 def run(args):
-    """Cria o projeto em `args.project`; `ValueError` quando ali já existe um."""
+    """Create the project in `args.project`; `ValueError` when there is already one there."""
     recipe = _recipe_args(args)
     client = getattr(args, "client", None)
     if client:
@@ -171,7 +171,7 @@ def run(args):
     else:
         with _labelled_io(args, typed):
             result = _create(project, client, canvas, fps, typed=typed)
-    # O projeto só tem `brolls/` agora: é a hora de ligar o log dele e registrar o que nasceu.
+    # Only now does the project have `brolls/`: this is the moment to turn on its log and record what was created.
     logs.enable_project(project)
     logs.event(
         _log,
@@ -191,7 +191,7 @@ def run(args):
 
 
 def _create(project, client, canvas, fps, *, typed):
-    """O `init` sem receita: `project.json` e as pastas de trabalho; devolve o resultado do comando."""
+    """`init` without a recipe: `project.json` and the working folders; returns the result of the command."""
     _refuse_existing(project, typed)
     doc = layout.new_project_doc(client=client, canvas=canvas, fps=fps)
     with creating(project):

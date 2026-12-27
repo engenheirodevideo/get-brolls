@@ -1,8 +1,8 @@
-"""Player embutido reconhecido pela forma, sem nome de serviço: qualquer host público na 443, um script só.
+"""Embedded player recognized by its shape, with no service name: any public host on 443, a single script.
 
-Elemento personalizado com `player` no nome e/ou script com caminho de pacote de player; o link do vídeo
-sai do script e só vale HTTPS público na 443. Tudo sintético e offline (`web_text.get_text` falso, DNS
-sintético), com as páginas de `test_open_web_video`.
+A custom element with `player` in its name and/or a script with the path of a player package; the video link
+comes out of the script and only public HTTPS on 443 is valid. All synthetic and offline (fake `web_text.get_text`,
+synthetic DNS), with the pages of `test_open_web_video`.
 """
 
 import random
@@ -13,8 +13,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_open_web_video import (
     ACCOUNT,
     CDN_HOST,
@@ -55,15 +55,15 @@ class PlayerShapeTests(unittest.TestCase):
         return str(caught.exception), calls
 
     def test_any_public_host_serves_the_player_and_the_video_without_a_name_list(self):
-        # A forma decide, não o nome: outro host de script e outro host de mídia, ambos públicos na 443.
-        script = f"https://js.outro.example/{ACCOUNT}/players/{PLAYER}/v4/player.js"
-        media = f"https://midia.outro.example/{ACCOUNT}/{VIDEO}/main.m3u8"
+        # The shape decides, not the name: another script host and another media host, both public on 443.
+        script = f"https://js.other.example/{ACCOUNT}/players/{PLAYER}/v4/player.js"
+        media = f"https://media.other.example/{ACCOUNT}/{VIDEO}/main.m3u8"
         html = PAGE_HTML.replace(PLAYER_JS, script)
         body = PLAYER_BODY.replace(HLS.replace("/", "\\/"), media.replace("/", "\\/"))
         item, calls = self.resolve_with({PAGE: html, script: body, media: MEDIA_PLAYLIST})
         self.assertEqual(media, item["source_url"])
         self.assertEqual([PAGE, script, media], [c["url"] for c in calls])
-        self.assertEqual(("js.outro.example",), calls[1]["allowed_hosts"])
+        self.assertEqual(("js.other.example",), calls[1]["allowed_hosts"])
 
     def test_a_player_script_off_https_443_or_on_a_private_host_is_not_read(self):
         for script in (
@@ -83,7 +83,7 @@ class PlayerShapeTests(unittest.TestCase):
             HLS.replace("https:", "http:"),
             HLS.replace(CDN_HOST, CDN_HOST + ":8443"),
             HLS.replace(CDN_HOST, "192.168.0.10"),
-            HLS.replace(CDN_HOST, f"usuario@{CDN_HOST}"),
+            HLS.replace(CDN_HOST, f"user@{CDN_HOST}"),
         ):
             with self.subTest(media=media):
                 body = PLAYER_BODY.replace(HLS.replace("/", "\\/"), media.replace("/", "\\/"))
@@ -116,7 +116,7 @@ class PlayerShapeTests(unittest.TestCase):
             providers.resolve(PAGE)
         self.assertEqual([PAGE], [c["url"] for c in calls])
         self.assertIn("Unsupported URL source", str(caught.exception))
-        # `<player>` sem hífen não é elemento personalizado: a página não tem player embutido.
+        # `<player>` without a hyphen is not a custom element: the page has no embedded player.
         self.assertEqual("no_video", caught.exception.suggested_route["kind"])
 
     def test_the_element_id_attribute_picks_the_matching_script(self):
@@ -132,7 +132,7 @@ class PlayerShapeTests(unittest.TestCase):
                 self.assertEqual(PLAYER_JS, calls[1]["url"])
 
     def test_an_mp4_link_comes_after_the_hls_one(self):
-        mp4 = f"https://{CDN_HOST}/{ACCOUNT}/{VIDEO}/previa.mp4"
+        mp4 = f"https://{CDN_HOST}/{ACCOUNT}/{VIDEO}/preview.mp4"
         script = '{"poster":"' + mp4 + '","hls":"' + HLS + '"}'
         self.assertEqual(
             [(HLS, VIDEO), (mp4, VIDEO)],
@@ -141,7 +141,7 @@ class PlayerShapeTests(unittest.TestCase):
 
 
 class ScriptSourceTests(unittest.TestCase):
-    """Só o que a página carrega como script conta: `<script src>` ou o `.src = "…"` de um carregador."""
+    """Only what the page loads as a script counts: `<script src>` or the `.src = "…"` of a loader."""
 
     def test_a_script_tag_and_a_loader_assignment_are_candidates(self):
         for html in (
@@ -157,9 +157,9 @@ class ScriptSourceTests(unittest.TestCase):
 
     def test_a_player_script_only_cited_in_text_is_not_read(self):
         for html in (
-            f"<p>Veja {PLAYER_JS}</p>",
+            f"<p>See {PLAYER_JS}</p>",
             f'<!-- {PLAYER_JS} --><script>var c={{"bundle":"{PLAYER_JS}"}};</script>',
-            f'<a href="{PLAYER_JS}">baixar</a><img src="{PLAYER_JS}">',
+            f'<a href="{PLAYER_JS}">download</a><img src="{PLAYER_JS}">',
             f'<script data-src="{PLAYER_JS}"></script>',
         ):
             with self.subTest(html=html[:60]):
@@ -181,7 +181,7 @@ GUESSED = "EMBEDDED_PLAYER_GUESSED"
 
 
 class GuessedPlayerTests(unittest.TestCase):
-    """Script achado só pelo nome do arquivo, sem elemento nem `/players/<id>/`: o link pode ser de exemplo."""
+    """A script found only by its file name, with no element and no `/players/<id>/`: the link may be a sample."""
 
     def setUp(self):
         self.enterContext(patch.object(socket, "getaddrinfo", side_effect=public_dns))
@@ -222,7 +222,7 @@ if __name__ == "__main__":
 
 
 class ElementIdScanTests(unittest.TestCase):
-    """Os ids do elemento do player: na ordem, sem repetir, com custo linear no número de ids."""
+    """The ids of the player element: in order, without repeats, with a cost linear in the number of ids."""
 
     def test_ids_come_in_order_without_repeats(self):
         html = (
@@ -232,7 +232,7 @@ class ElementIdScanTests(unittest.TestCase):
         self.assertEqual((True, [f"player-{PLAYER}", PLAYER, "x-" + PLAYER]), page_video._element_ids(html))  # pylint: disable=protected-access
 
     def test_a_page_full_of_distinct_ids_is_scanned_in_bounded_time(self):
-        # 64 elementos, 8 atributos cada, cada valor com 48 pedaços sorteados (semente fixa): ~14 mil ids diferentes.
+        # 64 elements, 8 attributes each, each value with 48 random pieces (fixed seed): about 14 thousand distinct ids.
         letters = random.Random(7)
         tags = []
         for _ in range(page_video.ELEMENT_LIMIT):

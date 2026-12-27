@@ -16,8 +16,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _listing import visible_entries, visible_names
 from test_effects import target_of
 from test_effects_salt_edges import HASH, NOT_ROOT, SaltCase
@@ -29,7 +29,7 @@ from getbrolls import _salt_read, effects, effects_salt, file_locks
 
 def windows_error(winerror, number=errno.EACCES):
     """A `PermissionError` the way Windows raises it (POSIX has no `winerror`, so it is set by hand)."""
-    error = PermissionError(number, "O arquivo está em uso por outro processo")
+    error = PermissionError(number, "The file is in use by another process")
     error.winerror = winerror  # pyright: ignore[reportAttributeAccessIssue]  # POSIX has no such attribute
     return error
 
@@ -75,7 +75,7 @@ class SaltFailureCase(SaltCase):
     def same_hash_after_a_fresh_start(self, shown):
         self.persisted()
         self.fresh_salts()
-        self.assertEqual(shown, target_of("Cliente Acme"))
+        self.assertEqual(shown, target_of("Client Acme"))
 
 
 class PassingFailureTests(SaltFailureCase):
@@ -84,7 +84,7 @@ class PassingFailureTests(SaltFailureCase):
     def test_a_loser_whose_set_aside_exhausts_the_sharing_retries_adopts_the_persisted_salt(self):
         self.write_salt("zz-not-hex\n")
         with self.replace_failing(effects_salt._SHARING_TRIES + 2), mock.patch.object(effects_salt.time, "sleep"):
-            loser = target_of("Cliente Acme")
+            loser = target_of("Client Acme")
         self.assertEqual(["malformed"], self.warnings())  # the repair is not "unavailable": nothing more is said
         self.same_hash_after_a_fresh_start(loser)
 
@@ -126,7 +126,7 @@ class PassingFailureTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_create_in_place", wraps=effects_salt._create_in_place) as in_place,
             mock.patch.object(effects_salt.time, "sleep"),
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertEqual(0, in_place.call_count)
         self.assertEqual([], self.warnings())
         self.same_hash_after_a_fresh_start(shown)
@@ -137,7 +137,7 @@ class PassingFailureTests(SaltFailureCase):
             mock.patch.object(Path, "hardlink_to", side_effect=windows_error(5)),
             mock.patch.object(effects_salt, "_create_in_place", wraps=effects_salt._create_in_place) as in_place,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertEqual(1, in_place.call_count)
         self.assertEqual([], self.warnings())
         self.same_hash_after_a_fresh_start(shown)
@@ -155,7 +155,7 @@ class PassingFailureTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_inspect_salt", mid_rename),
             mock.patch.object(effects_salt.time, "sleep"),
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertEqual([], self.warnings())
         self.same_hash_after_a_fresh_start(shown)
         self.assertEqual(bytes.fromhex("ef" * 32), self.persisted())  # the salt on disk was never replaced
@@ -179,7 +179,7 @@ class PassingFailureTests(SaltFailureCase):
             mock.patch.object(_salt_read, "open_salt", vanishing_once),
             mock.patch.object(effects_salt.time, "sleep"),
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertEqual([], self.warnings())
         self.same_hash_after_a_fresh_start(shown)
 
@@ -254,7 +254,7 @@ class PassingFailureTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_create_salt", lost),
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertEqual(1, slept.call_count)
         self.assertEqual(["malformed"], self.warnings())
         self.same_hash_after_a_fresh_start(shown)
@@ -269,7 +269,7 @@ class PassingFailureTests(SaltFailureCase):
             return real_unlink(path, *args, **kwargs)
 
         with mock.patch.object(Path, "unlink", flaky), mock.patch.object(effects_salt.time, "sleep"):
-            target_of("Cliente Acme")
+            target_of("Client Acme")
         self.assertEqual([effects_salt.SALT_FILE], visible_names(self.home))
 
     def test_a_repair_sweeps_the_stale_temporary_files_and_only_those(self):
@@ -279,7 +279,7 @@ class PassingFailureTests(SaltFailureCase):
             leftover.write_text("x", encoding="ascii")
         os.utime(stale, (1, 1))
         os.utime(other, (1, 1))
-        target_of("Cliente Acme")
+        target_of("Client Acme")
         self.assertEqual([".log-salt", ".log-salt.2.b.tmp", ".log-salt.bak"], visible_names(self.home))
 
 
@@ -293,7 +293,7 @@ class GivingUpTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_SALT_SETTLE_S", 0.05),
             mock.patch.object(_salt_read, "SHARING_WAIT_S", 0.001),
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual([("malformed", {}), ("busy", {"last": "busy", "errno": errno.EACCES})], self.lines())
         self.assertEqual("zz-not-hex\n", self.salt_file().read_text(encoding="ascii"))  # nothing was persisted
@@ -321,7 +321,7 @@ class GivingUpTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_new_salt_file", side_effect=windows_error(5)),
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual([("readonly", {"last": "create", "errno": errno.EACCES})], self.lines())
         self.assertEqual(effects_salt._SHARING_TRIES - 1, slept.call_count)  # never the whole budget
@@ -333,7 +333,7 @@ class GivingUpTests(SaltFailureCase):
             mock.patch.object(_salt_read, "open_salt", side_effect=windows_error(5)),
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual([("unreadable", {"last": "unreadable", "errno": errno.EACCES})], self.lines())
         self.assertEqual(effects_salt._SHARING_TRIES - 1, slept.call_count)  # the open's own handful, nothing more
@@ -349,7 +349,7 @@ class GivingUpTests(SaltFailureCase):
                     mock.patch.object(effects_salt, "_new_salt_file", side_effect=OSError(number, name)),
                     mock.patch.object(effects_salt.time, "sleep") as slept,
                 ):
-                    target_of("Cliente Acme")
+                    target_of("Client Acme")
                 self.assertEqual([("readonly", {"last": "create", "errno": number})], self.lines())
                 self.assertEqual(0, slept.call_count)
 
@@ -359,7 +359,7 @@ class GivingUpTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_create_salt", return_value=("unreadable", None)),
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            target_of("Cliente Acme")
+            target_of("Client Acme")
         self.assertEqual([("malformed", {}), ("unreadable", {"last": "unreadable"})], self.lines())
         self.assertEqual(effects_salt._SHARING_TRIES - 1, slept.call_count)
 
@@ -369,25 +369,25 @@ class GivingUpTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_create_salt", return_value=("malformed", None)),
             mock.patch.object(effects_salt.time, "sleep"),
         ):
-            target_of("Cliente Acme")
+            target_of("Client Acme")
         self.assertEqual([("malformed", {}), ("busy", {"last": "malformed"})], self.lines())
 
     def test_a_file_that_never_appears_is_a_salt_of_the_process_and_says_nolink(self):
         with mock.patch.object(effects_salt, "_create_salt", return_value=("missing", None)):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual(["nolink"], self.warnings())
 
     def test_a_link_at_the_salt_path_is_not_waited_for_and_nothing_is_moved(self):
         self.home.mkdir()
-        elsewhere = self.tmp / "outro-sal"
+        elsewhere = self.tmp / "other-salt"
         elsewhere.write_text("ab" * 32 + "\n", encoding="ascii")
         self.salt_file().symlink_to(elsewhere)
         with (
             mock.patch.object(Path, "replace", side_effect=AssertionError("replace")) as replaced,
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual(["link"], self.warnings())
         self.assertEqual((0, 0), (replaced.call_count, slept.call_count))
@@ -401,7 +401,7 @@ class GivingUpTests(SaltFailureCase):
         ):
             self.assertEqual((None, "link", effects_salt._NOTHING), effects_salt._settle_salt(self.salt_file()))
 
-    @unittest.skipUnless(NOT_ROOT, "permissões POSIX, sem root")
+    @unittest.skipUnless(NOT_ROOT, "POSIX permissions, not root")
     def test_a_salt_that_is_denied_for_good_is_unreadable_and_not_waited_for(self):
         self.write_salt("ab" * 32 + "\n")
         self.salt_file().chmod(0)
@@ -410,17 +410,17 @@ class GivingUpTests(SaltFailureCase):
             mock.patch.object(_salt_read, "WINDOWS", False),  # a POSIX permission: pinned for a run with it forced on
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual([("unreadable", {"last": "unreadable", "errno": errno.EACCES})], self.lines())
         self.assertEqual(0, slept.call_count)
 
-    @unittest.skipUnless(NOT_ROOT, "permissões POSIX, sem root")
+    @unittest.skipUnless(NOT_ROOT, "POSIX permissions, not root")
     def test_a_malformed_salt_in_a_read_only_folder_says_both(self):
         self.write_salt("zz-not-hex\n")
         self.home.chmod(0o500)
         self.addCleanup(self.home.chmod, 0o700)
-        target_of("Cliente Acme")
+        target_of("Client Acme")
         reasons = [reason for reason, _fields in self.lines()]
         self.assertEqual(["malformed", "readonly"], reasons)
 
@@ -513,14 +513,14 @@ class SaltReadModuleTests(unittest.TestCase):
         }
         for name, (error, expected) in cases.items():
             with self.subTest(case=name), mock.patch.object(_salt_read, "open_salt", side_effect=error):
-                self.assertEqual(expected, _salt_read.why_unreadable(Path("sal")))
+                self.assertEqual(expected, _salt_read.why_unreadable(Path("salt")))
         with mock.patch.object(_salt_read, "open_salt", return_value=None):
-            self.assertEqual(("link", None), _salt_read.why_unreadable(Path("sal")))
+            self.assertEqual(("link", None), _salt_read.why_unreadable(Path("salt")))
         with (
             mock.patch.object(_salt_read, "open_salt", return_value=99),
             mock.patch.object(_salt_read.os, "close") as closed,
         ):
-            self.assertEqual(("again", None), _salt_read.why_unreadable(Path("sal")))
+            self.assertEqual(("again", None), _salt_read.why_unreadable(Path("salt")))
         closed.assert_called_once_with(99)
 
 
@@ -578,7 +578,7 @@ class OpenRefusalWithoutWinerrorTests(SaltFailureCase):
         ):
             settled = effects_salt._settle_salt(self.salt_file())
             settled_opens = opened.call_count
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertEqual((None, "unreadable", ("unreadable", errno.EACCES)), settled)  # its true reason, not `busy`
         # Every pass: the read's `SHARING_TRIES` opens plus the look of `why_unreadable`; `SHARING_TRIES` passes.
         self.assertEqual(effects_salt._SHARING_TRIES * (effects_salt._SHARING_TRIES + 1), settled_opens)
@@ -615,9 +615,9 @@ class OpenRefusalWithoutWinerrorTests(SaltFailureCase):
     def test_why_an_open_refusal_without_winerror_is_again_only_on_windows(self):
         with mock.patch.object(_salt_read, "open_salt", side_effect=open_refusal()):
             with mock.patch.object(_salt_read, "WINDOWS", True):
-                self.assertEqual(("again", errno.EACCES), _salt_read.why_unreadable(Path("sal")))
+                self.assertEqual(("again", errno.EACCES), _salt_read.why_unreadable(Path("salt")))
             with mock.patch.object(_salt_read, "WINDOWS", False):
-                self.assertEqual(("denied", errno.EACCES), _salt_read.why_unreadable(Path("sal")))
+                self.assertEqual(("denied", errno.EACCES), _salt_read.why_unreadable(Path("salt")))
 
     def test_a_create_refused_without_winerror_on_windows_is_tried_again_then_readonly(self):
         with (
@@ -625,7 +625,7 @@ class OpenRefusalWithoutWinerrorTests(SaltFailureCase):
             mock.patch.object(effects_salt, "_new_salt_file", side_effect=open_refusal()),
             mock.patch.object(effects_salt.time, "sleep") as slept,
         ):
-            shown = target_of("Cliente Acme")
+            shown = target_of("Client Acme")
         self.assertRegex(shown, f"^{HASH}$")
         self.assertEqual([("readonly", {"last": "create", "errno": errno.EACCES})], self.lines())
         self.assertEqual(effects_salt._SHARING_TRIES - 1, slept.call_count)  # a handful of passes, never the budget

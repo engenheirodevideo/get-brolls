@@ -1,5 +1,5 @@
-"""A prévia do enable lista arquivos, o valor do settings.json nunca aparece em
-mensagem e os textos apontam o conserto certo."""
+"""The enable preview lists files, the value in settings.json never appears in a
+message, and the texts point to the right fix."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _fake_secrets import joined
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, LoaderTestCase
@@ -33,7 +33,7 @@ from getbrolls.sdk import PluginError
 from getbrolls.sdk.contracts import ProviderCapabilities
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True)
 
@@ -42,7 +42,7 @@ class Fonte:
 
     def search(self, query, limit, media):
         token = self.api.config()["token"]
-        raise PluginError(f"A API recusou o token {token}; confira a conta.")
+        raise PluginError(f"The API refused the token {token}; check the account.")
 
     def resolve(self, url):
         return None
@@ -52,7 +52,7 @@ class Fonte:
 
 
 def register(api):
-    api.provider(Fonte(api))
+    api.provider(Source(api))
 """
 
 
@@ -64,7 +64,7 @@ class LoaderMessageTests(LoaderTestCase):
         (data / "settings.json").write_text(json.dumps({"token": CONFIG_SECRET}), encoding="utf-8")
         pin_plugins("demo")
         with patch.dict(os.environ, {}), self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         self.assertIn("[REDACTED]", str(caught.exception))
         self.assertNotIn(CONFIG_SECRET, str(caught.exception))
 
@@ -77,7 +77,7 @@ class LoaderMessageTests(LoaderTestCase):
         )
 
     def test_import_failure_is_not_blamed_on_register(self):
-        self.install(code="import nao_existe_modulo_xyz\n")
+        self.install(code="import module_that_does_not_exist_xyz\n")
         pin_plugins("demo")
         reason = get_registry().plugins["demo"]["reason"]
         self.assertIn("in the import or in register()", reason)
@@ -99,8 +99,8 @@ class LoaderMessageTests(LoaderTestCase):
 
 
 class ResolvedRootBreadthTests(unittest.TestCase):
-    """Raiz de `permissions.paths` que, resolvida, é a pasta pessoal, uma pasta
-    acima dela ou a raiz do disco não vale — mesmo passando pela checagem de texto."""
+    """A `permissions.paths` root that resolves to the home folder, to a folder
+    above it or to the root of the disk does not count, even if it passes the text check."""
 
     def api(self, paths):
 
@@ -111,34 +111,34 @@ class ResolvedRootBreadthTests(unittest.TestCase):
 
         base = Path(tempfile.mkdtemp(prefix="gb-b09-")).resolve()
         self.addCleanup(shutil.rmtree, base, ignore_errors=True)
-        home = base / "casa" / "pessoa"
-        (home / "Filmes").mkdir(parents=True)
+        home = base / "homes" / "person"
+        (home / "Movies").mkdir(parents=True)
         links = []
         if os.name != "nt":
-            (base / "atalho").symlink_to(base / "casa", target_is_directory=True)
-            links.append(str(base / "atalho"))
+            (base / "shortcut").symlink_to(base / "homes", target_is_directory=True)
+            links.append(str(base / "shortcut"))
         with (
             patch.dict(os.environ, {"HOME": str(home), "USERPROFILE": str(home)}),
             self.assertLogs("getbrolls.sdk", level="WARNING"),
         ):
-            roots = self.api([str(base / "casa"), str(home), *links, str(home / "Filmes")])._roots()
-        self.assertEqual([home / "Filmes"], roots)
+            roots = self.api([str(base / "homes"), str(home), *links, str(home / "Movies")])._roots()
+        self.assertEqual([home / "Movies"], roots)
 
 
 class EnablePermissionsDiffTests(LoaderTestCase):
-    """O `enable` de um plugin cujo conteúdo mudou mostra de/para das permissões."""
+    """`enable` of a plugin whose content changed shows its permissions before (`from`) and now (`to`)."""
 
     def test_changed_permissions_show_from_and_to(self):
         folder = self.install()
         loader.enable("demo", confirm=True)
         widened = {
             **MANIFEST,
-            "permissions": {"network": ["demo.example", "outro.example"], "env": ["DEMO_TOKEN"], "paths": ["~/Movies"]},
+            "permissions": {"network": ["demo.example", "other.example"], "env": ["DEMO_TOKEN"], "paths": ["~/Movies"]},
         }
         (folder / "getbrolls-plugin.json").write_text(json.dumps(widened), encoding="utf-8")
         diff = loader.enable("demo", confirm=False)["diff"]
         self.assertEqual(MANIFEST["permissions"]["network"], diff["permissions"]["from"]["network"])
-        self.assertEqual(["demo.example", "outro.example"], diff["permissions"]["to"]["network"])
+        self.assertEqual(["demo.example", "other.example"], diff["permissions"]["to"]["network"])
         self.assertEqual(["~/Movies"], diff["permissions"]["to"]["paths"])
         self.assertEqual(["DEMO_TOKEN"], diff["permissions"]["to"]["env"])
 
@@ -179,7 +179,7 @@ class PreviewAndCheckMessagesTests(LoaderTestCase):
 
         def message(row):
             registry = type("R", (), {"plugins": {"demo": row}})()
-            return _missing(registry, "demo", "contar")
+            return _missing(registry, "demo", "count")
 
         left_out = message({"id": "demo", "status": "disabled", "reason": loader.GB_PLUGINS_REASON})
         self.assertIn("Include demo in GB_PLUGINS", left_out)

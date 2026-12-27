@@ -1,13 +1,13 @@
-"""Diferença entre duas gravações do ouro e a classificação pela lista fechada (`accepted.json`).
+"""The difference between two golden recordings and its classification by the closed list (`accepted.json`).
 
-Uma diferença é `(caso, onde, tipo, era, ficou)`: `onde` é `exit`, um ponteiro dentro de
-`stdout`/`stderr` (`stderr/json/error_code`), `files/<caminho>`, `appends/<caminho>` (um log) ou
-`appends/<caminho>/<linha>/<campo>` (um diário `.jsonl`, campo a campo). Cada
-item do `accepted.json` diz de que entrada da lista fechada ele é, quando foi aceito
-(`accepted_at`) e os padrões (glob) das diferenças que cobre; `case` é um padrão ou a lista dos
-casos medidos, e a primeira regra que casa leva a diferença. O `diferencas_sha256` do
-item prende os valores que ele leva (`digest`). O que nenhuma regra leva é defeito até entrar
-na lista fechada ou voltar ao byte da v2.5.0.
+A difference is `(case, where, kind, old, new)`: `where` is `exit`, a pointer inside
+`stdout`/`stderr` (`stderr/json/error_code`), `files/<path>`, `appends/<path>` (a log) or
+`appends/<path>/<line>/<field>` (a `.jsonl` diary, field by field). Each
+item of `accepted.json` says which entry of the closed list it belongs to, when it was accepted
+(`accepted_at`) and the (glob) patterns of the differences it covers; `case` is a pattern or the list of
+the measured cases, and the first rule that matches takes the difference. The `diferencas_sha256` of
+the item pins the values that it takes (`digest`). What no rule takes is a defect until it enters
+the closed list or matches v2.5.0 byte for byte again.
 
     python tests/_golden_diff.py --old <v250> --new <expected> --accepted <json> --report <md> [--header <json>]
 """
@@ -21,7 +21,7 @@ import re
 import sys
 from pathlib import Path
 
-# A lista fechada da 2.6: só estas entradas, mais os acréscimos datados (`acrescimo`).
+# The closed list of 2.6: only these entries, plus the dated additions (`acrescimo`).
 CLOSED_LIST = {
     "saidas": "Saídas e error_code: 1 em erro de dados, 4 no doctor com pendência, LOCKED e USAGE_ERROR",
     "comando-brief": "/get-brolls:get-brolls-brief no degrau do brief",
@@ -38,7 +38,7 @@ CELL_MAX = 160
 
 
 def load(folder):
-    """{rodada/caso: registro} de uma pasta gravada por `_golden.py record`."""
+    """{run/case: record} of a folder written by `_golden.py record`."""
     records = {}
     for path in sorted(Path(folder).glob("*/*.json")):
         records[f"{path.parent.name}/{path.stem}"] = json.loads(path.read_text(encoding="utf-8"))
@@ -57,9 +57,9 @@ def _leaves(value, prefix):
 
 
 def flatten(record):
-    """{onde: valor} de um registro: folhas de stdout/stderr e de cada linha de diário `.jsonl`.
+    """{where: value} of a record: the leaves of stdout/stderr and of each line of a `.jsonl` diary.
 
-    Arquivo e log entram como um valor só.
+    A file and a log go in as a single value.
     """
     flat = {"exit": record["exit"]}
     for stream in ("stdout", "stderr"):
@@ -77,7 +77,7 @@ def flatten(record):
 
 
 def _json_line(line):
-    """A linha de um diário `.jsonl` como objeto, para comparar campo a campo; a que não é JSON fica texto."""
+    """The line of a `.jsonl` diary as an object, to compare field by field; one that is not JSON stays as text."""
     try:
         return json.loads(line)
     except ValueError:
@@ -85,7 +85,7 @@ def _json_line(line):
 
 
 def diff(old, new):
-    """Lista de diferenças entre duas gravações (dicionários de `load`)."""
+    """List of differences between two recordings (dictionaries from `load`)."""
     found = []
     for case in sorted(set(old) | set(new)):
         if case not in old or case not in new:
@@ -117,7 +117,7 @@ def _matches(rule, item):
 
 
 def classify(found, accepted):
-    """({id do item: [diferenças]}, [sem regra], [itens que não levaram nada])."""
+    """({item id: [differences]}, [without a rule], [items that took nothing])."""
     taken = {entry["id"]: [] for entry in accepted["items"]}
     loose = []
     for item in found:
@@ -134,30 +134,30 @@ def classify(found, accepted):
 
 
 def digest(items):
-    """sha256 das diferenças que um item leva, em qualquer ordem: o valor de cada uma entra junto."""
+    """sha256 of the differences that an item takes, in any order: the value of each one is included."""
     ordered = sorted(items, key=lambda item: (item["case"], item["where"], item["kind"]))
     text = json.dumps(ordered, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def drifted(taken, accepted):
-    """Itens cujas diferenças não são mais as registradas em `diferencas_sha256`.
+    """Items whose differences are no longer the ones recorded in `diferencas_sha256`.
 
-    A regra diz onde o item mexe; o sha prende o que ele leva ali. Outro valor no mesmo lugar, um
-    campo a mais ou um caso a mais muda o sha, e o item só volta a valer com o sha e a data novos.
+    The rule says where the item applies; the sha pins what it takes there. Another value in the same place,
+    one more field or one more case changes the sha, and the item counts again only with a new sha and date.
     """
     return [entry["id"] for entry in accepted["items"] if entry.get("diferencas_sha256") != digest(taken[entry["id"]])]
 
 
 def undated(accepted):
-    """Ids dos itens sem data em `accepted_at` (o campo ausente ou `null`)."""
+    """Ids of the items without a date in `accepted_at` (the field missing or `null`)."""
     return [entry["id"] for entry in accepted["items"] if entry.get("accepted_at") is None]
 
 
 def problems(accepted):
-    """O que impede o `accepted.json` de valer: entrada fora da lista fechada ou data malformada.
+    """What keeps `accepted.json` from being valid: an entry outside the closed list or a malformed date.
 
-    Um item com `"accepted_at": null` não é problema aqui: `undated` o lista à parte."""
+    An item with `"accepted_at": null` is not a problem here: `undated` lists it separately."""
     found = []
     for entry in accepted["items"]:
         if entry["lista"] not in CLOSED_LIST and entry["lista"] != ADDED:
@@ -187,7 +187,7 @@ def _rows(items):
 
 
 def _group_key(item):
-    """Mesmo lugar e mesmo tipo de mudança, com o índice de lista trocado por N."""
+    """The same place and the same kind of change, with the list index replaced by N."""
     return (re.sub(r"/\d+(?=/|$)", "/N", item["where"]), item["kind"])
 
 
@@ -219,7 +219,7 @@ def _drift_section(taken, accepted):
 
 
 def report(found, accepted, header):
-    """O relatório em PT-BR da diferença do ouro contra a fronteira da 2.5."""
+    """The report, in Portuguese, of the difference between the golden and the 2.5 baseline."""
     taken, loose, stale = classify(found, accepted)
     groups = {}
     for item in loose:
@@ -254,12 +254,12 @@ def report(found, accepted, header):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Compara duas gravações do ouro e escreve o relatório.")
-    parser.add_argument("--old", required=True, help="Gravação da v2.5.0")
-    parser.add_argument("--new", required=True, help="Gravação da base")
-    parser.add_argument("--accepted", required=True, help="accepted.json com as regras da lista fechada")
-    parser.add_argument("--report", required=True, help="Arquivo .md do relatório")
-    parser.add_argument("--header", help="JSON com as linhas do cabeçalho (base, tag, ffmpeg, Python, SO)")
+    parser = argparse.ArgumentParser(description="Compares two golden recordings and writes the report.")
+    parser.add_argument("--old", required=True, help="Recording of v2.5.0")
+    parser.add_argument("--new", required=True, help="Recording of the base")
+    parser.add_argument("--accepted", required=True, help="accepted.json with the rules of the closed list")
+    parser.add_argument("--report", required=True, help="The .md file of the report")
+    parser.add_argument("--header", help="JSON with the header lines (base, tag, ffmpeg, Python, OS)")
     args = parser.parse_args(argv)
     found = diff(load(args.old), load(args.new))
     accepted = json.loads(Path(args.accepted).read_text(encoding="utf-8"))

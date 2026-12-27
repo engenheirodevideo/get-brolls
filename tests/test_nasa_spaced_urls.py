@@ -1,12 +1,12 @@
-"""O acervo da NASA publica ids com espaço, e o fluxo inteiro quebrava por causa disso.
+"""The NASA archive publishes ids with spaces, and the whole flow broke because of that.
 
-Contra a API real, `search --provider nasa --query "Artemis I launch SLS"` devolve
-itens cujo arquivo mora em `.../Artemis I Launch 2022 CU tracking from Press Site_
-compressed~medium.mp4`. O `inspect --candidate` e o `preview` seguintes morriam em
-`http.download` com `InvalidURL: URL can't contain control characters` — e o relatório
-da busca ainda mostrava `media.kind: None`. Este teste refaz a sequência exata com a
-API e a rede dubladas: o que ele prova é que a URL sai percent-encoded e que os três
-comandos chegam ao fim.
+Against the real API, `search --provider nasa --query "Artemis I launch SLS"` returns
+items whose file lives at `.../Artemis I Launch 2022 CU tracking from Press Site_
+compressed~medium.mp4`. The next `inspect --candidate` and `preview` died in
+`http.download` with `InvalidURL: URL can't contain control characters`, and the search
+report still showed `media.kind: None`. This test repeats the exact sequence with the
+API and the network mocked: it proves that the URL comes out percent-encoded and that the three
+commands get to the end.
 """
 
 import io
@@ -16,10 +16,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import cli, http, providers
 
@@ -62,7 +62,7 @@ def _asset_payload():
 
 
 class _Response(io.BytesIO):
-    """O mínimo que `http.download` usa de uma resposta HTTPS."""
+    """The minimum that `http.download` uses from an HTTPS response."""
 
     def __init__(self, payload):
         super().__init__(payload)
@@ -80,7 +80,7 @@ class _Response(io.BytesIO):
 class NasaSpacedUrlFlow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # It lives for the whole test (or class); addCleanup/tearDownClass already does the cleanup.
         cls._tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         source = Path(cls._tmp.name) / "fixture.mp4"
         synth_video(source, size="320x180", duration=6, rate=10)
@@ -95,7 +95,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
             return _search_payload()
         if url.startswith("https://images-api.nasa.gov/asset/"):
             return _asset_payload()
-        raise AssertionError(f"pedido inesperado à API: {url}")
+        raise AssertionError(f"unexpected request to the API: {url}")
 
     def test_search_inspect_and_preview_survive_an_id_with_spaces(self):
         requested = []
@@ -115,7 +115,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
                 ["search", "--project", tmp, "--provider", "nasa", "--query", "Artemis I launch SLS", "--limit", "1"]
             )
             item = found["items"][0]
-            # A busca já entrega o arquivo utilizável e diz o que ele é.
+            # The search already hands over the usable file and says what it is.
             self.assertNotIn(" ", item["media_url"])
             self.assertIn("%20", item["media_url"])
             self.assertNotIn(" ", item["preview"]["poster_url"])
@@ -128,7 +128,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
             sheet = preview["preview"]["contact_sheet_path"]
             self.assertTrue((Path(tmp) / "brolls" / sheet).is_file(), preview)
 
-        # Nenhum pedido saiu com espaço cru, e o arquivo com id espaçado foi mesmo pedido.
+        # No request went out with a raw space, and the file whose id has spaces was really requested.
         self.assertTrue(requested)
         for url in requested:
             self.assertNotIn(" ", url, requested)
@@ -138,7 +138,7 @@ class NasaSpacedUrlFlow(unittest.TestCase):
         encoded = "https://images-assets.nasa.gov/video/a%20b/a%20b~medium.mp4"
         self.assertEqual(encoded, http.encoded_url(encoded))
         self.assertEqual(encoded, http.encoded_url(http.encoded_url(encoded.replace("%20", " "))))
-        # Consulta e host ficam como estão; só o caminho é escapado.
+        # Query and host stay as they are; only the path is escaped.
         self.assertEqual(
             "https://host.example/a%20b?q=a b",
             http.encoded_url("https://host.example/a b?q=a b"),

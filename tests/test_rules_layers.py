@@ -1,4 +1,4 @@
-"""Regras em camadas: global (`GB_HOME`) → `GB_RULES_FILE` → projeto."""
+"""Rules in layers: global (`GB_HOME`) → `GB_RULES_FILE` → project."""
 
 import json
 import os
@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.rules import load_rules
 
@@ -18,7 +18,7 @@ def write_block(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        "# Regras\n\nProsa preservada.\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=2) + "\n```\n",
+        "# Rules\n\nProse that stays.\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=2) + "\n```\n",
         encoding="utf-8",
     )
     return path
@@ -26,7 +26,7 @@ def write_block(path, data):
 
 class RulesLayerTests(unittest.TestCase):
     def setUp(self):
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # It lives for the whole test (or class); the cleanup is already done through addCleanup/tearDownClass.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "home"
@@ -53,19 +53,19 @@ class RulesLayerTests(unittest.TestCase):
         base = load_rules(self.project)
         write_block(
             self.home / "RULES.md",
-            {"blocked_domains": ["global.test"], "editorial_rules": ["Regra global"]},
+            {"blocked_domains": ["global.test"], "editorial_rules": ["Global rule"]},
         )
         write_block(
             self.project / "RULES.md",
             dict(
                 base,
-                blocked_domains=["projeto.test"],
-                editorial_rules=["Regra do projeto"],
+                blocked_domains=["project.test"],
+                editorial_rules=["Project rule"],
             ),
         )
         rules = load_rules(self.project)
-        self.assertEqual(["global.test", "projeto.test"], rules["blocked_domains"])
-        self.assertEqual(["Regra global", "Regra do projeto"], rules["editorial_rules"])
+        self.assertEqual(["global.test", "project.test"], rules["blocked_domains"])
+        self.assertEqual(["Global rule", "Project rule"], rules["editorial_rules"])
 
     def test_copyright_never_inherits_from_the_global_layer(self):
         write_block(
@@ -74,7 +74,7 @@ class RulesLayerTests(unittest.TestCase):
                 "copyright": {
                     "mode": "user_declaration",
                     "responsible_person": "reviewer-2",
-                    "declaration": "Assumo a responsabilidade por tudo.",
+                    "declaration": "I take responsibility for everything.",
                 }
             },
         )
@@ -86,7 +86,7 @@ class RulesLayerTests(unittest.TestCase):
     def test_gb_rules_file_sits_between_global_and_project(self):
         base = load_rules(self.project)
         write_block(self.home / "RULES.md", {"video_format": "reels"})
-        middle = write_block(Path(self.tmp.name) / "equipe" / "RULES.md", {"video_format": "horizontal"})
+        middle = write_block(Path(self.tmp.name) / "team" / "RULES.md", {"video_format": "horizontal"})
         os.environ["GB_RULES_FILE"] = str(middle)
         rules = load_rules(self.project)
         self.assertEqual("horizontal", rules["video_format"])
@@ -96,12 +96,12 @@ class RulesLayerTests(unittest.TestCase):
 
     def test_gb_rules_file_also_cannot_sign_for_anyone(self):
         middle = write_block(
-            Path(self.tmp.name) / "equipe" / "RULES.md",
+            Path(self.tmp.name) / "team" / "RULES.md",
             {
                 "copyright": {
                     "mode": "user_declaration",
                     "responsible_person": "reviewer",
-                    "declaration": "Assumimos a responsabilidade por tudo.",
+                    "declaration": "We take responsibility for everything.",
                 }
             },
         )
@@ -120,7 +120,7 @@ class RulesLayerTests(unittest.TestCase):
         # noticing. load_rules must fail loudly instead of falling back quietly.
         (self.home).mkdir(parents=True, exist_ok=True)
         global_path = self.home / "RULES.md"
-        global_path.write_text("sem bloco json", encoding="utf-8")
+        global_path.write_text("without a json block", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, re.escape("The global RULES.md ($GB_HOME/RULES.md) could not be read")):
             load_rules(self.project)
 
@@ -132,7 +132,7 @@ class RulesLayerTests(unittest.TestCase):
         self.assertEqual([], rules["rules_warnings"])
 
     def test_missing_gb_rules_file_still_fails_loudly(self):
-        os.environ["GB_RULES_FILE"] = str(Path(self.tmp.name) / "nao-existe.md")
+        os.environ["GB_RULES_FILE"] = str(Path(self.tmp.name) / "does-not-exist.md")
         with self.assertRaisesRegex(ValueError, "GB_RULES_FILE"):
             load_rules(self.project)
 

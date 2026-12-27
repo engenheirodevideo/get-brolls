@@ -1,8 +1,8 @@
-"""O segundo passo de `runtime.make_private` no Windows: `icacls <pasta> /restore <arquivo> /L` grava a DACL inteira.
+"""The second step of `runtime.make_private` on Windows: `icacls <folder> /restore <file> /L` writes the whole DACL.
 
-A concessão (`/grant:r … /inheritance:r`) deixa as outras entradas explícitas, como a da conta que criou o objeto;
-o `/restore` as tira e deixa só o dono (OWNER RIGHTS), SYSTEM e Administradores. O Windows é simulado como em
-`test_private_files` (o `icacls` é um gravador); o oráculo de verdade é `RealWindowsAclTests`, lá.
+The grant (`/grant:r … /inheritance:r`) leaves the other explicit entries, such as the one of the account that created
+the object; `/restore` removes them and leaves only the owner (OWNER RIGHTS), SYSTEM and Administrators. Windows is
+simulated as in `test_private_files` (`icacls` is a recorder); the real oracle is `RealWindowsAclTests`, there.
 """
 
 import contextlib
@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_private_files import WindowsCase, _finished, expected_argv
 
 from getbrolls import runtime
@@ -23,19 +23,19 @@ from getbrolls import runtime
 
 
 def expected_restore(exe, path, acl):
-    """O segundo argv, escrito à mão: a pasta do objeto, o arquivo que `/restore` lê e `/L`."""
+    """The second argv, written by hand: the folder of the object, the file that `/restore` reads and `/L`."""
     return [exe, str(Path(path).parent), "/restore", str(acl), "/L"]
 
 
 def expected_acl(name, flags=""):
-    """O texto de `/restore`, escrito à mão: o nome e a DACL protegida com os três SIDs, em UTF-16 LE com CRLF."""
+    """The `/restore` text, by hand: the name and the protected DACL with the three SIDs, in UTF-16 LE, CRLF."""
     aces = "".join(f"(A;{flags};FA;;;{sid})" for sid in ("S-1-3-4", "S-1-5-18", "S-1-5-32-544"))
     return f"{name}\r\nD:PAI{aces}\r\n".encode("utf-16-le", "surrogatepass")
 
 
 class ExactDaclTests(WindowsCase):
-    """A concessão deixa outras entradas explícitas (a conta que criou o objeto); o `/restore` que vem depois
-    grava a DACL inteira, só com os três SIDs, e só roda se a concessão deu certo."""
+    """The grant leaves other explicit entries (the account that created the object); the `/restore` that comes next
+    writes the whole DACL, with only the three SIDs, and only runs if the grant worked."""
 
     def _file(self, name="private.json"):
         path = self.tmp / name
@@ -43,7 +43,7 @@ class ExactDaclTests(WindowsCase):
         return path
 
     def only_restore(self):
-        """O único `(argv, texto)` de `/restore` pedido."""
+        """The only `(argv, text)` of `/restore` that was asked for."""
         self.assertEqual(1, len(self.restored), self.calls())
         return self.restored[0]
 
@@ -135,7 +135,7 @@ class ExactDaclTests(WindowsCase):
         self.assertEqual(1, len(seen[1]))
 
     def test_without_a_profile_temporary_folder_the_grant_stays_and_the_line_is_an_error(self):
-        for environ in ({"LOCALAPPDATA": ""}, {"LOCALAPPDATA": "relative"}, {"LOCALAPPDATA": str(self.tmp / "nada")}):
+        for environ in ({"LOCALAPPDATA": ""}, {"LOCALAPPDATA": "relative"}, {"LOCALAPPDATA": str(self.tmp / "none")}):
             with self.subTest(environ=environ), mock.patch.dict(os.environ, environ):
                 self.icacls.reset_mock()
                 self.recorder.calls.clear()

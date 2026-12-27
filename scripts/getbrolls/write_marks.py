@@ -1,20 +1,20 @@
-"""Marca de gravação de cada ação da CLI (§2 do contrato): o que ela pode gravar e com que ok.
+"""Write mark of each CLI action (§2 of the contract): what it may write and with which ok.
 
-`L` só lê; `0` grava só em `$GB_HOME/private`; `G` grava sem ok (comando explícito, área do
-getbrolls, nunca sobrescreve); `OK` pede prévia e `--yes --expect`; `OK1` pede o ok só na
-condição que o contrato diz; `P` é portão humano (`--by --expect --channel --statement`).
-Uma marca por ação: a chave é `(comando, ação)`, com `None` para o comando sem `--action` e a
-flag de modo para o `setup` (`--check`, `--where`). A tabela é o contrato; o teste confere que
-ela cobre a superfície do parser, nem mais nem menos.
+`L` only reads; `0` writes only in `$GB_HOME/private`; `G` writes without an ok (explicit command, inside the
+getbrolls area, never overwrites); `OK` asks for a preview and `--yes --expect`; `OK1` asks for the ok only under the
+condition that the contract states; `P` is a human gate (`--by --expect --channel --statement`).
+One mark per action: the key is `(command, action)`, with `None` for a command without `--action` and the
+mode flag for `setup` (`--check`, `--where`). The table is the contract; the test checks that
+it covers the parser's surface, no more and no less.
 """
 
 import argparse
 
 LEVELS = ("L", "0", "G", "OK", "OK1", "P")
-# Flags de modo: cada uma é uma ação com a própria marca (`setup --check|--where` × `setup`).
-# `--dry-run` é `L` no sentido do contrato: não grava dado nem estado. A trava, o `getbrolls.log` e o
-# `diagnostics.jsonl` do projeto continuam sendo escritos, como em qualquer comando que não está em
-# `command_policy.READ_ONLY_*`. `serve --background|--stop` grava `brolls/.serve.pid` e `.serve.log`.
+# Mode flags: each one is an action with its own mark (`setup --check|--where` × `setup`).
+# `--dry-run` is `L` in the sense of the contract: it writes no data and no state. The lock, `getbrolls.log` and the
+# project's `diagnostics.jsonl` are still written, as in any command that is not in
+# `command_policy.READ_ONLY_*`. `serve --background|--stop` writes `brolls/.serve.pid` and `.serve.log`.
 MODE_FLAGS = {
     "setup": ("--check", "--where"),
     "serve": ("--background", "--stop"),
@@ -31,9 +31,9 @@ MARKS: dict[tuple[str, str | None], str] = {
     ("assets", "list"): "L",
     ("assets", "where"): "L",
     ("brief", None): "L",
-    # O PRD §2 K lista o `browser-plan` como só leitura; a marca segue o comportamento real: ele toma a trava
-    # e grava `brolls/` (`.command.lock`, `manifest.json`, `events.jsonl`, `getbrolls.log`, `candidates/`,
-    # `previews/`, `clips/`) e `output/playwright/`. Por isso também não está em `command_policy.READ_ONLY_COMMANDS`.
+    # PRD §2 K lists `browser-plan` as read only; the mark follows the real behavior: it takes the lock
+    # and writes `brolls/` (`.command.lock`, `manifest.json`, `events.jsonl`, `getbrolls.log`, `candidates/`,
+    # `previews/`, `clips/`) and `output/playwright/`. So it is not in `command_policy.READ_ONLY_COMMANDS` either.
     ("browser-plan", None): "G",
     ("capabilities", None): "L",
     ("client", "add"): "OK1",
@@ -57,7 +57,7 @@ MARKS: dict[tuple[str, str | None], str] = {
     ("migrate", "apply"): "OK",
     ("migrate", "plan"): "L",
     ("permit", None): "P",
-    # Executa o `register()` do plugin (código de terceiros, sem sandbox): o core não prova que é só leitura.
+    # Runs the plugin's `register()` (third-party code, no sandbox): the core cannot prove that it only reads.
     ("plugins", "check"): "G",
     ("plugins", "disable"): "G",
     ("plugins", "enable"): "OK",
@@ -79,7 +79,7 @@ MARKS: dict[tuple[str, str | None], str] = {
     ("queue", "add"): "G",
     ("queue", "mark"): "G",
     ("queue", "next"): "G",
-    # Portão humano (`--by --phrase --expect`): tira `stopped` de `work/queue.json` e grava quem e com que frase.
+    # Human gate (`--by --phrase --expect`): clears `stopped` in `work/queue.json`, records who and their exact words.
     ("queue", "resume"): "P",
     ("queue", "status"): "L",
     ("recipe", "list"): "L",
@@ -97,9 +97,9 @@ MARKS: dict[tuple[str, str | None], str] = {
     ("rules", None): "L",
     ("search", None): "G",
     ("search", "--dry-run"): "L",
-    # `serve` em primeiro plano só serve arquivos (as decisões que a pessoa salva na página vão para
-    # `reviews/` e só entram no projeto pelo `import-review`, que é `P`); o modo em segundo plano e o
-    # `--stop` gravam e apagam `brolls/.serve.pid` e `.serve.log`.
+    # `serve` in the foreground only serves files (the decisions that the person saves on the page go to
+    # `reviews/` and only enter the project through `import-review`, which is `P`); the background mode and
+    # `--stop` write and delete `brolls/.serve.pid` and `.serve.log`.
     ("serve", None): "L",
     ("serve", "--background"): "G",
     ("serve", "--stop"): "G",
@@ -116,7 +116,7 @@ MARKS: dict[tuple[str, str | None], str] = {
 
 
 def actions(parser: argparse.ArgumentParser) -> set[tuple[str, str | None]]:
-    """`(comando, ação)` de cada ação da superfície: as escolhas de `--action`, os modos e o comando puro."""
+    """`(command, action)` of each action of the surface: the `--action` choices, the modes and the bare command."""
     sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))  # pylint: disable=protected-access
     found: set[tuple[str, str | None]] = set()
     for name, subparser in sub.choices.items():

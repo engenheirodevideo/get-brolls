@@ -1,4 +1,4 @@
-"""Testes offline de instalação do runtime compartilhado com um simulador de pip e npm."""
+"""Offline tests of the shared runtime installation, with a simulator of pip and npm."""
 
 import contextlib
 import hashlib
@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV, ROOT
 from _posix import POSIX_OS
 from _symlink import needs_symlink
@@ -27,8 +27,8 @@ PYTHON_LAYOUT = "Scripts/python.exe" if WINDOWS else "bin/python"
 YTDLP_LAYOUT = "Scripts/yt-dlp.exe" if WINDOWS else "bin/yt-dlp"
 CLI_NAMES = ("playwright-cli", "playwright-cli.cmd") if WINDOWS else ("playwright-cli",)
 VENV_LABELS = ("venv", "pip-bootstrap", "pip", "probe", "version", "upgrade")
-# A sonda de saúde da venv (`python -I -c "import yt_dlp"`) roda em toda conferência;
-# `labels()` a deixa de fora para as sequências de montagem ficarem legíveis.
+# The health probe of the venv (`python -I -c "import yt_dlp"`) runs in every check;
+# `labels()` leaves it out so that the build sequences stay readable.
 HEALTH = bootstrap.HEALTH_LABEL
 _CLEARED = ("GB_HOME", "GETBROLLS_HOME", "GB_RUNTIME_DIR", "GB_ENV_FILE", "GB_YTDLP_PATH", "GB_VENV_PATH")
 TOOLS_LABELS = ("node", "npm", "playwright")
@@ -41,7 +41,7 @@ def _touch(path, text=""):
 
 
 def _fake_wheel(base):
-    """Pacote instalado com os arquivos de dependência reais do repositório."""
+    """Installed package with the real dependency files of the repository."""
     pkg = base / "site" / "getbrolls"
     data = pkg / "_data"
     _touch(data / "MANIFEST", "")
@@ -51,19 +51,19 @@ def _fake_wheel(base):
 
 
 def _make_tools(folder):
-    """O que o `npm ci` deixa: o Playwright CLI em `node_modules/.bin`."""
+    """What `npm ci` leaves: the Playwright CLI in `node_modules/.bin`."""
     for name in CLI_NAMES:
         _touch(folder / "node_modules" / ".bin" / name)
 
 
 def _make_venv(folder):
-    """O que `python -m venv` deixa e o `part_ready` confere."""
+    """What `python -m venv` leaves and `part_ready` checks."""
     _touch(folder / PYTHON_LAYOUT)
     _touch(folder / "pyvenv.cfg", f"home = {Path(sys.executable).parent}\nversion = 3\n")
 
 
-class FakeRunner:  # pylint: disable=too-many-instance-attributes  # um botão por comportamento simulado
-    """Substituto de `run_step`: registra `(label, argv, cwd, env)` e simula cada passo."""
+class FakeRunner:  # pylint: disable=too-many-instance-attributes  # one switch per simulated behavior
+    """Stand-in for `run_step`: records `(label, argv, cwd, env)` and simulates each step."""
 
     def __init__(self, fail=None, interrupt=None, version="2026.8.19"):
         self.calls = []
@@ -72,10 +72,10 @@ class FakeRunner:  # pylint: disable=too-many-instance-attributes  # um botão p
         self.version = version
         self.ejs = "0.8.0"
         self.upgrade_ejs_to: str | None = None
-        self.upgrade_to: str | None = None  # versão que o `upgrade` passa a responder (None: não muda)
-        self.health = 0  # código da sonda de saúde da venv
+        self.upgrade_to: str | None = None  # version that `upgrade` starts to report (None: no change)
+        self.health = 0  # exit code of the health probe of the venv
         self.node = "v22.11.0"
-        self.markers = []  # status do marcador visto em cada chamada de pip
+        self.markers = []  # marker status seen at each pip call
 
     def labels(self):
         return [call[0] for call in self.calls if call[0] != HEALTH]
@@ -96,7 +96,7 @@ class FakeRunner:  # pylint: disable=too-many-instance-attributes  # um botão p
         return self._simulate(label, argv, cwd)
 
     def _simulate(self, label, argv, cwd):
-        """O que o passo real deixaria no disco, e a saída dele."""
+        """What the real step would leave on disk, and its output."""
         if label == "venv":
             _make_venv(Path(argv[-1]))
         elif label in ("pip", "upgrade"):
@@ -123,7 +123,7 @@ class FakeRunner:  # pylint: disable=too-many-instance-attributes  # um botão p
 
 class _Setup(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # limpo no addCleanup
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # cleaned up by addCleanup
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.home = self.base / "home"
@@ -217,7 +217,7 @@ class InstallTests(_Setup):
         bootstrap._assert_batch_safe(argv)  # pylint: disable=protected-access
 
     def test_venv_key_is_the_sha_of_both_requirements_files(self):
-        # Um pip novo em requirements-bootstrap.txt monta outra venv, como um pino novo em requirements.txt.
+        # A new pip in requirements-bootstrap.txt builds another venv, like a new pin in requirements.txt.
         parts = [
             (self.data / name).read_bytes().replace(b"\r\n", b"\n")
             for name in ("requirements-bootstrap.txt", "requirements.txt")
@@ -308,12 +308,12 @@ class InstallTests(_Setup):
         for flag in ("--disable-pip-version-check", "--no-input"):
             self.assertIn(flag, argv)
         self.assertIn("--require-hashes", argv)
-        # Só rodas: o pip não confere hash das ferramentas de construção de um sdist.
+        # Wheels only: pip does not check the hash of the build tools of an sdist.
         self.assertEqual(":all:", argv[argv.index("--only-binary") + 1])
         self.assertLess(argv.index("--only-binary"), argv.index("-r"))
 
     def test_the_venvs_pip_comes_first_from_the_hashed_bootstrap_file(self):
-        # O pip que o `venv` traz carrega um certifi antigo: a primeira coisa que ele baixa é o pip fixado com sha256.
+        # The pip that `venv` brings carries an old certifi: the first thing it fetches is the pip pinned by sha256.
         self.install()
         labels = self.runner.labels()
         self.assertLess(labels.index("pip-bootstrap"), labels.index("pip"))
@@ -328,8 +328,8 @@ class InstallTests(_Setup):
         self.assertNotIn("--upgrade", argv)
 
     def test_pip_no_binary_in_the_environment_never_reaches_a_step(self):
-        # `PIP_NO_BINARY` traria o sdist de volta; a opção `--only-binary :all:` da linha de comando já vence,
-        # e o ambiente do filho nem leva a variável.
+        # `PIP_NO_BINARY` would bring the sdist back; the command line option `--only-binary :all:` already wins,
+        # and the environment of the child does not even carry the variable.
         with patch.dict(os.environ, {"PIP_NO_BINARY": ":all:", "PIP_ONLY_BINARY": ""}):
             self.install()
         self.assertTrue(self.runner.calls)
@@ -422,19 +422,19 @@ class FailureTests(_Setup):
     )
 
     def test_a_file_whose_hash_does_not_match_says_hash(self):
-        # Texto real do pip 26 diante de um hash que não confere: não é rede nem versão do Python.
+        # Real text of pip 26 for a hash that does not match: it is not the network or the Python version.
         self.runner.fail["pip"] = (1, list(self.HASH_MISMATCH))
         entry = self.failed(self.install())
         self.assertEqual(bootstrap.PIP_HASH_FAILED.format(file="requirements.txt"), entry["error"])
         self.assertIn("DO NOT MATCH THE HASHES", "\n".join(entry["output_tail"]))
         self.assertEqual(
             ["venv", "pip-bootstrap", "pip"], self.labels(VENV_LABELS)
-        )  # sem sonda: a venv não fica pronta
+        )  # no probe: the venv does not become ready
         pip_argv = next(argv for label, argv, _cwd, _env in self.runner.calls if label == "pip")
         self.assertIn("--require-hashes", pip_argv)
 
     def test_a_hash_mismatch_after_a_retried_connection_still_says_hash(self):
-        # O erro de hash é a falha final: um retry de rede antes dele, no mesmo log, não pode escondê-lo.
+        # The hash error is the final failure: a network retry before it, in the same log, must not hide it.
         tail = ("WARNING: Retrying ... NewConnectionError: Failed to establish a new connection", *self.HASH_MISMATCH)
         code, message = bootstrap._classify_pip_code(bootstrap.StepResult(1, tail), "requirements.txt")  # pylint: disable=protected-access
         self.assertEqual(("pip_hash", bootstrap.PIP_HASH_FAILED.format(file="requirements.txt")), (code, message))
@@ -480,7 +480,7 @@ class FailureTests(_Setup):
         self.assertNotIn("pip", self.runner.labels())
 
     def test_step_timeout_is_reported(self):
-        self.runner.fail["pip"] = (124, ["baixando…"])
+        self.runner.fail["pip"] = (124, ["downloading…"])
         entry = self.failed(self.install())
         self.assertIn("time limit", entry["error"])
 
@@ -735,16 +735,16 @@ class WhereTests(_Setup):
         self.assertIs(False, result["tools"]["managed"])
 
     def test_where_is_tolerant_of_a_broken_resolution(self):
-        with patch.object(_paths, "runtime_target", side_effect=ValueError("perfil quebrado")):
+        with patch.object(_paths, "runtime_target", side_effect=ValueError("broken profile")):
             result = bootstrap.where("venv")
-        self.assertIn("perfil quebrado", result["error"])
+        self.assertIn("broken profile", result["error"])
         self.assertEqual(0, cli.result_exit("setup", result))
 
 
 class NodeVersionTests(_Setup):
-    @unittest.skipIf(WINDOWS, "stub de shell no lugar do node")
+    @unittest.skipIf(WINDOWS, "shell stub in place of node")
     def test_an_old_node_after_the_runtime_is_ready_is_reported_by_setup_check_and_doctor(self):
-        self.install()  # o Node do PATH era suportado quando a `.tools` foi montada
+        self.install()  # the Node on PATH was supported when `.tools` was built
         old = _touch(self.base / "old-bin" / "node", "#!/bin/sh\necho v18.20.0\n")
         old.chmod(0o755)
         self.found["node"] = str(old)
@@ -810,7 +810,7 @@ class UpgradeTests(_Setup):
         self.assertEqual("2026.9.1", result["upgrade"]["version"])
 
     def test_upgrade_is_the_explicit_opt_out_from_hashes(self):
-        # `--upgrade ytdlp` pede a versão mais nova ao índice: não há hash a conferir de antemão.
+        # `--upgrade ytdlp` asks the index for the newest version: there is no hash to check in advance.
         self.runner.upgrade_to = "2026.9.1"
         self.install(upgrade="ytdlp")
         _label, argv, _cwd, _env = next(call for call in self.runner.calls if call[0] == "upgrade")
@@ -879,7 +879,7 @@ class RunStepTests(unittest.TestCase):
         self.assertEqual("59", done.output[-2])
 
     def test_pips_error_lines_survive_a_tail_full_of_expected_hashes(self):
-        # O pip lista um `Expected sha256` por hash do pacote (até 170): o corte da cauda não pode levar o diagnóstico.
+        # pip lists one `Expected sha256` per hash of the package (up to 170): the tail cut must not drop the diagnosis.
         code = (
             "print('Collecting websockets==17.1')\n"
             "print('ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE.')\n"

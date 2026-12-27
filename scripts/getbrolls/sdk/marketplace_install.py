@@ -1,33 +1,33 @@
-"""`plugins --action install --id <id>@<marketplace>`: instalar pela entrada do índice fixado.
+"""`plugins --action install --id <id>@<marketplace>`: install through the entry of the pinned index.
 
-O índice em cache (`marketplace.load_index`, sha256 conferido) diz de onde vem o
-plugin (`source`: repositório, commit, subpasta) e o que ele tem que ser
-(`content_sha256` e os campos do manifesto). Nada aqui relaxa o fluxo de dois
-passos do `install`:
+The cached index (`marketplace.load_index`, sha256 checked) says where the
+plugin comes from (`source`: repository, commit, subfolder) and what it has to be
+(`content_sha256` and the fields of the manifest). Nothing here loosens the two-step
+flow of `install`:
 
-- sem `--yes` a resposta é sempre a prévia, mesmo com `--expect`; o índice só
-  pré-preenche o `expect` e o comando `next`, que a pessoa (ou o agente, depois de
-  mostrar a prévia a ela) roda numa chamada separada;
-- o sha256 do conteúdo materializado diferente do `content_sha256` da entrada é
-  recusa dura (sem prévia nova), assim como um manifesto que diverge da entrada
-  em `id`, `version`, `sdk_api`, `requires_getbrolls`, `permissions`,
-  `contributes`, `requires`, `platforms` ou `license`; divergência só na
-  `description` vira aviso;
-- entrada retirada (`yanked`) é recusada; `deprecated` vira aviso; um id antigo
-  de `renames` é recusado com o comando do id atual (nunca troca sozinho);
-- `sdk_api`, `requires_getbrolls` e `platforms` da entrada são conferidos antes
-  de buscar qualquer coisa; o teto de marketplaces do perfil vale antes de tudo.
+- without `--yes` the answer is always the preview, even with `--expect`; the index only
+  fills in the `expect` and the `next` command, which the person (or the agent, after
+  showing them the preview) runs in a separate call;
+- a sha256 of the materialized content different from the `content_sha256` of the entry is a
+  hard refusal (with no new preview), and so is a manifest that differs from the entry
+  in `id`, `version`, `sdk_api`, `requires_getbrolls`, `permissions`,
+  `contributes`, `requires`, `platforms` or `license`; a difference only in the
+  `description` becomes a warning;
+- a withdrawn entry (`yanked`) is refused; `deprecated` becomes a warning; an old id
+  of `renames` is refused with the command of the current id (it never switches by itself);
+- `sdk_api`, `requires_getbrolls` and `platforms` of the entry are checked before
+  anything is fetched; the marketplace ceiling of the profile applies before everything.
 
-O `tier` da entrada é o que o índice DECLARA: só o índice oficial (nome e origem
-fixada, `marketplace.is_official`) sai com `tier_verified: true`; nos outros a saída
-diz "declared by the marketplace, not verified". Nunca afrouxa nenhuma regra.
+The `tier` of the entry is what the index DECLARES: only the official index (name and
+pinned origin, `marketplace.is_official`) comes out with `tier_verified: true`; in the others the output
+says "declared by the marketplace, not verified". It never loosens any rule.
 
-Um plugin que pede qualquer permissão só é confirmado com um valor derivado (o sha256
-do conteúdo amarrado às permissões), que o índice não traz e só a prévia mostra — o
-mesmo do update que acrescenta permissão. Limite conhecido: esse valor é derivado,
-não secreto; um agente pode calculá-lo. Ele atrapalha quem copia o sha do índice,
-mas não garante leitura humana: a prévia em chamada separada e a skill orientam
-mostrá-la à pessoa antes de confirmar. Plugin sem permissão confirma com o sha do índice.
+A plugin that asks for any permission is only confirmed with a derived value (the sha256
+of the content tied to the permissions), which the index does not carry and only the preview shows: the
+same as an update that adds a permission. Known limit: that value is derived,
+not secret; an agent can compute it. It gets in the way of copying the sha from the index,
+but it does not guarantee that a person read it: the preview in a separate call and the skill say
+to show it to the person before confirming. A plugin without permissions confirms with the sha of the index.
 """
 
 import hashlib
@@ -58,7 +58,7 @@ PREVIEW_NOTE = (
 
 
 def _refused(action, reason, exc, **fields):
-    """Registra a recusa (`marketplace_plugin_refused`: ação, motivo e o `error_code` do erro) e devolve `exc`."""
+    """Log the refusal (`marketplace_plugin_refused`: action, reason and `error_code`) and return `exc`."""
     return logs.refusal(_log, "marketplace_plugin_refused", exc, action=action, reason=reason, **fields)
 
 
@@ -67,7 +67,7 @@ def _search_hint(plugin_id):
 
 
 def find_entry(index, plugin_id, name):
-    """A entrada de `plugin_id` no índice; id renomeado ou ausente vira `ValueError` com a dica."""
+    """The entry of `plugin_id` in the index; a renamed or missing id becomes `ValueError` with the hint."""
     for entry in index["plugins"]:
         if entry["id"] == plugin_id:
             return entry
@@ -118,7 +118,7 @@ def _yanked(plugin_id, name):
 
 
 def entry_warnings(entry):
-    """Avisos que a entrada carrega por si (hoje, `deprecated`)."""
+    """Warnings that the entry itself carries (today, `deprecated`)."""
     deprecated = entry.get("deprecated")
     if not deprecated:
         return []
@@ -127,7 +127,7 @@ def entry_warnings(entry):
 
 
 def check_compatible(entry, action="install", marketplace_name=None):
-    """`sdk_api`, `requires_getbrolls` e `platforms` da entrada, conferidos antes de qualquer busca."""
+    """`sdk_api`, `requires_getbrolls` and `platforms` of the entry, checked before anything is fetched."""
     problem = compatibility_problem(
         {
             "sdk_api": entry["sdk_api"],
@@ -146,7 +146,7 @@ def check_compatible(entry, action="install", marketplace_name=None):
 
 
 def entry_spec(entry, pin, action="install"):
-    """A origem git da entrada; `"."` é o repositório do próprio marketplace."""
+    """The git origin of the entry; `"."` is the repository of the marketplace itself."""
     source = entry["source"]
     spec = git_source.parse_source(
         marketplace.resolve_repo(source["repo"], pin),
@@ -169,13 +169,13 @@ def entry_spec(entry, pin, action="install"):
 
 
 def origin_extra(entry, pin):
-    """O que a origem gravada em `plugins.json` ganha de quem instala pelo marketplace."""
+    """What the origin recorded in `plugins.json` gets when the plugin is installed through the marketplace."""
     return {"marketplace": pin.name, "tier": entry["tier"], "index_commit": pin.commit}
 
 
 def verifier(entry, warnings, extra_check=None, *, action="install", marketplace_name=None):
-    """`verify(manifest, sha256)` do `install_from`/`update_from`: o conteúdo materializado
-    tem que ser o da entrada. Os avisos (`description`) entram em `warnings`."""
+    """`verify(manifest, sha256)` for `install_from`/`update_from`: the materialized content
+    has to be the one of the entry. The warnings (`description`) go into `warnings`."""
     who = {"plugin": entry["id"], "marketplace": marketplace_name}
 
     def verify(manifest, sha):
@@ -212,7 +212,7 @@ def verifier(entry, warnings, extra_check=None, *, action="install", marketplace
 
 
 def resolve(ref):
-    """`(plugin_id, Pin, entrada)` de `<id>@<marketplace>`, com teto, índice e entrada conferidos."""
+    """`(plugin_id, Pin, entry)` of `<id>@<marketplace>`, with the ceiling, the index and the entry checked."""
     plugin_id, name = parse_plugin_ref(ref)
     if not marketplace.allowed(name):
         raise not_allowed(name, "install")
@@ -225,8 +225,8 @@ def resolve(ref):
 
 
 def market_block(entry, pin):
-    """O bloco `marketplace` da resposta: nome, commit do índice e tier da entrada (declarado,
-    com `tier_verified` só no índice oficial)."""
+    """The `marketplace` block of the answer: name, commit of the index and tier of the entry (declared,
+    with `tier_verified` only in the official index)."""
     return {"name": pin.name, "commit": pin.commit, **marketplace.tier_view(entry["tier"], _official(pin, entry))}
 
 
@@ -235,17 +235,17 @@ def _official(pin, entry):
 
 
 def with_warnings(plugin, warnings):
-    """`plugin` com `warnings` somados aos avisos que ele já traz."""
+    """`plugin` with `warnings` added to the warnings that it already has."""
     if warnings:
         plugin = {**plugin, "warnings": [*plugin.get("warnings", []), *warnings]}
     return plugin
 
 
 def install(ref: str, confirm: bool, expect: str | None) -> dict:
-    """Prévia (sem `confirm`, mesmo com `expect`) ou instalação de `<id>@<marketplace>`.
+    """Preview (without `confirm`, even with `expect`) or installation of `<id>@<marketplace>`.
 
-    Plugin que pede permissão: o `expect` exigido é o derivado de `_confirmation(entry, None)`
-    (o sha do índice sozinho é recusado); sem permissão, o sha do índice."""
+    A plugin that asks for permission: the required `expect` is the derived one of `_confirmation(entry, None)`
+    (the sha of the index alone is refused); without permission, the sha of the index."""
     _plugin_id, pin, entry = resolve(ref)
     required, added, increased = _confirmation(entry, None)
     if confirm:
@@ -268,7 +268,7 @@ def install(ref: str, confirm: bool, expect: str | None) -> dict:
 
 
 def reject_source_with_ref(args_source, pin_flags):
-    """`--source`/`--commit`/`--ref`/`--subdir` junto com `--id <id>@<marketplace>` é erro de uso."""
+    """`--source`/`--commit`/`--ref`/`--subdir` together with `--id <id>@<marketplace>` is a usage error."""
     used = [f"--{name}" for name, value in pin_flags.items() if value is not None]
     if args_source:
         used.insert(0, "--source")
@@ -296,13 +296,13 @@ _PERMISSIONS_DOMAIN = "getbrolls.permissions_increase/1"
 
 
 def marketplace_of(plugin_id: str) -> str | None:
-    """O marketplace gravado na origem de `plugin_id`, ou `None` (instalado por `--source` ou à mão)."""
+    """The marketplace recorded in the origin of `plugin_id`, or `None` (installed with `--source` or by hand)."""
     origin = (loader.read_state().get("sources") or {}).get(plugin_id) or {}
     return origin.get("marketplace")
 
 
 def _update_target(plugin_id, origin, action="update"):
-    """`(Pin, entrada, spec)` da atualização de `plugin_id` pelo marketplace da origem gravada."""
+    """`(Pin, entry, spec)` of the update of `plugin_id` through the marketplace of the recorded origin."""
     name = origin["marketplace"]
     who = {"plugin": plugin_id, "marketplace": name}
     if not marketplace.allowed(name):
@@ -362,8 +362,8 @@ def _update_target(plugin_id, origin, action="update"):
 
 
 def _same_content(plugin_id, entry):
-    """O instalado já tem o conteúdo da entrada? O mesmo `marketplace.has_update` do
-    `marketplace-update`: commit novo com o mesmo conteúdo não é update."""
+    """Does the installed plugin already have the content of the entry? The same `marketplace.has_update` as in
+    `marketplace-update`: a new commit with the same content is not an update."""
     return not marketplace.has_update(marketplace.installed_content(plugin_id), entry)
 
 
@@ -378,10 +378,10 @@ def _permissions_token(sha, added):
 
 
 def _confirmation(entry, current):
-    """`(expect exigido, permissions_added, aumentou?)`: com permissão nova (no install, `current`
-    é `None` e toda permissão declarada conta), o `expect` é um valor derivado que o índice não
-    traz e a prévia mostra (amarra o sha256 do conteúdo às permissões acrescentadas). É
-    derivado, não secreto: quem tem o índice consegue calculá-lo."""
+    """`(required expect, permissions_added, increased?)`: with a new permission (on install, `current`
+    is `None` and every declared permission counts), the `expect` is a derived value that the index does not
+    carry and the preview shows (it ties the sha256 of the content to the added permissions). It is
+    derived, not secret: whoever has the index can compute it."""
     added = loader.permissions_added(current["permissions"] if current else None, entry["permissions"])
     increased = any(added.values())
     sha = entry["content_sha256"]
@@ -401,13 +401,13 @@ def _check_update_expect(expect, required, entry, increased, installing=False):
             ),
             plugin=entry["id"],
         )
-    # A confirmação é anunciada uma vez só, pelo `install`/`update` que confere o sha256 do conteúdo depois.
+    # The confirmation is announced only once, by the `install`/`update` that checks the sha256 of the content later.
     plugin_install.check_expect(expect, required, action=action, plugin_id=entry["id"], announce=False)
 
 
 def update(plugin_id: str, confirm: bool, expect: str | None) -> dict:
-    """Prévia (com o diff) ou atualização de um plugin instalado pelo marketplace, pela entrada
-    do índice fixado (rode `marketplace-update` antes para ver novidade; nada de rede até materializar)."""
+    """Preview (with the diff) or update of a plugin installed through the marketplace, by the entry
+    of the pinned index (run `marketplace-update` first to see what is new; no network until it materializes)."""
     origin = (loader.read_state().get("sources") or {}).get(plugin_id) or {}
     if not origin.get("marketplace"):
         raise _refused(
@@ -477,13 +477,13 @@ def _plan_row(plugin_id, origin):
 
 
 def update_all(confirm: bool, expect: str | None) -> dict:
-    """Prévia das atualizações de todos os plugins instalados por marketplace, sem rede nem mudança.
+    """Preview of the updates of every plugin installed through a marketplace, with no network and no change.
 
-    Nesta versão só lista: cada linha traz versão de/para, tier, permissões
-    acrescentadas e o comando da prévia por id. `auto_update_eligible` é a política
-    exibida (tier `official`/`verified` verificado — só no índice oficial — e nenhuma
-    permissão nova); a comunidade e o tier só declarado nunca são elegíveis. Confirmar
-    em lote (`--yes`/`--expect`) é erro de uso."""
+    In this version it only lists: each row has the from/to version, the tier, the added
+    permissions and the command of the preview per id. `auto_update_eligible` is the policy
+    shown (a verified `official`/`verified` tier, only in the official index, and no new
+    permission); the community tier and a tier that is only declared are never eligible. Confirming
+    in a batch (`--yes`/`--expect`) is a usage error."""
     if confirm or expect:
         raise _refused(
             "update_all",
@@ -506,7 +506,7 @@ def update_all(confirm: bool, expect: str | None) -> dict:
             skipped.append({"id": plugin_id, "marketplace": origin["marketplace"], "reason": str(exc)})
             continue
         except OSError as exc:
-            # `marketplaces.json` que não dá para ler vira linha `skipped` com o motivo de E/S: a prévia continua.
+            # An unreadable `marketplaces.json` becomes a `skipped` row with the I/O reason: the preview goes on.
             reason = marketplace.portable_text(labels.os_message(exc))
             skipped.append({"id": plugin_id, "marketplace": origin["marketplace"], "reason": reason})
             continue
@@ -533,13 +533,13 @@ def update_all(confirm: bool, expect: str | None) -> dict:
     }
 
 
-# --- origem gravada (list e doctor) ---------------------------------------------
+# --- recorded origin (list and doctor) ---------------------------------------------
 
 ORIGIN_VIEW_KEYS = ("source", "commit", "ref", "subdir", "marketplace", "tier", "index_commit")
 
 
 def _unlisted_notice(index, plugin_id, name):
-    """O aviso de um plugin instalado que não está em `plugins` do índice: incompatível, renomeado ou sumido."""
+    """The warning for an installed plugin that is not in `plugins` of the index: incompatible, renamed or gone."""
     odd = marketplace.incompatible_entry(index, plugin_id)
     if odd is not None:
         return marketplace.incompatible_message(name, plugin_id, odd)
@@ -550,7 +550,7 @@ def _unlisted_notice(index, plugin_id, name):
 
 
 def _marketplace_notice(plugin_id, name):
-    """O que o índice fixado diz hoje do plugin instalado: retirado, obsoleto, renomeado, sumido."""
+    """What the pinned index says today about the installed plugin: withdrawn, deprecated, renamed, gone."""
     try:
         if name not in marketplace.read_state()["marketplaces"]:
             return f"The marketplace {name} was removed; the plugin stays installed, with no updates from it."
@@ -558,8 +558,8 @@ def _marketplace_notice(plugin_id, name):
     except ValueError as exc:
         return marketplace.portable_text(exc)
     except OSError as exc:
-        # `marketplaces.json` que não dá para ler (pasta, FIFO, sem permissão) vira aviso de E/S, sem mandar
-        # apagar: o plugin continua listado no `list` e no `doctor`.
+        # A `marketplaces.json` that cannot be read (folder, FIFO, no permission) becomes an I/O warning, without
+        # saying to delete it: the plugin is still listed in `list` and in `doctor`.
         return marketplace.portable_text(labels.os_message(exc))
     entry = next((item for item in index["plugins"] if item["id"] == plugin_id), None)
     if entry is None:
@@ -571,9 +571,9 @@ def _marketplace_notice(plugin_id, name):
 
 
 def plugin_origins() -> dict:
-    """`{id: origem}` dos plugins instalados por `install`: as chaves de `ORIGIN_VIEW_KEYS`
-    (`None` quando não há) e `marketplace_notice` (o aviso do índice fixado, sem rede).
-    Lê só `plugins.json` e o cache dos índices; nunca roda código de plugin."""
+    """`{id: origin}` of the plugins installed by `install`: the keys of `ORIGIN_VIEW_KEYS`
+    (`None` when there is none) and `marketplace_notice` (the warning of the pinned index, with no network).
+    Reads only `plugins.json` and the cache of the indexes; never runs plugin code."""
     sources = loader.read_state().get("sources") or {}
     views = {}
     for plugin_id, origin in sources.items():

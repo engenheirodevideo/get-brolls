@@ -1,12 +1,12 @@
-"""Abrir e copiar arquivo da pessoa sem seguir link: o core usa, o plugin nunca chama.
+"""Open and copy the person's file without following a link: the core uses this, a plugin never calls it.
 
-`api.local_file` (rota de plugin) e a cópia de mídia achada por um resolvedor passam
-por aqui. Tudo é conferido pelo DESCRITOR aberto (`fstat`), não pelo caminho: um link
-trocado entre a conferência e a abertura não é seguido, uma FIFO não trava e o teto
-é contado nos bytes de fato lidos.
+`api.local_file` (plugin route) and the copy of media found by a resolver go through
+here. Everything is checked on the open DESCRIPTOR (`fstat`), not on the path: a link
+swapped in between the check and the open is not followed, a FIFO does not block and the
+limit is counted on the bytes actually read.
 
-As funções levantam `UnsafeFileError` com um `reason` curto; quem chama escreve a
-mensagem para a pessoa (cada uso nomeia o arquivo do seu jeito).
+The functions raise `UnsafeFileError` with a short `reason`; the caller writes the
+message for the person (each use names the file in its own way).
 """
 
 import os
@@ -18,10 +18,10 @@ from .files import is_link
 
 CHUNK_BYTES = 1024 * 1024
 
-# Motivos de `UnsafeFileError`.
+# `reason` values of `UnsafeFileError`.
 OPEN_FAILED = "open"
 NOT_REGULAR = "not_regular"
-LINKED = "linked"  # mais de um nome no disco (hardlink): pode ser um arquivo de fora da raiz
+LINKED = "linked"  # more than one name on disk (hardlink): it may be a file from outside the root
 TOO_BIG = "too_big"
 TARGET_EXISTS = "exists"
 TARGET_FAILED = "create"
@@ -30,9 +30,9 @@ OUTSIDE = "outside"
 
 
 class UnsafeFileError(Exception):
-    """Recusa do core ao abrir, conferir ou copiar; `type_name` é o tipo do `OSError` de origem."""
+    """Refusal by the core to open, check or copy; `type_name` is the type of the original `OSError`."""
 
-    # O código que o `event=op` dá à recusa (`logs.error_code`): dado recusado, não bug.
+    # The code that `event=op` gives the refusal (`logs.error_code`): refused data, not a bug.
     error_code = "INVALID_DATA"
 
     def __init__(self, reason, type_name=None):
@@ -55,14 +55,14 @@ def _check_fd(fd, single_link):
 
 
 def open_regular(path, *, single_link=True):
-    """`(fd, stat)` de um arquivo regular aberto só para leitura, sem seguir link.
+    """`(fd, stat)` of a regular file opened for reading only, without following a link.
 
-    `O_NOFOLLOW` recusa um link no último componente e `O_NONBLOCK` não deixa uma
-    FIFO travar; o tipo é conferido no próprio descritor. Com `single_link`, um
-    arquivo com mais de um nome (`st_nlink != 1`) é recusado: um hardlink dentro da
-    raiz pode apontar para um arquivo de fora dela. No Windows, onde `O_NOFOLLOW`
-    não existe, um link simbólico ou junction é recusado antes de abrir. Quem recebe
-    o descritor fecha; numa recusa ele já sai fechado.
+    `O_NOFOLLOW` refuses a link in the last component and `O_NONBLOCK` does not let a
+    FIFO block; the type is checked on the descriptor itself. With `single_link`, a
+    file with more than one name (`st_nlink != 1`) is refused: a hardlink inside the
+    root may point at a file outside it. On Windows, where `O_NOFOLLOW` does not
+    exist, a symbolic link or junction is refused before the open. Whoever receives
+    the descriptor closes it; on a refusal it is already closed.
     """
     if not hasattr(os, "O_NOFOLLOW") and is_link(Path(path)):
         raise UnsafeFileError(OPEN_FAILED, "OSError")
@@ -83,9 +83,9 @@ def _same(a, b):
 
 
 def within_roots(path, roots):
-    """`path` (já resolvido) fica dentro de alguma raiz? Comparado pelo arquivo de
-    verdade (dispositivo + inode de cada pasta acima dele), não pelo texto: num disco
-    que não diferencia caixa, `.../SONS/a.wav` fica dentro da raiz `.../Sons`."""
+    """Is `path` (already resolved) inside one of the roots? Compared by the real file
+    (device + inode of each folder above it), not by the text: on a case-insensitive
+    disk, `.../SOUNDS/a.wav` is inside the root `.../Sounds`."""
     parents = []
     for parent in Path(path).parents:
         try:
@@ -105,15 +105,15 @@ def within_roots(path, roots):
 
 
 def still_under(path, roots, fd):
-    """Depois de abrir `path`: o arquivo que o descritor segura ainda é o que o
-    caminho aponta, e o caminho, resolvido de novo, ainda fica dentro de uma raiz.
+    """After `path` is opened: the file that the descriptor holds is still the one the
+    path points at, and the path, resolved again, is still inside a root.
 
-    `O_NOFOLLOW` só vale para o último pedaço do caminho; uma pasta do meio trocada
-    por um link entre a conferência da raiz e a abertura levaria a um arquivo de
-    fora. Aqui isso vira `OUTSIDE` (o caminho agora sai da raiz) ou `CHANGED` (o
-    caminho aponta para outro arquivo que não o aberto). É a conferência de
-    `open_under` onde `os.open` não aceita `dir_fd` (Windows); ela ainda deixa uma
-    janela para quem troca a pasta mais de uma vez durante a conferência."""
+    `O_NOFOLLOW` only covers the last part of the path; a folder in the middle swapped
+    for a link between the check of the root and the open would lead to a file
+    outside. Here that becomes `OUTSIDE` (the path now leaves the root) or `CHANGED` (the
+    path points at a file other than the open one). It is the check of
+    `open_under` where `os.open` does not take `dir_fd` (Windows); it still leaves
+    a window for someone who swaps the folder more than once during the check."""
     try:
         resolved = Path(path).resolve(strict=True)
     except (OSError, RuntimeError, ValueError):
@@ -121,7 +121,7 @@ def still_under(path, roots, fd):
     if not within_roots(resolved, roots):
         raise UnsafeFileError(OUTSIDE)
     try:
-        held = os.stat(fd)  # noqa: PTH116 - stat do descritor aberto (o mesmo que fstat)
+        held = os.stat(fd)  # noqa: PTH116 - stat of the open descriptor (the same as fstat)
         current = resolved.stat()
         again = Path(path).resolve(strict=True)
     except (OSError, RuntimeError, ValueError):
@@ -133,8 +133,8 @@ def still_under(path, roots, fd):
 
 _DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
 _WALK_FLAGS = _DIR_FLAGS | getattr(os, "O_NOFOLLOW", 0)
-# Descer da raiz pasta por pasta exige `os.open`/`os.stat` com `dir_fd` e as flags
-# `O_DIRECTORY`/`O_NOFOLLOW` (POSIX). Sem isso (Windows), vale `still_under`.
+# Going down from the root folder by folder needs `os.open`/`os.stat` with `dir_fd` and the flags
+# `O_DIRECTORY`/`O_NOFOLLOW` (POSIX). Without that (Windows), `still_under` applies.
 _BY_COMPONENT = (
     os.open in os.supports_dir_fd
     and os.stat in os.supports_dir_fd
@@ -143,9 +143,9 @@ _BY_COMPONENT = (
 )
 
 
-# Pastas acima da raiz (e a própria raiz): abertas só para busca quando o sistema deixa
-# (`O_PATH` no Linux, `O_SEARCH` no macOS), então uma pasta com permissão só de passagem
-# (`--x`) no caminho continua valendo; sem isso, leitura.
+# Folders above the root (and the root itself): opened for search only when the system allows it
+# (`O_PATH` on Linux, `O_SEARCH` on macOS), so a folder with pass-through permission only
+# (`--x`) on the way still works; without that, for reading.
 _SEARCH_FLAGS = (
     (getattr(os, "O_PATH", 0) or getattr(os, "O_SEARCH", 0) or os.O_RDONLY)
     | getattr(os, "O_DIRECTORY", 0)
@@ -154,19 +154,19 @@ _SEARCH_FLAGS = (
 
 
 def _open_at(name, flags, dir_fd=None):
-    """`os.open` de `name` relativo à pasta `dir_fd` (ou do caminho `name`, sem ela)."""
+    """`os.open` of `name` relative to the folder `dir_fd` (or of the path `name`, without it)."""
     # effect-exempt: read-only opens of the descriptor walk (walk, search, read flags); copy_from_fd logs writes
     return os.open(name, flags, dir_fd=dir_fd)
 
 
 def _root_and_parts(path, roots):
-    """`(raiz, stat da raiz, partes do caminho abaixo dela)` para `path`.
+    """`(root, stat of the root, parts of the path below it)` for `path`.
 
-    Resolve só a pasta de `path` (um link no último pedaço continua recusado na
-    abertura, como no `O_NOFOLLOW`) e escolhe a raiz que a contém comparando
-    dispositivo + inode de cada pasta acima dele, como `within_roots`. A raiz é lida
-    com `lstat`: ela já foi resolvida no registro, então uma raiz que agora é um link
-    (trocada depois) não vale e o caminho fica `OUTSIDE`."""
+    It resolves only the folder of `path` (a link in the last part is still refused at
+    the open, as with `O_NOFOLLOW`) and picks the root that contains it by comparing
+    device + inode of each folder above it, like `within_roots`. The root is read
+    with `lstat`: it was already resolved at registration, so a root that is now a link
+    (swapped later) does not count and the path is `OUTSIDE`."""
     target = Path(path)
     try:
         resolved = target.parent.resolve(strict=True) / target.name
@@ -194,8 +194,8 @@ def _root_and_parts(path, roots):
 
 
 def _refused_folder(dir_fd, name, exc):
-    """Recusa de uma pasta (a raiz ou uma do meio) que não abriu: um link no lugar dela é
-    `OUTSIDE` (o caminho sairia da raiz por ali); qualquer outra falha é `OPEN_FAILED`."""
+    """Refusal of a folder (the root or one in the middle) that did not open: a link in its place is
+    `OUTSIDE` (the path would leave the root there); any other failure is `OPEN_FAILED`."""
     try:
         info = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
     except OSError:
@@ -206,8 +206,8 @@ def _refused_folder(dir_fd, name, exc):
 
 
 def _open_folder_at(dir_fd, name):
-    """Descritor da pasta `name` dentro de `dir_fd` (ou do caminho `name`, sem ela),
-    com `O_DIRECTORY|O_NOFOLLOW`."""
+    """Descriptor of the folder `name` inside `dir_fd` (or of the path `name`, without it),
+    with `O_DIRECTORY|O_NOFOLLOW`."""
     try:
         return _open_at(name, _WALK_FLAGS, dir_fd)
     except OSError as exc:
@@ -215,8 +215,8 @@ def _open_folder_at(dir_fd, name):
 
 
 def _refused_root_part(dir_fd, name, exc):
-    """Recusa de uma pasta do caminho da raiz que não abriu: link, pasta que sumiu ou algo
-    que não é pasta é `OUTSIDE` (o caminho já resolvido mudou); o resto é `OPEN_FAILED`."""
+    """Refusal of a folder on the path of the root that did not open: a link, a folder that is gone or something
+    that is not a folder is `OUTSIDE` (the already resolved path changed); the rest is `OPEN_FAILED`."""
     if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
         return UnsafeFileError(OUTSIDE)
     try:
@@ -229,23 +229,23 @@ def _refused_root_part(dir_fd, name, exc):
 
 
 def open_root(root):
-    """Descritor da pasta `root`, descendo da âncora (`/` ou a unidade) um nome por vez.
+    """Descriptor of the folder `root`, going down from the anchor (`/` or the drive) one name at a time.
 
-    `root` é um caminho já resolvido (sem link por construção): cada nome é aberto com
-    `O_DIRECTORY|O_NOFOLLOW` relativo à pasta anterior, então uma pasta acima da raiz,
-    ou a própria raiz, trocada por link depois de resolvida é `OUTSIDE` — como um nome
-    que sumiu ou deixou de ser pasta. Só no POSIX (`dir_fd`); quem recebe o descritor
-    fecha, e numa recusa as pastas abertas no caminho já saem fechadas.
+    `root` is an already resolved path (without links by construction): each name is opened with
+    `O_DIRECTORY|O_NOFOLLOW` relative to the previous folder, so a folder above the root,
+    or the root itself, swapped for a link after it was resolved is `OUTSIDE`, like a name
+    that is gone or is no longer a folder. POSIX only (`dir_fd`); whoever receives the descriptor
+    closes it, and on a refusal the folders opened on the way are already closed.
 
     Args:
-        root: caminho absoluto e já resolvido da raiz.
+        root: absolute and already resolved path of the root.
 
     Returns:
-        O descritor da raiz.
+        The descriptor of the root.
 
     Raises:
-        UnsafeFileError: `OUTSIDE` (link, nome que sumiu, não é pasta, caminho relativo)
-            ou `OPEN_FAILED` (outra falha ao abrir, com o tipo do erro).
+        UnsafeFileError: `OUTSIDE` (a link, a name that is gone, not a folder, a relative path)
+            or `OPEN_FAILED` (another failure to open, with the type of the error).
     """
     path = Path(root)
     if not path.is_absolute():
@@ -269,7 +269,7 @@ def open_root(root):
 
 
 def _open_file_at(dir_fd, name):
-    """Descritor do arquivo `name` dentro de `dir_fd`, com as flags de `open_regular`."""
+    """Descriptor of the file `name` inside `dir_fd`, with the flags of `open_regular`."""
     try:
         return _open_at(name, _READ_FLAGS, dir_fd)
     except OSError as exc:
@@ -277,21 +277,21 @@ def _open_file_at(dir_fd, name):
 
 
 def _open_by_component(path, roots, single_link):
-    """`open_under` no POSIX: desce da raiz uma pasta por vez, pelo descritor.
+    """`open_under` on POSIX: goes down from the root one folder at a time, by the descriptor.
 
-    A raiz é aberta por `open_root`, descendo da âncora um nome por vez sem seguir link
-    (ela já foi resolvida: se ela ou uma pasta acima dela agora é um link, é `OUTSIDE`),
-    e conferida pelo descritor (mesmo dispositivo + inode do `lstat` da raiz escolhida);
-    cada pasta do meio é aberta com `O_DIRECTORY|O_NOFOLLOW` relativa à anterior, e o
-    arquivo com as flags de `open_regular` relativas à última. Nenhum link é seguido
-    depois da escolha da raiz: trocar uma pasta do meio, a raiz ou uma pasta acima dela
-    por um link — uma vez ou várias, antes ou durante a abertura — nunca leva a um
-    arquivo de fora dela. Toda pasta aberta na descida é fechada; numa recusa o
-    arquivo também sai fechado."""
+    The root is opened by `open_root`, going down from the anchor one name at a time without following a link
+    (it was already resolved: if it or a folder above it is now a link, it is `OUTSIDE`),
+    and checked by the descriptor (same device + inode as the `lstat` of the chosen root);
+    each folder in the middle is opened with `O_DIRECTORY|O_NOFOLLOW` relative to the previous one, and
+    the file with the flags of `open_regular` relative to the last one. No link is followed
+    after the root is chosen: swapping a folder in the middle, the root or a folder above it
+    for a link, once or many times, before or during the open, never leads to a
+    file outside it. Every folder opened on the way down is closed; on a refusal the
+    file is closed too."""
     root, root_info, parts = _root_and_parts(path, roots)
     dir_fd = open_root(root)
     try:
-        if not _same(os.stat(dir_fd), root_info):  # noqa: PTH116 - stat do descritor aberto (o mesmo que fstat)
+        if not _same(os.stat(dir_fd), root_info):  # noqa: PTH116 - stat of the open descriptor (the same as fstat)
             raise UnsafeFileError(CHANGED)
         for name in parts[:-1]:
             child_fd = _open_folder_at(dir_fd, name)
@@ -309,12 +309,12 @@ def _open_by_component(path, roots, single_link):
 
 
 def open_under(path, roots, *, single_link=True):
-    """`(fd, stat)` de um arquivo regular dentro de uma das `roots`, sem seguir link.
+    """`(fd, stat)` of a regular file inside one of the `roots`, without following a link.
 
-    No POSIX, a abertura desce da raiz pasta por pasta (`_open_by_component`): o
-    arquivo aberto está dentro da raiz por construção, não por uma conferência feita
-    depois. Onde `os.open` não aceita `dir_fd` (Windows), é `open_regular` +
-    `still_under`. Numa recusa o descritor já sai fechado."""
+    On POSIX, the open goes down from the root folder by folder (`_open_by_component`): the
+    open file is inside the root by construction, not by a check made
+    afterwards. Where `os.open` does not take `dir_fd` (Windows), it is `open_regular` +
+    `still_under`. On a refusal the descriptor is already closed."""
     if _BY_COMPONENT:
         return _open_by_component(path, roots, single_link)
     fd, info = open_regular(path, single_link=single_link)
@@ -327,9 +327,9 @@ def open_under(path, roots, *, single_link=True):
 
 
 def copy_from_fd(fd, target, cap, *, mode=0o600, hasher=None):
-    """Copia do descritor já conferido para `target`, criado exclusivo e sem seguir
-    link, com teto nos bytes de fato lidos; apaga o destino parcial se falhar. Com
-    `hasher` (um `hashlib`), cada pedaço gravado também entra nele, no mesmo passe."""
+    """Copy from the already checked descriptor to `target`, created exclusively and without following
+    a link, with a limit on the bytes actually read; delete the partial target on a failure. With
+    `hasher` (a `hashlib` one), each chunk written also goes into it, in the same pass."""
     target = Path(target)
     with effects.op("fs.copy", target) as copying:
         # Where `O_NOFOLLOW` is missing (Windows) `O_EXCL` does not stop a dangling link: the
@@ -364,13 +364,13 @@ def copy_from_fd(fd, target, cap, *, mode=0o600, hasher=None):
 
 
 def recheck(fd_or_path, st_dev, st_ino, st_size, roots=None):
-    """Confere, na hora da cópia, que o arquivo ainda é o mesmo que foi achado antes.
+    """Check, at copy time, that the file is still the same one that was found before.
 
-    Com um caminho, abre de novo e devolve `(fd, stat)` — quem chama copia desse
-    descritor e o fecha; com `roots`, a abertura é a de `open_under` (o caminho
-    ainda fica dentro de uma raiz). Com um descritor, só confere e devolve
-    `(fd, stat)`, sem fechá-lo. Arquivo trocado (outro `st_dev`/`st_ino`), com outro
-    tamanho, que deixou de ser regular ou ganhou outro nome no disco é recusado.
+    With a path, it opens again and returns `(fd, stat)`: the caller copies from that
+    descriptor and closes it; with `roots`, the open is the one of `open_under` (the path
+    is still inside a root). With a descriptor, it only checks and returns
+    `(fd, stat)`, without closing it. A file that was swapped (another `st_dev`/`st_ino`), has
+    another size, is no longer regular or got another name on disk is refused.
     """
     if type(fd_or_path) is int:
         fd, info = fd_or_path, _check_fd(fd_or_path, single_link=True)

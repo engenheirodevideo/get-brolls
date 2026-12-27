@@ -1,26 +1,27 @@
-"""Toda dica do getbrolls cita subcomando, flag e escolha que existem (docs/CODE_STYLE.md, "Comando novo").
+"""Every getbrolls hint names a subcommand, flag and choice that exist (docs/CODE_STYLE.md, "New command").
 
-Fontes, lidas do código e dos documentos sem rodar comando nenhum (cada uma com um rótulo):
-- `template`: os degraus de `guidance.TEMPLATES` (o `do.command` de `status`, `brief` e `deliver`);
-- `cli_hint`: cada chamada a `cli_hint(...)`;
-- `rename`: o nome novo de cada `Rename(...)`, `renamed.usage(...)` e `renamed.unavailable(...)` (o antigo, não: é
-  o que saiu);
-- `span`: todo trecho entre crases de um texto do produto (docstring não conta) que começa por um subcomando, por
-  um comando que não existe (`draft --action new`: palavra seguida de `--flag`, fora de `NOT_GETBROLLS`) ou por uma
-  flag (vale pelo comando do trecho anterior do mesmo texto);
-- `concat`: o mesmo, num texto montado por `+` (os pedaços literais se juntam; o resto vira `VALOR`);
-- `prefix`: o texto que começa pelo prefixo da CLI (`cli_prefix_text()`, `_cli_prefix()`, `_command(...)`);
-- `bare`: comando em prosa, sem crases (`rode plugins --action new`): só subcomando, flag e escolha são conferidos;
-- `doc`: os mesmos trechos em `SKILL.md`, `commands/` e `references/` (a skill e o que o agente lê).
+Sources, read from the code and the documents without running any command (each one with a label):
+- `template`: the steps of `guidance.TEMPLATES` (the `do.command` of `status`, `brief` and `deliver`);
+- `cli_hint`: each call to `cli_hint(...)`;
+- `rename`: the new name in each `Rename(...)`, `renamed.usage(...)` and `renamed.unavailable(...)` (not the old
+  one: that is what went away);
+- `span`: every span in backticks of a text of the product (a docstring does not count) that starts with a
+  subcommand, with a command that does not exist (`draft --action new`: a word followed by `--flag`, outside
+  `NOT_GETBROLLS`) or with a flag (it belongs to the command of the previous span of the same text);
+- `concat`: the same, in a text built with `+` (the literal pieces are joined; the rest becomes `VALUE`);
+- `prefix`: the text that starts with the CLI prefix (`cli_prefix_text()`, `_cli_prefix()`, `_command(...)`);
+- `bare`: a command in prose, without backticks (`run plugins --action new`): only the subcommand, the flag and the
+  choice are checked;
+- `doc`: the same spans in `SKILL.md`, `commands/` and `references/` (the skill and what the agent reads).
 
-Lugar para a pessoa preencher é uma palavra em MAIÚSCULAS (`NOME`, `PROJETO`, `RECEITA`) ou `"…"` entre
-aspas; `<nome>` e reticências soltas (`...`, `…`) são proibidos, também fora das crases quando vêm depois de uma
-flag. Campo de f-string ou argumento que não é texto literal vale por qualquer valor (`VALOR`); numa flag com
-`choices` o `VALOR` sozinho vale por qualquer escolha e `showVALOR` por qualquer escolha que comece por `show`,
-mas `NOME` não vale (a flag tem lista), e `__KIND__` é marca que o gerador troca. Um `*escopo` passado a
-`cli_hint` vale por flags quaisquer e fica de fora. A dica pode abreviar (deixar de fora uma opção obrigatória);
-nomear subcomando, flag ou escolha que não existe, ou deixar um posicional que o subcomando recusaria
-(`roteiro new`, `--by SEU NOME`), não. Docstring não é lida: não é texto de ajuda.
+A place for the person to fill in is a word in UPPERCASE (`NAME`, `PROJECT`, `RECIPE`) or `"…"` between quotes;
+`<name>` and loose ellipses (`...`, `…`) are forbidden, also outside the backticks when they come after a flag. An
+f-string field or an argument that is not literal text stands for any value (`VALUE`); in a flag with `choices`,
+`VALUE` alone stands for any choice and `showVALUE` for any choice that starts with `show`, but `NAME` does not (the
+flag has a list), and `__KIND__` is a mark that the generator replaces. A `*scope` passed to `cli_hint` stands for
+any flags and is left out. The hint may abbreviate (leave out a required option); it may not name a subcommand, flag
+or choice that does not exist, nor leave a positional that the subcommand would refuse (`roteiro new`,
+`--by YOUR NAME`). A docstring is not read: it is not help text.
 """
 
 import argparse
@@ -32,7 +33,7 @@ import unittest
 from fnmatch import fnmatchcase
 from functools import cache
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import _paths, brief, cli, cli_parser, guidance
@@ -42,15 +43,15 @@ DOCS = ("SKILL.md", "skills/get-brolls/SKILL.md", "commands/*.md", "references/*
 PREFIXES = (("getbrolls",), ("python3", "scripts/gb.py"))
 PREFIX_CALLS = ("cli_prefix_text", "_cli_prefix", "_command")
 PREFIX_TEXT = "getbrolls"
-HOLE = "VALOR"
+HOLE = "VALUE"
 ANGLE_RE = re.compile(r"<[^<>]*>")
 QUOTED_RE = re.compile(r'"[^"]*"')
-SPAN_RE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")  # crase simples: ``` abre bloco de código, não trecho
+SPAN_RE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")  # a single backtick: ``` opens a code block, not a span
 WORD_RE = re.compile(r"[a-z][a-z-]*")
-MARKER_RE = re.compile(r"__[A-Z0-9_]+__")  # marca que o gerador troca (`scaffold`), não texto para a pessoa
-EXTERNAL = "<externo>"  # o trecho anterior era de outro programa: as flags dele não são do getbrolls
+MARKER_RE = re.compile(r"__[A-Z0-9_]+__")  # a mark that the generator (`scaffold`) replaces, not text for the person
+EXTERNAL = "<external>"  # the previous span was from another program: its flags are not from getbrolls
 PLACEHOLDER_RE = re.compile(r"--[a-z][a-z0-9-]*\s+(?:<[^<>\s]+>|\.\.\.|…)")
-# Comandos que não são do getbrolls e podem aparecer entre crases seguidos de `--flag`.
+# Commands that are not from getbrolls and may appear in backticks followed by `--flag`.
 NOT_GETBROLLS = frozenset(
     {
         "git",
@@ -70,8 +71,9 @@ NOT_GETBROLLS = frozenset(
         "hyperframes",
     }
 )
-# Trechos que o ouro da 2.5 pina byte a byte: só mudam junto com a regravação do ouro (`GB_UPDATE_GOLDEN=1`).
-# (arquivo, dica, pedaço do texto em volta) → caso do ouro; o pedaço separa duas dicas iguais no mesmo arquivo.
+# Spans that the 2.5 golden files pin byte by byte: they only change when the golden files are recorded again
+# (`GB_UPDATE_GOLDEN=1`).
+# (file, hint, piece of the text around it) → golden case; the piece tells two equal hints in the same file apart.
 GOLDEN_PINNED: dict[tuple[str, str, str], str] = {
     (
         "scripts/getbrolls/guidance.py",
@@ -99,7 +101,7 @@ def subparsers():
 
 @cache
 def global_flags():
-    """As flags que valem antes de qualquer subcomando (`--env-file`, `--profile`, `--json`…)."""
+    """The flags that are valid before any subcommand (`--env-file`, `--profile`, `--json`…)."""
     return frozenset(cli.build_parser()._option_string_actions)  # pylint: disable=protected-access
 
 
@@ -148,9 +150,9 @@ def _call_text(node):
 
 
 def text_of(node):
-    """Texto de uma constante, f-string, soma de textos ou comando montado; `None` quando não é texto literal.
+    """Text of a constant, f-string, sum of texts or built command; `None` when it is not literal text.
 
-    Campo de f-string e parte que não é literal viram `VALOR`; o prefixo da CLI vira `getbrolls`.
+    An f-string field and a part that is not literal become `VALUE`; the CLI prefix becomes `getbrolls`.
     """
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
@@ -187,7 +189,7 @@ def _is_cli_hint(call):
 
 
 def _holds_hint_call(node):
-    """A soma que carrega uma chamada de dica (`"…" + cli_hint(…)`) não é lida inteira: a chamada vale sozinha."""
+    """The sum that carries a hint call (`"…" + cli_hint(…)`) is not read as a whole: the call stands on its own."""
     return any(isinstance(item, ast.Call) and (_is_cli_hint(item) or _is_renamed_call(item)) for item in ast.walk(node))
 
 
@@ -203,12 +205,12 @@ def _strip_prefix(tokens):
         if tuple(tokens[: len(prefix)]) == prefix:
             return tokens[len(prefix) :]
     if len(tokens) > 1 and tokens[0] == "python3" and tokens[1].endswith("scripts/gb.py"):
-        return tokens[2:]  # `python3 "${RAIZ}/scripts/gb.py"` nos documentos da skill
+        return tokens[2:]  # `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py"` in the skill documents
     return tokens
 
 
 def _span_command(span, previous):
-    """O comando que o trecho entre crases diz, ou `None` quando ele não fala do getbrolls."""
+    """The command that the span in backticks says, or `None` when it is not about getbrolls."""
     tokens = _strip_prefix(_words(span))
     if not tokens:
         return None
@@ -216,7 +218,7 @@ def _span_command(span, previous):
     if first in subparsers():
         return span
     if first.startswith("--"):
-        if previous == EXTERNAL:  # flag de um comando que não é do getbrolls
+        if previous == EXTERNAL:  # a flag of a command that is not from getbrolls
             return None
         return span if first.partition("=")[0] in global_flags() or not previous else f"{previous} {span}"
     if WORD_RE.fullmatch(first) and first not in NOT_GETBROLLS and len(tokens) > 1 and tokens[1].startswith("--"):
@@ -225,7 +227,7 @@ def _span_command(span, previous):
 
 
 def span_commands(text):
-    """Os comandos entre crases de `text`: com subcomando, com comando que não existe ou só com flags."""
+    """The commands in backticks of `text`: with a subcommand, with a command that does not exist or only with flags."""
     found = []
     previous = None
     for span in SPAN_RE.findall(text):
@@ -237,14 +239,15 @@ def span_commands(text):
             continue
         found.append(command)
         tokens = _strip_prefix(_words(command))
-        # Só o nome (`status`, `preview`) não tira o comando que já vinha com flags: é menção, não comando.
+        # The name alone (`status`, `preview`) does not replace the command that already had flags: it is a mention,
+        # not a command.
         if tokens and tokens[0] in subparsers() and (len(tokens) > 1 or previous in (None, EXTERNAL)):
             previous = tokens[0]
     return found
 
 
 def _bare_flag(parser, tokens):
-    """Flags (e o valor de cada uma) em sequência a partir de `tokens`; para na primeira palavra solta."""
+    """Flags (and the value of each one) in sequence from the start of `tokens`; stops at the first loose word."""
     options = parser._option_string_actions  # pylint: disable=protected-access
     taken = []
     index = 0
@@ -264,39 +267,39 @@ def _bare_flag(parser, tokens):
 
 
 def bare_commands(text):
-    """Comandos em prosa (`rode plugins --action new`): subcomando conhecido seguido de flags, sem crases."""
+    """Commands in prose (`run plugins --action new`): a known subcommand followed by flags, without backticks."""
     text = SPAN_RE.sub(" ", text)
     names = "|".join(sorted(map(re.escape, subparsers()), key=len, reverse=True))
     found = []
     for match in re.finditer(rf"(?<![\w./`-])({names})(?=\s+--[a-z])", text):
         taken = _bare_flag(subparsers()[match.group(1)], text[match.end() :].split())
         found.append(" ".join([match.group(1), *taken]))
-    # Palavra que não é subcomando mas pede `--action`: `client --action remove` (o nome certo é `clients`).
+    # A word that is not a subcommand but asks for `--action`: `clients --action remove` (the right name is `client`).
     unknown = (m for m in re.finditer(r"(?<![\w./`-])([a-z][a-z-]*)\s+--action\s+[a-z]", text))
     found.extend(m.group(0) for m in unknown if m.group(1) not in subparsers() and m.group(1) not in NOT_GETBROLLS)
     return found
 
 
 def placeholders(text):
-    """Marcador `<…>` ou reticências logo depois de uma flag, dentro ou fora das crases."""
+    """A `<…>` placeholder or an ellipsis right after a flag, inside or outside backticks."""
     return [match.group(0) for match in PLACEHOLDER_RE.finditer(text)]
 
 
 def _is_text_node(node):
-    """Nó que é um texto literal inteiro e não carrega uma chamada de dica."""
+    """A node that is one whole literal text and does not carry a hint call."""
     return isinstance(node, (ast.Constant, ast.JoinedStr, ast.BinOp, ast.Call)) and (
         text_of(node) is not None and not _holds_hint_call(node)
     )
 
 
 def _renamed_text(call):
-    """O nome novo de um `Rename(...)`/`renamed.usage(...)`; `None` quando não é texto literal."""
+    """The new name in a `Rename(...)`/`renamed.usage(...)`; `None` when it is not literal text."""
     new = call.args[1] if len(call.args) > 1 else next((kw.value for kw in call.keywords if kw.arg == "new"), None)
     return new, (text_of(new) if new is not None else None)
 
 
 def hints_in_source(source, where):
-    """(arquivo, dica, texto em volta, rótulo) de cada dica do código `source`; docstring não conta."""
+    """(file, hint, text around it, label) of each hint in the code `source`; a docstring does not count."""
     tree = ast.parse(source)
     docstrings = _docstring_ids(tree)
     skip = set()
@@ -315,7 +318,7 @@ def hints_in_source(source, where):
         if id(node) in skip or id(node) in docstrings:
             return
         if isinstance(node, ast.Call) and node.args and _is_cli_hint(node):
-            # `*escopo` vale por flags quaisquer (zero ou mais): fica fora da dica, não vira posicional.
+            # `*scope` stands for any flags (zero or more): it stays out of the hint and does not become a positional.
             text = " ".join(text_of(arg) or HOLE for arg in node.args if not isinstance(arg, ast.Starred))
             found.append((where, text, text, "cli_hint"))
             return
@@ -334,7 +337,7 @@ def hints_in_source(source, where):
 
 
 def literals_in_source(source):
-    """Cada texto literal do código (sem docstring), com os pedaços de uma soma já juntos."""
+    """Each literal text of the code (without docstrings), with the pieces of a sum already joined."""
     tree = ast.parse(source)
     docstrings = _docstring_ids(tree)
     found = []
@@ -359,7 +362,7 @@ def _doc_files():
 
 
 def doc_hints(text, where):
-    """Comandos de um documento: trechos entre crases e linhas de bloco de código que começam por subcomando."""
+    """Commands of a document: spans in backticks and code block lines that start with a subcommand."""
     found = []
     fenced = False
     pending = ""
@@ -381,10 +384,10 @@ def doc_hints(text, where):
 
 
 def labeled_hints():
-    """(arquivo, dica, texto em volta, rótulo) de cada dica do produto."""
+    """(file, hint, text around it, label) of each hint of the product."""
     found = []
     for template in guidance.TEMPLATES.values():
-        text = template.format(project="PROJETO", candidate="ID")
+        text = template.format(project="PROJECT", candidate="ID")
         found.append(("scripts/getbrolls/guidance.py", text, text, "template"))
     for path in sorted(SOURCES.rglob("*.py")):
         found.extend(hints_in_source(path.read_text(encoding="utf-8"), path.relative_to(ROOT).as_posix()))
@@ -394,7 +397,7 @@ def labeled_hints():
 
 
 def hints():
-    """(arquivo, dica, texto em volta) de cada dica do produto."""
+    """(file, hint, text around it) of each hint of the product."""
     return [found[:3] for found in labeled_hints()]
 
 
@@ -405,15 +408,15 @@ def _pinned(where, text, context):
 def _text_problems(command):
     problems = []
     if ANGLE_RE.search(command):
-        problems.append("marcador com <…>: use MAIÚSCULAS")
+        problems.append("placeholder with <…>: use UPPERCASE")
     bare = QUOTED_RE.sub("", command)
     if "..." in bare or "…" in bare:
-        problems.append('reticências soltas: use MAIÚSCULAS ou "…" entre aspas')
+        problems.append('loose ellipsis: use UPPERCASE or "…" between quotes')
     return problems
 
 
 def _bad_choice(action, value):
-    """Escolha que a flag não tem; `VALOR` sozinho vale por qualquer uma, `xVALOR` por qualquer que case."""
+    """A choice that the flag does not have; `VALUE` alone stands for any of them, `xVALUE` for any that matches."""
     if action.choices is None or value == HOLE or MARKER_RE.fullmatch(value):
         return False
     pattern = "*".join(glob.escape(part) for part in value.split(HOLE))
@@ -421,9 +424,9 @@ def _bad_choice(action, value):
 
 
 def _positional_limit(parser):
-    """Quantos posicionais o subcomando aceita; `None` = qualquer número.
+    """How many positionals the subcommand accepts; `None` = any number.
 
-    Posicional escondido (`help=SUPPRESS`: a forma antiga que só existe para recusar com o caminho novo) não conta.
+    A hidden positional (`help=SUPPRESS`: the old form that only exists to be refused with the new path) does not count.
     """
     limit = 0
     for action in parser._actions:  # pylint: disable=protected-access
@@ -436,7 +439,7 @@ def _positional_limit(parser):
 
 
 def _flag_problems(name, parser, tokens):
-    """Flags que o subcomando `name` não tem, escolhas que elas não aceitam e posicional que ele recusaria."""
+    """Flags that the subcommand `name` does not have, choices they do not accept and a positional it would refuse."""
     options = parser._option_string_actions  # pylint: disable=protected-access
     problems = []
     loose = []
@@ -451,8 +454,8 @@ def _flag_problems(name, parser, tokens):
         action = options.get(flag)
         takes_next = not equals and index < len(tokens) and not tokens[index].startswith("--")
         if action is None:
-            problems.append(f"{name}: a flag {flag} não existe")
-            index += takes_next  # o valor da flag desconhecida não é posicional
+            problems.append(f"{name}: the flag {flag} does not exist")
+            index += takes_next  # the value of the unknown flag is not a positional
             continue
         if action.nargs == 0 or not (equals or takes_next):
             continue
@@ -460,37 +463,37 @@ def _flag_problems(name, parser, tokens):
             value = tokens[index]
             index += 1
         if _bad_choice(action, value):
-            problems.append(f"{name} {flag}: {value!r} não é uma escolha")
+            problems.append(f"{name} {flag}: {value!r} is not a choice")
     limit = _positional_limit(parser)
     if limit is not None and len(loose) > limit:
-        problems.append(f"{name}: posicional sobrando ({' '.join(loose[limit:])}): o subcomando não aceita")
+        problems.append(f"{name}: extra positional ({' '.join(loose[limit:])}): the subcommand does not accept it")
     return problems
 
 
 def problems_of(command):
-    """O que está errado na dica `command`; lista vazia quando ela cita só o que existe."""
+    """What is wrong in the hint `command`; an empty list when it names only what exists."""
     problems = _text_problems(command)
     try:
         tokens = _strip_prefix(shlex.split(command))
     except ValueError:
-        return [*problems, "aspas sem par"]
+        return [*problems, "unmatched quote"]
     if not tokens:
         return problems
-    if tokens[0].startswith("--"):  # trecho que é só flag, sem comando antes: a flag tem que existir em algum
+    if tokens[0].startswith("--"):  # a span that is only a flag, with no command before it: some parser must have it
         known = global_flags().union(*(parser._option_string_actions for parser in subparsers().values()))  # pylint: disable=protected-access
         return problems + [
-            f"a flag {flag} não existe"
+            f"the flag {flag} does not exist"
             for flag in tokens
             if flag.startswith("--") and flag.partition("=")[0] not in known
         ]
     parser = subparsers().get(tokens[0])
     if parser is None:
-        return [*problems, f"o subcomando {tokens[0]} não existe"]
+        return [*problems, f"the subcommand {tokens[0]} does not exist"]
     return problems + _flag_problems(tokens[0], parser, tokens[1:])
 
 
 class HintsParseTests(unittest.TestCase):
-    project = "projeto"
+    project = "project"
 
     def test_every_hint_names_real_commands_flags_and_choices(self):
         bad = [
@@ -503,31 +506,31 @@ class HintsParseTests(unittest.TestCase):
 
     def test_the_sources_are_found(self):
         texts = [text for _, text, _ in hints()]
-        self.assertTrue(any(text.startswith("approve --project PROJETO --candidate ID") for text in texts))
-        self.assertIn("init --recipe RECIPE", texts)  # o nome novo de um Rename
-        self.assertTrue(any(text.startswith("migrate --action plan") for text in texts))  # um cli_hint
-        self.assertTrue(any(text.startswith("roteiro --action sync --project PROJECT") for text in texts))  # crases
+        self.assertTrue(any(text.startswith("approve --project PROJECT --candidate ID") for text in texts))
+        self.assertIn("init --recipe RECIPE", texts)  # the new name in a Rename
+        self.assertTrue(any(text.startswith("migrate --action plan") for text in texts))  # a cli_hint
+        self.assertTrue(any(text.startswith("roteiro --action sync --project PROJECT") for text in texts))  # backticks
 
     def test_the_checker_catches_what_it_must(self):
         cases = {
-            "status --project PROJETO": (),
-            'approve --project P --candidate ID --by NOME --channel chat --statement "…"': (),
-            "profile --action VALOR": (),
+            "status --project PROJECT": (),
+            'approve --project P --candidate ID --by NAME --channel chat --statement "…"': (),
+            "profile --action VALUE": (),
             "plugins --action new --kind __KIND__": (),
             "getbrolls doctor": (),
-            "python3 scripts/gb.py status --project PROJETO": (),
-            "nada --x": ("subcomando",),
-            "status --projeto X": ("não existe",),
-            "init --recipe <receita>": ("<…>",),
-            "roteiro --action sync --project ...": ("reticências",),
-            "roteiro --action sync --project …": ("reticências",),
-            "profile --action mostrar": ("escolha",),
-            'approve --statement "sem fim': ("aspas",),
-            "roteiro new --project P": ("posicional",),
-            "import-review --by SEU NOME": ("posicional",),
-            "profile show": ("posicional",),  # o posicional escondido só existe para recusar
-            "queue --action add URL1 URL2": (),  # `urls` aceita quantos vierem
-            "status --projeto X --project P": ("não existe",),  # o valor da flag errada não vira posicional
+            "python3 scripts/gb.py status --project PROJECT": (),
+            "nothing --x": ("subcommand",),
+            "status --folder X": ("does not exist",),
+            "init --recipe <recipe>": ("<…>",),
+            "roteiro --action sync --project ...": ("ellipsis",),
+            "roteiro --action sync --project …": ("ellipsis",),
+            "profile --action display": ("choice",),
+            'approve --statement "no end': ("quote",),
+            "roteiro new --project P": ("positional",),
+            "import-review --by YOUR NAME": ("positional",),
+            "profile show": ("positional",),  # the hidden positional only exists to be refused
+            "queue --action add URL1 URL2": (),  # `urls` accepts as many as there are
+            "status --folder X --project P": ("does not exist",),  # the value of the wrong flag is no positional
         }
         for command, expected in cases.items():
             with self.subTest(command=command):
@@ -537,25 +540,25 @@ class HintsParseTests(unittest.TestCase):
                     self.assertIn(piece, problem)
 
     def test_a_span_with_an_unknown_command_is_a_hint(self):
-        self.assertEqual(["draft --action new"], span_commands("rode `draft --action new` agora"))
-        self.assertEqual(["getbrolls draft --action new"], span_commands("rode `getbrolls draft --action new`"))
-        self.assertEqual([], span_commands("rode `git commit --amend`, `cp --help` e `uv pip --version`"))
+        self.assertEqual(["draft --action new"], span_commands("run `draft --action new` now"))
+        self.assertEqual(["getbrolls draft --action new"], span_commands("run `getbrolls draft --action new`"))
+        self.assertEqual([], span_commands("run `git commit --amend`, `cp --help` and `uv pip --version`"))
         self.assertNotEqual([], problems_of("draft --action new"))
-        self.assertEqual([], span_commands("o `foo` e `Draft --x`"))
+        self.assertEqual([], span_commands("the `foo` and `Draft --x`"))
 
     def test_a_span_that_starts_with_a_flag_belongs_to_the_previous_command(self):
-        self.assertEqual(["preview --start", "preview --end"], span_commands("`preview --start` e `--end`"))
-        self.assertEqual(["preview --start", "preview --fim"], span_commands("`preview --start` e `--fim`"))
-        self.assertNotEqual([], problems_of("preview --fim"))
-        self.assertEqual(["--start/--end"], span_commands("sem `--start/--end`"))
+        self.assertEqual(["preview --start", "preview --end"], span_commands("`preview --start` and `--end`"))
+        self.assertEqual(["preview --start", "preview --finish"], span_commands("`preview --start` and `--finish`"))
+        self.assertNotEqual([], problems_of("preview --finish"))
+        self.assertEqual(["--start/--end"], span_commands("without `--start/--end`"))
         self.assertNotEqual([], problems_of("--start/--end"))
         self.assertEqual([], problems_of("--force"))
 
     def test_a_span_split_across_a_concatenation_is_joined(self):
-        source = 'x = "Rode `remember --candidate " + ident + " --decision approved|rejected --project PROJETO` antes."'
+        source = 'x = "Run `remember --candidate " + ident + " --decision approved|rejected --project PROJECT` first."'
         found = hints_in_source(source, "x.py")
         self.assertEqual(
-            [("concat", "remember --candidate VALOR --decision approved|rejected --project PROJETO")],
+            [("concat", "remember --candidate VALUE --decision approved|rejected --project PROJECT")],
             [(label, text) for _, text, _, label in found],
         )
         self.assertNotEqual([], problems_of(found[0][1]))
@@ -564,7 +567,7 @@ class HintsParseTests(unittest.TestCase):
         cases = {
             'fix = _paths.cli_prefix_text() + " setup"': "getbrolls setup",
             'fix = _command("profile", "--action", "show", "--path", str(path))': (
-                "getbrolls profile --action show --path VALOR"
+                "getbrolls profile --action show --path VALUE"
             ),
             'fix = " ".join((_paths.cli_prefix_text(), "profile", "--action", "trust", *rest))': (
                 "getbrolls profile --action trust"
@@ -581,28 +584,28 @@ class HintsParseTests(unittest.TestCase):
     def test_a_command_in_prose_without_backticks_is_checked_for_names_only(self):
         self.assertEqual(
             ["plugins --action nope", "status --project X"],
-            bare_commands("rode plugins --action nope e depois status --project X agora"),
+            bare_commands("run plugins --action nope and then status --project X now"),
         )
-        self.assertEqual([], bare_commands("o status mostra tudo, veja `review --x` aqui"))
-        self.assertEqual(["roteiro --action review"], bare_commands("roteiro --action review exige --expect"))
-        source = 'x = "Antes, rode plugins --action nope."'
+        self.assertEqual([], bare_commands("the status shows everything, see `review --x` here"))
+        self.assertEqual(["roteiro --action review"], bare_commands("roteiro --action review needs --expect"))
+        source = 'x = "First, run plugins --action nope."'
         self.assertEqual(
             [("bare", "plugins --action nope")],
             [(label, text) for _, text, _, label in hints_in_source(source, "x.py")],
         )
 
     def test_a_choices_flag_takes_a_hole_only_as_a_pattern(self):
-        self.assertEqual([], problems_of("profile --action VALOR"))
-        self.assertEqual([], problems_of("profile --action showVALOR"))
+        self.assertEqual([], problems_of("profile --action VALUE"))
+        self.assertEqual([], problems_of("profile --action showVALUE"))
         self.assertEqual([], problems_of("plugins --action new --kind __KIND__"))
-        for command in ("profile --action xyzVALOR", "profile --action NOME", "profile --action PROJETO"):
+        for command in ("profile --action xyzVALUE", "profile --action NAME", "profile --action PROJECT"):
             with self.subTest(command=command):
                 self.assertEqual(1, len(problems_of(command)), problems_of(command))
 
     def test_an_angle_placeholder_next_to_a_flag_is_found_anywhere(self):
-        self.assertEqual(["--expect <sha256>"], placeholders("roteiro exige --expect <sha256>: o review"))
-        self.assertEqual(["--project ..."], placeholders("rode status --project ... agora"))
-        self.assertEqual([], placeholders("rode `status --project PROJETO` e --expect REVIEW_SHA256"))
+        self.assertEqual(["--expect <sha256>"], placeholders("roteiro needs --expect <sha256>: the review"))
+        self.assertEqual(["--project ..."], placeholders("run status --project ... now"))
+        self.assertEqual([], placeholders("run `status --project PROJECT` and --expect REVIEW_SHA256"))
 
     def test_every_source_kind_is_exercised(self):
         kinds = {label for _, _, _, label in labeled_hints()}
@@ -611,7 +614,7 @@ class HintsParseTests(unittest.TestCase):
     def test_a_golden_pin_still_has_its_problem(self):
         for pin in GOLDEN_PINNED:
             with self.subTest(pin=pin):
-                self.assertNotEqual([], problems_of(pin[1]), "o ouro foi regravado: tire o pino")
+                self.assertNotEqual([], problems_of(pin[1]), "the golden files were recorded again: remove the pin")
 
     def test_the_agent_docs_are_scanned(self):
         docs = {where for where, _, _, label in labeled_hints() if label == "doc"}
@@ -623,10 +626,10 @@ class HintsParseTests(unittest.TestCase):
     def test_the_beat_commands_parse(self):
         for source, extra in (("youtube", {}), ("local", {}), ("instagram", {})):
             beat = {
-                "id": "abertura",
+                "id": "opening",
                 "intent": "literal",
-                "target": "ponte ao amanhecer",
-                "narration": "a cidade acorda",
+                "target": "bridge at dawn",
+                "narration": "the city wakes up",
                 "allowed_sources": [source],
                 "resolved": {},
                 **extra,

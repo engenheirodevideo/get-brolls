@@ -1,4 +1,4 @@
-"""Relatório do comando `brief`: validação do BRIEF.md e a lista de beats com o próximo comando de cada um."""
+"""Report of the `brief` command: validation of BRIEF.md and the list of beats with the next command for each one."""
 
 from pathlib import Path
 
@@ -27,8 +27,8 @@ from .summaries import (
 class _BriefContext:
     # pylint: disable=too-few-public-methods,too-many-arguments,too-many-positional-arguments
     # pylint: disable=too-many-instance-attributes
-    # Contêiner simples de estado, não um objeto com comportamento.
-    """Estado do BRIEF.md já carregado/validado, compartilhado pelas duas rotas de `brief`."""
+    # A simple state container, not an object with behavior.
+    """State of BRIEF.md already loaded and validated, shared by the two routes of `brief`."""
 
     def __init__(  # noqa: PLR0913, PLR0917
         self, data, conflicts, problems, path, stalled, rules, awaiting_sync, no_broll, sync_problem
@@ -45,7 +45,7 @@ class _BriefContext:
 
 
 def _load_brief_rules(args):
-    """Lê RULES.md para o brief; devolve (rules, mensagem de erro ou None)."""
+    """Read RULES.md for the brief; return (rules, error message or None)."""
     from getbrolls.rules import load_rules
 
     try:
@@ -55,9 +55,9 @@ def _load_brief_rules(args):
 
 
 def _brief_sync_flags(project, beats):
-    """Situação do sync com ROTEIRO.md: aguardando, sem beat ativo, e o texto do problema."""
-    # Só com ROTEIRO.md do getbrolls: fora de sincronia, os beats vêm do sync do roteiro;
-    # em dia e sem beat ativo, o roteiro simplesmente não pede b-roll.
+    """State of the sync with ROTEIRO.md: waiting, with no active beat, and the text of the problem."""
+    # Only with a getbrolls ROTEIRO.md: out of sync, the beats come from the sync of the script;
+    # in sync and with no active beat, the script simply asks for no B-roll.
     sync_needed = roteiro_sync_needed(project, beats)
     awaiting_sync = bool(sync_needed)
     no_broll = sync_needed is False and not beats
@@ -66,7 +66,7 @@ def _brief_sync_flags(project, beats):
 
 
 def _load_brief_context(args):
-    """Carrega e valida o BRIEF.md; monta a lista de problemas comuns às duas rotas de `brief`."""
+    """Load and validate BRIEF.md; build the list of problems that both routes of `brief` share."""
     from getbrolls.brief import brief_path, load_brief, template_leftovers, validate_brief
 
     rules, rules_error = _load_brief_rules(args)
@@ -75,11 +75,11 @@ def _load_brief_context(args):
     if rules_error:
         problems.append(f"RULES.md could not be read, so the format was not checked: {rules_error}")
     path = str(brief_path(args.project))
-    # Beats travados valem nas duas rotas: `--validate` chamava de "pode buscar" um
-    # brief com todos os seis beats esperando um fato da pessoa.
+    # Blocked beats count in both routes: `--validate` said "You can search" for a
+    # brief with all six beats waiting for a fact from the person.
     stalled = blocked_entries(data["beats"])
     problems += [f'The beat "{entry["id"]}" is blocked, waiting for you: {entry["reason"]}' for entry in stalled]
-    # Modelo intocado passa na validação de formato, mas não é um brief pronto.
+    # An untouched template passes the format validation, but it is not a finished brief.
     problems += template_leftovers(data)
     awaiting_sync, no_broll, sync_problem = _brief_sync_flags(args.project, data["beats"])
     if awaiting_sync:
@@ -88,18 +88,18 @@ def _load_brief_context(args):
 
 
 def _brief_validate_report(ctx):
-    """Resposta de `brief --validate`: só o veredito e os pontos a resolver, sem comandos."""
+    """Answer of `brief --validate`: only the verdict and the points to resolve, with no commands."""
     from getbrolls.brief import provider_warnings
 
     data, problems, stalled = ctx.data, ctx.problems, ctx.stalled
     beat_count = _count(len(data["beats"]), "beat", "beats")
-    # Brief válido que só espera o sync: não é "ponto para resolver" no brief.
+    # A valid brief that only waits for the sync: that is not a "point" to resolve in the brief.
     only_sync = ctx.awaiting_sync and problems == [ctx.sync_problem]
     title = data["video"]["title"]
     return {
         "summary": {
-            # "válido" só quando não sobrou nada para a pessoa resolver: um conflito
-            # de formato ou um RULES.md ilegível não é um brief pronto para buscar.
+            # "valid" only when nothing is left for the person to resolve: a format
+            # conflict or an unreadable RULES.md is not a brief that is ready to search.
             "line": (
                 (
                     f'The brief for "{title}" is valid, but still has no beats: they come from ROTEIRO.md.'
@@ -118,9 +118,9 @@ def _brief_validate_report(ctx):
             ),
             "problems": problems,
             "next": (
-                # A mesma frase que `status.summary.do` daria: beat travado é
-                # pergunta para a pessoa, e nenhum dos dois comandos pode dizer
-                # "pode buscar" enquanto ela não responder.
+                # The same sentence that `status.summary.do` would give: a blocked beat is
+                # a question for the person, and neither command can say
+                # "You can search" until the person answers.
                 blocked_beats_question(stalled)
                 if stalled
                 else ROTEIRO_SYNC_NEXT
@@ -136,13 +136,13 @@ def _brief_validate_report(ctx):
         "valid": True,
         "beats": len(data["beats"]),
         "conflicts": ctx.conflicts,
-        # Ambiente, não conteúdo: o brief segue válido sem a chave do provedor.
+        # Environment, not content: the brief is still valid without the key of the provider.
         "warnings": provider_warnings(data["beats"]),
     }
 
 
 def _brief_select_beats(ctx, args):
-    """Filtra para o beat pedido por --beat, ou recusa se ele não existir/está aposentado."""
+    """Filter to the beat asked for with --beat, or refuse if it does not exist or is retired."""
     from getbrolls.brief import retired_beat_ids
 
     beats = ctx.data["beats"]
@@ -153,7 +153,7 @@ def _brief_select_beats(ctx, args):
     if chosen:
         return chosen
     if beat_id in retired_beat_ids(args.project):
-        # Aposentado não tem comando de busca: a frase diz por quê e lista os ativos.
+        # A retired beat has no search command: the sentence says why and lists the active ones.
         raise ValueError(
             retired_beat_message(beat_id) + " The active ids are: " + ", ".join(b["id"] for b in beats) + "."
         )
@@ -165,7 +165,7 @@ def _brief_select_beats(ctx, args):
 
 
 def _brief_listed_beats(args, beats, manifest):
-    """Cada beat com o comando pronto e os candidatos já registrados; pula os aposentados."""
+    """Each beat with its ready command and the candidates already recorded; it skips the retired ones."""
     from getbrolls.brief import beat_commands, beat_progress
 
     progress = beat_progress(beats, manifest["items"])
@@ -177,17 +177,17 @@ def _brief_listed_beats(args, beats, manifest):
             "candidates": progress[b["id"]],
         }
         for b in beats
-        # Fora de `progress` = beat aposentado: nem lista, nem degrau de busca.
+        # Not in `progress` = a retired beat: neither listed nor a search step.
         if b["id"] in progress
     ]
 
 
 def _brief_coverage(ctx, args, manifest):
-    """Beats com candidato/travado/faltando; acrescenta os que faltam a `ctx.problems`."""
+    """Beats with a candidate, blocked or missing; it adds the missing ones to `ctx.problems`."""
     beats = _brief_select_beats(ctx, args)
     listed = _brief_listed_beats(args, beats, manifest)
-    # Beat travado espera um fato da pessoa: ele não é "sem candidato ainda". A lista
-    # já entrou em `problems` lá em cima, junto com a da rota `--validate`.
+    # A blocked beat waits for a fact from the person: it is not "no recorded candidate yet". The list
+    # already went into `problems` earlier, together with the one of the `--validate` route.
     blocked = [entry for entry in ctx.stalled if entry["id"] in {b["id"] for b in listed}]
     stuck = {entry["id"] for entry in blocked}
     missing = [entry for entry in listed if entry["id"] not in stuck and not entry["candidates"]]
@@ -197,11 +197,11 @@ def _brief_coverage(ctx, args, manifest):
 
 
 def _brief_next_action_state(ctx, args, ledger, coverage):
-    """O mesmo `state` de `status` (`_flow_state`), com o bloco de beats deste `brief`.
+    """The same `state` as `status` (`_flow_state`), with the block of beats of this `brief`.
 
-    Montar um `state` à parte deixava de fora o que só `_flow_state` lê (o que falta
-    entregar, quem ainda precisa de prévia, o formato pendente, a revisão do roteiro):
-    o `brief` dizia "Fluxo completo" enquanto o `status` mandava rodar `deliver`.
+    Building a separate `state` left out what only `_flow_state` reads (what is still to be
+    delivered, which shots still need a preview, the pending format, the review of the script):
+    `brief` said "All done" while `status` told the person to run `deliver`.
     """
     from getbrolls.brief import search_plan
 
@@ -221,7 +221,7 @@ def _brief_next_action_state(ctx, args, ledger, coverage):
         ],
         "blocked": coverage["blocked"],
         "conflicts": ctx.conflicts,
-        # Os mesmos sinais do roteiro que o `status` lê (sync, esqueleto, revisão).
+        # The same signals of the script that `status` reads (sync, starter text, review).
         **_roteiro_flags(roteiro_sync_needed(args.project, beats), beats, args.project),
     }
     items = manifest["items"]
@@ -230,8 +230,8 @@ def _brief_next_action_state(ctx, args, ledger, coverage):
 
 
 def _brief_full_report(ctx, args):
-    """Resposta completa de `brief`: beats com comando pronto, cobertura e o próximo passo."""
-    # Só leitura: sem `brolls/`, o manifesto é vazio e nada é criado.
+    """Full answer of `brief`: beats with a ready command, the coverage and the next step."""
+    # Read-only: without `brolls/`, the manifest is empty and nothing is created.
     ledger = Ledger(Path(args.project).expanduser(), recover=False)
     manifest = ledger.data
     coverage = _brief_coverage(ctx, args, manifest)
@@ -251,7 +251,7 @@ def _brief_full_report(ctx, args):
             + (f", {len(blocked)} blocked, waiting for you." if blocked else ".")
             + (f" No active beats: {ROTEIRO_NO_BROLL}." if ctx.no_broll else ""),
             "problems": ctx.problems,
-            # Mesma escada de `status`: a pessoa ouve a mesma frase nos dois comandos.
+            # The same ladder as `status`: the person hears the same sentence in both commands.
             "next": next_action(state)["for_human"],
         },
         "brief": ctx.path,
@@ -270,9 +270,9 @@ def _brief_full_report(ctx, args):
 
 
 def brief_report(args):
-    """Beats do vídeo com defaults aplicados, comando pronto e o que já foi registrado.
+    """Beats of the video with the defaults applied, a ready command and what was already recorded.
 
-    Somente leitura, como `status`: não cria a árvore do projeto nem grava no ledger.
+    Read-only, like `status`: it does not create the project tree or write to the ledger.
     """
     ctx = _load_brief_context(args)
     if getattr(args, "validate", False):

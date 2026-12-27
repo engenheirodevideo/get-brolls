@@ -1,8 +1,8 @@
-"""`setup`/`doctor` com ambiente degradado: venv quebrada, `--upgrade`, yt-dlp do PATH e trava.
+"""`setup`/`doctor` in a degraded environment: broken venv, `--upgrade`, yt-dlp from PATH and the lock.
 
-Reaproveita o `FakeRunner` de `test_setup_install`: nenhum passo abre processo de verdade
-nem usa rede. O `which` é controlado pelo teste (`self.found`): esta máquina pode ter um
-yt-dlp global no PATH, e ele não pode decidir o resultado por conta própria.
+Reuses the `FakeRunner` of `test_setup_install`: no step opens a real process
+or uses the network. `which` is controlled by the test (`self.found`): this machine may have a
+global yt-dlp in PATH, and it must not decide the result on its own.
 """
 
 import json
@@ -27,7 +27,7 @@ def _step(result, step_id):
 class _SetupCase(_Setup):
     def setUp(self):
         super().setUp()
-        # Sem yt-dlp nem Playwright globais, a menos que o teste peça.
+        # No global yt-dlp and no global Playwright, unless the test asks for them.
         self.found["yt-dlp"] = None
         self.found["playwright-cli"] = None
         self.global_ytdlp = str(_touch(self.base / "global" / "yt-dlp"))
@@ -36,7 +36,7 @@ class _SetupCase(_Setup):
         return self.root() / ".venv"
 
     def dangle_interpreter(self):
-        """`bin/python` → `python3.14` → um Python que não existe mais (venv com o interpretador removido)."""
+        """`bin/python` → `python3.14` → a Python that no longer exists (a venv whose interpreter was removed)."""
         python = self.venv() / PYTHON_LAYOUT
         python.unlink()
         target = python.with_name("python3.14")
@@ -53,7 +53,7 @@ class BrokenVenvTests(_SetupCase):
         self.assertFalse(_paths.part_ready("venv", self.root()))
 
     def test_part_ready_when_pyvenv_home_exists_but_the_interpreter_is_gone(self):
-        """Debian: `home = /usr/bin` continua existindo depois de remover o python3.X."""
+        """Debian: `home = /usr/bin` still exists after python3.X is removed."""
         self.install()
         (self.venv() / "pyvenv.cfg").write_text(f"home = {self.base}\nversion = 3\n", encoding="utf-8")
         self.assertTrue(_paths.part_ready("venv", self.root()))
@@ -164,7 +164,7 @@ class InUseTests(_SetupCase):
 class UpgradeReportingTests(_SetupCase):
     def setUp(self):
         super().setUp()
-        # O pacote de mentira só tem os arquivos de dependência: o passo `data` não decide aqui.
+        # The fake package only has the dependency files: the `data` step does not decide here.
         active = patch.object(readiness, "data_problems", return_value=([], []))
         active.start()
         self.addCleanup(active.stop)
@@ -299,7 +299,7 @@ class KillTreeTests(unittest.TestCase):
         proc = MagicMock()
         proc.poll.return_value = None
         proc.pid = 4242
-        for error in (subprocess.TimeoutExpired("taskkill", 30), OSError("taskkill ausente")):
+        for error in (subprocess.TimeoutExpired("taskkill", 30), OSError("taskkill is missing")):
             with (
                 self.subTest(error=type(error).__name__),
                 patch.object(os, "name", "nt"),
@@ -314,7 +314,7 @@ if __name__ == "__main__":
 
 
 class CheckAgreesWithSetupTests(_SetupCase):
-    """`setup --check`/`doctor` dizem "não pronta" exatamente quando o `setup` refaria a venv."""
+    """`setup --check`/`doctor` say "not ready" exactly when `setup` would rebuild the venv."""
 
     def assert_not_ready(self):
         step = _step(bootstrap.check(), "ytdlp")
@@ -329,10 +329,10 @@ class CheckAgreesWithSetupTests(_SetupCase):
     def test_pyvenv_home_pointing_to_a_missing_folder(self):
         self.install()
         (self.venv() / "pyvenv.cfg").write_text(f"home = {self.base / 'gone'}\nversion = 3\n", encoding="utf-8")
-        self.assertEqual(0, bootstrap.venv_health(self.venv()).returncode)  # a sonda sozinha passaria
+        self.assertEqual(0, bootstrap.venv_health(self.venv()).returncode)  # the probe alone would pass
         self.assert_not_ready()
         self.runner.calls.clear()
-        self.assertEqual("installed", self.venv_entry(self.install())["status"])  # e o setup refaz
+        self.assertEqual("installed", self.venv_entry(self.install())["status"])  # and setup rebuilds it
 
     def test_marker_left_at_upgrading_with_a_working_venv(self):
         self.install()
@@ -341,9 +341,9 @@ class CheckAgreesWithSetupTests(_SetupCase):
         self.assertEqual("installed", self.venv_entry(self.install())["status"])
 
     def test_legacy_upgrade_marker_keeps_the_installed_ejs(self):
-        # Marcador gravado pela 2.6.2: só o yt-dlp. O EJS que veio com ele vale enquanto o yt-dlp for o registrado.
+        # A marker written by 2.6.2: only yt-dlp. The EJS that came with it is valid while yt-dlp is the recorded one.
         self.install()
-        runtime_parts.write_marker("venv", self.root(), "ready", {"upgraded": {"yt-dlp": "2099.1.1", "at": "agora"}})
+        runtime_parts.write_marker("venv", self.root(), "ready", {"upgraded": {"yt-dlp": "2099.1.1", "at": "now"}})
         installed = {name: [value] for name, value in venv_check.pinned_versions().items()}
         installed.update({"yt-dlp": ["2099.1.1"], "yt-dlp-ejs": ["9.9.9"]})
         self.runner.calls.clear()

@@ -1,7 +1,7 @@
 """Explicit editorial reference history, separate from media permission."""
 
 # pylint: disable=missing-function-docstring
-# Legado: ocorrência pré-existente (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: pre-existing occurrence (body identical to the code before 2.6.0).
 
 import json
 
@@ -14,17 +14,17 @@ REFERENCES_FILE = "references.json"
 
 
 def load_references(root):
-    """`references.json` de `root` (a pasta `brolls/`); ausente = `{"items": []}`. Só lê.
+    """`references.json` of `root` (the `brolls/` folder); absent = `{"items": []}`. Only reads.
 
-    Arquivo anterior ao `schema_version` carrega como versão 1; o de versão mais nova
-    é recusado, e o arquivo fica como está.
+    A file from before `schema_version` loads as version 1; one from a newer version
+    is refused, and the file stays as it is.
     """
     path = root / REFERENCES_FILE
     if not strict_exists(path):
         return {"items": []}
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
             f"{REFERENCES_FILE} is not compatible: it must be a JSON object."
         )
     versioning.read_version(data, REFERENCES_FILE, schemas.version("references"))

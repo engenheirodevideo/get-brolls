@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 
-# efeito de import: insere scripts/ em sys.path; ROOT é de getbrolls.rules, não deste helper
+# import effect: puts scripts/ on sys.path; ROOT comes from getbrolls.rules, not from this helper
 import _paths  # noqa: F401  # pylint: disable=unused-import
 from _media import synth_image
 from _paths import CLI_ARGV
@@ -103,7 +103,7 @@ class RulesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "is blocked by your current rules"):
                 import_review(led, path, "reviewer", r)
             r["video_format"] = "reels"
-            # A mudança derruba uma aprovação humana: só passa com o sim explícito.
+            # The change drops a human approval: it only goes through with the explicit yes.
             sync_formats(led, r, confirm=True)
             self.assertEqual(c["approval"]["status"], "pending")
             self.assertEqual(c["format"]["target"], "reels")
@@ -152,7 +152,7 @@ class RulesTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo esta imagem para o vídeo.",
+                "I approve this image for the video.",
             )
             call("permit", *base, "--declaration", ok=False)
             r = load_rules(d)
@@ -174,7 +174,7 @@ if __name__ == "__main__":
 
 
 class FormatChangeGateTests(unittest.TestCase):
-    """Mudar o formato-alvo derruba aprovações — só depois de um sim explícito."""
+    """Changing the target format drops approvals, but only after an explicit yes."""
 
     def _project_with_approved_item(self, folder):
 
@@ -184,7 +184,7 @@ class FormatChangeGateTests(unittest.TestCase):
         c["media"].update(width=1920, height=1080)
         set_segment(c, 0, 1)
         c["format"] = format_report(c, rules)
-        approve(c, "reviewer", "chat", "Aprovo este trecho para o vídeo.")
+        approve(c, "reviewer", "chat", "I approve this shot for the video.")
         ledger.add(c)
         ledger.save("approve", c)
         return ledger, rules
@@ -252,7 +252,7 @@ class FormatChangeGateTests(unittest.TestCase):
             path.write_text("```json\n" + json.dumps(rules) + "\n```", encoding="utf-8")
             for command in (["references"], ["inspect", "--url", "https://example.org/a"]):
                 with self.subTest(command=command[0]):
-                    # Só stdout/stderr importam aqui; o código de saída não é verificado.
+                    # Only stdout/stderr matter here; the exit code is not checked.
                     proc = subprocess.run(  # noqa: PLW1510  # pylint: disable=subprocess-run-check
                         [*CLI_ARGV, *command, "--project", folder],
                         capture_output=True,
@@ -260,9 +260,9 @@ class FormatChangeGateTests(unittest.TestCase):
                         encoding="utf-8",
                     )
                     self.assertNotIn("--confirm-format-change", proc.stdout + proc.stderr)
-            # A aprovação segue de pé: a consulta não sincroniza formato nenhum.
+            # The approval still stands: the read-only command does not sync any format.
             self.assertEqual("approved", Ledger(folder).data["items"][0]["approval"]["status"])
-            # Um comando de escrita continua barrado até o sim explícito.
+            # A command that writes stays blocked until the explicit yes.
             blocked = subprocess.run(
                 [*CLI_ARGV, "review", "--project", folder],
                 capture_output=True,

@@ -1,10 +1,10 @@
-"""Perguntar aos resolvedores de plugin por um arquivo de som ou música.
+"""Ask the plugin resolvers for a sound or music file.
 
-Só o comando que exporta chama isto, só para os tipos de `RESOLVER_KINDS` e só
-depois de as pastas do projeto e da pessoa não acharem nada. O resolvedor diz
-onde está o arquivo; o core confere tudo pelo disco e pelo descritor aberto. A
-cópia acontece depois, com `safe_copy.recheck(..., roots=...)` + `safe_copy.copy_from_fd`: sempre
-cópia, nunca hardlink nem mudança de permissão no original da pessoa.
+Only the command that exports calls this, only for the kinds in `RESOLVER_KINDS` and only
+after the project's and the person's folders found nothing. The resolver says
+where the file is; the core checks everything on disk and through the open descriptor. The
+copy happens later, with `safe_copy.recheck(..., roots=...)` + `safe_copy.copy_from_fd`: always
+a copy, never a hardlink or a permission change on the person's original.
 """
 
 import logging
@@ -24,10 +24,10 @@ LICENSE_LABEL = "License reported by the plugin"
 
 
 def _plain_hit(result):
-    """`(caminho, licença)` como `str` puros, ou `None` quando o resolvedor não achou.
+    """`(path, license)` as plain `str`, or `None` when the resolver found nothing.
 
-    Roda dentro do isolamento: `os.fspath` de um objeto do plugin pode rodar código
-    dele. Nada que não seja `str` puro sai daqui."""
+    It runs inside the isolation: `os.fspath` of a plugin object can run the plugin's
+    code. Nothing that is not a plain `str` leaves here."""
     if result is None:
         return None
     if type(result) is not ResolverHit:
@@ -44,14 +44,14 @@ def _plain_hit(result):
 
 
 class _RefusedError(Exception):
-    error_code = "INVALID_DATA"  # o código do `event=op` (`logs.error_code`): recusa, não bug
+    error_code = "INVALID_DATA"  # the code of the `event=op` line (`logs.error_code`): a refusal, not a bug
 
 
 def _checked_file(owner, raw, roots, extensions, roots_changed=False):
-    """Confere o arquivo no disco (nada de código do plugin roda aqui) e devolve
-    `(caminho resolvido, stat)`; o descritor aberto para conferir já sai fechado.
-    `roots` são as raízes guardadas com o resolvedor, como texto; `roots_changed`, se
-    alguma ficou de fora por não conferir com o pin do enable."""
+    """Check the file on disk (no plugin code runs here) and return
+    `(resolved path, stat)`; the descriptor opened for the check is already closed.
+    `roots` are the roots stored with the resolver, as text; `roots_changed`, whether
+    one was left out because it did not match the pin recorded by `enable`."""
     roots = [Path(root) for root in roots]
     shown = guard.plain_line(Path(raw).name or "the file", limit=120)
     if not roots and roots_changed:
@@ -73,8 +73,8 @@ def _checked_file(owner, raw, roots, extensions, roots_changed=False):
     if resolved.suffix.lower() not in extensions:
         raise _RefusedError(f"{shown} does not have an accepted extension ({', '.join(extensions)}).")
     try:
-        # `open_under`: com o arquivo aberto, o caminho ainda fica dentro da raiz — uma
-        # pasta do meio trocada por link depois da conferência acima é recusada.
+        # `open_under`: with the file open, the path must still be inside the root: a
+        # middle folder replaced with a link after the check above is refused.
         fd, info = safe_copy.open_under(resolved, roots)
     except safe_copy.UnsafeFileError as exc:
         if exc.reason == safe_copy.OUTSIDE:
@@ -94,7 +94,7 @@ def _checked_file(owner, raw, roots, extensions, roots_changed=False):
 
 
 def _failure_warning(owner, spec, failure):
-    """Registra `plugin_call_failed` e devolve o aviso de um resolvedor que falhou."""
+    """Record `plugin_call_failed` and return the warning of a resolver that failed."""
     logs.event(_log, logging.WARNING, "plugin_call_failed", plugin=owner, resolver=spec.name, error=failure.type_name)
     if failure.text:
         return guard.prefixed(owner, failure.text)
@@ -102,13 +102,13 @@ def _failure_warning(owner, spec, failure):
 
 
 def resolve_with_plugins(registry, kind, name, extensions):
-    """`(acerto, avisos)`: o primeiro arquivo válido que um resolvedor achou para
-    `name`, ou `None`; cada resolvedor que falhou ou devolveu algo inválido vira um
-    aviso `Plugin <id>: …` e o próximo é consultado. Nunca levanta por culpa de plugin.
+    """`(hit, warnings)`: the first valid file that a resolver found for
+    `name`, or `None`; each resolver that failed or returned something invalid becomes a
+    warning `Plugin <id>: …` and the next one is asked. It never raises because of a plugin.
 
-    O acerto é `{"path", "store", "license", "resolver", "st_dev", "st_ino",
-    "st_size"}`: `store` é sempre o id do plugin dono; `license` é só informativa
-    (use `license_line` para mostrá-la); `st_*` são conferidos de novo na cópia."""
+    The hit is `{"path", "store", "license", "resolver", "st_dev", "st_ino",
+    "st_size"}`: `store` is always the id of the plugin that owns it; `license` is only informative
+    (use `license_line` to show it); `st_*` are checked again when the file is copied."""
     if kind not in RESOLVER_KINDS:
         raise ValueError(f"A plugin resolver only applies to {', '.join(RESOLVER_KINDS)}; got {kind!r}.")
     if type(name) is not str or not name:
@@ -145,9 +145,9 @@ def resolve_with_plugins(registry, kind, name, extensions):
 
 
 def license_line(owner, text):
-    """A licença que o plugin informou, numa linha e sem marcação ativa (link, imagem,
-    ênfase saem escapados), sempre com o prefixo que diz quem a informou. Nunca vale
-    como `permit` nem entra em `rights.evidence`."""
+    """The license that the plugin reported, on one line and without active markup (link, image and
+    emphasis come out escaped), always with the prefix that says who reported it. It never counts
+    as `permit` and never goes into `rights.evidence`."""
     from ..delivery_render import inert
 
     clean = guard.sanitize_text(owner, str(text))

@@ -1,7 +1,7 @@
-"""Eventos de log do que muda a instalação: clientes, receitas e perfil confiável.
+"""Log events of what changes the installation: clients, recipes and the trusted profile.
 
-Cada teste confere o evento (nome, nível e campos) e que nada sensível chegou à linha: nome ou
-slug de cliente, slug de template, caminho da máquina e texto digitado.
+Each test checks the event (name, level and fields) and that nothing sensitive reached the line: the name or
+slug of a client, the slug of a template, a machine path and typed text.
 """
 
 import json
@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _logs import LogCase, events, home_log_lines
 from _symlink import needs_symlink
 from test_clients import ClientsTestCase, _can_symlink
@@ -28,40 +28,40 @@ from getbrolls.errors import LockedError
 class ClientLogTests(ClientsTestCase, LogCase):
     def test_add_and_remove_log_counts_and_never_the_name_the_slug_or_the_path(self):
         with self.captured() as cm:
-            clients.add("acme-secreto", str(self.base), name="ACME Segredo Ltda")
+            clients.add("acme-secret", str(self.base), name="ACME Secret Inc")
         rows = self.rows(cm)
         added = rows.one("client_added")
         self.assertEqual({"created": "True", "clients": "1"}, {key: added[key] for key in ("created", "clients")})
         self.assertEqual(logging.INFO, rows.level_of("client_added"))
-        self.assert_clean(rows, "acme-secreto", "ACME Segredo", self.base, self.tmp, self.home)
+        self.assert_clean(rows, "acme-secret", "ACME Secret", self.base, self.tmp, self.home)
         with self.captured() as cm:
-            clients.add("outro", str(self.base))
+            clients.add("other", str(self.base))
         self.assertEqual("2", self.rows(cm).one("client_added")["clients"])
         with self.captured() as cm:
-            clients.remove("acme-secreto")
+            clients.remove("acme-secret")
         rows = self.rows(cm)
         self.assertEqual("1", rows.one("client_removed")["clients"])
-        self.assert_clean(rows, "acme-secreto")
+        self.assert_clean(rows, "acme-secret")
 
     def test_registering_a_folder_that_already_has_a_client_says_it_was_not_created(self):
-        clients.add("acme-secreto", str(self.base))
-        clients.remove("acme-secreto")
+        clients.add("acme-secret", str(self.base))
+        clients.remove("acme-secret")
         with self.captured() as cm:
-            clients.add("acme-secreto", str(self.base))
+            clients.add("acme-secret", str(self.base))
         self.assertEqual("False", self.rows(cm).one("client_added")["created"])
 
     def test_every_refusal_carries_an_action_a_reason_and_the_error_code_but_no_client_data(self):
-        clients.add("acme-secreto", str(self.base), name="ACME Segredo Ltda")
+        clients.add("acme-secret", str(self.base), name="ACME Secret Inc")
         (self.home / "plugins").mkdir()
         cases = (
-            (lambda: clients.add("acme-secreto", str(self.base)), "add", "already_registered"),
-            (lambda: clients.add("novo", "relativo/pasta"), "add", "root_not_absolute"),
-            (lambda: clients.add("novo", str(self.tmp / "nao-existe")), "add", "root_missing"),
-            (lambda: clients.add("novo", str(Path.home())), "add", "root_too_broad"),
-            (lambda: clients.add("novo", str(self.home / "plugins")), "add", "inside_installation"),
+            (lambda: clients.add("acme-secret", str(self.base)), "add", "already_registered"),
+            (lambda: clients.add("new", "relative/folder"), "add", "root_not_absolute"),
+            (lambda: clients.add("new", str(self.tmp / "missing")), "add", "root_missing"),
+            (lambda: clients.add("new", str(Path.home())), "add", "root_too_broad"),
+            (lambda: clients.add("new", str(self.home / "plugins")), "add", "inside_installation"),
             (lambda: clients.add("gb-home", str(self.tmp)), "add", "contains_home"),
-            (lambda: clients.remove("fantasma-secreto"), "remove", "not_registered"),
-            (lambda: clients.show("fantasma-secreto"), "load", "not_registered"),
+            (lambda: clients.remove("ghost-secret"), "remove", "not_registered"),
+            (lambda: clients.show("ghost-secret"), "load", "not_registered"),
         )
         for call, action, reason in cases:
             with self.subTest(reason=reason), self.captured() as cm, self.assertRaises(ValueError):
@@ -72,45 +72,45 @@ class ClientLogTests(ClientsTestCase, LogCase):
                 {"action": action, "error_code": "INVALID_DATA"}, {key: row[key] for key in ("action", "error_code")}
             )
             self.assertEqual(logging.WARNING, rows.level_of("client_refused", reason=reason))
-            self.assert_clean(rows, "acme-secreto", "fantasma-secreto", "ACME Segredo", self.tmp)
+            self.assert_clean(rows, "acme-secret", "ghost-secret", "ACME Secret", self.tmp)
 
     @needs_symlink
     def test_a_root_that_is_a_link_is_refused(self):
         if not _can_symlink(self.base):
-            self.skipTest("sem permissão para criar link")
+            self.skipTest("no permission to create a link")
         real = self.tmp / "real"
         real.mkdir()
-        link = self.tmp / "atalho"
+        link = self.tmp / "shortcut"
         link.symlink_to(real, target_is_directory=True)
         with self.captured() as cm, self.assertRaises(ValueError):
-            clients.add("novo", str(link))
+            clients.add("new", str(link))
         self.rows(cm).one("client_refused", reason="root_link")
 
     def test_a_corrupt_registry_is_refused_without_naming_the_file(self):
         self.home.mkdir(parents=True, exist_ok=True)
-        (self.home / "clients.json").write_text("{nao json", encoding="utf-8")
+        (self.home / "clients.json").write_text("{not json", encoding="utf-8")
         with self.captured() as cm, self.assertRaises(ValueError):
-            clients.add("novo", str(self.base))
+            clients.add("new", str(self.base))
         rows = self.rows(cm)
         self.assertEqual("INVALID_DATA", rows.one("client_refused", reason="registry_invalid")["error_code"])
         self.assert_clean(rows, self.home)
 
     def test_a_registered_folder_that_vanished_is_logged_when_it_is_loaded(self):
-        clients.add("acme-secreto", str(self.base))
-        (self.base / "acme-secreto" / "client.json").unlink()
+        clients.add("acme-secret", str(self.base))
+        (self.base / "acme-secret" / "client.json").unlink()
         with self.captured() as cm, self.assertRaises(ValueError):
-            clients.load_client("acme-secreto")
+            clients.load_client("acme-secret")
         self.rows(cm).one("client_refused", reason="client_file_invalid")
-        private_files.force_rmtree(self.base / "acme-secreto")
+        private_files.force_rmtree(self.base / "acme-secret")
         with self.captured() as cm, self.assertRaises(ValueError):
-            clients.load_client("acme-secreto")
+            clients.load_client("acme-secret")
         self.rows(cm).one("client_refused", reason="folder_missing")
 
 
 class RecipeLogTests(RecipeCase, LogCase):
     def test_seal_logs_counts_and_never_the_slug_the_title_the_client_or_the_speech(self):
         with self.captured() as cm:
-            result = recipes.seal_project(self.project, "reels-secreto", title="Título Secreto", by="reviewer-secreto")
+            result = recipes.seal_project(self.project, "reels-secret", title="Secret Title", by="reviewer-secret")
         rows = self.rows(cm)
         row = rows.one("recipe_sealed")
         self.assertEqual(
@@ -120,9 +120,9 @@ class RecipeLogTests(RecipeCase, LogCase):
         self.assertRegex(row["projeto_id"], r"^[0-9a-f-]{36}$")
         self.assert_clean(
             rows,
-            "reels-secreto",
-            "Título Secreto",
-            "reviewer-secreto",
+            "reels-secret",
+            "Secret Title",
+            "reviewer-secret",
             "cliente-exemplo",
             self.tmp,
             "Fala secreta",
@@ -148,18 +148,18 @@ class RecipeLogTests(RecipeCase, LogCase):
 
     def test_refusals_name_the_action_and_the_reason(self):
         with self.captured() as cm, self.assertRaises(ValueError):
-            recipes.seal_project(self.project, "reels-secreto", client="outro-cliente")
+            recipes.seal_project(self.project, "reels-secret", client="other-client")
         row = self.rows(cm).one("recipe_refused", reason="client_mismatch")
         self.assertEqual(
             {"action": "seal", "error_code": "INVALID_DATA"}, {key: row[key] for key in ("action", "error_code")}
         )
         with self.captured() as cm, self.assertRaises(ValueError):
-            recipes.show("cliente-exemplo.nada@1")
+            recipes.show("cliente-exemplo.missing@1")
         self.rows(cm).one("recipe_refused", action="show", reason="not_found")
 
 
 class RecipeApplyLogTests(RecipeInitCase):
-    """`init --recipe` pela CLI: o log do projeto nasce depois que o projeto existe."""
+    """`init --recipe` from the CLI: the project log starts after the project exists."""
 
     def log_lines(self):
         path = self.new / "brolls" / "getbrolls.log"
@@ -202,12 +202,12 @@ class RecipeApplyLogTests(RecipeInitCase):
 
 
 class RecipeInitRefusalLogTests(RecipeInitCase, LogCase):
-    """`init --recipe` recusado em processo: o evento leva a ação, o motivo e contagens, nada que a pessoa digitou."""
+    """`init --recipe` refused in process: the event has the action, the reason and counts, no typed text."""
 
-    def plan(self, project=None, tema="Tema Secreto"):
+    def plan(self, project=None, tema="Secret Topic"):
         return recipe_init.plan_instance(project or self.new, "cliente-exemplo.reels-split@1", "cliente-exemplo", tema)
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_a_recipe_that_is_not_intact_is_refused_for_init_with_the_problem_count(self):
         path = self.writable(self.slug_dir() / "1" / recipes.RECIPE_FILE)
         path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
@@ -219,7 +219,7 @@ class RecipeInitRefusalLogTests(RecipeInitCase, LogCase):
             {"action": "init", "problems": "1", "error_code": "INVALID_DATA"},
             {key: row[key] for key in ("action", "problems", "error_code")},
         )
-        self.assert_clean(rows, "Tema Secreto", "video-02", "cliente-exemplo", "reels-split", self.tmp)
+        self.assert_clean(rows, "Secret Topic", "video-02", "cliente-exemplo", "reels-split", self.tmp)
 
     def test_a_project_that_exists_is_refused_with_its_reason(self):
         self.init()
@@ -228,7 +228,7 @@ class RecipeInitRefusalLogTests(RecipeInitCase, LogCase):
         rows = self.rows(cm)
         row = rows.one("recipe_refused", action="init", reason="project_exists")
         self.assertEqual("INVALID_DATA", row["error_code"])
-        self.assert_clean(rows, "Tema Secreto", "video-02", "cliente-exemplo", "reels-split", self.tmp)
+        self.assert_clean(rows, "Secret Topic", "video-02", "cliente-exemplo", "reels-split", self.tmp)
 
 
 class ProfileLogTests(ProfileCliCase):
@@ -256,12 +256,12 @@ class ProfileLogTests(ProfileCliCase):
         self.assertFalse((self.home / "logs").exists())
 
     def test_every_rename_refusal_is_logged_and_none_creates_a_file(self):
-        """`renamed_refused` leva só o motivo; recusa não abre o log da instalação (como `command_refused`)."""
+        """`renamed_refused` has only the reason; a refusal opens no installation log (like `command_refused`)."""
         write(self.toml, 'cache_dir = "c"\n')
         routes = {
             "parse": ("profile", "show"),
-            "run": ("profile", "--action", "show", "velho.toml"),
-            "run-trust-yes": ("profile", "--action", "trust", "--yes", "--expect", "X", "velho.toml"),
+            "run": ("profile", "--action", "show", "previous.toml"),
+            "run-trust-yes": ("profile", "--action", "trust", "--yes", "--expect", "X", "previous.toml"),
         }
         for name, args in routes.items():
             with self.subTest(route=name):
@@ -271,25 +271,25 @@ class ProfileLogTests(ProfileCliCase):
                 rows = events(done.stderr.splitlines(), "renamed_refused")
                 self.assertEqual(1, len(rows), done.stderr)
                 self.assertEqual(("profile_positional", "USAGE_ERROR"), (rows[0]["reason"], rows[0]["error_code"]))
-                self.assertNotIn("velho", done.stderr.split("renamed_refused")[1].splitlines()[0])
-                self.assertFalse((fresh / "logs").exists(), "a recusa criou logs/")
+                self.assertNotIn("previous", done.stderr.split("renamed_refused")[1].splitlines()[0])
+                self.assertFalse((fresh / "logs").exists(), "the refusal created logs/")
 
     def test_the_trust_preview_only_reads_and_its_line_goes_to_the_stderr_mirror_only(self):
-        """A prévia não grava nada: nem `$GB_HOME` nem `logs/` nascem dela."""
+        """The preview writes nothing: it creates neither `$GB_HOME` nor `logs/`."""
         write(self.toml, 'cache_dir = "c"\n')
-        fresh = self.tmp / "nova-home"
+        fresh = self.tmp / "new-home"
         done = self.run_cli("profile", "--action", "trust", env=self.env(GB_HOME=str(fresh), GB_LOG_STDERR="1"))
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertFalse(fresh.exists(), "a prévia criou o GB_HOME")
+        self.assertFalse(fresh.exists(), "the preview created GB_HOME")
         preview = events(done.stderr.splitlines(), "profile_trust_preview")[0]
-        # O aviso é o `cache_dir` do perfil cair dentro da pasta do toml.
+        # The warning is that the `cache_dir` of the profile falls inside the folder of the toml.
         self.assertEqual(
             {"sha256": sha(self.toml)[:12], "requires": "False", "would_set": "1", "warnings": "1"},
             {key: preview[key] for key in ("sha256", "requires", "would_set", "warnings")},
         )
 
     def test_a_refused_untrust_is_logged_as_untrust(self):
-        done = self.run_cli("profile", "--action", "untrust")  # nenhum getbrolls.toml no caminho
+        done = self.run_cli("profile", "--action", "untrust")  # no getbrolls.toml on the search path
         self.assertEqual(2, done.returncode, done.stderr)
         row = self.log_events("profile_refused")[0]
         self.assertEqual(
@@ -298,11 +298,11 @@ class ProfileLogTests(ProfileCliCase):
         )
 
     def test_a_profile_error_with_a_project_points_at_the_installation_log(self):
-        """`profile` grava a instalação mesmo com `--project`: o `app_log` do erro é o log dela."""
+        """`profile` writes to the installation even with `--project`: the `app_log` of the error is that log."""
         project = self.ws / "p"
         self.json_out(self.run_cli("init-rules", "--project", project))
         project_log = project / "brolls" / "getbrolls.log"
-        plain = self.tmp / "pasta-qualquer"
+        plain = self.tmp / "any-folder"
         plain.mkdir()
         for folder in (project, plain):
             with self.subTest(project=folder.name):
@@ -314,14 +314,14 @@ class ProfileLogTests(ProfileCliCase):
 
     def test_a_refused_confirmation_with_a_project_points_at_the_installation_log(self):
         project = self.ws / "p"
-        self.json_out(self.run_cli("init-rules", "--project", project))  # antes do toml, que ainda não é confiável
+        self.json_out(self.run_cli("init-rules", "--project", project))  # before the toml, not trusted yet
         write(self.toml, 'cache_dir = "c"\n')
         done = self.run_cli("profile", "--action", "trust", "--project", project, "--yes", "--expect", "0" * 64)
         self.assertEqual(2, done.returncode, done.stderr)
         self.assertEqual(str(self.home / "logs" / "getbrolls.log"), json.loads(done.stderr)["app_log"])
         self.assertEqual("expect_mismatch", self.log_events("profile_refused")[0]["reason"])
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_trust_and_untrust_on_a_fresh_gb_home_keep_it_0700(self):
         write(self.toml, 'cache_dir = "c"\n')
         previous = os.umask(0o022)
@@ -355,24 +355,24 @@ class ProfileLogTests(ProfileCliCase):
             [(row["action"], row["reason"], row["error_code"]) for row in rows],
         )
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_an_unsafe_profile_file_is_refused_by_reason(self):
         write(self.toml, 'cache_dir = "c"\n')
         self.toml.chmod(0o666)
         self.run_cli("profile", "--action", "trust", "--path", self.toml, "--yes", "--expect", sha(self.toml))
         self.assertEqual("group_writable", self.log_events("profile_refused")[0]["reason"])
         self.toml.chmod(0o644)
-        link = self.ws / "outro.toml"
+        link = self.ws / "other.toml"
         link.symlink_to(self.toml)
         self.run_cli("profile", "--action", "trust", "--path", link, "--yes", "--expect", sha(self.toml))
         self.assertEqual("link", self.log_events("profile_refused")[-1]["reason"])
-        self.assertNotIn("outro.toml", "\n".join(home_log_lines(self.home)))
+        self.assertNotIn("other.toml", "\n".join(home_log_lines(self.home)))
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_a_corrupt_trust_store_is_refused_and_named_by_its_reason_only(self):
         write(self.toml, 'cache_dir = "c"\n')
         store = self.home / "trusted-profiles.json"
-        store.write_text("{nao json", encoding="utf-8")
+        store.write_text("{not json", encoding="utf-8")
         store.chmod(0o600)
         self.run_cli("profile", "--action", "trust", "--path", self.toml, "--yes", "--expect", sha(self.toml))
         row = self.log_events("profile_refused")[0]
@@ -409,7 +409,7 @@ class ProfileLogTests(ProfileCliCase):
 
 
 class EarlyRefusalLogTests(ProfileCliCase):
-    """O perfil e o `.env` param o comando antes do log: nenhum arquivo, só o espelho do stderr."""
+    """The profile and the `.env` stop the command before the log: no file, only the stderr mirror."""
 
     def stderr_lines(self, *args):
         done = self.run_cli(*args, env=self.env(GB_LOG_STDERR="1"))
@@ -454,15 +454,15 @@ class EarlyRefusalLogTests(ProfileCliCase):
         )
 
     def test_an_invalid_profile_is_refused_as_invalid(self):
-        write(self.toml, "isto não é toml = = =\n")
+        write(self.toml, "this is not toml = = =\n")
         (self.ws / "p").mkdir()
         _done, lines = self.stderr_lines("status", "--project", self.ws / "p")
         self.assertEqual("invalid", self.refused_row(lines)["reason"])
 
     def test_a_refused_env_file_has_a_stable_reason(self):
-        missing = self.ws / "nao-existe.env"
-        process_only = self.ws / "processo.env"
-        process_only.write_text("GB_ENV_FILE=/outro.env\n", encoding="utf-8")
+        missing = self.ws / "missing.env"
+        process_only = self.ws / "process.env"
+        process_only.write_text("GB_ENV_FILE=/other.env\n", encoding="utf-8")
         home_env = self.home / ".env"
         home_env.write_text(f"GB_HOME={self.home}\n", encoding="utf-8")
         cases = (

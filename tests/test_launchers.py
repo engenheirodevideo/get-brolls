@@ -1,4 +1,4 @@
-"""Launchers (`playwright.sh`/`.ps1` e os helpers de YouTube) acham o runtime pelo `setup --where`."""
+"""The launchers (`playwright.sh`/`.ps1` and the YouTube helpers) find the runtime through `setup --where`."""
 
 import json
 import os
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import profile
@@ -17,7 +17,7 @@ BASH = shutil.which("bash")
 PWSH = shutil.which("pwsh")
 POSIX_BASH = os.name != "nt" and BASH is not None
 RUNTIME_SH = ROOT / "scripts" / "getbrolls" / "tools" / "youtube" / "_runtime.sh"
-# O que o ambiente de quem roda não pode decidir por estes testes.
+# What the environment of whoever runs the tests must not decide for them.
 _DROPPED = {*profile.FIELDS.values(), "GB_PROFILE", "GB_PROFILE_SHA256", "GB_ENV_FILE"}
 
 
@@ -60,7 +60,7 @@ class LauncherCase(unittest.TestCase):
         )
 
 
-@unittest.skipUnless(POSIX_BASH, "Os launchers .sh são do macOS/Linux; o Windows usa os .ps1.")
+@unittest.skipUnless(POSIX_BASH, "The .sh launchers are for macOS/Linux; Windows uses the .ps1 ones.")
 class PlaywrightShTests(LauncherCase):
     def test_playwright_sh_uses_the_shared_tools(self):
         executable(self.runtime / ".tools/node_modules/.bin/playwright-cli", '#!/bin/sh\necho "fake-pw $*"\n')
@@ -75,15 +75,15 @@ class PlaywrightShTests(LauncherCase):
         self.assertIn("setup", done.stderr)
 
 
-@unittest.skipUnless(POSIX_BASH, "Os helpers .sh são do macOS/Linux; o Windows usa a CLI principal.")
+@unittest.skipUnless(POSIX_BASH, "The .sh helpers are for macOS/Linux; Windows uses the main CLI.")
 class YtdlpHelperTests(LauncherCase):
-    """`gb_ytdlp` lê `in_use.executable` do `setup --where venv`."""
+    """`gb_ytdlp` reads `in_use.executable` from `setup --where venv`."""
 
     def setUp(self):
         super().setUp()
         self.bin = self.tmp / "bin"
         self.log = self.tmp / "getbrolls-args.txt"
-        # yt-dlp do PATH: só vale quando o runtime não responde.
+        # yt-dlp from the PATH: it only counts when the runtime does not answer.
         executable(self.bin / "yt-dlp", '#!/bin/sh\necho "path-ytdlp $*"\n')
 
     def path_env(self, **extra):
@@ -92,7 +92,7 @@ class YtdlpHelperTests(LauncherCase):
         return environ
 
     def packaged_helper(self, getbrolls_body):
-        """Cópia do `_runtime.sh` fora do checkout (sem gb.py): cai no `getbrolls` do PATH."""
+        """Copy of `_runtime.sh` outside the checkout (no gb.py): it falls back to the `getbrolls` on the PATH."""
         helper = self.tmp / "pkg" / "getbrolls" / "tools" / "youtube" / "extra" / "_runtime.sh"
         helper.parent.mkdir(parents=True)
         shutil.copyfile(RUNTIME_SH, helper)
@@ -138,7 +138,7 @@ class YtdlpHelperTests(LauncherCase):
         self.assertTrue(done.stdout.startswith("path-ytdlp "), done.stdout)
 
     def test_non_json_answer_is_explained_without_a_traceback(self):
-        helper = self.packaged_helper(self.fake_getbrolls("isto não é json"))
+        helper = self.packaged_helper(self.fake_getbrolls("this is not json"))
         done = self.run_bash('source "$1"; gb_ytdlp --version', str(helper), env=self.path_env())
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("is not JSON", done.stderr)
@@ -152,7 +152,7 @@ class YtdlpHelperTests(LauncherCase):
         self.assertTrue(done.stdout.startswith("path-ytdlp "), done.stdout)
 
 
-@unittest.skipUnless(PWSH and shutil.which("python"), "Sem pwsh (ou python) no PATH.")
+@unittest.skipUnless(PWSH and shutil.which("python"), "No pwsh (or python) on the PATH.")
 class PlaywrightPs1Tests(LauncherCase):
     def test_playwright_ps1_uses_the_shared_tools(self):
         bin_dir = self.runtime / ".tools" / "node_modules" / ".bin"

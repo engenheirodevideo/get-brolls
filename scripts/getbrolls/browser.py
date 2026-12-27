@@ -1,7 +1,7 @@
 """Reviewable Playwright CLI capture plan; browser interactions stay with agent."""
 
 # pylint: disable=missing-function-docstring
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import json
 from datetime import UTC
@@ -13,7 +13,7 @@ from .rules import domain_matches
 
 
 def playwright_spec():
-    """`@playwright/cli@<versão>`: a mesma versão que o `setup` instala, lida do `package.json` (fonte única)."""
+    """`@playwright/cli@<version>`: the same version that `setup` installs, read from `package.json` (single source)."""
     manifest = json.loads(_paths.data_path("package.json").read_text(encoding="utf-8"))
     return "@playwright/cli@" + manifest["dependencies"]["@playwright/cli"]
 
@@ -36,7 +36,7 @@ def plan(ledger, url, rules):
     from datetime import datetime
 
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    # Os comandos rodam na pasta do projeto (`cwd`): o arquivo vai relativo, sem o caminho da máquina.
+    # The commands run in the project folder (`cwd`): the file path is relative, without the path of this machine.
     capture = "output/playwright/capture-" + stamp + ".png"
     prefix = [
         "npx",

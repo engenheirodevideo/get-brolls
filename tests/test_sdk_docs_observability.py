@@ -1,4 +1,4 @@
-"""Documentação e observabilidade do SDK."""
+"""Documentation and observability of the SDK."""
 
 import dataclasses
 import os
@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from _plugin_pins import pin_plugins
 from test_sdk_loader import LoaderTestCase
@@ -19,13 +19,13 @@ from getbrolls.sdk.contracts import AnalysisAccess, ProviderCapabilities
 from getbrolls.sdk.registry import get_registry
 
 SDK_DOC = ROOT / "docs" / "SDK.md"
-# `logs.event(_log, logging.X, "nome"…)`, `logs.refusal(_log, "nome"…)` e `logs.timed(_log, "nome"…)`.
+# `logs.event(_log, logging.X, "name"…)`, `logs.refusal(_log, "name"…)` and `logs.timed(_log, "name"…)`.
 _EVENT_CALL = re.compile(r'logs\.(?:event|refusal|timed)\(\s*\w+,\s*(?:logging\.[A-Z]+,\s*)?"([a-z_]+)"')
 _PLUGIN_FAMILIES = ("plugin_", "marketplace_", "git_")
 
 
 def sdk_log_events():
-    """Todo evento de plugin, marketplace e fonte git que o código do SDK registra."""
+    """Every plugin, marketplace and git source event that the SDK code logs."""
     found = set()
     for path in (ROOT / "scripts" / "getbrolls" / "sdk").rglob("*.py"):
         found.update(_EVENT_CALL.findall(path.read_text(encoding="utf-8")))
@@ -44,30 +44,30 @@ class PluginLoadedLogTests(LoaderTestCase):
 
 
 class SdkDocTests(unittest.TestCase):
-    """Cada comportamento do SDK que o autor de plugin precisa saber está escrito em SDK.md."""
+    """Every SDK behavior that a plugin author needs to know is written in SDK.md."""
 
     def test_sdk_doc_covers_plugin_behaviors(self):
         text = SDK_DOC.read_text(encoding="utf-8")
         for marker in (
-            "keep_signed=True",  # download_url assinado (Envato)
-            "PluginError",  # a única exceção cujo texto chega à pessoa
-            "never goes to the cache",  # resposta de plugin fora do cache em disco
-            "C:\\",  # raízes recusadas
+            "keep_signed=True",  # signed download_url (Envato)
+            "PluginError",  # the only exception whose text reaches the person
+            "never goes to the cache",  # a plugin response stays out of the disk cache
+            "C:\\",  # refused roots
             "nested version control folder",
             "dont_write_bytecode",
-            "time limit",  # sem timeout nas chamadas de plugin
+            "time limit",  # no timeout on plugin calls
             "GIT_SSL_CAINFO",
             "route_consumed_at",
             "preview.route_stage",
             "rights.evidence",
-            "auditable declaration, not a sandbox",  # project_write roda in-process
+            "auditable declaration, not a sandbox",  # project_write runs in-process
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
         self.assertNotRegex(text, r"(?i)signed\s+URL\s+inside\s+the\s+JSON\s+(?:is\s+(?:removed|dropped)|disappears)\.")
 
     def test_sdk_doc_lists_every_plugin_marketplace_and_git_log_event(self):
-        """Evento novo de plugin, marketplace ou fonte git só entra no código junto com o nome no SDK.md."""
+        """A new plugin, marketplace or git source event only goes into the code together with its name in SDK.md."""
         text = SDK_DOC.read_text(encoding="utf-8")
         events = sdk_log_events()
         self.assertGreater(len(events), 30)
@@ -77,9 +77,9 @@ class SdkDocTests(unittest.TestCase):
                 self.assertIn(f"`{name}`", text)
 
     def test_sdk_doc_follows_the_code(self):
-        """A lista vem do código, não de uma frase do próprio documento: extensão de
-        foto aceita, campo de `ProviderCapabilities`, método de `PluginApi` e status
-        de plugin — o que mudar no código e não no SDK.md quebra aqui."""
+        """The list comes from the code, not from a sentence of the document itself: accepted photo
+        extension, field of `ProviderCapabilities`, method of `PluginApi` and plugin status.
+        What changes in the code and not in SDK.md breaks here."""
 
         text = SDK_DOC.read_text(encoding="utf-8")
         expected = [f"`{suffix}`" for suffix in SNIFFED_IMAGE_SUFFIXES]

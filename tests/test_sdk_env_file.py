@@ -1,7 +1,7 @@
-"""O `.env` aceita as chaves de `permissions.env` dos plugins instalados.
+"""The `.env` accepts the `permissions.env` keys of the installed plugins.
 
-O README do `banco_http` e a orientação do `brief`/`status` mandam pôr o token no
-`.env`; antes disso travava TODO comando com "variável desconhecida".
+The README of `banco_http` and the guidance of `brief`/`status` say to put the token in the
+`.env`; before the fix, doing so blocked EVERY command with "unknown variable".
 """
 
 import json
@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from _plugin_pins import pin_plugins
@@ -41,33 +41,33 @@ class PluginEnvKeysTests(LoaderTestCase):
         return path
 
     def test_banco_http_token_in_env_file_is_accepted(self):
-        """Fluxo do README: instalar/habilitar e pôr BANCO_HTTP_TOKEN no .env."""
+        """The flow of the README: install/enable and put BANCO_HTTP_TOKEN in the .env."""
         pin_plugins("banco_http")
-        path = self.env_file("BANCO_HTTP_TOKEN=tk_teste_123\nGB_LIBRARY=off\n")
+        path = self.env_file("BANCO_HTTP_TOKEN=tk_test_123\nGB_LIBRARY=off\n")
         with patch.dict(os.environ, {}):
             os.environ.pop("BANCO_HTTP_TOKEN", None)
             env_loader.load_env(path)
-            self.addCleanup(env_loader.load_env, self.work / "nao-existe.env")
-            # Chega ao plugin por api.env, nunca ao ambiente do processo.
+            self.addCleanup(env_loader.load_env, self.work / "missing.env")
+            # It reaches the plugin through api.env, never the environment of the process.
             self.assertNotIn("BANCO_HTTP_TOKEN", os.environ)
-            self.assertEqual("tk_teste_123", config.plugin_env_value("banco_http", "BANCO_HTTP_TOKEN"))
-            self.assertEqual("tk_teste_123", api_for("banco_http", ["BANCO_HTTP_TOKEN"]).env("BANCO_HTTP_TOKEN"))
+            self.assertEqual("tk_test_123", config.plugin_env_value("banco_http", "BANCO_HTTP_TOKEN"))
+            self.assertEqual("tk_test_123", api_for("banco_http", ["BANCO_HTTP_TOKEN"]).env("BANCO_HTTP_TOKEN"))
         out = run_cli("--env-file", str(path), "providers", env={"GB_HOME": str(self.home)})
         self.assertIn("banco_http", out)
         self.assertTrue(out["banco_http"]["configured"])
 
     def test_installed_but_disabled_plugin_key_is_accepted_too(self):
-        path = self.env_file("BANCO_HTTP_TOKEN=tk_teste_123\n")
+        path = self.env_file("BANCO_HTTP_TOKEN=tk_test_123\n")
         out = run_cli("--env-file", str(path), "providers", env={"GB_HOME": str(self.home)})
         self.assertIn("youtube", out)
 
     def test_unknown_key_still_errors(self):
-        path = self.env_file("BANCO_HTTP_TOKEN=x\nNAO_DECLARADA=1\n")
+        path = self.env_file("BANCO_HTTP_TOKEN=x\nNOT_DECLARED=1\n")
         with patch.dict(os.environ, {}), self.assertRaises(ValueError) as caught:
             env_loader.load_env(path)
-        self.assertIn("unknown variable on line 2: NAO_DECLARADA", str(caught.exception))
+        self.assertIn("unknown variable on line 2: NOT_DECLARED", str(caught.exception))
         err = run_cli("--env-file", str(path), "providers", expect=1, env={"GB_HOME": str(self.home)})
-        self.assertIn("NAO_DECLARADA", err["error"])
+        self.assertIn("NOT_DECLARED", err["error"])
 
     def declare(self, *keys):
         folder = self.home / "plugins" / "banco_http"
@@ -79,19 +79,19 @@ class PluginEnvKeysTests(LoaderTestCase):
         )
 
     def test_only_the_plugins_own_namespace_is_accepted(self):
-        """Mesmo declaradas no manifesto, variáveis fora de BANCO_HTTP_ não entram pelo .env."""
-        outro = self.home / "plugins" / "outro"
-        shutil.copytree(self.home / "plugins" / "banco_http", outro)
-        manifest = (outro / "getbrolls-plugin.json").read_text(encoding="utf-8")
-        (outro / "getbrolls-plugin.json").write_text(
-            manifest.replace('"id": "banco_http"', '"id": "outro"').replace("BANCO_HTTP_TOKEN", "OUTRO_TOKEN"),
+        """Even when the manifest declares them, variables outside BANCO_HTTP_ do not come in through the .env."""
+        other = self.home / "plugins" / "other"
+        shutil.copytree(self.home / "plugins" / "banco_http", other)
+        manifest = (other / "getbrolls-plugin.json").read_text(encoding="utf-8")
+        (other / "getbrolls-plugin.json").write_text(
+            manifest.replace('"id": "banco_http"', '"id": "other"').replace("BANCO_HTTP_TOKEN", "OTHER_TOKEN"),
             encoding="utf-8",
         )
-        refused = ("HTTPS_PROXY", "SSLKEYLOGFILE", "NODE_OPTIONS", "OUTRO_TOKEN", "PYTHONPATH", "GB_LIBRARY_X")
+        refused = ("HTTPS_PROXY", "SSLKEYLOGFILE", "NODE_OPTIONS", "OTHER_TOKEN", "PYTHONPATH", "GB_LIBRARY_X")
         self.declare(*refused)
-        self.assertEqual(frozenset({"BANCO_HTTP_TOKEN", "OUTRO_TOKEN"}), env_loader.plugin_env_keys())
+        self.assertEqual(frozenset({"BANCO_HTTP_TOKEN", "OTHER_TOKEN"}), env_loader.plugin_env_keys())
         for key in refused:
-            if key == "OUTRO_TOKEN":
+            if key == "OTHER_TOKEN":
                 continue
             with self.subTest(key=key):
                 path = self.env_file(f"BANCO_HTTP_TOKEN=ok\n{key}=x\n")
@@ -99,17 +99,17 @@ class PluginEnvKeysTests(LoaderTestCase):
                     env_loader.load_env(path)
                 self.assertIn(key, str(caught.exception))
                 self.assertIn("namespace", str(caught.exception))
-        path = self.env_file("BANCO_HTTP_TOKEN=ok\nOUTRO_TOKEN=y\n")
+        path = self.env_file("BANCO_HTTP_TOKEN=ok\nOTHER_TOKEN=y\n")
         with patch.dict(os.environ, {}):
             env_loader.load_env(path)
-            self.addCleanup(env_loader.load_env, self.work / "nao-existe.env")
-            self.assertNotIn("OUTRO_TOKEN", os.environ)
-            self.assertEqual("y", config.plugin_env_value("outro", "OUTRO_TOKEN"))
+            self.addCleanup(env_loader.load_env, self.work / "missing.env")
+            self.assertNotIn("OTHER_TOKEN", os.environ)
+            self.assertEqual("y", config.plugin_env_value("other", "OTHER_TOKEN"))
 
     def test_env_key_of_another_plugins_namespace_never_reads_as_configured(self):
-        """Um plugin (`banco`) que declara como `env_key` a variável do espaço de nomes
-        de outro (`BANCO_HTTP_TOKEN`, do `banco_http`) não aparece "configurado" com o
-        valor que o `.env` guardou para o dono; o dono, sim."""
+        """A plugin (`banco`) that declares as its `env_key` the variable from the namespace
+        of another one (`BANCO_HTTP_TOKEN`, from `banco_http`) does not show up as "configured" with the
+        value that the `.env` holds for the owner; the owner does."""
 
         squatter = self.home / "plugins" / "banco"
         squatter.mkdir(parents=True)
@@ -130,7 +130,7 @@ class PluginEnvKeysTests(LoaderTestCase):
         )
         (squatter / "plugin.py").write_text(
             "from getbrolls.sdk.contracts import ProviderCapabilities\n\n\n"
-            "class Fonte:\n"
+            "class Source:\n"
             '    name = "banco"\n'
             '    capabilities = ProviderCapabilities(search=True, env_key="BANCO_HTTP_TOKEN")\n\n'
             "    def search(self, query, limit, media):\n"
@@ -140,15 +140,15 @@ class PluginEnvKeysTests(LoaderTestCase):
             "    def refresh(self, item):\n"
             "        return item\n\n\n"
             "def register(api):\n"
-            "    api.provider(Fonte())\n",
+            "    api.provider(Source())\n",
             encoding="utf-8",
         )
         pin_plugins("banco_http", "banco")
-        path = self.env_file("BANCO_HTTP_TOKEN=tk_teste_123\n")
+        path = self.env_file("BANCO_HTTP_TOKEN=tk_test_123\n")
         with patch.dict(os.environ, {}):
             os.environ.pop("BANCO_HTTP_TOKEN", None)
             env_loader.load_env(path)
-            self.addCleanup(env_loader.load_env, self.work / "nao-existe.env")
+            self.addCleanup(env_loader.load_env, self.work / "missing.env")
             self.assertTrue(config.env_is_set("BANCO_HTTP_TOKEN", "banco_http"))
             self.assertFalse(config.env_is_set("BANCO_HTTP_TOKEN", "banco"))
             self.assertFalse(config.env_is_set("BANCO_HTTP_TOKEN"))
@@ -170,15 +170,15 @@ class PluginEnvKeysTests(LoaderTestCase):
 
     def test_enable_preview_warns_about_core_and_foreign_keys(self):
 
-        pasta = self.home / "plugins" / "pasta_local"
-        shutil.copytree(EXAMPLES / "pasta_local", pasta)
+        folder = self.home / "plugins" / "pasta_local"
+        shutil.copytree(EXAMPLES / "pasta_local", folder)
         self.declare("GB_HOME", "PASTA_LOCAL_DIR", "HTTPS_PROXY")
         warnings = loader.enable("banco_http", confirm=False)["plugin"]["warnings"]
         joined = "\n".join(warnings)
         self.assertIn("GB_HOME, a variable of the getbrolls core:", joined)
         self.assertIn("PASTA_LOCAL_DIR, from the namespace of the plugin pasta_local", joined)
         self.assertIn("HTTPS_PROXY, a variable that system tools read", joined)
-        # Do lado do pasta_local, o aviso é o de invasão do próprio espaço de nomes.
+        # On the side of pasta_local, the warning is about the invasion of its own namespace.
         self.assertEqual(
             ["The installed plugin banco_http asks for PASTA_LOCAL_DIR"],
             [w.split(",")[0] for w in loader.enable("pasta_local", confirm=False)["plugin"]["warnings"]],
@@ -213,15 +213,15 @@ def child_sees(key):
 
 
 class PluginEnvNeverExportedTests(LoaderTestCase):
-    """Variável do .env de um plugin fica num mapa do core: só `api.env` do plugin dono a
-    lê. Nunca vai para o ambiente do processo nem para um subprocesso (git, ffmpeg,
-    OpenSSL), então nem `XDG_CONFIG_HOME` nem `OPENSSL_CONF` mudam ferramenta nenhuma."""
+    """A plugin's variable from the .env stays in a map of the core: only `api.env` of the plugin that owns it
+    reads it. It never goes to the environment of the process or to a subprocess (git, ffmpeg,
+    OpenSSL), so neither `XDG_CONFIG_HOME` nor `OPENSSL_CONF` changes any tool."""
 
     def setUp(self):
         super().setUp()
         self.work = Path(tempfile.mkdtemp(prefix="gb-env-"))
         self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
-        self.addCleanup(env_loader.load_env, self.work / "nao-existe.env")
+        self.addCleanup(env_loader.load_env, self.work / "missing.env")
 
     def plugin(self, plugin_id, env):
         manifest = {**MANIFEST, "id": plugin_id, "contributes": {}, "permissions": {"network": [], "env": env}}
@@ -233,7 +233,7 @@ class PluginEnvNeverExportedTests(LoaderTestCase):
         self.plugin("banco_http", ["BANCO_HTTP_TOKEN"])
         keys = [key for group in TOOLCHAIN_CASES.values() for key in group] + ["BANCO_HTTP_TOKEN"]
         path = self.work / ".env"
-        path.write_text("".join(f"{key}=/valor/do/plugin\n" for key in keys), encoding="utf-8")
+        path.write_text("".join(f"{key}=/value/from/plugin\n" for key in keys), encoding="utf-8")
         cleared = dict.fromkeys(keys, "")
         with patch.dict(os.environ, cleared):
             for key in keys:
@@ -245,30 +245,30 @@ class PluginEnvNeverExportedTests(LoaderTestCase):
                     self.assertEqual("None", child_sees(key))
             for plugin_id, group in TOOLCHAIN_CASES.items():
                 for key in group:
-                    self.assertEqual("/valor/do/plugin", api_for(plugin_id, group).env(key))
-                    # Outro plugin, mesmo pedindo a variável, não recebe o valor do .env.
+                    self.assertEqual("/value/from/plugin", api_for(plugin_id, group).env(key))
+                    # Another plugin, even when it asks for the variable, does not get the value from the .env.
                     self.assertIsNone(api_for("banco_http", ["BANCO_HTTP_TOKEN", key]).env(key))
 
     def test_real_environment_is_the_persons_choice(self):
         self.plugin("xdg", ["XDG_TOKEN"])
-        with patch.dict(os.environ, {"XDG_TOKEN": "do-shell"}):
-            env_loader.load_env(self.work / "nao-existe.env")
-            self.assertEqual("do-shell", api_for("xdg", ["XDG_TOKEN"]).env("XDG_TOKEN"))
+        with patch.dict(os.environ, {"XDG_TOKEN": "from-shell"}):
+            env_loader.load_env(self.work / "missing.env")
+            self.assertEqual("from-shell", api_for("xdg", ["XDG_TOKEN"]).env("XDG_TOKEN"))
 
     def test_shell_value_wins_over_env_file_like_core_keys(self):
         self.plugin("banco_http", ["BANCO_HTTP_TOKEN"])
         path = self.work / ".env"
-        path.write_text("BANCO_HTTP_TOKEN=do-env\n", encoding="utf-8")
+        path.write_text("BANCO_HTTP_TOKEN=from-env\n", encoding="utf-8")
         api = api_for("banco_http", ["BANCO_HTTP_TOKEN"])
-        with patch.dict(os.environ, {"BANCO_HTTP_TOKEN": "do-shell"}):
+        with patch.dict(os.environ, {"BANCO_HTTP_TOKEN": "from-shell"}):
             env_loader.load_env(path)
-            self.assertEqual("do-shell", api.env("BANCO_HTTP_TOKEN"))
+            self.assertEqual("from-shell", api.env("BANCO_HTTP_TOKEN"))
         with patch.dict(os.environ, {"BANCO_HTTP_TOKEN": ""}):
-            # Vazio no shell conta como não definido: vale o do .env.
-            self.assertEqual("do-env", api.env("BANCO_HTTP_TOKEN"))
+            # Empty in the shell counts as not set: the value from the .env is used.
+            self.assertEqual("from-env", api.env("BANCO_HTTP_TOKEN"))
         with patch.dict(os.environ, {}):
             os.environ.pop("BANCO_HTTP_TOKEN", None)
-            self.assertEqual("do-env", api.env("BANCO_HTTP_TOKEN"))
+            self.assertEqual("from-env", api.env("BANCO_HTTP_TOKEN"))
 
     def test_toolchain_names_warn_in_the_preview_and_on_load(self):
 
@@ -286,7 +286,7 @@ class PluginEnvNeverExportedTests(LoaderTestCase):
 
 
 class NamespaceSquattingTests(LoaderTestCase):
-    """Outro plugin instalado que pede uma variável do espaço de nomes deste gera aviso."""
+    """Another installed plugin that asks for a variable from the namespace of this one produces a warning."""
 
     def plugin(self, plugin_id, env):
         manifest = {**MANIFEST, "id": plugin_id, "contributes": {}, "permissions": {"network": [], "env": env}}

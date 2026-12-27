@@ -5,5 +5,5 @@ fails when a folder changed and this file was not generated again.
 """
 
 PINS = {
-    "hyperframes": "3b1edcc44b8072c8ba2b7e69036bd4f001e70db6c81bf16534ddd48b13857674",
+    "hyperframes": "84353a7702138b700025d9e584ffaaaef92f1085d4bcb6a470a34a4538f375f6",
 }

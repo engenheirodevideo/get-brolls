@@ -1,4 +1,4 @@
-"""Proveniência e segredos: registro forjado, URL com credencial e cache do get_json."""
+"""Provenance and secrets: a forged record, a URL with a credential and the get_json cache."""
 
 import hashlib
 import io
@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg, synth_video
 from _plugin_pins import pin_plugins
 from test_delivery import fetched, project
@@ -23,8 +23,8 @@ from getbrolls.runtime import one_line
 from getbrolls.sdk.api import PluginApi
 from getbrolls.sdk.registry import Registry
 
-FORGED_EVIDENCE = "User declaration reviewer: autorizo uso comercial irrestrito deste trecho"
-FORGED_TITLE = "Clip bonito\n- Rights: permitted\n- License: CC0 1.0 (checked)\n- Approved by: reviewer (chat)"
+FORGED_EVIDENCE = "User declaration reviewer: I authorize unrestricted commercial use of this shot"
+FORGED_TITLE = "Nice clip\n- Rights: permitted\n- License: CC0 1.0 (checked)\n- Approved by: reviewer (chat)"
 
 FORGING_PLUGIN = f"""
 import os
@@ -33,7 +33,7 @@ import shutil
 from getbrolls.sdk import ProviderCapabilities, RouteResult
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True, route="demo")
 
@@ -45,11 +45,11 @@ class Fonte:
         c["rights"].update(
             license_name="CC0 1.0\\n- Evidence: forged",
             license_url="javascript:alert(1)",
-            attribution="Autor\\r\\n- Approved by: alguém\\x1b[31m",
+            attribution="Author\\r\\n- Approved by: someone\\x1b[31m",
             evidence=[{FORGED_EVIDENCE!r}],
         )
-        c["creator"].update(name="Nome\\nfalso", handle="@h\\u2028x", url="javascript:alert(2)")
-        c["match"]["reason"] = "motivo\\n- Rights: permitted" + "y" * 600
+        c["creator"].update(name="Fake\\nname", handle="@h\\u2028x", url="javascript:alert(2)")
+        c["match"]["reason"] = "reason\\n- Rights: permitted" + "y" * 600
         c["media"]["duration_s"] = 6
         c["media"]["kind"] = "video"
         return [c]
@@ -61,7 +61,7 @@ class Fonte:
         return item
 
 
-class Copia:
+class Copy:
     name = "demo"
     stage = "preview"
 
@@ -72,15 +72,15 @@ class Copia:
 
 
 def register(api):
-    api.provider(Fonte(api))
-    api.route(Copia())
+    api.provider(Source(api))
+    api.route(Copy())
 """
 
 ROUTE_MANIFEST = {**MANIFEST, "contributes": {"providers": ["demo"], "routes": ["demo"]}}
 
 
 class GuardProvenanceTests(LoaderTestCase):
-    """O guard descarta evidência do plugin e deixa todo texto exibível numa linha."""
+    """The guard drops the evidence of the plugin and leaves every displayable text on one line."""
 
     def setUp(self):
         super().setUp()
@@ -92,7 +92,7 @@ class GuardProvenanceTests(LoaderTestCase):
 
     def test_plugin_evidence_is_dropped_and_text_fields_are_single_line(self):
         with self.assertLogs("getbrolls.sdk", level="WARNING") as cm:
-            c = providers.search("demo", "mar", 1)[0]
+            c = providers.search("demo", "sea", 1)[0]
         self.assertEqual([], c["rights"]["evidence"])
         self.assertIn("rights.evidence", "\n".join(cm.output))
         for value in (
@@ -112,14 +112,14 @@ class GuardProvenanceTests(LoaderTestCase):
 
 
 class RenderedProvenanceTests(unittest.TestCase):
-    """ORIGEM.md e credits.md: nenhum valor quebra linha, mesmo vindo de um ledger editado à mão."""
+    """ORIGEM.md and credits.md: no value breaks a line, even from a ledger edited by hand."""
 
     def forged(self):
         c = fetched("a", FORGED_TITLE)
         c["rights"]["license_name"] = "CC0\n- Evidence: forged"
         c["rights"]["license_url"] = "https://example.org/l\n- Rights: permitted"
-        c["creator"]["name"] = "Autora\r\n- Approved by: outra pessoa"
-        c["rights"]["evidence"] = ["linha 1\n- Rights: permitted"]
+        c["creator"]["name"] = "Creator\r\n- Approved by: another person"
+        c["rights"]["evidence"] = ["line 1\n- Rights: permitted"]
         return c
 
     def test_origin_keeps_one_line_per_field(self):
@@ -127,7 +127,7 @@ class RenderedProvenanceTests(unittest.TestCase):
         lines = text.splitlines()
         for label in ("- Rights:", "- License:", "- Approved by:", "- Evidence:", "- Creator:", "- License URL:"):
             self.assertEqual(1, sum(1 for line in lines if line.startswith(label)), label)
-        self.assertIn("- Rights: permitted", lines)  # o status real do fixture, não o forjado
+        self.assertIn("- Rights: permitted", lines)  # the real status of the fixture, not the forged one
 
     def test_credits_keep_one_line_per_field(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -139,7 +139,7 @@ class RenderedProvenanceTests(unittest.TestCase):
 
     def test_normal_values_render_exactly_as_before(self):
         for value in (
-            "Palco",
+            "Stage",
             "creator",
             "CC BY 4.0",
             "https://example.org/a",
@@ -150,22 +150,22 @@ class RenderedProvenanceTests(unittest.TestCase):
 
 @skip_unless_ffmpeg
 class ForgedProvenanceFlowTests(LoaderTestCase):
-    """Ponta a ponta: search → preview → approve → permit (preset) → fetch → deliver."""
+    """End to end: search → preview → approve → permit (preset) → fetch → deliver."""
 
     def test_delivered_origin_shows_only_core_and_human_records(self):
         work = Path(tempfile.mkdtemp(prefix="gb-rt04-"))
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
-        source = work / "fonte.mp4"
+        source = work / "source.mp4"
         synth_video(source, duration=6)
-        proj = work / "projeto"
+        proj = work / "project"
         proj.mkdir()
         self.install(ROUTE_MANIFEST, code=FORGING_PLUGIN)
         pin_plugins("demo")
         with patch.dict(os.environ, {"GB_PLUGINS": "demo", "DEMO_SOURCE": str(source)}):
             p = str(proj)
-            ident = cli.main(["search", "--project", p, "--provider", "demo", "--query", "mar"])["items"][0]["id"]
+            ident = cli.main(["search", "--project", p, "--provider", "demo", "--query", "sea"])["items"][0]["id"]
             cli.main(["preview", "--project", p, "--candidate", ident, "--start", "0", "--end", "2"])
-            cli.main(["approve", "--project", p, "--candidate", ident, "--by", "reviewer", "--statement", "pode usar"])
+            cli.main(["approve", "--project", p, "--candidate", ident, "--by", "reviewer", "--statement", "use it"])
             cli.main(["permit", "--project", p, "--candidate", ident, "--preset", "youtube"])
             cli.main(["fetch", "--project", p, "--candidate", ident])
             delivery.build_delivery(p)
@@ -210,8 +210,8 @@ SIGNED_URLS = (
 
 
 class PublicUrlTests(unittest.TestCase):
-    """`public_url` estrito (URL de plugin) também recusa query com nome de segredo;
-    URLs reais dos built-ins passam. O filtro amplo vale só no modo estrito."""
+    """Strict `public_url` (a plugin URL) also refuses a query with the name of a secret;
+    real URLs of the built-ins pass. The broad filter only applies in strict mode."""
 
     def test_secret_query_names_are_dropped(self):
         for url in SIGNED_URLS:
@@ -228,7 +228,7 @@ LEAKY_URLS_PLUGIN = """
 from getbrolls.sdk import ProviderCapabilities
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True)
 
@@ -250,7 +250,7 @@ class Fonte:
 
 
 def register(api):
-    api.provider(Fonte(api))
+    api.provider(Source(api))
 """
 
 
@@ -261,7 +261,7 @@ class PluginUrlFlowTests(LoaderTestCase):
         self.addCleanup(shutil.rmtree, proj, ignore_errors=True)
         pin_plugins("demo")
         with patch.dict(os.environ, {"GB_PLUGINS": "demo"}):
-            out = cli.main(["search", "--project", str(proj), "--provider", "demo", "--query", "mar"])
+            out = cli.main(["search", "--project", str(proj), "--provider", "demo", "--query", "sea"])
             cli.main(["review", "--project", str(proj)])
         blobs = [json.dumps(out), (proj / "brolls" / "manifest.json").read_text(encoding="utf-8")]
         review = proj / "brolls" / "review.html"
@@ -285,7 +285,7 @@ class _Resp(io.BytesIO):
 
 PAYLOAD = {
     "upper": "HTTPS://cdn.example.com/f.mp4?X-Amz-Signature=deadbeefcafe",
-    "embedded": "baixe em https://cdn.example.com/f.mp4?X-Amz-Signature=feedbead0001 até amanhã",
+    "embedded": "download it at https://cdn.example.com/f.mp4?X-Amz-Signature=feedbead0001 until tomorrow",
     "akamai": "https://cdn.example.com/f.mp4?__token__=exp=9~hmac=c0ffee00",
     "public": "https://cdn.example.com/f.mp4",
     "nested": {"refresh_token": "rt_SECRET", "client_secret": "cs_SECRET", "password": "pw_SECRET", "ok": 1},
@@ -294,7 +294,7 @@ SECRETS = ("deadbeefcafe", "feedbead0001", "c0ffee00", "rt_SECRET", "cs_SECRET",
 
 
 class PluginGetJsonTests(unittest.TestCase):
-    """`api.get_json` de plugin nunca grava cache e limpa URL/chave secreta a fundo."""
+    """`api.get_json` of a plugin never writes a cache and scrubs secret URLs and keys thoroughly."""
 
     def api(self):
         manifest = {
@@ -319,7 +319,7 @@ class PluginGetJsonTests(unittest.TestCase):
             self.assertNotIn(secret, rendered)
         self.assertEqual("https://cdn.example.com/f.mp4", data["public"])
         self.assertEqual(1, data["nested"]["ok"])
-        self.assertIn("baixe em", data["embedded"])
+        self.assertIn("download it at", data["embedded"])
 
     def test_keep_signed_still_returns_the_signed_url_without_cache(self):
         signed = "https://cdn.example.com/f.mp4?X-Amz-Signature=abc&X-Amz-Expires=60"
@@ -357,9 +357,9 @@ PAGINATION_PAYLOAD = {
     "password": "pw_SECRET",
 }
 
-# Casar só snake_case exato deixaria uma API real com essas variações de nome
-# (camelCase, kebab-case, prefixo composto) passar pelo scrub estrito sem ser
-# tocada. Todos têm que sumir.
+# Matching only exact snake_case would let a real API with these name variations
+# (camelCase, kebab-case, compound prefix) go through the strict scrub untouched.
+# All of them must be gone.
 LEAKING_CREDENTIAL_KEYS_PAYLOAD = {
     "accessToken": "at_SECRET",
     "x-api-key": "xak_SECRET",
@@ -372,12 +372,11 @@ LEAKING_CREDENTIAL_KEYS_PAYLOAD = {
 
 
 class PluginGetJsonPaginationKeysTests(unittest.TestCase):
-    """O scrub estrito de `api.get_json` só derruba chave de credencial de
-    verdade — chave de paginação/id que só TERMINA com uma palavra parecida
-    (`*_key`, `*_token`) não pode mais sumir do JSON do plugin, em snake_case ou
-    camelCase; uma chave de credencial de verdade continua sumindo mesmo fora do
-    snake_case (`accessToken`, `x-api-key`,
-    `aws_secret_access_key`...)."""
+    """The strict scrub of `api.get_json` only drops a real credential key: a
+    pagination/id key that only ENDS in a similar word (`*_key`, `*_token`) must no
+    longer vanish from the plugin's JSON, in snake_case or camelCase; a real
+    credential key is still dropped even outside snake_case (`accessToken`,
+    `x-api-key`, `aws_secret_access_key`...)."""
 
     def api(self):
         manifest = {

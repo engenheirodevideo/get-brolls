@@ -1,15 +1,15 @@
-"""Credenciais pela forma: a fonte única das formas de segredo, para `runtime.redact` e para o `event=op`
-(`effects`), o que ninguém pôs num `api_key=` nem num cabeçalho.
+"""Credentials by their shape: the single source of the secret shapes, for `runtime.redact` and for `event=op`
+(`effects`), to catch what nobody put in an `api_key=` or in a header.
 
-Cada forma começa por um prefixo que o provedor documenta: chaves `sk-…` (OpenAI, Anthropic, DeepSeek), Stripe
+Each shape starts with a prefix that the provider documents: `sk-…` keys (OpenAI, Anthropic, DeepSeek), Stripe
 (`sk_live_`, `rk_test_`, `whsec_`…), GitHub (`ghp_`, `github_pat_`), GitLab (`glpat-`), Slack (`xoxb-`,
 `xapp-`), Google (`AIza`, `ya29.`, `GOCSPX-`), Hugging Face (`hf_`), npm (`npm_`), PyPI (`pypi-`), Twilio
 (`SK` + 32 hex), SendGrid (`SG.`), Mailgun (`key-` + 32 hex), DigitalOcean (`dop_v1_`), Shopify (`shpat_`),
-AWS (`AKIA…`), JWT, o token de bot do Discord e do Telegram, a `AccountKey=` do Azure, blocos `PRIVATE KEY`
-e outros. Só cobertura: cada forma é um prefixo mais um tamanho mínimo, sem exceção de precisão nenhuma (nada
-de "parece palavra" nem de limite à esquerda ou à direita), então um nome como `sk-learn-pipeline-…`,
-`xoxo-…` ou `AKIAPRESSRELEASE` também sai `[REDACTED]`: redigir uma palavra é aceitável, vazar uma chave não é.
-Todo padrão é linear: nada aninhado, e o JWT é procurado por segmento (`_jwt`).
+AWS (`AKIA…`), JWT, the bot token of Discord and of Telegram, the `AccountKey=` of Azure, `PRIVATE KEY` blocks
+and others. Recall only: each shape is a prefix plus a minimum length, with no precision exception at all (no
+"looks like a word" and no boundary on the left or on the right), so a name like `sk-learn-pipeline-…`,
+`xoxo-…` or `AKIAPRESSRELEASE` also comes out as `[REDACTED]`: redacting a word is acceptable, leaking a key is not.
+Every pattern is linear: nothing nested, and the JWT is searched per segment (`_jwt`).
 """
 
 import re
@@ -23,10 +23,10 @@ _PRIVATE_KEY = re.compile(
     r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----(?:(?!-----END )[\s\S]){0,20000}"
     r"(?:-----END [A-Z0-9 ]{0,40}PRIVATE KEY-----)?"
 )
-# `(prefixos, forma)`: os prefixos são o que o `event=op` procura (`secret_shaped`); a forma, o que sai
-# `[REDACTED]`. Sem prefixo: uma forma cujo começo é comum demais para marcar um alvo sozinho (`SK`, `key-`) ou
-# que não tem começo fixo (o token do Discord e do Telegram). Nenhuma forma pede limite à esquerda: uma chave
-# colada ao texto da frente (`chaveghp_…`) também sai.
+# `(prefixes, shape)`: the prefixes are what `event=op` looks for (`secret_shaped`); the shape, what comes out as
+# `[REDACTED]`. No prefix: a shape whose start is too common to mark a target on its own (`SK`, `key-`) or that
+# has no fixed start (the token of Discord and of Telegram). No shape asks for a boundary on the left: a key glued
+# to the text in front of it (`keyghp_…`) goes too.
 SHAPES = (
     (("ghp_", "gho_", "ghu_", "ghs_", "ghr_"), r"gh[pousr]_[A-Za-z0-9]{20,}"),
     (("github_pat_",), r"github_pat_[A-Za-z0-9_]{20,}"),
@@ -121,8 +121,9 @@ PREFIXES = tuple(sorted({prefix for pair in SHAPES for prefix in pair[0]} | {"ey
 
 
 def _jwt(found):
-    """O run pontuado `found` do primeiro `eyJ` que abre um JWT até o fim, trocado por `[REDACTED]`: cada segmento
-    é olhado uma vez (o primeiro `eyJ` dele basta: um mais adiante teria menos caracteres depois)."""
+    """The dotted run `found` with everything from the first `eyJ` that opens a JWT to the end replaced with
+    `[REDACTED]`: each segment is looked at once (its first `eyJ` is enough: a later one would have fewer
+    characters after it)."""
     run = found.group(0)
     parts = run.split(".")
     offset = 0
@@ -141,7 +142,7 @@ def _jwt(found):
 
 
 def hide(text) -> str:
-    """`text` com cada credencial pela forma trocada por `[REDACTED]`."""
+    """`text` with each credential found by its shape replaced with `[REDACTED]`."""
     value = _PRIVATE_KEY.sub(REDACTED, str(text))
     value = _DOTTED.sub(_jwt, value)
     value = _SHAPES.sub(REDACTED, value)
@@ -150,7 +151,7 @@ def hide(text) -> str:
 
 
 def hide_labelled(text) -> str:
-    """`text` com o valor de cada nome de segredo (`token=…`, `passwd: …`, `password="a b"`) trocado."""
+    """`text` with the value of each secret name (`token=…`, `passwd: …`, `password="a b"`) replaced."""
     value = _QUERY_SECRET.sub(lambda found: f"{found.group(1)}={REDACTED}", str(text))
     return _LABEL.sub(_label, value)
 
@@ -182,7 +183,7 @@ _PREFIX_SEARCH = re.compile(r"(?i)(?:^|[^a-z0-9])(?:" + "|".join(re.escape(prefi
 
 
 def secret_shaped(text) -> bool:
-    """`text` tem cara de credencial: começa (ou tem uma palavra que começa) por um prefixo de `SHAPES`, ou
-    alguma forma dele seria redigida. É o que faz o `event=op` mostrar só o hash de um alvo."""
+    """`text` looks like a credential: it starts (or has a word that starts) with a prefix of `SHAPES`, or some
+    shape in it would be redacted. This is what makes `event=op` show only the hash of a target."""
     value = str(text)
     return _PREFIX_SEARCH.search(value) is not None or hide(value) != value

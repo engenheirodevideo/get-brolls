@@ -1,11 +1,11 @@
-"""Onde esta instalação mora: dados, CLI, runtime e `.env`.
+"""Where this installation lives: data, CLI, runtime and `.env`.
 
-Escopo: só instalação. O layout de projeto (0 = `brolls/clips`, 1 = `project.json`/
-`analysis/`/`broll/`) mora em módulo próprio, nunca aqui.
+Scope: installation only. The project layout (0 = `brolls/clips`, 1 = `project.json`/
+`analysis/`/`broll/`) lives in its own module, never here.
 
-A origem sai só de sentinelas: `_data/MANIFEST` ao lado do pacote (wheel) ou os
-arquivos do repositório acima de `scripts/getbrolls` (checkout). Sem nenhuma das duas,
-a origem é `unknown` e nada é adivinhado por `exists()` em pasta vizinha.
+The origin comes only from sentinels: `_data/MANIFEST` next to the package (wheel) or the
+repository files above `scripts/getbrolls` (checkout). Without either of them, the origin
+is `unknown` and nothing is guessed by `exists()` in a neighboring folder.
 """
 
 import contextlib
@@ -27,9 +27,9 @@ from pathlib import Path
 from . import __version__, json_read, versioning
 from .errors import DataRootError, UsageError
 
-# O que `stat` responde quando o caminho comprovadamente não está lá: não existe, um trecho
-# não é pasta, descritor inválido ou laço de links. E, no Windows, unidade não pronta, nome
-# inválido e nome que não resolve.
+# What `stat` answers when the path is proven not to be there: it does not exist, one part of it
+# is not a folder, a bad descriptor or a loop of links. And, on Windows, a drive that is not ready,
+# an invalid name and a name that does not resolve.
 _ABSENT_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP})
 # `ERROR_CANT_RESOLVE_FILENAME`: what Windows answers to a link loop (it has no `ELOOP`), also used by `cli`.
 WINERROR_CANT_RESOLVE_FILENAME = 1921
@@ -48,32 +48,32 @@ def _stat_or_none(path, *, follow_symlinks=True):
 
 
 def strict_exists(path):
-    """`path` existe? Uma pasta que não dá para ver (EACCES) levanta o `OSError`.
+    """Does `path` exist? A folder that cannot be seen (EACCES) raises the `OSError`.
 
-    Até o Python 3.13, `Path.exists()`/`is_dir()`/`is_file()` relançam o EACCES; a partir do
-    3.14 eles respondem `False` a qualquer `OSError`. Onde uma pasta sem permissão tem de ser
-    erro de E/S da pessoa (`IO_ERROR`), e não ausência, use as `strict_*`: elas respondem igual
-    em todas as versões."""
+    Up to Python 3.13, `Path.exists()`/`is_dir()`/`is_file()` re-raise EACCES; from 3.14 on
+    they answer `False` to any `OSError`. Where a folder without permission has to be an I/O error
+    for the person (`IO_ERROR`), and not absence, use the `strict_*` functions: they answer the same
+    in every version."""
     return _stat_or_none(path) is not None
 
 
 def strict_is_dir(path):
-    """`path` é uma pasta? Como `strict_exists`, levanta o EACCES em vez de dizer `False`."""
+    """Is `path` a folder? Like `strict_exists`, it raises EACCES instead of saying `False`."""
     info = _stat_or_none(path)
     return info is not None and stat.S_ISDIR(info.st_mode)
 
 
 def strict_is_file(path, *, follow_symlinks=True):
-    """`path` é um arquivo? Como `strict_exists`, levanta o EACCES em vez de dizer `False`.
+    """Is `path` a file? Like `strict_exists`, it raises EACCES instead of saying `False`.
 
-    Com `follow_symlinks=False` olha o próprio item (`lstat`): um link, vivo ou quebrado, não é arquivo."""
+    With `follow_symlinks=False` it looks at the item itself (`lstat`): a link, live or broken, is not a file."""
     info = _stat_or_none(path, follow_symlinks=follow_symlinks)
     return info is not None and stat.S_ISREG(info.st_mode)
 
 
 def strict_lexists(path):
-    """Há algo em `path`, mesmo um link quebrado? É o `exists() or is_symlink()` (e o
-    `os.path.lexists`, que diz `False` a qualquer erro em todo Python), mas o EACCES levanta."""
+    """Is there anything at `path`, even a broken link? It is `exists() or is_symlink()` (and
+    `os.path.lexists`, which says `False` to any error on every Python), but EACCES raises."""
     return _stat_or_none(path, follow_symlinks=False) is not None
 
 
@@ -121,8 +121,8 @@ def _anchor_folder(chain, root):
 def label(path, anchors) -> str | None:
     """`path` for a message, as `<tag>/<relative>` under the deepest anchor that holds it.
 
-    `anchors` is a sequence of `(root, tag)` — `(project, "<projeto>")`, `(client_root,
-    "<cliente>")`… —; a `None` root is skipped. `.` and `..` are collapsed first, so a path
+    `anchors` is a sequence of `(root, tag)` — `(project, "<project>")`, `(client_root,
+    "<client>")`… —; a `None` root is skipped. `.` and `..` are collapsed first, so a path
     that leaves every anchor gets no label. A folder of the path (as written) holds the path
     when it is the same folder as the root (`_anchor_folder`). With nested anchors (a project
     inside a client folder inside `$GB_HOME`), the deepest real folder wins, whatever the order
@@ -148,7 +148,7 @@ def label(path, anchors) -> str | None:
     return best
 
 
-# Ordenada; precisa ser igual ao manifesto (`packaging/data_manifest.txt`).
+# Sorted; must be equal to the manifest (`packaging/data_manifest.txt`).
 REQUIRED_DATA: tuple[str, ...] = (
     "assets/brand-logo.png",
     "assets/review.css",
@@ -205,23 +205,23 @@ REQUIRED_DATA: tuple[str, ...] = (
     "schemas/trusted_profiles.schema.json",
     "schemas/visual.schema.json",
 )
-WHEEL_MANIFEST = "_data/MANIFEST"  # relativo à pasta do pacote
-CHECKOUT_MANIFEST = "packaging/data_manifest.txt"  # relativo à raiz do repositório
+WHEEL_MANIFEST = "_data/MANIFEST"  # relative to the package folder
+CHECKOUT_MANIFEST = "packaging/data_manifest.txt"  # relative to the repository root
 _REPO_SENTINELS = ("docs/RULES.md", "assets/brand-logo.png")
 
 REPO_URL = "https://github.com/engenheirodevideo/get-brolls"
-# O pacote vem do PyPI, sem versão fixa: o `uv tool` guarda a restrição de uma instalação fixada e o
-# `uv tool upgrade` não sai dela; sem a fixação, o mesmo comando reinstala e depois atualiza.
+# The package comes from PyPI, with no pinned version: `uv tool` keeps the constraint of a pinned installation and
+# `uv tool upgrade` does not move past it; without the pin, the same command reinstalls and later updates.
 INSTALL_SOURCE = "getbrolls"
-# Um arquivo do repositório que falta num checkout (ou na cópia do plugin) só volta com a cópia da tag.
+# A repository file missing from a checkout (or from the plugin's copy) only comes back with the copy of the tag.
 CHECKOUT_RESTORE = (
     f"Restore the copy of tag v{__version__}: clone it again (`git clone --branch v{__version__} {REPO_URL}`) "
     "or, if this is the plugin's copy, reinstall the plugin."
 )
-# Reinstalar é o único jeito de repor os arquivos de dados de um pacote instalado (pelo `uv tool` ou pelo `pipx`).
-# `REINSTALL_COMMAND` vai para `commands` e roda como está; a alternativa do pipx só aparece no texto.
+# Reinstalling is the only way to put back the data files of an installed package (by `uv tool` or by `pipx`).
+# `REINSTALL_COMMAND` goes into `commands` and runs as it is; the pipx alternative only shows up in the text.
 REINSTALL_COMMAND = f"uv tool install --reinstall --python 3.13 {INSTALL_SOURCE}"
-# O pipx não baixa Python: usa o `python3` do PATH (no Windows, o `py` acha o `--python 3.13`).
+# pipx does not download Python: it uses the `python3` in PATH (on Windows, `py` finds the `--python 3.13`).
 REINSTALL_PIPX = f"pipx install --force --python python3 {INSTALL_SOURCE}"
 REINSTALL_HINT = (
     f"Reinstall with `{REINSTALL_COMMAND}` (with pipx, `{REINSTALL_PIPX}`, with a `python3` from 3.11 to 3.14 "
@@ -231,15 +231,15 @@ DATA_REINSTALL = f"{REINSTALL_HINT}, or run it from the repository (`python3 scr
 _DATA_ROOT_MISSING = f"The getbrolls data files are not next to the package. {DATA_REINSTALL}"
 _ENV_FLAG_MISSING = "The file given in --env-file does not exist. Check the path."
 _ENV_VAR_MISSING = "GB_ENV_FILE points to a file that does not exist. Check the path or remove the variable."
-# Sem aspas no Windows só o que nenhum shell (Git Bash, PowerShell, cmd) reinterpreta.
+# On Windows, only what no shell (Git Bash, PowerShell, cmd) reinterprets goes without quotes.
 _NT_SAFE = frozenset("_-.,:/=@+")
 
 
 @dataclass(frozen=True)
 class Install:
-    """Origem da instalação e as pastas que ela determina."""
+    """Origin of the installation and the folders that it determines."""
 
-    origin: str  # "wheel", "checkout" ou "unknown"
+    origin: str  # "wheel", "checkout" or "unknown"
     package_dir: Path
     data_root: Path | None
     checkout_root: Path | None
@@ -247,15 +247,15 @@ class Install:
 
 @dataclass(frozen=True)
 class RuntimePart:
-    """Pasta do runtime (`.venv` ou `.tools`) e de onde ela veio."""
+    """Runtime folder (`.venv` or `.tools`) and where it came from."""
 
     path: Path
-    source: str  # "GB_RUNTIME_DIR", "profile", "gb_home" ou "checkout"
+    source: str  # "GB_RUNTIME_DIR", "profile", "gb_home" or "checkout"
 
 
 @dataclass(frozen=True)
 class EnvChoice:
-    """`.env` escolhido, os que ficaram de fora e tudo o que foi procurado."""
+    """The chosen `.env`, the ones left out and everything that was searched."""
 
     path: Path | None
     source: str | None
@@ -264,7 +264,7 @@ class EnvChoice:
 
 
 def detect(package_dir: Path | None = None) -> Install:
-    """Classifica a instalação pelas sentinelas; nunca chuta."""
+    """Classify the installation by the sentinels; never guesses."""
     pkg = package_dir if package_dir is not None else Path(__file__).resolve().parent
     # lenient: installation sniffing: an install it cannot read is reported as unknown or broken (exit 4)
     if (pkg / WHEEL_MANIFEST).is_file():
@@ -273,7 +273,7 @@ def detect(package_dir: Path | None = None) -> Install:
     # lenient: installation sniffing: an install it cannot read is reported as unknown or broken (exit 4)
     if pkg.parent.name != "scripts" or not (root / "scripts/gb.py").is_file():
         return Install("unknown", pkg, None, None)
-    # O manifesto identifica uma cópia sem logo ou regras. As duas sentinelas cobrem cópias sem manifesto.
+    # The manifest identifies a copy without the logo or the rules. The two sentinels cover copies without a manifest.
     # lenient(2): installation detection only, missing data is reported in the inventory
     if (root / CHECKOUT_MANIFEST).is_file() or all((root / name).is_file() for name in _REPO_SENTINELS):
         return Install("checkout", pkg, root, root)
@@ -282,17 +282,17 @@ def detect(package_dir: Path | None = None) -> Install:
 
 @functools.cache
 def install() -> Install:
-    """Instalação deste processo, detectada uma vez."""
+    """The installation of this process, detected once."""
     return detect()
 
 
 def origin() -> str:
-    """`wheel`, `checkout` ou `unknown`; nunca levanta."""
+    """`wheel`, `checkout` or `unknown`; never raises."""
     return install().origin
 
 
 def data_root() -> Path:
-    """Pasta dos dados do pacote; `DataRootError` quando ela não existe."""
+    """Folder of the package data; `DataRootError` when it does not exist."""
     root = install().data_root
     if root is None:
         raise DataRootError(_DATA_ROOT_MISSING)
@@ -300,10 +300,10 @@ def data_root() -> Path:
 
 
 def data_path(*parts: str) -> Path:
-    """Caminho de um arquivo de dados do pacote; `DataRootError` quando ele falta.
+    """Path of a package data file; `DataRootError` when it is missing.
 
-    Sem o arquivo, o erro nomeia só a entrada relativa (nunca o caminho desta máquina):
-    é pré-requisito da instalação (exit 4), não `FileNotFoundError` de operação.
+    Without the file, the error names only the relative entry (never the path on this machine):
+    it is a prerequisite of the installation (exit 4), not the `FileNotFoundError` of an operation.
     """
     path = data_root().joinpath(*parts)
     # lenient: package data file: unreadable is a broken install, the hint is to reinstall (exit 4)
@@ -313,12 +313,12 @@ def data_path(*parts: str) -> Path:
 
 
 def data_repair_hint() -> str:
-    """Como recuperar dados que faltam: restaurar a cópia da tag no checkout; fora dele, reinstalar o pacote."""
+    """How to recover missing data: restore the copy of the tag in a checkout; outside one, reinstall the package."""
     return CHECKOUT_RESTORE if origin() == "checkout" else DATA_REINSTALL
 
 
 def manifest_entries(inst: Install | None = None) -> tuple[str, ...]:
-    """Entradas do manifesto de dados (wheel ou checkout), sem comentários."""
+    """Entries of the data manifest (wheel or checkout), without comments."""
     inst = inst if inst is not None else install()
     if inst.origin == "wheel":
         manifest = inst.package_dir / WHEEL_MANIFEST
@@ -331,10 +331,10 @@ def manifest_entries(inst: Install | None = None) -> tuple[str, ...]:
 
 
 def data_inventory() -> tuple[list[str], list[str]]:
-    """(faltam, sem permissão de leitura) entre as entradas de `REQUIRED_DATA`, na ordem dela.
+    """(missing, without read permission) among the entries of `REQUIRED_DATA`, in its order.
 
-    Uma entrada que não dá para conferir (pasta sem permissão no caminho, ou outro erro de E/S)
-    nunca conta como faltando: o `doctor` diz o motivo certo, e não "reinstale"."""
+    An entry that cannot be checked (a folder without permission on the way, or another I/O error)
+    never counts as missing: `doctor` gives the right reason, and not "reinstall"."""
     root = data_root()
     missing, unreadable = [], []
     for entry in REQUIRED_DATA:
@@ -347,55 +347,55 @@ def data_inventory() -> tuple[list[str], list[str]]:
 
 
 def verify_data() -> list[str]:
-    """Entradas de `REQUIRED_DATA` que não dá para usar (faltam ou não abrem); `[]` quando está tudo lá."""
+    """Entries of `REQUIRED_DATA` that cannot be used (missing or do not open); `[]` when everything is there."""
     missing, unreadable = data_inventory()
     return [entry for entry in REQUIRED_DATA if entry in missing or entry in unreadable]
 
 
 def gb_home() -> Path:
-    """Pasta pessoal: `GB_HOME`, depois `~/.getbrolls` (sem resolve).
+    """Personal folder: `GB_HOME`, then `~/.getbrolls` (without resolve).
 
-    Um `~` cru no começo (entre aspas num `.env`, ou vindo do PowerShell) é expandido: sem isso a
-    pasta pessoal virava `./~/…`, relativa à pasta atual.
+    A raw `~` at the start (in quotes in a `.env`, or coming from PowerShell) is expanded: without that,
+    the personal folder became `./~/…`, relative to the current folder.
     """
     return Path(os.environ.get("GB_HOME") or Path.home() / ".getbrolls").expanduser()
 
 
-# Partes do runtime e a pasta de cada uma dentro da raiz.
+# Parts of the runtime and the folder of each one inside the root.
 RUNTIME_PARTS: dict[str, str] = {"venv": ".venv", "tools": ".tools"}
-# Arquivos que definem a versão de cada parte: o `npm ci` exige os dois do npm em acordo, e a venv
-# é o pip de `requirements-bootstrap.txt` mais o conjunto de `requirements.txt`.
+# Files that define the version of each part: `npm ci` requires the two npm files to agree, and the venv
+# is the pip of `requirements-bootstrap.txt` plus the set of `requirements.txt`.
 PART_FILES: dict[str, tuple[str, ...]] = {
     "venv": ("requirements-bootstrap.txt", "requirements.txt"),
     "tools": ("package.json", "package-lock.json"),
 }
-# Marcador de cada parte, na raiz dela (ao lado de `.venv`/`.tools`). Quem instala grava
-# `building` antes e `ready` por último: quem lê só aceita uma parte compartilhada `ready`.
+# Marker of each part, at its root (next to `.venv`/`.tools`). The installer writes
+# `building` first and `ready` last: a reader only accepts a shared part that is `ready`.
 RUNTIME_MARKER = ".getbrolls-runtime-{part}.json"
-# Versão do marcador: constante de inicialização (o runtime é resolvido antes de a pasta de dados existir),
-# igual à de `schemas/runtime_marker.schema.json` (o teste do registro confere as duas).
+# Version of the marker: a startup constant (the runtime is resolved before the data folder exists),
+# equal to the one in `schemas/runtime_marker.schema.json` (the registry test checks both).
 MARKER_SCHEMA_VERSION = 1
 MARKER_STATUSES = ("building", "upgrading", "ready")
 _RUNTIME_CONFLICT = (
     "{source} points to a runtime folder built by another version of getbrolls ({part}). "
     "Folders you set yourself are not replaced automatically: use one folder per version, or delete this one by hand."
 )
-# A pasta compartilhada (`$GB_HOME/runtime/<sha>`) com o marcador de uma versão mais nova: nunca montada por cima.
+# The shared folder (`$GB_HOME/runtime/<sha>`) with the marker of a newer version: never built over.
 _RUNTIME_NEWER = (
     "The shared runtime folder ({part}) was built by a newer version of getbrolls; "
     "update getbrolls or point GB_RUNTIME_DIR to another folder."
 )
 
-# Chaves que o perfil aplicou ao ambiente, com o valor aplicado (ver `note_profile_env`).
+# Keys that the profile applied to the environment, with the value applied (see `note_profile_env`).
 _PROFILE_ENV: dict[str, str] = {}
-# Por parte: (assinatura dos arquivos por mtime/tamanho, sha calculado).
+# Per part: (signature of the files by mtime/size, computed sha).
 _SHA_CACHE: dict[str, tuple[tuple, str]] = {}
 
 
 # A folder spelling counts only as a whole path. Before it, no letter or digit: `/a/x/gb` is not
 # `/x/gb` (nor `/private/var/…` the `/var/…` inside it), but `file:///x/gb`, `-/x/gb` and `~/x/gb` are.
 # After it, the end, a separator or punctuation (`%` too: `%2F` is an encoded separator): `/x/gb2`
-# and `/x/gb-copia` are other folders. A final `.` ends a sentence, not a name.
+# and `/x/gb-copy` are other folders. A final `.` ends a sentence, not a name.
 _BEFORE = r"(?<!\w)"
 _AFTER = r"(?=$|[/\\\s\"'`),;:\]}%]|\.(?![\w\-]))"
 # A relative spelling only starts a path: never after a name, a `/` or a `\`, and always before a separator.
@@ -454,7 +454,7 @@ def replace_spellings(text, spellings, tag, *, ignore_case=False, slashes=False)
     """`text` with each of `spellings`, in every form of `_encoded`, replaced by `tag`, only as a whole
     path (`_BEFORE`/`_AFTER`): `/Users/reviewer` never inside `/Users/reviewerx`. Without case where the
     disk ignores it, or with `ignore_case` (a Windows folder seen from another system). With `slashes`, the
-    names that follow a Windows folder (`\\brolls\\a`) are written with `/` like a label (`<projeto>/brolls/a`)."""
+    names that follow a Windows folder (`\\brolls\\a`) are written with `/` like a label (`<project>/brolls/a`)."""
     value = str(text)
     flags = re.IGNORECASE if ignore_case or _CASELESS else 0
     probed: dict[str, bool] = {}  # the sibling checks of this call (`_ends_here`): each name asked once
@@ -488,7 +488,7 @@ _BACKSLASHES = re.compile(r"\\+")
 _WINDOWS_START = re.compile(r"(?:[A-Za-z]:[\\/]|(?:\\\\){1,2}[^\\/])")
 
 
-# A `\uXXXX` escape: `\u` and exactly four hex digits. A folder called `usuarios` is no escape.
+# A `\uXXXX` escape: `\u` and exactly four hex digits. A folder called `users` is no escape.
 _UNICODE_ESCAPE = re.compile(r"\\u[0-9A-Fa-f]{4}")
 
 
@@ -509,7 +509,7 @@ def _compiled(form, flags, slashes=False):
     return re.compile(_BEFORE + re.escape(form) + _AFTER + (_tail_of(form) if slashes else _NO_TAIL), flags)
 
 
-# After a space, `,`, `:`, `;`, `)` or `'` a folder name can still go on (`Projeto 2/x`, `gb,v2/x`): it does
+# After a space, `,`, `:`, `;`, `)` or `'` a folder name can still go on (`Project 2/x`, `gb,v2/x`): it does
 # when a separator comes before the next blank. Otherwise the text goes on, and the folder ends here.
 # The look-ahead stops after one folder name (255 characters, the longest a disk allows): checking each
 # match costs at most that, never the rest of a long line.
@@ -524,7 +524,7 @@ _SIBLING_PROBES = 16
 
 def _ends_here(found, raw, probed):
     """The match is the whole folder: the text does not go on into a longer name (`_CONTINUES`) and, for a
-    raw spelling, no existing sibling starts with it (`Projeto 2` next to `Projeto`). `probed` holds the
+    raw spelling, no existing sibling starts with it (`Project 2` next to `Project`). `probed` holds the
     answers of this text: each candidate name is asked once, at most `_SIBLING_PROBES` in all."""
     string, end = found.string, found.start("tail")
     if end >= len(string) or string[end] not in _NAME_DELIMITERS:
@@ -573,7 +573,7 @@ def replace_folder(text, folder, tag) -> str:
 
 
 def gb_home_label(path) -> str | None:
-    """`path` como `$GB_HOME/…` quando mora no `$GB_HOME`; `None` fora dele (ou sem `$GB_HOME` legível)."""
+    """`path` as `$GB_HOME/…` when it lives in `$GB_HOME`; `None` outside it (or without a readable `$GB_HOME`)."""
     try:
         home = gb_home()
     except (OSError, RuntimeError, ValueError):
@@ -582,34 +582,34 @@ def gb_home_label(path) -> str | None:
 
 
 def note_profile_env(applied: Mapping[str, str]) -> None:
-    """Registra as chaves que o perfil pôs no ambiente, para citar `profile` como origem.
+    """Record the keys that the profile put in the environment, to name `profile` as the origin.
 
-    Único registro do processo: `profile` grava aqui e lê daqui (`profile_env`).
+    The only record of the process: `profile` writes here and reads from here (`profile_env`).
     """
     _PROFILE_ENV.update(applied)
 
 
 def profile_env() -> dict[str, str]:
-    """Cópia do registro: chave `GB_*` → valor que o perfil pôs no ambiente."""
+    """Copy of the record: `GB_*` key → value that the profile put in the environment."""
     return dict(_PROFILE_ENV)
 
 
 def forget_profile_env() -> None:
-    """Esvazia o registro (nova ativação do perfil, ou testes)."""
+    """Empty the record (a new activation of the profile, or tests)."""
     _PROFILE_ENV.clear()
 
 
 def from_profile(key: str) -> bool:
-    """A chave veio do perfil e ninguém a trocou depois?"""
+    """Did the key come from the profile, and nobody changed it afterwards?"""
     return key in _PROFILE_ENV and os.environ.get(key) == _PROFILE_ENV[key]
 
 
 def part_sha(part: str) -> str | None:
-    """Versão de uma parte do runtime pelos arquivos que a definem; `None` sem eles.
+    """Version of a runtime part from the files that define it; `None` without them.
 
-    Guardada por mtime e tamanho dos arquivos: só relê quando um deles muda. O fim de
-    linha não conta: o checkout do Windows (`text=auto`) traz esses arquivos com CRLF, e
-    a mesma versão do runtime precisa da mesma chave em qualquer sistema.
+    Cached by the mtime and size of the files: it only reads again when one of them changes. The line
+    ending does not count: a Windows checkout (`text=auto`) brings these files with CRLF, and
+    the same version of the runtime needs the same key on any system.
     """
     try:
         files = [data_root() / name for name in PART_FILES[part]]
@@ -634,34 +634,34 @@ def _explicit_root() -> tuple[Path, str] | None:
 
 
 def runtime_root(part: str) -> tuple[Path, str]:
-    """Raiz de uma parte e sua origem: a pasta explícita ou `$GB_HOME/runtime/<sha da parte>`.
+    """Root of a part and its origin: the explicit folder or `$GB_HOME/runtime/<sha of the part>`.
 
-    Numa pasta explícita (`GB_RUNTIME_DIR` ou o `runtime_dir` do perfil) as duas partes
-    dividem a raiz e não há garantia de troca atômica: quem lê usa o que estiver lá.
+    In an explicit folder (`GB_RUNTIME_DIR` or the profile's `runtime_dir`) the two parts
+    share the root and there is no guarantee of an atomic swap: a reader uses whatever is there.
     """
     explicit = _explicit_root()
     if explicit is not None:
         return explicit
-    # Sem os dados não há versão da parte; a pasta compartilhada ganha um nome fixo.
+    # Without the data there is no version of the part; the shared folder gets a fixed name.
     return gb_home() / "runtime" / (part_sha(part) or "unknown"), "gb_home"
 
 
 def runtime_target(part: str) -> RuntimePart:
-    """Onde a parte seria instalada; nunca a pasta do checkout."""
+    """Where the part would be installed; never the checkout folder."""
     root, source = runtime_root(part)
     return RuntimePart(root / RUNTIME_PARTS[part], source)
 
 
 def marker_path(part: str, root: Path) -> Path:
-    """Arquivo do marcador de uma parte, na raiz dela."""
+    """Marker file of a part, at its root."""
     return root / RUNTIME_MARKER.format(part=part)
 
 
 def read_marker(part: str, root: Path) -> dict | None:
-    """Conteúdo do marcador, ou `None` (ausente, ilegível, não é objeto); nunca levanta."""
+    """Content of the marker, or `None` (missing, unreadable, not an object); never raises."""
     try:
-        # Um marcador tem poucos campos: 64 KiB já é folga; a recusa do `json_read` é um `ValueError`.
-        # `write_marker` grava o `python` como escape ASCII, inclusive um surrogate de caminho não-UTF-8.
+        # A marker has few fields: 64 KiB is already more than enough; a refusal from `json_read` is a `ValueError`.
+        # `write_marker` writes `python` as an ASCII escape, including a surrogate from a non-UTF-8 path.
         marker = json_read.read(marker_path(part, root), max_bytes=64 * 1024, allow_lone_surrogates=True)
     except (OSError, ValueError):
         return None
@@ -669,21 +669,21 @@ def read_marker(part: str, root: Path) -> dict | None:
 
 
 def marker_supported(marker: Mapping) -> bool:
-    """O marcador é de uma versão que esta lê: `schema` ausente (vale 1) ou inteiro até `MARKER_SCHEMA_VERSION`.
+    """The marker is of a version that this one reads: no `schema` (counts as 1) or int up to `MARKER_SCHEMA_VERSION`.
 
-    Um marcador mais novo (ou com `schema` ilegível) é de outra versão do getbrolls: a parte não está pronta
-    e não é desta — quem instala recusa (`runtime_conflict`) em vez de montar por cima."""
+    A newer marker (or one with an unreadable `schema`) is from another version of getbrolls: the part is not ready
+    and does not belong to this one. The installer refuses (`runtime_conflict`) instead of building over it."""
     version = marker.get("schema", versioning.FIRST_VERSION)
     return type(version) is int and 1 <= version <= MARKER_SCHEMA_VERSION
 
 
 def venv_python(folder: Path) -> Path:
-    """O Python da própria `.venv` (`bin/python`, ou `Scripts/python.exe` no Windows)."""
+    """The Python of the `.venv` itself (`bin/python`, or `Scripts/python.exe` on Windows)."""
     return folder / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def _venv_base_exists(venv: Path) -> bool:
-    """O Python base da `.venv` (`home` do `pyvenv.cfg`) ainda existe?"""
+    """Does the base Python of the `.venv` (`home` in `pyvenv.cfg`) still exist?"""
     try:
         lines = (venv / "pyvenv.cfg").read_text(encoding="utf-8").splitlines()
     except (OSError, ValueError):
@@ -697,10 +697,10 @@ def _venv_base_exists(venv: Path) -> bool:
 
 
 def _venv_intact(folder: Path, marker: Mapping) -> bool:
-    """A `.venv` ainda tem Python: o base que a criou (marcador e `pyvenv.cfg`) e o dela.
+    """The `.venv` still has Python: the base that created it (marker and `pyvenv.cfg`) and its own.
 
-    `Path.exists` segue links: `bin/python` → `python3.X` → um Python removido conta
-    como ausente, mesmo com a pasta `home` do `pyvenv.cfg` ainda lá (o `/usr/bin` do Debian).
+    `Path.exists` follows links: `bin/python` → `python3.X` → a removed Python counts
+    as missing, even with the `home` folder of `pyvenv.cfg` still there (`/usr/bin` on Debian).
     """
     base = marker.get("python")
     # lenient: runtime readiness probe: not ready sends the user to setup, which raises on a locked folder
@@ -711,10 +711,10 @@ def _venv_intact(folder: Path, marker: Mapping) -> bool:
 
 
 def part_ready(part: str, root: Path) -> bool:
-    """A parte em `root` está pronta: marcador `ready` da versão atual e pasta íntegra.
+    """The part in `root` is ready: a `ready` marker of the current version and an intact folder.
 
-    Só olha arquivos (barato, chamado a cada resolução); a sonda que roda o Python da
-    venv (`bootstrap.venv_health`) fica com `setup`, `setup --check` e `doctor`.
+    It only looks at files (cheap, called on every resolution); the probe that runs the Python of
+    the venv (`bootstrap.venv_health`) belongs to `setup`, `setup --check` and `doctor`.
     """
     marker = read_marker(part, root)
     sha = part_sha(part)
@@ -730,12 +730,12 @@ def part_ready(part: str, root: Path) -> bool:
 
 
 def runtime_conflict(part: str) -> str | None:
-    """Mensagem quando a pasta da parte é de outra versão do getbrolls; `None` quando é desta.
+    """Message when the folder of the part is from another version of getbrolls; `None` when it is from this one.
 
-    Duas versões dividindo uma pasta explícita se reinstalariam sem fim; quem instala
-    recusa em vez de apagar. Um marcador que não chegou a `ready` é build interrompido.
-    Um marcador de versão mais nova (`marker_supported` falso) é sempre de outra versão,
-    pronto ou não, e também na pasta compartilhada: nunca "ausente, monte por cima".
+    Two versions sharing an explicit folder would reinstall over each other forever; the installer
+    refuses instead of deleting. A marker that did not reach `ready` is an interrupted build.
+    A marker of a newer version (`marker_supported` false) is always from another version,
+    ready or not, and in the shared folder too: never "missing, build over it".
     """
     explicit = _explicit_root()
     if explicit is None:
@@ -754,7 +754,7 @@ def runtime_conflict(part: str) -> str | None:
 
 
 def newer_marker_message(part: str, root: Path) -> str:
-    """A recusa para a parte em `root` com o marcador de uma versão mais nova: o conflito de runtime."""
+    """The refusal for the part in `root` with the marker of a newer version: the runtime conflict."""
     conflict = runtime_conflict(part) if runtime_root(part)[0] == root else None
     return conflict or _RUNTIME_NEWER.format(part=part)
 
@@ -773,12 +773,12 @@ def _runtime_part(part: str) -> RuntimePart:
 
 
 def venv_dir() -> RuntimePart:
-    """`.venv` do runtime (yt-dlp)."""
+    """`.venv` of the runtime (yt-dlp)."""
     return _runtime_part("venv")
 
 
 def tools_dir() -> RuntimePart:
-    """`.tools` do runtime (Playwright)."""
+    """`.tools` of the runtime (Playwright)."""
     return _runtime_part("tools")
 
 
@@ -794,7 +794,7 @@ def _part_info(part: str, found: RuntimePart) -> dict:
 
 
 def runtime_info() -> dict:
-    """Resumo do runtime para diagnóstico."""
+    """Summary of the runtime for diagnostics."""
     return {
         "shas": {part: part_sha(part) for part in RUNTIME_PARTS},
         "venv": _part_info("venv", venv_dir()),
@@ -804,7 +804,7 @@ def runtime_info() -> dict:
 
 
 def env_file(flag: str | None = None) -> EnvChoice:
-    """`.env` que vale: flag, `GB_ENV_FILE`, o do checkout e, por fim, o de `gb_home()`."""
+    """The `.env` in effect: the flag, `GB_ENV_FILE`, the one in the checkout and, last, the one in `gb_home()`."""
     if flag:
         path = Path(flag)
         if not strict_is_file(path):
@@ -836,7 +836,7 @@ def _os_name(os_name: str | None = None) -> str:
 
 
 def _interpreter(os_name: str | None = None) -> str:
-    """Nome do Python para exibir num comando do checkout."""
+    """Name of Python to show in a checkout command."""
     return "python" if _os_name(os_name) == "nt" else "python3"
 
 
@@ -845,7 +845,7 @@ def _gb_script(inst: Install) -> Path | None:
 
 
 def cli_argv() -> list[str]:
-    """argv novo para rodar a CLI como subprocesso."""
+    """A fresh argv to run the CLI as a subprocess."""
     script = _gb_script(install())
     if script is not None:
         return [sys.executable, str(script)]
@@ -853,7 +853,7 @@ def cli_argv() -> list[str]:
 
 
 def _started_from(found: Path) -> bool:
-    """No Windows: o `getbrolls(.exe)` achado é o arquivo que iniciou este processo?"""
+    """On Windows: is `found`, a `getbrolls(.exe)`, the file that started this process?"""
     if not sys.argv or not sys.argv[0]:
         return False
     started = Path(sys.argv[0]).resolve()
@@ -862,10 +862,10 @@ def _started_from(found: Path) -> bool:
 
 
 def _console_script_is_ours(os_name: str | None = None) -> bool:
-    """`getbrolls` do PATH só vale se for o script deste mesmo interpretador.
+    """`getbrolls` from PATH only counts if it is the script of this same interpreter.
 
-    No Windows vale também o `getbrolls.exe` que iniciou este processo: o `uv tool` põe o
-    executável numa pasta própria do PATH, longe do python do ambiente da ferramenta.
+    On Windows the `getbrolls.exe` that started this process also counts: `uv tool` puts the
+    executable in a folder of its own in PATH, far from the python of the tool's environment.
     """
     found = shutil.which("getbrolls")
     if not found:
@@ -877,7 +877,7 @@ def _console_script_is_ours(os_name: str | None = None) -> bool:
 
 
 def cli_command(os_name: str | None = None) -> list[str]:
-    """argv para exibir à pessoa (o prefixo dos comandos sugeridos)."""
+    """argv to show to the person (the prefix of the suggested commands)."""
     script = _gb_script(install())
     if script is not None:
         return [_interpreter(os_name), str(script)]
@@ -887,15 +887,15 @@ def cli_command(os_name: str | None = None) -> list[str]:
 
 
 def module_invocation(os_name: str | None = None) -> list[str]:
-    """`python -P -m getbrolls` sem caminho da máquina (o `-P` isola o pacote da pasta atual)."""
+    """`python -P -m getbrolls` without a machine path (`-P` isolates the package from the current folder)."""
     return [_interpreter(os_name), "-P", "-m", "getbrolls"]
 
 
 def portable_cli_argv(os_name: str | None = None) -> list[str]:
-    """argv da CLI para um manifesto ou documento: roda, mas não cita caminho desta máquina.
+    """argv of the CLI for a manifest or document: it runs, but names no path of this machine.
 
-    No checkout, relativo à raiz do repositório; no pacote, o `getbrolls` do PATH só quando
-    ele é o deste interpretador, senão o módulo isolado.
+    In a checkout, relative to the repository root; in the package, the `getbrolls` from PATH only when
+    it is the one of this interpreter, otherwise the isolated module.
     """
     if origin() == "checkout":
         return [_interpreter(os_name), "scripts/gb.py"]
@@ -905,7 +905,7 @@ def portable_cli_argv(os_name: str | None = None) -> list[str]:
 
 
 def cli_prefix_text(os_name: str | None = None) -> str:
-    """Prefixo dos comandos sugeridos; no checkout POSIX, idêntico ao da 2.5."""
+    """Prefix of the suggested commands; in a POSIX checkout, identical to the one in 2.5."""
     script = _gb_script(install())
     if script is not None:
         return f'{_interpreter(os_name)} "{script}"'
@@ -931,18 +931,18 @@ def _quote_nt(value: str) -> str:
 
 
 def quote_arg(value: str, os_name: str | None = None) -> str:
-    """Um argumento pronto para colar no terminal do sistema."""
+    """One argument ready to paste in the system's terminal."""
     return _quote_nt(value) if _os_name(os_name) == "nt" else shlex.quote(value)
 
 
 def cli_hint(*args: str) -> str:
-    """Comando para citar em prosa, sem caminho da máquina."""
+    """Command to cite in prose, without a machine path."""
     base = "python3 scripts/gb.py" if origin() == "checkout" else "getbrolls"
     return " ".join((base, *args))
 
 
 def installer_hint() -> str:
-    """Como instalar as dependências do runtime nesta instalação."""
+    """How to install the runtime dependencies in this installation."""
     inst = install()
     if inst.origin == "checkout" and inst.checkout_root is not None:
         scripts = inst.checkout_root / "scripts"

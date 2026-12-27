@@ -1,4 +1,4 @@
-"""media.py: recusas e falhas de ffmpeg/ffprobe simuladas, sem depender do ffmpeg instalado."""
+"""media.py: refusals and simulated ffmpeg/ffprobe failures, without depending on an installed ffmpeg."""
 
 import json
 import os
@@ -7,16 +7,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import media
 
 
 class TempCase(unittest.TestCase):
     def setUp(self):
-        # O ciclo de vida cobre o teste inteiro; a limpeza é feita via addCleanup.
+        # The life cycle covers the whole test; the cleanup is done through addCleanup.
         tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -25,7 +25,7 @@ class TempCase(unittest.TestCase):
 class RunFailureTests(unittest.TestCase):
     def test_an_oserror_from_the_tool_becomes_a_media_failure_and_is_logged(self):
         with (
-            patch.object(media.effects, "run", side_effect=PermissionError("sem permissão")),
+            patch.object(media.effects, "run", side_effect=PermissionError("no permission")),
             self.assertLogs("getbrolls.media", level="WARNING") as cm,
             self.assertRaisesRegex(ValueError, "Media failure") as raised,
         ):
@@ -51,7 +51,7 @@ class DrawtextCacheEdgeTests(TempCase):
     def test_a_corrupt_disk_cache_is_ignored_and_replaced_by_a_fresh_probe(self):
         cache = media._drawtext_cache_path(str(self.ffmpeg))
         cache.parent.mkdir(parents=True)
-        cache.write_text("{ nao e json", encoding="utf-8")
+        cache.write_text("{ not json", encoding="utf-8")
         with (
             patch.object(media, "tool_path", return_value=str(self.ffmpeg)),
             patch.object(media, "run", return_value=" ... drawtext ... ") as run_mock,
@@ -64,14 +64,14 @@ class DrawtextCacheEdgeTests(TempCase):
         with (
             patch.object(media, "tool_path", return_value=str(self.ffmpeg)),
             patch.object(media, "run", return_value=" ... scale ... "),
-            patch.object(media.effects, "mkdir", side_effect=PermissionError("somente leitura")),
+            patch.object(media.effects, "mkdir", side_effect=PermissionError("read-only")),
         ):
             self.assertFalse(media.drawtext_available())
         self.assertFalse(media._drawtext_cache_path(str(self.ffmpeg)).exists())
         self.assertFalse(media._DRAWTEXT[str(self.ffmpeg)])
 
     def test_an_ffmpeg_that_cannot_be_inspected_still_gets_a_cache_key(self):
-        missing = self.root / "nao-existe"
+        missing = self.root / "does-not-exist"
         path = media._drawtext_cache_path(str(missing))
         self.assertTrue(path.name.startswith("drawtext-"))
         self.assertEqual(path, media._drawtext_cache_path(str(missing)))
@@ -80,7 +80,7 @@ class DrawtextCacheEdgeTests(TempCase):
 
 class FindFontTests(TempCase):
     def test_a_pinned_font_file_is_returned_resolved(self):
-        font = self.root / "fonte.ttf"
+        font = self.root / "font.ttf"
         font.write_bytes(b"ttf")
         with (
             patch.dict(os.environ, {"GB_FONT_FILE": str(font)}),
@@ -93,17 +93,17 @@ class FindFontTests(TempCase):
 
     def test_a_pinned_font_that_does_not_exist_is_refused(self):
         with (
-            patch.dict(os.environ, {"GB_FONT_FILE": str(self.root / "sumiu.ttf")}),
+            patch.dict(os.environ, {"GB_FONT_FILE": str(self.root / "gone.ttf")}),
             self.assertRaisesRegex(ValueError, "GB_FONT_FILE"),
         ):
             media.find_font()
 
     def test_the_first_existing_system_font_is_used_when_nothing_is_pinned(self):
-        font = self.root / "sistema.ttf"
+        font = self.root / "system.ttf"
         font.write_bytes(b"ttf")
         with (
             patch.dict(os.environ, {"GB_FONT_FILE": ""}),
-            patch.object(media, "DEFAULT_FONTS", (str(self.root / "falta.ttf"), str(font))),
+            patch.object(media, "DEFAULT_FONTS", (str(self.root / "missing.ttf"), str(font))),
         ):
             self.assertEqual(str(font.resolve()), media.find_font())
 
@@ -156,21 +156,21 @@ class ScanSheetRefusalTests(TempCase):
 
 class SniffAndCopyImageTests(TempCase):
     def test_sniff_suffix_gives_the_default_when_the_file_cannot_be_read(self):
-        self.assertEqual(".bin", media.sniff_suffix(self.root / "nao-existe", ".bin"))
+        self.assertEqual(".bin", media.sniff_suffix(self.root / "does-not-exist", ".bin"))
 
     def test_sniff_suffix_recognises_webp_by_content(self):
-        path = self.root / "arquivo-sem-extensao"
+        path = self.root / "file-without-extension"
         path.write_bytes(b"RIFF\x00\x00\x00\x00WEBPVP8 ")
         self.assertEqual(".webp", media.sniff_suffix(path, ".bin"))
 
     def test_copy_image_refuses_to_overwrite_an_existing_file(self):
         src = self.root / "src.png"
-        src.write_bytes(b"nova")
+        src.write_bytes(b"new")
         dst = self.root / "dst.png"
-        dst.write_bytes(b"antiga")
+        dst.write_bytes(b"old")
         with self.assertRaisesRegex(ValueError, "already exists"):
             media.copy_image(src, dst)
-        self.assertEqual(b"antiga", dst.read_bytes())
+        self.assertEqual(b"old", dst.read_bytes())
 
     def test_copy_image_refuses_a_copy_that_differs_from_the_original(self):
         src = self.root / "src.png"

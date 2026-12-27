@@ -1,38 +1,38 @@
-"""Wrapper único para invocar `scripts/gb.py` como subprocesso nos testes.
+"""The one wrapper that runs `scripts/gb.py` as a subprocess in the tests.
 
-Reúne o padrão hoje reimplementado em `test_brief.py`, `test_approve_chat.py`,
-`test_env_paths.py`, `test_init_rules_flags.py`, `test_library.py` e
-`test_permit_declaration.py`: monta `[sys.executable, CLI, *args]`, roda com
-`capture_output=True, text=True, encoding="utf-8"`, confere o código de saída
-e devolve o JSON — de `stdout` quando o código esperado é 0 (sucesso), de
-`stderr` para qualquer outro código (erro tratado pela CLI, que imprime JSON
-de erro lá).
+It gathers the pattern now repeated in `test_brief.py`, `test_approve_chat.py`,
+`test_env_paths.py`, `test_init_rules_flags.py`, `test_library.py` and
+`test_permit_declaration.py`: it builds `[sys.executable, CLI, *args]`, runs it with
+`capture_output=True, text=True, encoding="utf-8"`, checks the exit code
+and returns the JSON: from `stdout` when the expected code is 0 (success), from
+`stderr` for any other code (an error handled by the CLI, which prints its error
+JSON there).
 
-`env` funde variáveis no ambiente herdado, como em `test_env_paths.py` e
-`test_library.py`. `project` é conveniência: quando informado, acrescenta
-`--project <project>` ao fim dos argumentos, para quem não quer repetir o par
-em toda chamada.
+`env` merges variables into the inherited environment, as in `test_env_paths.py` and
+`test_library.py`. `project` is a convenience: when given, it adds
+`--project <project>` to the end of the arguments, so that callers do not repeat the
+pair in every call.
 
-`doctor` e `setup` são a exceção do código de saída: com `expect=0`, saem 0 quando
-`ready` é verdadeiro e 4 quando falta algo (o JSON vai para stdout nos dois casos).
-`ready_exit(payload)` diz qual dos dois o resultado exige; `run_cli` confere isso.
+`doctor` and `setup` are the exception to the exit code: with `expect=0`, they exit 0 when
+`ready` is true and 4 when something is missing (the JSON goes to stdout in both cases).
+`ready_exit(payload)` says which of the two the result requires; `run_cli` checks it.
 """
 
 import json
 import os
 import subprocess
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV
 
-# Comandos cujo resultado com `"ready": false` sai com 4, e não com 0.
+# Commands whose result with `"ready": false` exits with 4, not with 0.
 READY_COMMANDS = ("doctor", "setup")
 NOT_READY = 4
 
 
 def ready_exit(payload):
-    """Código de saída que um resultado de `doctor`/`setup` exige: 0 pronto, 4 com pendências."""
+    """Exit code that a `doctor`/`setup` result requires: 0 when ready, 4 with open items."""
     return 0 if payload.get("ready") else NOT_READY
 
 

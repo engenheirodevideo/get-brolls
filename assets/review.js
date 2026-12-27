@@ -63,7 +63,7 @@
   viewer.after(dock);
 
   // Gallery: status tag per card, pending filter.
-  // Each card also decides by itself, without opening the shot; an adjustment opens it, to be written.
+  // Each card also decides by itself, without opening the shot; asking for changes opens it, to write the comment.
   cards.forEach((card, i) => {
     const tag = document.createElement("span");
     tag.className = "status-tag";
@@ -143,7 +143,7 @@
     };
   });
 
-  // "Pedir ajuste" covers both an adjustment and the request for another video.
+  // "Ask for changes" covers both a change to this shot and the request for another video.
   function pressed(decision, state) {
     return decision === state || (decision === "changes" && state === "alternative");
   }
@@ -195,7 +195,7 @@
     } catch {
       available = false;
     }
-    // Uma decisão nova deixa o aviso do último salvamento desatualizado.
+    // A new decision makes the notice of the last save out of date.
     summary.querySelector(".export-done").textContent = "";
     document.querySelectorAll("[data-storage-status]").forEach(
       (el) =>
@@ -211,7 +211,7 @@
   function open(index) {
     window.getbrollsGo?.(index);
     mount();
-    // Quem decidiu lá embaixo, na galeria, volta a ver o trecho que acabou de abrir.
+    // Someone who decided down in the gallery is taken back up to the shot that has just opened.
     const { top } = viewer.getBoundingClientRect();
     if (top < 0 || top > innerHeight / 2) viewer.scrollIntoView({ block: "start" });
   }
@@ -228,7 +228,7 @@
     return false;
   }
   function remember(index, previous) {
-    // Guarda a decisão para o "Desfazer".
+    // Keeps the decision for "Undo".
     const item = data.items[index];
     last = { index, id: item.id, previous };
     lastText.textContent = `${LABELS[decisions[item.id].state]}: ${item.title}`;
@@ -252,7 +252,7 @@
   }
   function settled(previous) {
     remember(Number(select.value), previous);
-    // O trecho estava pendente: abre o próximo que falta decidir.
+    // The shot was pending: open the next one that still needs a decision.
     if (previous.state !== "pending" || !nextPending()) return;
     const heading = dock.querySelector("h2");
     if (heading) {
@@ -338,7 +338,7 @@
     comment.value = d.comment;
     suggestion.value = d.suggestion;
     alternative.checked = d.state === "alternative";
-    // "Outra fonte" virou esta caixinha: mesmo valor exportado, um botão a menos.
+    // "Another source" became this checkbox: the same exported value, one less button.
     const wanted = () => (alternative.checked ? "alternative" : "changes");
     function reveal(open, asking = false) {
       fields.hidden = !open;
@@ -348,8 +348,8 @@
       toggle.textContent = open ? "Close comment" : comment.value ? "View comment" : "Comment";
     }
     function checkComment() {
-      // Validação na hora: o bloqueio aparece onde a pessoa escreve, não no fim —
-      // inclusive quando ela apaga o comentário de um pedido de ajuste já confirmado.
+      // Checked while the person types: what blocks the request shows where they write, not at the end,
+      // even when they delete the comment of a change request that is already confirmed.
       if (!pending && !["changes", "alternative"].includes(d.state)) return;
       const empty = !comment.value.trim();
       confirm.disabled = empty;
@@ -377,7 +377,7 @@
     };
     panel.querySelectorAll("[data-decision]").forEach((b) => {
       b.onclick = (event) => {
-        // O segundo clique de um clique duplo cairia no trecho seguinte, já aberto.
+        // The second click of a double click would land on the next shot, already open.
         if (event.detail > 1) return;
         const state = b.dataset.decision,
           previous = { ...d };
@@ -474,7 +474,7 @@
     else if (letter === "z") undo();
     else {
       const button = dock.querySelector(`[data-key="${CSS.escape(letter.toUpperCase())}"]`);
-      // O atalho só decide: desfazer a decisão ativa fica no clique ou no "Desfazer".
+      // The shortcut only decides: to undo the active decision, use the click or "Undo".
       if (!button || button.getAttribute("aria-pressed") === "true") return;
       button.click();
     }
@@ -520,8 +520,8 @@
     };
     const save = window.GETBROLLS_SAVE;
     if (save && save.url && save.token) {
-      // Servido por `gb.py serve`: as decisões vão direto para dentro do projeto,
-      // sem passar pela pasta de Downloads nem depender de a pessoa achar o arquivo.
+      // Served by `gb.py serve`: the decisions go straight into the project, without
+      // the Downloads folder and without the person having to find the file.
       note("Saving to the project…");
       fetch(save.url, {
         method: "POST",
@@ -530,7 +530,7 @@
       })
         .then((response) => {
           if (response.ok) return response.json();
-          // A recusa do servidor traz o motivo em `{"error": …}`; sem corpo legível, fica só o código.
+          // When the server refuses, the reason is in `{"error": …}`; without a readable body, only the code is left.
           return response
             .json()
             .catch(() => ({}))
@@ -548,9 +548,9 @@
           );
         })
         .catch((error) => {
-          // Servidor fora do ar ou recusa: cai no download, que nunca depende dele. O aviso
-          // vem depois, porque o download limpa o aviso ao terminar; o motivo só aparece
-          // quando foi o servidor que o deu (um erro de rede do navegador não tem `reason`).
+          // Server down or a refusal: fall back to the download, which never depends on it. The
+          // notice comes after, because the download clears it when it ends; the reason shows only
+          // when the server gave it (a network error from the browser has no `reason`).
           download(result);
           const fallback = "Could not save to the project, so the file was downloaded instead.";
           note(error.reason ? fallback + " Reason: " + error.reason : fallback);
@@ -570,7 +570,7 @@
     a.download = "getbrolls-review.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    // O maior buraco da jornada era aqui: a página acabava e ninguém dizia pra voltar.
+    // The biggest gap in the journey was here: the page ended and nothing told the person to go back.
     announce(
       "Decisions saved to getbrolls-review.json (in your Downloads folder). " +
         "Now go back to the chat and say where you saved it.",
@@ -579,10 +579,10 @@
     note("");
   }
   function announce(text, path) {
-    // A região viva já nasce montada e vazia junto da barra de resumo, no load: um
-    // `role="status"` inserido no DOM já preenchido costuma não ser anunciado pelo
-    // leitor de tela. Aqui só trocamos o texto, sem `setTimeout` — o anúncio vira
-    // parte do mesmo passo do export, e o teste consegue observar o resultado.
+    // The live region is mounted empty together with the summary bar, at load: a `role="status"`
+    // that enters the DOM already filled in is often not announced by the screen reader.
+    // Here only the text changes, without `setTimeout`: the announcement becomes part of
+    // the same step as the export, and the test can observe the result.
     const done = document.querySelector(".export-done");
     if (!done) return;
     done.textContent = text;

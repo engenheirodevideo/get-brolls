@@ -1,12 +1,12 @@
-"""Sync do roteiro para os beats do BRIEF.md, e o plano do sync sem escrita.
+"""Sync of the script into the beats of BRIEF.md, and the sync plan, which writes nothing.
 
-`run(project, write=False)` é o `plan`: só lê (manifesto com `recover=False`, recusa
-se houver gravação interrompida) e nunca levanta por causa de aprovação atingida —
-ela vem em `affected_approvals`. `run(project, write=True)` é o `sync`: exige revisão
-válida, para diante de alvo mudado em beat aprovado e, com `confirm`, invalida
-primeiro no manifesto (journal) e só depois grava ROTEIRO.md e BRIEF.md atômicos,
-com cópia `.sync.bak` antes (`.bak` é do `roteiro new --force`: o sync nunca toca).
-Só mudar a fala nunca invalida nada: vira aviso.
+`run(project, write=False)` is `plan`: it only reads (manifest with `recover=False`; it refuses
+if there is an interrupted write) and never raises because of an affected approval, which
+comes in `affected_approvals`. `run(project, write=True)` is `sync`: it requires a valid
+review, stops at a changed target in an approved beat and, with `confirm`, first invalidates
+in the manifest (journal) and only then writes ROTEIRO.md and BRIEF.md atomically, with
+`.sync.bak` copies before that (`.bak` belongs to `roteiro new --force`: sync never touches it).
+Changing only the script line never invalidates anything: it becomes a warning.
 """
 
 import json
@@ -25,10 +25,10 @@ from .rules import load_rules
 log = logs.get("roteiro_sync")
 
 OWNED = ("target", "narration", "duration_hint_s")
-# Campos da pessoa que descrevem o alvo: continuam dela depois do sync, mas ficam velhos quando o alvo muda.
+# The person's fields about the target: sync leaves them to the person, but they go stale when the target changes.
 STALE_FIELDS = (("queries", "the queries"), ("notes", "the notes"))
 PENDING = ".pending-transaction.json"
-# Cópia do sync; `ROTEIRO.md.bak`/`BRIEF.md.bak` são de `roteiro new --force` e nunca mudam aqui.
+# The copy that sync makes; `ROTEIRO.md.bak`/`BRIEF.md.bak` belong to `roteiro new --force` and never change here.
 SYNC_BAK = ".sync.bak"
 REVIEW_MISSING = (
     "The current script has no recorded human review (or it changed after the review). Show the person the text and "
@@ -38,12 +38,12 @@ REVIEW_MISSING = (
 
 
 def _refused(reason, exc, **fields):
-    """Registra a recusa (`roteiro_refused`: motivo e `error_code`) e devolve `exc` para levantar."""
+    """Log the refusal (`roteiro_refused`: reason and `error_code`) and return `exc` to raise."""
     return logs.refusal(log, "roteiro_refused", exc, action="sync", reason=reason, **fields)
 
 
 def _empty_report():
-    """Forma do relatório quando o plano para antes de comparar beats (recusa de id); listas novas a cada chamada."""
+    """Shape of the report when the plan stops before comparing beats (id refusal); new lists on each call."""
     return {
         "new": [], "target_changed": [], "speech_changed": [], "retired": [], "reactivated": [],
         "order_changed": False, "problems": [], "warnings": [], "affected_approvals": [], "invalidated": [],
@@ -52,12 +52,12 @@ def _empty_report():
 
 
 def _project_dir(project):
-    """Caminho absoluto do projeto."""
+    """Absolute path of the project."""
     return Path(project).expanduser().resolve()
 
 
 def ensure_no_pending(project):
-    """Leitura nunca conclui gravação alheia: com journal pendente, recusa em vez de ler estado velho."""
+    """A read never finishes another command's write: with a pending journal, refuse instead of reading old state."""
     if strict_exists(_project_dir(project) / "brolls" / PENDING):
         raise _refused(
             "pending_transaction",
@@ -70,18 +70,18 @@ def ensure_no_pending(project):
 
 
 def is_scene_beat(beat_id):
-    """True quando `beat_id` é um id de cena (`cNN` ou `cNN-a`/`cNN-b`), não um beat manual."""
+    """True when `beat_id` is a scene id (`cNN` or `cNN-a`/`cNN-b`), not a manual beat."""
     return isinstance(beat_id, str) and roteiro.SCENE_BEAT_RE.fullmatch(beat_id) is not None
 
 
 def out_of_sync(project, active_ids):
-    """True quando o BRIEF.md ainda não reflete o roteiro; só lê, sem trava, e nunca levanta.
+    """True when BRIEF.md does not reflect the script yet; it only reads, takes no lock and never raises.
 
-    Fora de sincronia: sem `brolls/roteiro-state.json` (nunca houve sync), cena sem id,
-    ou os beats que o roteiro pede agora diferentes dos beats de cena ativos do brief
-    (`active_ids`, na ordem). Roteiro ou estado que não abre também conta, inclusive numa
-    pasta sem permissão: a escada manda para o sync, que confere com `strict_*` e mostra o
-    erro (`IO_ERROR`). Quem só pergunta (`status`, `brief`, `deliver`) não cai por isso.
+    Out of sync: `brolls/roteiro-state.json` is missing (sync never ran), any scene without an id,
+    or the beats that the script asks for now are different from the active scene beats of the brief
+    (`active_ids`, in order). A script or state that does not open also counts, even in a folder
+    without permission: the ladder sends the person to sync, which checks with `strict_*` and shows
+    the error (`IO_ERROR`). Whoever only asks (`status`, `brief`, `deliver`) does not fail because of it.
     """
     try:
         if not strict_is_file(roteiro_ids.state_path(project)):
@@ -100,11 +100,11 @@ def _active(beats):
 
 
 def merge_beats(old_beats, planned):
-    """(beats novos, relatório). O sync só possui `target`, `narration` e `duration_hint_s`.
+    """(new beats, report). Sync owns only `target`, `narration` and `duration_hint_s`.
 
-    Ordem: beats de cena na ordem do roteiro, depois os manuais (ordem relativa
-    mantida), depois os aposentados. `order_changed`: algum beat ativo que continua
-    mudou de posição (o próximo deliver renumera `entrega/`).
+    Order: scene beats in script order, then the manual ones (relative order
+    kept), then the retired ones. `order_changed`: some active beat that remains
+    changed position (the next deliver renumbers `entrega/`).
     """
     by_id = {b.get("id"): b for b in old_beats}
     wanted = {p["id"] for p in planned}
@@ -134,13 +134,13 @@ def merge_beats(old_beats, planned):
 
 
 def _with_material(report, items):
-    """Ids "novos" no BRIEF.md que já têm candidatos no manifesto (id antigo de volta ao roteiro)."""
+    """Ids that are "new" in BRIEF.md but already have candidates in the manifest (an old id back in the script)."""
     shots = {c.get("shot") for c in items}
     return [i for i in report["new"] if i in shots]
 
 
 def _gated(report, items):
-    """Candidatos aprovados que deixam de valer: alvo mudou, ou id "novo" que já tem material no manifesto."""
+    """Approved candidates that are no longer valid: new target, or a "new" id with footage already in the manifest."""
     ids = set(report["target_changed"]) | set(_with_material(report, items))
     return [c for c in items if c.get("shot") in ids and (c.get("approval") or {}).get("status") == "approved"]
 
@@ -189,9 +189,9 @@ def _brief(project, rules):
 
 
 def _replace_block(raw, data):
-    """Troca só o miolo do bloco ```json; a prosa em volta fica como estava.
+    """Replace only the inside of the ```json block; the prose around it stays as it was.
 
-    `raw` vem lido com `\\n`; `_commit` devolve o BOM e o fim de linha do arquivo ao gravar.
+    `raw` is read with `\\n`; `_commit` puts back the BOM and the line ending of the file when it writes.
     """
     spans = json_block_spans(raw)
     if not spans:
@@ -201,7 +201,7 @@ def _replace_block(raw, data):
 
 
 def _stale(old_beats, merge):
-    """{beat: frase} dos beats com alvo novo que ainda guardam `queries`/`notes` do alvo antigo."""
+    """{beat: phrase} of the beats with a new target that still keep the `queries`/`notes` of the old target."""
     by_id = {b.get("id"): b for b in old_beats}
     stale = {}
     for i in merge["target_changed"]:
@@ -212,14 +212,14 @@ def _stale(old_beats, merge):
 
 
 def _brand_flips(project, doc):
-    """{id da cena: alvo} dos `[FULL: x]` que hoje são componente de marca (e por isso não geram beat)."""
+    """{scene id: target} of the `[FULL: x]` directives that are a brand component today (and so create no beat)."""
     return {s.scene_id: s.layout.args[0] for s in doc.scenes if s.scene_id and full_role(project, s.layout) == "marca"}
 
 
 def _warnings(plan, merge, gated_beats, with_material, extra):
-    """Tudo o que muda sem portão fica visível: troca de comentário de id mantém a revisão válida.
+    """Everything that changes without a gate stays visible: swapping an id comment keeps the review valid.
 
-    `extra` = {"stale": {beat: campos velhos}, "brand": {beat: alvo do FULL que virou marca}}.
+    `extra` = {"stale": {beat: stale fields}, "brand": {beat: target of the FULL that became a brand component}}.
     """
     warnings = list(plan["warnings"])
     for i in merge["target_changed"]:
@@ -253,7 +253,7 @@ def _warnings(plan, merge, gated_beats, with_material, extra):
 
 
 def _ledger(project, write):
-    """Manifesto só para leitura; o sync conclui antes uma gravação interrompida (é comando que grava)."""
+    """Read-only manifest; sync first finishes an interrupted write (it is a command that writes)."""
     brolls = _project_dir(project) / "brolls"
     if write and strict_exists(brolls / PENDING):
         return Ledger(project)
@@ -261,7 +261,7 @@ def _ledger(project, write):
 
 
 def _prepare(project, write, plugins):
-    """Tudo o que plan e sync precisam, sem gravar nada (fora a recuperação de journal do sync)."""
+    """Everything that plan and sync need, writing nothing (except the journal recovery of sync)."""
     if not write:
         ensure_no_pending(project)
     text = roteiro.load_text(project)
@@ -276,7 +276,7 @@ def _prepare(project, write, plugins):
     brief_file, raw_brief, brief_data = _brief(project, rules)
     state = roteiro_ids.read_state(project)
     ledger = _ledger(project, write)
-    # Todos os beats (aposentados também) e todos os candidatos (qualquer status): id visto nunca volta.
+    # Every beat (retired ones too) and every candidate (any status): an id seen once is never given again.
     old_beats = list(brief_data.get("beats") or [])
     ids = roteiro_ids.plan_ids(doc, old_beats, ledger.data["items"] if ledger else [], state)
     return {
@@ -287,19 +287,19 @@ def _prepare(project, write, plugins):
 
 
 def _commit(project, ctx, hits, new_text, new_data):
-    """Ordem de gravação: manifesto (journal) → ROTEIRO.md → BRIEF.md. O estado dos ids vem depois, em `run`."""
+    """Write order: manifest (journal) → ROTEIRO.md → BRIEF.md. The id state comes later, in `_finish_write`."""
     written = []
     if hits:
         for c in hits:
             invalidate_approval(c, bump_revision=True)
         ledger = ctx["ledger"]
-        # Manifesto aberto sem recuperação não cria pastas; o journal conclui gravando em candidates/.
+        # A manifest opened without recovery creates no folders; the journal finishes by writing to candidates/.
         effects.mkdir(ledger.root / "candidates", parents=True, exist_ok=True)
         ledger.save_many("roteiro_target_changed", hits)
         written.append("brolls/manifest.json")
     path = roteiro.roteiro_path(project)
     if new_text != ctx["text"]:
-        # ROTEIRO.md pode ser link (nota do Obsidian): grava no arquivo de verdade e o link continua link.
+        # ROTEIRO.md may be symlinked (an Obsidian note): write to the real file, so that the link is kept.
         effects.copy_file(path, path.with_name(path.name + SYNC_BAK))
         atomic_write(path.resolve(), in_form(new_text, file_form(path)))
         written.append(path.name)
@@ -313,7 +313,7 @@ def _commit(project, ctx, hits, new_text, new_data):
 
 
 def _base_report(ctx):
-    """Campos do relatório de `run` que valem tanto com recusa de id quanto sem ela."""
+    """Report fields of `run` that hold both with an id refusal and without one."""
     ids = ctx["ids"]
     return {
         **_empty_report(), "written": [], "reviewed": ctx["reviewed"], "review": ctx["review"],
@@ -324,12 +324,12 @@ def _base_report(ctx):
 
 
 def _plan_report(project, ctx, plugins):
-    """(relatório, dados para gravar) do plano; o segundo vem None quando há recusa de id (nada para comparar)."""
+    """(report, data to write) of the plan; the second is None when there is an id refusal (nothing to compare)."""
     base = _base_report(ctx)
     if ctx["ids"]["refusal"]:
-        # Recusado, o plano não comparou beats: None, nunca "zero beats" / "0 s".
+        # When refused, the plan compared no beats: None, never "zero beats" / "0 s".
         return {**base, "beats": None, "total_s": None}, None
-    # `apply_ids` recebe o texto de `load_text` (sem BOM, `\n`); o doc reparseado já tem os ids novos.
+    # `apply_ids` takes the text of `load_text` (no BOM, `\n`); the reparsed doc already has the new ids.
     new_text = roteiro_ids.apply_ids(ctx["text"], ctx["ids"]["assign"])
     doc = roteiro.parse(new_text, plugins)
     plan = scene_plan(project, doc)
@@ -352,7 +352,7 @@ def _plan_report(project, ctx, plugins):
 
 
 def _finish_write(project, ctx, result, write_ctx, confirm):
-    """Continuação do `sync` depois do plano: confere os portões e grava (manifesto, ROTEIRO.md, BRIEF.md, estado)."""
+    """The rest of `sync` after the plan: check the gates and write (manifest, ROTEIRO.md, BRIEF.md, state)."""
     problems = result["problems"]
     if problems:
         raise _refused(
@@ -373,7 +373,7 @@ def _finish_write(project, ctx, result, write_ctx, confirm):
         )
     written = _commit(project, ctx, hits, write_ctx["new_text"], write_ctx["new_data"])
     new_state = roteiro_ids.next_state(ctx["state"], write_ctx["doc"], ctx["ids"]["next_id"])
-    # Sem o arquivo, o `status` acharia que o sync nunca rodou (roteiro sem cena nenhuma).
+    # Without the file, `status` would think that sync never ran (a script with no scene at all).
     if new_state != ctx["state"] or not strict_is_file(roteiro_ids.state_path(project)):
         roteiro_ids.write_state(project, new_state)
         written.append(f"brolls/{roteiro_ids.STATE_FILE}")
@@ -390,7 +390,7 @@ def _finish_write(project, ctx, result, write_ctx, confirm):
 
 
 def run(project, write=False, confirm=False, plugins=None):
-    """`plan` (write=False) ou `sync` (write=True); devolve o relatório do que muda."""
+    """`plan` (write=False) or `sync` (write=True); return the report of what changes."""
     plugins = roteiro.enabled_plugins() if plugins is None else plugins
     ctx = _prepare(project, write, plugins)
     result, write_ctx = _plan_report(project, ctx, plugins)

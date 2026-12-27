@@ -1,8 +1,8 @@
-"""`getbrolls.cli` nas bordas do contrato: argumento posicional que sobra, `--port` que não é
-número, `--project` com `~` sem pasta pessoal, erro interno sem onde gravar o diagnostics, um
-`--project` sem valor no fim e o stdout que nem o `dup2` consegue calar.
+"""`getbrolls.cli` at the edges of the contract: a leftover positional argument, a `--port` that is not
+a number, a `--project` with `~` and no home folder, an internal error with nowhere to write the diagnostics,
+a `--project` without a value at the end and the stdout that not even `dup2` can silence.
 
-Envelope, código de saída e `error_code` seguem `docs/CLI_CONTRACT.md`.
+Envelope, exit code and `error_code` follow `docs/CLI_CONTRACT.md`.
 """
 
 import argparse
@@ -18,8 +18,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import cli, runtime
 from getbrolls.errors import UsageError
@@ -28,9 +28,9 @@ from getbrolls.errors import UsageError
 
 
 def entry(argv, *patches, stdout=None):
-    """`cli.entrypoint()` com `sys.argv` = argv; devolve (código, stdout, stderr).
+    """`cli.entrypoint()` with `sys.argv` = argv; returns (code, stdout, stderr).
 
-    Um `SystemExit` do argparse vira o código dele, como no processo de verdade."""
+    A `SystemExit` from argparse becomes its code, as in the real process."""
     out, err = stdout if stdout is not None else io.StringIO(), io.StringIO()
     with contextlib.ExitStack() as stack:
         stack.enter_context(mock.patch.object(cli.sys, "argv", ["getbrolls", *map(str, argv)]))
@@ -66,12 +66,12 @@ def _rmtree_quiet(path):
 
 class UsageEdgeTests(HomeCase):
     def test_a_leftover_positional_is_a_usage_error_without_a_suggestion(self):
-        code, out, err = entry(["status", "--project", self.home / "proj", "sobrando"])
+        code, out, err = entry(["status", "--project", self.home / "proj", "leftover"])
         self.assertEqual(cli.EXIT_USAGE_ERROR, code)
         self.assertEqual("", out)
         payload = json.loads(err)
         self.assertEqual("USAGE_ERROR", payload["error_code"])
-        self.assertEqual("unrecognized arguments: sobrando", payload["error_en"])
+        self.assertEqual("unrecognized arguments: leftover", payload["error_en"])
         self.assertIsNone(payload["suggestion"])
         self.assertFalse((self.home / "proj").exists())
 
@@ -87,24 +87,24 @@ class UsageEdgeTests(HomeCase):
 
 
 class NoHomeFolderTests(unittest.TestCase):
-    """Um `~` que não resolve (sem HOME, ou `~usuario` que não existe) nunca levanta aqui."""
+    """A `~` that does not resolve (no HOME, or a `~user` that does not exist) never raises here."""
 
     def no_home(self):
         return mock.patch.object(Path, "expanduser", side_effect=RuntimeError("Could not determine home directory."))
 
     def test_the_diagnostics_guess_keeps_an_unresolvable_tilde_as_typed(self):
         with self.no_home():
-            self.assertEqual("~ninguem/proj", cli._expanded("~ninguem/proj"))
+            self.assertEqual("~nobody_zz/proj", cli._expanded("~nobody_zz/proj"))
 
     def test_a_project_with_an_unresolvable_tilde_is_refused_as_usage(self):
-        args = argparse.Namespace(command="status", project="~ninguem/proj")
-        with self.no_home(), self.assertRaisesRegex(UsageError, "~ninguem/proj"):
+        args = argparse.Namespace(command="status", project="~nobody_zz/proj")
+        with self.no_home(), self.assertRaisesRegex(UsageError, "~nobody_zz/proj"):
             cli._expand_project(args)
-        self.assertEqual("~ninguem/proj", args.project)
+        self.assertEqual("~nobody_zz/proj", args.project)
 
     def test_serve_with_an_unresolvable_tilde_does_not_write_the_project_log(self):
         for stop in (False, True):
-            args = argparse.Namespace(command="serve", project="~ninguem/proj", stop=stop)
+            args = argparse.Namespace(command="serve", project="~nobody_zz/proj", stop=stop)
             with self.subTest(stop=stop), self.no_home():
                 self.assertFalse(cli._serve_writes(args))
 
@@ -198,12 +198,12 @@ class WindowsLinkLoopTests(HomeCase):
     def test_a_parent_that_stats_cleanly_ends_the_search(self):
         missing = self.windows_error(3, "The system cannot find the path specified")
         loop = self.windows_error(1921, "The name of the file cannot be resolved by the system", errno.EINVAL)
-        # `quieto` is a real folder: whatever is above it is not asked, and a plain missing project is the command's.
-        (self.home / "quieto").mkdir()
+        # `quiet` is a real folder: whatever is above it is not asked, and a plain missing project is the command's.
+        (self.home / "quiet").mkdir()
         with self.stat_by_name({"child": missing, self.home.name: loop}):
-            cli._refuse_link_loop("proj", self.home / "quieto" / "child")
+            cli._refuse_link_loop("proj", self.home / "quiet" / "child")
         with self.stat_by_name({"child": missing}):
-            cli._refuse_link_loop("proj", self.home / "nao-existe" / "child")
+            cli._refuse_link_loop("proj", self.home / "missing" / "child")
 
     def test_a_parent_with_another_error_is_walked_past_without_a_refusal(self):
         missing = self.windows_error(3, "The system cannot find the path specified")
@@ -220,7 +220,7 @@ class WindowsLinkLoopTests(HomeCase):
 
 
 class WindowsTildeTests(HomeCase):
-    """Windows' `ntpath.expanduser` never raises: `~nome` becomes `C:\\Users\\nome` without checking."""
+    """Windows' `ntpath.expanduser` never raises: `~name` becomes `C:\\Users\\name` without checking."""
 
     def windows_expanduser(self):
         env = {"USERPROFILE": "C:\\Users\\runneradmin", "USERNAME": "runneradmin"}
@@ -258,9 +258,9 @@ class ExistingTildeTests(unittest.TestCase):
                 self.assertEqual(str(home / "proj"), args.project)
 
     def test_a_path_without_tilde_is_left_alone(self):
-        args = argparse.Namespace(command="status", project="relativo/~gbnouser_zz")
+        args = argparse.Namespace(command="status", project="relative/~gbnouser_zz")
         cli._expand_project(args)
-        self.assertEqual(str(Path("relativo/~gbnouser_zz")), args.project)  # the system's own separator
+        self.assertEqual(str(Path("relative/~gbnouser_zz")), args.project)  # the system's own separator
 
 
 class InternalErrorEdgeTests(HomeCase):
@@ -270,7 +270,7 @@ class InternalErrorEdgeTests(HomeCase):
             ["providers"],
             mock.patch.object(cli, "main", side_effect=RuntimeError("kaboom")),
             mock.patch.dict(os.environ, environ, clear=True),
-            mock.patch.object(runtime.Path, "home", side_effect=RuntimeError("sem HOME")),
+            mock.patch.object(runtime.Path, "home", side_effect=RuntimeError("no HOME")),
         )
         self.assertEqual(cli.EXIT_INTERNAL_ERROR, code)
         self.assertEqual("", out)

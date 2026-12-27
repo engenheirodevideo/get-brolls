@@ -16,11 +16,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 
-# efeito de import: insere scripts/ em sys.path
+# import effect: puts scripts/ on sys.path
 from _paths import CLI, CLI_ARGV, ROOT  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls.ledger import Ledger
@@ -30,12 +30,12 @@ from getbrolls.rendering import render
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return match.group(1)
 
 
 def project_with(folder, *names):
-    """Um candidato por nome, com intervalo definido e sem prévia."""
+    """One candidate per name, with a range set and no preview."""
     ledger = Ledger(folder)
     for name in names:
         c = candidate("local", name, "Synthetic")
@@ -46,7 +46,7 @@ def project_with(folder, *names):
 
 
 def exported(ledger, state="approved"):
-    """Payload que a página do Storyboard exportaria, com todo item marcado `state`."""
+    """Payload that the Storyboard page would export, with every item marked `state`."""
     page = Path(render(ledger)).read_text(encoding="utf-8")
     payload = json.loads(_review_payload(page))
     for item in payload["items"]:
@@ -225,7 +225,7 @@ class ApproveAllMixedBatchTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo d de antemão.",
+                "I approve d in advance.",
                 "--project",
                 tmp,
             )
@@ -236,7 +236,7 @@ class ApproveAllMixedBatchTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo tudo que apareceu.",
+                "I approve everything that showed up.",
                 "--project",
                 tmp,
             )
@@ -269,10 +269,10 @@ class RejectThenApproveTests(unittest.TestCase):
             ledger.add(x)
             ledger.save("fixture")
 
-            run_cli("reject", "--candidate", "local:x", "--reason", "Motivo do descarte.", "--project", tmp)
+            run_cli("reject", "--candidate", "local:x", "--reason", "Reason for the rejection.", "--project", tmp)
             rejected = Ledger(tmp).get("local:x")
             self.assertEqual("rejected", rejected["approval"]["status"])
-            self.assertEqual("Motivo do descarte.", rejected["rejection"]["reason"])
+            self.assertEqual("Reason for the rejection.", rejected["rejection"]["reason"])
 
             # No `--start`/`--end`: `approve --candidate` alone confirms the interval
             # already on file, exactly like approving a never-rejected candidate — a new
@@ -284,7 +284,7 @@ class RejectThenApproveTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo este trecho agora.",
+                "I approve this shot now.",
                 "--project",
                 tmp,
             )
@@ -312,7 +312,7 @@ class RejectThenApproveManyTests(unittest.TestCase):
             c["preview"]["gif_path"] = f"previews/{name}.gif"
             ledger.add(c)
         ledger.save("fixture")
-        run_cli("reject", "--candidate", "local:a", "--reason", "Motivo do descarte.", "--project", tmp)
+        run_cli("reject", "--candidate", "local:a", "--reason", "Reason for the rejection.", "--project", tmp)
         return Ledger(tmp).get("local:a")["rejection"]
 
     def test_two_explicit_ids_reapprove_a_rejected_item(self):
@@ -327,7 +327,7 @@ class RejectThenApproveManyTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo os dois que vi.",
+                "I approve the two I saw.",
                 "--project",
                 tmp,
             )
@@ -359,7 +359,7 @@ class RejectThenApproveManyTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo os dois.",
+                "I approve both.",
                 "--project",
                 tmp,
             )
@@ -376,7 +376,7 @@ class RejectThenApproveManyTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo tudo que apareceu.",
+                "I approve everything that showed up.",
                 "--project",
                 tmp,
             )

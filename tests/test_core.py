@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import media
 from getbrolls.media import cut, preview, probe
@@ -78,7 +78,7 @@ class CoreTests(unittest.TestCase):
 
 
 class CutSeekTests(unittest.TestCase):
-    """`cut` busca na entrada (`-ss` antes do `-i`): o ffmpeg não decodifica a fonte desde o início."""
+    """`cut` seeks on the input (`-ss` before `-i`): ffmpeg does not decode the source from the start."""
 
     def test_cut_seeks_before_reading_the_input(self):
         seen = {}
@@ -102,11 +102,11 @@ class CutSeekTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_input_seek_still_lands_on_the_requested_frame(self):
-        """Um keyframe só, no quadro 0: a busca na entrada continua exata com re-encode."""
+        """A single keyframe, at frame 0: the seek on the input is still exact with a re-encode."""
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)
             src, out = p / "ramp.mp4", p / "clip.mp4"
-            # Brilho cresce com o tempo (T*40): o 1º quadro do corte diz onde a busca caiu.
+            # Brightness grows with time (T*40): the first frame of the cut tells where the seek landed.
             subprocess.run(
                 [
                     "ffmpeg",
@@ -133,7 +133,7 @@ class CutSeekTests(unittest.TestCase):
                 check=True,
                 capture_output=True,
             ).stdout
-        # t=4 s → luma 160; um corte que caísse no início da fonte ficaria perto de 0.
+        # t=4 s → luma 160; a cut that landed at the start of the source would be close to 0.
         self.assertGreater(sum(first) / len(first), 120)
 
 

@@ -1,4 +1,4 @@
-"""A limite de ritmo espera; login, desafio e recusa param a fila. Esperar não libera acesso."""
+"""A pacing limit waits; a login, a challenge and a refusal stop the queue. Waiting does not unlock access."""
 
 import json
 import os
@@ -10,10 +10,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 
-# efeito de import: insere scripts/ em sys.path
+# import side effect: puts scripts/ on sys.path
 from _paths import CLI_ARGV  # pylint: disable=unused-import
 
 from getbrolls import queue
@@ -23,16 +23,16 @@ REEL = "https://www.instagram.com/reel/ABC123xyz/"
 REEL_2 = "https://www.instagram.com/reel/DEF456uvw/"
 TIKTOK = "https://www.tiktok.com/@user/video/1234567890"
 
-# Motivo escrito pelo agente -> o que a fila faz com ele.
+# Reason that the agent writes -> what the queue does with it. The Portuguese ones, from 2.6.x, must still be read.
 REFUSALS = (
     "login",
     "login page",
-    "Instagram pediu login",
+    "Instagram asked for login",
     "login challenge",
     "challenge body in the response",
     "checkpoint required",
     "captcha",
-    "Instagram pediu CAPTCHA",
+    "Instagram asked for a CAPTCHA",
     "IP bloqueado",
     "HTTP 403",
     "403 Forbidden",
@@ -47,21 +47,21 @@ RATE_LIMITS = (
     "429",
     "HTTP 429 Too Many Requests",
     "rate limit",
-    "rate-limit atingido",
+    "rate-limit reached",
     "too many requests",
     "limite de requisições da fonte (429); aguarde e tente de novo",
 )
 PLAIN = (
-    "ffmpeg sem stream",
-    "ffmpeg falhou: bitrate inválido",
+    "ffmpeg without a stream",
+    "ffmpeg failed: invalid bitrate",
     "inaccurate seek",
     "URL assinada expirada (oe no passado); recapture pela mesma rota autorizada",
-    "mídia vazia",
+    "empty media",
 )
 
 
 def rng(value=0.0):
-    """Sorteio determinístico: `uniform(a, b)` devolve a + value * (b - a)."""
+    """Deterministic draw: `uniform(a, b)` returns a + value * (b - a)."""
     generator = random.Random(1)
     generator.uniform = lambda a, b: a + value * (b - a)
     return generator
@@ -101,14 +101,14 @@ class FailureKindTests(unittest.TestCase):
         self.assertIsNone(queue.failure_kind(""))
 
     def test_a_refusal_wins_over_a_rate_limit_word_in_the_same_text(self):
-        # Um 403 sem causa conhecida não vira "espere e volte" só porque o texto cita "rate limit".
+        # A 403 without a known cause does not become "wait and come back" just because the text says "rate limit".
         self.assertEqual("access_refused", queue.failure_kind("HTTP 403 (rate limit?)"))
         self.assertEqual("access_refused", queue.failure_kind("login challenge, too many requests"))
 
     def test_captcha_is_a_challenge_and_a_blocked_ip_is_an_ip_block(self):
         for reason, category in (
             ("captcha", "challenge"),
-            ("Instagram pediu CAPTCHA", "challenge"),
+            ("Instagram asked for a CAPTCHA", "challenge"),
             ("IP bloqueado", "ip_block"),
             ("A fonte bloqueou o IP desta rede", "ip_block"),
         ):
@@ -220,7 +220,7 @@ class RefusalStopsTheBatchTests(unittest.TestCase):
                 "next_allowed_at": None,
                 "cooldown_until": None,
                 "cooldown_strikes": 0,
-                "stopped": "sim",
+                "stopped": "yes",
             }
             with self.assertRaisesRegex(ValueError, "stopped"):
                 queue.claim_next(data, at=T0, rng=rng())
@@ -233,7 +233,7 @@ class RefusalStopsTheBatchTests(unittest.TestCase):
             data = queue_with(REEL, REEL_2)
             claimed(data)
             queue.save(path, data)
-            result = queue.record_refusal(tmp, "instagram", "CDN recusou com HTTP 403", reason_class="http_403", at=T0)
+            result = queue.record_refusal(tmp, "instagram", "CDN refused with HTTP 403", reason_class="http_403", at=T0)
             assert result is not None
             self.assertEqual(["instagram:ABC123xyz"], result["items_failed"])
             saved = queue.load(path)
@@ -245,7 +245,7 @@ class RefusalStopsTheBatchTests(unittest.TestCase):
                 queue.claim_next(saved, at=T0 + timedelta(hours=9), rng=rng())
 
 
-ATTEST = {"by": "reviewer", "statement": "voltei a logar no Instagram, pode seguir"}
+ATTEST = {"by": "reviewer", "statement": "I signed in to Instagram again, you can go on"}
 
 
 class ResumeClearsOnlyTheStopTests(unittest.TestCase):
@@ -383,7 +383,7 @@ class ResumeClearsOnlyTheStopTests(unittest.TestCase):
         self.assertIn("queue --action resume --provider instagram", message)
         for placeholder in ("--by NAME", '--phrase "EXACT WORDS"', "--expect STOPPED_AT"):
             self.assertIn(placeholder, message)
-        self.assertNotIn(f"--expect {stopped_at}", message, "o instante real não vem no modelo")
+        self.assertNotIn(f"--expect {stopped_at}", message, "the template must not carry the real stop time")
         self.assertIn("confirm that access is back", message)
 
 
@@ -544,7 +544,7 @@ class QueueRefusalCliTests(unittest.TestCase):
             self.assertIsNone(status["providers"]["instagram"]["cooldown_until"])
 
     def test_resume_is_attested_and_prints_the_next_step(self):
-        statement = "voltei a logar, pode seguir"
+        statement = "I signed in again, you can go on"
         with tempfile.TemporaryDirectory() as tmp:
             self.run_cli("queue", "--project", tmp, "--action", "add", "--provider", "instagram", REEL, REEL_2)
             first = self.run_cli("queue", "--project", tmp, "--action", "next")
@@ -586,7 +586,7 @@ class QueueRefusalCliTests(unittest.TestCase):
             self.assertEqual("reviewer", resumed["by"])
             self.assertIn("queue --action next --provider instagram", resumed["summary"]["do"]["command"])
             self.assertNotIn(tmp, json.dumps(resumed["summary"]))
-            self.assertNotIn(statement, json.dumps(resumed), "a frase fica só no queue.json privado")
+            self.assertNotIn(statement, json.dumps(resumed), "the words stay only in the private queue.json")
             saved = json.loads((Path(tmp) / "work" / "queue.json").read_text(encoding="utf-8"))
             self.assertEqual(statement, saved["providers"]["instagram"]["last_resume"]["statement"])
             again = self.run_cli(*base, "--by", "reviewer", "--phrase", statement, "--expect", stopped_at, code=1)
@@ -609,7 +609,7 @@ class QueueRefusalCliTests(unittest.TestCase):
             nxt = self.run_cli("queue", "--project", tmp, "--action", "next", "--provider", "instagram")
             self.assertEqual("instagram:ABC123xyz", nxt["item"]["id"])
             saved = json.loads(path.read_text(encoding="utf-8"))
-            saved["providers"]["tiktok"] = "parado"
+            saved["providers"]["tiktok"] = "halted"
             path.write_text(json.dumps(saved), encoding="utf-8")
             refused = self.run_cli("queue", "--project", tmp, "--action", "next", "--provider", "instagram", code=1)
             self.assertEqual("INVALID_DATA", refused["error_code"])

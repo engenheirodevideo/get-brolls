@@ -1,12 +1,12 @@
-"""browser.plan: recusas antes de montar qualquer comando ou pasta de captura."""
+"""browser.plan: refusals before any command or capture folder is made."""
 
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import _paths
 from getbrolls.browser import plan
@@ -18,7 +18,7 @@ URL = "https://www.nasa.gov/news/"
 
 class BrowserPlanRefusalTests(unittest.TestCase):
     def setUp(self):
-        # O ciclo de vida cobre o teste inteiro; a limpeza é feita via addCleanup.
+        # The lifetime covers the whole test; addCleanup does the cleanup.
         tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -39,7 +39,7 @@ class BrowserPlanRefusalTests(unittest.TestCase):
 
     def test_a_url_with_credentials_is_refused(self):
         with self.assertRaisesRegex(ValueError, "public HTTPS URL"):
-            plan(self.ledger, "https://usuario:senha@www.nasa.gov/", self.rules)
+            plan(self.ledger, "https://user:password@www.nasa.gov/", self.rules)
 
 
 if __name__ == "__main__":
@@ -59,7 +59,10 @@ class BrowserPlanCommandsTests(BrowserPlanRefusalTests):
 
 
 class BrowserPlanPinnedLauncherTests(BrowserPlanRefusalTests):
-    """O `npx` do plano nunca baixa "o que houver": a versão vem do `package.json` que o `setup` instala."""
+    """The plan's `npx` never downloads "whatever is there".
+
+    The version comes from the `package.json` that `setup` installs.
+    """
 
     def pinned_version(self):
         manifest = json.loads(_paths.data_path("package.json").read_text(encoding="utf-8"))

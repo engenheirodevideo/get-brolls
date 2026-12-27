@@ -1,11 +1,11 @@
-"""Ida e volta por família (entrega): o que o escritor grava vale o que o schema declara e valida contra ele.
+"""Round trip per family (delivery): what the writer writes is what the schema declares, and it validates against it.
 
-Famílias deste grupo: export_plan, export_marker, review_decisions, instagram_summary, brief, project,
-recipe_lock e as famílias de análise.
-Para cada uma, o teste grava com o escritor real, confere que a versão gravada é `schemas.version(nome)`,
-que o documento passa em `jsonschema.errors(doc, schemas.load(nome))`, que uma versão mais nova do
-arquivo é recusada com a frase de versão (nunca um traceback) e, onde a família já existia na 2.5, que um
-arquivo sem versão ainda lê como versão 1.
+Families of this group: export_plan, export_marker, review_decisions, instagram_summary, brief, project,
+recipe_lock and the analysis families.
+For each one, the test writes with the real writer and checks that the written version is `schemas.version(name)`,
+that the document passes `jsonschema.errors(doc, schemas.load(name))`, that a newer version of the file is
+refused with the version message (never a traceback) and, where the family already existed in 2.5, that a
+file without a version still reads as version 1.
 """
 
 import copy
@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _schema_latency
 import test_export_plan
 import test_recipe_init
@@ -51,9 +51,9 @@ def valid(case, doc, name):
 
 
 def block(text):
-    """O bloco ```json de um BRIEF.md."""
+    """The ```json block of a BRIEF.md."""
     found = re.search(r"```json\s*\n(.*?)\n```", text, re.DOTALL)
-    assert found, "BRIEF.md sem bloco json"
+    assert found, "BRIEF.md without a json block"
     return json.loads(found.group(1))
 
 
@@ -113,7 +113,7 @@ class AnalysisRoundTrip(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.project = self.tmp / "video"
         (self.project / "aroll").mkdir(parents=True)
-        (self.project / "aroll" / "c01.mp4").write_bytes(b"voz da cena um" * 100)
+        (self.project / "aroll" / "c01.mp4").write_bytes(b"voice of scene one" * 100)
         self.media = analysis.ensure_media(self.project, "aroll/c01.mp4", probe=False)
         self.media_id = self.media["media_id"]
 
@@ -152,7 +152,7 @@ class AnalysisRoundTrip(unittest.TestCase):
             with self.subTest(document=name):
                 self.assertEqual([{"code": "NEWER_SCHEMA", "where": "$.schema"}], ac.check_doc(doc, name))
         with self.assertRaises(ac.Invalid) as unknown:
-            ac.declared_schema({"schema": "getbrolls.outro/1"})
+            ac.declared_schema({"schema": "getbrolls.other/1"})
         self.assertEqual("UNKNOWN_SCHEMA", unknown.exception.code)
 
     def test_the_supported_versions_are_the_schema_versions(self):

@@ -1,4 +1,4 @@
-"""`search` e `resolve`: busca nas fontes, registro dos candidatos e o resumo falado da busca."""
+"""`search` and `resolve`: search in the sources, record of the candidates and the spoken summary of the search."""
 
 import logging
 import re
@@ -16,25 +16,25 @@ from .summaries import _count, provider_error_text
 _log = logs.get("commands")
 
 
-# Teto de palavras que uma busca leva à fonte. Acima disso a query é uma oração, e
-# API de vídeo casa por palavra: a frase inteira volta vazia sem explicar por quê.
+# Limit of words that a search sends to the source. Above it the query is a sentence, and a
+# video API matches by word: the whole sentence comes back empty without explaining why.
 SEARCH_QUERY_TOKENS = 6
 
 
-# Quantos títulos o resumo falado de busca mostra antes de dizer "e mais N na lista".
+# How many titles the spoken search summary shows before it says "(+N in the list)".
 SEARCH_SUMMARY_PREVIEW_TITLES = 3
 
 
-# `--shot` de `search` e de `resolve` valem a mesma coisa: o beat vira sufixo do id.
+# `--shot` means the same in `search` and in `resolve`: the beat becomes a suffix of the id.
 SHOT_RE = r"[A-Za-z0-9_-]{1,80}"
 
 
 def _search_row(c):
-    """A cópia que sai no JSON: o candidato mais o que a fonte já sabe e o manifesto não guarda.
+    """The copy that goes out in the JSON: the candidate plus what the source knows and the manifest does not keep.
 
-    Cópia rasa de propósito. `channel`/`uploader` e `duration_s` são atalhos de
-    leitura para quem consome a busca; colar isso no candidato guardado mudaria o
-    schema do manifesto sem necessidade.
+    A shallow copy on purpose. `channel`/`uploader` and `duration_s` are reading
+    shortcuts for whoever consumes the search; putting them in the stored candidate would change the
+    schema of the manifest without need.
     """
     row = dict(c)
     channel = ((c.get("creator") or {}).get("name") or "").strip()
@@ -55,11 +55,11 @@ def search_summary_line(  # noqa: PLR0913, PLR0917 - existing size; one field pe
     query_used=None,
     retry=None,
 ):  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    # Legado: ocorrência pré-existente (corpo idêntico ao código anterior à 2.6.0).
-    """Quantos vieram e quais são os três primeiros — o resumo que cabe numa fala.
+    # Legacy: an occurrence that already existed (body identical to the code before 2.6.0).
+    """How many came and which are the first three: the summary that fits in one spoken line.
 
-    Zero candidatos nunca sai calado: a linha diz qual query a fonte recebeu e, se
-    houve encurtamento automático, que ele aconteceu.
+    Zero candidates never goes out silently: the line says which query the source received and, if
+    the query was shortened automatically, that this happened.
     """
     if not rows:
         line = "This search returned no candidates."
@@ -86,7 +86,7 @@ def search_summary_line(  # noqa: PLR0913, PLR0917 - existing size; one field pe
 
 
 def _refuse_retired_shot(project, shot):
-    """`--shot` de beat aposentado não liga material novo a ele: recusa antes de buscar ou baixar."""
+    """`--shot` of a retired beat does not link new footage to it: refuse before searching or downloading."""
     from getbrolls.brief import retired_beat_ids
 
     if shot in retired_beat_ids(project):
@@ -94,12 +94,12 @@ def _refuse_retired_shot(project, shot):
 
 
 def _beat_search_names(project, shot, rules, provider, names):
-    """Fontes que `search --shot` pode consultar: as que o beat do BRIEF.md permite.
+    """Sources that `search --shot` can query: the ones that the beat in BRIEF.md allows.
 
-    Sem BRIEF.md válido, ou com um `--shot` que não é beat dele, nada muda: o beat
-    livre continua valendo como antes. Com o beat no brief, fonte fora de
-    `allowed_sources` é recusada com a lista certa, em vez de virar candidato ligado
-    ao beat como se a pessoa tivesse permitido aquela origem.
+    Without a valid BRIEF.md, or with a `--shot` that is not one of its beats, nothing changes: a free
+    beat still works as before. With the beat in the brief, a source outside
+    `allowed_sources` is refused with the right list, instead of becoming a candidate linked
+    to the beat as if the person had allowed that origin.
     """
     from getbrolls.brief import beat_sources
     from getbrolls.brief import searchable as searchable_sources
@@ -134,8 +134,8 @@ def _beat_search_names(project, shot, rules, provider, names):
 
 
 class _SearchContext:  # pylint: disable=too-few-public-methods
-    # Contêiner simples de estado, não um objeto com comportamento.
-    """Estado compartilhado de uma chamada `search`: request, regras, ledger e fontes escolhidas."""
+    # A simple state container, not an object with behavior.
+    """Shared state of one `search` call: request, rules, ledger and chosen sources."""
 
     def __init__(  # noqa: PLR0913, PLR0917 -- pylint: disable=too-many-arguments,too-many-positional-arguments
         self, args, rules, ledger, names, shot, dry_run
@@ -146,15 +146,15 @@ class _SearchContext:  # pylint: disable=too-few-public-methods
         self.names = names
         self.shot = shot
         self.dry_run = dry_run
-        # Ids que as regras barraram, somando a frase inteira e o retry encurtado: a query
-        # curta é mais ampla e costuma devolver os mesmos barrados, que contam uma vez só.
+        # Ids that the rules blocked, adding up the whole sentence and the shortened retry: the short
+        # query is broader and usually returns the same blocked ones, which count only once.
         self.excluded = set()
 
 
 def _search_keep_candidates(ctx, candidates):
-    """Filtra/decora os candidatos de uma fonte; devolve (itens mantidos, registrados).
+    """Filter and decorate the candidates of a source; return (kept items, how many were recorded).
 
-    Os barrados pelas regras vão para `ctx.excluded`.
+    The ones blocked by the rules go to `ctx.excluded`.
     """
     from getbrolls.rules import allowed, format_report
 
@@ -174,13 +174,13 @@ def _search_keep_candidates(ctx, candidates):
             c["id"] += ":shot:" + ctx.shot
             c["shot"] = ctx.shot
         if ctx.dry_run:
-            # Busca de diagnóstico não entra no manifesto: a contagem do
-            # `status` é do vídeo, não do que o agente experimentou.
+            # A dry run does not go into the manifest: the count in `status`
+            # belongs to the video, not to what the agent tried out.
             kept_items.append(c)
             continue
-        # Já registrado: vale o que está no manifesto. A fonte pode ter editado o
-        # título desde então, e o `add` recusaria a procedência nova — derrubando a
-        # busca inteira no meio, com metade já gravada. O `resolve` continua recusando.
+        # Already recorded: what is in the manifest counts. The source may have edited the
+        # title since then, and `add` would refuse the new provenance and bring down the
+        # whole search halfway, with half of it already written. `resolve` still refuses.
         known = next((x for x in ledger.data["items"] if x["id"] == c["id"]), None)
         added = known if known is not None else ledger.add(c)
         ledger.save("search", added)
@@ -190,14 +190,14 @@ def _search_keep_candidates(ctx, candidates):
 
 
 def _search_record_provider_failure(ctx, name, query, exc):
-    """Registra a falha de uma fonte na busca e, fora de --dry-run, na biblioteca como `miss`."""
+    """Record the failure of a source in the search and, outside --dry-run, in the library as a `miss`."""
     from getbrolls import library
 
     record_warning("PROVIDER_FAILED", provider_error_text(name, exc))
-    # Fonte que falhou é aprendizado barato e honesto; fica marcado
-    # como `auto` porque ninguém digitou esse registro. Em `--dry-run`,
-    # não: a busca de diagnóstico não escreve em lugar nenhum, e uma
-    # falha de teste não pode virar memória editorial do usuário.
+    # A source that failed is cheap and honest learning; it is marked
+    # as `auto` because nobody typed this record. In `--dry-run`,
+    # no: a dry run does not write anywhere, and a
+    # failure while trying things out cannot become the user's editorial memory.
     if ctx.dry_run:
         return
     try:
@@ -207,7 +207,7 @@ def _search_record_provider_failure(ctx, name, query, exc):
 
 
 def _search_one_provider(ctx, name, query, so_far, retry):
-    """Busca numa fonte só; devolve (itens mantidos, erro-ou-None, quantos ficaram registrados)."""
+    """Search a single source; return (kept items, error or None, how many were recorded)."""
     from getbrolls import providers
 
     args = ctx.args
@@ -235,7 +235,7 @@ def _search_one_provider(ctx, name, query, so_far, retry):
 
 
 def _search_sweep(ctx, query, retry=False):
-    """Uma varredura pelos provedores escolhidos, com esta query exata."""
+    """One sweep through the chosen sources, with this exact query."""
     args = ctx.args
     items, errors = [], []
     answered = []
@@ -252,22 +252,22 @@ def _search_sweep(ctx, query, retry=False):
 
 
 def _search_with_shortening(ctx):
-    """Varre com a query pedida; se vier vazia e for longa, tenta de novo encurtada uma vez."""
+    """Sweep with the query asked for; if it comes back empty and is long, try once more with it shortened."""
     args = ctx.args
     query_used = args.query
     items, errors, answered = _search_sweep(ctx, query_used)
-    # Frase inteira vira query e volta vazia: as APIs casam por palavra, e uma
-    # oração de doze palavras não casa com título nenhum. Em vez de devolver
-    # `items: []` calado, encurta uma vez e conta o que fez.
+    # A whole sentence becomes the query and comes back empty: the APIs match by word, and a
+    # sentence of twelve words does not match any title. Instead of silently returning
+    # `items: []`, shorten it once and say what was done.
     retry = None
     tokens = args.query.split()
     if not items and not errors and len(tokens) > SEARCH_QUERY_TOKENS:
-        # Mesmo corte que `brief --beat` usa para montar a query do beat: tira as
-        # palavras que não estreitam nada e fica com as primeiras que sobraram.
+        # The same cut that `brief --beat` uses to build the query of the beat: it takes out the
+        # words that do not narrow anything and keeps the first ones that are left.
         from getbrolls.brief import search_query
 
         short = search_query({"target": args.query, "queries": []}, SEARCH_QUERY_TOKENS)
-        # Veio e foi barrado não é "não trouxe nada": a nota diz qual dos dois aconteceu.
+        # Returned but blocked is not "returned nothing": the note says which of the two happened.
         outcome = "returned only footage blocked by the rules" if ctx.excluded else "returned nothing"
         items, errors, retry_answered = _search_sweep(ctx, short, retry=True)
         answered = answered + retry_answered
@@ -285,7 +285,7 @@ def _search_with_shortening(ctx):
         "query_used": query_used,
         "items": items,
         "errors": errors,
-        # O que as regras barraram na frase inteira continua barrado depois do retry.
+        # What the rules blocked for the whole sentence stays blocked after the retry.
         "excluded": len(ctx.excluded),
         "retry": retry,
         "answered": answered,
@@ -293,7 +293,7 @@ def _search_with_shortening(ctx):
 
 
 def _build_search_result(ctx, outcome):
-    """Monta o envelope de resposta de `search`: resumo, aviso de dry-run e pistas da biblioteca."""
+    """Build the response envelope of `search`: summary, dry-run note and hints from the library."""
     from getbrolls import library
     from getbrolls.rules import domain_matches
 
@@ -308,8 +308,8 @@ def _build_search_result(ctx, outcome):
     items.sort(key=lambda c: not domain_matches(c.get("source_url"), rules["preferred_domains"]))
     shown = [_search_row(c) for c in items]
     result = {
-        # Veredito primeiro: quem lê o JSON quer saber o que apareceu antes de
-        # abrir a lista inteira.
+        # Verdict first: whoever reads the JSON wants to know what came up before
+        # opening the whole list.
         "summary": {"line": search_summary_line(shown, excluded, errors, dry_run, query_used, retry)},
         "items": shown,
         "errors": errors,
@@ -317,7 +317,7 @@ def _build_search_result(ctx, outcome):
         "editorial_rules": rules["editorial_rules"],
         "dry_run": dry_run,
         "query": args.query,
-        # O que a fonte recebeu de fato: sem isto o encurtamento seria invisível.
+        # What the source actually received: without this the shortening would be invisible.
         "query_used": query_used,
     }
     if retry:
@@ -327,8 +327,8 @@ def _build_search_result(ctx, outcome):
             "Dry run: nothing was recorded in the project. Run it again without "
             "`--dry-run` to keep the candidates that you want."
         )
-    # Pistas da biblioteca são memória editorial, não permissão: cada uma
-    # repete `rights_not_transferable` e nenhuma toca no candidato.
+    # Hints from the library are editorial memory, not permission: each one
+    # repeats `rights_not_transferable` and none of them touches the candidate.
     found = library.hints(args.query, project=args.project)
     if found:
         result["library_hints"] = found
@@ -336,7 +336,7 @@ def _build_search_result(ctx, outcome):
 
 
 def _search_names(args, rules, shot):
-    """Lista de fontes a varrer: as preferidas do usuário, ou uma só se --provider foi explícito."""
+    """List of sources to sweep: the ones that the user prefers, or only one if --provider was explicit."""
     names = rules["preferred_providers"][args.intent] if args.provider == "auto" else [args.provider]
     if shot:
         names = _beat_search_names(args.project, shot, rules, args.provider, names)
@@ -346,28 +346,30 @@ def _search_names(args, rules, shot):
 
 
 def _execute_search(args, rules, ledger):
-    """`search`: varre os provedores escolhidos, com o encurtamento automático de frase longa."""
+    """`search`: sweep the chosen sources, with the automatic shortening of a long sentence."""
     if "video" not in rules["asset_types"]:
         return {
             "items": [],
             "errors": [],
-            "note": "The current APIs search for videos. For an image or a news story, use a local import or browser-plan.",
+            "note": (
+                "The current APIs search for videos. For an image or a news story, use a local import or browser-plan."
+            ),
         }
     args.provider = {"pixel": "pexels", "getbrolls": "auto"}.get(args.provider, args.provider)
     if not 1 <= args.limit <= 50:  # noqa: PLR2004 - matches the "--limit from 1 to 50" message below
         raise ValueError("Use a --limit from 1 to 50.")
     shot = (getattr(args, "shot", None) or "").strip() or None
-    # Mesma regra de `resolve --shot`: o beat vira sufixo do id, e é isso que
-    # liga o candidato ao BRIEF.md sem precisar re-registrar por URL depois.
+    # The same rule as `resolve --shot`: the beat becomes a suffix of the id, and that is what
+    # links the candidate to BRIEF.md without having to record it again by URL later.
     if shot and not re.fullmatch(SHOT_RE, shot):
         raise ValueError("--shot: use 1–80 letters, numbers, hyphens or underscores.")
     dry_run = bool(getattr(args, "dry_run", False))
     names = _search_names(args, rules, shot)
     ctx = _SearchContext(args, rules, ledger, names, shot, dry_run)
     outcome = _search_with_shortening(ctx)
-    # Fonte que respondeu sem nada para este beat: a escada não sugere de novo.
-    # Só o resultado final conta: se o encurtamento achou algo, a busca não foi vazia.
-    # O registro leva a query pedida, que é a que a escada sugere de novo.
+    # A source that answered with nothing for this beat: the ladder does not suggest it again.
+    # Only the final result counts: if the shortening found something, the search was not empty.
+    # The record takes the query that was asked for, which is the one that the ladder would suggest again.
     if shot and not outcome["items"] and not dry_run:
         empty = [(name, args.query) for name, _query, _kept in outcome["answered"]]
         if empty:
@@ -378,7 +380,7 @@ def _execute_search(args, rules, ledger):
 
 
 def _resolve_build_candidate(args):
-    """Cria o candidato a partir de --file (import local) ou --url (fonte remota)."""
+    """Create the candidate from --file (local import) or --url (remote source)."""
     from getbrolls import providers
 
     if args.file:
@@ -405,14 +407,14 @@ def _resolve_build_candidate(args):
 
 
 def _resolve_context_files(c, args):
-    """Anexa --context-image/--full-preview-file ao candidato, com hash e mídia."""
+    """Attach --context-image/--full-preview-file to the candidate, with hash and media."""
     for argument, field in (
         (args.context_image, "context_image"),
         (args.full_preview_file, "full_preview"),
     ):
         if not argument:
             continue
-        # O quadro da pessoa serve a qualquer fonte; a composição pronta tem de casar com o arquivo local.
+        # The frame of the person works with any source; the finished composition has to match the local file.
         if field == "full_preview" and not args.file:
             raise ValueError("The finished composition needs a local B-roll in --file.")
         auxiliary = Path(argument).expanduser().resolve()
@@ -426,7 +428,7 @@ def _resolve_context_files(c, args):
 
 
 def _resolve_local_metadata(c, args):
-    """Infere/valida asset-type, título e data de captura para um `resolve --file`."""
+    """Infer or validate asset-type, title and capture date for a `resolve --file`."""
     if not args.file:
         if args.asset_type or args.title or args.captured_at:
             raise ValueError("Local metadata needs --file.")
@@ -447,7 +449,7 @@ def _resolve_local_metadata(c, args):
 
 
 def _resolve_source_info(c, args):
-    """Grava --source-url/--creator, exclusivos de --file."""
+    """Write --source-url/--creator, which only apply with --file."""
     if not (args.source_url or args.creator):
         return
     if not args.file:
@@ -464,7 +466,7 @@ def _resolve_source_info(c, args):
 
 
 def _resolve_shot_suffix(c, args):
-    """Sufixa o id do candidato com o beat, quando --shot foi informado."""
+    """Add the beat as a suffix to the id of the candidate, when --shot was given."""
     if not args.shot:
         return
     if not re.fullmatch(SHOT_RE, args.shot):
@@ -474,18 +476,18 @@ def _resolve_shot_suffix(c, args):
 
 
 def _execute_resolve(args, rules, ledger):
-    """`resolve`: registra um candidato a partir de URL pública ou arquivo local já autorizado."""
+    """`resolve`: record a candidate from a public URL or a local file that is already authorized."""
     from getbrolls.rules import allowed, format_report
 
     for flag, value in (("--file", args.file), ("--url", args.url)):
         if value is not None and not value.strip():
             raise ValueError(f"{flag} cannot be empty: give the real path or URL.")
     if args.shot:
-        # Antes de ler o arquivo ou a URL: nada novo entra num beat aposentado.
+        # Before reading the file or the URL: nothing new goes into a retired beat.
         _refuse_retired_shot(args.project, args.shot)
     c = _resolve_build_candidate(args)
-    # Mesmo registro que `search` faz: a intenção é da pessoa, e sem ela o
-    # candidato de URL entrava sempre como "literal", inclusive quando não era.
+    # The same record that `search` makes: the intent belongs to the person, and without it the
+    # candidate from a URL always went in as "literal", even when it was not.
     c["match"]["kind"] = getattr(args, "intent", None) or c["match"].get("kind") or "literal"
     _resolve_context_files(c, args)
     _resolve_local_metadata(c, args)
@@ -506,7 +508,7 @@ def _execute_resolve(args, rules, ledger):
         candidate=c["id"],
         kind="file" if args.file else "url",
     )
-    # Mesmos atalhos planos que a busca devolve (`channel`, `uploader`,
-    # `duration_s`): quem lista o C2 lê os dois comandos do mesmo jeito. São só
-    # da resposta — no manifesto continuam em `creator.name` e `media.duration_s`.
+    # The same flat shortcuts that the search returns (`channel`, `uploader`,
+    # `duration_s`): whoever lists C2 reads both commands the same way. They belong only
+    # to the response: in the manifest they are still in `creator.name` and `media.duration_s`.
     return _search_row(c)

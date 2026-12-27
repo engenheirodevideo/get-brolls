@@ -12,8 +12,8 @@ METADATA_ONLY = "no_media_url (metadata-only source)"
 
 
 def _plugin_detail(owner, error):
-    """Texto do erro de uma fonte de plugin — "Plugin <id>: …", já saneado pelo
-    guarda (sem segredo, uma linha) — em vez da frase genérica; `None` nos outros."""
+    """Text of the error of a plugin source ("Plugin <id>: …", already sanitized by the
+    guard: no secret, one line) instead of the generic sentence; `None` for the others."""
     text = str(error) if isinstance(error, ProviderError) else ""
     if owner in (None, CORE) or not text.startswith(f"Plugin {owner}:"):
         return None
@@ -21,9 +21,9 @@ def _plugin_detail(owner, error):
 
 
 def _plugin_refresh(source, owner, row):
-    """Refresh de uma fonte de plugin sem transformar desenho em falha: a
-    rota traz o arquivo (nem chama refresh), e fonte sem `media_url` na busca é
-    só-metadados. Refresh que falha de verdade vira campo, não derruba a busca ok."""
+    """Refresh of a plugin source without reporting a design choice as a failure: the
+    route brings the file (it does not even call refresh), and a source without `media_url` in the search is
+    metadata-only. A refresh that really fails becomes a field; it does not bring down a search that worked."""
     if source.capabilities.route:
         return {"refresh": "route"}
     if not row.get("media_url"):
@@ -37,7 +37,7 @@ def _plugin_refresh(source, owner, row):
 
 
 def live_checks():
-    """Busca real (limite 1) e refresh em cada fonte carregada, sem baixar mídia."""
+    """Real search (limit 1) and refresh on each loaded source, without downloading media."""
     results = []
     from .sdk.registry import get_registry
 

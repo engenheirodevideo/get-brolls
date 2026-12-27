@@ -1,10 +1,10 @@
-"""`setup` recusa um Python fora de 3.11–3.14 antes de tocar no runtime."""
+"""`setup` refuses a Python outside 3.11–3.14 before it touches the runtime."""
 
 import unittest
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_setup_install import _Setup
 
 from getbrolls import _paths, bootstrap

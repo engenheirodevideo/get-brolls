@@ -1,14 +1,14 @@
-"""Layout do projeto: `project.json`, a versão do layout e a identidade do projeto.
+"""Project layout: `project.json`, the version of the layout and the identity of the project.
 
-O layout de projeto mora aqui, nunca em `_paths` (que é só a instalação).
+The project layout lives here, never in `_paths` (which is only the installation).
 
-- **Layout 0**: projeto sem `project.json`. É inferido pela ausência do arquivo e
-  nunca é gravado; tudo continua sob `brolls/` como sempre.
-- **Layout 1**: projeto com `project.json` (`schema` `getbrolls.project/1`), que
-  declara `layout: 1`, o id do projeto e, quando houver, cliente, receita, quadro e fps.
+- **Layout 0**: project without `project.json`. It is inferred from the absence of the file and
+  is never written; everything stays under `brolls/` as always.
+- **Layout 1**: project with `project.json` (`schema` `getbrolls.project/1`), which
+  declares `layout: 1`, the id of the project and, when there are any, client, recipe, frame size and fps.
 
-O `id` do `project.json` é o mesmo `project_id` de `brolls/manifest.json`: um projeto
-tem uma identidade só, e quem lê prefere a do `project.json`.
+The `id` of `project.json` is the same `project_id` as in `brolls/manifest.json`: a project
+has only one identity, and whoever reads it prefers the one in `project.json`.
 """
 
 import hashlib
@@ -29,10 +29,10 @@ from .sdk.jsonschema import errors
 
 _log = logs.get("layout")
 
-# Pastas de `assets/`, congeladas em português: cada uma é a pasta de um tipo de
-# componente (`assets.ASSET_KINDS`), menos `outros`, que é só pasta e nunca é resolvida.
+# Folders of `assets/`, frozen in Portuguese: each one is the folder of one kind of
+# component (`assets.ASSET_KINDS`), except `outros`, which is only a folder and is never resolved.
 ASSET_FOLDERS = ("marca", "lettering", "sfx", "musica", "imagem", "composicao", "outros")
-# Pastas de trabalho que `init` cria num projeto de layout 1.
+# Working folders that `init` creates in a layout 1 project.
 PROJECT_FOLDERS = ("aroll", *(f"assets/{name}" for name in ASSET_FOLDERS), "broll", "analysis")
 PROJECT_FILE = "project.json"
 PROJECT_FAMILY = "project"
@@ -42,10 +42,10 @@ _FPS = re.compile(r"([0-9]+)(?:/([0-9]+))?")
 
 @dataclass(frozen=True)
 class Layout:
-    """Layout de um projeto: `version` 0 ou 1, de onde veio e, quando der, o documento.
+    """Layout of a project: `version` 0 or 1, where it came from and, when possible, the document.
 
-    `source` é `"project.json"` (lido e válido) ou `"inferred"` (sem arquivo, ou arquivo
-    que não deu para usar: aí `problem` diz o motivo e `version` fica 0).
+    `source` is `"project.json"` (read and valid) or `"inferred"` (no file, or a file
+    that could not be used: then `problem` gives the reason and `version` stays 0).
     """
 
     version: int
@@ -55,15 +55,15 @@ class Layout:
 
 
 def _refused(action, reason, exc, **fields):
-    """Registra a recusa (`layout_refused`: ação, motivo e `error_code`) e devolve `exc` para levantar."""
+    """Record the refusal (`layout_refused`: action, reason and `error_code`) and return `exc` to raise."""
     return logs.refusal(_log, "layout_refused", exc, action=action, reason=reason, **fields)
 
 
 class TemplateKeyError(ValueError):
-    """`project.json` com a chave antiga `"template"` e sem como lê-la.
+    """`project.json` with the old key `"template"` and no way to read it.
 
-    `found` e `fix` são o que o aviso `OLD_SHAPE` diz (`info` o dá a todo leitor); a mensagem é o
-    mesmo texto para quem recusa. A correção é um passo manual: o `migrate` não converte este arquivo.
+    `found` and `fix` are what the `OLD_SHAPE` warning says (`info` gives it to every reader); the message is the
+    same text for whoever refuses. The fix is a manual step: `migrate` does not convert this file.
     """
 
     def __init__(self, *, recipe_key, recipe_set):
@@ -84,10 +84,10 @@ class TemplateKeyError(ValueError):
 
 
 def _without_null_template(doc):
-    """`(doc, True)` quando `doc` só tem o `"template": null` da forma antiga.
+    """`(doc, True)` when `doc` only has the `"template": null` of the old shape.
 
-    Sem dado nenhum, ele vira o `"recipe": null` do formato de hoje; com valor, ou ao lado de `"recipe"`, o
-    documento segue como veio e `validate_project` recusa.
+    With no data at all, it becomes the `"recipe": null` of today's format; with a value, or next to `"recipe"`, the
+    document goes on as it came and `validate_project` refuses it.
     """
     if isinstance(doc, dict) and "template" in doc and doc["template"] is None and "recipe" not in doc:
         return {**{k: v for k, v in doc.items() if k != "template"}, "recipe": None}, True
@@ -99,7 +99,7 @@ def _refuse_constant(token):
 
 
 def _positive_int(value, where):
-    # `type(...) is int`: `True`, `30.0` e NaN nunca passam por inteiro.
+    # `type(...) is int`: `True`, `30.0` and NaN never pass as a whole number.
     if type(value) is not int or value < 1:
         raise ValueError(
             f"{PROJECT_FILE} is not compatible: {where} must be a whole number of 1 or more (got {value!r})."
@@ -111,7 +111,7 @@ def _check_pair(doc, field, keys):
     if value is None:
         return
     if not isinstance(value, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             f"{PROJECT_FILE} is not compatible: {field} must be an object or null."
         )
     for key in keys:
@@ -122,12 +122,12 @@ def _check_pair(doc, field, keys):
 
 
 def validate_project(doc):
-    """Confere `doc` contra o schema publicado e as regras que o schema não expressa.
+    """Check `doc` against the published schema and the rules that the schema does not express.
 
-    Devolve o próprio `doc`; `ValueError` com o motivo quando não serve.
+    Return `doc` itself; `ValueError` with the reason when it cannot be used.
     """
     if not isinstance(doc, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             f"{PROJECT_FILE} is not compatible: it must be a JSON object."
         )
     versioning.read_schema(doc, PROJECT_FAMILY, schemas.version(PROJECT_FAMILY), label=PROJECT_FILE)
@@ -153,7 +153,7 @@ def _path(project):
 
 
 def load_project(project):
-    """O `project.json` validado, ou `None` sem arquivo; `ValueError` quando não dá para usar."""
+    """The validated `project.json`, or `None` without a file; `ValueError` when it cannot be used."""
     path = _path(project)
     if files.is_link(path):
         raise ValueError(f"{PROJECT_FILE} is a link; the project file must be a regular file.")
@@ -183,11 +183,11 @@ def load_project(project):
 
 
 def info(project):
-    """`Layout` do projeto; nunca levanta (arquivo ruim vira versão 0 com `problem`)."""
+    """`Layout` of the project; it never raises (a bad file becomes version 0 with `problem`)."""
     try:
         doc = load_project(project)
     except TemplateKeyError as exc:
-        # Cada leitor do layout passa por aqui: nenhum deixa o projeto degradar para o layout 0 calado.
+        # Every reader of the layout goes through here: none lets the project fall back to layout 0 in silence.
         _report_template_key(exc, project)
         return Layout(0, "inferred", None, labels.reason(exc))
     except (OSError, ValueError) as exc:
@@ -207,11 +207,12 @@ def _report_template_key(exc, project):
 
 
 def surface(project, *, strict):
-    """Lê o `project.json` de `project` para dar o aviso `OLD_SHAPE` ao comando em curso (uma vez por projeto).
+    """Read the `project.json` of `project` to give the `OLD_SHAPE` warning to the current command (once per project).
 
-    Quem só quer o aviso (`strict=False`) nunca recebe erro; com `strict=True`, um `project.json` que o sistema não
-    deixa abrir levanta o `OSError` (o comando sai com `IO_ERROR`, nunca como um projeto sem componentes).
-    Conteúdo inválido não levanta aqui: cada comando o recusa, ou o `status` o mostra, do seu jeito.
+    A caller that only wants the warning (`strict=False`) never gets an error; with `strict=True`, a `project.json`
+    that the system does not let it open raises the `OSError` (the command exits with `IO_ERROR`, never as a project
+    without components). Invalid content does not raise here: each command refuses it, or `status` shows it, in its
+    own way.
     """
     try:
         load_project(project)
@@ -225,13 +226,13 @@ def surface(project, *, strict):
 
 
 def project_id(project):
-    """O `id` do `project.json`, ou `None` sem arquivo; `ValueError` quando o arquivo é inválido."""
+    """The `id` of `project.json`, or `None` without a file; `ValueError` when the file is not valid."""
     doc = load_project(project)
     return None if doc is None else doc["id"]
 
 
 def write_project(project, doc):
-    """Valida e grava `project.json` de uma vez; recusa sobrescrever um que já existe."""
+    """Validate and write `project.json` in one go; refuse to overwrite one that already exists."""
     validate_project(doc)
     path = _path(project)
     if strict_exists(path) or files.is_link(path):
@@ -245,10 +246,10 @@ def write_project(project, doc):
 
 
 def refuse_existing(project, typed, refuse, *, files_kept=()):
-    """Recusa criar um projeto onde já há algo; `typed` é a pasta como a pessoa a digitou no `--project`.
+    """Refuse to create a project where something already exists; `typed` is the folder as typed in `--project`.
 
-    `refuse(motivo, erro)` registra a recusa do comando e devolve o erro; `files_kept` são arquivos que
-    `init --recipe` também não sobrescreve. Um link quebrado conta como o que existe.
+    `refuse(reason, error)` records the refusal of the command and returns the error; `files_kept` are files that
+    `init --recipe` does not overwrite either. A broken link counts as something that exists.
     """
     if strict_lexists(project) and not strict_is_dir(project):
         raise refuse(
@@ -277,10 +278,10 @@ def refuse_existing(project, typed, refuse, *, files_kept=()):
 
 
 def refuse_linked_folders(project):
-    """`ValueError` quando alguma pasta de trabalho do layout 1 (ou um pedaço dela) já existe como link.
+    """`ValueError` when a working folder of layout 1 (or a part of its path) already exists as a link.
 
-    O `init` confere isto antes de criar qualquer coisa: seguir `broll/` ou `analysis/`
-    link gravaria o projeto novo em outro lugar.
+    `init` checks this before it creates anything: following a `broll/` or `analysis/` that is
+    a link would write the new project somewhere else.
     """
     root = Path(project).expanduser().resolve()
     for name in PROJECT_FOLDERS:
@@ -299,11 +300,11 @@ def refuse_linked_folders(project):
 
 
 def _write_new(path, text):
-    """Cria `path` com `text` inteiro (UTF-8, `\\n` em qualquer sistema), sem nunca sobrescrever.
+    """Create `path` with the whole `text` (UTF-8, `\\n` on every system), without ever overwriting.
 
-    O conteúdo vai para um temporário e só então ganha o nome final por hardlink, que
-    falha se o nome já existe: não sobra `project.json` pela metade nem um trocado por
-    outro. Sistema de arquivos sem hardlink cai na troca comum, depois da conferência.
+    The content goes to a temporary file and only then gets the final name through a hardlink, which
+    fails if the name already exists: no half-written `project.json` is left, and none is replaced by
+    another. A file system without hardlinks falls back to the ordinary replacement, after the check.
     """
     temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     with effects.op("fs.write", path):
@@ -323,7 +324,7 @@ def _write_new(path, text):
 
 
 def check_client(value, label="client"):
-    """O slug de cliente como veio (ou `None`); `ValueError` quando não é um slug válido."""
+    """The client slug as it came (or `None`); `ValueError` when it is not a valid slug."""
     if value is None:
         return None
     if not isinstance(value, str) or len(value) > SLUG_MAX or not SLUG_RE.fullmatch(value):
@@ -336,7 +337,7 @@ def check_client(value, label="client"):
 
 # pylint: disable-next=redefined-outer-name  # the keyword names the field it fills
 def new_project_doc(*, project_id=None, client=None, recipe=None, canvas=None, fps=None):
-    """Documento de `project.json` novo e válido (id novo quando `project_id` é `None`)."""
+    """A new, valid `project.json` document (a new id when `project_id` is `None`)."""
     doc = versioning.stamp_schema(
         {
             "id": project_id or str(uuid.uuid4()),
@@ -355,7 +356,7 @@ def new_project_doc(*, project_id=None, client=None, recipe=None, canvas=None, f
 
 
 def parse_canvas(text):
-    """`"1080x1920"` → `{"width": 1080, "height": 1920}`; `ValueError` fora disso."""
+    """`"1080x1920"` → `{"width": 1080, "height": 1920}`; `ValueError` for anything else."""
     found = _CANVAS.fullmatch(text.strip()) if isinstance(text, str) else None
     if found is None or int(found.group(1)) < 1 or int(found.group(2)) < 1:
         raise ValueError(f"The frame size {text!r} is not valid: use WIDTHxHEIGHT in pixels, like 1080x1920.")
@@ -372,28 +373,28 @@ def parse_fps(text):
     return {"num": num, "den": den}
 
 
-# --- clipes finais -----------------------------------------------------------
+# --- final clips -------------------------------------------------------------
 #
-# O manifesto guarda o clipe final pelo caminho lógico `clips/<arquivo>` (relativo a
-# `brolls/`, como sempre). Só este módulo sabe em que pasta ele está de fato:
+# The manifest stores the final clip by the logical path `clips/<file>` (relative to
+# `brolls/`, as always). Only this module knows in which folder it really is:
 #
-# - layout 0: `brolls/clips/`, e nenhuma outra (uma `broll/` da pessoa nunca é lida);
-# - layout 1: `broll/`, na raiz do projeto, e, só para leitura, a antiga
-#   `brolls/clips/` quando ela existe (projeto adotado pelo `migrate` sem mover nada).
+# - layout 0: `brolls/clips/`, and no other (a `broll/` of the person is never read);
+# - layout 1: `broll/`, in the root of the project, and, only for reading, the old
+#   `brolls/clips/` when it exists (a project adopted by `migrate` without moving anything).
 #
-# `project.json` que não dá para usar conta como layout 0, a menos que já exista
-# `broll/` ao lado: aí a leitura olha as duas pastas e a escrita recusa, em vez de
-# adivinhar para qual delas o clipe iria.
+# A `project.json` that cannot be used counts as layout 0, unless there is already a
+# `broll/` next to it: then a read looks at both folders and a write refuses, instead of
+# guessing which one the clip would go to.
 
 CLIPS_PREFIX = "clips/"
-# Marca do nome provisório do clipe (`<nome>.staged<ext>`) entre o corte e o journal do `fetch`.
+# Mark of the provisional name of the clip (`<name>.staged<ext>`) between the cut and the journal of `fetch`.
 STAGED_CLIP_MARK = ".staged"
 CLIP_FOLDER = "broll"
 LEGACY_CLIPS = ("brolls", "clips")
 
 
 class ClipConflictError(ValueError):
-    """O mesmo nome de clipe em `broll/` e em `brolls/clips/`, sem `sha256` que decida."""
+    """The same clip name in `broll/` and in `brolls/clips/`, without a `sha256` to decide."""
 
 
 def _project_root(project):
@@ -401,7 +402,7 @@ def _project_root(project):
 
 
 def _clip_folders(project):
-    """(pasta de escrita ou `None` quando a escrita é recusada, pastas de leitura, motivo da recusa)."""
+    """(folder to write to, or `None` when the write is refused; folders to read; reason of the refusal)."""
     root = _project_root(project)
     legacy = root.joinpath(*LEGACY_CLIPS)
     broll = root / CLIP_FOLDER
@@ -420,14 +421,14 @@ def _clip_folders(project):
     if found.version == 0:
         if not strict_is_dir(broll):
             return legacy, (legacy,), None
-        # `project.json` quebrado ao lado de `broll/`: não dá para saber qual pasta vale.
+        # Broken `project.json` next to `broll/`: there is no way to know which folder counts.
         refusal = f"{found.problem} Fix {PROJECT_FILE} before you write clips: {CLIP_FOLDER}/ already exists here."
         return None, (broll, legacy) if strict_is_dir(legacy) else (broll,), refusal
     return broll, (broll, legacy) if strict_is_dir(legacy) else (broll,), None
 
 
 def clips_dir(project):
-    """Pasta onde o `fetch` grava o clipe final; `ValueError` quando não há uma segura."""
+    """Folder where `fetch` writes the final clip; `ValueError` when there is no safe one."""
     write, _, refusal = _clip_folders(project)
     if write is None:
         raise _refused("clips", "project_json_unusable", ValueError(refusal))
@@ -435,7 +436,7 @@ def clips_dir(project):
 
 
 def clip_roots(project):
-    """Pastas onde um clipe final pode estar, na ordem de busca (a de escrita primeiro)."""
+    """Folders where a final clip may be, in search order (the one for writing first)."""
     return _clip_folders(project)[1]
 
 
@@ -452,12 +453,12 @@ def _clip_tail(rel):
 
 
 def staged_clip(final):
-    """Nome provisório de `final`, na mesma pasta: `<nome>.staged<ext>`."""
+    """Provisional name of `final`, in the same folder: `<name>.staged<ext>`."""
     return final.with_name(final.stem + STAGED_CLIP_MARK + final.suffix)
 
 
 def _digest(path):
-    # O mesmo sha256 em blocos de `ledger.digest`, aqui para `layout` não importar `ledger`.
+    # The same sha256 in blocks as `ledger.digest`, here so that `layout` does not import `ledger`.
     h = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
@@ -473,7 +474,7 @@ def _label(project, path):
 
 
 def _warn_leftovers(project, rel, chosen, leftovers):
-    """Aviso `CLIP_LEFTOVER_COPY` (uma vez por comando) nomeando a cópia divergente que sobrou."""
+    """`CLIP_LEFTOVER_COPY` warning (once per command) that names the leftover copy with different content."""
     if not leftovers:
         return
     from . import runtime
@@ -491,12 +492,12 @@ def _warn_leftovers(project, rel, chosen, leftovers):
 
 
 def clip_file(project, rel, *, for_write=False, sha256=None):
-    """Arquivo do clipe lógico `rel` (`clips/<arquivo>`).
+    """File of the logical clip `rel` (`clips/<file>`).
 
-    Na escrita, sempre em `clips_dir`. Na leitura, a primeira pasta de `clip_roots` que
-    tem o arquivo (ou a de escrita, quando nenhuma tem). Achado nas duas pastas, só o
-    `sha256` registrado desempata; sem ele, ou sem nenhuma cópia que bata, levanta
-    `ClipConflictError` nomeando as duas, nunca escolhe calado.
+    For a write, always in `clips_dir`. For a read, the first folder of `clip_roots` that
+    has the file (or the one for writing, when none has it). Found in both folders, only the
+    recorded `sha256` breaks the tie; without it, or without a copy that matches, it raises
+    `ClipConflictError` naming both, and never chooses in silence.
     """
     tail = _clip_tail(rel)
     if for_write:
@@ -510,7 +511,7 @@ def clip_file(project, rel, *, for_write=False, sha256=None):
     if sha256:
         matching = [path for path in found if strict_is_file(path) and _digest(path) == sha256]
         if matching:
-            # Mais de uma cópia com o mesmo conteúdo: são o mesmo clipe, qualquer uma serve.
+            # More than one copy with the same content: they are the same clip, any of them will do.
             _warn_leftovers(project, rel, matching[0], [path for path in found if path not in matching])
             return matching[0]
     places = " and ".join(f"{_label(project, path.parent)}/" for path in found)
@@ -523,14 +524,14 @@ def clip_file(project, rel, *, for_write=False, sha256=None):
 
 
 def output_file(project, rel, *, sha256=None):
-    """Arquivo de um caminho lógico do manifesto (relativo a `brolls/`); `clips/` passa por `clip_file`."""
+    """File of a logical path of the manifest (relative to `brolls/`); `clips/` goes through `clip_file`."""
     if isinstance(rel, str) and rel.startswith(CLIPS_PREFIX):
         return clip_file(project, rel, sha256=sha256)
     return _project_root(project) / "brolls" / rel
 
 
 def clip_taken(project, rel):
-    """Caminho lógico de uma cópia já existente de `rel` em qualquer pasta de clipes, ou `None`."""
+    """Logical path of a copy of `rel` that already exists in any clip folder, or `None`."""
     tail = _clip_tail(rel)
     for root in clip_roots(project):
         if strict_exists(root / tail):
@@ -539,6 +540,6 @@ def clip_taken(project, rel):
 
 
 def existing_clips(project, pattern):
-    """Caminhos lógicos (`clips/<nome>`, em ordem) dos arquivos que casam `pattern` em qualquer pasta de clipes."""
+    """Logical paths (`clips/<name>`, in order) of the files that match `pattern` in any clip folder."""
     names = {path.name for root in clip_roots(project) if strict_is_dir(root) for path in root.glob(pattern)}
     return [CLIPS_PREFIX + name for name in sorted(names)]

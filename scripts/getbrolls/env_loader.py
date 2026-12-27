@@ -3,9 +3,9 @@
 The part of the configuration that needs the profile, the plugin loader and the runtime."""
 
 # pylint: disable=missing-function-docstring
-# Legado: o corpo de `load_env_choice` e `load_environment` é o mesmo de `config` antes da 2.6.0.
-# De `config` só resta a função-ponte `config.installed_env` (import tardio), mantida porque `sdk/loader.py` a lê lá;
-# os demais nomes (`load_env`, `plugin_env_keys`, `load_environment`) vivem só aqui.
+# Legacy: the body of `load_env_choice` and `load_environment` is the same as in `config` before 2.6.0.
+# Only the bridge function `config.installed_env` (late import) is left in `config`, kept because `sdk/loader.py`
+# reads it there; the other names (`load_env`, `plugin_env_keys`, `load_environment`) live only here.
 
 import os
 from pathlib import Path
@@ -32,7 +32,7 @@ from .sdk.manifest import read_manifest
 
 
 def installed_env():
-    """`{id: [nomes de permissions.env]}` dos plugins em `plugins/`, só pelo manifesto."""
+    """`{id: [names in permissions.env]}` of the plugins in `plugins/`, from the manifest alone."""
     try:
         # lenient: inside try/except OSError, which 3.11 also reaches: no plugin env keys
         folders = [p for p in loader.plugins_root().iterdir() if p.is_dir() and not p.name.startswith((".", "_"))]
@@ -49,8 +49,8 @@ def installed_env():
 
 
 def plugin_env_owners():
-    """`{variável: id do plugin}` que o `.env` aceita para plugins instalados: só as do
-    espaço de nomes do próprio plugin, nunca uma variável do core."""
+    """`{variable: plugin id}` that `.env` accepts for installed plugins: only the ones in the
+    plugin's own namespace, never a core variable."""
     installed = installed_env()
     return {
         key: plugin_id
@@ -61,12 +61,12 @@ def plugin_env_owners():
 
 
 def plugin_env_keys():
-    """Nomes de `permissions.env` dos plugins instalados que o `.env` aceita."""
+    """Names in `permissions.env` of the installed plugins that `.env` accepts."""
     return frozenset(plugin_env_owners())
 
 
 def _refused_plugin_key(number, key, installed):
-    """Mensagem para uma chave do `.env` que nenhum plugin pode receber, ou `None`."""
+    """Message for a `.env` key that no plugin can receive, or `None`."""
     declared_by = sorted(plugin_id for plugin_id, keys in installed.items() if key in keys)
     if declared_by:
         prefix = declared_by[0].upper() + "_"
@@ -106,7 +106,7 @@ _GB_HOME_IN_ENV_DEPRECATED = (
 )
 
 
-# `.env` cuja linha GB_HOME perdeu para o `home` do perfil (aviso `ENV_GB_HOME_IGNORED`).
+# `.env` whose GB_HOME line lost to the profile's `home` (warning `ENV_GB_HOME_IGNORED`).
 _HOME_IGNORED: list[str] = []
 
 
@@ -117,26 +117,26 @@ _GB_HOME_IGNORED = (
 
 
 def _home_from_profile(value):
-    """O `GB_HOME` em vigor veio do `home` do perfil e o `.env` pede outro?"""
+    """Does the `GB_HOME` in effect come from the profile's `home` while the `.env` asks for another one?"""
     return _paths.from_profile("GB_HOME") and os.environ.get("GB_HOME") != value
 
 
 def _note_home_ignored(entries, path, typed=None):
-    """Guarda o `.env` cuja linha `GB_HOME` vai perder para o `home` do perfil (antes de exportar nada)."""
+    """Keep the `.env` whose `GB_HOME` line will lose to the profile's `home` (before anything is exported)."""
     _HOME_IGNORED.clear()
     if any(key == "GB_HOME" and _home_from_profile(value) for _number, key, value in entries):
         _HOME_IGNORED.append(_env_shown(path, typed))
 
 
 def load_env(path, *, source=None, withhold_secrets=False):
-    """Lê o `.env`: chaves do core (`KEYS`) vão para o ambiente do processo, como
-    sempre; as de `permissions.env` de plugins instalados ficam só em `_PLUGIN_ENV`,
-    lidas por `api.env` do plugin dono, nunca exportadas. As do core entram primeiro —
-    `GB_HOME` no próprio `.env` decide em qual `plugins/` procurar os manifestos
-    (menos no `.env` de `$GB_HOME`, onde ele é recusado: `source == "gb_home"`).
-    Chave que ninguém declara é erro. Devolve as chaves do core que valeram deste arquivo
-    (as que o ambiente do processo já tinha ficam de fora: o processo vence). Com `withhold_secrets` (o servidor de
-    fundo), as chaves com sufixo de segredo (`SECRET_ENV_SUFFIXES`) não entram no ambiente."""
+    """Read the `.env`: core keys (`KEYS`) go into the process environment, as always;
+    the ones in `permissions.env` of installed plugins stay only in `_PLUGIN_ENV`, read
+    through `api.env` by the plugin that owns them, never exported. The core ones go in first:
+    `GB_HOME` in the `.env` itself decides which `plugins/` is searched for the manifests
+    (except in the `.env` of `$GB_HOME`, where it is refused: `source == "gb_home"`).
+    A key that nobody declares is an error. Returns the core keys that took effect from this file
+    (the ones the process environment already had are left out: the process wins). With `withhold_secrets` (the
+    background server), the keys with a secret suffix (`SECRET_ENV_SUFFIXES`) stay out of the environment."""
     _PLUGIN_ENV.clear()
     path = Path(path)
     if not strict_is_file(path):
@@ -152,7 +152,7 @@ def load_env(path, *, source=None, withhold_secrets=False):
         if key not in os.environ:
             os.environ[key] = value
             _ENV_APPLIED[key] = value
-        # Uma leitura anterior deste `.env` (a antecipada do `main`) já pode ter posto o valor.
+        # An earlier read of this `.env` (the early one in `main`) may already have set the value.
         if _ENV_APPLIED.get(key) == os.environ.get(key) == value:
             applied.add(key)
     core_keys = frozenset(applied)
@@ -180,7 +180,7 @@ def load_env(path, *, source=None, withhold_secrets=False):
 
 
 def _old_name_hint(key):
-    """ " Use `GB_X`." quando a chave é o nome antigo `GETBROLLS_X` e `GB_X` existe."""
+    """ " Use `GB_X`." when the key is the old name `GETBROLLS_X` and `GB_X` exists."""
     prefix = "GETBROLLS_"
     if key.startswith(prefix) and "GB_" + key[len(prefix) :] in KEYS:
         return f" Use `GB_{key[len(prefix) :]}`."
@@ -191,11 +191,11 @@ _OUTPUT_IGNORED = "GB_OUTPUT only accepts `json`; the given value is ignored and
 
 
 def load_env_choice(choice, *, warn, withhold_secrets=False):
-    """Carrega o `.env` escolhido por `_paths.env_file()`; com `warn`, registra os avisos.
+    """Load the `.env` chosen by `_paths.env_file()`; with `warn`, record the warnings.
 
-    A origem do `.env` não vira aviso em todo comando: ela fica em `install.env_file`
-    do `doctor`. Só dois `.env` ao mesmo tempo (um deles ignorado) e `GB_HOME` num
-    `.env` fora de `$GB_HOME` (compatível até a 2.7) avisam."""
+    The origin of the `.env` is not a warning on every command: it stays in `install.env_file`
+    of `doctor`. Only two `.env` files at the same time (one of them ignored) and `GB_HOME` in a
+    `.env` outside `$GB_HOME` (compatible until 2.7) give a warning."""
     if choice.path is None:
         _PLUGIN_ENV.clear()
         return
@@ -211,12 +211,12 @@ def load_env_choice(choice, *, warn, withhold_secrets=False):
 
 
 def load_environment(args, *, warn):
-    """Perfil e `.env` na ordem do contrato: `home` do perfil → escolha do `.env` → `.env` → resto do perfil.
+    """Profile and `.env` in the contract order: profile `home` → choice of `.env` → `.env` → rest of the profile.
 
-    O `home` do perfil decide qual `$GB_HOME/.env` é lido; o `.env` vence o resto do
-    perfil. Devolve a escolha do `.env` (`_paths.EnvChoice`). Perfil não confiável ou
-    inválido num comando estrito é `UsageError`; `requires` que não bate,
-    `PrerequisiteError` (ver `profile.activate`).
+    The profile's `home` decides which `$GB_HOME/.env` is read; the `.env` wins over the rest of the
+    profile. Returns the choice of `.env` (`_paths.EnvChoice`). A profile that is not trusted or not
+    valid in a strict command is a `UsageError`; a `requires` that does not match, a
+    `PrerequisiteError` (see `profile.activate`).
     """
     active = profile.activate(args)
     profile.check_home_files()

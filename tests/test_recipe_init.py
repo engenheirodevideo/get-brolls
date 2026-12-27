@@ -1,4 +1,4 @@
-"""`init --recipe`: projeto novo a partir de uma versão de receita do cliente, com o `recipe.lock.json`."""
+"""`init --recipe`: a new project from a version of a client recipe, with `recipe.lock.json`."""
 
 import argparse
 import contextlib
@@ -8,7 +8,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _listing import visible_names
 from _paths import ROOT
@@ -46,18 +46,18 @@ class InitBySlugRefusalTests(RecipeInitCase):
 
     @needs_symlink
     def test_a_linked_project_folder_is_refused_live_and_dangling(self):
-        elsewhere = self.tmp / "fora"
+        elsewhere = self.tmp / "outside"
         elsewhere.mkdir()
         (self.client / "projetos").mkdir(exist_ok=True)
         link = self.client / "projetos" / "s2"
-        for target in (elsewhere, self.tmp / "nao-existe"):
+        for target in (elsewhere, self.tmp / "missing"):
             link.symlink_to(target, target_is_directory=True)
             refused = self.init_slug()
             self.assertEqual(
                 "<client>/projetos/s2 is a link; getbrolls does not create projects through links.", refused["error"]
             )
             self.assertEqual([], list(elsewhere.iterdir()))
-            self.assertFalse((self.tmp / "nao-existe").exists())
+            self.assertFalse((self.tmp / "missing").exists())
             link.unlink()
 
     def test_projetos_that_is_a_file_is_refused_by_name(self):
@@ -66,7 +66,7 @@ class InitBySlugRefusalTests(RecipeInitCase):
         refused = self.init_slug()
         self.assertEqual("<client>/projetos exists and is not a folder.", refused["error"])
 
-    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")
+    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "POSIX permissions, not as root")
     def test_a_read_only_projetos_or_client_folder_is_a_labelled_io_error(self):
         projetos = self.client / "projetos"
         projetos.mkdir(exist_ok=True)
@@ -87,7 +87,7 @@ class InitTests(RecipeInitCase):
     @needs_symlink
     def test_a_dangling_project_json_link_counts_as_existing_and_the_typed_path_is_echoed(self):
         self.new.mkdir()
-        (self.new / "project.json").symlink_to(self.tmp / "nao-existe")
+        (self.new / "project.json").symlink_to(self.tmp / "missing")
         recipe = self.init(expect=1)
         plain = run_cli("init", project=self.new, expect=1)
         self.assertEqual("INVALID_DATA", recipe["error_code"])
@@ -95,7 +95,7 @@ class InitTests(RecipeInitCase):
         self.assertEqual(
             f"project.json already exists in {self.new}; this project was already created.", recipe["error"]
         )
-        self.assertFalse((self.tmp / "nao-existe").exists())
+        self.assertFalse((self.tmp / "missing").exists())
 
     def test_tree_roteiro_and_lock_are_valid(self):
         out = self.init()
@@ -129,7 +129,7 @@ class InitTests(RecipeInitCase):
         for index, ref in enumerate(("reels-split", "cliente-exemplo.reels-split@1", REF)):
             with self.subTest(ref=ref):
                 out = run_cli(
-                    "init", "--recipe", ref, "--client", OWNER, "--tema", "x", project=self.tmp / f"forma-{index}"
+                    "init", "--recipe", ref, "--client", OWNER, "--tema", "x", project=self.tmp / f"form-{index}"
                 )
                 self.assertEqual(REF, out["recipe"])
 
@@ -156,8 +156,8 @@ class InitTests(RecipeInitCase):
         # files, copied one by one, so it never inherits either.
         sfx = self.slug_dir() / "1" / "assets" / "sfx"
         sfx.chmod(0o700)
-        (sfx / ".DS_Store").write_bytes(b"lixo")
-        (sfx / "._whoosh.wav").write_bytes(b"lixo")
+        (sfx / ".DS_Store").write_bytes(b"garbage")
+        (sfx / "._whoosh.wav").write_bytes(b"garbage")
         out = self.init()
         self.assertEqual(REF, out["recipe"])
         found = sorted(self.new.rglob("*"))
@@ -168,8 +168,8 @@ class InitTests(RecipeInitCase):
                 self.assertTrue(os.access(path, os.W_OK))
                 if os.name != "nt":
                     self.assertEqual(0o200, path.stat().st_mode & 0o200)
-        (self.new / "assets" / "sfx" / "whoosh.wav").write_bytes(b"editado")
-        (self.new / "assets" / "sfx" / "novo.wav").write_bytes(b"novo")
+        (self.new / "assets" / "sfx" / "whoosh.wav").write_bytes(b"edited")
+        (self.new / "assets" / "sfx" / "new.wav").write_bytes(b"new")
 
     def test_no_manifest_candidates_clips_or_approvals(self):
         self.init()
@@ -187,7 +187,7 @@ class InitTests(RecipeInitCase):
         self.assertEqual(({"width": 1920, "height": 1080}, {"num": 30000, "den": 1001}), (doc["canvas"], doc["fps"]))
 
     def test_tampered_recipe_is_refused_and_nothing_is_created(self):
-        self.writable(self.slug_dir() / "1" / "assets" / "sfx" / "whoosh.wav").write_bytes(b"trocado")
+        self.writable(self.slug_dir() / "1" / "assets" / "sfx" / "whoosh.wav").write_bytes(b"changed")
         refused = self.init(expect=1)
         self.assertIn("assets/sfx/whoosh.wav", refused["error"])
         self.assertFalse((self.new / "project.json").exists())
@@ -196,17 +196,17 @@ class InitTests(RecipeInitCase):
     def test_edited_recipe_json_is_refused_and_nothing_is_created(self):
         path = self.writable(self.slug_dir() / "1" / recipes.RECIPE_FILE)
         doc = json.loads(path.read_text(encoding="utf-8"))
-        doc["scenes"][0]["title"] = "Cena trocada"
+        doc["scenes"][0]["title"] = "Changed scene"
         path.write_text(json.dumps(doc), encoding="utf-8")
         refused = self.init(expect=1)
         self.assertIn(recipes.SEAL_FILE, refused["error"])
         self.assertFalse(self.new.exists())
 
     def _entrypoint(self, err):
-        argv = ["getbrolls", "init", "--recipe", REF, "--client", OWNER, "--tema", "Novo", "--project", str(self.new)]
+        argv = ["getbrolls", "init", "--recipe", REF, "--client", OWNER, "--tema", "New", "--project", str(self.new)]
         with (
             patch.object(cli.sys, "argv", argv),
-            patch.object(recipes, "copy_hashed", side_effect=OSError("leitura falhou")),
+            patch.object(recipes, "copy_hashed", side_effect=OSError("read failed")),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(err),
         ):
@@ -215,7 +215,7 @@ class InitTests(RecipeInitCase):
     def test_io_error_mid_copy_logs_to_the_home_fallback_and_leaves_no_folder(self):
         err = io.StringIO()
         self.assertEqual(1, self._entrypoint(err), err.getvalue())
-        self.assertFalse(self.new.exists(), "a pasta que o init criou tem que sumir, log incluído")
+        self.assertFalse(self.new.exists(), "the folder that init created must go away, log included")
         events = [
             json.loads(line) for line in (self.home / "diagnostics.jsonl").read_text(encoding="utf-8").splitlines()
         ]
@@ -225,9 +225,9 @@ class InitTests(RecipeInitCase):
 
     def test_io_error_in_a_pre_existing_folder_leaves_it_and_its_content(self):
         self.new.mkdir()
-        (self.new / "notas.txt").write_text("meu", encoding="utf-8")
+        (self.new / "notes.txt").write_text("mine", encoding="utf-8")
         self.assertEqual(1, self._entrypoint(io.StringIO()))
-        self.assertEqual(["notas.txt"], sorted(p.name for p in self.new.iterdir() if p.name != "brolls"))
+        self.assertEqual(["notes.txt"], sorted(p.name for p in self.new.iterdir() if p.name != "brolls"))
         self.assertFalse((self.new / "project.json").exists())
 
     def test_recipe_needs_client_and_tema(self):
@@ -237,7 +237,7 @@ class InitTests(RecipeInitCase):
         self.assertIn("--tema", refused["error"])
         refused = run_cli("init", "--tema", "x", project=self.new, expect=2)
         self.assertIn("--recipe", refused["error"])
-        for bad in ("cliente-exemplo.%2E%2E@1", "x@0", "cat:outro/recipe/a.b@1", "a.b.c"):
+        for bad in ("cliente-exemplo.%2E%2E@1", "x@0", "cat:other/recipe/a.b@1", "a.b.c"):
             with self.subTest(bad=bad):
                 run_cli("init", "--recipe", bad, "--client", OWNER, "--tema", "x", project=self.new, expect=2)
         for name in ("project.json", "ROTEIRO.md", recipe_init.LOCK_FILE, "assets"):
@@ -253,12 +253,12 @@ class InitTests(RecipeInitCase):
         before = (self.new / "project.json").read_bytes()
         self.assertIn("project.json", self.init(expect=1)["error"])
         self.assertEqual(before, (self.new / "project.json").read_bytes())
-        other = self.tmp / "com-roteiro"
+        other = self.tmp / "with-roteiro"
         other.mkdir()
-        (other / "ROTEIRO.md").write_text("meu", encoding="utf-8")
+        (other / "ROTEIRO.md").write_text("mine", encoding="utf-8")
         refused = run_cli("init", "--recipe", REF, "--client", OWNER, "--tema", "x", project=other, expect=1)
         self.assertIn("ROTEIRO.md", refused["error"])
-        self.assertEqual("meu", (other / "ROTEIRO.md").read_text(encoding="utf-8"))
+        self.assertEqual("mine", (other / "ROTEIRO.md").read_text(encoding="utf-8"))
         self.assertFalse((other / "project.json").exists())
 
     def test_unknown_version_or_other_client_is_refused(self):
@@ -267,7 +267,7 @@ class InitTests(RecipeInitCase):
             "init", "--recipe", "reels-split@1", "--client", "ghost", "--tema", "x", project=self.new, expect=1
         )
         self.assertIn("ghost", refused["error"])
-        self.assertIn("belongs to the client", self.init(expect=1, ref="outro-cliente.reels-split@1")["error"])
+        self.assertIn("belongs to the client", self.init(expect=1, ref="other-client.reels-split@1")["error"])
 
 
 class RenamedTests(RecipeInitCase):
@@ -300,7 +300,7 @@ class RenamedTests(RecipeInitCase):
                 refused = run_cli("template", "--action", action, "--ref", "x", "--client", "y", expect=2)
                 self.assertIn(new, refused["error"])
 
-    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")
+    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "POSIX permissions, not as root")
     def test_a_locked_version_is_an_io_error_for_show_and_for_init(self):
         folder = self.slug_dir() / "1"
         folder.chmod(0)
@@ -391,8 +391,8 @@ class LockDriftTests(RecipeInitCase):
     def test_changed_component_warns_on_status_and_by_function(self):
         self.init()
         self.assertEqual([], recipe_init.lock_warnings(self.new))
-        (self.new / "assets" / "sfx" / "whoosh.wav").write_bytes(b"editado")
-        (self.client / "assets" / "marca" / "logo.svg").write_bytes(b"<svg>novo</svg>")
+        (self.new / "assets" / "sfx" / "whoosh.wav").write_bytes(b"edited")
+        (self.client / "assets" / "marca" / "logo.svg").write_bytes(b"<svg>new</svg>")
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(2, len(warnings), warnings)
         self.assertTrue(any("whoosh" in w for w in warnings))
@@ -410,7 +410,7 @@ class LockDriftTests(RecipeInitCase):
 
     def test_a_deleted_copy_is_reported_as_gone_even_if_another_one_resolves(self):
         self.init()
-        self.put(self.client / "assets" / "sfx", "whoosh.wav", b"outro whoosh do cliente")
+        self.put(self.client / "assets" / "sfx", "whoosh.wav", b"another whoosh of the client")
         (self.new / "assets" / "sfx" / "whoosh.wav").unlink()
         warnings = [w for w in recipe_init.lock_warnings(self.new) if "whoosh" in w]
         self.assertEqual(1, len(warnings), warnings)
@@ -421,7 +421,7 @@ class LockDriftTests(RecipeInitCase):
         self.init()
         rows = {row["name"]: row for row in self.lock()["items"]}
         self.assertEqual((self.new / "assets" / "sfx" / "whoosh.wav").stat().st_size, rows["whoosh"]["size"])
-        with patch.object(recipes, "sha256_file", side_effect=AssertionError("hash completo")):
+        with patch.object(recipes, "sha256_file", side_effect=AssertionError("full hash")):
             self.assertEqual([], recipe_init.lock_warnings(self.new))
         path = self.new / "assets" / "sfx" / "whoosh.wav"
         seen = path.stat()
@@ -437,7 +437,7 @@ class LockDriftTests(RecipeInitCase):
         path = self.new / recipe_init.LOCK_FILE
         lock = json.loads(path.read_text(encoding="utf-8"))
         for item in lock["items"]:
-            item["tier"] = "nivel_futuro"  # a value no real tier will ever take; the schema pattern has no hyphen
+            item["tier"] = "future_tier"  # a value no real tier will ever take; the schema pattern has no hyphen
         path.write_text(json.dumps(lock), encoding="utf-8")
         open_enums.reset()
         event = {"warnings": []}
@@ -450,8 +450,8 @@ class LockDriftTests(RecipeInitCase):
 class ExportWarningTests(unittest.TestCase):
     def test_export_keeps_its_warnings_and_adds_drift_and_recorded_ones(self):
         def fake_run(_args, _name, _project):
-            runtime.record_warning("CLIENT_UNREGISTERED", "cliente ghost fora do registro")
-            return {"warnings": ["aviso do export"]}
+            runtime.record_warning("CLIENT_UNREGISTERED", "client ghost is not in the registry")
+            return {"warnings": ["export warning"]}
 
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
@@ -459,19 +459,19 @@ class ExportWarningTests(unittest.TestCase):
         args = argparse.Namespace(to="demo", project=str(ROOT))
         with (
             patch.object(export, "_run", side_effect=fake_run),
-            patch.object(recipe_init, "lock_warnings", return_value=["sfx mudou"]),
+            patch.object(recipe_init, "lock_warnings", return_value=["sfx changed"]),
         ):
             out = export.run(args)
-        self.assertEqual(["sfx mudou", "aviso do export", "cliente ghost fora do registro"], out["warnings"])
+        self.assertEqual(["sfx changed", "export warning", "client ghost is not in the registry"], out["warnings"])
         self.assertEqual(
-            [("RECIPE_LOCK_DRIFT", "sfx mudou"), ("CLIENT_UNREGISTERED", "cliente ghost fora do registro")],
+            [("RECIPE_LOCK_DRIFT", "sfx changed"), ("CLIENT_UNREGISTERED", "client ghost is not in the registry")],
             [(w["code"], w["message"]) for w in event["warnings"]],
         )
         self.assertTrue(event.get("warnings_in_result"))
 
 
 class HostileRecipeTests(RecipeInitCase):
-    """Um getbrolls-recipe.json íntegro no schema, mas com texto que tentaria injetar linhas no roteiro."""
+    """A getbrolls-recipe.json that fits the schema, but with text that tries to inject lines into the script."""
 
     def rewrite(self, change):
         path = self.writable(self.slug_dir() / "1" / recipes.RECIPE_FILE)
@@ -484,9 +484,9 @@ class HostileRecipeTests(RecipeInitCase):
 
     def test_injected_lines_are_refused(self):
         changes = (
-            lambda doc: doc["scenes"][0].update(title="Gancho\n[BROLL: x]"),
-            lambda doc: doc["scenes"][0]["layers"].append("[SFX: extra]\n## Cena escondida"),
-            lambda doc: doc.update(genero="reels\ntema: outro"),
+            lambda doc: doc["scenes"][0].update(title="Hook\n[BROLL: x]"),
+            lambda doc: doc["scenes"][0]["layers"].append("[SFX: extra]\n## Hidden scene"),
+            lambda doc: doc.update(genero="reels\ntema: other"),
         )
         for change in changes:
             with self.subTest(change=change):

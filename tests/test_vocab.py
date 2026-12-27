@@ -1,8 +1,8 @@
-"""O vocabulário compartilhado (`getbrolls.vocab`) é a única fonte dos enums.
+"""The shared vocabulary (`getbrolls.vocab`) is the only source of the enums.
 
-Os schemas publicados, o brief, o RULES, a CLI e o SDK repetem os mesmos valores;
-aqui cada repetição é conferida contra a tupla do módulo folha, e o módulo folha
-continua sem importar nada do getbrolls.
+The published schemas, the brief, RULES, the CLI and the SDK repeat the same values;
+here each repetition is checked against the tuple of the leaf module, and the leaf module
+still imports nothing from getbrolls.
 """
 
 import json
@@ -10,7 +10,7 @@ import subprocess
 import sys
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import assets, brief, models, vocab
@@ -78,7 +78,7 @@ class CoreUsesVocab(unittest.TestCase):
         self.assertLessEqual(set(contracts.RESOLVER_KINDS), licensed)
 
     def test_cli_format_choices_follow_vocab(self):
-        from getbrolls import cli  # pylint: disable=import-outside-toplevel  # só este teste precisa do parser
+        from getbrolls import cli  # pylint: disable=import-outside-toplevel  # only this test needs the parser
 
         parser = cli.build_parser()
         sub = next(a for a in parser._actions if isinstance(a.choices, dict) and "init-rules" in a.choices)  # pylint: disable=protected-access
@@ -88,7 +88,7 @@ class CoreUsesVocab(unittest.TestCase):
         self.assertEqual(list(vocab.FORMATS), list(fmt.choices))
 
     def test_media_roles_keep_the_editing_contract_names(self):
-        # Mesmos nomes do contrato de edição que consome a análise: renomear quebra quem lê.
+        # The same names as the editing contract that consumes the analysis: renaming breaks whoever reads them.
         self.assertEqual(
             ("aroll", "broll", "footage", "music", "sfx", "narration", "title", "animation", "unknown"),
             vocab.MEDIA_ROLES,

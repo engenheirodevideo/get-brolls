@@ -1,4 +1,4 @@
-"""Biblioteca global: recusas de entrada, índice inválido, biblioteca desligada e trava velha."""
+"""Global library: refused input, invalid index, library turned off and stale lock."""
 
 import errno
 import json
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
 from _cli import run_cli
 from _posix import POSIX_OS
@@ -24,8 +24,8 @@ class LibraryInputRefusalTests(LibraryBase):
     def test_learn_query_refuses_empty_query_bad_outcome_and_empty_provider(self):
         cases = (
             (("  ", "youtube", "hit"), "--query"),
-            (("foguete", "youtube", "talvez"), "hit or miss"),
-            (("foguete", "   ", "hit"), "--provider"),
+            (("rocket", "youtube", "maybe"), "hit or miss"),
+            (("rocket", "   ", "hit"), "--provider"),
         )
         for args, fragment in cases:
             with self.subTest(args=args), self.assertRaisesRegex(ValueError, fragment):
@@ -49,7 +49,7 @@ class LibraryOffTests(LibraryBase):
 
     def test_learn_preference_when_off_writes_nothing_and_says_so(self):
         with self.assertLogs("getbrolls.library", level="INFO") as cm:
-            answer = library.learn_preference("Prefiro plano aberto de foguete.", by="reviewer")
+            answer = library.learn_preference("I prefer a wide shot of the rocket.", by="reviewer")
         self.assertFalse(answer["enabled"])
         self.assertIsNone(answer["entry"])
         self.assertEqual(library.OFF_NOTE, answer["note"])
@@ -60,10 +60,10 @@ class LibraryOffTests(LibraryBase):
 
     def test_learn_from_candidate_when_off_validates_first_then_writes_nothing(self):
         ledger, c = approved_candidate(self.project)
-        # Sem decisão registrada a recusa vem antes de a biblioteca desligada importar.
+        # Without a recorded decision, the refusal comes before it matters that the library is off.
         with self.assertRaisesRegex(ValueError, "remember"):
             library.learn_from_candidate(self.project, c["id"])
-        remember(ledger, c, "approved", "Plano aberto exato da fala.", "reviewer")
+        remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")
         with self.assertLogs("getbrolls.library", level="INFO") as cm:
             answer = library.learn_from_candidate(self.project, c["id"])
         self.assertIsNone(answer["entry"])
@@ -73,7 +73,7 @@ class LibraryOffTests(LibraryBase):
 
     def test_hints_when_off_is_empty_and_logged_as_disabled(self):
         with self.assertLogs("getbrolls.library", level="INFO") as cm:
-            self.assertEqual([], library.hints("foguete"))
+            self.assertEqual([], library.hints("rocket"))
         event = _logs.events(cm.output, "library")[0]
         self.assertEqual(("hints", "0", "True"), (event["action"], event["entries"], event["disabled"]))
 
@@ -88,7 +88,7 @@ class LibraryIndexValidityTests(LibraryBase):
     def test_an_index_that_is_not_an_object_is_refused_and_left_untouched(self):
         path = self._write_index("[1, 2]")
         with self.assertRaisesRegex(ValueError, "is not a library of version 2"):
-            library.learn_query("foguete", "youtube", "hit")
+            library.learn_query("rocket", "youtube", "hit")
         self.assertEqual("[1, 2]", path.read_text(encoding="utf-8"))
 
     def test_an_index_from_a_newer_version_is_refused_and_left_untouched(self):
@@ -106,7 +106,7 @@ class LibraryIndexValidityTests(LibraryBase):
         self.assertNotIn("not valid JSON", msg)
         self.assertNotIn("delete", msg)
         error = run_cli(
-            "library", "--search", "foguete", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
+            "library", "--search", "rocket", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
         )
         self.assertEqual("IO_ERROR", error["error_code"])
         self.assertIn("not a regular file", error["error"])
@@ -119,7 +119,7 @@ class LibraryIndexValidityTests(LibraryBase):
         self._assert_not_a_regular_file(path)
         self.assertTrue(path.is_dir())
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO só existe em POSIX")
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "a FIFO exists only on POSIX")
     def test_a_fifo_at_the_index_path_is_an_io_problem_not_invalid_json(self):
         path = library.index_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -128,12 +128,12 @@ class LibraryIndexValidityTests(LibraryBase):
 
     def test_a_second_distinct_asset_is_appended_instead_of_merged(self):
         ledger_a, a = approved_candidate(self.project, "https://www.youtube.com/watch?v=aaa")
-        remember(ledger_a, a, "approved", "Plano aberto.", "reviewer")
+        remember(ledger_a, a, "approved", "Wide shot.", "reviewer")
         first = library.learn_from_candidate(self.project, a["id"])
         other = self.project.parent / "other"
         other.mkdir()
         ledger_b, b = approved_candidate(other, "https://www.youtube.com/watch?v=bbb")
-        remember(ledger_b, b, "approved", "Outro plano.", "reviewer")
+        remember(ledger_b, b, "approved", "Another shot.", "reviewer")
         second = library.learn_from_candidate(other, b["id"])
         self.assertNotEqual(first["entry"]["asset_id"], second["entry"]["asset_id"])
         data = json.loads(library.index_path().read_text(encoding="utf-8"))
@@ -155,10 +155,10 @@ class LibraryLockTests(LibraryBase):
         path = self._lock()
         old = time.time() - library.STALE_LOCK_S - 30
         os.utime(path, (old, old))
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launch", "youtube", "hit")
         self.assertFalse(path.exists())
         data = json.loads(library.index_path().read_text(encoding="utf-8"))
-        self.assertEqual("foguete decolando", data["queries"][0]["query"])
+        self.assertEqual("rocket launch", data["queries"][0]["query"])
 
     def test_a_lock_that_cannot_be_inspected_counts_as_fresh_and_ends_in_locked(self):
         path = self._lock()
@@ -166,7 +166,7 @@ class LibraryLockTests(LibraryBase):
 
         def stat(self, *args, **kwargs):
             if self.name == "index.lock":
-                raise PermissionError("sem acesso")
+                raise PermissionError("no access")
             return real_stat(self, *args, **kwargs)
 
         with (
@@ -175,7 +175,7 @@ class LibraryLockTests(LibraryBase):
             self.assertLogs("getbrolls.library", level="WARNING") as cm,
             self.assertRaisesRegex(LockedError, "has been locked for too long"),
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(path.exists())
         self.assertFalse(library.index_path().exists())
         event = _logs.events(cm.output, "library_lock")[0]
@@ -214,7 +214,7 @@ class LibraryLockTests(LibraryBase):
             patch.object(Path, "replace", rename),
             self.assertRaisesRegex(LockedError, "has been locked for too long.*Read-only file system") as raised,
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertIn("index.lock", str(raised.exception))
         self.assertLess(len(probes), 500, "the wait must sleep between probes")
         self.assertTrue(path.exists())
@@ -257,7 +257,7 @@ class LibraryLockTests(LibraryBase):
             patch.object(Path, "stat", stat),
             self.assertRaises(LockedError),
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(path.exists(), "the fresh lock of the other process must survive")
         self.assertLess(time.time() - path.stat().st_mtime, library.STALE_LOCK_S)
         self.assertFalse(library.index_path().exists())
@@ -287,7 +287,7 @@ class LibraryLockTests(LibraryBase):
             self.assertLogs("getbrolls.library", level="WARNING") as logged,
             self.assertRaises(library.LockedError),
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertEqual(1, len(swapped))
         return path, _logs.events(logged.output, "library_lock")
 
@@ -322,7 +322,7 @@ class LibraryIndexValueTypeTests(LibraryBase):
         {"queries": ["x"]},
         {"assets": [1]},
         {"preferences": [None]},
-        {"queries": [{"query": "foguete"}]},
+        {"queries": [{"query": "rocket"}]},
         {"providers": {"youtube": []}},
         {"providers": {"youtube": {"outcomes": None, "last_at": None}}},
     )
@@ -346,7 +346,7 @@ class LibraryIndexValueTypeTests(LibraryBase):
                 event = {"warnings": [], "state_committed": False}
                 token = runtime.ACTIVE.set(event)
                 try:
-                    result = library.hints("foguete")
+                    result = library.hints("rocket")
                 finally:
                     runtime.ACTIVE.reset(token)
                 self.assertEqual([], result)
@@ -355,13 +355,13 @@ class LibraryIndexValueTypeTests(LibraryBase):
     def test_library_search_on_a_wrongly_typed_index_is_invalid_data_not_an_internal_error(self):
         self._write({"queries": None})
         error = run_cli(
-            "library", "--search", "foguete", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
+            "library", "--search", "rocket", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
         )
         self.assertEqual("INVALID_DATA", error["error_code"])
 
     def test_a_well_formed_index_with_complete_entries_still_loads(self):
-        library.learn_query("foguete decolando", "youtube", "hit")
-        library.learn_preference("Prefiro plano aberto de foguete.")
+        library.learn_query("rocket launch", "youtube", "hit")
+        library.learn_preference("I prefer a wide shot of the rocket.")
         data = library.load_index()
         self.assertEqual(1, len(data["queries"]))
         self.assertEqual({"youtube"}, set(data["providers"]))

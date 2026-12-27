@@ -1,15 +1,15 @@
-"""Recusas escritas pelo próprio core do SDK, num módulo folha.
+"""Refusals written by the core of the SDK itself, in a leaf module.
 
-`api`, `registry` e `guard` importam daqui: o `guard` precisa reconhecer estes
-tipos (o texto deles é do core e pode chegar à pessoa) sem importar os módulos que
-o importam. Os nomes continuam acessíveis em `api.ApiError` e `registry.RegistryError`.
+`api`, `registry` and `guard` import from here: `guard` has to recognize these
+types (their text belongs to the core and may reach the person) without importing the modules that
+import it. The names are still reachable as `api.ApiError` and `registry.RegistryError`.
 """
 
 
 class ApiError(ValueError):
-    """Recusa escrita pelo próprio `PluginApi` (uso errado da API): o texto é do core,
-    então chega à pessoa mesmo quando o plugin deixa a exceção subir."""
+    """Refusal written by `PluginApi` itself (wrong use of the API): the text belongs to the core,
+    so it reaches the person even when the plugin lets the exception through."""
 
 
 class RegistryError(ValueError):
-    """Registro recusado pelo `Registry` (nome inválido, repetido ou fora do contrato)."""
+    """Registration refused by the `Registry` (a name that is not valid, repeated or outside the contract)."""

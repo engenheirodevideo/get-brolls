@@ -1,8 +1,8 @@
-"""JSON persistido hostil vira recusa limpa: aninhamento fundo, NaN/Infinity e arquivo grande demais.
+"""Hostile persisted JSON becomes a clean refusal: deep nesting, NaN/Infinity and a file that is too large.
 
-Os leitores `queue.load`, `sdk.loader.read_state`, `profile.read_store` e `_paths.read_marker` usam
-`getbrolls.json_read`; cada um traduz a recusa para a sua (`INVALID_DATA`, `store_corrupt`, `None`),
-nunca para `INTERNAL_ERROR` (exit 3) e nunca aceitando o documento.
+The readers `queue.load`, `sdk.loader.read_state`, `profile.read_store` and `_paths.read_marker` use
+`getbrolls.json_read`; each one translates the refusal into its own (`INVALID_DATA`, `store_corrupt`, `None`),
+never into `INTERNAL_ERROR` (exit 3), and never accepts the document.
 """
 
 import contextlib
@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV
 from _posix import POSIX_OS
 
@@ -26,15 +26,15 @@ from getbrolls import _paths, json_read, library, profile, queue, runtime_parts
 from getbrolls.errors import UsageError
 from getbrolls.sdk import loader
 
-# Fundo o bastante para estourar o limite de recursão do decodificador C do `json`.
+# Deep enough to go over the recursion limit of the C decoder of `json`.
 DEEP = b"[" * 100_000 + b"]" * 100_000
 NON_FINITE = (b"NaN", b"Infinity", b"-Infinity", b"1e400", b"-1e400")
-# Escapes `\\uD800`/`\\uDC00` sozinhos: o `json` aceita, mas a string não codifica em UTF-8.
+# Lone `\\uD800`/`\\uDC00` escapes: `json` accepts them, but the string does not encode in UTF-8.
 LONE_SURROGATES = (b'"\\ud800"', b'["\\udc00"]', b'{"x\\udc00": 1}', b'{"a": {"b": ["ok", "\\ud83d"]}}')
 
 
 def nested(depth):
-    """Uma lista aninhada `depth` níveis, abaixo do limite de recursão do `json`."""
+    """A list nested `depth` levels, below the recursion limit of `json`."""
     return b"[" * depth + b"]" * depth
 
 
@@ -76,7 +76,7 @@ class HelperTests(unittest.TestCase):
         self.assertEqual({"k": "\U0001f600"}, json_read.loads(b'{"k": "\\ud83d\\ude00"}'))
 
     def test_the_default_size_cap_stays_a_few_mib(self):
-        # 32 MiB de listas vazias custavam ~1,6 GB de RSS; o teto padrão fica bem abaixo disso.
+        # 32 MiB of empty lists used to cost ~1.6 GB of RSS; the default limit is well below that.
         self.assertLessEqual(json_read.MAX_BYTES, 16 * 1024 * 1024)
 
     def test_the_depth_cap_counts_levels_not_siblings(self):
@@ -120,15 +120,15 @@ class HelperTests(unittest.TestCase):
 
 
 class OpenFlagsTests(unittest.TestCase):
-    """Um dispositivo de terminal no caminho do estado nunca vira o terminal de controle do processo."""
+    """A terminal device at the state path never becomes the controlling terminal of the process."""
 
-    @unittest.skipUnless(hasattr(os, "O_NOCTTY"), "O_NOCTTY só existe no POSIX")
+    @unittest.skipUnless(hasattr(os, "O_NOCTTY"), "O_NOCTTY exists only on POSIX")
     def test_the_open_flags_include_o_noctty(self):
         self.assertTrue(json_read._OPEN_FLAGS & POSIX_OS.O_NOCTTY)  # pylint: disable=protected-access
 
 
 class NonRegularFileTests(unittest.TestCase):
-    """Só arquivo comum é lido: um FIFO no caminho do estado travaria a leitura para sempre."""
+    """Only a regular file is read: a FIFO at the state path would block the read forever."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -136,13 +136,13 @@ class NonRegularFileTests(unittest.TestCase):
 
     @staticmethod
     def in_thread(call):
-        """`call()` numa thread; devolve `(terminou, resultado ou exceção)` depois de no máximo 5 s."""
+        """`call()` in a thread; returns `(finished, result or exception)` after 5 s at most."""
         outcome = []
 
         def target():
             try:
                 outcome.append(call())
-            except Exception as exc:  # noqa: BLE001 - o teste inspeciona a exceção  # pylint: disable=broad-exception-caught
+            except Exception as exc:  # noqa: BLE001 - the test inspects the exception  # pylint: disable=broad-exception-caught
                 outcome.append(exc)
 
         worker = threading.Thread(target=target, daemon=True)
@@ -150,13 +150,13 @@ class NonRegularFileTests(unittest.TestCase):
         worker.join(timeout=5)
         return (not worker.is_alive()), (outcome[0] if outcome else None)
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO só existe em POSIX")
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO exists only on POSIX")
     def test_a_fifo_is_refused_without_blocking(self):
         path = self.tmp / "queue.json"
         POSIX_OS.mkfifo(path)
         self.addCleanup(self.unblock, path)
         finished, outcome = self.in_thread(lambda: json_read.read(path))
-        self.assertTrue(finished, "json_read.read travou num FIFO")
+        self.assertTrue(finished, "json_read.read blocked on a FIFO")
         self.assertIsInstance(outcome, json_read.JsonReadError)
         assert isinstance(outcome, json_read.JsonReadError)
         self.assertEqual("not_regular", outcome.reason)
@@ -164,7 +164,7 @@ class NonRegularFileTests(unittest.TestCase):
 
     @staticmethod
     def unblock(path):
-        """Se a leitura ficou presa no `open` do FIFO, abre o lado de escrita e fecha: o leitor vê o fim."""
+        """If the read is stuck in the `open` of the FIFO, opens and closes the write side: the reader sees the end."""
         with contextlib.suppress(OSError):
             os.close(os.open(path, os.O_WRONLY | POSIX_OS.O_NONBLOCK))
 
@@ -177,7 +177,7 @@ class NonRegularFileTests(unittest.TestCase):
 
     @staticmethod
     def windows_open(denied):
-        """O `os.open` do Windows: abrir `denied` (uma pasta ou um arquivo sem acesso) é `EACCES`."""
+        """The `os.open` of Windows: opening `denied` (a folder or a file without access) is `EACCES`."""
         real_open = os.open
 
         def fake_open(path, flags, *args, **kwargs):
@@ -193,7 +193,7 @@ class NonRegularFileTests(unittest.TestCase):
         with self.windows_open(path), self.assertRaises(json_read.JsonReadError) as caught:
             json_read.read(path)
         self.assertEqual("not_regular", caught.exception.reason)
-        # A recusa não arrasta o `EACCES` para o traceback: quem lê vê só o `not_regular`.
+        # The refusal does not drag the `EACCES` into the traceback: the reader sees only `not_regular`.
         self.assertTrue(caught.exception.__suppress_context__)
 
     def test_a_regular_file_refused_as_eacces_stays_a_permission_error(self):
@@ -213,7 +213,7 @@ class NonRegularFileTests(unittest.TestCase):
         path.write_bytes(b'{"a": [1]}')
         self.assertEqual({"a": [1]}, json_read.read(path))
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO só existe em POSIX")
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO exists only on POSIX")
     def test_a_library_index_that_is_a_fifo_is_an_io_refusal_without_blocking(self):
         home = self.tmp / "home"
         home.mkdir()
@@ -224,8 +224,8 @@ class NonRegularFileTests(unittest.TestCase):
             self.addCleanup(self.unblock, index)
             with patch.object(library, "enabled", return_value=True):
                 finished, outcome = self.in_thread(library.load_index)
-        self.assertTrue(finished, "library.load_index travou num FIFO")
-        # Não é JSON inválido (nada a apagar): é E/S, o IO_ERROR da CLI.
+        self.assertTrue(finished, "library.load_index blocked on a FIFO")
+        # It is not invalid JSON (nothing to delete): it is I/O, the IO_ERROR of the CLI.
         self.assertIsInstance(outcome, OSError)
         self.assertNotIsInstance(outcome, ValueError)
         self.assertIn("not a regular file", str(outcome))
@@ -366,7 +366,7 @@ class TrustStoreTests(unittest.TestCase):
         self.assertEqual("store_corrupt", caught.exception.reason)
 
     def test_deep_nesting_is_store_corrupt(self):
-        self.refused(b"[" * 30_000 + b"]" * 30_000)  # dentro do teto de 64 KiB do store
+        self.refused(b"[" * 30_000 + b"]" * 30_000)  # within the 64 KiB limit of the store
 
     def test_nan_and_infinity_are_store_corrupt(self):
         version = profile.read_store(self.home)["schema_version"]
@@ -402,8 +402,8 @@ class MarkerTests(unittest.TestCase):
         self.assertEqual({"schema": 1, "status": "ready"}, _paths.read_marker("venv", self.root))
 
     def test_a_marker_with_a_surrogate_escaped_python_path_round_trips(self):
-        # POSIX com bytes fora do UTF-8: `sys._base_executable` vira `str` com surrogate; o `json.dumps`
-        # grava como escape `\\udcff`, e o marcador tem de continuar legível (senão a `.venv` é refeita).
+        # POSIX with bytes outside UTF-8: `sys._base_executable` becomes a `str` with a surrogate; `json.dumps`
+        # writes it as the escape `\\udcff`, and the marker must stay readable (otherwise the `.venv` is rebuilt).
         with patch.object(sys, "_base_executable", "/opt/py\udcff/bin/python3"):
             runtime_parts.write_marker("venv", self.root, "ready")
         marker = _paths.read_marker("venv", self.root)

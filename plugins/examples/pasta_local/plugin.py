@@ -1,12 +1,12 @@
-# AGPL-3.0-only. Consulte PLUGIN_EXCEPTION.md para reutilizar este exemplo em seu plugin.
-"""Exemplo do SDK do getbrolls: fonte que procura vídeos por nome numa pasta local.
+# AGPL-3.0-only. See PLUGIN_EXCEPTION.md to reuse this example in your plugin.
+"""Example for the getbrolls SDK: a source that searches for videos by name in a local folder.
 
-Aponte a pasta em PASTA_LOCAL_DIR; ela tem que ficar dentro de uma das raízes de
-`permissions.paths` do manifesto. A busca devolve só metadados. A rota
-`pasta_local` (stage="preview") copia o arquivo escolhido para a pasta de trabalho
-do core com `api.local_file` — `preview --start/--end` funciona sem `resolve --file`.
-O comando `recentes` lista os vídeos mais novos da pasta (`getbrolls x pasta_local recentes`).
-Mensagens para quem usa saem em `PluginError` (o core mostra só o tipo das outras).
+Point PASTA_LOCAL_DIR to the folder; it has to be inside one of the roots of
+`permissions.paths` in the manifest. The search returns only metadata. The route
+`pasta_local` (stage="preview") copies the chosen file to the core's working folder
+with `api.local_file`: `preview --start/--end` works without `resolve --file`.
+The command `recentes` lists the newest videos in the folder (`getbrolls x pasta_local recentes`).
+Messages for the person go out in `PluginError` (for any other exception the core shows only the type).
 """
 
 import hashlib
@@ -24,7 +24,7 @@ def _ident(path):
 
 
 class PastaLocal:
-    """Provider da pasta local: busca vídeos pelo nome do arquivo e lista os mais recentes."""
+    """Provider of the local folder: searches for videos by file name and lists the most recent ones."""
 
     name = "pasta_local"
     capabilities = ProviderCapabilities(search=True, transport="local", seek="local", route="pasta_local")
@@ -39,25 +39,25 @@ class PastaLocal:
         return Path(raw)
 
     def videos(self):
-        """Vídeos da pasta configurada, em ordem estável, pelas extensões de `VIDEO_SUFFIXES`."""
+        """Videos in the configured folder, in a stable order, by the extensions in `VIDEO_SUFFIXES`."""
         return [p for p in sorted(self._folder().rglob("*")) if p.is_file() and p.suffix.lower() in VIDEO_SUFFIXES]
 
-    def search(self, query, limit, media):  # pylint: disable=unused-argument  # noqa: ARG002 - assinatura fixa de Provider.search; esta fonte só tem vídeo
-        """Candidatos cujo nome do arquivo contém todas as palavras de `query`."""
+    def search(self, query, limit, media):  # pylint: disable=unused-argument  # noqa: ARG002 - fixed Provider.search signature; this source only has video
+        """Candidates whose file name contains all the words of `query`."""
         words = [w for w in query.lower().split() if w]
         found = [path for path in self.videos() if all(w in path.stem.lower() for w in words)]
         return [self.api.candidate(self.name, _ident(path), path.stem) for path in found[:limit]]
 
-    def resolve(self, url):  # pylint: disable=unused-argument  # noqa: ARG002 - assinatura fixa de Provider.resolve; esta fonte não reconhece URL
-        """Esta fonte não reconhece URL colada por fora: sempre `None`."""
+    def resolve(self, url):  # pylint: disable=unused-argument  # noqa: ARG002 - fixed Provider.resolve signature; this source recognizes no URL
+        """This source does not recognize a URL pasted from outside: always `None`."""
         return
 
     def refresh(self, item):
-        """Devolve `item` sem mudança: esta fonte não precisa atualizar metadados depois."""
+        """Return `item` unchanged: this source does not need to update metadata later."""
         return item
 
     def recentes(self, args, ctx):
-        """`getbrolls x pasta_local recentes [--arg limite=N] [--project P]`: só leitura."""
+        """`getbrolls x pasta_local recentes [--arg limite=N] [--project P]`: read only."""
         try:
             limit = min(max(int(args.get("limite", DEFAULT_RECENT)), 1), MAX_RECENT)
         except ValueError:
@@ -67,8 +67,8 @@ class PastaLocal:
         return {"arquivos": [p.name for p in newest], "candidatos_no_projeto": in_project}
 
 
-class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # contrato do SDK: rota é só um `prepare`
-    """Rota de prévia: acha o arquivo pelo id da busca e pede ao core uma cópia de trabalho."""
+class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # SDK contract: a route is just one `prepare`
+    """Preview route: finds the file by the id from the search and asks the core for a working copy."""
 
     name = "pasta_local"
     stage = "preview"
@@ -77,8 +77,8 @@ class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # contrato do SDK
         self.fonte = fonte
         self.api = api
 
-    def prepare(self, item, workdir):  # pylint: disable=unused-argument  # noqa: ARG002 - o core cuida do workdir; api.local_file grava nele
-        """Copia o arquivo já achado na busca para a pasta de trabalho do core."""
+    def prepare(self, item, workdir):  # pylint: disable=unused-argument  # noqa: ARG002 - the core takes care of the workdir; api.local_file writes to it
+        """Copy the file already found in the search to the core's working folder."""
         for path in self.fonte.videos():
             if _ident(path) == item["source_id"]:
                 return RouteResult(self.api.local_file(path))
@@ -86,7 +86,7 @@ class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # contrato do SDK
 
 
 def register(api):
-    """Ponto de entrada do SDK: registra o provider `pasta_local`, a rota de prévia e o comando `recentes`."""
+    """SDK entry point: registers the provider `pasta_local`, the preview route and the command `recentes`."""
     fonte = PastaLocal(api)
     api.provider(fonte)
     api.route(CopiaDaPasta(fonte, api))

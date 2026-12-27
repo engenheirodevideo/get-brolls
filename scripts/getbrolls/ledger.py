@@ -1,7 +1,7 @@
 """Local manifest with recoverable writes and derived candidate snapshots."""
 
 # pylint: disable=missing-function-docstring,too-many-branches,missing-class-docstring
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import hashlib
 import json
@@ -23,18 +23,18 @@ def digest(path):
 
 
 def atomic_write(path, text, *, unique=False):
-    """Grava `text` inteiro de uma vez (temporário + troca), em UTF-8 e com o `\\n` como está.
+    """Write all of `text` in one step (temporary file + replacement), in UTF-8 and with `\\n` as it is.
 
-    É `effects.write_atomic` (uma linha `fs.write` no getbrolls.log). Sem `newline="\\n"`, o
-    Windows trocaria cada `\\n` por `\\r\\n`: o arquivo sairia diferente do macOS e do Linux. Quem
-    quer o fim de linha original (o CRLF do ROTEIRO.md revisado) o devolve no `text`. `unique=True` dá ao
-    temporário um nome só deste processo (`<nome>.<uuid>.tmp`): dois gravadores ao mesmo tempo
-    nunca escrevem no mesmo temporário."""
+    It is `effects.write_atomic` (one `fs.write` line in getbrolls.log). Without `newline="\\n"`,
+    Windows would change each `\\n` into `\\r\\n`: the file would differ from macOS and Linux. Whoever
+    wants the original line ending (the CRLF of the reviewed ROTEIRO.md) puts it back in `text`. `unique=True` gives
+    the temporary file a name that only this process has (`<name>.<uuid>.tmp`): two writers at the same time
+    never write to the same temporary file."""
     effects.write_atomic(path, text, unique=unique)
 
 
 def _published_name(name):
-    """`clips/<arquivo>` de um clipe final: uma pasta só, sem `..` e sem a marca do provisório."""
+    """`clips/<file>` of a final clip: a single folder, without `..` and without the provisional mark."""
     from .layout import CLIPS_PREFIX, STAGED_CLIP_MARK
 
     tail = name[len(CLIPS_PREFIX) :] if isinstance(name, str) and name.startswith(CLIPS_PREFIX) else ""
@@ -58,16 +58,16 @@ _INVALID_JOURNAL = (
 
 
 def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator with one check per manifest field
-    # Manifesto anterior ao campo carrega (ausente = 1); o de versão mais nova sai com a
-    # frase própria, e qualquer outro valor com a mensagem genérica.
+    # A manifest from before the field loads (missing = 1); one of a newer version is refused with its
+    # own message, and any other value with the generic one.
     if isinstance(data, dict):
         versioning.read_version(data, "manifest.json", schemas.version("manifest"), invalid=_INVALID_MANIFEST)
-    # Tipo errado levanta `TypeError` e valor errado, `ValueError`: o `except` abaixo
-    # trata os dois (e `KeyError`) como a mesma recusa, com a mensagem de sempre.
+    # A wrong type raises `TypeError` and a wrong value, `ValueError`: the `except` below
+    # treats both (and `KeyError`) as the same refusal, with the usual message.
     try:
         if not isinstance(data, dict) or not isinstance(data.get("items"), list):
             raise TypeError
-        # O schema do manifesto cobre só o topo; cada item segue sendo lido por este validador (2.5, edição à mão).
+        # The manifest schema covers only the top; each item is still read by this validator (2.5, hand edits).
         if jsonschema.errors(data, schemas.load("manifest")):
             raise ValueError
         seen = set()
@@ -145,7 +145,7 @@ def _default_title(c):
 
 class Ledger:
     def __init__(self, project, recover=True):
-        """recover=False abre o manifesto sem criar pastas nem concluir pendências."""
+        """recover=False opens the manifest without creating folders or finishing pending writes."""
         self.root = Path(project).resolve() / "brolls"
         if recover:
             for directory in ("candidates", "previews"):
@@ -158,7 +158,7 @@ class Ledger:
             self._finish_transaction()
             from .runtime import record_recovered, record_warning
 
-            # A gravação concluída aqui é a de um comando anterior, não a deste.
+            # The write finished here belongs to an earlier command, not to this one.
             record_recovered()
             record_warning(
                 "RECOVERED_WRITE",
@@ -207,11 +207,11 @@ class Ledger:
         self.save_many(operation, [c] if c else [], publish=publish)
 
     def save_many(self, operation, candidates, *, publish=()):
-        """Grava o journal e conclui a transação.
+        """Write the journal and finish the transaction.
 
-        `publish` são nomes de clipe (`clips/<arquivo>`) cujo corte provisório (`<nome>.staged<ext>`)
-        recebe o nome final dentro da transação, depois do journal e antes do manifesto: um SIGKILL
-        em qualquer ponto deixa a troca para quem abrir o projeto depois.
+        `publish` are clip names (`clips/<file>`) whose provisional cut (`<name>.staged<ext>`)
+        receives the final name inside the transaction, after the journal and before the manifest: a SIGKILL
+        at any point leaves the replacement to whoever opens the project next.
         """
         validate_manifest(self.data)
         ident = str(uuid.uuid4())
@@ -237,25 +237,25 @@ class Ledger:
         self._finish_transaction()
 
     def _make_clips_dir(self):
-        """Cria a pasta de clipes finais do layout (`brolls/clips/` no 0, `broll/` no 1).
+        """Create the folder of final clips of the layout (`brolls/clips/` in 0, `broll/` in 1).
 
-        Pasta de clipes que não dá para usar (link, `project.json` quebrado) não trava
-        o comando aqui: quem grava o clipe (`fetch`) é que recusa, dizendo o motivo.
+        A clips folder that cannot be used (a link, a broken `project.json`) does not stop
+        the command here: what writes the clip (`fetch`) is what refuses, saying the reason.
         """
         from . import layout, logs
 
         try:
-            with logs.handled():  # recusa aqui não para o comando: só o `fetch` recusa de fato
+            with logs.handled():  # a refusal here does not stop the command: only `fetch` really refuses
                 folder = layout.clips_dir(self.root.parent)
         except ValueError:
             return
         effects.mkdir(folder, parents=True, exist_ok=True)
 
     def _publish_clips(self, names):
-        """Dá a cada corte provisório o nome final que o journal registrou.
+        """Give each provisional cut the final name that the journal recorded.
 
-        Refaz sem erro o que um SIGKILL deixou pela metade: sem provisório, a troca já foi feita
-        (ou o clipe sumiu, e o `verify` derruba o item).
+        It redoes without error what a SIGKILL left halfway: without a provisional file, the replacement was
+        already done (or the clip is gone, and `verify` drops the item).
         """
         from . import layout
 
@@ -264,7 +264,7 @@ class Ledger:
             staged = layout.staged_clip(final)
             if not strict_lexists(staged):
                 continue
-            if not strict_is_file(staged, follow_symlinks=False):  # link (vivo ou quebrado) ou outra coisa
+            if not strict_is_file(staged, follow_symlinks=False):  # a link (live or broken) or something else
                 raise ValueError(
                     "The recovery journal was refused: the provisional cut in clips/ is not a regular "
                     "file (it is a link or something else). Keep .pending-transaction.json, restore "
@@ -277,7 +277,7 @@ class Ledger:
             transaction = json.loads(self.pending.read_text(encoding="utf-8"))
         except ValueError:
             raise ValueError(_INVALID_JOURNAL) from None
-        # Journal de 2.5 não tem o campo (vale 1); o de versão mais nova sai com a frase própria e fica no lugar.
+        # A 2.5 journal does not have the field (counts as 1); a newer version gets its own message and stays in place.
         if isinstance(transaction, dict):
             versioning.read_version(
                 transaction,
@@ -286,7 +286,7 @@ class Ledger:
                 invalid=_INVALID_JOURNAL,
             )
         try:
-            # O schema já exige `events` como lista de objetos com `transaction` em texto.
+            # The schema already requires `events` to be a list of objects with `transaction` as text.
             if jsonschema.errors(transaction, schemas.load("pending_transaction")):
                 raise ValueError
             data = validate_manifest(transaction["data"])
@@ -296,11 +296,11 @@ class Ledger:
                 raise ValueError
         except (KeyError, ValueError, TypeError):
             raise ValueError(_INVALID_JOURNAL) from None
-        # O nome final do clipe vem antes do manifesto e fora do `ledger.commit`: a troca grava a
-        # própria linha `fs.replace`, e uma falha dela não entra no `count` do lote.
+        # The final name of the clip comes before the manifest and outside `ledger.commit`: the replacement writes
+        # its own `fs.replace` line, and a failure in it does not go into the `count` of the batch.
         self._publish_clips(publish)
-        # Uma linha `ledger.commit` para o manifesto, os candidatos, os eventos e o fim do journal
-        # (`count` = arquivos gravados e apagados): um projeto grande regrava cada candidato.
+        # One `ledger.commit` line for the manifest, the candidates, the events and the end of the journal
+        # (`count` = files written and deleted): a large project rewrites every candidate.
         with effects.batch("ledger.commit", self.path):
             atomic_write(self.path, json.dumps(data, ensure_ascii=False, indent=2))
             for c in data["items"]:
@@ -324,13 +324,13 @@ class Ledger:
 
 
 def existing_project_id(project):
-    """Id do projeto: o do `project.json` quando válido, senão o `project_id` do manifesto
-    se for um uuid válido; senão `None`.
+    """Project id: the one from `project.json` when valid, otherwise the `project_id` of the manifest
+    if it is a valid uuid; otherwise `None`.
 
-    Nunca cria um `project_id` e nunca levanta: manifesto corrompido, ilegível ou sem
-    o campo devolve `None`, porque isso é usado para logar e um log nunca pode quebrar
-    o comando. Um valor que não é uuid (por exemplo, um id antigo escrito à mão) também
-    devolve `None`, para nunca colocar dado arbitrário do manifesto no log.
+    It never creates a `project_id` and never raises: a manifest that is corrupted, unreadable or without
+    the field returns `None`, because this is used for logging and a log can never break
+    the command. A value that is not a uuid (for example, an old id written by hand) also
+    returns `None`, so that arbitrary data from the manifest never goes into the log.
     """
     from . import layout
 

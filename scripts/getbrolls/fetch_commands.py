@@ -1,4 +1,4 @@
-"""Coleta e conferência dos cortes (`fetch`, `verify`), o cartaz das referências e os arquivos de prévia."""
+"""Collection and verification of the cuts (`fetch`, `verify`), the poster of the references and the preview files."""
 
 import contextlib
 import logging
@@ -38,7 +38,7 @@ def _sha256_prefix(value):
 
 
 def _fetch_local_source(c):
-    """Confirma que o original local importado ainda bate com o hash registrado."""
+    """Confirm that the imported local original still matches the recorded hash."""
     src = c["local_path"]
     if digest(src) != c["local_sha256"]:
         raise ValueError("The local original changed: import it again and approve the new version.")
@@ -46,36 +46,36 @@ def _fetch_local_source(c):
 
 
 def _fetch_routed_check_existing(ledger, c):
-    """Recusa a rota de plugin se a revisão atual já foi coletada (sem gastar licença/cota)."""
+    """Refuse the plugin route if the current revision was already collected (without spending license/quota)."""
     stem = id_stem(c["id"]) + f"-r{c['segment']['revision']}"
     project = ledger.root.parent
     if c.get("media", {}).get("kind") == "image":
-        # Todas as pastas de clipes do layout: no 1, a antiga `brolls/clips/` também.
+        # Every clips folder of the layout: in layout 1, the old `brolls/clips/` too.
         existing = layout.existing_clips(project, stem + ".*")
         if existing:
-            # Recusa antes de gastar licença/cota numa revisão já coletada, seja
-            # qual for a extensão que a imagem coletada usou.
+            # Refuse before spending license/quota on a revision already collected,
+            # whatever extension the collected image used.
             raise ValueError(_already_collected(existing[0]))
         return
     planned = "clips/" + stem + ".mp4"
     if layout.clip_taken(project, planned):
-        # Recusa antes de gastar licença/cota numa revisão já coletada.
+        # Refuse before spending license/quota on a revision already collected.
         raise ValueError(_already_collected(planned))
 
 
 def _fetch_routed_record_license(c, routed, reacquire):
-    """Grava consumo/reaquisição de licença da rota de plugin; devolve se algo mudou."""
+    """Record that the plugin route consumed/reacquired a license; return whether anything changed."""
     from .acquisition import license_evidence
 
     changed = False
     if reacquire and not routed.reused and c["acquisition"].get("route_consumed_at"):
-        # Nova aquisição confirmada pela pessoa: a primeira data fica, e esta
-        # entra na lista — o ledger mostra que a licença foi consumida de novo.
+        # A new acquisition confirmed by the person: the first date stays, and this one
+        # joins the list, so the ledger shows that the license was consumed again.
         c["acquisition"].setdefault("route_reacquired_at", []).append(now())
         logs.event(_log, logging.INFO, "route_reacquired", candidate=c["id"], plugin=routed.plugin)
         changed = True
     if routed.license:
-        # Evidência a mais, gravada depois do permit humano — nunca no lugar dele.
+        # Extra evidence, written after the human permit, never in its place.
         evidence = license_evidence(routed.plugin, routed.license)
         # Versions up to 2.6.5 stored this same evidence in Portuguese.
         old = evidence.replace("License recorded by the plugin", "Licença registrada pelo plugin", 1)
@@ -89,13 +89,13 @@ def _fetch_routed_record_license(c, routed, reacquire):
 
 
 def _fetch_routed_validate_format(c, routed):
-    """Confere formato de imagem, ou duração mínima do vídeo, entregues pela rota de plugin."""
+    """Check the format of the image, or the minimum duration of the video, that the plugin route delivered."""
     if c.get("media", {}).get("kind") == "image":
-        # O formato só é conferido DEPOIS que cache e licença já estão
-        # gravados (acima) — uma imagem de formato não reconhecido é recusada sem
-        # custar a rota (e a licença) de novo a cada retry; o cache já existe.
-        # A extensão vem do conteúdo, como na foto das fontes embutidas
-        # (`media.image_suffix`), nunca do nome que o plugin deu ao arquivo.
+        # The format is only checked AFTER the cache and the license are already
+        # written (above): an image in a format that is not recognized is refused without
+        # costing the route (and the license) again on each retry; the cache already exists.
+        # The extension comes from the content, as for a photo from the built-in sources
+        # (`media.image_suffix`), never from the name that the plugin gave the file.
         from .media import SNIFFED_IMAGE_SUFFIXES, image_suffix
 
         try:
@@ -118,26 +118,26 @@ def _fetch_routed_validate_format(c, routed):
 
 
 def _fetch_routed_source(args, ledger, c):
-    """Fonte de plugin: cache privado reaproveitável, licença registrada e formato conferido."""
+    """Plugin source: reusable private cache, recorded license and checked format."""
     from .acquisition import fetch_routed_source
 
-    # Rota de plugin: roda só aqui, depois de aprovação + permit (require_fetch antes
-    # de chamar). O plugin traz o arquivo; corte, hash e ledger seguem com o core.
+    # Plugin route: it runs only here, after approval + permit (require_fetch before the
+    # call). The plugin brings the file; the cut, the hash and the ledger stay with the core.
     _fetch_routed_check_existing(ledger, c)
-    # O arquivo da rota vai para o cache privado (fora de `brolls/`) e é
-    # reaproveitado se este `fetch` falhar adiante: a licença é consumida uma vez.
+    # The file of the route goes to the private cache (outside `brolls/`) and is
+    # reused if this `fetch` fails later: the license is consumed only once.
     reacquire = bool(getattr(args, "reacquire", False))
     routed = fetch_routed_source(ledger, c, reacquire=reacquire)
     if _fetch_routed_record_license(c, routed, reacquire):
-        # Grava já, antes do corte: se o corte falhar, a licença consumida e o
-        # marcador ficam no ledger (a rota não roda de novo no próximo fetch).
+        # Write now, before the cut: if the cut fails, the consumed license and the
+        # marker stay in the ledger (the route does not run again on the next fetch).
         ledger.save("fetch-route", c)
     _fetch_routed_validate_format(c, routed)
     return routed.path
 
 
 def _fetch_downloaded_source(ledger, c):
-    """Sem original local nem rota de plugin: baixa direto do provedor para um arquivo temporário."""
+    """No local original and no plugin route: download straight from the provider to a temporary file."""
     from getbrolls import providers
     from getbrolls.http import download_rendition
 
@@ -150,18 +150,18 @@ def _fetch_downloaded_source(ledger, c):
             f"run first: preview --candidate {candidate_arg(c)} --start START --end END"
         )
     temp = ledger.root / "previews" / ("download-" + id_stem(c["id"]) + ".part")
-    # Sobra de um `fetch` morto no meio (SIGTERM): o download abre com "xb" e
-    # recusaria o nome já existente. É o mesmo cuidado do `reference_poster`.
+    # Leftover of a `fetch` killed halfway (SIGTERM): the download opens with "xb" and
+    # would refuse the name that already exists. `reference_poster` takes the same care.
     effects.unlink(temp, missing_ok=True)
     download_rendition(fresh, temp)
     return temp
 
 
 def _fetch_source(args, ledger, c):
-    """Resolve de onde vem o arquivo do `fetch`: local, rota de plugin, ou download direto.
+    """Resolve where the file of `fetch` comes from: local, plugin route or direct download.
 
-    Devolve {src, temp, routed_remote}. `temp` é o arquivo temporário a apagar depois
-    (só no caso de download); `routed_remote` marca a rota de plugin para o log final.
+    Returns {src, temp, routed_remote}. `temp` is the temporary file to delete afterwards
+    (only for a download); `routed_remote` marks the plugin route for the final log.
     """
     from .acquisition import route_name
 
@@ -174,15 +174,15 @@ def _fetch_source(args, ledger, c):
 
 
 def _fetch_image_output(ledger, c, source):
-    """Copia a imagem baixada/roteada/local para clips/, com extensão pelo conteúdo real."""
+    """Copy the downloaded/routed/local image to clips/, with the extension from the real content."""
     from .media import IMAGE_SUFFIXES, copy_image, image_suffix
 
     src, temp = source["src"], source["temp"]
-    # O download chega como `.part` (e cópia antiga do cache como `.mp4`), e a
-    # rota de plugin nomeia o arquivo como quiser: a extensão de `clips/` — e,
-    # dela, a de `entrega/` — sai do conteúdo real, só de formato conhecido; o
-    # resto é recusado, nunca herda a da URL nem a do nome. Só o original
-    # local importado pela pessoa, já com extensão de imagem, fica como está.
+    # The download arrives as `.part` (and an old copy in the cache as `.mp4`), and the
+    # plugin route names the file as it likes: the extension in `clips/` (and, from it,
+    # the one in `entrega/`) comes from the real content, only for known formats; anything
+    # else is refused and never inherits the one from the URL or the name. Only the local
+    # original that the person imported, already with an image extension, stays as it is.
     suffix = Path(src).suffix.lower()
     try:
         if c["provider"] != "local" or suffix not in IMAGE_SUFFIXES:
@@ -202,9 +202,9 @@ def _fetch_image_output(ledger, c, source):
 
 
 def _staged_clip(dest):
-    """Nome provisório do clipe, na mesma pasta: o nome final só vem depois do journal.
+    """Provisional name of the clip, in the same folder: the final name only comes after the journal.
 
-    Uma sobra de `fetch` interrompido com o mesmo nome é apagada antes.
+    A leftover with the same name from an interrupted `fetch` is deleted first.
     """
     staged = layout.staged_clip(dest)
     effects.unlink(staged, missing_ok=True)
@@ -212,10 +212,10 @@ def _staged_clip(dest):
 
 
 def _drop_staged_leftovers(ledger, c):
-    """Apaga o provisório que um `fetch` morto (SIGKILL) deixou desta revisão.
+    """Delete the provisional file that a killed `fetch` (SIGKILL) left for this revision.
 
-    Roda antes de tudo: a recusa "já coletada" da rota de plugin olha `<nome>.*` e
-    tomaria a sobra por um clipe. Pasta de clipes inutilizável fica para quem grava recusar.
+    It runs before everything else: the "already collected" refusal of the plugin route looks at `<name>.*`
+    and would take the leftover for a clip. An unusable clips folder is left for the writing code to refuse.
     """
     stem = id_stem(c["id"]) + f"-r{c['segment']['revision']}"
     try:
@@ -229,11 +229,11 @@ def _drop_staged_leftovers(ledger, c):
 
 
 def _publish_clip(ledger, c, staged):
-    """Grava o journal do `fetch` com o nome final do clipe; o ledger troca o nome do provisório.
+    """Write the `fetch` journal with the final name of the clip; the ledger renames the provisional file.
 
-    A troca roda dentro da transação, depois do journal e antes do manifesto. Um SIGKILL em qualquer
-    ponto deixa o journal para o próximo comando concluir: o manifesto nunca nomeia um clipe que não
-    existe. Interrompido antes do journal, o manifesto não conhece o corte e o provisório some.
+    The rename runs inside the transaction, after the journal and before the manifest. A SIGKILL at any
+    point leaves the journal for the next command to finish: the manifest never names a clip that does not
+    exist. If it stops before the journal, the manifest does not know the cut and the provisional file goes away.
     """
     try:
         ledger.save("fetch", c, publish=[c["output"]["path"]])
@@ -245,7 +245,7 @@ def _publish_clip(ledger, c, staged):
 
 
 def _fetch_finish_image(ledger, c, source, fetch_started_at):
-    """Grava e loga o `fetch` de imagem; devolve o candidato (retorno antecipado do pipeline)."""
+    """Write and log the `fetch` of an image; return the candidate (early return of the pipeline)."""
     staged, dest = _fetch_image_output(ledger, c, source)
     _publish_clip(ledger, c, staged)
     render(ledger)
@@ -263,7 +263,7 @@ def _fetch_finish_image(ledger, c, source, fetch_started_at):
 
 
 def _fetch_video_output(ledger, c, source):
-    """Corta o vídeo para clips/, recusando sobrescrever uma revisão já coletada."""
+    """Cut the video into clips/, refusing to overwrite a revision already collected."""
     src, temp = source["src"], source["temp"]
     rel = "clips/" + id_stem(c["id"]) + f"-r{c['segment']['revision']}.mp4"
     try:
@@ -272,9 +272,9 @@ def _fetch_video_output(ledger, c, source):
         if temp:
             effects.unlink(temp, missing_ok=True)
         raise
-    # O arquivo entregue nasce somente-leitura (delivery_files._freeze congela o inode
-    # compartilhado): sem esta checagem o ffmpeg falharia por permissão, sem dizer
-    # o motivo. Recusar aqui, antes de gastar a fonte, explica o que fazer.
+    # The delivered file is born read-only (delivery_files._freeze freezes the shared
+    # inode): without this check, ffmpeg would fail on permissions without saying
+    # why. Refusing here, before spending the source, explains what to do.
     if layout.clip_taken(ledger.root.parent, rel):
         if temp:
             effects.unlink(temp, missing_ok=True)
@@ -301,7 +301,7 @@ def _fetch_video_output(ledger, c, source):
 
 
 def _fetch_finish_video(ledger, c, source, fetch_started_at):
-    """Corta, grava e loga o `fetch` de vídeo; devolve o candidato."""
+    """Cut, write and log the `fetch` of a video; return the candidate."""
     staged, _ = _fetch_video_output(ledger, c, source)
     _publish_clip(ledger, c, staged)
     render(ledger)
@@ -322,7 +322,7 @@ def _fetch_finish_video(ledger, c, source, fetch_started_at):
 
 
 def _apply_fetch(args, ledger, c):
-    """Aplica `fetch` por completo (rota local/plugin/download, corte, hash) e devolve o candidato salvo."""
+    """Apply `fetch` in full (local/plugin/download route, cut, hash) and return the saved candidate."""
     fetch_started_at = time.monotonic()
     require_fetch(c)
     _drop_staged_leftovers(ledger, c)
@@ -333,7 +333,7 @@ def _apply_fetch(args, ledger, c):
 
 
 def _verify_failure_result(exc, existed):
-    """Classifica a falha de verificação (missing/mismatch/undecodable) para o log."""
+    """Classify the verification failure (missing/mismatch/undecodable) for the log."""
     if not existed:
         return "missing"
     if "File changed after collection" in str(exc):
@@ -342,12 +342,12 @@ def _verify_failure_result(exc, existed):
 
 
 def _verify_clip_failure(ledger, c, exc, existed):
-    """Reage a uma falha de verificação: derruba `verified` (se estava true) e loga."""
-    # Um clipe que não bate mais com o registrado, ou que não decodifica,
-    # não pode continuar marcado como verificado: quem entrega depois
-    # confiaria num hash velho. `sha256` fica como está — é a prova do
-    # que foi coletado — só `verified` cai (e o estado volta a
-    # `approved`), e uma nova `verify` bem-sucedida volta a marcar.
+    """React to a verification failure: drop `verified` (if it was true) and log it."""
+    # A clip that no longer matches what was recorded, or that does not decode,
+    # cannot stay marked as verified: whoever delivers later would trust
+    # an old hash. `sha256` stays as it is (it is the proof of what was
+    # collected); only `verified` drops (and the state goes back to
+    # `approved`), and a new successful `verify` marks it again.
     if c["output"]["verified"]:
         c["output"]["verified"] = False
         if c["state"] == "verified":
@@ -358,9 +358,9 @@ def _verify_clip_failure(ledger, c, exc, existed):
 
 
 def _verify_clip_success(ledger, c, info):
-    """Registra a verificação bem-sucedida e devolve a entrada de `checked`."""
-    # Probe, hash e decodificação bateram: se uma verificação anterior tinha
-    # derrubado a flag (arquivo trocado e depois restaurado), volta a True.
+    """Record the successful verification and return the entry for `checked`."""
+    # Probe, hash and decoding matched: if an earlier verification had
+    # dropped the flag (file changed and then restored), it goes back to True.
     if not c["output"]["verified"]:
         c["output"]["verified"] = True
         if c["state"] == "approved":
@@ -372,12 +372,12 @@ def _verify_clip_success(ledger, c, info):
 
 
 def _verify_one_clip(ledger, c):
-    """Reconfere um clipe coletado: devolve (entrada p/ `checked`, exceção de falha) — um dos dois é None."""
+    """Check a collected clip again: return (entry for `checked`, failure exception); at most one is not None."""
     if not c["output"]["path"]:
         return None, None
     try:
-        # Layout 1 lê `broll/` e a antiga `brolls/clips/`; o sha256 registrado
-        # desempata o mesmo nome nas duas, e sem desempate a falha diz as duas.
+        # Layout 1 reads `broll/` and the old `brolls/clips/`; the recorded sha256 breaks
+        # the tie when both have the same name, and with no tie-break the failure names both.
         path = layout.output_file(ledger.root.parent, c["output"]["path"], sha256=c["output"].get("sha256"))
     except ValueError as exc:
         _verify_clip_failure(ledger, c, exc, True)
@@ -389,8 +389,8 @@ def _verify_one_clip(ledger, c):
             raise ValueError("File changed after collection: " + c["id"])
         run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
     except PrerequisiteError:
-        # Faltar ffprobe/ffmpeg é defeito da instalação, não do clipe: nada de
-        # derrubar `verified` de um clipe que ninguém conseguiu conferir.
+        # A missing ffprobe/ffmpeg is a fault of the installation, not of the clip: never
+        # drop `verified` from a clip that nobody was able to check.
         raise
     except ValueError as exc:
         _verify_clip_failure(ledger, c, exc, existed)
@@ -399,11 +399,11 @@ def _verify_one_clip(ledger, c):
 
 
 def reference_poster(ledger, c):
-    """Materializa o cartaz estático da referência: miniatura da fonte, ou 1º quadro local.
+    """Create the still poster of the reference: the source thumbnail, or the first local frame.
 
-    Não baixa o vídeo e não escolhe intervalo: só garante que exista um arquivo de
-    imagem para a pessoa olhar (e para `status` contar como prévia). Falhar aqui é
-    aceitável — vira aviso, não erro, porque a referência continua válida sem imagem.
+    It does not download the video and does not choose a range: it only makes sure that there is an
+    image file for the person to look at (and for `status` to count as a preview). A failure here is
+    acceptable: it becomes a warning, not an error, because the reference is still valid without an image.
     """
     from .media import image_preview
 
@@ -444,7 +444,7 @@ def reference_poster(ledger, c):
 
 
 def _already_collected(rel):
-    """Mesma recusa para imagem e vídeo: já existe corte desta revisão, e eu não sobrescrevo."""
+    """The same refusal for image and video: a cut of this revision already exists, and it is not overwritten."""
     return (
         f"The final file already exists and was not overwritten: `{rel}`. This revision of the "
         "shot is already collected. Run `verify` to check it, or generate a new preview "
@@ -452,17 +452,17 @@ def _already_collected(rel):
     )
 
 
-# Páginas em que o yt-dlp lê título, canal e duração sem baixar mídia. Instagram fica
-# de fora: a rota dele é o navegador, e um pedido solto ali só gasta bloqueio.
+# Pages where yt-dlp reads title, channel and duration without downloading media. Instagram is
+# left out: its route is the browser, and a stray request there only risks a block.
 METADATA_PROVIDERS = ("youtube", "tiktok")
 
 
 def fill_remote_metadata(c):
-    """Preenche título, autoria e duração na hora do `resolve`, com um pedido só.
+    """Fill in title, creator and duration at `resolve` time, with a single request.
 
-    Sem isto o candidato entrava com `title: "TikTok · 7312…"`, `creator: null` e
-    `duration_s: null`, e o C2 — "título, canal, duração" — não tinha o que listar.
-    Nada aqui é obrigatório: a página pode recusar, e a URL continua registrada.
+    Without this, the candidate came in with `title: "TikTok · 7312…"`, `creator: null` and
+    `duration_s: null`, and C2 ("title, channel, duration") had nothing to list.
+    Nothing here is required: the page may refuse, and the URL stays recorded.
     """
     if c.get("provider") not in METADATA_PROVIDERS or not c.get("source_url"):
         return c
@@ -474,7 +474,7 @@ def fill_remote_metadata(c):
         return c
     if found.get("title"):
         c["title"] = found["title"]
-    # O handle público é o que a pessoa reconhece; o nome de exibição vem junto.
+    # The public handle is what the person recognizes; the display name comes along with it.
     name = found.get("creator") or found.get("handle")
     if name:
         c["creator"]["name"] = name

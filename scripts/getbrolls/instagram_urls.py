@@ -40,14 +40,14 @@ def _die_url_refused(reason: str, message: str, code: int = 1) -> NoReturn:
     die(message, code)
 
 
-# curl 7.59 passou a aceitar uma lista de endereços numa entrada `--resolve`. O mais antigo
-# não recusa a lista: só avisa no modo verbose, pula a entrada e resolve pelo DNS, sem o pin.
+# curl 7.59 started to accept a list of addresses in a `--resolve` entry. An older one does
+# not refuse the list: it only warns in verbose mode, skips the entry and resolves by DNS, without the pin.
 CURL_ADDRESS_LIST = (7, 59)
 
 
 @functools.cache
 def _curl_takes_address_list() -> bool:
-    """O curl do PATH aceita `host:443:a,b,[v6]` em `--resolve`? Sem versão legível, conta como antigo."""
+    """Does the curl in PATH accept `host:443:a,b,[v6]` in `--resolve`? With no readable version, it counts as old."""
     try:
         answer = effects.run(
             ["curl", "--version"],
@@ -76,8 +76,8 @@ def _curl_resolution(host: str, source: Path) -> str | None:
         if not addresses:
             _die_url_refused("dns_no_address", f"the hostname of the curl config has no address: {source}")
         parsed = [ipaddress.ip_address(item) for item in addresses]
-        # A regra única de destino público (`http.public_address`): também recusa NAT64, IPv4 mapeado,
-        # compatível, SIIT, 6to4, Teredo e SRv6, que `is_global` sozinho deixaria passar.
+        # The single rule for a public destination (`http.public_address`): it also refuses NAT64, IPv4-mapped,
+        # IPv4-compatible, SIIT, 6to4, Teredo and SRv6, which `is_global` alone would let through.
         if not all(public_address(item) for item in parsed):
             _die_url_refused(
                 "private_address", f"the hostname of the curl config resolved to a private address: {source}"
@@ -96,9 +96,10 @@ def _curl_resolution(host: str, source: Path) -> str | None:
 
 
 def validate_media_url(value: str, source: Path) -> tuple[str, str | None]:
-    """Valida a URL de mídia do config curl e devolve (url, host de origem)."""
-    # Um NUL (ou outro controle) no texto da URL chegaria ao config do curl, que o lê como texto C e busca só o prefixo.
-    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):  # noqa: PLR2004 - C0 e DEL
+    """Validate the media URL of the curl config and return (url, `--resolve` entry); None for an IP address."""
+    # A NUL (or other control) in the text of the URL would reach the config of curl, which reads it as a C
+    # string and fetches only the prefix.
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):  # noqa: PLR2004 - C0 and DEL
         _die_url_refused("invalid_url", f"the URL in the curl config is not valid: {source}")
     try:
         parsed = urlsplit(value)
@@ -125,7 +126,7 @@ def validate_media_url(value: str, source: Path) -> tuple[str, str | None]:
 
 
 def parse_curl_config(path: Path) -> dict[str, str | None]:
-    """Lê o config curl e devolve a URL e a saída declaradas."""
+    """Read the curl config and return the declared URL and output."""
     text = path.read_text(encoding="utf-8", errors="replace")
     url: str | None = None
     output: str | None = None
@@ -153,7 +154,7 @@ def curl_config_input(url: str) -> bytes:
 
 
 def resolve_config_output(config_output: str | None, root: Path) -> Path | None:
-    """Resolve a saída do config dentro da raiz permitida."""
+    """Resolve the output of the config inside the allowed root."""
     if not config_output:
         return None
     root = root.resolve()
@@ -167,7 +168,7 @@ def resolve_config_output(config_output: str | None, root: Path) -> Path | None:
 
 
 def infer_output_for_stem(stem: str, output_dir: Path, layout: str) -> Path:
-    """Devolve o caminho de saída da mídia para o stem, segundo o layout."""
+    """Return the output path of the media for the stem, according to the layout."""
     if not STEM_RE.fullmatch(stem) or ".." in stem:
         die(f"unsafe config stem: {stem}")
     if layout == "flat":
@@ -189,7 +190,7 @@ def infer_output_for_stem(stem: str, output_dir: Path, layout: str) -> Path:
 
 
 def pair_configs(config_dir: Path) -> list[tuple[str, Path, Path]]:
-    """Pareia os configs de vídeo e áudio da pasta por stem."""
+    """Pair the video and audio configs of the folder by stem."""
     video_configs = sorted(config_dir.glob("*_video.conf"))
     pairs: list[tuple[str, Path, Path]] = []
     for video_config in video_configs:

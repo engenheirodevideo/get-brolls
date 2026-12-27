@@ -1,4 +1,4 @@
-"""getbrolls.toml na CLI: `--profile`, `profile show|trust|untrust`, ordem das camadas e `doctor`."""
+"""getbrolls.toml in the CLI: `--profile`, `profile show|trust|untrust`, order of the layers and `doctor`."""
 
 import contextlib
 import hashlib
@@ -13,7 +13,7 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import cli, split_command
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
@@ -24,7 +24,7 @@ from getbrolls.errors import UsageError
 from getbrolls.sdk import loader
 
 POSIX = os.name != "nt"
-# O que o ambiente de quem roda não pode decidir por estes testes.
+# What the environment of whoever runs this must not decide for these tests.
 _DROPPED = {*profile.FIELDS.values(), "GB_PROFILE", "GB_PROFILE_SHA256", "GB_ENV_FILE"}
 
 
@@ -41,7 +41,7 @@ def sha(path):
 
 
 class ProfileCliCase(unittest.TestCase):
-    """Um workspace temporário com getbrolls.toml, um GB_HOME próprio e a descoberta ligada."""
+    """A temporary workspace with getbrolls.toml, a GB_HOME of its own and discovery on."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
@@ -56,7 +56,7 @@ class ProfileCliCase(unittest.TestCase):
     def env(self, **extra):
         environ = {key: value for key, value in os.environ.items() if key not in _DROPPED}
         environ["GB_HOME"] = str(self.home)
-        # Pastas padrão (cache, `~/.getbrolls`) caem num usuário de mentira, nunca no real.
+        # Default folders (cache, `~/.getbrolls`) land in a fake user, never in the real one.
         environ["HOME"] = environ["USERPROFILE"] = str(self.tmp / "user")
         for key, value in extra.items():
             if value is None:
@@ -81,7 +81,7 @@ class ProfileCliCase(unittest.TestCase):
         return json.loads(done.stdout if done.stdout.strip() else done.stderr)
 
     def project(self):
-        """Um projeto que o `status` reconhece (já tem `brolls/`)."""
+        """A project that `status` recognizes (it already has `brolls/`)."""
         (self.ws / "p" / "brolls").mkdir(parents=True, exist_ok=True)
         return self.ws / "p"
 
@@ -121,7 +121,7 @@ class StrictCommandTests(ProfileCliCase):
         write(self.toml, 'cache_dir = "c"\n')
         self.trust()
         self.assertEqual(0, self.run_cli("status", "--project", self.project()).returncode)
-        write(self.toml, 'cache_dir = "outro"\n')
+        write(self.toml, 'cache_dir = "other"\n')
         done = self.run_cli("status", "--project", self.ws / "p")
         self.assertEqual(2, done.returncode, done.stderr)
         self.assertIn("changed after", json.loads(done.stderr)["error"])
@@ -151,12 +151,12 @@ class StrictCommandTests(ProfileCliCase):
         self.assertEqual([], shown["profile"]["applied"])
 
     def test_setup_where_and_check_answer_under_an_untrusted_profile_but_install_stops(self):
-        # Os launchers perguntam `setup --where` de qualquer pasta: um perfil não
-        # confiável no caminho não pode derrubá-los. Instalar continua exigindo confiança.
+        # The launchers ask `setup --where` from any folder: an untrusted profile
+        # on the way must not bring them down. Installing still requires trust.
         write(self.toml, 'runtime_dir = "rt"\n')
         where = self.json_out(self.run_cli("setup", "--where", "venv"))
         self.assertEqual("venv", where["part"])
-        self.assertEqual("gb_home", where["source"])  # o runtime_dir não confiável não vale
+        self.assertEqual("gb_home", where["source"])  # the untrusted runtime_dir does not count
         self.assertIn("in_use", where)
         self.assertIn(self.run_cli("setup", "--check").returncode, (0, 4))
         done = self.run_cli("setup")
@@ -170,7 +170,7 @@ class DoctorTests(ProfileCliCase):
     def test_trusted_profile_reaches_doctor(self):
         ffprobe = shutil.which("ffprobe")
         if not ffprobe:
-            self.skipTest("ffprobe fora do PATH")
+            self.skipTest("ffprobe is not on PATH")
         write(self.toml, f"[tools]\nffprobe = {json.dumps(ffprobe)}\n")
         self.trust()
         doctor = json.loads(self.run_cli("doctor").stdout)
@@ -192,11 +192,11 @@ class DoctorTests(ProfileCliCase):
         self.assertFalse((self.ws / "c").exists())
 
     def test_doctor_reports_an_invalid_profile_without_crashing(self):
-        write(self.toml, "campo_que_nao_existe = 1\n")
+        write(self.toml, "field_that_does_not_exist = 1\n")
         doctor = self.json_out(self.run_cli("doctor"), 4)
         block = doctor["install"]["profile"]
         self.assertEqual("invalid", block["trust"])
-        self.assertIn("campo_que_nao_existe", block["error"])
+        self.assertIn("field_that_does_not_exist", block["error"])
         entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "getbrolls.toml profile")
         self.assertIn("profile --action show", entry["fix"])
 
@@ -215,7 +215,7 @@ class LayerOrderTests(ProfileCliCase):
         self.assertEqual(set(profile.FIELDS), set(values))
         self.assertIn("source", shown["env_file"])
         self.assertEqual(str(user / ".getbrolls" / profile.TRUST_FILE), shown["profile"]["trust_file"])
-        env_file = write(self.tmp / "neutro.env", "")
+        env_file = write(self.tmp / "neutral.env", "")
         flagged = self.json_out(self.run_cli("--env-file", env_file, "profile", "--action", "show", env=env))
         self.assertEqual("flag", flagged["env_file"]["source"])
 
@@ -239,7 +239,7 @@ class LayerOrderTests(ProfileCliCase):
     def test_profile_home_beats_gb_home_from_an_env_file_and_warns(self):
         user = self.tmp / "user"
         write(self.toml, 'home = "h"\n')
-        env_file = write(self.tmp / "outro.env", f"GB_HOME={self.tmp / 'do-env'}\n")
+        env_file = write(self.tmp / "other.env", f"GB_HOME={self.tmp / 'from-env'}\n")
         env = self.env(GB_HOME=None, HOME=str(user), USERPROFILE=str(user))
         self.trust(env=env)
         doctor = json.loads(self.run_cli("--env-file", env_file, "doctor", env=env).stdout)
@@ -248,11 +248,11 @@ class LayerOrderTests(ProfileCliCase):
         )
         codes = [w["code"] for w in doctor.get("warnings", [])]
         self.assertIn("ENV_GB_HOME_IGNORED", codes)
-        # Sem o `home` no perfil, o GB_HOME do .env vale como antes (e só avisa a descontinuação).
+        # Without `home` in the profile, the GB_HOME of the .env counts as before (with only a deprecation warning).
         write(self.toml, 'cache_dir = "c"\n')
         self.trust(env=env)
         doctor = json.loads(self.run_cli("--env-file", env_file, "doctor", env=env).stdout)
-        self.assertEqual(str(self.tmp / "do-env"), doctor["install"]["gb_home"])
+        self.assertEqual(str(self.tmp / "from-env"), doctor["install"]["gb_home"])
         self.assertNotIn("ENV_GB_HOME_IGNORED", [w["code"] for w in doctor.get("warnings", [])])
 
     def test_env_file_beats_profile(self):
@@ -280,7 +280,7 @@ class LayerOrderTests(ProfileCliCase):
         self.project()
         inherited = self.env(GB_PROFILE=str(self.toml), GB_PROFILE_SHA256=sha(self.toml))
         self.assertEqual(0, self.run_cli("status", "--project", self.ws / "p", env=inherited).returncode)
-        write(self.toml, 'cache_dir = "outro"\n')
+        write(self.toml, 'cache_dir = "other"\n')
         done = self.run_cli("status", "--project", self.ws / "p", env=inherited)
         self.assertEqual(2, done.returncode, done.stderr)
         self.assertIn("changed after", json.loads(done.stderr)["error"])
@@ -295,7 +295,7 @@ class PluginCeilingTests(ProfileCliCase):
         write(self.toml, "plugins = []\n")
         self.trust()
         listed = self.json_out(self.run_cli("plugins", "--action", "list"))
-        # O teto é do perfil, não de um GB_PLUGINS que a pessoa pôs: o motivo diz isso.
+        # The ceiling is the profile's, not a GB_PLUGINS that the person set: the reason says so.
         self.assertEqual("profile", listed["selection"])
         self.assertTrue(listed["plugins"])
         for row in listed["plugins"]:
@@ -307,7 +307,7 @@ class PluginCeilingTests(ProfileCliCase):
         self.assertTrue(rows, doctor["plugins"])
         self.assertNotIn("GB_PLUGINS", json.dumps(rows, ensure_ascii=False))
         self.assertIn("workspace profile", json.dumps(rows, ensure_ascii=False))
-        # Com GB_PLUGINS do próprio ambiente (sem perfil), o motivo continua o da variável.
+        # With GB_PLUGINS from the environment itself (no profile), the reason is still the variable's.
         env = self.env(GB_PLUGINS="off", GB_PROFILE="off")
         listed = self.json_out(self.run_cli("plugins", "--action", "list", env=env))
         self.assertEqual("GB_PLUGINS", listed["selection"])
@@ -333,15 +333,15 @@ class PluginCeilingTests(ProfileCliCase):
     def test_loader_hint_names_the_profile_when_the_ceiling_is_its(self):
         row = {"id": "demo", "status": "disabled", "reason": loader.GB_PLUGINS_REASON}
         with patch.dict(os.environ, {"GB_PLUGINS": "off"}), patch.dict(_paths._PROFILE_ENV, {}, clear=True):  # pylint: disable=protected-access
-            self.assertIn("Include demo in GB_PLUGINS", loader.status_hint(row, "padrão"))
+            self.assertIn("Include demo in GB_PLUGINS", loader.status_hint(row, "default"))
             _paths.note_profile_env({"GB_PLUGINS": "off"})
-            hint = loader.status_hint(row, "padrão")
+            hint = loader.status_hint(row, "default")
         self.assertIn("getbrolls.toml profile", hint)
         self.assertNotIn("Include demo in GB_PLUGINS", hint)
 
 
 class InProcessCase(ProfileCliCase):
-    """`cli.main` e `load_environment` no próprio processo, com ambiente e estado isolados."""
+    """`cli.main` and `load_environment` in this very process, with an isolated environment and state."""
 
     def setUp(self):
         super().setUp()
@@ -352,7 +352,7 @@ class InProcessCase(ProfileCliCase):
         self.addCleanup(profile.reset_state)
         saved = dict(config._ENV_APPLIED)  # pylint: disable=protected-access
         self.addCleanup(lambda: (config._ENV_APPLIED.clear(), config._ENV_APPLIED.update(saved)))  # pylint: disable=protected-access
-        self.addCleanup(env_loader.load_env, self.tmp / "nao-existe.env")
+        self.addCleanup(env_loader.load_env, self.tmp / "does-not-exist.env")
 
     def trust_here(self, path=None):
         path = path or self.toml
@@ -432,15 +432,15 @@ class InProcessTests(InProcessCase):
         self.assertFalse(profile.tolerant(self.args(command="status")))
 
     def test_active_ceilings_follow_the_applied_profile(self):
-        write(self.toml, 'plugins = ["beta"]\nmarketplaces = ["oficial"]\n')
+        write(self.toml, 'plugins = ["beta"]\nmarketplaces = ["official"]\n')
         self.assertIsNone(profile.plugin_ceiling())
         with contextlib.chdir(self.ws):
             profile.activate(self.args(command="doctor"))
-            self.assertIsNone(profile.marketplace_ceiling())  # não confiável: nada vale
+            self.assertIsNone(profile.marketplace_ceiling())  # untrusted: nothing counts
             self.trust_here()
             profile.activate(self.args())
         self.assertEqual(frozenset({"beta"}), profile.plugin_ceiling())
-        self.assertEqual(frozenset({"oficial"}), profile.marketplace_ceiling())
+        self.assertEqual(frozenset({"official"}), profile.marketplace_ceiling())
 
 
 class ProfileGrammarTests(ProfileCliCase):

@@ -1,8 +1,8 @@
 """Storyboard and credits generated from the canonical manifest."""
 
 # pylint: disable=missing-function-docstring
-# Legado: ocorrências pré-existentes em `safe_preview_url`, `segment_label`,
-# `source_domain` e `script_bubble` (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: pre-existing occurrences in `safe_preview_url`, `segment_label`,
+# `source_domain` and `script_bubble` (body identical to the code before 2.6.0).
 
 import html
 from datetime import date
@@ -25,9 +25,9 @@ def safe_preview_url(value):
     return None
 
 
-# Três botões: "outra fonte" virou opção dentro de "Pedir ajuste" — o valor exportado
-# (`alternative`) continua o mesmo, só o caminho até ele ficou mais curto.
-# Reprovar à esquerda e Aprovar à direita, só ícone; o nome fica no `aria-label` e na dica do mouse.
+# Three buttons: "another source" became an option inside "Ask for changes". The exported value
+# (`alternative`) is still the same; only the way to it got shorter.
+# Reject on the left and Approve on the right, icon only; the name is in the `aria-label` and in the mouse tooltip.
 ICON_APPROVE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
 ICON_REJECT = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg>'
 REVIEW_PANEL = (
@@ -79,14 +79,14 @@ def source_domain(url):
 
 
 def source_card(c, source, sheet, poster, esc):
-    """Fonte coletada as a card: thumbnail (sheet when it exists), identity and link."""
+    """The collected source as a card: thumbnail (sheet when it exists), identity and link."""
     # The card shows the poster; the full contact sheet follows inline below it.
     thumb = poster or sheet
     image = (
         f'<img class="source-thumbnail" src="{esc(thumb)}" alt="" loading="lazy">'
         if thumb
-        # O painel de detalhe é onde a frase comprida cabe: a galeria só mostra a
-        # tarja "só imagem", e aqui a pessoa fica sabendo o que fazer a respeito.
+        # The detail panel is where the long sentence fits: the gallery only shows the
+        # "image only" badge, and here the person learns what to do about it.
         else ('<span class="source-thumbnail placeholder">No moving preview. See the original at the link.</span>')
     )
     usage = {
@@ -94,7 +94,7 @@ def source_card(c, source, sheet, poster, esc):
         "permitted": "you noted that you can use it",
         "restricted": "restricted use",
     }.get(c["rights"]["status"], c["rights"]["status"])
-    # O id é um hash: fica no title, fora do lugar nobre do card.
+    # The id is a hash: it comes after the title, out of the prime spot of the card.
     details = [
         f"<strong>{esc(c['title'])}</strong>",
         f'<code title="Internal id of this shot">{esc(c["id"])}</code>',
@@ -150,7 +150,7 @@ def format_seconds(value):
 
 
 def cut_label(candidate):
-    """Where the cut sits in the source: 'corte 0:59.0–1:05.0 de 2:02.4'."""
+    """Where the cut sits in the source: 'cut 0:59.0–1:05.0 of 2:02.4'."""
     from .media import clock
 
     seg = candidate["segment"]
@@ -184,7 +184,7 @@ def contact_sheet_figure(candidate, sheet, esc):
 
 
 def _render_credits_header():
-    """Frontmatter e título de credits.md, com a data local de hoje."""
+    """Frontmatter and title of credits.md, with today's local date."""
     today = date.today().isoformat()  # noqa: DTZ011 - local date; tz-aware would shift day near midnight
     return [
         "---",
@@ -201,16 +201,16 @@ def _render_credits_header():
 
 
 def _render_credit_lines(c, out):
-    """Linhas de créditos deste item para credits.md, quando há arquivo coletado."""
-    # `one_line`: nenhum valor do candidato quebra a linha e forja outro campo.
+    """Credit lines of this item for credits.md, when there is a collected file."""
+    # `one_line`: no value of the candidate breaks the line and forges another field.
     from .delivery_render import evidence_line, inert, plugin_label, source_label
 
     plugin = plugin_label(c)
     return [
         f"## {one_line(c['id'])}",
         f"- File: {one_line(out)}",
-        # Fonte de plugin: o título do arquivo na fonte (ex.: nome do arquivo da
-        # pasta local) entra também — built-in segue sem esta linha.
+        # Plugin source: the title of the file at the source (for example, the file name in
+        # the local folder) goes in too; a built-in source still has no such line.
         *([f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}"] if plugin else []),
         f"- Source: {one_line(source_label(c, plugin))}",
         f"- Creator: {inert(c['creator'].get('name') or 'not provided', plugin)}",
@@ -222,10 +222,10 @@ def _render_credit_lines(c, out):
 
 
 def _person_in_scene(c):
-    """O quadro da pessoa que entra na cena montada, ou None.
+    """The frame of the person that goes into the composed scene, or None.
 
-    Uma composição pronta (`full`) já traz a pessoa na imagem, e sem prévia local não
-    há B-roll para montar: nesses casos o quadro fica só como contexto.
+    A ready composition (`full`) already has the person in the image, and without a local preview
+    there is no B-roll to compose: in those cases the frame is only context.
     """
     if c["preview"].get("scope") == "full" or not c["preview"].get("poster_path"):
         return None
@@ -233,7 +233,7 @@ def _person_in_scene(c):
 
 
 def _render_item_content(c, esc):
-    """HTML do painel deste item: fala, fonte com o contact sheet e, embaixo, a decisão."""
+    """HTML of this item's panel: script line, source with the contact sheet and, below, the decision."""
     p = safe_preview_url(c["preview"].get("poster_path") or c["preview"].get("poster_url"))
     sheet = safe_preview_url(c["preview"].get("contact_sheet_path"))
     source = safe_preview_url(c["source_url"])
@@ -253,7 +253,7 @@ def _render_item_content(c, esc):
             '<p class="source-note">Only the source\'s image is available here. '
             "A moving preview needs the original file on your computer.</p>"
         )
-    # A decisão fica por último: o `review.js` a prende no pé da tela, sempre à mão.
+    # The decision comes last: `review.js` pins it to the bottom of the screen, always at hand.
     return (
         script_bubble(c.get("narration"), esc)
         + f'<section class="review-source"><h2>Source</h2>{content}</section>'
@@ -262,7 +262,7 @@ def _render_item_content(c, esc):
 
 
 def _render_item_record(c, source, p, context):
-    """Registro (`records[]`) deste item para o Storyboard: estado de revisão incluso."""
+    """The record (`records[]`) of this item for the Storyboard, review state included."""
     return {
         "id": c["id"],
         "signature": signature(c),
@@ -292,7 +292,7 @@ def _render_item_record(c, source, p, context):
 
 
 def _render_item(c, esc):
-    """Registro, item do storyboard e linhas de créditos (se houver arquivo) de um candidato."""
+    """The record, the Storyboard item and the credit lines (if there is a file) of a candidate."""
     p = safe_preview_url(c["preview"].get("poster_path") or c["preview"].get("poster_url"))
     out = safe_preview_url(c["output"]["path"])
     gif = safe_preview_url(c["preview"].get("gif_path"))
@@ -312,15 +312,15 @@ def _render_item(c, esc):
         "poster": None,
         "time": segment_label(c),
         "status": c["state"],
-        # A fala já está no painel de material como balão; nada a repetir.
+        # The script line is already in the details panel as a bubble; nothing to repeat.
         "narration": None,
     }
     credit_lines = _render_credit_lines(c, out) if out else []
     return record, story_item, credit_lines
 
 
-# Layout 1 guarda o clipe final em `broll/`, fora de `brolls/`: a página aberta direto
-# do disco não alcança essa pasta, e só `serve` sabe achar o clipe pelo caminho lógico.
+# Layout 1 keeps the final clip in `broll/`, outside `brolls/`: the page opened straight
+# from disk does not reach that folder, and only `serve` can find the clip by its logical path.
 FILE_NOTICE = (
     '<div id="gb-file-notice" hidden style="position:sticky;top:0;z-index:9;padding:10px 16px;'
     'background:#fff3cd;color:#3d2c00;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #e0c36b">'
@@ -334,7 +334,7 @@ FILE_NOTICE = (
 
 
 def _with_file_notice(page, ledger):
-    """A página do layout 1 avisa, quando aberta por `file://`, que precisa do `serve`; a do 0 fica igual."""
+    """The layout 1 page warns, when opened through `file://`, that it needs `serve`; the layout 0 page is unchanged."""
     from . import layout
 
     if layout.info(ledger.root.parent).version != 1:
@@ -349,7 +349,7 @@ def _with_file_notice(page, ledger):
 
 
 def render(ledger):
-    """Regenera review.html e credits.md a partir do manifesto; devolve o caminho de review.html."""
+    """Regenerate review.html and credits.md from the manifest; return the path of review.html."""
     records = []
     story_items = []
     credits_lines = _render_credits_header()

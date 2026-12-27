@@ -1,11 +1,11 @@
-"""Fontes embutidas voltam ao filtro de URL do 2.5.0; o filtro amplo de query
-secreta vale só para URL que veio de plugin. `source_id` de plugin só com
-caracteres seguros, e o id de candidato de plugin vai citado em comando sugerido."""
+"""Built-in sources go back to the URL filter of 2.5.0; the broad filter of secret queries
+only applies to a URL that came from a plugin. A plugin `source_id` has only safe
+characters, and the id of a plugin candidate is quoted in a suggested command."""
 
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import acquisition, http
 from getbrolls.http import ProviderError
@@ -15,8 +15,8 @@ from getbrolls.sdk import guard
 BUILTIN_SHAPES = (
     "https://v16-webapp.tiktok.com/v/abc.mp4?x-signature=AbC123&x-expires=9",
     "https://scontent.cdninstagram.com/v/t51/p.jpg?ig_cache_key=MzA5ODc%3D&stp=dst",
-    "https://example.org/lista?page_token=2",
-    "https://example.org/lista?sort_key=date",
+    "https://example.org/list?page_token=2",
+    "https://example.org/list?sort_key=date",
     "https://example.org/doc?doc_key=1&share_token=abc",
     "https://example.org/p?policy=privacy&pwd=1",
 )
@@ -54,7 +54,7 @@ def raw(source_id):
 
 class SourceIdTests(unittest.TestCase):
     def test_unsafe_source_ids_are_refused_and_logged(self):
-        for bad in ("a1$(touch${IFS}/x)", "com espaço", "a;b", "x" * 129, "", "a/b", "ação"):
+        for bad in ("a1$(touch${IFS}/x)", "with space", "a;b", "x" * 129, "", "a/b", "ação"):
             with self.subTest(bad=bad):
                 with (
                     self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
@@ -77,7 +77,7 @@ class SuggestedCommandQuotingTests(unittest.TestCase):
         self.assertIn("preview --candidate 'inj:a1$(touch x)' --start", message)
 
     def test_builtin_and_safe_ids_are_unchanged(self):
-        nasa = {"id": "nasa:Ultimate Saturn V:shot:espaco", "provider": "nasa"}
+        nasa = {"id": "nasa:Ultimate Saturn V:shot:space", "provider": "nasa"}
         self.assertEqual(nasa["id"], acquisition.candidate_arg(nasa))
         safe = {"id": "demo:abc-1", "provider": "demo", "media": {"kind": "image"}}
         self.assertIn("preview --candidate demo:abc-1 --reference-only", acquisition.fetch_stage_message(safe))

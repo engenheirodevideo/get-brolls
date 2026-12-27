@@ -1,4 +1,4 @@
-"""`delivery.deliverable`: o predicado de clipe entregável, com o evento de log escolhido por quem chama."""
+"""`delivery.deliverable`: the predicate for a deliverable clip, with the log event chosen by the caller."""
 
 import json
 import os
@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import delivery
 
@@ -35,7 +35,7 @@ class DeliverableTests(unittest.TestCase):
         rejected["approval"] = {"status": "rejected"}
         items = [
             item("b", "c03"),
-            {"id": "sem-arquivo", "shot": "c01", "output": {}},
+            {"id": "no-file", "shot": "c01", "output": {}},
             item("u", "c01", verified=False),
             rejected,
             item("a", "c01", verified=True),
@@ -82,7 +82,7 @@ class LinkOrCopyWithoutSymlinkTests(unittest.TestCase):
     def test_default_still_falls_back_to_symlink(self):
         with (
             mock.patch.dict(os.environ, {"GB_DELIVERY_COPY": ""}),
-            mock.patch.object(delivery.os, "link", side_effect=OSError("sem hardlink")),
+            mock.patch.object(delivery.os, "link", side_effect=OSError("no hardlink")),
             mock.patch.object(delivery.os, "symlink") as symlink,
         ):
             self.assertEqual("symlink", delivery.link_or_copy(self.src, self.root / "a.mp4"))
@@ -92,7 +92,7 @@ class LinkOrCopyWithoutSymlinkTests(unittest.TestCase):
         dest = self.root / "b.mp4"
         with (
             mock.patch.dict(os.environ, {"GB_DELIVERY_COPY": ""}),
-            mock.patch.object(delivery.os, "link", side_effect=OSError("sem hardlink")),
+            mock.patch.object(delivery.os, "link", side_effect=OSError("no hardlink")),
             mock.patch.object(delivery.os, "symlink") as symlink,
         ):
             self.assertEqual("copy", delivery.link_or_copy(self.src, dest, allow_symlink=False))

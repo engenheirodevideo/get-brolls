@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import acquisition, commands, providers, runtime
 from getbrolls.acquisition import prepare_source
@@ -264,7 +264,7 @@ class IndexRobustnessTests(unittest.TestCase):
             cache = Path(tmp)
             acquisition._save_index(cache, {"a": []})
             mode = stat.S_IMODE((cache / acquisition.INDEX_NAME).stat().st_mode)
-            if os.name != "nt":  # Windows não tem bits POSIX de permissão
+            if os.name != "nt":  # Windows has no POSIX permission bits
                 self.assertEqual(mode, 0o600)
 
 

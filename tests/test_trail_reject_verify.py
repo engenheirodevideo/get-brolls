@@ -51,8 +51,8 @@ from getbrolls.rendering import render
 from getbrolls.review import latest_review_file
 from getbrolls.runtime import OperationError
 
-EVIDENCE = "Material próprio de teste sintético."
-APPROVAL_STATEMENT = "Aprovo este trecho para o vídeo."
+EVIDENCE = "Own synthetic test material."
+APPROVAL_STATEMENT = "I approve this shot for the video."
 
 
 def _project(tmp, duration=3):
@@ -92,7 +92,7 @@ def _item(root, cid):
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return json.loads(match.group(1))
 
 
@@ -118,7 +118,7 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             clip = root / "brolls" / out["output"]["path"]
             self.assertTrue(clip.exists())
 
-            run_cli("reject", "--candidate", cid, "--reason", "Não serve mais.", "--project", root)
+            run_cli("reject", "--candidate", cid, "--reason", "It does not work anymore.", "--project", root)
 
             item = _item(root, cid)
             self.assertEqual("rejected", item["approval"]["status"])
@@ -138,7 +138,7 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             self.assertEqual(0, status["counts"]["verified"])
 
     def test_deliver_after_reject_sweeps_the_untouched_delivered_link(self):
-        """O hardlink que sobrou em `entrega/` é nosso; o `deliver` seguinte o varre com exit 0."""
+        """The hardlink left in `entrega/` is ours; the next `deliver` sweeps it with exit 0."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             cid, _base, out = _collected_candidate(root, src)
@@ -146,13 +146,13 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             delivered = root / first["items"][0]["path"]
             self.assertTrue(delivered.is_file())
 
-            run_cli("reject", "--candidate", cid, "--reason", "Não serve mais.", "--project", root)
+            run_cli("reject", "--candidate", cid, "--reason", "It does not work anymore.", "--project", root)
             again = run_cli("deliver", project=root)
 
             self.assertFalse(delivered.exists())
             self.assertIn(delivered.relative_to(root / "entrega").as_posix(), again["removed"])
             self.assertEqual([], again["kept"])
-            # O clipe canônico continua em brolls/.
+            # The canonical clip is still in brolls/.
             self.assertTrue((root / "brolls" / out["output"]["path"]).is_file())
 
     def test_import_review_rejection_clears_output_too(self):
@@ -195,7 +195,7 @@ class ApproveClearsStaleRejectionTests(unittest.TestCase):
             ledger.add(item)
             ledger.save("fixture")
 
-            run_cli("reject", "--candidate", "local:x", "--reason", "Motivo do descarte.", "--project", tmp)
+            run_cli("reject", "--candidate", "local:x", "--reason", "Reason for the rejection.", "--project", tmp)
             self.assertIn("rejection", Ledger(tmp).get("local:x"))
 
             run_cli(
@@ -222,7 +222,7 @@ class ApproveClearsStaleRejectionTests(unittest.TestCase):
             ledger.add(item)
             ledger.save("fixture")
 
-            run_cli("reject", "--candidate", "local:y", "--reason", "Motivo do descarte.", "--project", tmp)
+            run_cli("reject", "--candidate", "local:y", "--reason", "Reason for the rejection.", "--project", tmp)
             self.assertIn("rejection", Ledger(tmp).get("local:y"))
 
             page = Path(render(Ledger(tmp))).read_text(encoding="utf-8")
@@ -395,7 +395,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
     def test_an_item_without_a_schema_version_key_still_loads(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
-            item = candidate("local", "legacy", "Manifesto antigo")
+            item = candidate("local", "legacy", "Old manifest")
             del item["schema_version"]
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")
@@ -406,7 +406,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
     def test_an_item_with_an_unknown_schema_version_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
-            item = candidate("local", "future", "Manifesto de versão futura")
+            item = candidate("local", "future", "Manifest of a future version")
             item["schema_version"] = 2
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")
@@ -424,7 +424,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
         for bad_value in (True, 1.0):
             with self.subTest(schema_version=bad_value), tempfile.TemporaryDirectory() as tmp:
                 path = self._manifest_path(tmp)
-                item = candidate("local", "future", "Manifesto de versão futura")
+                item = candidate("local", "future", "Manifest of a future version")
                 item["schema_version"] = bad_value
                 raw = json.dumps({"schema_version": 1, "items": [item]})
                 path.write_text(raw, encoding="utf-8")
@@ -436,7 +436,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
     def test_an_item_schema_version_of_the_real_int_1_still_loads(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
-            item = candidate("local", "legacy", "Manifesto com schema_version 1")
+            item = candidate("local", "legacy", "Manifest with schema_version 1")
             item["schema_version"] = 1
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")

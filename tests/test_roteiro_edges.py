@@ -1,4 +1,4 @@
-"""Bordas do roteiro: BRIEF.md com formato torto, separadores Unicode na revisão, duração gigante, CRLF."""
+"""Edges of the script: a malformed BRIEF.md, Unicode separators in the review, huge duration, CRLF."""
 
 import json
 import unittest
@@ -56,7 +56,7 @@ class ReviewSeparatorTests(CliCase):
                     "--by",
                     "reviewer",
                     "--statement",
-                    f"aprovo{sep}este",
+                    f"I approve{sep}this one",
                     "--expect",
                     sha,
                 )
@@ -71,7 +71,7 @@ class ReviewSeparatorTests(CliCase):
 
 
 class LineEndingTests(CliCase):
-    """`sync` e `review` regravam o arquivo da pessoa: fim de linha (CRLF) e BOM ficam como estavam."""
+    """`sync` and `review` rewrite the person's file: the line ending (CRLF) and the BOM stay as they were."""
 
     def to_crlf(self, name, bom=False):
         path = self.project / name

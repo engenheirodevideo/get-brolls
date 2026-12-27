@@ -1,13 +1,12 @@
-"""Origem git de um plugin: `GitSource`, validação e o git endurecido que o `install` usa.
+"""Git origin of a plugin: `GitSource`, validation and the hardened git that `install` uses.
 
-Uma origem é uma pasta comum (`FolderSource`) ou um repositório git (`GitSource`):
-URL `https://…` sem credencial, `git@host:caminho`, ou uma pasta local que é
-repositório (`.git` de verdade, ou um repositório *bare*). `commit`, `ref` e
-`subdir` são validados aqui, antes de qualquer processo git rodar: um valor que
-começa com `-` viraria opção do git, e `..`/`//` não são nomes de ref válidos.
+An origin is a regular folder (`FolderSource`) or a git repository (`GitSource`): an `https://…` URL without
+credentials, `git@host:path`, or a local folder that is a repository (a real `.git`, or a *bare* repository).
+`commit`, `ref` and `subdir` are validated here, before any git process runs: a value that starts with `-` would
+become a git option, and `..`/`//` are not valid in a ref name.
 
-Todo processo git sai de `run_git`, com o ambiente limpo (`git_env`) e a
-configuração de `GIT_HARDENING` na linha de comando.
+Every git process goes out through `run_git`, with the clean environment (`git_env`) and the `GIT_HARDENING`
+configuration on the command line.
 """
 
 import contextlib
@@ -32,28 +31,27 @@ _log = logs.get("sdk")
 
 GIT_URL_RE = re.compile(r"(https://\S+|git@[A-Za-z0-9.-]+:\S+)")
 GIT_TIMEOUT_S = 120
-# Só o sha completo (SHA-1, 40 hex minúsculos): abreviado é ambíguo, maiúsculo é
-# outra grafia do mesmo objeto, e repositório SHA-256 fica para uma versão futura.
+# Only the full sha (SHA-1, 40 lowercase hex): an abbreviated one is ambiguous, an uppercase one is another spelling
+# of the same object, and SHA-256 repositories are left for a future version.
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 REF_MAX_CHARS = 200
-# Nome de ref aceito: começa por letra ou dígito (nunca `-`, que viraria opção do
-# git, nem `/` ou `.`) e só usa ASCII seguro; `_ref_problem` recusa o resto do que o
-# `git check-ref-format` recusa (`..`, `//`, `@{`, `.lock`, componente com ponto).
+# Accepted ref name: it starts with a letter or digit (never `-`, which would become a git option, nor `/` or `.`) and
+# only uses safe ASCII; `_ref_problem` refuses the rest of what `git check-ref-format` refuses (`..`, `//`, `@{`,
+# `.lock`, a component that starts with a dot).
 REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/+-]*")
-# Caminho dentro do repositório (`--subdir`, arquivo de `fetch_file`): componentes
-# ASCII seguros separados por `/` — sem `\\`, `:`, espaço, caminho absoluto nem
-# acento (que mudaria de forma entre sistemas); `.`, `..` e pasta de VCS são
-# recusados à parte, em `validate_repo_path`.
+# Path inside the repository (`--subdir`, the file of `fetch_file`): safe ASCII components separated by `/`, without
+# `\\`, `:`, spaces, an absolute path or accents (which would change form between systems); `.`, `..` and a VCS folder
+# are refused separately, in `validate_repo_path`.
 SUBDIR_RE = re.compile(r"[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*")
 SUBDIR_MAX_CHARS = 255
 
 
 class GitSource(NamedTuple):
-    """Repositório git fixado por commit.
+    """Git repository pinned by commit.
 
-    `repo` é a URL (`https://…`, `git@host:caminho`) ou o caminho absoluto de uma
-    pasta local que é repositório. `commit` ausente é resolvido a partir de `ref`
-    (ausente vale `HEAD`); `subdir` é a pasta do plugin dentro do repositório."""
+    `repo` is the URL (`https://…`, `git@host:path`) or the absolute path of a local folder that is a repository. A
+    missing `commit` is resolved from `ref` (missing means `HEAD`); `subdir` is the plugin folder inside the
+    repository."""
 
     repo: str
     commit: str | None = None
@@ -62,7 +60,7 @@ class GitSource(NamedTuple):
 
 
 class FolderSource(NamedTuple):
-    """Pasta local comum (sem repositório git), copiada como está."""
+    """Regular local folder (no git repository), copied as it is."""
 
     path: str
 
@@ -71,19 +69,19 @@ Source = GitSource | FolderSource
 
 
 def is_remote(repo):
-    """`repo` é uma URL (`https://`, `git@`)? Senão é uma pasta local."""
+    """Is `repo` a URL (`https://`, `git@`)? Otherwise it is a local folder."""
     return repo.startswith(("https://", "git@"))
 
 
 def is_ssh(repo):
-    """`repo` usa SSH (`git@host:caminho`)?"""
+    """Does `repo` use SSH (`git@host:path`)?"""
     return repo.startswith("git@")
 
 
 def repo_host(repo):
-    """O host de `repo` para o log: o de `https://host/…` ou `git@host:…`, `local` para uma pasta.
+    """The host of `repo` for the log: the one of `https://host/…` or `git@host:…`, `local` for a folder.
 
-    Nunca o caminho nem a URL inteira: ela pode trazer o nome de um cliente ou de um projeto.
+    Never the path or the whole URL: it can carry the name of a client or of a project.
     """
     if repo.startswith("https://"):
         return urlsplit(repo).hostname or "-"
@@ -93,12 +91,12 @@ def repo_host(repo):
 
 
 def _refused(reason, exc):
-    """Registra a recusa (`git_source_refused`, com `reason` e o `error_code` do erro) e devolve `exc`."""
+    """Record the refusal (`git_source_refused`, with `reason` and the `error_code` of the error) and return `exc`."""
     return logs.refusal(_log, "git_source_refused", exc, reason=reason)
 
 
 def validate_commit(commit):
-    """`commit` como veio, se for o sha completo de 40 hex minúsculos."""
+    """`commit` as it came, if it is the full sha of 40 lowercase hex characters."""
     if not isinstance(commit, str) or not COMMIT_RE.fullmatch(commit):
         raise _refused(
             "commit_format",
@@ -126,7 +124,7 @@ def _ref_problem(ref):
 
 
 def validate_ref(ref):
-    """`ref` como veio (branch, tag, `HEAD` ou `refs/…`), se for um nome de ref seguro."""
+    """`ref` as it came (branch, tag, `HEAD` or `refs/…`), if it is a safe ref name."""
     problem = "it is empty" if not isinstance(ref, str) or not ref else _ref_problem(ref)
     if problem:
         raise _refused("ref_format", ValueError(f"--ref is not valid ({problem}): {str(ref)[:80]!r}."))
@@ -134,10 +132,10 @@ def validate_ref(ref):
 
 
 def validate_repo_path(path, flag="--subdir"):
-    """`path` como veio, se for um caminho relativo seguro dentro do repositório.
+    """`path` as it came, if it is a safe relative path inside the repository.
 
-    Cada componente é comparado em casefold (e sem ponto/espaço à direita, que o
-    Windows apaga) com `.git`, `.hg` e `.svn`: `.GIT` também é recusado."""
+    Each component is compared in casefold (and without trailing dots/spaces, which Windows removes) with `.git`,
+    `.hg` and `.svn`: `.GIT` is also refused."""
     if not isinstance(path, str) or not path or len(path) > SUBDIR_MAX_CHARS or not SUBDIR_RE.fullmatch(path):
         raise _refused(
             "repo_path_format",
@@ -158,9 +156,8 @@ def validate_repo_path(path, flag="--subdir"):
 
 
 def _refuse_query_or_fragment(raw):
-    # Verificação por substring, não `urlsplit`: cobre tanto `https://…` quanto a
-    # sintaxe `git@host:caminho` (que não é uma URL de verdade e não tem "query"
-    # nem "fragment" pro `urlsplit` reconhecer).
+    # Check by substring, not by `urlsplit`: it covers both `https://…` and the `git@host:path` syntax (which is not a
+    # real URL and has no "query" or "fragment" for `urlsplit` to recognize).
     if "?" in raw or "#" in raw:
         raise _refused(
             "query_or_fragment",
@@ -169,9 +166,9 @@ def _refuse_query_or_fragment(raw):
 
 
 def validate_url(raw):
-    """`raw` como veio, se for uma URL git aceita: `https://host/…` sem credencial ou
-    `git@host:caminho` com host que não começa por `-`. A mesma regra vale para o
-    `source.repo` de um índice de marketplace (`marketplace_index.validate_repo`)."""
+    """`raw` as it came, if it is an accepted git URL: `https://host/…` without credentials or `git@host:path` with a
+    host that does not start with `-`. The same rule applies to the `source.repo` of a marketplace index
+    (`marketplace_index.validate_repo`)."""
     if not isinstance(raw, str) or not GIT_URL_RE.fullmatch(raw):
         raise _refused(
             "protocol",
@@ -188,13 +185,13 @@ def validate_url(raw):
         if not parts.hostname:
             raise _refused("no_host", ValueError("The git URL has no host. Use https://<host>/<path>."))
     elif raw[len("git@") :].startswith("-"):
-        # `git@-oProxyCommand=…:x` viraria opção do ssh.
+        # `git@-oProxyCommand=…:x` would become an ssh option.
         raise _refused("ssh_option", ValueError("The host of a git@host:path URL cannot start with '-'."))
     return raw
 
 
 def _rev_parse_worktree(folder):
-    """`(raiz, gitdir)` que o git vê em `folder`, ou `None` (gitfile quebrado, git ausente)."""
+    """`(root, gitdir)` that git sees in `folder`, or `None` (broken gitfile, git missing)."""
     try:
         top, _, git_dir = git_text(
             ["-c", "core.fsmonitor=false", "rev-parse", "--show-toplevel", "--absolute-git-dir"], cwd=folder
@@ -207,7 +204,7 @@ def _rev_parse_worktree(folder):
 
 
 def _is_submodule_dir(git_dir, folder):
-    """O gitdir é o de um submódulo (`<super>/.git/modules/…`) e `folder` fica dentro de `<super>`?"""
+    """Is the gitdir the one of a submodule (`<super>/.git/modules/…`), with `folder` inside `<super>`?"""
     resolved = git_dir.resolve()
     for ancestor in resolved.parents:
         if ancestor.name == "modules" and ancestor.parent.name == ".git":
@@ -218,9 +215,9 @@ def _is_submodule_dir(git_dir, folder):
 
 
 def _points_back(git_dir, folder):
-    """Numa worktree, o gitdir guarda o caminho do `.git` dela (`<gitdir>/gitdir`, absoluto
-    ou relativo ao próprio gitdir): ele tem que ser o `.git` de `folder`. Sem esse arquivo,
-    só um submódulo conta (gitdir em `<super>/.git/modules/`, `folder` dentro de `<super>`)."""
+    """In a worktree, the gitdir holds the path of its `.git` (`<gitdir>/gitdir`, absolute or relative to the gitdir
+    itself): it must be the `.git` of `folder`. Without that file, only a submodule counts (gitdir in
+    `<super>/.git/modules/`, `folder` inside `<super>`)."""
     back = git_dir / "gitdir"
     if is_link(back):
         return False
@@ -237,14 +234,12 @@ def _points_back(git_dir, folder):
 
 
 def _is_worktree_root(folder):
-    """`folder` é a raiz de uma worktree (ou submódulo) cujo `.git` é um arquivo `gitdir: …`?
+    """Is `folder` the root of a worktree (or submodule) whose `.git` is a `gitdir: …` file?
 
-    Quem decide é o próprio git (`rev-parse`, com o mesmo endurecimento e sem
-    `core.fsmonitor`): o gitfile tem que apontar para um gitdir válido, que é uma
-    pasta de verdade, a raiz da worktree tem que ser a própria `folder` e, numa
-    worktree, o gitdir tem que apontar de volta para o `.git` dela — um gitfile
-    copiado para outra pasta não conta. Gitfile quebrado ou git ausente: não é
-    repositório."""
+    Git itself decides (`rev-parse`, with the same hardening and without `core.fsmonitor`): the gitfile must point to
+    a valid gitdir, which is a real folder, the root of the worktree must be `folder` itself and, in a worktree, the
+    gitdir must point back to its `.git`: a gitfile copied to another folder does not count. With a broken gitfile or
+    no git, it is not a repository."""
     found = _rev_parse_worktree(folder)
     if found is None:
         return False
@@ -262,11 +257,10 @@ def _is_worktree_root(folder):
 
 
 def is_repository(folder):
-    """A pasta é um repositório git? Uma PASTA `.git` de verdade, um arquivo `.git`
-    (gitfile de worktree ou submódulo) que o git confirma como a raiz desta pasta
-    (`_is_worktree_root`), ou um repositório *bare* (`HEAD`, `objects/` e `refs/`
-    no topo). Um link no lugar do `.git` apontaria para outro repositório, não para
-    a pasta que a pessoa está vendo: não conta."""
+    """Is the folder a git repository? A real `.git` FOLDER, a `.git` file (gitfile of a worktree or submodule) that
+    git confirms as the root of this folder (`_is_worktree_root`), or a *bare* repository (`HEAD`, `objects/` and
+    `refs/` at the top). A link in place of the `.git` would point to another repository, not to the folder that the
+    person is looking at: it does not count."""
     git_dir = folder / ".git"
     if is_link(git_dir):
         return False
@@ -283,24 +277,24 @@ def is_repository(folder):
 
 
 def _readable_dir(path):
-    """`path` é uma pasta que o git consegue ler? Uma que existe mas não abre (sem leitura ou sem
-    busca) levanta o EACCES, que a CLI relata como IO_ERROR: tomada por repositório, ela faria o
-    `git clone` falhar com "não é um repositório"; tomada por pasta comum, a cópia levaria lixo."""
+    """Is `path` a folder that git can read? One that exists but does not open (no read or no search permission)
+    raises EACCES, which the CLI reports as IO_ERROR: taken for a repository, it would make `git clone` fail with "not
+    a repository"; taken for a regular folder, the copy would bring junk."""
     if not strict_is_dir(path):
         return False
-    # Limites do `os.access`: confere o uid/gid REAL do processo (não o efetivo, que é o que o
-    # git usa; só difere sob setuid/sudo), e o efeito é só POSIX: no Windows ele olha apenas o
-    # atributo somente-leitura, então uma pasta passa sempre e uma ACL que nega leitura aparece
-    # depois, no `git clone`. Como root, tudo passa.
+    # Limits of `os.access`: it checks the REAL uid/gid of the process (not the effective one, which is what git uses;
+    # it only differs under setuid/sudo), and the effect is POSIX only: on Windows it only looks at the read-only
+    # attribute, so a folder always passes and an ACL that denies reading shows up later, in `git clone`. As root,
+    # everything passes.
     if not os.access(path, os.R_OK | os.X_OK):
         raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
     return True
 
 
 def _refuse_unconfirmed_gitfile(folder):
-    """Um `.git` que não é pasta (gitfile, link) e que o git não confirma como desta pasta
-    é recusado: copiar a pasta como comum instalaria a árvore de trabalho de outro
-    repositório (ou de nenhum) como se fosse o plugin."""
+    """A `.git` that is not a folder (gitfile, link) and that git does not confirm as belonging to this folder is
+    refused: copying the folder as a regular one would install the working tree of another repository (or of none) as
+    if it were the plugin."""
     # lenient: repository sniffing; copying a folder it cannot see raises later
     if os.path.lexists(folder / ".git") and not is_repository(folder):
         raise _refused(
@@ -315,11 +309,11 @@ def _refuse_unconfirmed_gitfile(folder):
 
 
 def parse_source(raw, *, commit=None, ref=None, subdir=None):
-    """`--source` (e `--commit`/`--ref`/`--subdir`) como `GitSource` ou `FolderSource`.
+    """`--source` (and `--commit`/`--ref`/`--subdir`) as `GitSource` or `FolderSource`.
 
-    Nada roda aqui: só confere a forma. Uma URL (`https://`, `git@`) é decidida antes de
-    olhar o disco: uma pasta com o mesmo texto nunca toma o lugar dela. Pasta comum não
-    aceita `--commit`/`--ref`/`--subdir` — eles só fazem sentido num repositório."""
+    Nothing runs here: it only checks the form. A URL (`https://`, `git@`) is decided before the disk is looked at: a
+    folder with the same text never takes its place. A regular folder does not accept `--commit`/`--ref`/`--subdir`:
+    they only make sense in a repository."""
     raw = str(raw).strip()
     if commit is not None:
         validate_commit(commit)
@@ -347,21 +341,18 @@ def parse_source(raw, *, commit=None, ref=None, subdir=None):
     return GitSource(validate_url(raw), commit, ref, subdir)
 
 
-# Configuração que vai em todo processo git, na linha de comando (vence qualquer
-# config de repositório ou global):
-# - `protocol.allow=never` com exceção só para `https` e `ssh`: nenhum outro
-#   transporte (`ext::` rodaria um comando arbitrário como "URL", `http://` sem TLS,
-#   `git://` sem autenticação, `file://` fora de uma pasta que a própria pessoa
-#   indicou) é aceito, nem via redirecionamento ou `url.<x>.insteadOf`.
-#   `protocol.file.allow=always` só entra para uma origem que é pasta local
-#   (`LOCAL_PROTOCOL`); `protocol.ext.allow=never` fica explícito.
-# - `transfer.fsckObjects=true`: objeto malformado vindo da origem é recusado no fetch.
-# - `init.templateDir=` vazio: o `git init` do clone não copia hook nem config de template.
-# - `core.hooksPath` para um diretório sem hooks desliga qualquer hook do clone;
-#   os três `filter.lfs.*` desarmam o smudge do Git LFS especificamente. Nenhum
-#   deles é o que realmente nos protege de um filtro malicioso arbitrário citado
-#   em `.gitattributes` — isso é a materialização manual do `install`, que nunca
-#   aciona filtro nenhum; estes são defesa em profundidade.
+# Configuration that goes in every git process, on the command line (it wins over any repository or global config):
+# - `protocol.allow=never` with an exception only for `https` and `ssh`: no other transport (`ext::` would run an
+#   arbitrary command as a "URL", `http://` without TLS, `git://` without authentication, `file://` outside a folder
+#   that the person named) is accepted, not even through a redirect or `url.<x>.insteadOf`.
+#   `protocol.file.allow=always` only goes in for an origin that is a local folder (`LOCAL_PROTOCOL`);
+#   `protocol.ext.allow=never` is explicit.
+# - `transfer.fsckObjects=true`: a malformed object from the origin is refused in the fetch.
+# - empty `init.templateDir=`: the `git init` of the clone does not copy hooks or config from a template.
+# - `core.hooksPath` to a folder without hooks turns off any hook of the clone; the three `filter.lfs.*` disarm the
+#   smudge of Git LFS specifically. None of them is what really protects us from an arbitrary malicious filter named
+#   in `.gitattributes`: that is the manual materialization of `install`, which never triggers any filter; these are
+#   defense in depth.
 GIT_HARDENING = [
     "-c",
     "protocol.allow=never",
@@ -388,16 +379,13 @@ LOCAL_PROTOCOL = ["-c", "protocol.file.allow=always"]
 
 
 def has_core_ssh_command(env):
-    """`git config --global --includes --get core.sshCommand` já configurado
-    pela pessoa — nesse caso o próprio git já sabe como conectar (e não
-    precisamos, nem devemos, empurrar um `GIT_SSH_COMMAND` nosso por cima).
-    `--global` de propósito: isto roda antes de existir repositório, então sem
-    `--global` a busca cairia no cwd deste processo, que pode por acaso estar
-    dentro de outro repositório qualquer. `--includes` resolve
-    `[include]`/`[includeIf]` do config global, senão um `core.sshCommand`
-    guardado num arquivo incluído passaria despercebido. Roda na pasta neutra de
-    `_neutral_cwd`, como o `run_git` sem `cwd`: um `includeIf "gitdir:..."` não
-    vê o repositório em que a pessoa está."""
+    """Is `core.sshCommand` already set by the person (`git config --global --includes --get core.sshCommand`)? In
+    that case git itself already knows how to connect, and we do not need to (and must not) push our own
+    `GIT_SSH_COMMAND` over it. `--global` on purpose: this runs before a repository exists, so without `--global` the
+    search would fall on the cwd of this process, which may happen to be inside some other repository. `--includes`
+    resolves `[include]`/`[includeIf]` of the global config; without it, a `core.sshCommand` kept in an included file
+    would go unnoticed. It runs in the neutral folder of `_neutral_cwd`, like `run_git` without `cwd`: an
+    `includeIf "gitdir:..."` does not see the repository in which the person is."""
     git = shutil.which("git")
     if not git:
         return False
@@ -414,28 +402,25 @@ def has_core_ssh_command(env):
             timeout=10,
             check=False,
         )
-    # `--get` sai 1 quando a chave não existe: isso é resposta, não falha.
+    # `--get` exits 1 when the key does not exist: that is an answer, not a failure.
     _log_git(["config"], started, "ok" if done.returncode in (0, 1) else "error", done.returncode)
     return bool(done.stdout.strip())
 
 
-# GIT_* que não redirecionam o git pra um repositório/config diferente do
-# clone que acabamos de criar, e que a pessoa pode legitimamente precisar:
-# CA customizada (proxy corporativo, registro interno) sem elas quebraria todo
-# clone HTTPS que dependesse dela. Só voltam se já estivessem no ambiente de
-# quem chamou; nunca inventamos valor pra elas.
+# GIT_* that do not redirect git to a repository/config other than the clone that we just created, and that the person
+# may legitimately need: without them, a custom CA (corporate proxy, internal registry) would break every HTTPS clone
+# that depends on it. They only come back if they were already in the caller's environment; we never make up a value
+# for them.
 SAFE_GIT_ENV = ("GIT_SSL_CAINFO", "GIT_SSL_CAPATH")
 
 
 def git_env(ssh=False):
-    """Ambiente do subprocesso git: toda variável `GIT_*` herdada é removida
-    primeiro — nenhuma delas (`GIT_DIR`, `GIT_CONFIG_GLOBAL`, `GIT_COMMON_DIR`,
-    `GIT_CONFIG_COUNT`, etc.) tem uso legítimo aqui, e preservar qualquer uma
-    por engano reabriria a porta que estamos fechando (redirecionar o git pra
-    um `.git`/índice/config que não é o do clone que acabamos de criar). Só
-    depois disso o código volta a acrescentar, de propósito, as poucas que
-    ele mesmo decide usar — as fixas, as de `SAFE_GIT_ENV` quando a pessoa já
-    as tinha, e (só pra fonte SSH) a de conexão."""
+    """Environment of the git subprocess: every inherited `GIT_*` variable is removed first. None of them (`GIT_DIR`,
+    `GIT_CONFIG_GLOBAL`, `GIT_COMMON_DIR`, `GIT_CONFIG_COUNT`, etc.) has a legitimate use here, and keeping any of
+    them by mistake would reopen the door that we are closing (redirecting git to a `.git`/index/config that is not
+    the one of the clone that we just created). Only after that does the code add back, on purpose, the few that it
+    decides to use: the fixed ones, the ones in `SAFE_GIT_ENV` when the person already had them, and (only for an SSH
+    source) the connection one."""
     original = os.environ
     env = {k: v for k, v in original.items() if not k.startswith("GIT_")}
     for key in SAFE_GIT_ENV:
@@ -446,18 +431,18 @@ def git_env(ssh=False):
     env["GIT_LFS_SKIP_SMUDGE"] = "1"
     if not ssh:
         return env
-    # SSH sem terminal para responder a um prompt de host novo/senha trava o
-    # processo; só usamos o `BatchMode=yes` de reserva quando a pessoa não já
-    # tem a própria forma de conectar (variável de ambiente ou `core.sshCommand`).
+    # SSH without a terminal to answer a new host/password prompt hangs the process; we only use `BatchMode=yes` as a
+    # fallback when the person does not already have their own way to connect (environment variable or
+    # `core.sshCommand`).
     user_ssh_command = original.get("GIT_SSH_COMMAND")
     user_ssh = original.get("GIT_SSH")
     if user_ssh_command:
         env["GIT_SSH_COMMAND"] = user_ssh_command
     elif user_ssh:
         env["GIT_SSH"] = user_ssh
-        # GIT_SSH_VARIANT (ex.: "ssh" x "putty"/"plink") só faz sentido junto
-        # com GIT_SSH — diz ao git como montar os argumentos pro cliente
-        # legado que essa variável aponta; sem GIT_SSH não há o que descrever.
+        # GIT_SSH_VARIANT (example: "ssh" or "putty"/"plink") only makes sense together with GIT_SSH: it tells git how
+        # to build the arguments for the legacy client that this variable points to; without GIT_SSH there is nothing
+        # to describe.
         if "GIT_SSH_VARIANT" in original:
             env["GIT_SSH_VARIANT"] = original["GIT_SSH_VARIANT"]
     elif not has_core_ssh_command(env):
@@ -465,12 +450,12 @@ def git_env(ssh=False):
     return env
 
 
-# Subcomandos que falam com a origem (rede ou outro repositório): os outros leem só o clone local.
+# Subcommands that talk to the origin (network or another repository): the others only read the local clone.
 _REMOTE_OPS = ("fetch", "ls-remote", "clone")
 
 
 def _git_op(args):
-    """O subcomando do git em `args` (`fetch`, `ls-remote`, `cat-file`…), sem os `-c nome=valor` do começo."""
+    """The git subcommand in `args` (`fetch`, `ls-remote`, `cat-file`…), without the leading `-c name=value` pairs."""
     rest = list(args)
     while rest[:1] == ["-c"]:
         del rest[:2]
@@ -478,9 +463,9 @@ def _git_op(args):
 
 
 def _log_git(args, started, status, exit_code):
-    """Uma linha `subprocess` por processo git: a rede em INFO, a leitura do clone em DEBUG, a falha em WARNING.
+    """One `subprocess` line per git process: the network at INFO, reading the clone at DEBUG, a failure at WARNING.
 
-    Só o subcomando, a duração e o código de saída: nunca a linha de comando, que traz a URL ou um caminho.
+    Only the subcommand, the duration and the exit code: never the command line, which carries the URL or a path.
     """
     op = _git_op(args)
     level = logging.WARNING if status != "ok" else logging.INFO if op in _REMOTE_OPS else logging.DEBUG
@@ -497,13 +482,13 @@ def _log_git(args, started, status, exit_code):
 
 
 def run_git(args, cwd=None, ssh=False, binary=False, local=False):
-    """Roda `git <GIT_HARDENING> <args>` com `git_env`; saída não zero vira `ValueError`.
+    """Run `git <GIT_HARDENING> <args>` with `git_env`; a non-zero exit becomes `ValueError`.
 
-    `local=True` (origem que é pasta local) libera o transporte `file://`. Sem `cwd` (o `ls-remote`, o
-    `init` e o `clone --bare`, que rodam antes de existir um clone), o git roda numa pasta temporária
-    vazia, com `GIT_CEILING_DIRECTORIES` na pasta de cima: nunca acha nem lê o repositório em que a
-    pessoa está (um `url.<x>.insteadOf` ou `core.sshCommand` dali mudaria a busca). Quem passa caminho
-    nos `args` o passa absoluto."""
+    `local=True` (an origin that is a local folder) allows the `file://` transport. Without `cwd` (`ls-remote`, `init`
+    and `clone --bare`, which run before a clone exists), git runs in an empty temporary folder, with
+    `GIT_CEILING_DIRECTORIES` set to the folder above: it never finds or reads the repository in which the person is
+    (a `url.<x>.insteadOf` or `core.sshCommand` from there would change the fetch). Whoever passes a path in `args`
+    passes it absolute."""
     git = shutil.which("git")
     if not git:
         raise _refused(
@@ -519,14 +504,14 @@ def run_git(args, cwd=None, ssh=False, binary=False, local=False):
 
 @contextlib.contextmanager
 def _neutral_cwd(env):
-    """Uma pasta temporária vazia (`gb-git-*`) e uma cópia de `env` com `GIT_CEILING_DIRECTORIES` na pasta de
-    cima: o git que roda ali não acha o repositório em que a pessoa está. `env` não muda."""
+    """An empty temporary folder (`gb-git-*`) and a copy of `env` with `GIT_CEILING_DIRECTORIES` set to the folder
+    above: git running there does not find the repository in which the person is. `env` does not change."""
     with effects.temp_dir(prefix="gb-git-") as neutral:
         yield neutral, {**env, "GIT_CEILING_DIRECTORIES": str(Path(neutral).parent)}
 
 
 def _spawn_git(command, args, cwd, env, binary):
-    """O processo de `run_git` (`command` é a linha inteira; `args`, só o que vai no log)."""
+    """The process of `run_git` (`command` is the whole line; `args`, only what goes to the log)."""
     text_kwargs = {} if binary else {"text": True, "encoding": "utf-8", "errors": "replace"}
     started = time.monotonic()
     try:
@@ -554,19 +539,19 @@ def _spawn_git(command, args, cwd, env, binary):
 
 
 def git_text(args, cwd=None, ssh=False, local=False):
-    """`run_git` em modo texto, sem espaço nas pontas."""
+    """`run_git` in text mode, without leading or trailing spaces."""
     return run_git(args, cwd=cwd, ssh=ssh, local=local).strip()
 
 
 def _transport(spec):
-    """`(uri, ssh, local)` para falar com a origem de `spec`."""
+    """`(uri, ssh, local)` to talk to the origin of `spec`."""
     if is_remote(spec.repo):
         return spec.repo, is_ssh(spec.repo), False
     return Path(spec.repo).as_uri(), False, True
 
 
 def _ref_names(ref):
-    """Nomes completos que `ref` pode ser na origem: `HEAD`, `refs/…` como veio, ou branch e tag."""
+    """Full names that `ref` can have at the origin: `HEAD`, `refs/…` as it came, or branch and tag."""
     if ref in (None, "HEAD"):
         return ["HEAD"]
     if ref.startswith("refs/"):
@@ -575,10 +560,10 @@ def _ref_names(ref):
 
 
 def resolve_ref(spec):
-    """`(nome completo, commit)` de `spec.ref` (ausente vale `HEAD`) na origem, via `git ls-remote`.
+    """`(full name, commit)` of `spec.ref` (missing means `HEAD`) at the origin, through `git ls-remote`.
 
-    Tag anotada vale pelo commit a que aponta (`^{}`). Um nome que é branch e tag ao
-    mesmo tempo é ambíguo e recusado: escreva `refs/heads/<nome>` ou `refs/tags/<nome>`."""
+    An annotated tag counts as the commit it points to (`^{}`). A name that is a branch and a tag at the same time is
+    ambiguous and refused: write `refs/heads/<name>` or `refs/tags/<name>`."""
     ref = spec.ref or "HEAD"
     names = _ref_names(ref)
     uri, ssh, local = _transport(spec)
@@ -611,10 +596,10 @@ def resolve_ref(spec):
 
 
 def tree_entry(clone, commit, path):
-    """`(modo, tipo, sha, tamanho)` de `path` no `commit` do clone, ou `None` se não existe.
+    """`(mode, type, sha, size)` of `path` in the `commit` of the clone, or `None` if it does not exist.
 
-    `git ls-tree -l <commit> -- <path>` mostra a própria entrada (uma pasta aparece
-    como `040000 tree`, sem descer nela); tamanho é `None` para pasta e submódulo."""
+    `git ls-tree -l <commit> -- <path>` shows the entry itself (a folder appears as `040000 tree`, without going into
+    it); size is `None` for a folder and a submodule."""
     raw = git_text(["ls-tree", "-l", "-z", commit, "--", path], cwd=clone)
     for record in raw.split("\0"):
         meta, _, name = record.partition("\t")
@@ -625,7 +610,7 @@ def tree_entry(clone, commit, path):
 
 
 def _peeled_commit(clone, rev):
-    """O commit de `rev` no clone (`rev-parse --verify <rev>^{commit}`), ou `None`."""
+    """The commit of `rev` in the clone (`rev-parse --verify <rev>^{commit}`), or `None`."""
     try:
         return git_text(["rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"], cwd=clone)
     except ValueError:
@@ -633,13 +618,13 @@ def _peeled_commit(clone, rev):
 
 
 def _fetch_one(spec, clone, rev):
-    """`git fetch --depth 1 <origem> <rev>` no clone: só esse commit, sem tags."""
+    """`git fetch --depth 1 <origin> <rev>` in the clone: only that commit, without tags."""
     uri, ssh, local = _transport(spec)
     git_text(["fetch", "--quiet", "--no-tags", "--depth", "1", "--", uri, rev], cwd=clone, ssh=ssh, local=local)
 
 
 def _fetch_ref_tip(spec, clone, sha, ref_name):
-    """Reserva do fetch por sha: `fetch --depth 1 <ref>`, e a ponta tem que ser `sha`."""
+    """Fallback of the fetch by sha: `fetch --depth 1 <ref>`, and the tip must be `sha`."""
     try:
         _fetch_one(spec, clone, ref_name)
     except ValueError as exc:
@@ -656,7 +641,7 @@ def _fetch_ref_tip(spec, clone, sha, ref_name):
 
 
 def _fetch_commit(spec, clone):
-    """O `fetch` em si (ver `fetch`): devolve o sha, já conferido no clone."""
+    """The `fetch` itself (see `fetch`): return the sha, already checked in the clone."""
     if spec.commit is not None:
         sha, ref_name = validate_commit(spec.commit), validate_ref(spec.ref or "HEAD")
     else:
@@ -675,12 +660,12 @@ def _fetch_commit(spec, clone):
 
 
 def fetch(spec, clone):
-    """Traz para `clone` (criado aqui, vazio) só o commit de `spec` e devolve o sha dele.
+    """Bring only the commit of `spec` to `clone` (created here, empty) and return its sha.
 
-    Sem `spec.commit`, resolve `spec.ref` antes (`resolve_ref`). Busca o commit pelo
-    sha (`fetch --depth 1 <sha>`); servidor que não entrega commit por sha recebe
-    `fetch --depth 1 <ref>`, e a ponta dessa ref tem que ser o próprio sha — senão,
-    recusa. Depois, `<sha>^{commit}` no clone tem que ser o sha pedido."""
+    Without `spec.commit`, it resolves `spec.ref` first (`resolve_ref`). It fetches the commit by sha
+    (`fetch --depth 1 <sha>`); a server that does not deliver a commit by sha gets `fetch --depth 1 <ref>`, and the
+    tip of that ref must be the sha itself; otherwise, it refuses. Then `<sha>^{commit}` in the clone must be the
+    requested sha."""
     host, pinned = repo_host(spec.repo), spec.commit is not None
     logs.event(_log, logging.INFO, "git_fetch_start", host=host, pinned=pinned, ref_given=spec.ref is not None)
     started = time.monotonic()
@@ -712,22 +697,22 @@ def fetch(spec, clone):
 
 
 def _fetch_history(spec, clone, rev):
-    """`git fetch --filter=tree:0 origin <rev>` no clone da história: o commit e os
-    ancestrais que faltam, sem árvore nem blob. Nunca `--depth`: um fetch raso cortaria o
-    commit do pai, e `merge-base` diria que ele não descende de nada. Pelo remote `origin`
-    do clone parcial, não pela URI: com a URI, o git grava um segundo promisor remote, e o
-    git 2.20 a 2.23 recusa `--filter` fora do remote de `extensions.partialclone`."""
+    """`git fetch --filter=tree:0 origin <rev>` in the history clone: the commit and the missing ancestors, without
+    trees or blobs. Never `--depth`: a shallow fetch would cut the commit off from its parent, and `merge-base` would
+    say that it descends from nothing. Through the `origin` remote of the partial clone, not through the URI: with the
+    URI, git records a second promisor remote, and git 2.20 to 2.23 refuses `--filter` outside the remote of
+    `extensions.partialclone`."""
     _uri, ssh, local = _transport(spec)
     git_text(["fetch", "--quiet", "--no-tags", "--filter=tree:0", "--", "origin", rev], cwd=clone, ssh=ssh, local=local)
 
 
 def descends_from(spec, old, new):
-    """`new` descende de `old` (ou é ele) na história da origem de `spec`?
+    """Does `new` descend from `old` (or is it the same) in the history of the origin of `spec`?
 
-    Clona só o grafo de commits (`--bare --filter=tree:0`, sem checkout nem blob) numa
-    pasta temporária e pergunta `merge-base --is-ancestor`. Um `new` que as branches não
-    alcançam (só uma tag, por exemplo) é buscado com a história dele (`_fetch_history`).
-    `old` que a origem não tem mais (história reescrita) conta como "não descende"."""
+    It clones only the commit graph (`--bare --filter=tree:0`, without checkout or blobs) into a temporary folder and
+    asks `merge-base --is-ancestor`. A `new` that the branches do not reach (only a tag, for example) is fetched with
+    its history (`_fetch_history`). An `old` that the origin no longer has (rewritten history) counts as "does not
+    descend"."""
     if old == new:
         return True
     uri, ssh, local = _transport(spec)
@@ -751,9 +736,9 @@ def descends_from(spec, old, new):
 
 
 def tip_warning(spec, commit):
-    """Aviso da prévia quando `spec.ref` foi dada e `commit` não é a ponta dela na origem
-    (ou a ref não existe mais): um commit de fork, servido pela rede de forks do GitHub,
-    também chega pelo sha. `None` sem ref ou com o commit na ponta."""
+    """Warning in the preview when `spec.ref` was given and `commit` is not its tip at the origin (or the ref no
+    longer exists): a commit from a fork, served by GitHub's fork network, also arrives by sha. `None` without a ref
+    or with the commit at the tip."""
     if not spec.ref:
         return None
     try:

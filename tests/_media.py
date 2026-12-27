@@ -1,15 +1,15 @@
-"""Geração de mídia sintética com FFmpeg (`lavfi`) para os testes de ciclo real.
+"""Synthetic media made with FFmpeg (`lavfi`) for the real-cycle tests.
 
-Reúne os ~16 blocos hoje espalhados por `test_cli.py`, `test_core.py`,
+It gathers the ~16 blocks now spread over `test_cli.py`, `test_core.py`,
 `test_inspect.py`, `test_guidance.py`, `test_nasa_spaced_urls.py`,
-`test_instagram_recovery.py`, `test_social_recovery.py` e `test_workflow.py`.
-Os três `synth_*` chamam `subprocess.run(..., check=True)` sem capturar
-saída — o mesmo formato usado em todo bloco existente — e as flags/ordem do
-`ffmpeg` são as já usadas hoje, só parametrizadas.
+`test_instagram_recovery.py`, `test_social_recovery.py` and `test_workflow.py`.
+The three `synth_*` helpers call `subprocess.run(..., check=True)` without capturing
+the output, the same form used in every existing block. The `ffmpeg` flags and
+their order are the ones already in use, only parameterized.
 
-`skip_unless_ffmpeg` é o mesmo `unittest.skipUnless(shutil.which("ffmpeg"), …)`
-repetido em cada método de teste que sintetiza mídia; importe e aplique como
-decorador.
+`skip_unless_ffmpeg` is the same `unittest.skipUnless(shutil.which("ffmpeg"), …)`
+repeated on each test method that synthesizes media; import it and apply it as a
+decorator.
 """
 
 import shutil
@@ -20,7 +20,7 @@ skip_unless_ffmpeg = unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg require
 
 
 def synth_video(path, size="160x90", duration=6, rate=10, pattern="testsrc"):
-    """Vídeo sintético H.264/yuv420p via `lavfi` (`testsrc` ou `testsrc2`)."""
+    """Synthetic H.264/yuv420p video from `lavfi` (`testsrc` or `testsrc2`)."""
     subprocess.run(
         [
             "ffmpeg",
@@ -41,7 +41,7 @@ def synth_video(path, size="160x90", duration=6, rate=10, pattern="testsrc"):
 
 
 def synth_image(path, color="red", size="64x64"):
-    """Imagem sintética de um frame via `lavfi` `color=`."""
+    """Synthetic one-frame image from `lavfi` `color=`."""
     subprocess.run(
         [
             "ffmpeg",
@@ -60,7 +60,7 @@ def synth_image(path, color="red", size="64x64"):
 
 
 def synth_audio(path, frequency=440, duration=1):
-    """Áudio sintético AAC via `lavfi` `sine=`."""
+    """Synthetic AAC audio from `lavfi` `sine=`."""
     subprocess.run(
         [
             "ffmpeg",

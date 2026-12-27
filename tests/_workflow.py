@@ -1,9 +1,9 @@
-"""Leitura mínima dos workflows do GitHub Actions deste repositório, sem dependência de YAML.
+"""Minimal reader of this repository's GitHub Actions workflows, with no YAML dependency.
 
-Cobre só o formato que `.github/workflows/*.yml` usa: jobs com 2 espaços, `steps:` com 4,
-cada passo aberto por `      - ` e as chaves dele com 8; `run: |` em bloco literal e
-`env:`/`with:` como mapas de uma linha por chave. O suficiente para os testes lerem os
-passos e executarem os blocos `run:` como o runner faria.
+It covers only the format that `.github/workflows/*.yml` uses: jobs with 2 spaces, `steps:` with 4,
+each step opened by `      - ` and its keys with 8; `run: |` as a literal block and
+`env:`/`with:` as maps with one line per key. Enough for the tests to read the
+steps and run the `run:` blocks as the runner would.
 """
 
 import re
@@ -19,7 +19,7 @@ _BLOCK_INDENT = " " * 10
 
 @dataclass
 class Step:
-    """Um passo de job: nome, Action usada, `env`, `with` e o script de `run`."""
+    """One step of a job: name, Action used, `env`, `with` and the `run` script."""
 
     name: str = ""
     uses: str = ""
@@ -32,7 +32,7 @@ class Step:
 def _scalar(value: str) -> str:
     value = value.strip()
     if not value.startswith(("'", '"')):
-        value = re.sub(r"\s+#.*$", "", value)  # comentário no fim da linha, como o da versão da Action
+        value = re.sub(r"\s+#.*$", "", value)  # comment at the end of the line, like the one with the Action version
     if len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
         return value[1:-1]
     return value
@@ -102,6 +102,6 @@ def _parse_step(chunk: list[str]) -> Step:
 
 
 def workflow_steps(path: Path) -> dict[str, list[Step]]:
-    """Passos de cada job do workflow, na ordem do arquivo."""
+    """Steps of each job of the workflow, in file order."""
     text = path.read_text(encoding="utf-8")
     return {job: [_parse_step(chunk) for chunk in _step_chunks(body)] for job, body in _job_bodies(text).items()}

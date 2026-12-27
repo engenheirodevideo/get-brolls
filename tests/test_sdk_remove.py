@@ -1,4 +1,4 @@
-"""`plugins --action remove`: dois passos, estado limpo, `plugin-data` preservado."""
+"""`plugins --action remove`: two steps, clean state, `plugin-data` kept."""
 
 import json
 import os
@@ -6,7 +6,7 @@ import time
 import unittest
 import uuid
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _symlink import needs_symlink
 from test_sdk_install import InstallTestCase, write_plugin
@@ -24,7 +24,7 @@ class RemoveTests(InstallTestCase):
 
     @needs_symlink
     def test_remove_of_symlinked_folder_unlinks_without_touching_target(self):
-        target = write_plugin(self.work / "fora" / "demo")
+        target = write_plugin(self.work / "elsewhere" / "demo")
         root = self.home / "plugins"
         root.mkdir(parents=True)
         (root / "demo").symlink_to(target, target_is_directory=True)
@@ -62,18 +62,18 @@ class RemoveTests(InstallTestCase):
             with self.subTest(plugin_id=bad), self.assertRaises(ValueError):
                 remove.remove(bad, confirm=True)
         folder = self.installed()
-        (self.home / "plugins.json").write_text("{nao é json", encoding="utf-8")
+        (self.home / "plugins.json").write_text("{not json", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             remove.remove("demo", confirm=True)
         self.assertIn("plugins.json", str(ctx.exception))
         self.assertTrue(folder.is_dir())
 
     def test_orphan_state_entry_can_be_removed(self):
-        state = {"enabled": {}, "sources": {"demo": {"source": "/sumiu", "commit": None}}}
+        state = {"enabled": {}, "sources": {"demo": {"source": "/gone", "commit": None}}}
         (self.home / "plugins.json").write_text(json.dumps(state), encoding="utf-8")
         preview = remove.remove("demo", confirm=False)
         self.assertIsNone(preview["plugin"])
-        self.assertEqual({"source": "/sumiu", "commit": None}, preview["state"]["source"])
+        self.assertEqual({"source": "/gone", "commit": None}, preview["state"]["source"])
         remove.remove("demo", confirm=True)
         self.assertNotIn("demo", self.state().get("sources", {}))
         with self.assertRaises(ValueError) as ctx:

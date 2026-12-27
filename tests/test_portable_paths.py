@@ -1,8 +1,8 @@
-"""Caminhos da pasta pessoal na saída: `~` ou `$GB_HOME/…` onde o CLI_CONTRACT promete.
+"""Paths of the personal folder in the output: `~` or `$GB_HOME/…` where CLI_CONTRACT promises it.
 
-`client add|list|show` e `plugins list|install` não mostram o caminho absoluto da pasta
-pessoal; `path` de componente do `roteiro check` é dado para máquina e fica absoluto
-(documentado em docs/CLI_CONTRACT.md).
+`client add|list|show` and `plugins list|install` do not show the absolute path of the personal
+folder; the component `path` of `roteiro check` is data for a machine and stays absolute
+(documented in docs/CLI_CONTRACT.md).
 """
 
 import json
@@ -14,7 +14,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import CLI_ARGV
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
@@ -38,17 +38,17 @@ class PortablePathTests(unittest.TestCase):
         self.assertNotIn(str(self.user), text)
 
     def test_client_add_list_show_hide_the_home(self):
-        (self.user / "clientes").mkdir()
-        added = self.cli("client", "--action", "add", "--slug", "acme", "--root", self.user / "clientes")
-        # O `--root` digitado volta como digitado (mais o cliente); o resto da saída sem a pasta pessoal.
-        self.assertEqual(str(self.user / "clientes" / "acme"), added["client"].pop("root"))
+        (self.user / "clients").mkdir()
+        added = self.cli("client", "--action", "add", "--slug", "acme", "--root", self.user / "clients")
+        # The typed `--root` comes back as typed (plus the client); the rest of the output has no personal folder.
+        self.assertEqual(str(self.user / "clients" / "acme"), added["client"].pop("root"))
         self.assert_no_home(added)
-        # `list` e `show` devolvem a pasta como registrada no `add` (dado da pessoa); o resto, sem a pasta pessoal.
+        # `list` and `show` give the folder as `add` registered it (the person's data); the rest has no personal folder.
         listed = self.cli("client", "--action", "list")
-        self.assertEqual(str(self.user / "clientes" / "acme"), listed["clients"][0].pop("root"))
+        self.assertEqual(str(self.user / "clients" / "acme"), listed["clients"][0].pop("root"))
         self.assert_no_home(listed)
         shown = self.cli("client", "--action", "show", "--slug", "acme")
-        self.assertEqual(str(self.user / "clientes" / "acme"), shown["client"].pop("root"))
+        self.assertEqual(str(self.user / "clients" / "acme"), shown["client"].pop("root"))
         self.assert_no_home(shown)
 
     def test_plugins_install_and_list_hide_the_home(self):
@@ -65,13 +65,13 @@ class PortablePathTests(unittest.TestCase):
         listed = self.cli("plugins", "--action", "list")
         self.assertEqual("$GB_HOME/plugins", listed["plugins_dir"])
         self.assert_no_home(listed["plugins"])
-        # O plugins.json guarda o caminho de verdade: o update relê a origem dele.
+        # plugins.json keeps the real path: update reads the origin from it again.
         state = json.loads((self.home / "plugins.json").read_text(encoding="utf-8"))
         self.assertEqual(str(source), state["sources"]["demo"]["source"])
 
 
 class TildeProjectTests(unittest.TestCase):
-    """`--project '~/…'` com o `~` cru (entre aspas, `--project=~/…`, PowerShell) vale a pasta pessoal."""
+    """`--project '~/…'` with a raw `~` (in quotes, `--project=~/…`, PowerShell) means the personal folder."""
 
     def test_project_with_tilde_is_expanded_once(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -114,26 +114,26 @@ class TildeProjectTests(unittest.TestCase):
 
 
 class PluginsErrorTests(unittest.TestCase):
-    """`plugins_error` do `capabilities` e do `doctor` sai sem o caminho da instalação."""
+    """`plugins_error` of `capabilities` and of `doctor` comes out without the installation path."""
 
     def broken(self):
         home = loader.home_dir()
         return unittest.mock.patch.object(
-            loader, "inventory", side_effect=ValueError(f"{home / 'plugins.json'} quebrado")
-        ), unittest.mock.patch.object(loader, "entries", side_effect=ValueError(f"{home / 'plugins.json'} quebrado"))
+            loader, "inventory", side_effect=ValueError(f"{home / 'plugins.json'} broken")
+        ), unittest.mock.patch.object(loader, "entries", side_effect=ValueError(f"{home / 'plugins.json'} broken"))
 
     def test_capabilities_plugins_error_is_portable(self):
         inventory, _entries = self.broken()
         with inventory:
             manifest = capabilities.describe(cli.build_parser())
-        self.assertEqual("$GB_HOME/plugins.json quebrado", manifest["plugins_error"])
+        self.assertEqual("$GB_HOME/plugins.json broken", manifest["plugins_error"])
 
     def test_doctor_plugins_error_is_portable(self):
         _inventory, entries = self.broken()
         result = {}
         with entries:
             commands._doctor_plugin_inventory(result, {"missing": [], "optional": []})  # pylint: disable=protected-access
-        self.assertEqual("$GB_HOME/plugins.json quebrado", result["plugins_error"])
+        self.assertEqual("$GB_HOME/plugins.json broken", result["plugins_error"])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Trava da biblioteca: dono pelo inode, recriação sem hardlink, sobras `.stale.*` e leitura do índice."""
+"""Library lock: owner by inode, recreation without a hardlink, `.stale.*` leftovers and the read of the index."""
 
 import errno
 import json
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
 from _cli import run_cli
 from test_library import LibraryBase
@@ -68,7 +68,7 @@ class RecreationFailureTests(LockTakeoverBase):
             self.assertLogs("getbrolls.library", level="WARNING") as logged,
             self.assertRaises(LockedError),
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(seen, "the takeover must have happened")
         self.assertFalse(library.index_path().exists(), "the other holder's lock was displaced: nobody may enter")
         self.assertTrue(path.exists(), "the other holder's lock is back under its name")
@@ -97,7 +97,7 @@ class RecreationFailureTests(LockTakeoverBase):
             self.assertLogs("getbrolls.library", level="WARNING") as logged,
             self.assertRaisesRegex(LockedError, "Input/output error"),
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertEqual([path], failed)
         self.assertFalse(library.index_path().exists(), "entering here runs alongside the displaced holder")
         self.assertFalse(path.exists(), "nothing was created under the name after the failed recreation")
@@ -165,18 +165,18 @@ class OwnerlessRecreationTests(LockTakeoverBase):
             self.assertLogs("getbrolls.library", level="WARNING"),
             self.assertRaises(LockedError),
         ):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertAlmostEqual(renewed, path.stat().st_mtime, delta=1.0)
         # Nobody owns it (its holder released another inode): once its original age passes the limit, it is taken.
         old = time.time() - library.STALE_LOCK_S - 1
         os.utime(path, (old, old))
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launch", "youtube", "hit")
         self.assertFalse(path.exists())
         self.assertTrue(library.index_path().exists())
 
 
 class StaleLeftoverSweepTests(LockTakeoverBase):
-    """Sobras `index.lock.stale.*` velhas saem com a trava na mão; as recentes ficam (outro processo na troca)."""
+    """Old `index.lock.stale.*` leftovers go while the lock is held; recent ones stay (another process mid-takeover)."""
 
     def _leftover(self, name, age):
         path = library.library_dir() / name
@@ -191,7 +191,7 @@ class StaleLeftoverSweepTests(LockTakeoverBase):
         recent = self._leftover("index.lock.stale.12.bbbbbbbb", library.STALE_LOCK_S - 10)
         between = self._leftover("index.lock.stale.13.cccccccc", library.STALE_LOCK_S + 5)
         unrelated = self._leftover("index.lock.other", library.STALE_GRAVE_S + 60)
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launch", "youtube", "hit")
         self.assertFalse(old.exists())
         self.assertTrue(recent.exists(), "a recent leftover may be in the middle of another process's takeover")
         self.assertTrue(between.exists())
@@ -202,7 +202,7 @@ class StaleLeftoverSweepTests(LockTakeoverBase):
         folder.mkdir(parents=True)
         old = time.time() - library.STALE_GRAVE_S - 60
         os.utime(folder, (old, old))
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(folder.is_dir())
 
     @unittest.skipUnless(hasattr(os, "symlink") and os.utime in os.supports_follow_symlinks, "needs symlinks")
@@ -214,7 +214,7 @@ class StaleLeftoverSweepTests(LockTakeoverBase):
         link.symlink_to(target)
         old = time.time() - library.STALE_GRAVE_S - 60
         os.utime(link, (old, old), follow_symlinks=False)
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(link.is_symlink(), "an old link under a leftover name is not a regular file")
         self.assertEqual("kept", target.read_text(encoding="utf-8"))
 
@@ -228,14 +228,14 @@ class StaleLeftoverSweepTests(LockTakeoverBase):
             return real_unlink(path, *args, **kwargs)
 
         with patch.object(library.effects, "unlink", unlink):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(old.exists())
         self.assertTrue(library.index_path().exists())
 
     def test_a_folder_that_cannot_be_listed_does_not_fail_the_write(self):
         old = self._leftover("index.lock.stale.17.abababab", library.STALE_GRAVE_S + 60)
         with patch.object(Path, "glob", side_effect=PermissionError(errno.EACCES, "Permission denied")):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(old.exists())
         self.assertTrue(library.index_path().exists())
 
@@ -243,12 +243,12 @@ class StaleLeftoverSweepTests(LockTakeoverBase):
         old = self._leftover("index.lock.stale.16.ffffffff", library.STALE_GRAVE_S + 60)
         self._lock(1)
         with patch.object(library, "LOCK_TIMEOUT_S", 0.05), self.assertRaises(LockedError):
-            library.learn_query("foguete decolando", "youtube", "hit")
+            library.learn_query("rocket launch", "youtube", "hit")
         self.assertTrue(old.exists())
 
 
 class IndexReadRefusalTests(LibraryBase):
-    """`load_index` lê pelo `json_read`: arquivo hostil é a mesma recusa de JSON inválido, nunca INTERNAL_ERROR."""
+    """`load_index` reads through `json_read`: a hostile file gets the invalid JSON refusal, never INTERNAL_ERROR."""
 
     HOSTILE = (
         ("deep", b"[" * 100_000 + b"]" * 100_000),
@@ -280,7 +280,7 @@ class IndexReadRefusalTests(LibraryBase):
     def test_library_search_on_a_too_deep_index_is_invalid_data(self):
         self._write(self.HOSTILE[0][1])
         error = run_cli(
-            "library", "--search", "foguete", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
+            "library", "--search", "rocket", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
         )
         self.assertEqual("INVALID_DATA", error["error_code"])
 
@@ -289,14 +289,14 @@ class IndexReadRefusalTests(LibraryBase):
         event = {"warnings": [], "state_committed": False}
         token = runtime.ACTIVE.set(event)
         try:
-            self.assertEqual([], library.hints("foguete"))
+            self.assertEqual([], library.hints("rocket"))
         finally:
             runtime.ACTIVE.reset(token)
         self.assertEqual(["LIBRARY_INDEX_UNREADABLE"], [w["code"] for w in event["warnings"]])
 
     def test_a_valid_index_loads_and_saves_byte_identical(self):
-        library.learn_query("foguete decolando", "youtube", "hit")
-        library.learn_preference("Prefiro plano aberto de foguete, sem corte seco.")
+        library.learn_query("rocket launch", "youtube", "hit")
+        library.learn_preference("I prefer a wide shot of the rocket, with no hard cut.")
         before = library.index_path().read_bytes()
         library.save_index(library.load_index())
         self.assertEqual(before, library.index_path().read_bytes())

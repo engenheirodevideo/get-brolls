@@ -1,4 +1,4 @@
-"""Mídia no export: clipe por hardlink sem chmod, mídia da pessoa por clone/cópia, plugin pela cópia injetada."""
+"""Media in the export: clips by hardlink, no chmod; the person's media by clone/copy; plugins by the injected copy."""
 
 import os
 import shutil
@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import export_place
 
@@ -32,7 +32,7 @@ class PlaceTestCase(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def file(self, name, data=b"conteudo", mode=None):
+    def file(self, name, data=b"contents", mode=None):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -56,26 +56,26 @@ class ClipTests(PlaceTestCase):
         clip = self.file("brolls/clips/a.mp4", mode=0o444)
         with mock.patch.dict(os.environ, {"GB_DELIVERY_COPY": "1"}):
             method, copied = export_place.place(source_of(clip, "hardlink"), self.staging / "assets/clips/x.mp4")
-        self.assertEqual(("copy", len(b"conteudo")), (method, copied))
+        self.assertEqual(("copy", len(b"contents")), (method, copied))
         self.assertFalse(clip.samefile(self.staging / "assets/clips/x.mp4"))
 
     def test_no_hardlink_falls_back_to_copy_never_symlink(self):
         clip = self.file("brolls/clips/a.mp4", mode=0o444)
-        with mock.patch.object(export_place.delivery_files.os, "link", side_effect=OSError("sem hardlink")):
+        with mock.patch.object(export_place.delivery_files.os, "link", side_effect=OSError("no hardlink")):
             method, _ = export_place.place(source_of(clip, "hardlink"), self.staging / "assets/clips/y.mp4")
         self.assertEqual("copy", method)
         self.assertFalse((self.staging / "assets/clips/y.mp4").is_symlink())
 
     def test_clip_unfrozen_between_plan_and_place_falls_back_to_a_copy(self):
-        """`chmod u+w` depois do plano (que decidiu hardlink) vira clone/cópia, nunca hardlink."""
+        """`chmod u+w` after the plan (which chose a hardlink) becomes a clone/copy, never a hardlink."""
         clip = self.file("brolls/clips/a.mp4", mode=0o444)
-        clip.chmod(0o644)  # destravado depois que o plano já tinha decidido "hardlink"
+        clip.chmod(0o644)  # unlocked after the plan had already chosen "hardlink"
         dest = self.staging / "assets/clips/z.mp4"
         method, _ = export_place.place(source_of(clip, "hardlink"), dest)
         self.assertNotEqual("hardlink", method)
         self.assertFalse(clip.samefile(dest))
-        dest.write_bytes(b"editado no export")
-        self.assertEqual(b"conteudo", clip.read_bytes())  # o original não é tocado pela cópia do export
+        dest.write_bytes(b"edited in the export")
+        self.assertEqual(b"contents", clip.read_bytes())  # the copy in the export does not touch the original
 
 
 class PersonMediaTests(PlaceTestCase):
@@ -85,8 +85,8 @@ class PersonMediaTests(PlaceTestCase):
         dest = self.staging / "assets/aroll/c01.mov"
         self.assertIn(method, ("clone", "reflink-auto", "copy"))
         self.assertFalse(voice.samefile(dest))
-        self.assertEqual(b"conteudo", dest.read_bytes())
-        if os.name == "nt":  # no Windows, arquivo gravável é 0o666: basta seguir gravável (não congelado)
+        self.assertEqual(b"contents", dest.read_bytes())
+        if os.name == "nt":  # on Windows a writable file is 0o666: it is enough that it stays writable (not frozen)
             self.assertTrue(voice.stat().st_mode & stat.S_IWRITE)
         else:
             self.assertEqual(0o644, stat.S_IMODE(voice.stat().st_mode))
@@ -107,7 +107,7 @@ class PersonMediaTests(PlaceTestCase):
         dest.parent.mkdir(parents=True)
 
         def failing(argv, **kwargs):
-            Path(argv[-1]).write_bytes(b"parcial")
+            Path(argv[-1]).write_bytes(b"partial")
             return subprocess.CompletedProcess(argv, 1)
 
         with (
@@ -117,7 +117,7 @@ class PersonMediaTests(PlaceTestCase):
         ):
             self.assertEqual("copy", export_place.clone_or_copy(voice, dest))
         self.assertEqual(["/usr/bin/cp", "--reflink=auto", "--", str(voice), str(dest)], run.call_args.args[0])
-        self.assertEqual(b"conteudo", dest.read_bytes())
+        self.assertEqual(b"contents", dest.read_bytes())
 
     def test_macos_uses_cp_c_and_missing_cp_copies(self):
         voice = self.file("aroll/c01.mov")
@@ -130,7 +130,7 @@ class PersonMediaTests(PlaceTestCase):
             self.assertEqual("copy", export_place.clone_or_copy(voice, dest))
         self.assertEqual(["/bin/cp", "-c", "--", str(voice), str(dest)], run.call_args.args[0])
         self.assertNotIn("timeout", run.call_args.kwargs)
-        self.assertEqual(b"conteudo", dest.read_bytes())
+        self.assertEqual(b"contents", dest.read_bytes())
 
     def test_broken_cp_falls_back_to_a_full_copy(self):
         voice = self.file("aroll/c01.mov")
@@ -138,10 +138,10 @@ class PersonMediaTests(PlaceTestCase):
         dest.parent.mkdir(parents=True)
         with (
             mock.patch.object(export_place.sys, "platform", "darwin"),
-            mock.patch.object(export_place.subprocess, "run", side_effect=subprocess.SubprocessError("quebrou")),
+            mock.patch.object(export_place.subprocess, "run", side_effect=subprocess.SubprocessError("broken")),
         ):
             self.assertEqual("copy", export_place.clone_or_copy(voice, dest))
-        self.assertEqual(b"conteudo", dest.read_bytes())
+        self.assertEqual(b"contents", dest.read_bytes())
 
     def test_relative_paths_never_reach_cp(self):
         voice = self.file("aroll/c01.mov")
@@ -150,7 +150,7 @@ class PersonMediaTests(PlaceTestCase):
             mock.patch.object(export_place.subprocess, "run") as run,
             self.assertRaisesRegex(ValueError, "absolute paths"),
         ):
-            export_place.clone_or_copy(voice, Path("relativo.mov"))
+            export_place.clone_or_copy(voice, Path("relative.mov"))
         run.assert_not_called()
 
     def test_a_clone_counts_the_full_size_because_cp_may_have_copied(self):
@@ -168,7 +168,7 @@ class PersonMediaTests(PlaceTestCase):
                 mock.patch.object(export_place.shutil, "which", return_value=which),
                 mock.patch.object(export_place.subprocess, "run", side_effect=cloned),
             ):
-                self.assertEqual((method, len(b"conteudo")), export_place.place(source_of(voice, "clone"), dest))
+                self.assertEqual((method, len(b"contents")), export_place.place(source_of(voice, "clone"), dest))
 
     def test_windows_copies_without_a_subprocess(self):
         voice = self.file("aroll/c01.mov")
@@ -185,7 +185,7 @@ class PersonMediaTests(PlaceTestCase):
         voice = self.file("aroll/c01.mov")
         source = source_of(voice, "clone")
         voice.unlink()
-        self.file("aroll/c01.mov", b"outro arquivo")
+        self.file("aroll/c01.mov", b"another file")
         with self.assertRaisesRegex(ValueError, "c01.mov changed during the export. Try again"):
             export_place.place(source, self.staging / "assets/aroll/c01.mov")
         other = self.file("aroll/real.mov")
@@ -193,7 +193,7 @@ class PersonMediaTests(PlaceTestCase):
         try:
             voice.symlink_to(other)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         with self.assertRaisesRegex(ValueError, "changed during the export"):
             export_place.place(source_of(other, "clone") | {"path": str(voice)}, self.staging / "x.mov")
 
@@ -219,7 +219,7 @@ class PluginMediaTests(PlaceTestCase):
 
         def copier(src, dest):
             calls.append((src["st_ino"], Path(dest).name))
-            Path(dest).write_bytes(b"musica!")
+            Path(dest).write_bytes(b"music!!")
 
         method, copied = export_place.place(source, self.staging / "assets/musica/lofi.mp3", copier)
         self.assertEqual(("copy", 7), (method, copied))
@@ -235,7 +235,7 @@ class PluginMediaTests(PlaceTestCase):
         dest = self.staging / "assets/musica/lofi.mp3"
 
         def copier(src, target):
-            Path(target).write_bytes(b"outra musica, maior")
+            Path(target).write_bytes(b"another song, longer")
 
         with self.assertRaisesRegex(ValueError, "lofi.mp3 changed during the export"):
             export_place.place(source, dest, copier)
@@ -245,10 +245,10 @@ class PluginMediaTests(PlaceTestCase):
 class ExistingDestTests(PlaceTestCase):
     def test_existing_file_or_planted_link_at_the_destination_is_refused(self):
         clip = self.file("brolls/clips/a.mp4")
-        outside = self.file("fora/alvo.mp4", b"nao mexa")
+        outside = self.file("outside/target.mp4", b"do not touch")
         dest = self.staging / "assets/clips/a.mp4"
         dest.parent.mkdir(parents=True)
-        dest.write_bytes(b"da pessoa")
+        dest.write_bytes(b"the person's own file")
         for method in ("hardlink", "clone"):
             with (
                 self.subTest(method=method),
@@ -256,28 +256,28 @@ class ExistingDestTests(PlaceTestCase):
             ):
                 export_place.place(source_of(clip, method), dest)
             self.assertNotIn("deliver", str(caught.exception))
-        self.assertEqual(b"da pessoa", dest.read_bytes())
+        self.assertEqual(b"the person's own file", dest.read_bytes())
         dest.unlink()
         try:
             dest.symlink_to(outside)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         with self.assertRaisesRegex(ValueError, "already exists in the export being assembled"):
             export_place.place(source_of(clip, "clone"), dest)
         with self.assertRaisesRegex(ValueError, "already exists in the export being assembled"):
             export_place.place(source_of(clip, "plugin"), dest, lambda src, target: Path(target).write_bytes(b"x"))
         self.assertTrue(dest.is_symlink())
-        self.assertEqual(b"nao mexa", outside.read_bytes())
+        self.assertEqual(b"do not touch", outside.read_bytes())
 
 
 class RecheckTests(PlaceTestCase):
-    """A fonte é conferida antes e depois de pôr: nunca entra no export um arquivo diferente do plano."""
+    """The source is checked before and after placing: a file that differs from the plan never enters the export."""
 
     def test_same_inode_with_another_size_is_refused(self):
         voice = self.file("aroll/c01.mov")
         source = source_of(voice, "clone")
         with voice.open("ab") as out:
-            out.write(b" e mais")
+            out.write(b" and more")
         self.assertEqual(source["st_ino"], voice.lstat().st_ino)
         with self.assertRaisesRegex(ValueError, "c01.mov changed during the export"):
             export_place.place(source, self.staging / "assets/aroll/c01.mov")
@@ -292,7 +292,7 @@ class RecheckTests(PlaceTestCase):
 
     def test_hardlink_to_another_file_is_undone(self):
         clip = self.file("brolls/clips/a.mp4", mode=0o444)
-        other = self.file("brolls/clips/b.mp4", b"outro clipe")
+        other = self.file("brolls/clips/b.mp4", b"another clip")
         dest = self.staging / "assets/clips/a.mp4"
 
         def swapped(src, target, **kwargs):
@@ -305,14 +305,14 @@ class RecheckTests(PlaceTestCase):
         ):
             export_place.place(source_of(clip, "hardlink"), dest)
         self.assertFalse(dest.exists())
-        self.assertEqual(b"outro clipe", other.read_bytes())
+        self.assertEqual(b"another clip", other.read_bytes())
 
     def test_copy_with_other_bytes_is_undone(self):
         voice = self.file("aroll/c01.mov")
         dest = self.staging / "assets/aroll/c01.mov"
 
         def short(src, target):
-            Path(target).write_bytes(b"curto")
+            Path(target).write_bytes(b"short")
             return "copy"
 
         with (
@@ -321,7 +321,7 @@ class RecheckTests(PlaceTestCase):
         ):
             export_place.place(source_of(voice, "clone"), dest)
         self.assertFalse(dest.exists())
-        self.assertEqual(b"conteudo", voice.read_bytes())
+        self.assertEqual(b"contents", voice.read_bytes())
 
     def test_source_changed_while_copying_is_undone(self):
         voice = self.file("aroll/c01.mov")
@@ -330,7 +330,7 @@ class RecheckTests(PlaceTestCase):
 
         def racing(src, target):
             method = real(src, target)
-            Path(src).write_bytes(b"regravado durante a copia")
+            Path(src).write_bytes(b"rewritten during the copy")
             return method
 
         with (
@@ -394,7 +394,7 @@ class SameAsBeforeTests(PlaceTestCase):
         row = {"source_ino": info.st_ino, "source_mtime_ns": info.st_mtime_ns, "source_size": info.st_size}
         source = {"path": str(voice)}
         self.assertTrue(export_place.same_as_before(source, row))
-        voice.write_bytes(b"gravei de novo, mais longo")
+        voice.write_bytes(b"recorded again, longer")
         self.assertFalse(export_place.same_as_before(source, row))
         voice.unlink()
         self.assertFalse(export_place.same_as_before(source, row))

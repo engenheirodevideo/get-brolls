@@ -1,4 +1,4 @@
-"""search_commands.py: validação dos argumentos de `resolve` (contexto, metadados locais, origem, beat)."""
+"""search_commands.py: validation of the arguments of `resolve` (context, local metadata, origin, beat)."""
 
 import shutil
 import tempfile
@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import search_commands
 
@@ -54,12 +54,12 @@ class ContextFileTests(ResolveFixtureCase):
         self.assertEqual(_candidate(), item)
 
     def test_a_ready_composition_without_a_local_broll_is_refused(self):
-        composition = self._file("composicao.mp4")
+        composition = self._file("composition.mp4")
         with self.assertRaisesRegex(ValueError, "needs a local B-roll"):
             search_commands._resolve_context_files(_candidate(), _args(full_preview_file=str(composition)))  # pylint: disable=protected-access
 
     def test_the_person_frame_is_accepted_for_a_remote_source(self):
-        shot = self._file("quadro.png")
+        shot = self._file("frame.png")
         item = _candidate()
         with patch.object(search_commands, "probe", return_value={"width": 10}):
             search_commands._resolve_context_files(item, _args(context_image=str(shot)))  # pylint: disable=protected-access
@@ -67,17 +67,17 @@ class ContextFileTests(ResolveFixtureCase):
         self.assertEqual(64, len(item["context_image_sha256"]))
 
     def test_a_missing_context_file_is_refused(self):
-        args = _args(file=str(self._file("a.mp4")), full_preview_file=str(self.base / "ausente.mp4"))
+        args = _args(file=str(self._file("a.mp4")), full_preview_file=str(self.base / "missing.mp4"))
         with self.assertRaisesRegex(ValueError, "was not found"):
             search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
 
     def test_a_context_image_must_be_a_picture(self):
-        args = _args(file=str(self._file("a.mp4")), context_image=str(self._file("notas.txt")))
+        args = _args(file=str(self._file("a.mp4")), context_image=str(self._file("notes.txt")))
         with self.assertRaisesRegex(ValueError, "PNG/JPG/WebP"):
             search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
 
     def test_a_valid_context_image_is_recorded_with_its_hash_and_media(self):
-        picture = self._file("print.PNG", b"png-bytes")
+        picture = self._file("screenshot.PNG", b"png-bytes")
         item = _candidate()
         with patch.object(search_commands, "probe", return_value={"width": 10}):
             search_commands._resolve_context_files(  # pylint: disable=protected-access
@@ -99,7 +99,7 @@ class LocalMetadataTests(ResolveFixtureCase):
 
     def test_the_asset_type_is_inferred_from_the_file_and_must_agree_with_it(self):
         item = _candidate()
-        search_commands._resolve_local_metadata(item, _args(file="/x/foto.jpg"))  # pylint: disable=protected-access
+        search_commands._resolve_local_metadata(item, _args(file="/x/photo.jpg"))  # pylint: disable=protected-access
         self.assertEqual(("image", "image"), (item["asset_type"], item["media"]["kind"]))
         clip = _candidate()
         search_commands._resolve_local_metadata(clip, _args(file="/x/clip.mp4"))  # pylint: disable=protected-access
@@ -112,12 +112,12 @@ class LocalMetadataTests(ResolveFixtureCase):
     def test_title_and_capture_date_are_recorded_and_a_bad_date_is_refused(self):
         item = _candidate()
         search_commands._resolve_local_metadata(  # pylint: disable=protected-access
-            item, _args(file="/x/clip.mp4", title="Foguete", captured_at="2026-03-04T05:06:07")
+            item, _args(file="/x/clip.mp4", title="Rocket", captured_at="2026-03-04T05:06:07")
         )
-        self.assertEqual(("Foguete", "2026-03-04T05:06:07"), (item["title"], item["captured_at"]))
+        self.assertEqual(("Rocket", "2026-03-04T05:06:07"), (item["title"], item["captured_at"]))
         with self.assertRaises(ValueError):
             search_commands._resolve_local_metadata(  # pylint: disable=protected-access
-                _candidate(), _args(file="/x/clip.mp4", captured_at="ontem")
+                _candidate(), _args(file="/x/clip.mp4", captured_at="yesterday")
             )
 
 
@@ -157,7 +157,7 @@ class SourceInfoAndShotTests(unittest.TestCase):
         self.assertEqual("c1", item["id"])
         search_commands._resolve_shot_suffix(item, _args(shot="beat_1-a"))  # pylint: disable=protected-access
         self.assertEqual(("c1:shot:beat_1-a", "beat_1-a"), (item["id"], item["shot"]))
-        for bad in ("com espaço", "x" * 81, "a:b"):
+        for bad in ("with space", "x" * 81, "a:b"):
             with self.subTest(shot=bad), self.assertRaisesRegex(ValueError, "--shot"):
                 search_commands._resolve_shot_suffix(_candidate(), _args(shot=bad))  # pylint: disable=protected-access
 

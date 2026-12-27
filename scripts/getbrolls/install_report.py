@@ -1,4 +1,4 @@
-"""Retrato da instalação para o `doctor` (versão, dados, CLI, runtime e `.env`)."""
+"""Snapshot of the installation for `doctor` (version, data, CLI, runtime and `.env`)."""
 
 import os
 import platform
@@ -14,10 +14,10 @@ _ENV_CHECKOUT_NOTE = (
 
 
 def old_env_names(environ: Mapping[str, str] | None = None) -> list[str]:
-    """Os `GETBROLLS_X` do ambiente com nome antigo de um `GB_X`, que não valem.
+    """The `GETBROLLS_X` variables in the environment that are the old name of a `GB_X`: they have no effect.
 
-    Só os que têm um `GB_X` do core; `GETBROLLS_CACHE_DIR` (da 2.5) continua valendo e não entra."""
-    from . import config  # tardio: o config importa o runtime, que não precisa entrar aqui
+    Only those with a `GB_X` in the core; `GETBROLLS_CACHE_DIR` (from 2.5) still works and is not listed."""
+    from . import config  # late import: config imports the runtime, which is not needed here
 
     known = config.KEYS | config.PROCESS_ONLY_KEYS
     prefix = "GETBROLLS_"
@@ -30,8 +30,8 @@ def old_env_names(environ: Mapping[str, str] | None = None) -> list[str]:
 
 
 def build_info() -> dict:
-    """Versão, Python e origem desta instalação."""
-    from . import __version__  # tardio: evita ciclo com o pacote
+    """Version, Python and origin of this installation."""
+    from . import __version__  # late import: avoids a cycle with the package
 
     inst = _paths.install()
     return {
@@ -44,7 +44,7 @@ def build_info() -> dict:
 
 
 def env_report(env_flag: str | None) -> dict:
-    """Qual `.env` vale (e o que foi procurado); erro de uso vira `{"error"}`, nunca levanta."""
+    """Which `.env` is in effect (and what was searched); a usage error becomes `{"error"}`, never raises."""
     try:
         choice = _paths.env_file(env_flag)
     except UsageError as exc:
@@ -59,7 +59,7 @@ def env_report(env_flag: str | None) -> dict:
 
 
 def install_report(env_flag: str | None = None) -> dict:
-    """Retrato da instalação para o `doctor`; nunca levanta."""
+    """Snapshot of the installation for `doctor`; never raises."""
     try:
         missing, unreadable = _paths.data_inventory()
     except DataRootError:

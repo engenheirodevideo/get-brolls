@@ -1,17 +1,17 @@
-"""Os atributos de uma tag HLS lidos como o downloader nativo do yt-dlp os lê, conferidos contra uma cópia dele.
+"""The attributes of an HLS tag read the way the native yt-dlp downloader reads them, checked against a copy of it.
 
-`parse_m3u8_attributes` é a função `yt_dlp.utils.parse_m3u8_attributes` do yt-dlp 2026.08.19,
-copiada sem mudar o sentido (`yt_dlp/utils/_utils.py`). O `stream_check` só aceita uma tag quando os endereços que
-ele confere são exatamente os que essa função acharia; um corpus hostil e um sorteio com semente fixa
-procuram texto em que os dois leitores discordam. Sem rede: só texto.
+`parse_m3u8_attributes` is the function `yt_dlp.utils.parse_m3u8_attributes` of yt-dlp 2026.08.19,
+copied without changing its meaning (`yt_dlp/utils/_utils.py`). `stream_check` only accepts a tag when the
+addresses it checks are exactly the ones that function would find; a hostile corpus and random text from a
+fixed seed look for text on which the two readers disagree. No network: only text.
 """
 
 import random
 import re
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import stream_check
 
@@ -19,13 +19,13 @@ YT_DLP_VERSION = "2026.08.19"
 VENDORED_PATTERN = r'(?P<key>[A-Z0-9-]+)=(?P<val>"[^"]+"|[^",]+)(?:,|$)'
 
 
-# Cópia literal de yt-dlp 2026.08.19, yt_dlp/utils/_utils.py, com o mesmo nome; o formatador só tirou os
-# parênteses de `for (key, val) in`, sem mudar o sentido.
+# Literal copy of yt-dlp 2026.08.19, yt_dlp/utils/_utils.py, with the same name; the formatter only removed the
+# parentheses of `for (key, val) in`, without changing the meaning.
 def parse_m3u8_attributes(attrib):
     info = {}
     for key, val in re.findall(r'(?P<key>[A-Z0-9-]+)=(?P<val>"[^"]+"|[^",]+)(?:,|$)', attrib):
         if val.startswith('"'):
-            val = val[1:-1]  # noqa: PLW2901  (cópia literal)
+            val = val[1:-1]  # noqa: PLW2901  (literal copy)
         info[key] = val
     return info
 
@@ -35,11 +35,11 @@ def uri_values(info):
 
 
 def yt_dlp_line_uris(line):
-    """Os endereços que o yt-dlp 2026.08.19 leria na linha inteira, com o corte de linha dele.
+    """The addresses that yt-dlp 2026.08.19 would read on the whole line, with its own line slicing.
 
-    O downloader nativo (`yt_dlp/downloader/hls.py`) acha `#EXT-X-MAP` e `#EXT-X-KEY` só pelo começo da
-    linha, sem exigir o `:`, e lê os atributos de `line[11:]`; o extrator (`yt_dlp/extractor/common.py`) lê
-    `#EXT-X-MEDIA:` passando a linha inteira.
+    The native downloader (`yt_dlp/downloader/hls.py`) finds `#EXT-X-MAP` and `#EXT-X-KEY` only by the start
+    of the line, without requiring the `:`, and reads the attributes from `line[11:]`; the extractor
+    (`yt_dlp/extractor/common.py`) reads `#EXT-X-MEDIA:` by passing the whole line.
     """
     if line.startswith(("#EXT-X-MAP", "#EXT-X-KEY")):
         return {value for key, value in parse_m3u8_attributes(line[11:]).items() if key == "URI"}
@@ -49,7 +49,7 @@ def yt_dlp_line_uris(line):
 
 
 def checked_uris(line):
-    """Os endereços que o `stream_check` confere na tag, ou `None` quando ele a recusa."""
+    """The addresses that `stream_check` checks in the tag, or `None` when it refuses the tag."""
     try:
         return stream_check._tag_uris(line, line.upper())  # pylint: disable=protected-access
     except (stream_check._MalformedPlaylistError, stream_check._CdmDrmError):  # pylint: disable=protected-access
@@ -57,7 +57,7 @@ def checked_uris(line):
 
 
 def entries_of(line):
-    """Os endereços que `_entries` confere numa playlist com a linha, ou `None` quando ela é recusada."""
+    """The addresses that `_entries` checks in a playlist with the line, or `None` when it is refused."""
     text = "#EXTM3U\n" + line + "\n#EXTINF:4,\nseg.ts\n"
     try:
         return [uri for uri, _ in stream_check._entries(text)]  # pylint: disable=protected-access
@@ -95,7 +95,7 @@ ADVERSARIAL = (
     'A="="',
     'A=",URI=x"',
 )
-# O começo da linha: as tags que o yt-dlp lê pelo prefixo, seguidas de `:` ou de outro caractere qualquer.
+# The start of the line: the tags that yt-dlp reads by prefix, followed by `:` or by any other character.
 LINE_HEADS = tuple(
     tag + separator
     for tag in ("#EXT-X-KEY", "#EXT-X-MAP", "#EXT-X-MEDIA", "#EXT-X-SESSION-KEY", "#EXTINF", "#EXT-X-FOO")
@@ -138,7 +138,7 @@ class NativeAttributeDifferentialTests(unittest.TestCase):
                 self.assert_agrees(attributes)
 
     def test_whole_lines_through_the_yt_dlp_slicing_never_disagree(self):
-        # A linha inteira, com o corte do yt-dlp (`line[11:]` em `#EXT-X-KEY`/`#EXT-X-MAP` sem exigir `:`).
+        # The whole line, with the yt-dlp slicing (`line[11:]` in `#EXT-X-KEY`/`#EXT-X-MAP` without requiring `:`).
         for head in LINE_HEADS:
             for body in LINE_BODIES:
                 line = head + body
@@ -178,7 +178,7 @@ class NativeAttributeDifferentialTests(unittest.TestCase):
                 self.assertIsNone(checked_uris("#EXT-X-KEY:" + attributes))
 
     def test_the_last_repeated_name_wins_like_yt_dlp(self):
-        # Dois `KEY-URI`: o yt-dlp fica com o último; a conferência recusa o nome de endereço repetido.
+        # Two `KEY-URI`: yt-dlp keeps the last one; the check refuses a repeated address name.
         attributes = 'KEY-URI="https://a.example/1",KEY-URI="https://a.example/2"'
         self.assertEqual({"KEY-URI": "https://a.example/2"}, parse_m3u8_attributes(attributes))
         self.assertIsNone(checked_uris("#EXT-X-KEY:" + attributes))
@@ -190,16 +190,16 @@ class NativeAttributeDifferentialTests(unittest.TestCase):
 
 
 def yt_dlp_segment_lines(raw):
-    """As linhas de segmento que o downloader nativo do yt-dlp 2026.08.19 leria nos bytes da playlist.
+    """The segment lines that the native downloader of yt-dlp 2026.08.19 would read in the playlist bytes.
 
-    `yt_dlp/downloader/hls.py`: `s_bytes.decode('utf-8', 'ignore')`, `s.splitlines()` e `line.strip()`.
+    `yt_dlp/downloader/hls.py`: `s_bytes.decode('utf-8', 'ignore')`, `s.splitlines()` and `line.strip()`.
     """
     lines = (line.strip() for line in raw.decode("utf-8", "ignore").splitlines())
     return [line for line in lines if line and not line.startswith("#")]
 
 
 def checked_segment_lines(raw):
-    """As linhas soltas que o `stream_check` confere nos mesmos bytes (lidos como o `web_text`), ou `None`."""
+    """The loose lines that `stream_check` checks in the same bytes (read like `web_text` does), or `None`."""
     text = raw.decode("utf-8", errors="replace")
     try:
         return [uri for uri, _ in stream_check._entries(text)]  # pylint: disable=protected-access
@@ -207,8 +207,8 @@ def checked_segment_lines(raw):
         return None
 
 
-# Quebras que o `str.splitlines()` do yt-dlp reconhece; o `stream_check` só quebra em `\r\n`, `\r` e `\n` e
-# recusa as outras, então as duas leituras nunca conferem linhas diferentes.
+# Breaks that the `str.splitlines()` of yt-dlp recognizes; `stream_check` only breaks on `\r\n`, `\r` and `\n` and
+# refuses the others, so the two readings never check different lines.
 SPLITLINES_BREAKS = ("\r\n", "\r", "\n", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
 
 
@@ -228,7 +228,7 @@ class NativeLineReadingTests(unittest.TestCase):
         )
 
     def test_invalid_utf8_is_refused_because_the_reference_reader_drops_it(self):
-        # O yt-dlp descarta o byte inválido (`'ignore'`) e leria aqui uma chave; a conferência veria outra linha.
+        # yt-dlp drops the invalid byte (`'ignore'`) and would read a key here; the check would see another line.
         for raw in (
             b"#EXTM3U\n#\xffEXT-X-KEY:METHOD=AES-128,URI=https://10.0.0.1/k\n#EXTINF:4,\nseg.ts\n",
             b"#EXTM3U\n#EXTINF:4,\nhttps://10.0.\xff0.1/seg.ts\n",

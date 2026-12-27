@@ -2,7 +2,7 @@
 
 # pylint: disable=missing-function-docstring,too-many-locals,broad-exception-caught
 # pylint: disable=too-many-branches,too-many-statements
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import copy
 import errno
@@ -19,8 +19,8 @@ from .sdk import jsonschema, schemas
 _log = logs.get(__name__.rsplit(".", 1)[-1])
 
 
-# Campos da decisão que definem a época: chaves acrescentadas depois (canal, frase)
-# não podem invalidar um board já exportado.
+# Fields of the decision that define the epoch: keys added later (channel, statement)
+# must not invalidate a board already exported.
 EPOCH_FIELDS = ("status", "by", "at", "revision")
 
 
@@ -39,10 +39,10 @@ def review_epoch(candidate):
 
 
 def legacy_review_epoch(candidate):
-    """Época como a 2.3.x a calculava: o dicionário `approval` inteiro.
+    """Epoch as 2.3.x computed it: the whole `approval` dictionary.
 
-    Um board exportado antes da 2.4 traz esse valor; aceitá-lo na importação evita
-    descartar decisões humanas já tomadas só porque a fórmula mudou.
+    A board exported before 2.4 carries that value; accepting it on import avoids
+    discarding human decisions already made only because the formula changed.
     """
     return hashlib.sha256(
         json.dumps([candidate["approval"], candidate.get("review")], sort_keys=True).encode()
@@ -50,11 +50,11 @@ def legacy_review_epoch(candidate):
 
 
 def project_id(ledger):
-    """Id estável do projeto (sobrevive à cópia da pasta para outra pessoa ou máquina).
+    """Stable id of the project (it survives a copy of the folder to another person or machine).
 
-    Com `project.json` (layout 1), o id dele manda e é copiado para o manifesto que
-    ainda não tem `project_id`: uma identidade só. Sem ele, o manifesto guarda um uuid
-    criado na primeira vez. `project.json` inválido levanta `ValueError`.
+    With `project.json` (layout 1), its id wins and is copied to a manifest that does not
+    have a `project_id` yet: a single identity. Without it, the manifest keeps a uuid
+    created the first time. An invalid `project.json` raises `ValueError`.
     """
     from . import layout
 
@@ -95,9 +95,9 @@ def enhance(page, ledger, records):
     )
 
 
-# Nome que `serve.py::save_review` grava: carimbo do relógio, e um `-N` numérico
-# quando duas decisões caem no mesmo segundo. Sem sufixo == a primeira daquele
-# segundo (equivalente a `-0`), não a mais recente.
+# Name that `serve.py::save_review` writes: a clock stamp, and a numeric `-N`
+# when two decisions fall in the same second. No suffix == the first of that
+# second (equivalent to `-0`), not the most recent.
 _REVIEW_FILENAME = re.compile(r"(?P<stamp>\d{8}-\d{6})(?:-(?P<suffix>\d+))?\.json")
 
 
@@ -111,13 +111,13 @@ def _review_sort_key(path):
 
 
 def latest_review_file(root):
-    """Decisão mais recente salva pela própria página em `brolls/reviews/`.
+    """Most recent decision saved by the page itself in `brolls/reviews/`.
 
-    O servidor local grava um arquivo por vez que a pessoa clica em “Salvar
-    decisões”; o mais novo é o que ela acabou de decidir. Em sistemas de arquivos
-    com mtime grosseiro, duas decisões do mesmo segundo empatam no horário — o
-    desempate usa o sufixo `-N` numérico do nome, não a ordem alfabética bruta
-    (onde `-1.json` viria antes de `.json`, escolhendo a decisão errada).
+    The local server writes one file each time the person clicks “Save
+    decisions”; the newest is what the person just decided. On file systems
+    with a coarse mtime, two decisions of the same second tie on the time: the
+    tiebreaker uses the numeric `-N` suffix of the name, not the raw alphabetical order
+    (where `-1.json` would come before `.json`, choosing the wrong decision).
     """
     folder = Path(root) / "reviews"
     if not _paths.strict_is_dir(folder):
@@ -135,7 +135,7 @@ def _import_review_result(review_state):
     return "pending"
 
 
-# Teto do arquivo de decisões: a página salva bem menos que isso.
+# Limit of the decisions file: the page saves much less than this.
 _REVIEW_MAX_BYTES = 2000000
 _TOO_LARGE = (
     "This decisions file is over the limit of 2 MB. It does not look like the one the page saved. "
@@ -144,7 +144,7 @@ _TOO_LARGE = (
 
 
 def _resolve_review_file(ledger, file):
-    """Arquivo de decisões a importar: o explícito ou o mais recente da pasta `reviews/`."""
+    """Decisions file to import: the explicit one or the most recent one in the `reviews/` folder."""
     if file is None:
         found = latest_review_file(ledger.root)
         if found is None:
@@ -162,10 +162,10 @@ def _resolve_review_file(ledger, file):
 
 
 def _read_review_file(path):
-    """O JSON do arquivo de decisões pela leitura única (teto de 2 MB, profundidade, NaN, surrogates).
+    """The JSON of the decisions file through the single reader (2 MB limit, depth, NaN, surrogates).
 
-    JSON recusado é dado inválido (`ValueError`, INVALID_DATA); pasta, FIFO ou dispositivo no lugar do
-    arquivo é problema de E/S (`OSError`, IO_ERROR), como a leitura direta já respondia para uma pasta."""
+    Refused JSON is invalid data (`ValueError`, INVALID_DATA); a folder, FIFO or device in place of the
+    file is an I/O problem (`OSError`, IO_ERROR), as the direct read already did for a folder."""
     try:
         return json_read.read(path, max_bytes=_REVIEW_MAX_BYTES)
     except json_read.JsonReadError as exc:
@@ -180,7 +180,7 @@ def _read_review_file(path):
 
 
 def _load_review_items(ledger, path):
-    """Lê e valida o arquivo de decisões inteiro (versão, coleta, schema); devolve os itens."""
+    """Read and validate the whole decisions file (version, collection, schema); return the items."""
     data = _read_review_file(path)
     supported = schemas.version("review_decisions")
     declared = data.get("templateVersion") if isinstance(data, dict) else None
@@ -219,9 +219,9 @@ def _load_review_items(ledger, path):
 
 
 def _check_item_identity(item, seen):
-    """Falha o arquivo todo se o trecho vem sem id, repetido ou sem assinatura."""
+    """Fail the whole file if the shot comes without an id, repeated or without a signature."""
     if not isinstance(item, dict) or not isinstance(item.get("id"), str):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             "One shot in the decisions file has no identification. "
             "Go back to the page, save again and import the new file."
         )
@@ -232,7 +232,7 @@ def _check_item_identity(item, seen):
         )
     seen.add(item["id"])
     if "signature" not in item or "reviewEpoch" not in item:
-        # Falta a assinatura em si: o arquivo não veio do board desta coleta.
+        # The signature itself is missing: the file did not come from the board of this collection.
         raise ValueError(
             "Shot " + item["id"] + " has no signature in the decisions file: either something "
             "changed after you decided, or the file did not come from this page. "
@@ -241,7 +241,7 @@ def _check_item_identity(item, seen):
 
 
 def _stale_item_skip(item, c):
-    """`(reason, detail)` se a decisão não vale mais para o trecho atual; senão `None`."""
+    """`(reason, detail)` if the decision no longer holds for the current shot; otherwise `None`."""
     if item.get("signature") != signature(c):
         return (
             "signature_mismatch",
@@ -259,7 +259,7 @@ def _stale_item_skip(item, c):
 
 
 def _decision_fields_skip(c, state, comment, suggestion):
-    """`(reason, detail)` se estado, comentário ou link do item são inválidos; senão `None`."""
+    """`(reason, detail)` if the state, comment or link of the item is invalid; otherwise `None`."""
     if state not in ("pending", "approved", "changes", "alternative", "rejected"):
         return (
             "invalid_item",
@@ -297,7 +297,7 @@ def _decision_fields_skip(c, state, comment, suggestion):
 
 
 def _apply_decision(c, state, by, rules):
-    """Aplica a decisão válida a `c`; devolve `(reason, detail)` se as regras bloqueiam, senão `None`."""
+    """Apply the valid decision to `c`; return `(reason, detail)` if the rules block it, otherwise `None`."""
     if state == "approved":
         from .rules import allowed
 
@@ -351,7 +351,7 @@ def _log_import_review(file_source, item_log, skipped):
 
 
 def import_review(ledger, file, by, rules=None):
-    """Importa as decisões salvas pela página de revisão; devolve o resumo e o que foi pulado."""
+    """Import the decisions saved by the review page; return the summary and what was skipped."""
     if not by.strip():
         raise ValueError('Say who reviewed: add --by "your name" to the command.')
     file_source = "explicit" if file is not None else "latest"
@@ -385,9 +385,9 @@ def import_review(ledger, file, by, rules=None):
         item_log.append((c["id"], state))
         changes.append(c)
     if not changes:
-        # Nada aplicado: o comando falha e diz, item a item, o que impediu cada um.
+        # Nothing applied: the command fails and says, item by item, what stopped each one.
         raise ValueError("No decision could be imported. " + " ".join(entry["detail"] for entry in skipped))
-    # Só o que passou em toda a validação chega ao disco, num único registro.
+    # Only what passed the whole validation reaches the disk, in a single record.
     updates = {c["id"]: c for c in changes}
     ledger.data["items"] = [updates.get(c["id"], c) for c in ledger.data["items"]]
     ledger.save_many("import-review", changes)

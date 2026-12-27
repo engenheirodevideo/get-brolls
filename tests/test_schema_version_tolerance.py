@@ -1,8 +1,8 @@
-"""`schema_version` tolerante em todo JSON persistido que já existia antes do campo.
+"""Tolerant `schema_version` in every persisted JSON that already existed before the field.
 
-Para cada arquivo: um arquivo antigo, sem o campo, carrega; a versão 2 é recusada com
-a frase de "versão mais nova"; `True` e `1.0` não passam pelo inteiro 1; e toda
-gravação nova declara `schema_version: 1` (a fila e a biblioteca, `2`: elas leem 1 e 2).
+For each file: an old file, without the field, loads; version 2 is refused with the
+"newer version" sentence; `True` and `1.0` do not pass for the integer 1; and every
+new write declares `schema_version: 1` (the queue and the library, `2`: they read 1 and 2).
 """
 
 import json
@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import export_folder, library, memory, queue, roteiro_ids, versioning
 from getbrolls.ledger import Ledger
@@ -61,10 +61,10 @@ class ReadVersionTests(unittest.TestCase):
             self.assertNotIn(NEWER, str(ctx.exception))
 
     def test_caller_message_replaces_the_invalid_one_only(self):
-        with self.assertRaisesRegex(ValueError, "^meu erro$"):
-            versioning.read_version({"schema_version": "1"}, "x.json", 1, invalid="meu erro")
+        with self.assertRaisesRegex(ValueError, "^my error$"):
+            versioning.read_version({"schema_version": "1"}, "x.json", 1, invalid="my error")
         with self.assertRaisesRegex(ValueError, NEWER):
-            versioning.read_version({"schema_version": 3}, "x.json", 1, invalid="meu erro")
+            versioning.read_version({"schema_version": 3}, "x.json", 1, invalid="my error")
 
     def test_stamp_puts_the_version_first_and_copies(self):
         data = {"items": [], "schema_version": 7}
@@ -75,7 +75,7 @@ class ReadVersionTests(unittest.TestCase):
 
 
 class NoDefaultVersionTests(unittest.TestCase):
-    """Quem chama passa a versão: sem argumento, `TypeError`, nunca um 1 implícito."""
+    """The caller passes the version: without the argument, `TypeError`, never an implicit 1."""
 
     def test_each_function_requires_its_version_argument(self):
         calls: dict[str, tuple[Callable[..., object], tuple]] = {
@@ -92,7 +92,7 @@ class NoDefaultVersionTests(unittest.TestCase):
 
 class ManifestTests(TempDirTestCase):
     def manifest(self, **top):
-        item = candidate("local", "legacy", "Antigo")
+        item = candidate("local", "legacy", "Old")
         return self.write_json(self.tmp / "brolls" / "manifest.json", {**top, "items": [item]})
 
     def test_old_file_without_the_field_loads_and_is_written_with_it(self):
@@ -119,15 +119,15 @@ class ReferencesTests(TempDirTestCase):
     def setUp(self):
         super().setUp()
         self.ledger = Ledger(self.tmp)
-        self.c = candidate("local", "ref", "Referência")
+        self.c = candidate("local", "ref", "Café")
         self.ledger.add(self.c)
         self.path = self.ledger.root / "references.json"
 
     def remember(self):
-        return memory.remember(self.ledger, self.c, "rejected", "não serve", "reviewer")
+        return memory.remember(self.ledger, self.c, "rejected", "does not work", "reviewer")
 
     def test_old_file_keeps_its_items_and_gains_the_version(self):
-        old = {"items": [{"id": "local:velho", "decision": "approved", "reason": "bom", "by": "reviewer"}]}
+        old = {"items": [{"id": "local:old", "decision": "approved", "reason": "good", "by": "reviewer"}]}
         self.path.write_text(json.dumps(old, ensure_ascii=False, indent=2), encoding="utf-8")
         self.remember()
         data = json.loads(self.path.read_text(encoding="utf-8"))

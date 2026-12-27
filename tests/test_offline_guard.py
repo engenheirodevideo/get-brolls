@@ -1,4 +1,4 @@
-"""O guarda de rede dos testes: yt-dlp de mentira por padrão e DNS recusado com `GB_TEST_OFFLINE=1`."""
+"""The network guard of the tests: a fake yt-dlp by default and DNS refused with `GB_TEST_OFFLINE=1`."""
 
 import os
 import socket
@@ -10,20 +10,20 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _offline
 from _paths import ROOT
 
 TESTS = ROOT / "tests"
-# Os arquivos que resolviam URL do YouTube com o yt-dlp de verdade (ou do PATH) e chegavam à rede.
+# The files that resolved a YouTube URL with the real yt-dlp (or the one on the PATH) and reached the network.
 GUARDED_FILES = ("test_cli.py", "test_permit_presets.py", "test_inspect.py", "test_social_recovery.py")
 
 
 def run_child(argv, env, timeout=600):
-    """`(código, cauda da saída)` de um processo filho, sem quebrar com a saída que não é UTF-8.
+    """`(code, tail of the output)` of a child process, without breaking on output that is not UTF-8.
 
-    No Windows o filho escreve na página de código do console (cp1252), e a cauda só serve para o
-    diagnóstico: o byte inválido vira U+FFFD em vez de derrubar a leitura e deixar `stdout` vazio."""
+    On Windows the child writes in the code page of the console (cp1252), and the tail is only for the
+    diagnosis: the invalid byte becomes U+FFFD instead of failing the read and leaving `stdout` empty."""
     done = subprocess.run(
         argv,
         capture_output=True,
@@ -39,7 +39,7 @@ def run_child(argv, env, timeout=600):
 
 
 def import_isolation(env):
-    """O que `import _isolation` deixa em `GB_YTDLP_PATH` e `GB_YTDLP_SLEEP` num processo novo com `env` extra."""
+    """What `import _isolation` leaves in `GB_YTDLP_PATH` and `GB_YTDLP_SLEEP` in a new process with extra `env`."""
     clean = {k: v for k, v in os.environ.items() if k not in ("GB_YTDLP_PATH", "GB_YTDLP_SLEEP", "GB_EVAL_NETWORK")}
     done = subprocess.run(
         [
@@ -80,7 +80,7 @@ class DnsGuardTests(unittest.TestCase):
     def setUp(self):
         self.real = Mock(return_value=[("lookup",)])
         self.enterContext(patch.object(socket, "getaddrinfo", self.real))
-        # O ciclo de vida cobre o teste inteiro; a limpeza é feita por addCleanup.
+        # The lifetime covers the whole test; addCleanup does the cleanup.
         folder = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(folder.cleanup)
         self.log = Path(folder.name) / "dns.log"
@@ -108,13 +108,13 @@ class DnsGuardTests(unittest.TestCase):
 
 
 class RunChildTests(unittest.TestCase):
-    """A leitura da saída do filho aguenta a página de código do console do Windows."""
+    """Reading the child's output copes with the code page of the Windows console."""
 
     def test_a_child_writing_cp1252_bytes_keeps_its_code_and_a_readable_tail(self):
-        script = "import sys; sys.stdout.buffer.write('ação OK\\n'.encode('cp1252')); sys.stderr.write('fim')"
+        script = "import sys; sys.stdout.buffer.write('ação OK\\n'.encode('cp1252')); sys.stderr.write('end')"
         code, tail = run_child([sys.executable, "-c", script], dict(os.environ), timeout=60)
         self.assertEqual(0, code, tail)
-        self.assertEqual("a\ufffd\ufffdo OK\nfim", tail)
+        self.assertEqual("a\ufffd\ufffdo OK\nend", tail)
 
     def test_a_failing_child_with_no_output_keeps_its_code(self):
         code, tail = run_child([sys.executable, "-c", "raise SystemExit(3)"], dict(os.environ), timeout=60)
@@ -128,7 +128,7 @@ class RunChildTests(unittest.TestCase):
 
 
 class FourFilesOfflineTests(unittest.TestCase):
-    """Os quatro arquivos passam com a rede "desligada" e nenhum deles pede um nome ao DNS."""
+    """The four files pass with the network "off" and none of them asks the DNS for a name."""
 
     def run_file(self, name, env):
         return run_child([sys.executable, "-m", "unittest", "discover", "-s", str(TESTS), "-p", name], env)
@@ -149,7 +149,7 @@ class FourFilesOfflineTests(unittest.TestCase):
                 with self.subTest(file=name):
                     self.assertEqual(0, code, tail)
                     self.assertIn("OK", tail)
-            self.assertFalse(log.exists() and log.read_text(encoding="utf-8").strip(), "o DNS foi consultado")
+            self.assertFalse(log.exists() and log.read_text(encoding="utf-8").strip(), "the DNS was asked for a name")
 
 
 if __name__ == "__main__":

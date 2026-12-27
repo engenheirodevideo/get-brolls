@@ -1,18 +1,18 @@
-"""Biblioteca global de aprendizados: ponteiro editorial, nunca licença nem aprovação.
+"""Global library of what worked before: an editorial pointer, never a license or an approval.
 
-O que mora aqui atravessa projetos porque é memória de trabalho — que busca
-acertou, que fonte falhou, que trecho já serviu e por quê. Direito de uso e
-aprovação humana **não** atravessam: continuam por projeto, por revisão e por
-intervalo, e toda resposta daqui repete isso em `rights_not_transferable`.
+What lives here crosses projects because it is working memory: which search
+paid off, which source failed, which shot already worked and why. Rights and
+human approval do **not** cross: they stay per project, per revision and per
+range, and every answer from here repeats that in `rights_not_transferable`.
 
-Também não atravessa um cliente: o que foi guardado a partir de um projeto de cliente
-(`client` do `project.json`) leva o `client` na entrada, e só volta para projetos do mesmo
-cliente. Entrada sem cliente é da própria pessoa e vale em qualquer projeto; entrada de outro
-cliente nunca aparece (`search`, `hints`, contadores de fonte).
+It does not cross a client either: what was saved from a client's project
+(`client` of `project.json`) carries the `client` in the entry, and only comes back for projects of the same
+client. An entry without a client belongs to the person and applies in any project; an entry of another
+client never appears (`search`, `hints`, source counters).
 """
 
 # pylint: disable=missing-function-docstring,too-many-locals
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import contextlib
 import errno
@@ -38,7 +38,7 @@ _log = logs.get(__name__.rsplit(".", 1)[-1])
 
 
 def empty_index():
-    """Biblioteca vazia, na versão corrente do schema (cada chamada devolve um objeto novo)."""
+    """Empty library, in the current version of the schema (each call returns a new object)."""
     return {
         "schema_version": schemas.version("library_index"),
         "assets": [],
@@ -67,7 +67,7 @@ def index_path():
 
 
 def _roteiro_names_a_client(project):
-    """O ROTEIRO.md do getbrolls tem uma linha `cliente:` com valor que o parser descartou."""
+    """The ROTEIRO.md of getbrolls has a `cliente:` line with a value that the parser dropped."""
     if not roteiro_frontmatter.is_roteiro(project):
         return False
     try:
@@ -83,13 +83,13 @@ def _roteiro_names_a_client(project):
 
 
 def project_client(project):
-    """`(slug, problema)` do cliente que o `project.json` de `project` declara.
+    """`(slug, problem)` of the client that the `project.json` of `project` declares.
 
-    Sem projeto, sem `project.json` ou sem `client` nele, o slug é `None`: contexto da
-    própria pessoa. `problema` é o motivo quando o arquivo não pôde ser lido (o slug é
-    `None` e quem grava recusa, em vez de gravar uma entrada que valeria para todos).
-    Um projeto de layout 0 (sem `project.json`) tem o cliente no `cliente` do ROTEIRO.md, como
-    `migrate` e `export` o leem; um `cliente` que não é slug é `problema`, nunca contexto da pessoa.
+    Without a project, without `project.json` or without `client` in it, the slug is `None`: the
+    person's own context. `problem` is the reason when the file could not be read (the slug is
+    `None` and the caller that writes refuses, instead of writing an entry that would apply to everyone).
+    A layout 0 project (without `project.json`) has the client in the `cliente` of ROTEIRO.md, as
+    `migrate` and `export` read it; a `cliente` that is not a slug is a `problem`, never the person's context.
     """
     if project is None:
         return None, None
@@ -97,7 +97,7 @@ def project_client(project):
     if found.problem:
         return None, found.problem
     if found.doc is None:
-        from .migrate import _roteiro_client  # local: migrate importa clients e runtime
+        from .migrate import _roteiro_client  # local: migrate imports clients and runtime
 
         declared = _roteiro_client(Path(project))
         if declared is None and _roteiro_names_a_client(Path(project)):
@@ -114,7 +114,7 @@ def project_client(project):
 
 
 def _recording_client(project):
-    """O cliente sob o qual uma entrada nova é gravada; recusa quando não dá para saber."""
+    """The client under which a new entry is written; refuses when there is no way to know."""
     client, problem = project_client(project)
     if problem:
         raise ValueError(
@@ -125,17 +125,17 @@ def _recording_client(project):
 
 
 def _visible(item, client):
-    """A entrada é da própria pessoa (sem cliente) ou do cliente de quem pergunta."""
+    """The entry belongs to the person (no client) or to the client of whoever asks."""
     return item.get("client") in (None, client)
 
 
 def _scope(client):
-    """O campo `scope` da resposta: só aparece dentro de um projeto de cliente."""
+    """The `scope` field of the answer: it only appears inside a client's project."""
     return {"scope": f"client:{client}"} if client else {}
 
 
 def answer(**extra):
-    """Toda resposta da biblioteca diz, na cara, que direito não viaja com ela."""
+    """Every answer of the library says plainly that rights do not travel with it."""
     return {"rights_not_transferable": True, "enabled": enabled(), **extra}
 
 
@@ -151,7 +151,7 @@ def load_index():
         data = json_read.read(path)
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
-            # Pasta ou FIFO no lugar do índice é E/S (IO_ERROR), como a leitura direta respondia: nada de apagar.
+            # A folder or FIFO in place of the index is I/O (IO_ERROR), as in a direct read: no advice to delete it.
             raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         raise ValueError(
             f"{labels.shown(path)} is not valid JSON. Keep the file and fix it, or "
@@ -163,7 +163,7 @@ def load_index():
         "file and fix it, or delete it to start a new library."
     )
     if not isinstance(data, dict):
-        raise ValueError(invalid)  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(invalid)  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
     versioning.read_version(data, labels.shown(path), current, invalid=invalid)
     for key, value in empty_index().items():
         data.setdefault(key, value)
@@ -173,10 +173,10 @@ def load_index():
 
 
 def _write_private(path, text):
-    """Escrita atômica com 0600: a biblioteca é pessoal e nunca fica meio gravada.
+    """Atomic write with 0600: the library is personal and is never left half written.
 
-    O temporário leva pid e um sufixo aleatório: duas escritas simultâneas nunca
-    disputam o mesmo arquivo nem apagam o `.tmp` uma da outra.
+    The temporary file has the pid and a random suffix: two writes at the same time never
+    compete for the same file or delete each other's `.tmp`.
     """
     effects.mkdir(path.parent, parents=True, exist_ok=True, mode=0o700)
     temp = path.with_name(f"{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
@@ -204,11 +204,11 @@ def save_index(data):
     )
 
 
-# Trava de diretório: um arquivo criado com O_EXCL, que funciona igual no Windows.
+# Folder lock: a file created with O_EXCL, which works the same on Windows.
 LOCK_TIMEOUT_S = 10.0
 STALE_LOCK_S = 60.0
-# Uma sobra `index.lock.stale.*` mais velha que isso nenhum processo trataria como trava nova: quem renomeia
-# só devolve ao nome uma trava de até STALE_LOCK_S, e a folga cobre a janela dele e o relógio de outra máquina.
+# An `index.lock.stale.*` leftover older than this is one that no process would treat as a fresh lock: whoever renames
+# only puts back a lock of up to STALE_LOCK_S, and the slack covers its window and the clock of another machine.
 STALE_GRAVE_S = 2 * STALE_LOCK_S
 LOCK_NAME = "index.lock"
 MAX_QUERIES = 500
@@ -216,15 +216,15 @@ MAX_QUERY_CHARS = 200
 
 
 def _clean_query(query):
-    """A busca como vai para o índice compartilhado: sem caracteres de controle nem quebras de linha
-    (viram um espaço, espaços repetidos viram um) e com no máximo `MAX_QUERY_CHARS` caracteres.
-    As palavras da busca ficam como a pessoa escreveu."""
+    """The search as it goes into the shared index: without control characters or line breaks
+    (they become a space, repeated spaces become one) and with at most `MAX_QUERY_CHARS` characters.
+    The words of the search stay as the person wrote them."""
     flat = "".join(" " if unicodedata.category(ch) in ("Cc", "Zl", "Zp") else ch for ch in str(query or ""))
     return " ".join(flat.split())[:MAX_QUERY_CHARS].strip()
 
 
 def _create_lock(path):
-    """Cria a trava do índice com O_EXCL e devolve o `(st_dev, st_ino)` dela; `FileExistsError` se já existe."""
+    """Create the lock of the index with O_EXCL and return its `(st_dev, st_ino)`; `FileExistsError` if it exists."""
     # effect-exempt: O_EXCL lock file of the library index; a lock that stays busy logs library_lock
     fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
@@ -235,9 +235,9 @@ def _create_lock(path):
 
 
 def _recreate_lock(path, stamp):
-    """Devolve a trava (arquivo vazio) ao nome sem hardlink, com a idade de `stamp`: O_EXCL não sobrescreve.
+    """Put the lock (an empty file) back at its name with no hardlink, with the age of `stamp`: O_EXCL never overwrites.
 
-    `FileExistsError` quer dizer que o nome já está tomado; qualquer outro `OSError` também sobe, e o nome fica vazio.
+    `FileExistsError` means that the name is already taken; any other `OSError` is raised too, and the name stays empty.
     """
     _create_lock(path)
     with contextlib.suppress(OSError):
@@ -245,13 +245,14 @@ def _recreate_lock(path, stamp):
 
 
 def _restore_fresh(grave, path, stamp):
-    """Põe de volta no nome a trava nova de outro processo, tirada por engano; devolve `(erro, de_lado)`.
+    """Put back at its name the fresh lock of another process, taken by mistake; return `(error, aside)`.
 
-    Com `link` a trava volta com o mesmo inode. Sem ele (exFAT, algumas pastas de rede) é recriada com O_EXCL
-    e a mesma idade: o dono dela solta outro inode e não a apaga, então ela fica sem dono até ficar velha, como
-    a original ficaria (limite conhecido sem hardlink; só disponibilidade, a exclusão vale). Se um terceiro processo
-    já pegou o nome (`FileExistsError`), a trava do outro fica de lado no `grave`, nunca apagada. Qualquer outra falha
-    deixa o nome vazio com o dono ainda lá dentro: `de_lado` é verdadeiro e quem chamou não pode criar a trava.
+    With `link` the lock comes back with the same inode. Without it (exFAT, some network folders) it is created again
+    with O_EXCL and the same age: its owner releases another inode and does not delete it, so it has no owner until it
+    gets old, as the original would (a known limit without a hardlink; only availability, the exclusion holds). If a
+    third process already took the name (`FileExistsError`), the other one's lock stays aside in `grave`, never deleted.
+    Any other failure leaves the name empty with the owner still inside: `aside` is true and the caller must not create
+    the lock.
     """
     try:
         effects.link(grave, path)
@@ -271,18 +272,19 @@ def _restore_fresh(grave, path, stamp):
 
 
 def _take_over_stale(path):
-    """Tira do caminho uma trava velha sem nunca apagar uma trava nova; devolve `(erro, de_lado)`.
+    """Take an old lock out of the way without ever deleting a fresh one; return `(error, aside)`.
 
-    A trava é renomeada para um nome só deste processo e só então reexaminada, uma vez: se outro processo
-    a trocou por uma trava nova entre o exame e a renomeação, ela volta ao lugar (`_restore_fresh`) em vez de
-    apagada. `erro` é o `OSError` que impediu a troca: quem falha em renomear não gira, segue para o prazo.
-    `de_lado` diz que a trava nova de outro processo não pôde voltar ao nome: entrar agora quebraria a exclusão.
+    The lock is renamed to a name that only this process has and only then examined again, once: if another process
+    replaced it with a fresh lock between the check and the rename, it goes back to its place (`_restore_fresh`) instead
+    of being deleted. `error` is the `OSError` that prevented the takeover: a failed rename does not spin, it goes on to
+    the deadline. `aside` says that the fresh lock of another process could not go back to its name: entering now would
+    break the exclusion.
     """
     grave = path.with_name(f"{path.name}.stale.{os.getpid()}.{uuid.uuid4().hex[:8]}")
     try:
         effects.rename(path, grave)
     except FileNotFoundError:
-        return None, False  # outro processo já a tirou
+        return None, False  # another process already took it
     except OSError as error:
         return error, False
     try:
@@ -298,16 +300,16 @@ def _take_over_stale(path):
 
 
 def _sweep_graves(folder):
-    """Apaga as sobras `index.lock.stale.*` mais velhas que STALE_GRAVE_S; só roda com a trava na mão.
+    """Delete the `index.lock.stale.*` leftovers older than STALE_GRAVE_S; only runs while holding the lock.
 
-    Uma sobra fica quando um processo morre entre renomear e apagar, ou quando a trava nova de outro ficou de
-    lado. Uma recente pode estar no meio da troca de outro processo e fica; uma velha, esse outro processo
-    também a apagaria. Só arquivo comum, nunca pasta nem link; quem não sai fica para a próxima vez.
+    A leftover stays when a process dies between the rename and the delete, or when the fresh lock of another one stayed
+    aside. A recent one may be in the middle of another process's takeover, so it stays; an old one would be deleted by
+    that process too. Only a regular file, never a folder or a link; one that cannot be deleted stays for the next time.
     """
     try:
         graves = list(folder.glob(f"{LOCK_NAME}.stale.*"))
     except OSError:
-        return  # a pasta não deu para listar: a escrita segue, as sobras ficam para a próxima vez
+        return  # the folder could not be listed: the write goes on, the leftovers stay for the next time
     swept = 0
     now_s = time.time()
     for grave in graves:
@@ -328,7 +330,7 @@ def _sweep_graves(folder):
 
 
 def _lock_identity(path):
-    """`(st_dev, st_ino)` do arquivo no nome, lido por `fstat` como na criação (no Windows o `stat` diverge)."""
+    """`(st_dev, st_ino)` of the file at the name, read with `fstat` as at creation (on Windows `stat` differs)."""
     fd = os.open(path, os.O_RDONLY)
     try:
         seen = os.fstat(fd)
@@ -338,11 +340,11 @@ def _lock_identity(path):
 
 
 def _release_lock(path, owned):
-    """Apaga a trava só se ainda for a que este processo criou (`st_dev`/`st_ino`), nunca a de outro pelo nome."""
+    """Delete the lock only if it is still the one this process created (`st_dev`/`st_ino`), never another's by name."""
     try:
         found = _lock_identity(path)
     except OSError:
-        return  # sumiu ou não dá para identificar: fica, e expira em STALE_LOCK_S como qualquer outra
+        return  # gone or cannot be identified: it stays, and expires in STALE_LOCK_S like any other
     if found != owned:
         logs.event(_log, logging.WARNING, "library_lock", foreign_lock_kept=True)
         return
@@ -351,7 +353,7 @@ def _release_lock(path, owned):
 
 
 def _is_stale(path):
-    """A trava no nome passou de STALE_LOCK_S; uma que não dá para examinar conta como nova (acaba em LOCKED)."""
+    """The lock at the name is past STALE_LOCK_S; one that cannot be examined counts as fresh (it ends in LOCKED)."""
     try:
         return time.time() - path.stat().st_mtime > STALE_LOCK_S
     # lenient: stale-lock probe: a lock it cannot stat counts as fresh, so the wait ends in LOCKED
@@ -361,21 +363,21 @@ def _is_stale(path):
 
 @contextlib.contextmanager
 def _locked():
-    """Serializa ler → mudar → gravar; sem isso duas escritas perdem uma entrada."""
+    """Serialize read → change → write; without this, two writes lose an entry."""
     path = library_dir() / LOCK_NAME
     effects.mkdir(path.parent, parents=True, exist_ok=True)
     started = time.monotonic()
     deadline = started + LOCK_TIMEOUT_S
     blocked, aside = None, False
     while True:
-        # Com a trava nova de outro processo de lado e o nome vazio, criar a trava aqui entraria junto com ele.
+        # With the fresh lock of another process aside and the name empty, creating the lock here would let both in.
         if not aside:
             try:
                 owned = _create_lock(path)
                 break
             except FileExistsError:
                 if _is_stale(path):
-                    # Sobrou de um processo que morreu no meio: ninguém a renova.
+                    # Left by a process that died halfway: nobody renews it.
                     blocked, aside = _take_over_stale(path)
                     if blocked is None:
                         continue
@@ -407,7 +409,7 @@ def _locked():
 
 
 def _locked_detail(blocked, aside):
-    """O motivo, no fim da mensagem de LOCKED, quando a troca de uma trava velha falhou."""
+    """The reason, at the end of the LOCKED message, when the takeover of an old lock failed."""
     if blocked is None:
         return ""
     if aside:
@@ -416,7 +418,7 @@ def _locked_detail(blocked, aside):
 
 
 def _update(mutate):
-    """Aplica uma mudança no índice inteiro sob trava, e devolve o que ela retornar."""
+    """Apply a change to the whole index under the lock, and return what the change returns."""
     with _locked():
         data = load_index()
         result = mutate(data)
@@ -425,7 +427,7 @@ def _update(mutate):
 
 
 def _write_note(text):
-    """Nota longa vira arquivo; o índice guarda só o caminho relativo."""
+    """A long note becomes a file; the index keeps only the relative path."""
     digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
     relative = f"notes/{digest}.md"
     _write_private(library_dir() / relative, text.strip() + "\n")
@@ -443,9 +445,9 @@ def _tokens(text):
 
 
 def _count_provider(data, provider, outcome, at, client):
-    """Soma ao contador gravado da fonte. Só a própria pessoa escreve aqui: o contador de um cliente
-    se refaz das buscas dele (`_provider_counts`), e assim nenhuma consulta de cliente sobrevive a
-    ela no contador quando o teto de buscas a descarta."""
+    """Add to the stored counter of the source. Only the person's own context writes here: the counter of a client
+    is rebuilt from its searches (`_provider_counts`), so no search of a client
+    stays in the counter after the limit of searches drops it."""
     if client is not None:
         return
     counts = data["providers"].setdefault(provider, {"outcomes": {"hit": 0, "miss": 0}, "last_at": None})
@@ -457,7 +459,7 @@ def _count_provider(data, provider, outcome, at, client):
 def learn_query(  # noqa: PLR0913 - the four fields of a search record, `auto`, and the project that names its client
     query, provider, outcome, note=None, auto=False, *, project=None
 ):
-    """Registra que uma busca acertou ou não numa fonte (sob o cliente do projeto, se ele tiver um)."""
+    """Record that a search paid off or not in a source (under the client of the project, if it has one)."""
     query = _clean_query(query)
     if not query:
         raise ValueError("Give the real search text in --query.")
@@ -485,8 +487,8 @@ def learn_query(  # noqa: PLR0913 - the four fields of a search record, `auto`, 
             None,
         )
         if same is not None:
-            # A mesma busca repetida é um contador, não uma linha nova: senão a
-            # biblioteca cresce sem parar e cada `search` reescreve o índice inteiro.
+            # The same search repeated is a counter, not a new line: otherwise the
+            # library grows without end and each `search` rewrites the whole index.
             same["count"] = same.get("count", 1) + 1
             same["at"] = at
             same["note"] = note_path or same.get("note")
@@ -501,13 +503,13 @@ def learn_query(  # noqa: PLR0913 - the four fields of a search record, `auto`, 
                 "note": note_path,
             }
             if auto:
-                # Marcado porque ninguém digitou: veio de uma falha real de provedor.
+                # Marked because nobody typed it: it came from a real provider failure.
                 entry["auto"] = True
             if client:
                 entry["client"] = client
             data["queries"].append(entry)
         if len(data["queries"]) > MAX_QUERIES:
-            # Teto: o que ninguém digitou sai primeiro, do mais antigo para o mais novo.
+            # Limit: what nobody typed goes first, from the oldest to the newest.
             order = sorted(
                 range(len(data["queries"])),
                 key=lambda i: (
@@ -526,9 +528,9 @@ def learn_query(  # noqa: PLR0913 - the four fields of a search record, `auto`, 
 
 
 def learn_preference(text, by=None, project=None):
-    """Guarda uma preferência editorial dita por uma pessoa (sob o cliente do projeto, se ele tiver um)."""
+    """Save an editorial preference said by a person (under the client of the project, if it has one)."""
     text = (text or "").strip()
-    if len(text) < 5:  # noqa: PLR2004 - matches the "pelo menos 5 caracteres" message below
+    if len(text) < 5:  # noqa: PLR2004 - matches the "at least 5 characters" message below
         raise ValueError("Write the preference the way it was said, with at least 5 characters.")
     if not enabled():
         result = _off(entry=None)
@@ -553,11 +555,11 @@ def asset_id(source_url, clip_signature):
 
 
 def learn_from_candidate(project, ident, shot=None):
-    """Copia o ponteiro editorial de um candidato já memorizado no projeto.
+    """Copy the editorial pointer of a candidate already remembered in the project.
 
-    A fonte é `references.json` (a decisão humana já registrada por `remember`)
-    mais o candidato do ledger. Nada de `rights.evidence`, nada de `approval`:
-    o que vai para a biblioteca não permite coletar nada em lugar nenhum.
+    The source is `references.json` (the human decision already recorded by `remember`)
+    plus the candidate of the ledger. No `rights.evidence` and no `approval`:
+    what goes into the library does not allow anything to be collected anywhere.
     """
     from .ledger import Ledger
     from .review import project_id
@@ -588,8 +590,8 @@ def learn_from_candidate(project, ident, shot=None):
         "creator": c.get("creator", {}).get("name"),
         "license_name": c.get("rights", {}).get("license_name"),
         "license_url": c.get("rights", {}).get("license_url"),
-        # Só o nome da base declarada no projeto: é pista de onde procurar a
-        # condição de uso, nunca a prova dela.
+        # Only the name of the basis declared in the project: it is a clue about where to look for the
+        # conditions of use, never the proof of them.
         "rights_basis": c.get("rights", {}).get("basis"),
         "clip": {
             "start_s": c["segment"]["start_s"],
@@ -631,8 +633,8 @@ def _score(term_tokens, text):
 
 
 def _provider_counts(data, named, client):
-    """Contadores das fontes `named`: os gravados (só da própria pessoa) e, num projeto de cliente,
-    mais os das buscas visíveis desse cliente (`data["queries"]` já vem filtrado)."""
+    """Counters of the `named` sources: the stored ones (only the person's own) and, in a client's project,
+    also the ones of the visible searches of that client (`data["queries"]` comes already filtered)."""
     counted = {
         name: {"outcomes": dict(counts["outcomes"]), "last_at": counts["last_at"]}
         for name, counts in data["providers"].items()
@@ -647,16 +649,16 @@ def _provider_counts(data, named, client):
 
 
 def search(term, limit=5, project=None):
-    """Procura assets, buscas e preferências que já falaram desse assunto.
+    """Look for assets, searches and preferences that already covered this subject.
 
-    Responde só pelo contexto de quem pergunta: dentro de um projeto de cliente, o que foi guardado
-    sob esse cliente ou sem cliente; fora de um, só o que foi guardado sem cliente. A resposta diz
-    `scope: "client:<slug>"` quando há cliente; sem a chave, o contexto é o da própria pessoa.
+    It answers only from the context of whoever asks: inside a client's project, what was saved
+    under that client or without a client; outside one, only what was saved without a client. The answer has
+    `scope: "client:<slug>"` when there is a client; without the key, the context is the person's own.
     """
     term = (term or "").strip()
     if not term:
         raise ValueError("Give the text to search for in --search.")
-    # Um project.json ilegível lê como contexto da própria pessoa: o que é de cliente fica escondido.
+    # An unreadable project.json reads as the person's own context: what belongs to a client stays hidden.
     client = project_client(project)[0]
     if not enabled():
         result = _off(**_scope(client), assets=[], queries=[], providers={}, preferences=[])
@@ -664,7 +666,7 @@ def search(term, limit=5, project=None):
         return result
     wanted = _tokens(term)
     data = load_index()
-    # A cópia sem cliente de um trecho que o cliente também guardou fica à sombra da dele.
+    # When the client also saved a shot, the copy without a client is hidden behind the client's copy.
     own = {a.get("asset_id") for a in data["assets"] if client and a.get("client") == client}
     data["assets"] = [
         a for a in data["assets"] if _visible(a, client) and (a.get("client") or a.get("asset_id") not in own)
@@ -721,11 +723,11 @@ def search(term, limit=5, project=None):
 
 
 def hints(query, limit=5, project=None):
-    """Pistas curtas para anexar a `search`; silenciosas quando não há biblioteca.
+    """Short hints to attach to `search`; silent when there is no library.
 
-    Sem `reason` e sem `by`: esses textos foram escritos noutro projeto, às vezes
-    sobre outro cliente. Quem quiser lê-los pede de propósito, em `library --search`. As pistas
-    seguem o mesmo escopo de `search`: nunca trazem entrada de outro cliente.
+    Without `reason` and without `by`: those texts were written in another project, sometimes
+    about another client. Whoever wants to read them asks on purpose, in `library --search`. The hints
+    follow the same scope as `search`: they never bring an entry of another client.
     """
     if not enabled():
         logs.event(_log, logging.INFO, "library", action="hints", entries=0, disabled=True)

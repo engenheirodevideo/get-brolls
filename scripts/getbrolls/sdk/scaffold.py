@@ -1,5 +1,5 @@
-# AGPL-3.0-only. A permissão adicional para plugins está em PLUGIN_EXCEPTION.md.
-"""`plugins --action new`: gera um plugin mínimo que já passa no próprio teste e no `check`."""
+# AGPL-3.0-only. The additional permission for plugins is in PLUGIN_EXCEPTION.md.
+"""`plugins --action new`: generates a minimal plugin that already passes its own test and `check`."""
 
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from . import schemas
 from .contracts import CORE, NAME_RE, RESERVED_IDS, official_claim
 from .manifest import MANIFEST_NAME, RANGE_EXAMPLE, reserved_id_message
 
-# Tipos que o `new` sabe gerar: um subconjunto dos que o SDK carrega.
+# Kinds that `new` can generate: a subset of the ones that the SDK loads.
 KINDS = ("provider", "route", "command", "exporter")
 
 REUSE_NOTICE = "# You can reuse this template under the conditions of PLUGIN_EXCEPTION.md from getbrolls.\n"
@@ -200,7 +200,7 @@ def _manifest(plugin_id, kind):
 
 
 def new(plugin_id, kind, parent=None):
-    """Cria a pasta de um plugin novo (manifesto, código, teste e README) para o tipo `kind`."""
+    """Create the folder of a new plugin (manifest, code, test and README) for the kind `kind`."""
     if not isinstance(plugin_id, str) or not NAME_RE.fullmatch(plugin_id) or plugin_id == CORE:
         raise ValueError("--id is not valid; use 2–32 characters a-z, 0-9 and _, starting with a letter.")
     if plugin_id in RESERVED_IDS or official_claim(plugin_id):
@@ -209,9 +209,9 @@ def new(plugin_id, kind, parent=None):
         raise ValueError(f"--kind accepts {', '.join(KINDS)}.")
     parent_dir = Path(parent or ".").expanduser().resolve()
     folder = parent_dir / plugin_id
-    # `strict_lexists` olha o próprio nome (nunca segue o link, mesmo quebrado): nunca
-    # escrevemos através de um link plantado em `--path`/<id>, nem sobrescrevemos uma
-    # pasta (vazia ou não) já ali. Uma pasta sem permissão levanta o EACCES.
+    # `strict_lexists` looks at the name itself (it never follows the link, even a broken one): nothing
+    # is ever written through a link planted at `--path`/<id>, and a folder (empty or not) already
+    # there is never overwritten. A folder without permission raises the EACCES.
     if _paths.strict_lexists(folder):
         raise ValueError(f"{labels.shown(folder)} already exists; choose another --id or another --path.")
     code = {"provider": PROVIDER, "route": ROUTE, "command": COMMAND, "exporter": EXPORTER}[kind]

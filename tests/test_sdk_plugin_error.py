@@ -1,4 +1,4 @@
-"""`PluginError`: a única exceção de plugin cujo texto chega à pessoa."""
+"""`PluginError`: the only plugin exception whose text reaches the person."""
 
 import json
 import os
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _fake_secrets import joined
 from _paths import ROOT
@@ -29,7 +29,7 @@ PLUGIN = """
 from getbrolls.sdk import PluginError, ProviderCapabilities
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True)
 
@@ -46,18 +46,18 @@ class Fonte:
         return item
 
 
-def comando(args, ctx):
+def command(args, ctx):
     raise RAISED
 
 
 def register(api):
-    api.provider(Fonte(api))
-    api.command("ola", comando, "Diz olá")
+    api.provider(Source(api))
+    api.command("hello", command, "Says hello")
 """
 
 PLUGIN_MANIFEST = {
     **MANIFEST,
-    "contributes": {"providers": ["demo"], "commands": ["ola"]},
+    "contributes": {"providers": ["demo"], "commands": ["hello"]},
     "permissions": {"network": ["demo.example"], "env": ["DEMO_TOKEN"]},
 }
 
@@ -77,9 +77,9 @@ class PluginErrorFlowTests(LoaderTestCase):
         self.addCleanup(patcher.stop)
 
     def test_plugin_error_text_reaches_search_sanitized(self):
-        self.enable("PluginError(f\"Configure DEMO_TOKEN\\n(atual: {self.api.env('DEMO_TOKEN')})\" + 'x' * 400)")
+        self.enable("PluginError(f\"Configure DEMO_TOKEN\\n(current: {self.api.env('DEMO_TOKEN')})\" + 'x' * 400)")
         with self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         message = str(caught.exception)
         self.assertTrue(message.startswith("Plugin demo: Configure DEMO_TOKEN"), message)
         self.assertNotIn(SECRET, message)
@@ -93,25 +93,25 @@ class PluginErrorFlowTests(LoaderTestCase):
                 reset_registry()
                 self.enable(raised)
                 with self.assertRaises(ProviderError) as caught:
-                    providers.search("demo", "mar", 1)
+                    providers.search("demo", "sea", 1)
                 self.assertNotIn("Configure", str(caught.exception))
 
     def test_command_plugin_error_text_reaches_gb_x(self):
-        self.enable("PluginError('Faltou --arg pasta=...')")
+        self.enable("PluginError('Missing --arg folder=...')")
         pin_plugins("demo")
         env = {"GB_HOME": str(self.home), "GB_PLUGINS": "demo"}
-        err = run_cli("x", "demo", "ola", expect=1, env=env)
-        self.assertIn("Plugin demo: Faltou --arg pasta=...", err["error"])
+        err = run_cli("x", "demo", "hello", expect=1, env=env)
+        self.assertIn("Plugin demo: Missing --arg folder=...", err["error"])
 
 
 class ExampleGuidanceTests(LoaderTestCase):
-    """As orientações dos exemplos chegam a quem usa (antes: só `(ValueError)`)."""
+    """The guidance of the examples reaches whoever uses them (before: only `(ValueError)`)."""
 
     def setUp(self):
         super().setUp()
-        self.project = Path(tempfile.mkdtemp(prefix="gb-projeto-"))
+        self.project = Path(tempfile.mkdtemp(prefix="gb-project-"))
         self.addCleanup(shutil.rmtree, self.project, ignore_errors=True)
-        self.media = Path(tempfile.mkdtemp(prefix="gb-pasta-"))
+        self.media = Path(tempfile.mkdtemp(prefix="gb-folder-"))
         self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
 
     def copy_example(self, name, paths=None):
@@ -129,7 +129,7 @@ class ExampleGuidanceTests(LoaderTestCase):
         with patch.dict(os.environ, {"GB_PLUGINS": "banco_http"}):
             os.environ.pop("BANCO_HTTP_TOKEN", None)
             with self.assertRaises(OperationError) as caught:
-                cli.main(["search", "--project", str(self.project), "--provider", "banco_http", "--query", "praia"])
+                cli.main(["search", "--project", str(self.project), "--provider", "banco_http", "--query", "beach"])
         self.assertIn("Set BANCO_HTTP_TOKEN", str(caught.exception))
 
     def test_pasta_local_guidance_reaches_search_and_gb_x(self):
@@ -138,7 +138,7 @@ class ExampleGuidanceTests(LoaderTestCase):
         with patch.dict(os.environ, {"GB_PLUGINS": "pasta_local"}):
             os.environ.pop("PASTA_LOCAL_DIR", None)
             with self.assertRaises(OperationError) as caught:
-                cli.main(["search", "--project", str(self.project), "--provider", "pasta_local", "--query", "praia"])
+                cli.main(["search", "--project", str(self.project), "--provider", "pasta_local", "--query", "beach"])
         self.assertIn("Set PASTA_LOCAL_DIR", str(caught.exception))
         pin_plugins("pasta_local")
         env = {"GB_HOME": str(self.home), "GB_PLUGINS": "pasta_local", "PASTA_LOCAL_DIR": str(self.media)}

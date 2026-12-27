@@ -39,10 +39,10 @@ class QueueRecordBusyError(QueueNotRecordedError):
 
 
 def _record_in_queue(project: Path | None, reason: str, function: str, not_recorded: str, what: str, **extra: str):
-    """Grava `function` de `queue.py` em `<project>/work/queue.json`, sob a trava do projeto.
+    """Write `function` of `queue.py` to `<project>/work/queue.json`, under the project lock.
 
-    Devolve o instante registrado (`until` do cooldown, `at` da parada) ou None quando nada foi
-    gravado. `not_recorded` abre os avisos ("cooldown não registrado") e `what` diz o que se grava.
+    Return the recorded instant (`until` of the cooldown, `at` of the stop) or None when nothing was
+    written. `not_recorded` opens the warnings ("cooldown not recorded") and `what` says what is being written.
     """
     if project is None:
         print(
@@ -66,13 +66,13 @@ def _record_in_queue(project: Path | None, reason: str, function: str, not_recor
         print(f"WARNING: {not_recorded} ({redact(exc)})", file=sys.stderr)
         raise QueueRecordBusyError(not_recorded) from exc
     except OSError as exc:
-        # Disco cheio, pasta só de leitura, arquivo preso por outro programa no Windows: a fila não
-        # ganhou a parada nem o cooldown e a próxima execução pediria de novo, então o lote falha.
+        # Full disk, read-only folder, a file held by another program on Windows: the queue did not get
+        # the stop or the cooldown and the next run would ask again, so the batch fails.
         cause = labels.os_message(exc, project=project)
         print(f"WARNING: {not_recorded}: {cause}", file=sys.stderr)
         raise QueueNotRecordedError(not_recorded, "could not write the file") from exc
     except ValueError as exc:
-        # queue.json inválido: a próxima execução recusa ler a fila e não pede nada.
+        # Invalid queue.json: the next run refuses to read the queue and asks for nothing.
         print(f"WARNING: {not_recorded} ({redact(exc)})", file=sys.stderr)
         return None
     if not result:
@@ -82,12 +82,12 @@ def _record_in_queue(project: Path | None, reason: str, function: str, not_recor
 
 
 def record_queue_cooldown(project: Path | None, reason: str) -> str | None:
-    """Abre um cooldown em `<project>/work/queue.json`, sob a trava do projeto; None quando não registrado."""
+    """Open a cooldown in `<project>/work/queue.json`, under the project lock; None when it was not recorded."""
     return _record_in_queue(project, reason, "record_cooldown", "cooldown not recorded", "the cooldown")
 
 
 def record_queue_refusal(project: Path | None, reason: str, reason_class: str) -> str | None:
-    """Registra a parada (sem cooldown) em `<project>/work/queue.json`; None quando não registrada."""
+    """Record the stop (no cooldown) in `<project>/work/queue.json`; None when it was not recorded."""
     return _record_in_queue(
         project, reason, "record_refusal", "stop not recorded", "the stop", reason_class=reason_class
     )
@@ -99,7 +99,7 @@ def _queue_hold(args) -> tuple[str, str] | None:
     `kind` is "aborted" for a recorded stop, an unreadable queue or a missing queue module (without
     knowing, no request goes out) and "cooldown" for a rate limit still running. Without `--project`
     there is no queue to read: the stop is a record of the project, and the collector without one
-    stays outside it (the "parada não registrada" warning already says so).
+    stays outside it (the "stop not recorded" warning already says so).
     """
     project = getattr(args, "project", None)
     if project is None:

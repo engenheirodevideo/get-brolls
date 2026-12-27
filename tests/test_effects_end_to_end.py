@@ -1,7 +1,7 @@
-"""O `event=op` de ponta a ponta: o log do `serve`, a rotação entre processos, a duração e o comando.
+"""`event=op` end to end: the log of `serve`, the rotation between processes, the duration and the command.
 
-Cada teste roda o caso real (um processo da CLI ou dois gravadores ao mesmo tempo) que falhava
-antes da correção correspondente.
+Each test runs the real case (one CLI process or two writers at the same time) that failed
+before the matching fix.
 """
 
 import contextlib
@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 import _logs
 from _listing import visible_names
 from _paths import CLI_ARGV, ROOT, WHEEL_MODE, WHEEL_PYTHON
@@ -30,21 +30,21 @@ from getbrolls import logs, runtime
 POSIX = os.name != "nt"
 
 
-# Uma suíte rodada em segundo plano herda SIGINT ignorado, e um Python que nasce assim nunca vira o
-# Ctrl+C em KeyboardInterrupt. O filho volta o SIGINT ao padrão do Python antes de rodar a CLI, sem
-# `preexec_fn` (nenhum código Python entre o fork e o exec).
+# A suite run in the background inherits an ignored SIGINT, and a Python that starts like that never turns
+# Ctrl+C into KeyboardInterrupt. The child sets SIGINT back to the Python default before it runs the CLI, without
+# `preexec_fn` (no Python code between the fork and the exec).
 _SIGINT_CHILD = (
     "import runpy, signal; signal.signal(signal.SIGINT, signal.default_int_handler); "
     "runpy.run_module('getbrolls', run_name='__main__', alter_sys=True)"
 )
 FIRST_LINE_TIMEOUT_S = 60
-# No Windows `Popen.send_signal` não entrega SIGINT: só SIGTERM, CTRL_C_EVENT e CTRL_BREAK_EVENT, e os dois eventos
-# de console pedem um console que o processo e o filho compartilhem (o runner do CI roda sem ele).
-NO_CHILD_SIGINT = "este sistema não entrega SIGINT a um processo filho (Windows: só CTRL_C_EVENT e CTRL_BREAK_EVENT)"
+# On Windows `Popen.send_signal` does not deliver SIGINT: only SIGTERM, CTRL_C_EVENT and CTRL_BREAK_EVENT, and the two
+# console events need a console that the process and the child share (the CI runner has none).
+NO_CHILD_SIGINT = "this system delivers no SIGINT to a child process (Windows: only CTRL_C_EVENT and CTRL_BREAK_EVENT)"
 
 
 def _first_line(stream, timeout):
-    """A primeira linha de `stream` em até `timeout` segundos, ou `None` se ela não vier."""
+    """The first line of `stream` within `timeout` seconds, or `None` when it does not come."""
     lines = queue.Queue()
     threading.Thread(target=lambda: lines.put(stream.readline()), daemon=True).start()
     try:
@@ -60,7 +60,7 @@ def _free_port():
 
 
 def serve_foreground(test, env_text):
-    """Roda `serve` em primeiro plano com `env_text` como `.env`, para com SIGINT e devolve o log (ou None)."""
+    """Run `serve` in the foreground with `env_text` as `.env`, stop it with SIGINT and return the log (or None)."""
     with tempfile.TemporaryDirectory() as raw:
         work = Path(raw)
         project = work / "proj"
@@ -72,8 +72,8 @@ def serve_foreground(test, env_text):
         env.pop("GB_LOG_LEVEL", None)
         if not WHEEL_MODE:
             env["PYTHONPATH"] = str(ROOT / "scripts")
-        # No modo wheel o `getbrolls` é o pacote instalado na venv do wheel (`-P`: a pasta atual fica fora do
-        # `sys.path`), não o do Python que roda a suíte.
+        # In wheel mode `getbrolls` is the package installed in the venv of the wheel (`-P`: the current folder stays
+        # out of `sys.path`), not the one of the Python that runs the suite.
         python = (str(WHEEL_PYTHON), "-P") if WHEEL_MODE else (sys.executable,)
         proc = subprocess.Popen(  # pylint: disable=consider-using-with
             [*python, "-c", _SIGINT_CHILD, "serve", "--project", str(project), "--port", str(_free_port())],
@@ -87,12 +87,12 @@ def serve_foreground(test, env_text):
         try:
             assert proc.stdout is not None
             first = _first_line(proc.stdout, FIRST_LINE_TIMEOUT_S)
-            test.assertIsNotNone(first, "o servidor não imprimiu a linha com a porta a tempo")
+            test.assertIsNotNone(first, "the server did not print the line with the port in time")
             if '"port"' not in (first or ""):
-                # A saída inteira, não só a linha `Traceback`: o erro que importa está nas linhas seguintes.
+                # The whole output, not only the `Traceback` line: the error that matters is in the lines after it.
                 proc.kill()
                 collected = proc.communicate()[0]
-                test.fail(f"a primeira linha não traz a porta:\n{first}{collected}")
+                test.fail(f"the first line does not have the port:\n{first}{collected}")
         finally:
             if collected is None:
                 proc.send_signal(signal.SIGINT)
@@ -108,7 +108,7 @@ def serve_foreground(test, env_text):
 
 @unittest.skipUnless(POSIX, NO_CHILD_SIGINT)
 class ForegroundServeHonoursTheEnvTests(unittest.TestCase):
-    """o `serve` em primeiro plano lê o `.env` (e o perfil) antes de ligar o log."""
+    """`serve` in the foreground reads the `.env` (and the profile) before it turns the log on."""
 
     def serve(self, env_text):
         return serve_foreground(self, env_text)
@@ -136,9 +136,9 @@ logs.shutdown()
 """
 
 
-@unittest.skipUnless(POSIX, "rotação entre processos no POSIX; no Windows o arquivo aberto não gira")
+@unittest.skipUnless(POSIX, "rotation between processes on POSIX; on Windows an open file does not rotate")
 class ProjectLogRotationTests(unittest.TestCase):
-    """o servidor do `serve` grava o log do projeto sem a trava do projeto; nenhuma linha se perde."""
+    """The server of `serve` writes the project log without the project lock; no line is lost."""
 
     def test_two_writers_rotating_the_project_log_lose_no_line(self):
         lines = 600
@@ -162,8 +162,8 @@ class ProjectLogRotationTests(unittest.TestCase):
 
 
 class ProjectLogLockFailureTests(unittest.TestCase):
-    """Uma pasta onde o `flock` não funciona (NFS sem trava, SMB) ainda gira o log; só a trava ocupada
-    depois da espera deixa a linha sem girar."""
+    """A folder where `flock` does not work (NFS without locks, SMB) still rotates the log; only a lock that is still
+    held after the wait leaves the line without a rotation."""
 
     def write(self, flock_error, lines=400):
         with tempfile.TemporaryDirectory() as raw:
@@ -177,13 +177,13 @@ class ProjectLogLockFailureTests(unittest.TestCase):
                 logs.configure(work, read_only=False)
                 try:
                     for index in range(lines):
-                        logs.event(logs.get("x"), logging.INFO, "linha", i=index, pad="x" * 40)
+                        logs.event(logs.get("x"), logging.INFO, "line", i=index, pad="x" * 40)
                 finally:
                     logs.shutdown()
             names = sorted(path.name for path in (work / "brolls").glob("getbrolls.log*"))
             return names, (work / "brolls" / "getbrolls.log").stat().st_size
 
-    @unittest.skipIf(logs.fcntl is None, "flock só no POSIX")
+    @unittest.skipIf(logs.fcntl is None, "flock only on POSIX")
     def test_a_folder_that_cannot_be_locked_still_rotates(self):
         for name in ("ENOLCK", "ENOTSUP", "EBADF", "EINVAL"):
             with self.subTest(errno=name):
@@ -191,19 +191,19 @@ class ProjectLogLockFailureTests(unittest.TestCase):
                 self.assertIn("getbrolls.log.1", names)
                 self.assertLess(size, 3000)
 
-    @unittest.skipIf(logs.fcntl is None, "flock só no POSIX")
+    @unittest.skipIf(logs.fcntl is None, "flock only on POSIX")
     def test_a_lock_that_stays_busy_appends_without_rotating(self):
-        names, size = self.write(BlockingIOError(errno.EAGAIN, "ocupada"), lines=200)
+        names, size = self.write(BlockingIOError(errno.EAGAIN, "busy"), lines=200)
         self.assertEqual(["getbrolls.log"], names)
         self.assertGreater(size, 3000)
 
-    @unittest.skipIf(logs.fcntl is None, "flock só no POSIX")
+    @unittest.skipIf(logs.fcntl is None, "flock only on POSIX")
     def test_a_folder_that_does_not_open_for_the_lock_still_rotates(self):
         real = os.open
 
         def refuse_folder(path, flags, *args, **kwargs):
             if flags & getattr(os, "O_DIRECTORY", 0) and str(path).endswith("brolls"):
-                raise PermissionError(errno.EACCES, "sem leitura")
+                raise PermissionError(errno.EACCES, "no read access")
             return real(path, flags, *args, **kwargs)
 
         with mock.patch.object(os, "open", refuse_folder):
@@ -213,7 +213,7 @@ class ProjectLogLockFailureTests(unittest.TestCase):
 
 
 class ProjectLogWithoutFlockTests(unittest.TestCase):
-    """Sem `fcntl` (Windows), o log do projeto gira sob `brolls/.getbrolls.log.lock`, como o da instalação."""
+    """Without `fcntl` (Windows) the project log rotates under `brolls/.getbrolls.log.lock`, like the installation's."""
 
     def write(self, lines, hold=False):
         with tempfile.TemporaryDirectory() as raw:
@@ -228,7 +228,7 @@ class ProjectLogWithoutFlockTests(unittest.TestCase):
                 logs.configure(work, read_only=False)
                 try:
                     for index in range(lines):
-                        logs.event(logs.get("x"), logging.INFO, "linha", i=index, pad="x" * 40)
+                        logs.event(logs.get("x"), logging.INFO, "line", i=index, pad="x" * 40)
                 finally:
                     logs.shutdown()
             folder = work / "brolls"
@@ -247,7 +247,7 @@ class ProjectLogWithoutFlockTests(unittest.TestCase):
 
 
 class DoctorShowsTheLogSaltTests(unittest.TestCase):
-    """O `doctor` diz o estado do sal do log (`install.log_salt`) sem criar nada."""
+    """`doctor` reports the state of the log salt (`install.log_salt`) without creating anything."""
 
     def doctor(self, home):
         done = subprocess.run(
@@ -267,7 +267,7 @@ class DoctorShowsTheLogSaltTests(unittest.TestCase):
             self.assertEqual("missing", self.doctor(home))
             self.assertFalse((home / ".log-salt").exists())
             home.mkdir(exist_ok=True)
-            (home / ".log-salt").write_text("torto\n", encoding="utf-8")
+            (home / ".log-salt").write_text("not a salt\n", encoding="utf-8")
             self.assertEqual("malformed", self.doctor(home))
             (home / ".log-salt").write_text("ab" * 32 + "\n", encoding="utf-8")
             self.assertEqual("ok", self.doctor(home))
@@ -278,12 +278,12 @@ import os, sys
 sys.path.insert(0, sys.argv[1])
 os.environ["GB_HOME"] = sys.argv[2]
 from getbrolls import effects
-print(effects.redact_target("Cliente Acme"))
+print(effects.redact_target("Client Acme"))
 """
 
 
 class MalformedSaltRepairRaceTests(unittest.TestCase):
-    """Muitos processos consertando o mesmo sal malformado ao mesmo tempo terminam com o mesmo sal."""
+    """Many processes that repair the same malformed salt at the same time end with the same salt."""
 
     PROCESSES = 12
     ROUNDS = 8
@@ -309,7 +309,7 @@ class MalformedSaltRepairRaceTests(unittest.TestCase):
 
 
 class DurationAndCommandTests(unittest.TestCase):
-    """toda linha que mede tempo traz `duration_ms`; as linhas do `serve` dizem `command=serve`."""
+    """Every line that measures time carries `duration_ms`; the lines of `serve` say `command=serve`."""
 
     def test_every_measured_time_also_comes_as_duration_ms(self):
         with self.assertLogs("getbrolls", level="INFO") as captured:
@@ -329,7 +329,7 @@ class DurationAndCommandTests(unittest.TestCase):
 
 
 class TimedReservedFieldsTests(unittest.TestCase):
-    """`logs.timed` com um campo que ele mesmo grava recusa com clareza, nunca `TypeError`."""
+    """`logs.timed` with a field that it writes itself is refused clearly, never with a `TypeError`."""
 
     def test_a_reserved_field_is_refused_before_the_block_runs(self):
         for field in ("ms", "duration_ms", "outcome", "error", "error_code"):
@@ -337,16 +337,16 @@ class TimedReservedFieldsTests(unittest.TestCase):
             with (
                 self.subTest(field=field),
                 self.assertRaises(ValueError) as caught,
-                logs.timed(logs.get("x"), "passo", **{field: 1}),
+                logs.timed(logs.get("x"), "step", **{field: 1}),
             ):
                 ran.append(True)
             self.assertIn(field, str(caught.exception))
             self.assertEqual([], ran)
 
     def test_other_fields_still_go_through(self):
-        with self.assertLogs("getbrolls", level="INFO") as captured, logs.timed(logs.get("x"), "passo", count=2):
+        with self.assertLogs("getbrolls", level="INFO") as captured, logs.timed(logs.get("x"), "step", count=2):
             pass
-        row = _logs.Rows(captured).one("passo")
+        row = _logs.Rows(captured).one("step")
         self.assertEqual(("2", "ok"), (row["count"], row["outcome"]))
 
 

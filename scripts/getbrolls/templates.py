@@ -1,8 +1,8 @@
-"""`template`: o nome antigo do comando das receitas, que agora são `recipe`.
+"""`template`: the old name of the recipes command, which is now `recipe`.
 
-Toda ação recusa (sem alias, sem rota dupla). `list` e `show` apontam para o `recipe` que existe;
-`freeze` não tem substituto nesta versão: a selagem da receita ainda não está na CLI. Os modelos de
-etapa (briefing, roteiro, storyboard…) chegam a este comando depois.
+Every action refuses (no alias, no double route). `list` and `show` point to the `recipe` that exists;
+`freeze` has no substitute in this version: sealing a recipe is not in the CLI yet. The templates of
+each stage (briefing, script, storyboard…) come to this command later.
 """
 
 from typing import NoReturn
@@ -16,7 +16,7 @@ _FREEZE_TAIL = (
 
 
 def run(args) -> NoReturn:
-    """`template --action freeze|list|show`: recusa; `list` e `show` com o `recipe` que os substitui."""
+    """`template --action freeze|list|show`: refuse; `list` and `show` with the `recipe` that replaces them."""
     action = args.action
     old = f"template --action {action}"
     if action == "freeze":

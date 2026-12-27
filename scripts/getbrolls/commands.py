@@ -1,8 +1,8 @@
 """Existing workflow command handlers; CLI parsing and reporting live separately."""
 
 # pylint: disable=cyclic-import
-# `cyclic-import`: `_execute_toolchain` importa `cli_parser.build_parser` e `capabilities` de forma tardia (só roda
-# com tudo carregado); o pylint só permite suprimir R0401 no módulo.
+# `cyclic-import`: `_execute_toolchain` imports `cli_parser.build_parser` and `capabilities` late (it only runs
+# with everything loaded); pylint only allows suppressing R0401 in the module.
 
 import contextlib
 import copy
@@ -35,7 +35,7 @@ from .inspect_commands import (  # noqa: F401 -- reexported: importers and tests
     scan_candidate,
 )
 from .ledger import Ledger, atomic_write
-from .presets import PERMIT_PRESETS  # noqa: F401 -- tests importam daqui; pylint: disable=unused-import
+from .presets import PERMIT_PRESETS  # noqa: F401 -- tests import it from here; pylint: disable=unused-import
 from .queue import execute as queue_execute
 from .queue import hint as queue_hint
 from .readiness import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
@@ -83,16 +83,16 @@ from .summaries import (  # noqa: F401 -- reexported: importers and tests keep r
 
 _log = logs.get("commands")
 
-# Comandos que só consultam o projeto: `inspect` grava no máximo `media.duration_s`
-# e `references` não grava nada — nenhum dos dois muda formato nem aprovação.
+# Commands that only query the project: `inspect` writes `media.duration_s` at most
+# and `references` writes nothing; neither changes a format or an approval.
 READ_ONLY_CONSULTS = ("references", "inspect")
-# Comandos com `--dry-run`: o ensaio não grava nada, nem pelo portão de formato
-# (`sync_formats`) nem pela recuperação de uma gravação interrompida.
+# Commands with `--dry-run`: the dry run writes nothing, not even through the format gate
+# (`sync_formats`) or through the recovery of an interrupted write.
 DRY_RUN_COMMANDS = ("deliver", "search")
 
 
 def _rules_block(text):
-    """O único bloco ```json de um RULES.md: (texto cru, dados)."""
+    """The single ```json block of a RULES.md: (raw text, data)."""
     blocks = re.findall(r"```json\s*\n(.*?)\n```", text, re.DOTALL)
     if len(blocks) != 1:
         raise ValueError("RULES.md must have exactly one ```json block.")
@@ -100,7 +100,7 @@ def _rules_block(text):
 
 
 def _missing_copyright(video_format):
-    """Recusa de `init-rules --force` num RULES.md sem `copyright`, com o comando pronto."""
+    """Refusal of `init-rules --force` on a RULES.md without `copyright`, with the command ready to run."""
     shown = f" --format {video_format}" if video_format else ""
     return (
         'This RULES.md does not have the "copyright" block, and every project RULES.md needs it: '
@@ -114,18 +114,18 @@ def _missing_copyright(video_format):
 def rules_from_flags(  # noqa: PLR0913, PLR0917 - one parameter per init-rules flag, plus the template
     template, mode, responsible, declaration, video_format=None, model=None
 ):  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    """Reescreve só o bloco ```json do modelo, preservando toda a prosa do arquivo.
+    """Rewrite only the ```json block of the template, keeping all the prose of the file.
 
-    `--format` mexe só em `video_format`; `copyright` só muda com `--mode`,
-    `--responsible` ou `--declaration`. Um RULES.md de camada pode não ter
-    `copyright`: com uma dessas flags, ele nasce do bloco de `model` (o modelo da
-    instalação); sem nenhuma, a regravação é recusada, porque `copyright` nunca vem
-    do global e o arquivo continuaria sem carregar.
+    `--format` touches only `video_format`; `copyright` changes only with `--mode`,
+    `--responsible` or `--declaration`. A layer RULES.md may have no
+    `copyright`: with one of those flags, it is created from the block of `model` (the template of the
+    installation); with none, the rewrite is refused, because `copyright` never comes
+    from the global one and the file would still not load.
     """
     raw, data = _rules_block(template)
     if video_format is not None:
-        # Único campo que `--format` toca: o resto das regras continua do jeito que a
-        # pessoa deixou. Era esta a lacuna que fazia o conflito brief×rules travar.
+        # The only field that `--format` touches: the rest of the rules stays the way the
+        # person left it. This was the gap that left the brief×rules conflict stuck.
         data["video_format"] = video_format
     if any(value is not None for value in (mode, responsible, declaration)):
         if not isinstance(data.get("copyright"), dict):
@@ -141,7 +141,7 @@ def rules_from_flags(  # noqa: PLR0913, PLR0917 - one parameter per init-rules f
         ):
             raise ValueError("The user_declaration mode needs --responsible NAME and --declaration TEXT.")
     if not isinstance(data.get("copyright"), dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
             _missing_copyright(video_format)
         )
     return (
@@ -151,11 +151,11 @@ def rules_from_flags(  # noqa: PLR0913, PLR0917 - one parameter per init-rules f
 
 
 def library_command(args):
-    """`learn` e `library`: memória editorial entre projetos, sem direito junto."""
+    """`learn` and `library`: editorial memory across projects; no rights come with it."""
     from getbrolls import library
 
     if args.command == "library":
-        if not 1 <= args.limit <= 20:  # noqa: PLR2004 - matches the "--limit entre 1 e 20" message below
+        if not 1 <= args.limit <= 20:  # noqa: PLR2004 - matches the "--limit from 1 to 20" message below
             raise ValueError("Use a --limit from 1 to 20.")
         return library.search(args.search, limit=args.limit, project=args.project)
     given = [
@@ -230,8 +230,8 @@ _TOOLCHAIN_RUNNERS = {
 
 
 def _execute_toolchain(args):
-    """`plugins`/`x` vão ao SDK, `setup` ao `bootstrap`, `capabilities` ao manifesto, `profile` ao perfil,
-    `client` ao registro de clientes e `template` e `recipe` às receitas; nenhum toca projeto."""
+    """`plugins`/`x` go to the SDK, `setup` to `bootstrap`, `capabilities` to the manifest, `profile` to the profile,
+    `client` to the client registry and `template` and `recipe` to the recipes; none of them touches a project."""
     if args.command == "capabilities":
         from getbrolls import capabilities
         from getbrolls.cli_parser import build_parser
@@ -242,7 +242,7 @@ def _execute_toolchain(args):
 
 
 def _execute_serve(args):
-    """`serve`: sobe/derruba o servidor local do Storyboard em segundo plano, ou roda em primeiro plano."""
+    """`serve`: starts/stops the local Storyboard server in the background, or runs in the foreground."""
     from getbrolls import serve as serve_module
 
     port = getattr(args, "port", None) or serve_module.DEFAULT_PORT
@@ -254,21 +254,21 @@ def _execute_serve(args):
 
 
 def _execute_init(args):
-    """`init`: cria um projeto novo de layout 1 (`project.json` e as pastas de trabalho)."""
+    """`init`: creates a new layout 1 project (`project.json` and the working folders)."""
     from getbrolls import project_init
 
     return project_init.run(args)
 
 
 def _execute_migrate(args):
-    """`migrate`: adota o layout 1 sem mover arquivos (`plan` só mostra, `apply` grava `project.json`)."""
+    """`migrate`: adopts layout 1 without moving files (`plan` only shows, `apply` writes `project.json`)."""
     from getbrolls import migrate
 
     return migrate.run(args)
 
 
 def _execute_init_rules(args):
-    """`init-rules`: cria RULES.md a partir do template, ou regrava só o bloco JSON com --force."""
+    """`init-rules`: creates RULES.md from the template, or rewrites only the JSON block with --force."""
     dest = Path(args.project) / "RULES.md"
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
     video_format = getattr(args, "video_format", None)
@@ -284,7 +284,7 @@ def _execute_init_rules(args):
     if has_flags:
         from getbrolls.brief import read_utf8
 
-        # Regravar preserva o que o usuário já escolheu: a base é o arquivo dele.
+        # Rewriting keeps what the user already chose: the base is their file.
         source = dest if _paths.strict_exists(dest) else template
         text, rights = rules_from_flags(
             read_utf8(source),
@@ -294,8 +294,8 @@ def _execute_init_rules(args):
             video_format=video_format,
             model=template.read_text(encoding="utf-8"),
         )
-        # Temporário + troca: um disco cheio no meio nunca deixa o RULES.md truncado. RULES.md
-        # pode ser link (nota do Obsidian): grava no arquivo de verdade e o link continua link.
+        # Temporary file + swap: a disk that fills up in the middle never leaves RULES.md truncated. RULES.md
+        # can be a link (an Obsidian note): it writes to the real file and the link stays a link.
         atomic_write(dest.resolve(), text)
         result = {"rules": str(dest), "copyright": rights}
         if video_format:
@@ -306,14 +306,14 @@ def _execute_init_rules(args):
 
 
 def _execute_status_or_queue(cmd, args):
-    """`status`/`queue`: leem RULES.md; só `queue next` recusa um RULES.md inválido (ritmo é o que ele fixa)."""
+    """`status`/`queue`: read RULES.md; only `queue next` refuses an invalid one (pacing is what it sets)."""
     from getbrolls.rules import load_rules
 
     if cmd == "status":
-        # Somente leitura: nada é criado, nem a árvore do projeto, nem pendências.
+        # Read only: nothing is created, not the project tree and not open items.
         project = Path(args.project).expanduser().resolve()
         if not _paths.strict_is_dir(project / "brolls"):
-            # A pasta como a pessoa a digitou: resolvida, um link no caminho mudaria a grafia.
+            # The folder as the person typed it: resolved, a link in the path would change the spelling.
             typed = getattr(args, "project_typed", None) or args.project
             raise ValueError(f"Project not found at {typed}; no file was created.")
         rules = None
@@ -342,11 +342,11 @@ def _execute_status_or_queue(cmd, args):
 
 
 def _execute_init_brief(args):
-    """`init-brief`: cria BRIEF.md a partir do template, recusando sobrescrever um existente."""
+    """`init-brief`: creates BRIEF.md from the template, refusing to overwrite an existing one."""
     from getbrolls.brief import brief_path
 
-    # O arquivo que conta é o mesmo que `brief` vai ler, GB_BRIEF_FILE incluído:
-    # criar um BRIEF.md que ninguém lê seria pior que recusar.
+    # The file that counts is the same one that `brief` will read, GB_BRIEF_FILE included:
+    # creating a BRIEF.md that nobody reads would be worse than refusing.
     dest = brief_path(args.project)
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
     if _paths.strict_exists(dest):
@@ -363,8 +363,8 @@ def _execute_init_brief(args):
             "brief": str(dest),
             "summary": {"line": "Created BRIEF.md from the template: fill in the plan and the beats."},
         }
-    # Com ROTEIRO.md do getbrolls, os beats nascem do sync e o formato é o do roteiro:
-    # nada de beat de exemplo, nem "native" contra um roteiro em 9:16.
+    # With a getbrolls ROTEIRO.md, the beats come from the sync and the format is the one of the script:
+    # no sample beat, and no "native" against a 9:16 script.
     text = template.read_text(encoding="utf-8")
     block = re.findall(r"```json\s*\n(.*?)\n```", text, re.DOTALL)[0]
     data = json.loads(block)
@@ -386,36 +386,36 @@ def _execute_init_brief(args):
 
 
 def _execute_roteiro_or_assets(args):
-    """`roteiro`/`assets`: organização de conteúdo, sem portão de formato — o roteiro confere o
-    aspecto contra RULES.md/BRIEF.md por conta própria."""
+    """`roteiro`/`assets`: content organization, with no format gate: `roteiro` checks the
+    aspect ratio against RULES.md/BRIEF.md on its own."""
     from getbrolls import roteiro_commands
 
     return roteiro_commands.run(args)
 
 
 def _execute_analysis(args):
-    """`analysis`: índice de mídias por conteúdo e arquivos de `analysis/`, com trava própria."""
+    """`analysis`: media index by content and files of `analysis/`, with a lock of its own."""
     from getbrolls import analysis
 
     return analysis.run(args)
 
 
 def _execute_export(args):
-    """`export`: delega ao exporter escolhido; sem portão de formato, sem `sync_formats`, sem
-    recuperar o manifesto (os portões recusam gravação pendente antes disso)."""
+    """`export`: hands over to the chosen exporter; no format gate, no `sync_formats`, no
+    recovery of the manifest (the gates refuse a pending write before that)."""
     from getbrolls import export
 
     return export.run(args)
 
 
-# Comandos administrativos que não tocam em `rules`/`ledger` do vídeo. `learn`/`library` são a
-# biblioteca pessoal, que vive fora do projeto e não depende das regras dele.
+# Administrative commands that do not touch the video's `rules`/`ledger`. `learn`/`library` are the
+# personal library, which lives outside the project and does not depend on its rules.
 _ADMIN_COMMAND_HANDLERS = {
     "init": _execute_init,
     "migrate": _execute_migrate,
     "init-rules": _execute_init_rules,
     "init-brief": _execute_init_brief,
-    # Somente leitura, como status: orienta a coleta sem criar nada no projeto.
+    # Read only, like status: it guides the collection without creating anything in the project.
     "brief": brief_report,
     "learn": library_command,
     "library": library_command,
@@ -427,7 +427,7 @@ _ADMIN_COMMAND_HANDLERS = {
 
 
 def _execute_config_free_command(cmd, args):
-    """Comandos que não dependem de `rules`/`ledger`: status, queue e os administrativos."""
+    """Commands that do not depend on `rules`/`ledger`: status, queue and the administrative ones."""
     if cmd in ("status", "queue"):
         return _execute_status_or_queue(cmd, args)
     handler = _ADMIN_COMMAND_HANDLERS.get(cmd)
@@ -435,7 +435,7 @@ def _execute_config_free_command(cmd, args):
 
 
 def _execute_read_only_project_command(cmd, args, config, rules, ledger):
-    """Consultas e `deliver`: já com `rules`/`ledger` prontos, mas sem tocar num candidato só."""
+    """Queries and `deliver`: with `rules`/`ledger` already loaded, but they do not act on one specific candidate."""
     if cmd == "deliver":
         return deliver_report(ledger, rules, getattr(args, "dry_run", False))
     if cmd == "browser-plan":
@@ -452,7 +452,7 @@ def _execute_read_only_project_command(cmd, args, config, rules, ledger):
 
 
 def _execute_verify(args, rules, ledger):
-    """`verify`: reconfere hash/decodificação de cada clipe coletado e tenta refazer entrega/."""
+    """`verify`: checks the hash/decoding of each collected clip again and tries to rebuild entrega/."""
     checked = []
     # Every collected clip is checked even after one fails: stopping at the first
     # would leave a second altered clip marked as verified, and `deliver` would
@@ -466,8 +466,8 @@ def _execute_verify(args, rules, ledger):
             first_failure = failure
     if first_failure is not None:
         raise first_failure
-    # `entrega/` é camada derivada: refazê-la nunca pode reprovar a conferência dos
-    # arquivos canônicos. Se o sistema não deixar ligar/copiar, isso vira aviso.
+    # `entrega/` is a derived layer: rebuilding it can never fail the check of the
+    # canonical files. If the system does not allow a link/copy, that becomes a warning.
     from getbrolls import delivery as delivery_module
 
     try:
@@ -483,7 +483,7 @@ def _execute_verify(args, rules, ledger):
 
 
 def _execute_review_command(cmd, args, rules, ledger):
-    """`import-review`/`review`/`verify`: publica ou confere a página, sem tocar num candidato só."""
+    """`import-review`/`review`/`verify`: publishes or checks the page; none of them acts on one specific candidate."""
     if cmd == "import-review":
         from getbrolls.review import import_review
 
@@ -493,8 +493,8 @@ def _execute_review_command(cmd, args, rules, ledger):
     if cmd == "review":
         page = render(ledger)
         if not any(_has_preview(c) for c in ledger.data["items"]):
-            # Publicar uma página sem nada para decidir manda a pessoa abrir uma URL
-            # à toa. O aviso aparece aqui e em `status`, no mesmo código.
+            # Publishing a page with nothing to decide sends the person to open a URL
+            # for nothing. The warning shows up here and in `status`, with the same code.
             record_warning("EMPTY_STORYBOARD", EMPTY_STORYBOARD)
         return {"review": page}
     if cmd == "verify":
@@ -503,7 +503,7 @@ def _execute_review_command(cmd, args, rules, ledger):
 
 
 def _execute_project_command(cmd, args, config, rules, ledger):
-    """Comandos que já têm `rules`/`ledger` prontos e passaram pelo portão de formato."""
+    """Commands that already have `rules`/`ledger` loaded and went through the format gate."""
     read_only = _execute_read_only_project_command(cmd, args, config, rules, ledger)
     if read_only is not None:
         return read_only
@@ -518,12 +518,12 @@ def _execute_project_command(cmd, args, config, rules, ledger):
 
 
 def execute(args):
-    """Prepara ambiente/config e despacha o comando para o handler certo, em ordem de dependência crescente."""
+    """Prepare the environment/config and send the command to the right handler, in order of increasing dependency."""
     from getbrolls.config import settings
     from getbrolls.env_loader import load_environment
 
-    # `UsageError` quando `--env-file` ou `GB_ENV_FILE` apontam para um arquivo que não existe,
-    # ou quando o getbrolls.toml não vale para este comando (ver `profile.activate`).
+    # `UsageError` when `--env-file` or `GB_ENV_FILE` point to a file that does not exist,
+    # or when getbrolls.toml is not valid for this command (see `profile.activate`).
     choice = load_environment(args, warn=True)
     config = settings()
     with contextlib.suppress(Exception):
@@ -553,14 +553,14 @@ def execute(args):
     if cmd == "rules":
         return rules
     dry_run = cmd in DRY_RUN_COMMANDS and bool(getattr(args, "dry_run", False))
-    # `references` roda sem a trava do projeto (READ_ONLY_COMMANDS) e só lê
-    # `references.json`, e o ensaio não grava: os dois abrem o manifesto sem criar
-    # pastas nem concluir a gravação pendente de quem segura a trava.
+    # `references` runs without the project lock (READ_ONLY_COMMANDS) and only reads
+    # `references.json`, and the dry run does not write: both open the manifest without creating
+    # folders and without finishing the pending write of whoever holds the lock.
     ledger = Ledger(args.project, recover=not (dry_run or cmd == "references"))
-    # Consultas (`references`, `inspect`) não decidem nada sobre formato: como o
-    # `status`, elas nunca podem ser barradas pelo portão de `--confirm-format-change`.
-    # `deliver --dry-run` e `search --dry-run` são ensaio: não podem reescrever o
-    # manifesto nem por tabela.
+    # Queries (`references`, `inspect`) decide nothing about format: like
+    # `status`, they can never be stopped by the `--confirm-format-change` gate.
+    # `deliver --dry-run` and `search --dry-run` are a dry run: they cannot rewrite the
+    # manifest, not even indirectly.
     if cmd not in READ_ONLY_CONSULTS and not dry_run:
         sync_formats(ledger, rules, confirm=getattr(args, "confirm_format_change", False))
     return _execute_project_command(cmd, args, config, rules, ledger)

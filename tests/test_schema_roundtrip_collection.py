@@ -1,9 +1,9 @@
-"""Ida e volta por família (acervo): o que o escritor grava vale o que o schema declara e valida contra ele.
+"""Round trip per family (collection): what the writer saves matches the schema version and validates against it.
 
-Famílias: manifest, candidate, references, roteiro_state, pending_transaction, queue, library_index e
-source_index. Para cada uma, o teste grava com o escritor real, confere que a versão gravada é
-`schemas.version(nome)` e que o documento passa em `jsonschema.errors(doc, schemas.load(nome))`; depois
-um arquivo de 2.5 (sem o campo de versão) ainda lê como versão 1.
+Families: manifest, candidate, references, roteiro_state, pending_transaction, queue, library_index and
+source_index. For each one, the test writes with the real writer, checks that the version written is
+`schemas.version(name)` and that the document passes `jsonschema.errors(doc, schemas.load(name))`; then
+a file from 2.5 (without the version field) still reads as version 1.
 """
 
 import json
@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 # isort: split
 from getbrolls import acquisition, library, memory, queue, roteiro_ids
@@ -33,7 +33,7 @@ class RoundTripCase(unittest.TestCase):
         return json.loads(Path(path).read_text(encoding="utf-8"))
 
     def assert_round_trip(self, name, doc):
-        """A versão do documento é a do schema e o documento passa no schema."""
+        """The version of the document is the one in the schema and the document passes the schema."""
         self.assertEqual(schemas.version(name), doc[schemas.version_field(name)], name)
         self.assertEqual([], jsonschema.errors(doc, schemas.load(name)), name)
 
@@ -41,8 +41,8 @@ class RoundTripCase(unittest.TestCase):
 class LedgerRoundTrip(RoundTripCase):
     def saved(self):
         ledger = Ledger(self.tmp)
-        ledger.add(candidate("local", "um", "Um"))
-        ledger.save("test", ledger.get("local:um"))
+        ledger.add(candidate("local", "one", "One"))
+        ledger.save("test", ledger.get("local:one"))
         return ledger
 
     def test_manifest_and_candidate_files_carry_the_schema_version(self):
@@ -60,30 +60,30 @@ class LedgerRoundTrip(RoundTripCase):
 
     def test_the_journal_carries_the_schema_version_and_validates(self):
         ledger = Ledger(self.tmp)
-        ledger.add(candidate("local", "um", "Um"))
+        ledger.add(candidate("local", "one", "One"))
         with mock.patch.object(Ledger, "_finish_transaction"):
-            ledger.save("test", ledger.get("local:um"))
+            ledger.save("test", ledger.get("local:one"))
         self.assert_round_trip("pending_transaction", self.read(ledger.pending))
 
     def test_a_journal_from_2_5_without_the_version_still_recovers(self):
         ledger = Ledger(self.tmp)
-        ledger.add(candidate("local", "um", "Um"))
+        ledger.add(candidate("local", "one", "One"))
         with mock.patch.object(Ledger, "_finish_transaction"):
-            ledger.save("test", ledger.get("local:um"))
+            ledger.save("test", ledger.get("local:one"))
         journal = self.read(ledger.pending)
         del journal["schema_version"]
         ledger.pending.write_text(json.dumps(journal), encoding="utf-8")
         recovered = Ledger(self.tmp)
-        self.assertEqual(["local:um"], [c["id"] for c in recovered.data["items"]])
+        self.assertEqual(["local:one"], [c["id"] for c in recovered.data["items"]])
         self.assertFalse(ledger.pending.exists())
 
 
 class MemoryRoundTrip(RoundTripCase):
     def test_references_are_written_with_the_schema_version(self):
         ledger = Ledger(self.tmp)
-        c = candidate("local", "ref", "Referência")
+        c = candidate("local", "ref", "Reference")
         ledger.add(c)
-        memory.remember(ledger, c, "rejected", "não serve", "reviewer")
+        memory.remember(ledger, c, "rejected", "does not work", "reviewer")
         data = self.read(ledger.root / memory.REFERENCES_FILE)
         self.assert_round_trip("references", data)
         self.assertEqual(1, len(data["items"]))
@@ -96,7 +96,7 @@ class MemoryRoundTrip(RoundTripCase):
 
 class RoteiroStateRoundTrip(RoundTripCase):
     def test_state_is_written_with_the_schema_version(self):
-        scenes = {"c001": {"title": "Abertura", "layout": "tela", "args": []}}
+        scenes = {"c001": {"title": "Opening", "layout": "screen", "args": []}}
         roteiro_ids.write_state(self.tmp, {"next_id": 2, "scenes": scenes})
         self.assert_round_trip("roteiro_state", self.read(roteiro_ids.state_path(self.tmp)))
 

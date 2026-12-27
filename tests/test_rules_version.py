@@ -1,4 +1,4 @@
-"""`version` do RULES.md: ausente vale 1, versão mais nova recusa; `schema_version` é chave ignorada."""
+"""`version` in RULES.md: absent means 1, a newer version is refused; `schema_version` is an ignored key."""
 
 import json
 import os
@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import _paths, rules
 
@@ -16,7 +16,7 @@ OLD_MESSAGE = 'In RULES.md, "version" must be the number 1. Fix that line.'
 
 def write_block(path, data):
     path.write_text(
-        "# Regras\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=2) + "\n```\n", encoding="utf-8"
+        "# Rules\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=2) + "\n```\n", encoding="utf-8"
     )
 
 
@@ -26,7 +26,7 @@ def _template_block():
 
 class RulesVersionTests(unittest.TestCase):
     def setUp(self):
-        # Ciclo de vida cobre o teste inteiro; a limpeza é feita via addCleanup.
+        # The life cycle covers the whole test; addCleanup does the cleaning.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.project = Path(self.tmp.name) / "project"

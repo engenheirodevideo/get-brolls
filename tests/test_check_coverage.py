@@ -1,7 +1,7 @@
-"""`scripts/check_coverage.py`: as metas saem do pyproject.toml, e o gate falha nomeando a lacuna.
+"""`scripts/check_coverage.py`: the targets come from pyproject.toml, and the gate fails naming the gap.
 
-A rodada de verdade (a suíte inteira sob coverage) é o próprio gate do CI; aqui o `runner`
-é um falso que grava o que a rodada gravaria, para conferir a orquestração sem recursão.
+The real run (the whole suite under coverage) is the CI gate itself; here the `runner` is a
+fake that writes what the run would write, to check the orchestration without recursion.
 """
 
 import contextlib
@@ -14,8 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # efeito de import: põe scripts/ no sys.path, antes do check_coverage
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+import _paths  # import side effect: puts scripts/ on sys.path, before check_coverage
 import check_coverage as gate
 
 TARGETS = """
@@ -118,7 +118,7 @@ class LoadTargetsTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.ConfigError, "Could not read"):
             gate.load_targets(self.pyproject)
         with self.assertRaisesRegex(gate.ConfigError, "Could not read"):
-            gate.load_targets(self.tmp / "ausente.toml")
+            gate.load_targets(self.tmp / "missing.toml")
 
 
 class EvaluateTests(unittest.TestCase):
@@ -251,13 +251,13 @@ class FakeRun:
             if self.options["data"]:
                 (rcfile.parent / "data" / ".coverage.host.1.x").write_text("", encoding="utf-8")
             if self.options["unusable"]:
-                (rcfile.parent / "data" / ".coverage.host.2.cortado").write_text("", encoding="utf-8")
+                (rcfile.parent / "data" / ".coverage.host.2.truncated").write_text("", encoding="utf-8")
             return subprocess.CompletedProcess(argv, self.options["suite_exit"])
         if "combine" in argv:
             # Like coverage: every file it could read is merged and deleted; an unreadable one stays.
             data = Path(argv[argv.index("--rcfile") + 1]).parent / "data"
             for part in data.glob(".coverage.*"):
-                if not part.name.endswith(".cortado"):
+                if not part.name.endswith(".truncated"):
                     part.unlink()
             (data / ".coverage").write_text("", encoding="utf-8")
         if "json" in argv:
@@ -285,7 +285,7 @@ class MainTests(unittest.TestCase):
         keep = self.root / "keep"
         (keep / "data").mkdir(parents=True)
         # Left by an earlier run, and unreadable: combined with this run it would end the gate.
-        (keep / "data" / ".coverage.anterior.cortado").write_text("", encoding="utf-8")
+        (keep / "data" / ".coverage.earlier.truncated").write_text("", encoding="utf-8")
         code, out, _ = self.main("--keep", str(keep), "--python", "py", runner=runner)
         self.assertEqual(gate.EXIT_OK, code)
         self.assertIn("Coverage OK", out)
@@ -298,7 +298,7 @@ class MainTests(unittest.TestCase):
         self.assertNotIn("GB_HOME", options["env"])
         self.assertEqual(["py", "-m", "coverage", "combine", "--rcfile", str(keep / "coveragerc"), "-q"], combine)
         self.assertEqual(str(keep / "coverage.json"), export[-1])
-        self.assertFalse((keep / "data" / ".coverage.anterior.cortado").exists())
+        self.assertFalse((keep / "data" / ".coverage.earlier.truncated").exists())
         self.assertIn(f"data_file = {keep / 'data' / '.coverage'}", (keep / "coveragerc").read_text(encoding="utf-8"))
 
     def test_without_keep_the_run_uses_a_temporary_folder(self):
@@ -320,7 +320,7 @@ class MainTests(unittest.TestCase):
         runner = FakeRun(self.root, self.good, unusable=True)
         code, out, err = self.main("--keep", str(self.root / "keep"), runner=runner)
         self.assertEqual(gate.EXIT_USAGE, code)
-        self.assertIn(".coverage.host.2.cortado", err)
+        self.assertIn(".coverage.host.2.truncated", err)
         self.assertIn("could not read (cut short or corrupted)", err)
         self.assertNotIn("Coverage OK", out)
         self.assertFalse(any("json" in argv for argv, _ in runner.calls))
@@ -354,7 +354,7 @@ class MainTests(unittest.TestCase):
             TARGETS.replace('strict_files = ["scripts/getbrolls/cli.py"]', 'strict_files = ["scripts/cli.py"]'),
             encoding="utf-8",
         )
-        code, _, err = self.main("--from-json", str(self.root / "nada.json"))
+        code, _, err = self.main("--from-json", str(self.root / "missing.json"))
         self.assertEqual(gate.EXIT_USAGE, code)
         self.assertIn("file_prefix", err)
 

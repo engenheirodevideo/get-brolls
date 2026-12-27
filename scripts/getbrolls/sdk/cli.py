@@ -1,4 +1,4 @@
-"""Ações do comando `plugins`."""
+"""Actions of the `plugins` command."""
 
 from pathlib import Path
 
@@ -10,8 +10,8 @@ from ..rules import home_dir
 from . import git_source, loader, official
 from .contracts import NAME_RE, SHIPPED_ENVIRONMENTS
 
-# Flags de pin (`--commit`, `--ref`, `--subdir`) e as ações em que cada uma vale. O
-# `update` aceita as três aqui e recusa `--ref`/`--subdir` com a própria mensagem.
+# Pin flags (`--commit`, `--ref`, `--subdir`) and the actions in which each one applies. `update` accepts all three
+# here and refuses `--ref`/`--subdir` with its own message.
 _PIN_FLAGS = ("commit", "ref", "subdir")
 _PIN_FLAG_ACTIONS = {
     "install": _PIN_FLAGS,
@@ -19,43 +19,43 @@ _PIN_FLAG_ACTIONS = {
     "marketplace-add": ("commit", "ref"),
     "marketplace-update": ("commit",),
 }
-# Ações em que `--allow-rollback` vale.
+# Actions in which `--allow-rollback` applies.
 _ROLLBACK_FLAG_ACTIONS = ("marketplace-update",)
 PLUGINS_LOCK = ".plugins.lock"
 _BUSY = (
     "Another plugins command is changing the plugins or marketplaces of this installation right now. "
     "Wait for it to finish, then try again."
 )
-# A porta única dos plugins oficiais: eles vêm com o getbrolls e nenhuma ação de `plugins` os liga, desliga,
-# atualiza, instala ou remove. `remove` ainda tira uma pasta de `$GB_HOME/plugins` (ou o estado no
-# plugins.json) que usa o id: é uma sobra local, nunca o oficial.
+# The only door of the official plugins: they come with getbrolls and no `plugins` action turns them on or off,
+# updates, installs or removes them. `remove` still takes out a folder of `$GB_HOME/plugins` (or the state in
+# plugins.json) that uses the id: it is a local leftover, never the official one.
 OFFICIAL_DOOR_ACTIONS = ("enable", "disable", "update", "install", "remove")
 OFFICIAL_DOOR = (
     "`{id}` is an official plugin and comes with getbrolls: see `environment --action list`. To turn it off, use "
     "GB_PLUGINS or the profile."
 )
-# Ações em que `--marketplace <nome>` vale.
+# Actions in which `--marketplace <name>` applies.
 _MARKETPLACE_FLAG_ACTIONS = ("marketplace-remove", "marketplace-update", "search")
 
 
 def kind_list():
-    """`provider, route ou command`: os tipos do `new`, na ordem do scaffold."""
+    """`provider, route, command or exporter`: the types of `new`, in the scaffold order."""
     from .scaffold import KINDS
 
     return f"{', '.join(KINDS[:-1])} or {KINDS[-1]}"
 
 
-def _list(_args):  # mesma assinatura das outras ações
+def _list(_args):  # same signature as the other actions
     from .marketplace import portable_text
     from .marketplace_install import plugin_origins
 
     origins = plugin_origins()
     return {
-        # Sem caminho da máquina: `$GB_HOME/plugins` e `~/…` (o `source` local gravado no plugins.json não muda).
+        # No machine path: `$GB_HOME/plugins` and `~/…` (the local `source` written in plugins.json does not change).
         "plugins_dir": portable_text(loader.plugins_root()),
         "selection": loader.selection_source(),
         "plugins": [{**row, "origin": _portable_origin(origins.get(row["id"]))} for row in loader.inventory()],
-        # Os oficiais vêm com o getbrolls: sem origem gravada, sem pin no plugins.json, fora de `plugins`.
+        # The official ones come with getbrolls: no recorded origin, no pin in plugins.json, outside `plugins`.
         "official": [row for row, _folder, _manifest in official.entries()],
         "note": (
             "Status before loading (manifest + hash pin), without running plugin code. "
@@ -65,7 +65,7 @@ def _list(_args):  # mesma assinatura das outras ações
 
 
 def _portable_origin(origin):
-    """A origem para mostrar: `source` local sob a pasta pessoal vira `~/…`; URL fica como veio."""
+    """The origin to show: a local `source` under the home folder becomes `~/…`; a URL stays as it came."""
     if not origin or not isinstance(origin.get("source"), str):
         return origin
     from .marketplace import portable_text
@@ -74,9 +74,9 @@ def _portable_origin(origin):
 
 
 def as_usage(check, *args, **kwargs):
-    """`check(*args, **kwargs)`, com o `ValueError` dele virando `UsageError`: formato de flag
-    errado é erro de uso (exit 2), não de conteúdo. A recusa que `check` registra no log já
-    sai com `USAGE_ERROR` (`runtime.usage_errors`)."""
+    """`check(*args, **kwargs)`, with its `ValueError` turned into `UsageError`: a flag in the wrong format is a usage
+    error (exit 2), not a content error. The refusal that `check` records in the log already goes out with
+    `USAGE_ERROR` (`runtime.usage_errors`)."""
     with runtime.usage_errors():
         return check(*args, **kwargs)
 
@@ -93,7 +93,7 @@ def _require_id(args):
 
 
 def _require_expect(args):
-    """`--yes` sem `--expect` em install/update é erro de uso antes de buscar qualquer coisa."""
+    """`--yes` without `--expect` in install/update is a usage error before anything is fetched."""
     if args.yes and not args.expect:
         as_usage(loader.check_expect, None, None)
 
@@ -229,13 +229,14 @@ def _marketplace_add(args):
 
     if not args.source:
         raise UsageError(
-            "--source is required in plugins --action marketplace-add (a git URL or a local folder that is a repository)."
+            "--source is required in plugins --action marketplace-add (a git URL or a local folder that is a "
+            "repository)."
         )
     as_usage(marketplace.spec_for_add, args.source, args.ref, args.commit)
     return marketplace.add(args.source, ref=args.ref, commit=args.commit)
 
 
-def _marketplace_list(_args):  # mesma assinatura das outras ações
+def _marketplace_list(_args):  # same signature as the other actions
     from . import marketplace
 
     return marketplace.listing()
@@ -281,14 +282,14 @@ ACTIONS = {
 
 
 def _leftover(plugin_id):
-    """Há uma pasta em `$GB_HOME/plugins/<id>` ou um estado no plugins.json com este id (sobra, nunca o oficial)?"""
+    """Is there a `$GB_HOME/plugins/<id>` folder or a plugins.json state with this id (a leftover, never official)?"""
     state = loader.read_state()
     in_state = any(plugin_id in state.get(key, {}) for key in ("enabled", "last_pins", "sources"))
     return in_state or strict_lexists(loader.plugins_root() / plugin_id)
 
 
 def _official_door(args):
-    """`UsageError` quando a ação mexeria num plugin oficial (`hyperframes`, `hyperframes@MARKETPLACE`)."""
+    """`UsageError` when the action would touch an official plugin (`hyperframes`, `hyperframes@MARKETPLACE`)."""
     plugin_id = (getattr(args, "id", None) or "").split("@", 1)[0]
     if args.action not in OFFICIAL_DOOR_ACTIONS or plugin_id not in SHIPPED_ENVIRONMENTS:
         return
@@ -298,7 +299,7 @@ def _official_door(args):
 
 
 def run(args):
-    """Roda a ação de `plugins --action ...` e devolve o resultado."""
+    """Run the action of `plugins --action ...` and return the result."""
     allowed_flags = _PIN_FLAG_ACTIONS.get(args.action, ())
     misused = [
         f"--{name}" for name, value in _pin_flags(args).items() if value is not None and name not in allowed_flags

@@ -1,15 +1,15 @@
-# AGPL-3.0-only. Consulte PLUGIN_EXCEPTION.md para reutilizar este exemplo em seu plugin.
-"""Exemplo do SDK do getbrolls: o exportador `exporter_example`, uma lista das cenas do roteiro revisado.
+# AGPL-3.0-only. See PLUGIN_EXCEPTION.md to reuse this example in your plugin.
+"""Example for the getbrolls SDK: the exporter `exporter_example`, a list of the scenes of the reviewed script.
 
-O plano de export do core (um dict, `export_version` 2) vira dois arquivos de texto: `cortes.csv`, uma
-linha por cena (início, duração, layout, título e fala; UTF-8 com BOM e `;` como separador, o que o
-Excel em português abre direito), e `EXPORT.md`, com o tema, as cenas e as
-pendências do plano. É uma função pura: não abre arquivo, não usa rede, não lê relógio e não pede mídia;
-quem grava a pasta em exports/<exporter>/<NNN>/ é o core.
+The export plan from the core (a dict, `export_version` 2) becomes two text files: `cortes.csv`, one row
+per scene (start, duration, layout, title and script line; UTF-8 with BOM and `;` as the separator, which
+Excel set to Portuguese opens correctly), and `EXPORT.md`, with the topic, the scenes and the open items
+of the plan. It is a pure function: it opens no file, uses no network, reads no clock and asks for no
+media; the core is the one that writes the folder in exports/<exporter>/<NNN>/.
 
-Todo texto do plano é dado não confiável. No CSV, cada célula fica numa linha só e, se começar por `=`,
-`+`, `-` ou `@`, ganha um apóstrofo na frente, para a planilha não a ler como fórmula. No Markdown, os
-caracteres de marcação saem escapados. Sequências de espaço, tab e quebra de linha viram um espaço só.
+All text in the plan is untrusted data. In the CSV, each cell stays on a single line and, if it starts with
+`=`, `+`, `-` or `@`, gets an apostrophe in front, so that the spreadsheet does not read it as a formula. In
+the Markdown, the markup characters come out escaped. Runs of spaces, tabs and line breaks become one space.
 """
 
 import csv
@@ -26,18 +26,18 @@ DELIMITER = ";"
 
 
 def _one_line(value):
-    """O texto numa linha só: quebras e tabs viram um espaço."""
+    """The text on a single line: line breaks and tabs become one space."""
     return " ".join(str("" if value is None else value).split())
 
 
 def _cell(value):
-    """Uma célula de CSV que nunca é fórmula nem quebra a linha."""
+    """A CSV cell that is never a formula and never breaks the row."""
     text = _one_line(value)
     return "'" + text if text.startswith(FORMULA_START) else text
 
 
 def _md(value):
-    """Texto do plano dentro do Markdown, com a marcação escapada."""
+    """Text from the plan inside the Markdown, with the markup escaped."""
     return "".join("\\" + char if char in MARKDOWN_SPECIAL else char for char in _one_line(value))
 
 
@@ -80,13 +80,13 @@ def _export_md(plan):
 
 
 def cortes(plan, options):
-    """`cortes.csv` e `EXPORT.md` a partir do plano; `PluginError` para um `export_version` desconhecido."""
-    del options  # reservado ao contrato ({"args": {}}); este exemplo não tem opção
+    """`cortes.csv` and `EXPORT.md` from the plan; `PluginError` for an unknown `export_version`."""
+    del options  # reserved for the contract ({"args": {}}); this example has no option
     if plan.get("export_version") != EXPORT_VERSION:
         raise PluginError(f"export_version {plan.get('export_version')} is not supported by the cortes example.")
     return ExportResult(files={"cortes.csv": _csv(plan["scenes"]), "EXPORT.md": _export_md(plan)})
 
 
 def register(api):
-    """Registra o exportador `exporter_example`."""
+    """Register the exporter `exporter_example`."""
     api.exporter("exporter_example", cortes, "Cut list in CSV and an EXPORT.md with the scenes and the open items")

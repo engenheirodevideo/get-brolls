@@ -1,4 +1,4 @@
-"""`getbrolls.sdk` é preguiçoso (PEP 562): importar não carrega submódulos e os 18 nomes resolvem sob demanda."""
+"""`getbrolls.sdk` is lazy (PEP 562): importing it loads no submodule and the 18 names resolve on demand."""
 
 import pickle
 import subprocess
@@ -6,7 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
-import _isolation  # (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import sdk

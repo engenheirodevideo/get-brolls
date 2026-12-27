@@ -1,4 +1,4 @@
-"""Contratos públicos do SDK: o que uma extensão entrega ao registro."""
+"""Public contracts of the SDK: what an extension hands to the registry."""
 
 import copy
 from collections.abc import Callable
@@ -12,81 +12,81 @@ from ..http import ProviderError
 from . import names
 from .errors import ApiError
 
-# Muda só em major do getbrolls. Plugin declara o mesmo número em `sdk_api`. Constante pública do SDK,
-# igual ao `sdk_api` de `schemas/plugin_manifest.schema.json` (o teste do registro confere as duas).
+# Changes only in a major version of getbrolls. A plugin declares the same number in `sdk_api`. Public constant of
+# the SDK, equal to the `sdk_api` of `schemas/plugin_manifest.schema.json` (the registry test checks both).
 SDK_API = 1
-# Dono dos built-ins no registro; nenhum plugin pode usar este id.
+# Owner of the built-ins in the registry; no plugin can use this id.
 CORE = "core"
-# Ids que nenhum plugin pode usar: o do core e os nomes que o getbrolls guarda para conceitos
-# próprios (cliente, catálogo, direção, template, projeto, estilo e receita), para que `[cliente:x]`
-# ou `[estilo:x]` num roteiro nunca vire diretiva de um plugin.
+# Ids that no plugin can use: the one of the core and the names that getbrolls keeps for its own
+# concepts (client, catalog, direction, template, project, style and recipe), so that `[cliente:x]`
+# or `[estilo:x]` in a script never becomes a directive of a plugin.
 RESERVED_IDS = (CORE, "cliente", "catalogo", "direcao", "template", "projeto", "estilo", "recipe", "receita")
-# Plugins oficiais: os ambientes e os analisadores que vêm com o getbrolls. Nenhuma pasta de plugins
-# carrega um destes ids (o manifesto é recusado); `plugins --action new` e todo índice de marketplace,
-# de qualquer tier, também os recusam (e o prefixo `<oficial>_`, ver `official_claim`).
+# Official plugins: the environments and the analyzers that come with getbrolls. No plugins folder
+# loads one of these ids (the manifest is refused); `plugins --action new` and every marketplace index,
+# of any tier, refuse them too (and the prefix `<official>_`, see `official_claim`).
 OFFICIAL_ENVIRONMENTS = ("hyperframes", "davinci")
 OFFICIAL_IDS = (*OFFICIAL_ENVIRONMENTS, "asr", "analysis_vision", "analysis_audio", "analysis_ocr", "analysis_game")
-# Ambientes cuja ponte oficial vem no pacote desta versão: as `choices` de `--env` saem daqui (uma constante
-# do core: montar o parser nunca lê dado nem roda código de plugin). O teste confere que é igual ao
-# `official_pins.PINS` e aos manifestos em `plugins/bridges/` e `plugins/getbrolls/`.
+# Environments whose official bridge comes in the package of this version: the `choices` of `--env` come from here
+# (a constant of the core: building the parser never reads data or runs plugin code). The test checks that it is
+# equal to `official_pins.PINS` and to the manifests in `plugins/bridges/` and `plugins/getbrolls/`.
 SHIPPED_ENVIRONMENTS = ("hyperframes",)
 
 
 def official_claim(ident: str) -> str | None:
-    """O id oficial que `ident` toma (ele mesmo ou o prefixo `<oficial>_`), ou `None`.
+    """The official id that `ident` claims (the id itself or the prefix `<official>_`), or `None`.
 
-    `hyperframes` e `hyperframes_media` são do getbrolls; `davinci2` e `hyper_frames` não começam por
-    `<oficial>_` e seguem livres."""
+    `hyperframes` and `hyperframes_media` belong to getbrolls; `davinci2` and `hyper_frames` do not start with
+    `<official>_` and stay free."""
     for official in OFFICIAL_IDS:
         if ident == official or ident.startswith(f"{official}_"):
             return official
     return None
 
 
-# O padrão mora no módulo folha `names` (o roteiro o lê sem passar por aqui); o
-# mesmo objeto continua acessível como `contracts.NAME_RE`.
+# The pattern lives in the leaf module `names` (the script reads it without going through here); the
+# same object is still accessible as `contracts.NAME_RE`.
 NAME_RE = names.NAME_RE
 MATCH_KINDS = vocab.MATCH_KINDS
 MEDIA_KINDS = vocab.MEDIA_KINDS
-# Áreas do projeto em que um comando de plugin pode gravar pela API do core, quando o pin
-# aprovado as traz em `permissions.project_write`.
+# Areas of the project where a plugin command can write through the core API, when the approved
+# pin has them in `permissions.project_write`.
 ANALYSIS_AREA = "analysis"
-# "preview": a rota pode trazer mídia de trabalho para revisão. "fetch": trazer o
-# arquivo consome licença ou cota, então só roda no `fetch`, depois de aprovação e permit.
+# "preview": the route can bring working media for review. "fetch": bringing the
+# file consumes a license or quota, so it only runs in `fetch`, after approval and permit.
 ROUTE_STAGES = ("preview", "fetch")
-# Tipos de mídia que um resolvedor de plugin pode achar. Nunca "aroll" (a gravação
-# é da pessoa) nem "marca" (marca e beat são decididos só pelas raízes do core).
+# Types of media that a plugin resolver can find. Never "aroll" (the recording
+# belongs to the person) or "marca" (brand and beat are decided only by the roots of the core).
 RESOLVER_KINDS = ("sfx", "musica")
 
 
 class PluginError(ProviderError):
-    """A única exceção de plugin cujo texto chega à pessoa: `raise PluginError("Configure X...")`.
+    """The only plugin exception whose text reaches the person: `raise PluginError("Set X...")`.
 
-    O core mostra `Plugin <id>: <mensagem>` — em uma linha, sem caractere de controle,
-    com `redact()` aplicado, o valor de cada variável de `permissions.env` trocado por
-    `[REDACTED]` e no máximo 300 caracteres. Use a própria classe (subclasse não
-    conta) com um único argumento de texto. Qualquer outra exceção aparece só pelo tipo.
+    The core shows `Plugin <id>: <message>`, on one line, without control characters,
+    with `redact()` applied, the value of each `permissions.env` variable replaced by
+    `[REDACTED]` and at most 300 characters. Use the class itself (a subclass does not
+    count) with a single text argument. Any other exception appears only by its type.
 
     Args:
-        message: frase para a pessoa, dizendo o que fazer (ex.: qual variável configurar).
+        message: a sentence for the person that says what to do (for example, which variable to set).
     """
 
 
 @dataclass(frozen=True)
-class ProviderCapabilities:  # pylint: disable=too-many-instance-attributes  # contrato público: um campo por capacidade
-    """O que uma fonte sabe fazer: busca, URL, tipos de mídia, transporte, hosts e rota.
+class ProviderCapabilities:  # pylint: disable=too-many-instance-attributes  # public contract: one field per capability
+    """What a source can do: search, URL, media types, transport, hosts and route.
 
     Attributes:
-        search: a fonte responde a `search`.
-        resolve_url: a fonte transforma uma URL dela em candidato (`resolve`).
-        media_kinds: tipos de mídia que ela devolve (`"video"`, `"image"`).
-        match_kind: `"literal"` (o que a busca pediu) ou `"illustrative"` (ilustra o tema).
-        env_key: variável de ambiente que a fonte precisa, ou `None`.
-        transport: rótulo do transporte (`https`, `local`...), só para exibição.
-        url_hosts: hosts cujas URLs `resolve` aceita; cada host tem um dono só.
-        seek: rótulo do tipo de busca por tempo que a fonte oferece, só para exibição.
-        download: o core pode baixar `media_url` direto; `False` numa fonte só de metadados.
-        route: nome da rota (do mesmo plugin) que entrega o arquivo, ou `None`.
+        search: the source answers `search`.
+        resolve_url: the source turns one of its URLs into a candidate (`resolve`).
+        media_kinds: media types that it returns (`"video"`, `"image"`).
+        match_kind: `"literal"` (what the search asked for) or `"illustrative"` (it illustrates the topic).
+        env_key: environment variable that the source needs, or `None`.
+        transport: label of the transport (`https`, `local`...), only for display.
+        url_hosts: hosts whose URLs `resolve` accepts; each host has a single owner.
+        seek: label of the type of time seek that the source offers, only for display.
+        download: the core can download `media_url` directly; `False` in a metadata-only source.
+        route: name of the route (of the same plugin) that delivers the file, or `None`.
     """
 
     search: bool = False
@@ -98,18 +98,18 @@ class ProviderCapabilities:  # pylint: disable=too-many-instance-attributes  # c
     url_hosts: tuple[str, ...] = ()
     seek: str = "unsupported"
     download: bool = True
-    # Nome da rota (do mesmo plugin) que entrega o arquivo dos candidatos desta fonte.
+    # Name of the route (of the same plugin) that delivers the file of this source's candidates.
     route: str | None = None
 
 
 @dataclass(frozen=True)
 class Preset:
-    """Condições de uso conhecidas de uma fonte, com a página onde conferi-las.
+    """Known conditions of use of a source, with the page where you check them.
 
     Attributes:
-        name: nome do preset, usado em `permit --preset`.
-        url: página da fonte com as condições.
-        text: as condições; termina em `verifique a página da fonte: <url>`.
+        name: name of the preset, used in `permit --preset`.
+        url: page of the source with the conditions.
+        text: the conditions; it ends in `check the source page: <url>`.
     """
 
     name: str
@@ -118,129 +118,129 @@ class Preset:
 
 
 class Provider(Protocol):
-    """Fonte de candidatos: busca, resolve uma URL e atualiza o arquivo de um candidato.
+    """Source of candidates: it searches, resolves a URL and refreshes the file of a candidate.
 
     Attributes:
-        name: nome da fonte (o id do plugin ou `<id>_...`).
-        capabilities: o que a fonte sabe fazer.
+        name: name of the source (the plugin id or `<id>_...`).
+        capabilities: what the source can do.
     """
 
     name: str
     capabilities: ProviderCapabilities
 
     def search(self, query: str, limit: int, media: str) -> list[dict]:
-        """Busca candidatos para `query`.
+        """Search for candidates for `query`.
 
         Args:
-            query: o texto da busca.
-            limit: quantos candidatos, no máximo.
-            media: `"video"` ou `"image"`.
+            query: the text of the search.
+            limit: how many candidates, at most.
+            media: `"video"` or `"image"`.
 
         Returns:
-            Candidatos montados com `api.candidate` (o core reescreve o que não é da fonte).
+            Candidates built with `api.candidate` (the core rewrites what does not belong to the source).
 
         Raises:
-            PluginError: com a frase do que a pessoa tem que fazer (ex.: configurar a chave).
+            PluginError: with the sentence that says what the person has to do (for example, set the key).
         """
         ...
 
     def resolve(self, url: str) -> dict | None:
-        """Transforma uma URL desta fonte em candidato.
+        """Turn a URL of this source into a candidate.
 
         Args:
-            url: URL de um host de `capabilities.url_hosts`.
+            url: URL of a host in `capabilities.url_hosts`.
 
         Returns:
-            O candidato, ou `None` quando a URL não é de um item conhecido.
+            The candidate, or `None` when the URL is not of a known item.
 
         Raises:
-            PluginError: com a frase do que a pessoa tem que fazer.
+            PluginError: with the sentence that says what the person has to do.
         """
         ...
 
     def refresh(self, item: dict) -> dict:
-        """Atualiza o endereço do arquivo de um candidato.
+        """Refresh the address of the file of a candidate.
 
         Args:
-            item: cópia do candidato guardado no projeto.
+            item: copy of the candidate stored in the project.
 
         Returns:
-            O candidato com `media_url` atual (o core só aproveita esse campo).
+            The candidate with the current `media_url` (the core only uses that field).
 
         Raises:
-            PluginError: com a frase do que a pessoa tem que fazer.
+            PluginError: with the sentence that says what the person has to do.
         """
         ...
 
 
 @dataclass(frozen=True)
 class RouteResult:
-    """O arquivo que a rota trouxe para a pasta de trabalho, e a licença que ela registrou.
+    """The file that the route brought to the working folder, and the license that it recorded.
 
     Attributes:
-        path: arquivo dentro da pasta de trabalho da rota.
-        license: texto da licença (até 500 caracteres), ou `None`.
+        path: file inside the working folder of the route.
+        license: text of the license (up to 500 characters), or `None`.
     """
 
     path: Path
     license: str | None = None
 
 
-class Route(Protocol):  # pylint: disable=too-few-public-methods  # Protocol do contrato público
-    """Traz o arquivo de um candidato para a pasta de trabalho, no estágio `stage`.
+class Route(Protocol):  # pylint: disable=too-few-public-methods  # Protocol of the public contract
+    """Brings the file of a candidate to the working folder, in the stage `stage`.
 
     Attributes:
-        name: nome da rota (o id do plugin ou `<id>_...`).
-        stage: `"preview"` (mídia de trabalho para revisão) ou `"fetch"` (só depois de
-            aprovação e permit, quando trazer o arquivo consome licença ou cota).
+        name: name of the route (the plugin id or `<id>_...`).
+        stage: `"preview"` (working media for review) or `"fetch"` (only after
+            approval and permit, when bringing the file consumes a license or quota).
     """
 
     name: str
     stage: str
 
     def prepare(self, item: dict, workdir: Path) -> RouteResult:
-        """Grava o arquivo de `item` dentro de `workdir` e diz onde ficou.
+        """Write the file of `item` inside `workdir` and say where it is.
 
         Args:
-            item: cópia do candidato.
-            workdir: pasta de trabalho desta rota; use `api.download`/`api.local_file`.
+            item: copy of the candidate.
+            workdir: working folder of this route; use `api.download`/`api.local_file`.
 
         Returns:
-            O arquivo trazido e a licença registrada.
+            The file that it brought and the recorded license.
 
         Raises:
-            PluginError: com a frase do que a pessoa tem que fazer.
+            PluginError: with the sentence that says what the person has to do.
         """
         ...
 
 
 def _has_text_id(beat: object) -> bool:
-    """Beat é objeto com `id` de texto: só esse pode estar num conjunto de ids aposentados."""
+    """The beat is an object with a text `id`: only that one can be in a set of retired ids."""
     return isinstance(beat, dict) and isinstance(beat.get("id"), str)
 
 
 class AnalysisAccess:
-    """`ctx.analysis`: os arquivos de `analysis/` do projeto, pela API do core.
+    """`ctx.analysis`: the files in `analysis/` of the project, through the core API.
 
-    Ler é sempre permitido. Gravar exige `"analysis"` em `permissions.project_write` do
-    pin aprovado no enable (não do manifesto em disco) e `--project`. O core valida cada
-    documento, força `schema`, `media_id`, `created`, `time_unit` e `producer.tool` (o id
-    do plugin), grava sem seguir link e só sob a trava `analysis/.lock`. `media.json` é
-    do core e nunca passa por aqui. A permissão é uma declaração auditável, não um
-    sandbox: o plugin roda no mesmo processo do getbrolls.
+    Reading is always allowed. Writing requires `"analysis"` in `permissions.project_write` of
+    the pin approved at enable (not of the manifest on disk) and `--project`. The core validates each
+    document, forces `schema`, `media_id`, `created`, `time_unit` and `producer.tool` (the plugin
+    id), and writes without following a link and only under the lock `analysis/.lock`. `media.json` belongs
+    to the core and never goes through here. The permission is an auditable declaration, not a
+    sandbox: the plugin runs in the same process as getbrolls.
 
     Attributes:
-        plugin_id: id do plugin dono do comando.
-        writable: se o pin aprovado deu `project_write: ["analysis"]` ao plugin.
+        plugin_id: id of the plugin that owns the command.
+        writable: whether the approved pin gave `project_write: ["analysis"]` to the plugin.
     """
 
     def __init__(self, plugin_id: str, project: Path | None, writable: bool) -> None:
-        """Acesso de `plugin_id` a `analysis/` de `project`.
+        """Access of `plugin_id` to `analysis/` of `project`.
 
         Args:
-            plugin_id: id do plugin dono do comando.
-            project: pasta do projeto já resolvida, ou `None` sem `--project`.
-            writable: se o pin aprovado permite gravar em `analysis/`.
+            plugin_id: id of the plugin that owns the command.
+            project: project folder already resolved, or `None` without `--project`.
+            writable: whether the approved pin allows writing to `analysis/`.
         """
         self.plugin_id = plugin_id
         self.writable = writable
@@ -264,19 +264,19 @@ class AnalysisAccess:
         return project
 
     def media_id(self, rel: str) -> str:
-        """O `media_id` da mídia `rel` (caminho relativo ao projeto, como `aroll/c01.mp4`).
+        """The `media_id` of the media `rel` (a path relative to the project, such as `aroll/c01.mp4`).
 
-        Com permissão de gravação, registra a mídia quando preciso (o sha256 inteiro só
-        roda quando o arquivo mudou); sem ela, só acha uma mídia já registrada.
+        With write permission, it registers the media when needed (the full sha256 only
+        runs when the file changed); without it, it only finds media that is already registered.
 
         Args:
-            rel: caminho relativo ao projeto, com `/`.
+            rel: path relative to the project, with `/`.
 
         Returns:
-            Os 16 hex do `media_id`.
+            The 16 hex digits of the `media_id`.
 
         Raises:
-            ApiError: sem `--project`, caminho inseguro, ou mídia não registrada (sem permissão).
+            ApiError: without `--project`, an unsafe path, or media that is not registered (without permission).
         """
         from .. import analysis
 
@@ -292,13 +292,13 @@ class AnalysisAccess:
         return entry["media_id"]
 
     def read(self, media_id: str, name: str) -> dict | None:
-        """Cópia validada do componente `name` (`transcript`, `scenes`...) da mídia.
+        """Validated copy of the component `name` (`transcript`, `scenes`...) of the media.
 
         Returns:
-            O documento, ou `None` quando ainda não existe.
+            The document, or `None` when it does not exist yet.
 
         Raises:
-            ApiError: sem `--project`, ou arquivo fora do contrato.
+            ApiError: without `--project`, or a file outside the contract.
         """
         from .. import analysis
 
@@ -311,18 +311,18 @@ class AnalysisAccess:
     def write(
         self, media_id: str, name: str, doc: dict, *, model: str | None = None, version: str | None = None
     ) -> None:
-        """Grava o componente `name` da mídia, com o plugin como `producer.tool`.
+        """Write the component `name` of the media, with the plugin as `producer.tool`.
 
         Args:
-            media_id: `media_id` de uma mídia já no índice (`media_id(rel)`).
-            name: `transcript`, `scenes`, `silence`, `speakers` ou `visual`; nunca `media`.
-            doc: o documento; `schema`, `media_id`, `created`, `time_unit` e `producer` são do core.
-            model: modelo usado (vai para `producer.model`).
-            version: versão do modelo ou do plugin (vai para `producer.version`).
+            media_id: `media_id` of a media file already in the index (`media_id(rel)`).
+            name: `transcript`, `scenes`, `silence`, `speakers` or `visual`; never `media`.
+            doc: the document; `schema`, `media_id`, `created`, `time_unit` and `producer` belong to the core.
+            model: model used (goes to `producer.model`).
+            version: version of the model or of the plugin (goes to `producer.version`).
 
         Raises:
-            ApiError: sem permissão ou sem `--project`, mídia fora do índice, `name` inválido
-                ou documento fora do contrato (com o código, como `MISSING_REASON`).
+            ApiError: without permission or without `--project`, media outside the index, an invalid `name`
+                or a document outside the contract (with the code, such as `MISSING_REASON`).
         """
         from .. import analysis
 
@@ -336,15 +336,15 @@ class AnalysisAccess:
             raise self._refuse(str(exc)) from None
 
     def write_markers(self, markers: list[dict], *, model: str | None = None, version: str | None = None) -> None:
-        """Troca os marcadores deste plugin em `analysis/markers.json`; os dos outros ficam.
+        """Replace the markers of this plugin in `analysis/markers.json`; the ones from other producers stay.
 
         Args:
-            markers: marcadores de `schemas/markers.schema.json`; `producer` é do core.
-            model: modelo usado (vai para `producer.model`).
-            version: versão do modelo ou do plugin (vai para `producer.version`).
+            markers: markers from `schemas/markers.schema.json`; `producer` belongs to the core.
+            model: model used (goes to `producer.model`).
+            version: version of the model or of the plugin (goes to `producer.version`).
 
         Raises:
-            ApiError: sem permissão ou sem `--project`, mídia fora do índice ou marcador inválido.
+            ApiError: without permission or without `--project`, media outside the index or an invalid marker.
         """
         from .. import analysis
 
@@ -362,20 +362,20 @@ def _approved_areas(permissions: dict | None) -> tuple[str, ...]:
 
 
 class CommandContext:
-    """O que um comando de plugin enxerga do projeto: cópias, e `analysis/` pela API do core.
+    """What a plugin command sees of the project: copies, and `analysis/` through the core API.
 
     Attributes:
-        plugin_id: id do plugin dono do comando.
-        project: pasta do projeto (`--project`), ou `None`.
+        plugin_id: id of the plugin that owns the command.
+        project: project folder (`--project`), or `None`.
     """
 
     def __init__(self, plugin_id: str, project: Path | None, permissions: dict | None = None) -> None:
-        """Contexto do comando de `plugin_id` sobre `project`.
+        """Context of the command of `plugin_id` on `project`.
 
         Args:
-            plugin_id: id do plugin dono do comando.
-            project: pasta do projeto já resolvida, ou `None` sem `--project`.
-            permissions: as permissões aprovadas no pin do plugin (não as do manifesto em disco).
+            plugin_id: id of the plugin that owns the command.
+            project: project folder already resolved, or `None` without `--project`.
+            permissions: the permissions approved in the pin of the plugin (not the ones in the manifest on disk).
         """
         self.plugin_id = plugin_id
         self.project = project
@@ -383,14 +383,14 @@ class CommandContext:
 
     @property
     def analysis(self) -> AnalysisAccess:
-        """Leitura (sempre) e gravação (com `project_write: ["analysis"]` aprovado) em `analysis/`."""
+        """Read (always) and write (with `project_write: ["analysis"]` approved) in `analysis/`."""
         return self._analysis
 
     def candidates(self) -> list[dict]:
-        """Cópia dos candidatos do projeto.
+        """Copy of the candidates of the project.
 
         Returns:
-            Os candidatos, ou lista vazia sem projeto ou sem `brolls/`.
+            The candidates, or an empty list without a project or without `brolls/`.
         """
         if self.project is None or not strict_is_dir(self.project / "brolls"):
             return []
@@ -399,13 +399,13 @@ class CommandContext:
         return copy.deepcopy(Ledger(self.project, recover=False).data["items"])
 
     def brief(self) -> dict | None:
-        """O JSON do BRIEF.md sem os beats aposentados pelo roteiro: os mesmos beats do `status`.
+        """The JSON of BRIEF.md without the beats retired by the script: the same beats as `status`.
 
-        Sai exatamente o que `retired_beat_ids()` lista (um predicado só); beat marcado
-        `retired` com id fora do formato continua visível, nunca some calado.
+        It leaves out exactly what `retired_beat_ids()` lists (a single predicate); a beat marked
+        `retired` whose id does not follow the format stays visible and never disappears silently.
 
         Returns:
-            Cópia do brief, ou `None` sem projeto ou sem BRIEF.md.
+            A copy of the brief, or `None` without a project or without BRIEF.md.
         """
         if self.project is None:
             return None
@@ -417,15 +417,15 @@ class CommandContext:
         beats = data.get("beats") if isinstance(data, dict) else None
         retired = set(self.retired_beat_ids())
         if isinstance(beats, list) and retired:
-            # Id que não é texto (lista, objeto, número) nunca é aposentado e nunca derruba a leitura.
+            # An id that is not text (list, object, number) is never retired and never breaks the read.
             data["beats"] = [b for b in beats if not (_has_text_id(b) and b["id"] in retired)]
         return data
 
     def retired_beat_ids(self) -> list[str]:
-        """Ids dos beats aposentados (`"retired": true`), para o plugin que precisa do histórico.
+        """Ids of the retired beats (`"retired": true`), for a plugin that needs the history.
 
         Returns:
-            Os ids, na ordem do BRIEF.md e sem repetição; vazio sem projeto.
+            The ids, in the order of BRIEF.md and without repetition; empty without a project.
         """
         if self.project is None:
             return []
@@ -441,12 +441,12 @@ class CommandContext:
 
 @dataclass(frozen=True)
 class CommandSpec:
-    """Comando de plugin: nome, ajuda de uma linha e `handler(args, ctx) -> dict`.
+    """Plugin command: name, one-line help and `handler(args, ctx) -> dict`.
 
     Attributes:
-        name: nome do comando (`x <plugin> <comando>`).
-        help: frase de 1 a 200 caracteres que `x --list` mostra.
-        handler: recebe os `--arg chave=valor` e o `CommandContext`; devolve um objeto JSON.
+        name: name of the command (`x <plugin> <command>`).
+        help: sentence of 1 to 200 characters that `x --list` shows.
+        handler: receives each `--arg key=value` and the `CommandContext`; returns a JSON object.
     """
 
     name: str
@@ -456,91 +456,91 @@ class CommandSpec:
 
 @dataclass(frozen=True)
 class MediaRequest:
-    """Mídia que o export precisa: o core resolve `media_id` e grava em `dest`.
+    """Media that the export needs: the core resolves `media_id` and writes it to `dest`.
 
     Attributes:
-        media_id: id lógico da tabela de mídia do plano, nunca um caminho.
-        dest: caminho POSIX relativo, dentro de `assets/`.
+        media_id: logical id in the media table of the plan, never a path.
+        dest: relative POSIX path, inside `assets/`.
     """
 
-    media_id: str  # id lógico da tabela de mídia do plano, nunca um caminho
-    dest: str  # caminho POSIX relativo, dentro de "assets/"
+    media_id: str  # logical id in the media table of the plan, never a path
+    dest: str  # relative POSIX path, inside "assets/"
 
 
 @dataclass(frozen=True)
 class ExportResult:
-    """O que um exportador devolve: texto e pedidos de mídia; quem escreve é o core.
+    """What an exporter returns: text and media requests; the core is the one that writes.
 
     Attributes:
-        files: caminho relativo → texto UTF-8 de cada arquivo do export.
-        media: pedidos de mídia que o core copia para `assets/`.
-        notes: avisos de uma linha para a pessoa.
+        files: relative path → UTF-8 text of each file of the export.
+        media: media requests that the core copies to `assets/`.
+        notes: one-line warnings for the person.
     """
 
-    files: dict[str, str]  # caminho relativo -> texto UTF-8
+    files: dict[str, str]  # relative path -> UTF-8 text
     media: list[MediaRequest] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class ResolverHit:
-    """Arquivo que um resolvedor achou dentro de `permissions.paths`.
+    """File that a resolver found inside `permissions.paths`.
 
     Attributes:
-        path: caminho absoluto, dentro de `permissions.paths`.
-        license: licença informada, só como texto: nunca vale como permit.
+        path: absolute path, inside `permissions.paths`.
+        license: reported license, only as text: it never counts as a permit.
     """
 
-    path: str | Path  # absoluto, dentro de permissions.paths
-    license: str | None = None  # só informativa: nunca vale como permit
+    path: str | Path  # absolute, inside permissions.paths
+    license: str | None = None  # for information only: it never counts as a permit
 
 
-class Exporter(Protocol):  # pylint: disable=too-few-public-methods  # Protocol do contrato público
-    """Função que transforma um plano em arquivos de texto e pedidos de mídia."""
+class Exporter(Protocol):  # pylint: disable=too-few-public-methods  # Protocol of the public contract
+    """Function that turns a plan into text files and media requests."""
 
     def __call__(self, plan: dict, options: dict) -> ExportResult:
-        """Exporta uma cópia do plano.
+        """Export a copy of the plan.
 
         Args:
-            plan: cópia do plano de export (`schemas/export_plan.schema.json`).
-            options: cópia das opções do comando (`{"args": {...}}`).
+            plan: copy of the export plan (`schemas/export_plan.schema.json`).
+            options: copy of the options of the command (`{"args": {...}}`).
 
         Returns:
-            Os arquivos de texto e os pedidos de mídia do export.
+            The text files and the media requests of the export.
 
         Raises:
-            PluginError: com a frase do que a pessoa tem que fazer.
+            PluginError: with the sentence that says what the person has to do.
         """
         ...
 
 
-class Resolver(Protocol):  # pylint: disable=too-few-public-methods  # Protocol do contrato público
-    """Função que acha um arquivo de som ou música por nome dentro de `permissions.paths`."""
+class Resolver(Protocol):  # pylint: disable=too-few-public-methods  # Protocol of the public contract
+    """Function that finds a sound or music file by name inside `permissions.paths`."""
 
     def __call__(self, kind: str, name: str) -> ResolverHit | None:
-        """Procura o arquivo `name` do tipo `kind`.
+        """Look for the file `name` of the type `kind`.
 
         Args:
-            kind: um de `RESOLVER_KINDS` (`"sfx"`, `"musica"`).
-            name: o nome pedido pelo plano.
+            kind: one of `RESOLVER_KINDS` (`"sfx"`, `"musica"`).
+            name: the name that the plan asked for.
 
         Returns:
-            O arquivo achado, ou `None`.
+            The file that it found, or `None`.
 
         Raises:
-            PluginError: com a frase do que a pessoa tem que fazer.
+            PluginError: with the sentence that says what the person has to do.
         """
         ...
 
 
 @dataclass(frozen=True)
 class ExporterSpec:
-    """Exportador de plugin: nome, descrição de uma linha e `export(plan, options)`.
+    """Plugin exporter: name, one-line description and `export(plan, options)`.
 
     Attributes:
-        name: nome do exportador.
-        description: frase de 1 a 200 caracteres.
-        export: a função `Exporter`.
+        name: name of the exporter.
+        description: sentence of 1 to 200 characters.
+        export: the `Exporter` function.
     """
 
     name: str
@@ -550,12 +550,12 @@ class ExporterSpec:
 
 @dataclass(frozen=True)
 class ResolverSpec:
-    """Resolvedor de plugin: nome, tipos de mídia aceitos e `resolve(kind, name)`.
+    """Plugin resolver: name, accepted media types and `resolve(kind, name)`.
 
     Attributes:
-        name: nome do resolvedor.
-        kinds: tipos de `RESOLVER_KINDS` que ele atende.
-        resolve: a função `Resolver`.
+        name: name of the resolver.
+        kinds: types in `RESOLVER_KINDS` that it handles.
+        resolve: the `Resolver` function.
     """
 
     name: str
@@ -565,17 +565,17 @@ class ResolverSpec:
 
 @dataclass(frozen=True)
 class EnvironmentSpec:
-    """Ponte de ambiente (reservada a plugin oficial nesta versão): duas funções puras.
+    """Bridge of an environment (reserved for official plugins in this version): two pure functions.
 
-    O core grava tudo; a ponte nunca toca disco, rede nem processo. `package(handoff)` recebe uma
-    cópia do `handoff.json` e devolve `{"files": {caminho: texto}, "notes": [...]}`, com os caminhos
-    dentro de `<ambiente>/`; `readback(view)` recebe a vista da pasta do projeto montada pelo leitor
-    único do core e devolve `{"state", "artifacts", "renders", "scenes", "problems", "env_detail"}`
-    (`sdk.bridges` confere as duas saídas).
+    The core writes everything; the bridge never touches disk, network or process. `package(handoff)` receives a
+    copy of `handoff.json` and returns `{"files": {path: text}, "notes": [...]}`, with the paths
+    inside `<environment>/`; `readback(view)` receives the view of the project folder built by the core's
+    single reader and returns `{"state", "artifacts", "renders", "scenes", "problems", "env_detail"}`
+    (`sdk.bridges` checks both outputs).
 
     Attributes:
-        name: id do ambiente (o mesmo do plugin oficial).
-        description: frase de 1 a 200 caracteres.
+        name: id of the environment (the same as the official plugin).
+        description: sentence of 1 to 200 characters.
         package: `package(handoff) -> dict`.
         readback: `readback(view) -> dict`.
     """

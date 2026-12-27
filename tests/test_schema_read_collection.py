@@ -1,8 +1,8 @@
-"""Leitura que valida contra o schema (família do ledger): recusa limpa, forma de 2.5, custo e instalação quebrada.
+"""Reads that validate against the schema (ledger family): clean refusal, 2.5 shape, cost and broken installation.
 
-Cada arquivo lê a versão do schema, recusa a versão mais nova com a frase de sempre (nunca um traceback) e
-valida o documento; o manifesto é a exceção documentada: `validate_manifest` segue sendo a autoridade de
-leitura dos itens (arquivos de 2.5 e edições à mão), e o schema do candidato vale para quem grava.
+Each file reads the schema version, refuses a newer version with the usual message (never a traceback) and
+validates the document; the manifest is the documented exception: `validate_manifest` is still the authority for
+reading the items (2.5 files and edits by hand), and the candidate schema applies to whoever writes.
 """
 
 import json
@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 import _schema_latency
 import _timing
 
@@ -44,7 +44,7 @@ class TempCase(unittest.TestCase):
 class JournalTests(TempCase):
     def journal(self, **top):
         ledger = Ledger(self.tmp, recover=False)
-        item = candidate("local", "um", "Um")
+        item = candidate("local", "one", "One")
         doc = {"data": {"items": [item]}, "events": [{"transaction": "t:0"}], **top}
         self.write_json(ledger.pending, doc)
         return ledger.pending
@@ -65,31 +65,31 @@ class JournalTests(TempCase):
                     Ledger(self.tmp)
 
     def test_a_journal_that_breaks_the_schema_is_refused_and_kept(self):
-        pending = self.journal(events="nao e lista")
+        pending = self.journal(events="not a list")
         with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
             Ledger(self.tmp)
         self.assertTrue(pending.exists())
 
     def test_a_journal_from_2_5_is_recovered(self):
         self.journal()
-        self.assertEqual(["local:um"], [c["id"] for c in Ledger(self.tmp).data["items"]])
+        self.assertEqual(["local:one"], [c["id"] for c in Ledger(self.tmp).data["items"]])
 
 
 class ManifestReadTests(TempCase):
     def test_a_v250_style_manifest_with_loose_items_still_loads(self):
-        item = candidate("local", "antigo", "Antigo")
+        item = candidate("local", "old", "Old")
         del item["schema_version"]
-        item["campo_extra_de_2_5"] = {"qualquer": "coisa"}
+        item["extra_field_of_2_5"] = {"any": "thing"}
         self.write_json(self.tmp / "brolls" / "manifest.json", {"project_id": 7, "items": [item]})
         ledger = Ledger(self.tmp)
-        self.assertEqual("local:antigo", ledger.get("local:antigo")["id"])
+        self.assertEqual("local:old", ledger.get("local:old")["id"])
         self.assertEqual(schemas.version("manifest"), ledger.data["schema_version"])
-        # o item solto não passa no schema publicado do candidato: ele vale para quem grava, não para quem lê
+        # the loose item does not pass the published candidate schema: that one applies to writers, not to readers
         self.assertNotEqual([], jsonschema.errors(item, schemas.load("candidate")))
 
     def test_the_golden_v250_manifest_loads(self):
         found = sorted(FIXTURE_V250.rglob("manifest.json"))
-        self.assertTrue(found, "o golden v250 tem manifestos")
+        self.assertTrue(found, "the golden v250 has manifests")
         for path in found:
             with self.subTest(path=path.name):
                 project = self.tmp / path.parent.parent.name
@@ -102,7 +102,7 @@ class ManifestReadTests(TempCase):
             Ledger(self.tmp)
 
     def test_an_item_with_the_candidate_version_of_another_number_is_refused(self):
-        item = candidate("local", "um", "Um")
+        item = candidate("local", "one", "One")
         item["schema_version"] = schemas.version("candidate") + 1
         self.write_json(self.tmp / "brolls" / "manifest.json", {"items": [item]})
         with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
@@ -114,7 +114,7 @@ class QueueReadTests(TempCase):
         return self.tmp / "work" / "queue.json"
 
     def test_an_item_that_is_not_an_object_is_a_clean_refusal_not_a_traceback(self):
-        self.write_json(self.path(), {"items": ["texto"], "providers": {}})
+        self.write_json(self.path(), {"items": ["text"], "providers": {}})
         with self.assertRaisesRegex(ValueError, "queue.json is not compatible"):
             queue.load(self.path())
 
@@ -194,7 +194,7 @@ class SourceIndexReadTests(TempCase):
 
 class LatencyTests(TempCase):
     def test_a_large_manifest_validates_fast(self):
-        item = candidate("local", "x", "Um")
+        item = candidate("local", "x", "One")
         doc = _schema_latency.large_document({"schema_version": 1}, "items", item)
         _schema_latency.assert_validates_within(self, doc, schemas.load("manifest"))
 
@@ -220,7 +220,7 @@ class LatencyTests(TempCase):
 
 
 class BrokenDataRootTests(TempCase):
-    """Instalação sem a pasta de schemas: a leitura recusa com o erro de pré-requisito, nunca com traceback."""
+    """An installation without the schemas folder: the read refuses with the prerequisite error, never a traceback."""
 
     def setUp(self):
         super().setUp()

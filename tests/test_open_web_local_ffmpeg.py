@@ -1,10 +1,10 @@
-"""Rota aberta: o FFmpeg nunca lê playlist ou endereço remoto.
+"""Open route: FFmpeg never reads a playlist or a remote address.
 
-O HLS do FFmpeg aceita segmento e chave `httpproxy://HOST:PORTA/...`, que abre TCP direto em
-`HOST:PORTA`, fora do proxy de saída conferida. Na rota aberta, então, o yt-dlp roda sem FFmpeg
-nenhum (`--ffmpeg-location` numa pasta vazia) e baixa o vídeo com o downloader nativo dele (cada
-fragmento e a chave AES-128 passam pelo proxy; esquema desconhecido falha), e o corte é local, com
-`-protocol_whitelist file` e uma lista de formatos de vídeo. Tudo offline: sockets só em 127.0.0.1.
+FFmpeg's HLS accepts a segment and a key at `httpproxy://HOST:PORT/...`, which opens direct TCP to
+`HOST:PORT`, outside the checked egress proxy. That is why, on the open route, yt-dlp runs with no FFmpeg
+at all (`--ffmpeg-location` in an empty folder) and downloads the video with its own native downloader (each
+fragment and the AES-128 key go through the proxy; an unknown scheme fails), and the cut is local, with
+`-protocol_whitelist file` and a list of video formats. Everything offline: sockets only on 127.0.0.1.
 """
 
 import base64
@@ -21,8 +21,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_egress_proxy import PUBLIC_IP, Listener, answer_for
 from test_open_web_video import MEDIA_PLAYLIST, STREAM, fake_get_text, fake_media_run
 
@@ -39,7 +39,7 @@ def _run_tool(argv, **kwargs):
 
 
 def _hostile_playlist(port):
-    """Playlist cujo segmento e cuja chave usam `httpproxy://`, que o FFmpeg abriria direto no `port`."""
+    """A playlist whose segment and key use `httpproxy://`, which FFmpeg would open directly on `port`."""
     return (
         "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n"
         f'#EXT-X-KEY:METHOD=AES-128,URI="httpproxy://127.0.0.1:{port}/169.254.169.254:80/k"\n'
@@ -60,7 +60,7 @@ def _testsrc(path, seconds=3, extra=()):
 
 
 class OpenWebArgvTests(unittest.TestCase):
-    """O argv do yt-dlp e do corte no link aberto: sem FFmpeg no yt-dlp, download nativo, corte só local."""
+    """The argv of yt-dlp and of the cut for an open link: no FFmpeg in yt-dlp, native download, local cut only."""
 
     def capture(self, url, pages):
         seen, cuts = [], []
@@ -94,13 +94,13 @@ class OpenWebArgvTests(unittest.TestCase):
     def test_yt_dlp_of_an_open_web_link_runs_without_ffmpeg_and_downloads_natively(self):
         run, _ = self.capture(STREAM, {STREAM: MEDIA_PLAYLIST})
         argv = run["argv"]
-        self.assertTrue(run["ffmpeg_folder_empty"], "o yt-dlp precisa achar uma pasta vazia, sem FFmpeg")
+        self.assertTrue(run["ffmpeg_folder_empty"], "yt-dlp has to find an empty folder, without FFmpeg")
         self.assertEqual("native", argv[argv.index("--downloader") + 1])
         self.assertEqual("never", argv[argv.index("--fixup") + 1])
         for flag in ("--download-sections", "--force-keyframes-at-cuts", "--remux-video", "--merge-output-format"):
             with self.subTest(flag=flag):
                 self.assertNotIn(flag, argv)
-        self.assertNotIn("+", argv[argv.index("-f") + 1], "juntar faixas exigiria o FFmpeg dentro do yt-dlp")
+        self.assertNotIn("+", argv[argv.index("-f") + 1], "merging tracks would need FFmpeg inside yt-dlp")
         self.assertLess(argv.index("--ffmpeg-location"), argv.index("--"))
 
     def test_the_cut_of_an_open_web_link_opens_only_local_video_files(self):
@@ -125,7 +125,7 @@ class OpenWebArgvTests(unittest.TestCase):
 
 @unittest.skipUnless(YT_DLP and FFMPEG, "yt-dlp and FFmpeg required")
 class HttpproxySchemeNeverConnectsTests(unittest.TestCase):
-    """Com o yt-dlp de verdade: segmento e chave `httpproxy://` para o loopback não recebem conexão."""
+    """With the real yt-dlp: a segment and a key at `httpproxy://` on the loopback get no connection."""
 
     def download(self, playlist):
         data_uri = "data:application/vnd.apple.mpegurl;base64," + base64.b64encode(playlist.encode()).decode()
@@ -164,7 +164,7 @@ class HttpproxySchemeNeverConnectsTests(unittest.TestCase):
         listener = Listener(self)
         self.download(_hostile_playlist(listener.port))
         time.sleep(0.3)
-        self.assertEqual(0, listener.accepted, "o downloader abriu conexão direta, fora do proxy")
+        self.assertEqual(0, listener.accepted, "the downloader opened a direct connection, outside the proxy")
 
     def test_https_and_http_segments_for_the_loopback_are_refused_by_the_proxy(self):
         listener = Listener(self)
@@ -178,10 +178,10 @@ class HttpproxySchemeNeverConnectsTests(unittest.TestCase):
 
 @unittest.skipUnless(FFMPEG, "FFmpeg required")
 class LocalCutTests(unittest.TestCase):
-    """O corte local: só arquivo local e formato de vídeo; uma playlist disfarçada não abre conexão."""
+    """The local cut: only a local file and a video format; a playlist in disguise opens no connection."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # enterContext limpa
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # enterContext cleans up
         self.folder = Path(self.enterContext(tmp))
 
     def test_a_playlist_in_place_of_the_video_opens_nothing(self):
@@ -194,7 +194,7 @@ class LocalCutTests(unittest.TestCase):
                     social.cut_local(source, self.folder / f"out-{name}.mp4", 0, 1)
                 self.assertFalse((self.folder / f"out-{name}.mp4").exists())
         time.sleep(0.3)
-        self.assertEqual(0, listener.accepted, "o FFmpeg do corte abriu conexão")
+        self.assertEqual(0, listener.accepted, "the FFmpeg of the cut opened a connection")
 
     def test_a_downloaded_mp4_or_mpegts_is_cut_to_the_interval(self):
         for name, extra in (("full.mp4", ()), ("full.ts", ("-f", "mpegts"))):
@@ -213,10 +213,10 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 
 @unittest.skipUnless(YT_DLP and FFMPEG, "yt-dlp and FFmpeg required")
 class NativeAesHlsTests(unittest.TestCase):
-    """O HLS com AES-128 (playlist, chave e segmentos) baixa pelo yt-dlp sem FFmpeg e corta local."""
+    """HLS with AES-128 (playlist, key and segments) downloads through yt-dlp without FFmpeg and is cut locally."""
 
     def test_an_aes_128_hls_downloads_natively_and_cuts_locally(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # enterContext limpa
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # enterContext cleans up
         folder = Path(self.enterContext(tmp))
         handler = functools.partial(_QuietHandler, directory=str(folder))
         server = self.enterContext(http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler))
@@ -227,10 +227,10 @@ class NativeAesHlsTests(unittest.TestCase):
         (folder / "k.info").write_text(f"http://127.0.0.1:{port}/k.key\n{folder / 'k.key'}\n", encoding="utf-8")
         _testsrc(folder / "main.m3u8", extra=("-hls_time", "1", "-hls_key_info_file", str(folder / "k.info")))
         self.assertIn("METHOD=AES-128", (folder / "main.m3u8").read_text(encoding="utf-8"))
-        empty = folder / "sem-ffmpeg"
+        empty = folder / "no-ffmpeg"
         empty.mkdir()
         full = folder / "full.mp4"
-        # Sem o proxy (ele recusaria o loopback): o que se prova aqui é o download nativo sem FFmpeg.
+        # Without the proxy (it would refuse the loopback): what is proven here is the native download without FFmpeg.
         argv = [str(YT_DLP), "--ignore-config", "--ffmpeg-location", str(empty), "--socket-timeout", "5"]
         arguments = social.segment_arguments(0, 2, full, open_web=True)
         result = _run_tool([*argv, *arguments, "--", f"http://127.0.0.1:{port}/main.m3u8"])

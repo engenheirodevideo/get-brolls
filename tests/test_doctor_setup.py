@@ -1,4 +1,4 @@
-"""`doctor` diz se está pronto (`ready`, saída 4) e `setup --check` confere o runtime sem instalar."""
+"""`doctor` says whether it is ready (`ready`, exit 4) and `setup --check` checks the runtime without installing."""
 
 import contextlib
 import json
@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import ready_exit, run_cli
 from _paths import CLI_ARGV, WHEEL_MODE
 
@@ -37,7 +37,7 @@ def _run(*args, env=None):
 class DoctorReadyTests(unittest.TestCase):
     def test_doctor_exits_4_iff_something_required_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            done = _run("doctor", env={"GB_FFMPEG_PATH": str(Path(tmp) / "sem-ffmpeg")})
+            done = _run("doctor", env={"GB_FFMPEG_PATH": str(Path(tmp) / "no-ffmpeg")})
         self.assertEqual(4, done.returncode, done.stderr)
         payload = json.loads(done.stdout)
         self.assertTrue(payload["summary"]["missing"])
@@ -57,7 +57,7 @@ class DoctorReadyTests(unittest.TestCase):
         self.assertTrue(
             old[0].startswith("The set of variables GETBROLLS_GIF_WIDTH in the environment is in an old shape")
         )
-        # A frase de correção cita GETBROLLS_CACHE_DIR; ele só não pode entrar na lista de nomes ignorados.
+        # The sentence with the fix names GETBROLLS_CACHE_DIR; it only must not be in the list of ignored names.
         self.assertNotIn("GETBROLLS_CACHE_DIR", old[0].split(" in the environment")[0])
         clean = run_cli("doctor")
         self.assertEqual([], [row for row in clean.get("warnings", []) if row["code"] == "OLD_SHAPE"])
@@ -73,7 +73,7 @@ class DoctorReadyTests(unittest.TestCase):
 
     def test_doctor_env_file_flag_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env_file = Path(tmp) / "neutro.env"
+            env_file = Path(tmp) / "neutral.env"
             env_file.write_text("", encoding="utf-8")
             done = _run("--env-file", env_file, "doctor")
         self.assertIn(done.returncode, (0, 4), done.stderr)
@@ -99,7 +99,7 @@ class DoctorReadyTests(unittest.TestCase):
         self.assertEqual(4, cli.result_exit("doctor", result))
 
     def test_missing_data_fix_in_a_checkout_restores_the_tag_not_the_installer(self):
-        # O instalador de dependências não repõe um arquivo do repositório: o conserto é a cópia da tag.
+        # The dependency installer does not put back a file of the repository: the fix is a copy of the tag.
         fake = _paths.Install("checkout", Path("repo/scripts/getbrolls"), Path("repo"), Path("repo"))
         with (
             patch.object(_paths, "install", return_value=fake),
@@ -112,7 +112,7 @@ class DoctorReadyTests(unittest.TestCase):
             self.assertNotIn("install.sh", fix)
             self.assertIn(f"git clone --branch v{__version__} https://github.com/engenheirodevideo/get-brolls", fix)
             self.assertIn("plugin", fix)
-        # Clonar de novo ou reinstalar o plugin: escolha da pessoa, não um comando só para executar.
+        # Clone again or reinstall the plugin: that is the person's choice, not one command to just run.
         self.assertEqual([], data["commands"])
         self.assertEqual("Missing: assets/storyboard.js", entry["note"])
 
@@ -122,7 +122,7 @@ class DoctorReadyTests(unittest.TestCase):
             summary = commands.doctor_summary({}, (), ["docs/RULES.md"])
         entry = next(e for e in summary["missing"] if e["item"] == "installation data")
         source = "getbrolls"
-        # O pacote pode ter vindo do `uv tool` ou do `pipx`: o conserto traz os dois, cada um executável como está.
+        # The package may have come from `uv tool` or from `pipx`: the fix gives both, each one runnable as it is.
         self.assertIn(f"`uv tool install --reinstall --python 3.13 {source}`", entry["fix"])
         self.assertIn(f"`pipx install --force --python python3 {source}`", entry["fix"])
         self.assertNotIn("(or", entry["fix"])
@@ -132,11 +132,11 @@ class DoctorReadyTests(unittest.TestCase):
 
 
 class RunnableCommandsTests(unittest.TestCase):
-    """Cada item de `commands` é um comando só, colável no terminal como está; alternativas vão no texto."""
+    """Each item of `commands` is one single command, ready to paste in the terminal; alternatives go in the text."""
 
     def _assert_runnable(self, command):
         words = shlex.split(command)
-        self.assertNotIn("(ou", command)
+        self.assertNotIn("(or", command)
         self.assertNotIn("`", command)
         allowed = {"uv", shlex.split(_paths.cli_prefix_text())[0]}
         self.assertIn(words[0], allowed, command)
@@ -167,7 +167,7 @@ class RunnableCommandsTests(unittest.TestCase):
                 self._assert_runnable(command)
 
     def test_the_reinstall_command_pins_the_python_the_docs_use(self):
-        # Sem versão fixa: o `uv tool` guarda a fixação e o `uv tool upgrade` não sairia mais dela.
+        # No fixed version: `uv tool` keeps the pin and `uv tool upgrade` would never leave it.
         self.assertEqual("getbrolls", _paths.INSTALL_SOURCE)
         self.assertEqual(f"uv tool install --reinstall --python 3.13 {_paths.INSTALL_SOURCE}", _paths.REINSTALL_COMMAND)
         self.assertEqual(f"pipx install --force --python python3 {_paths.INSTALL_SOURCE}", _paths.REINSTALL_PIPX)
@@ -283,10 +283,10 @@ class SetupCheckTests(unittest.TestCase):
             self.assertIn(_paths.REINSTALL_PIPX, step["note"], step)
 
     def test_setup_check_ready_agrees_with_doctor_ready(self):
-        """Tudo no PATH e um único item quebrado por vez: os dois vereditos sempre batem."""
+        """Everything on PATH and a single broken item at a time: the two verdicts always agree."""
 
         def node_stub(folder, version):
-            # O `node --version` de verdade: o Node do PATH também é conferido pela versão.
+            # The real `node --version`: the Node on PATH is also checked by its version.
             if os.name == "nt":
                 stub = Path(folder) / f"node-{version}.cmd"
                 stub.write_text(f"@echo {version}\r\n", encoding="utf-8")
@@ -308,7 +308,7 @@ class SetupCheckTests(unittest.TestCase):
             cases = {
                 "ready": (),
                 "old-node": (patch.object(shutil, "which", side_effect=which(node=old_node)),),
-                "broken-pin": (patch.dict(os.environ, {"GB_FFMPEG_PATH": str(Path(tmp) / "sem-ffmpeg")}),),
+                "broken-pin": (patch.dict(os.environ, {"GB_FFMPEG_PATH": str(Path(tmp) / "no-ffmpeg")}),),
                 "no-curl": (patch.object(shutil, "which", side_effect=which("curl", node)),),
                 "no-npx": (patch.object(shutil, "which", side_effect=which("npx", node)),),
                 "no-data": (patch.object(_paths, "data_inventory", return_value=(["docs/RULES.md"], [])),),

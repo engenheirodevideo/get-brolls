@@ -1,10 +1,10 @@
-"""Ids de cena: alocação durável, nunca reaproveitada, e readoção de cena que perdeu o comentário.
+"""Scene ids: durable allocation, never reused, and readoption of a scene that lost its comment.
 
-O próximo número vem do maior entre `brolls/roteiro-state.json` e todo `cNN(-x)`
-já visto no roteiro, nos beats do BRIEF.md e no `shot` dos candidatos do
-manifesto — um id que já apontou para material nunca volta para outra cena. O
-estado também guarda a assinatura (título, layout, argumentos) de cada cena, para
-readotar uma cena cujo comentário `<!-- cNN -->` sumiu; na dúvida, recusa.
+The next number comes from the highest among `brolls/roteiro-state.json` and every `cNN(-x)`
+already seen in the script, in the beats of BRIEF.md and in the `shot` of the candidates in the
+manifest: an id that once pointed to footage is never given to another scene. The
+state also keeps the signature (title, layout, arguments) of each scene, to
+readopt a scene whose `<!-- cNN -->` comment is gone; when in doubt, it refuses.
 """
 
 import json
@@ -28,17 +28,17 @@ _BAD_STATE = (
 
 
 def _refused(reason, exc):
-    """Registra a recusa (`roteiro_refused`: motivo e `error_code`) e devolve `exc` para levantar."""
+    """Log the refusal (`roteiro_refused`: reason and `error_code`) and return `exc` to raise."""
     return logs.refusal(log, "roteiro_refused", exc, action="ids", reason=reason)
 
 
 def state_path(project):
-    """Caminho absoluto de `brolls/roteiro-state.json` do projeto."""
+    """Absolute path of the project's `brolls/roteiro-state.json`."""
     return Path(project).expanduser().resolve() / "brolls" / STATE_FILE
 
 
 def read_state(project):
-    """`{"next_id": N, "scenes": {id: assinatura}}`; arquivo ausente = estado vazio. Só lê."""
+    """`{"next_id": N, "scenes": {id: signature}}`; an absent file = empty state. It only reads."""
     path = state_path(project)
     if not strict_is_file(path):
         return {"next_id": 1, "scenes": {}}
@@ -60,7 +60,7 @@ def read_state(project):
 
 
 def write_state(project, state):
-    """Grava `brolls/roteiro-state.json` (cria a pasta se faltar), de forma atômica."""
+    """Write `brolls/roteiro-state.json` (creating the folder if it is missing), atomically."""
     path = state_path(project)
     effects.mkdir(path.parent, parents=True, exist_ok=True)
     atomic_write(
@@ -73,7 +73,7 @@ def write_state(project, state):
 
 
 def signature(scene):
-    """O que identifica uma cena sem o id: título, layout e argumentos do layout, exatos."""
+    """What identifies a scene without the id: title, layout and the arguments of the layout, exact."""
     return {"title": scene.title, "layout": scene.layout.kind, "args": list(scene.layout.args)}
 
 
@@ -86,7 +86,7 @@ def _scene_ids(values):
 
 
 def highest_seen(doc, beats, items, state):
-    """Maior número de cena já usado em qualquer lugar: roteiro, beats, manifesto ou estado."""
+    """Highest scene number already used anywhere: script, beats, manifest or state."""
     seen = _scene_ids(
         [s.scene_id for s in doc.scenes]
         + [b.get("id") for b in beats]
@@ -97,10 +97,10 @@ def highest_seen(doc, beats, items, state):
 
 
 def _readopt(missing, idless, state):
-    """{linha: id} das cenas sem id que casam, sem ambiguidade, com uma cena que sumiu.
+    """{line: id} of the scenes without an id that match, without ambiguity, a scene that is gone.
 
-    `missing` são todos os ids do estado ausentes do roteiro, tenham ou não candidatos:
-    readota só quando a assinatura é única nos dois sentidos (um id ↔ uma cena).
+    `missing` is every id of the state that is absent from the script, with or without candidates:
+    it readopts only when the signature is unique in both directions (one id ↔ one scene).
     """
     readopted = {}
     for identifier in missing:
@@ -115,9 +115,9 @@ def _readopt(missing, idless, state):
 
 
 def _already_retired(beats):
-    """Ids de cena cujos beats no BRIEF.md estão todos aposentados: a saída já foi revisada num sync anterior.
+    """Scene ids whose beats in BRIEF.md are all retired: the removal was already reviewed in an earlier sync.
 
-    Só o id que some NESTE sync fica em risco; um aposentado antes nunca volta a travar cena nova.
+    Only an id that goes missing in THIS sync is at risk; one retired before never blocks a new scene again.
     """
     status = {}
     for beat in beats:
@@ -129,7 +129,7 @@ def _already_retired(beats):
 
 
 def _candidates(doc, beats, items, state):
-    """Cenas sem id, ids em risco de ficar órfãos e o próximo número livre: a base da decisão de `plan_ids`."""
+    """Scenes without an id, ids at risk of being orphaned and the next free number: what `plan_ids` decides from."""
     present = {s.scene_id for s in doc.scenes if s.scene_id}
     known = set(state["scenes"]) | {_base(b) for b in _scene_ids(b.get("id") for b in beats)}
     shots = set(_scene_ids(c.get("shot") for c in items))
@@ -144,7 +144,7 @@ def _candidates(doc, beats, items, state):
 
 
 def _refusal(remaining, orphaned, next_id):
-    """Mensagem de recusa quando sobra cena sem id e beat com candidatos ficaria órfão; None sem conflito."""
+    """Refusal message when a scene without an id remains and a beat with candidates would be orphaned; else None."""
     if not (remaining and orphaned):
         return None
     lines = ", ".join(str(s.line) for s in remaining)
@@ -163,10 +163,10 @@ def _refusal(remaining, orphaned, next_id):
 
 
 def plan_ids(doc, beats, items, state):
-    """Decide o id de cada cena sem id: readota, recusa ou dá o próximo número nunca usado.
+    """Decide the id of each scene without an id: readopt, refuse or give the next number never used.
 
-    Devolve `{"assign": {linha: id}, "readopted": {linha: id}, "refusal": str | None,
-    "next_id": int}`. `assign` inclui as readoções; com `refusal`, `assign` vem vazio.
+    Returns `{"assign": {line: id}, "readopted": {line: id}, "refusal": str | None,
+    "next_id": int}`. `assign` includes the readoptions; with `refusal`, `assign` comes empty.
     """
     remaining, orphaned, readopted, next_id = _candidates(doc, beats, items, state)
     refusal = _refusal(remaining, orphaned, next_id)
@@ -182,7 +182,7 @@ def plan_ids(doc, beats, items, state):
 
 
 def apply_ids(text, assign):
-    """Acrescenta ` <!-- cNN -->` ao fim de cada título da lista; o resto do texto fica byte a byte."""
+    """Append ` <!-- cNN -->` to the end of each listed title; the rest of the text stays byte for byte."""
     lines = text.split("\n")
     for number, identifier in assign.items():
         lines[number - 1] = f"{lines[number - 1].rstrip()} <!-- {identifier} -->"
@@ -190,6 +190,6 @@ def apply_ids(text, assign):
 
 
 def next_state(state, doc, next_id):
-    """Estado depois do sync: o maior número usado e a assinatura de toda cena que já teve id."""
+    """State after the sync: the highest number used and the signature of every scene that ever had an id."""
     scenes = {**state["scenes"], **{s.scene_id: signature(s) for s in doc.scenes if s.scene_id}}
     return {"next_id": next_id, "scenes": scenes}

@@ -1,4 +1,4 @@
-"""Schemas de análise (`analysis/`) e o validador estrito que lê esses arquivos."""
+"""Analysis schemas (`analysis/`) and the strict validator that reads those files."""
 
 import copy
 import json
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from _schemas import close
 
@@ -96,7 +96,7 @@ class SchemaNameTests(unittest.TestCase):
         self.assertEqual("NEWER_SCHEMA", caught.exception.code)
 
     def test_unknown_namespace_and_malformed_values(self):
-        for value in ("outro.media/1", "getbrolls.outro/1", "getbrolls.media/0", "getbrolls.media", 1, None):
+        for value in ("other.media/1", "getbrolls.other/1", "getbrolls.media/0", "getbrolls.media", 1, None):
             with self.subTest(value=value), self.assertRaises(ac.Invalid) as caught:
                 ac.declared_schema({"schema": value})
             self.assertEqual("UNKNOWN_SCHEMA", caught.exception.code)
@@ -115,7 +115,7 @@ class CrossFieldTests(unittest.TestCase):
             doc.update(status=status, scenes=[])
             with self.subTest(status=status):
                 self.assertEqual(["MISSING_REASON"], codes(ac.check_doc(doc, "scenes")))
-                doc["reason"] = "ffprobe ausente"
+                doc["reason"] = "ffprobe missing"
                 self.assertEqual([], ac.check_doc(doc, "scenes"))
 
     def test_media_id_must_be_the_sha256_prefix(self):
@@ -152,7 +152,7 @@ class CrossFieldTests(unittest.TestCase):
 
     def test_index_paths_are_relative_and_unique(self):
         doc = example("analysis_index")
-        doc["media"][0]["path"] = "../fora.mp4"
+        doc["media"][0]["path"] = "../outside.mp4"
         self.assertEqual(["UNSAFE_PATH"], codes(ac.check_doc(doc, "analysis_index")))
         doc = example("analysis_index")
         doc["media"].append(copy.deepcopy(doc["media"][0]))
@@ -170,7 +170,7 @@ class CrossFieldTests(unittest.TestCase):
         doc = example("visual")
         doc["samples"][0]["api_key"] = "x"
         self.assertEqual(["SECRET_FIELD"], codes(ac.check_doc(doc, "visual")))
-        for value in ("/Users/x", "C:\\x", "\\\\servidor\\x", "//servidor/x", "~/x"):
+        for value in ("/Users/x", "C:\\x", "\\\\server\\x", "//server/x", "~/x"):
             doc = example("visual")
             doc["samples"][0]["description"] = value
             with self.subTest(value=value):
@@ -266,7 +266,7 @@ class ReadJsonTests(unittest.TestCase):
         try:
             (self.root / "media" / link_id).symlink_to(outside, target_is_directory=True)
         except OSError:
-            self.skipTest("symlink indisponível")
+            self.skipTest("symlink not available")
         self.assert_code(f"media/{link_id}/media.json", "UNSAFE_LINK")
 
     def test_symlinked_file_is_refused(self):
@@ -274,7 +274,7 @@ class ReadJsonTests(unittest.TestCase):
         try:
             link.symlink_to(self.root / self.rel)
         except OSError:
-            self.skipTest("symlink indisponível")
+            self.skipTest("symlink not available")
         self.assert_code(f"media/{MEDIA_ID}/transcript.json", "UNSAFE_LINK")
 
     def test_file_over_16_mib_is_refused(self):
@@ -296,7 +296,7 @@ class ReadJsonTests(unittest.TestCase):
 
 
 class ReadJsonWithoutDirFdTests(ReadJsonTests):
-    """O mesmo contrato pelo caminho do Windows, onde `os.open` não aceita `dir_fd`."""
+    """The same contract through the Windows path, where `os.open` does not accept `dir_fd`."""
 
     def setUp(self):
         super().setUp()

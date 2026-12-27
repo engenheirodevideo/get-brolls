@@ -1,26 +1,26 @@
-"""`getbrolls.toml`: perfil de workspace que fixa pastas, executáveis e plugins.
+"""`getbrolls.toml`: workspace profile that sets folders, executables and plugins.
 
-O perfil é um arquivo TOML pequeno (stdlib `tomllib`) que a CLI descobre a partir do
-`--project` e depois da pasta atual. Ele pode apontar executáveis e pastas, então só
-vale quando é confiável:
+The profile is a small TOML file (stdlib `tomllib`) that the CLI finds from
+`--project` and then from the current folder. It can point to executables and folders, so it
+only applies when it is trusted:
 
-- `env`: veio de `GB_PROFILE` no ambiente do processo (a mesma fronteira de confiança
-  de `GB_VENV_PATH`); com `GB_PROFILE_SHA256` junto, o sha tem que bater;
-- `inside_home`: é exatamente `<GB_HOME>/getbrolls.toml`, com o `GB_HOME` de antes do
-  perfil;
-- `trusted`: `profile --action trust` gravou o sha destes bytes em `trusted-profiles.json`, que
-  mora no `GB_HOME` de antes do perfil — nunca no `home` que o próprio perfil escolhe,
-  senão ele se autoconfiaria.
+- `env`: it came from `GB_PROFILE` in the process environment (the same trust boundary
+  as `GB_VENV_PATH`); with `GB_PROFILE_SHA256` next to it, the sha has to match;
+- `inside_home`: it is exactly `<GB_HOME>/getbrolls.toml`, with the `GB_HOME` from before the
+  profile;
+- `trusted`: `profile --action trust` wrote the sha of these bytes to `trusted-profiles.json`, which
+  lives in the `GB_HOME` from before the profile, never in the `home` that the profile itself chooses:
+  otherwise it would trust itself.
 
-O arquivo em si nunca é um link simbólico e, no POSIX, é do usuário atual e não é
-gravável por grupo nem por outros. Com o `GB_HOME` vindo do perfil, o `.env` e o
-`plugins.json` dessa pasta passam pelas mesmas recusas (`check_home_files`): eles não
-entram no sha do perfil, e um `home` relativo pode cair dentro de um repositório
-compartilhado. A prévia de `profile --action trust` avisa desse caso (`trust_warnings`).
+The file itself is never a symbolic link and, on POSIX, belongs to the current user and is not
+writable by the group or by others. When `GB_HOME` comes from the profile, the `.env` and the
+`plugins.json` of that folder go through the same refusals (`check_home_files`): they are not
+part of the sha of the profile, and a relative `home` can land inside a shared
+repository. The preview of `profile --action trust` warns about that case (`trust_warnings`).
 
-Precedência: ambiente (inclusive `.env`) vence o perfil, que vence o padrão. `home` é
-aplicado antes da escolha do `.env` (`apply_home`), o resto depois (`apply_rest`).
-`plugins` é a exceção: é um teto — o perfil só estreita o `GB_PLUGINS` do ambiente.
+Precedence: the environment (including `.env`) wins over the profile, which wins over the default. `home` is
+applied before the `.env` is chosen (`apply_home`), the rest after (`apply_rest`).
+`plugins` is the exception: it is a ceiling, and the profile only narrows the `GB_PLUGINS` of the environment.
 """
 
 from __future__ import annotations
@@ -76,8 +76,8 @@ if TYPE_CHECKING:
 
 
 def value_sources(active: Active | None, environ: Mapping[str, str] | None = None) -> dict[str, dict]:
-    """De onde vem cada campo do perfil: `profile`, `env_file`, `env` ou `default`."""
-    from . import config  # tardio: o config importa o runtime
+    """Where each field of the profile comes from: `profile`, `env_file`, `env` or `default`."""
+    from . import config  # late import: config imports the runtime
 
     environ = os.environ if environ is None else environ
     applied = active.applied if active is not None else {}
@@ -98,7 +98,7 @@ def value_sources(active: Active | None, environ: Mapping[str, str] | None = Non
 
 
 def report(active: Active | None = None) -> dict:
-    """Retrato do perfil para `doctor` e `profile --action show`; nunca levanta."""
+    """Snapshot of the profile for `doctor` and `profile --action show`; never raises."""
     active = current() if active is None else active
     if active is None:
         return {"path": None, "source": None, "trust": "none", "applied": [], "values": value_sources(None)}
@@ -127,7 +127,7 @@ def _command(*args: str) -> str:
 
 
 def doctor_problems(active: Active | None) -> list[dict]:
-    """Linhas de `summary.missing` do `doctor`: perfil inválido, não confiável ou `requires`."""
+    """`summary.missing` rows of `doctor`: a profile that is not valid or not trusted, or `requires`."""
     if active is None:
         return []
     item = "getbrolls.toml profile"
@@ -160,9 +160,9 @@ def doctor_problems(active: Active | None) -> list[dict]:
 
 
 def run(args: Namespace) -> dict:
-    """`profile --action show|trust|untrust`: o comando `profile` da CLI."""
+    """`profile --action show|trust|untrust`: the `profile` command of the CLI."""
     if getattr(args, "legacy", None):
-        from . import renamed  # tardio: o perfil é lido antes do resto da CLI
+        from . import renamed  # late import: the profile is read before the rest of the CLI
 
         raise renamed.usage(
             f"profile --action {args.action} <file>",

@@ -7,7 +7,7 @@
     prev = document.getElementById("prev"),
     next = document.getElementById("next");
   if (!templates.length) return;
-  // Open on the first frame that has a real preview (issue #16, finding 3).
+  // Open on the first shot that has a real preview (issue #16, finding 3).
   const firstPreview = templates.findIndex((t) => t.dataset.preview === "1");
   let index = firstPreview >= 0 ? firstPreview : 0,
     mode = "side",

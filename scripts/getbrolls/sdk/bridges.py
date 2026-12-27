@@ -1,8 +1,8 @@
-"""Rodar uma ponte de ambiente isolada e conferir o que ela devolveu (`package`, `readback`).
+"""Run an environment bridge in isolation and check what it returned (`package`, `readback`).
 
-A ponte é um par de funções puras (spec §4.4): recebe cópias e devolve texto. Nada aqui grava:
-quem grava `<ambiente>/` no pacote e `return/` na volta é o comando do core. O que sai daqui só
-tem tipos do core.
+The bridge is a pair of pure functions (spec §4.4): it receives copies and returns text. Nothing here writes:
+the core command is what writes `<environment>/` in the package and `return/` on the way back. What leaves
+here has only core types.
 """
 
 import json
@@ -18,7 +18,7 @@ from .jsonschema import errors
 
 _log = logs.get("sdk")
 
-FILE_EXTENSIONS = (".md", ".json", ".txt")  # texto de intenção, nunca código (.js/.html ficam de fora)
+FILE_EXTENSIONS = (".md", ".json", ".txt")  # text that states the intent, never code (.js/.html are left out)
 FILES_MAX = 50
 FILE_MAX_BYTES = 256 * 1024
 TOTAL_MAX_BYTES = 1024 * 1024
@@ -29,7 +29,7 @@ READBACK_KEYS = ("state", "artifacts", "renders", "scenes", "problems", "env_det
 
 
 class BridgeResultError(ValueError):
-    """O resultado da ponte quebra uma regra; o texto é do core e diz qual."""
+    """The bridge's result breaks a rule; the text comes from the core and says which one."""
 
 
 def _json_copy(value, what):
@@ -43,7 +43,7 @@ def _check_file(path, text, env):
     if type(path) is not str or type(text) is not str:
         raise BridgeResultError("files must be a dict of path (text) to content (text).")
     segments = path.split("/")
-    if len(segments) > PATH_MAX_SEGMENTS or segments[0] != env or len(segments) < 2:  # noqa: PLR2004 - "<env>/<nome>"
+    if len(segments) > PATH_MAX_SEGMENTS or segments[0] != env or len(segments) < 2:  # noqa: PLR2004 - "<env>/<name>"
         raise BridgeResultError(f"files: {guard.plain_line(path, limit=120)!r} must stay in {env}/, up to 6 levels.")
     if any(bad_file_name(segment) for segment in segments):
         raise BridgeResultError(f"files: {guard.plain_line(path, limit=120)!r} has a name that is not valid.")
@@ -61,8 +61,8 @@ def _check_file(path, text, env):
 
 
 def check_package(result, env) -> dict:
-    """`{"files": {caminho: texto}, "notes": (...)}` conferido: só .md/.json/.txt em `<env>/`, até
-    50 arquivos, 256 KiB cada e 1 MiB no total, com nomes POSIX relativos."""
+    """`{"files": {path: text}, "notes": (...)}` after the check: only .md/.json/.txt in `<env>/`, up to
+    50 files, 256 KiB each and 1 MiB in total, with relative POSIX names."""
     result = _json_copy(result, "The result of package")
     if type(result) is not dict or set(result) - {"files", "notes"} or type(result.get("files")) is not dict:
         raise BridgeResultError('package must return {"files": {...}, "notes": [...]}.')
@@ -90,8 +90,8 @@ def _readback_schema():
 
 
 def check_readback(result) -> dict:
-    """O que `readback` devolve, conferido pelos mesmos nós do `schemas/handoff_return.schema.json`
-    (estado fechado, até 50 itens, problemas de até 300 caracteres) e `env_detail` até 16 KiB."""
+    """What `readback` returns, checked by the same nodes of `schemas/handoff_return.schema.json`
+    (`state` from a closed list, up to 50 items, problems of up to 300 characters) and `env_detail` of up to 16 KiB."""
     result = _json_copy(result, "The result of readback")
     found = errors(result, _readback_schema())
     if found:
@@ -116,8 +116,8 @@ def _bridge(registry, env):
 
 
 def _copied(owner, env, step, value):
-    """Cópia JSON do que a ponte devolveu, também isolada: um `items()`/`__iter__` de subclasse do plugin
-    pode levantar qualquer coisa (inclusive `SystemExit`) quando o `json.dumps` o percorre."""
+    """JSON copy of what the bridge returned, also isolated: an `items()`/`__iter__` of a plugin's subclass
+    can raise anything (`SystemExit` included) when `json.dumps` goes through it."""
 
     def failed(failure):
         if failure.type_name in ("TypeError", "ValueError", "RecursionError"):
@@ -137,8 +137,8 @@ def _copied(owner, env, step, value):
 
 
 def _isolated(owner, env, step, function, argument):
-    """`function(cópia de argument)` isolado: exceção do plugin vira `ValueError` com `Plugin <id>: …`.
-    O resultado volta já copiado (só tipos do core), com a cópia isolada do mesmo jeito."""
+    """`function(copy of argument)` in isolation: a plugin exception becomes `ValueError` with `Plugin <id>: …`.
+    The result comes back already copied (only core types), with the copy isolated in the same way."""
     result = guard.isolated(
         owner,
         function,
@@ -154,7 +154,7 @@ def _isolated(owner, env, step, function, argument):
 
 
 def _checked(owner, env, step, check):
-    """`check()` do resultado; fora das regras vira `ValueError` com `Plugin <id>: …` e uma linha no log."""
+    """`check()` of the result; outside the rules it becomes `ValueError` with `Plugin <id>: …` and one log line."""
     try:
         checked = check()
     except BridgeResultError as exc:
@@ -165,14 +165,14 @@ def _checked(owner, env, step, check):
 
 
 def run_package(registry, env, handoff) -> dict:
-    """`package(handoff)` da ponte `env`, isolado e conferido."""
+    """`package(handoff)` of the bridge `env`, isolated and checked."""
     spec, owner = _bridge(registry, env)
     result = _isolated(owner, env, "package", spec.package, handoff)
     return _checked(owner, env, "package", lambda: check_package(result, env))
 
 
 def run_readback(registry, env, view) -> dict:
-    """`readback(view)` da ponte `env`, isolado e conferido."""
+    """`readback(view)` of the bridge `env`, isolated and checked."""
     spec, owner = _bridge(registry, env)
     result = _isolated(owner, env, "readback", spec.readback, view)
     return _checked(owner, env, "readback", lambda: check_readback(result))

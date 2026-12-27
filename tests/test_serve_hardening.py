@@ -22,11 +22,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _posix import without_nofollow
 from _symlink import needs_symlink
 
@@ -56,14 +56,14 @@ def _serving(root):
 def _serve_log(root):
     log = Path(root) / "brolls" / serve.LOG_FILE
     if not log.is_file():
-        return f"(sem {log})"
+        return f"(no {log})"
     return f"{log}:\n{log.read_text(encoding='utf-8', errors='replace')}"
 
 
 def _start_background(test, root):
     try:
         return serve.start_background(root, port=0)
-    except ValueError as exc:  # pragma: no cover - só quando o CI falha
+    except ValueError as exc:  # pragma: no cover - only when the CI fails
         raise test.failureException(f"{exc}\n\n{_serve_log(root)}") from exc
 
 
@@ -145,7 +145,7 @@ class ConnectionBurstTests(unittest.TestCase):
 
 
 def _post_save(server, port):
-    """POST de decisões com o token da sessão; devolve (status, corpo JSON)."""
+    """POST the decisions with the session token; return (status, JSON body)."""
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
         body = json.dumps({"items": []}).encode()
@@ -162,7 +162,7 @@ def _post_save(server, port):
 
 
 class SaveFailureTests(unittest.TestCase):
-    """Quando a gravação das decisões falha, a página recebe um erro JSON, não uma conexão caída."""
+    """When the decisions cannot be written, the page gets a JSON error, not a dropped connection."""
 
     @needs_symlink
     def test_save_failure_answers_a_json_error(self):
@@ -190,10 +190,10 @@ class SaveFailureTests(unittest.TestCase):
         real_fdopen = os.fdopen
 
         class FullDisk:
-            """O arquivo de verdade, com a escrita falhando como num disco cheio.
+            """The real file, with the write failing as on a full disk.
 
-            O `with` fecha o descritor, como o arquivo real faria: no Windows, o `unlink`
-            de um arquivo ainda aberto falha (WinError 32) e o arquivo ficaria na pasta."""
+            The `with` closes the descriptor, as the real file would: on Windows, the `unlink`
+            of a file that is still open fails (WinError 32) and the file would stay in the folder."""
 
             def __init__(self, fd, *args, **kwargs):
                 self.stream = real_fdopen(fd, *args, **kwargs)
@@ -215,7 +215,7 @@ class SaveFailureTests(unittest.TestCase):
 
 
 def _project_with_previewed_candidate(tmp):
-    """Um projeto real, com um candidato pré-visualizado, gerado pelo pipeline de CLI."""
+    """A real project, with one previewed candidate, made by the CLI pipeline."""
     root = Path(tmp)
     src = root / "original.mp4"
     synth_video(src, size="160x90", duration=3, rate=10)
@@ -228,15 +228,15 @@ def _project_with_previewed_candidate(tmp):
 
 
 class AllowlistTests(unittest.TestCase):
-    """Item 2: só o que review.html realmente referencia fica alcançável."""
+    """Item 2: only what review.html really references can be reached."""
 
     @skip_unless_ffmpeg
     def test_every_referenced_asset_loads_and_everything_else_404s(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project_with_previewed_candidate(tmp)
             brolls = root / "brolls"
-            # Arquivos internos que precisam ficar inalcançáveis, mesmo existindo de
-            # verdade na pasta servida.
+            # Internal files that must stay out of reach, even though they really exist
+            # in the served folder.
             (brolls / "diagnostics.jsonl").write_text('{"secret":"tracebacks"}\n', encoding="utf-8")
             reviews = brolls / "reviews"
             reviews.mkdir(parents=True, exist_ok=True)
@@ -253,7 +253,7 @@ class AllowlistTests(unittest.TestCase):
                     page = response.read().decode("utf-8")
 
                 referenced = set(re.findall(r'(?:src|href)="(previews/[^"?#]+|clips/[^"?#]+)"', page))
-                self.assertTrue(referenced, "review.html não referenciou nenhum previews/ ou clips/")
+                self.assertTrue(referenced, "review.html did not reference any previews/ or clips/")
                 for rel in referenced:
                     with urllib.request.urlopen(f"http://127.0.0.1:{port}/{rel}", timeout=5) as response:
                         self.assertEqual(200, response.status, rel)
@@ -273,7 +273,7 @@ class AllowlistTests(unittest.TestCase):
                         pass
                     self.assertEqual(404, ctx.exception.code, path)
 
-                # Listagem de diretório.
+                # Folder listing.
                 with (
                     self.assertRaises(urllib.error.HTTPError) as ctx,
                     urllib.request.urlopen(f"http://127.0.0.1:{port}/previews/", timeout=5),
@@ -389,14 +389,14 @@ class EncodedPathAllowlistTests(unittest.TestCase):
 
 
 class SymlinkEscapeTests(unittest.TestCase):
-    """Um symlink plantado dentro de previews/ não pode servir arquivo de fora."""
+    """A symlink planted inside previews/ must not serve a file from outside."""
 
     @needs_symlink
     def test_a_symlink_inside_previews_pointing_outside_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project_with_review(Path(tmp))
             outside = Path(tmp).parent / f"gb-outside-{os.getpid()}.txt"
-            outside.write_text("segredo", encoding="utf-8")
+            outside.write_text("secret", encoding="utf-8")
             try:
                 previews = root / "brolls" / "previews"
                 previews.mkdir(parents=True)
@@ -420,7 +420,7 @@ class SymlinkEscapeTests(unittest.TestCase):
             root = _project_with_review(Path(tmp))
             outside = Path(tmp).parent / f"gb-outside-dir-{os.getpid()}"
             outside.mkdir()
-            (outside / "secret.txt").write_text("segredo", encoding="utf-8")
+            (outside / "secret.txt").write_text("secret", encoding="utf-8")
             try:
                 (root / "brolls" / "previews").symlink_to(outside, target_is_directory=True)
                 with _serving(root) as (_server, port):
@@ -437,9 +437,9 @@ class SymlinkEscapeTests(unittest.TestCase):
 
 
 class PrivateFileModeTests(unittest.TestCase):
-    """Item 3: `.serve.pid` e `.serve.log` nunca ficam legíveis por outros usuários."""
+    """Item 3: `.serve.pid` and `.serve.log` are never readable by other users."""
 
-    @unittest.skipIf(os.name == "nt", "bits de permissão são um conceito POSIX")
+    @unittest.skipIf(os.name == "nt", "permission bits are a POSIX concept")
     def test_pid_and_log_files_are_created_owner_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project_with_review(Path(tmp))
@@ -452,14 +452,14 @@ class PrivateFileModeTests(unittest.TestCase):
             finally:
                 serve.stop(root)
 
-    @unittest.skipIf(os.name == "nt", "bits de permissão são um conceito POSIX")
+    @unittest.skipIf(os.name == "nt", "permission bits are a POSIX concept")
     def test_a_pre_existing_world_readable_pid_file_is_tightened_on_reuse(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project_with_review(Path(tmp))
             pid_file = root / "brolls" / ".serve.pid"
             log_file = root / "brolls" / serve.LOG_FILE
             pid_file.write_text("{}", encoding="utf-8")
-            log_file.write_text("log antigo\n", encoding="utf-8")
+            log_file.write_text("old log\n", encoding="utf-8")
             pid_file.chmod(0o644)
             log_file.chmod(0o644)
             _start_background(self, root)
@@ -474,18 +474,18 @@ class LogRotationTests(unittest.TestCase):
     """Item 6: `.serve.log.1` is created private (never world-readable, never a
     symlink target) instead of written-then-chmod'd."""
 
-    @unittest.skipIf(os.name == "nt", "bits de permissão são um conceito POSIX")
+    @unittest.skipIf(os.name == "nt", "permission bits are a POSIX concept")
     def test_rotated_log_is_0600_right_after_rotation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project_with_review(Path(tmp))
             log = root / "brolls" / serve.LOG_FILE
-            log.write_text("log da rodada anterior\n", encoding="utf-8")
+            log.write_text("log of the previous run\n", encoding="utf-8")
             log.chmod(0o644)
             serve._rotate_log(log)
             rotated = root / "brolls" / serve.LOG_ROTATE_FILE
             self.assertTrue(rotated.is_file())
             self.assertEqual(0, stat.S_IMODE(rotated.stat().st_mode) & 0o077)
-            self.assertEqual("log da rodada anterior\n", rotated.read_text(encoding="utf-8"))
+            self.assertEqual("log of the previous run\n", rotated.read_text(encoding="utf-8"))
 
     @needs_symlink
     def test_a_symlink_planted_at_the_rotated_name_is_not_written_through(self):
@@ -493,13 +493,13 @@ class LogRotationTests(unittest.TestCase):
             root = _project_with_review(Path(tmp))
             brolls = root / "brolls"
             log = brolls / serve.LOG_FILE
-            log.write_text("conteudo novo\n", encoding="utf-8")
+            log.write_text("new content\n", encoding="utf-8")
             victim = brolls / "victim.txt"
-            victim.write_text("nao mexer", encoding="utf-8")
+            victim.write_text("do not touch", encoding="utf-8")
             rotated = brolls / serve.LOG_ROTATE_FILE
             rotated.symlink_to(victim)
             serve._rotate_log(log)
-            self.assertEqual("nao mexer", victim.read_text(encoding="utf-8"))
+            self.assertEqual("do not touch", victim.read_text(encoding="utf-8"))
 
     @needs_symlink
     def test_a_link_at_the_rotated_name_is_refused_where_there_is_no_nofollow(self):
@@ -507,14 +507,14 @@ class LogRotationTests(unittest.TestCase):
             root = _project_with_review(Path(tmp))
             brolls = root / "brolls"
             log = brolls / serve.LOG_FILE
-            log.write_text("conteudo novo\n", encoding="utf-8")
+            log.write_text("new content\n", encoding="utf-8")
             victim = brolls / "victim.txt"
-            victim.write_text("nao mexer", encoding="utf-8")
+            victim.write_text("do not touch", encoding="utf-8")
             rotated = brolls / serve.LOG_ROTATE_FILE
             rotated.symlink_to(victim)
             with without_nofollow():
                 serve._rotate_log(log)
-            self.assertEqual("nao mexer", victim.read_text(encoding="utf-8"))
+            self.assertEqual("do not touch", victim.read_text(encoding="utf-8"))
             self.assertTrue(rotated.is_symlink())
 
 
@@ -526,20 +526,20 @@ class PrivateTextLinkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             victim = directory / "victim.txt"
-            victim.write_text("nao mexer", encoding="utf-8")
+            victim.write_text("do not touch", encoding="utf-8")
             target = directory / serve.PID_FILE
             target.symlink_to(victim)
             with without_nofollow(), self.assertRaises(OSError) as caught:
-                serve._write_private_text(target, "texto")
+                serve._write_private_text(target, "text")
             self.assertEqual(errno.ELOOP, caught.exception.errno)
-            self.assertEqual("nao mexer", victim.read_text(encoding="utf-8"))
+            self.assertEqual("do not touch", victim.read_text(encoding="utf-8"))
             self.assertTrue(target.is_symlink())
 
     @needs_symlink
     def test_a_dangling_link_is_refused_and_creates_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            planted = directory / "plantado.txt"
+            planted = directory / "planted.txt"
             target = directory / serve.LOG_FILE
             target.symlink_to(planted)
             with without_nofollow(), self.assertRaises(OSError):
@@ -549,14 +549,14 @@ class PrivateTextLinkTests(unittest.TestCase):
     def test_a_plain_file_is_still_replaced(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / serve.PID_FILE
-            target.write_text("antigo", encoding="utf-8")
+            target.write_text("old", encoding="utf-8")
             with without_nofollow():
-                serve._write_private_text(target, "novo")
-            self.assertEqual("novo", target.read_text(encoding="utf-8"))
+                serve._write_private_text(target, "new")
+            self.assertEqual("new", target.read_text(encoding="utf-8"))
 
 
 class BackgroundEnvironmentTests(unittest.TestCase):
-    """Item 4: chaves de API/segredo nunca alcançam o filho, que nunca as usa."""
+    """Item 4: API keys and secrets never reach the child, which never uses them."""
 
     def test_provider_keys_and_secret_shaped_variables_are_stripped_from_the_child(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -567,7 +567,7 @@ class BackgroundEnvironmentTests(unittest.TestCase):
             def fake_popen(_command, **kwargs):
                 captured["env"] = kwargs.get("env")
                 (brolls / serve.LOG_FILE).write_text(
-                    json.dumps({"port": 12345, "session": "sessao-falsa"}) + "\n", encoding="utf-8"
+                    json.dumps({"port": 12345, "session": "fake-session"}) + "\n", encoding="utf-8"
                 )
                 process = MagicMock()
                 process.pid = 4242
@@ -575,11 +575,11 @@ class BackgroundEnvironmentTests(unittest.TestCase):
                 return process
 
             secret_vars = {
-                "PEXELS_API_KEY": "segredo-pexels",
-                "PIXABAY_API_KEY": "segredo-pixabay",
-                "YOUTUBE_API_KEY": "segredo-youtube",
-                "SOME_OTHER_TOKEN": "segredo-outro",
-                "MY_APP_SECRET": "segredo-app",
+                "PEXELS_API_KEY": "secret-pexels",
+                "PIXABAY_API_KEY": "secret-pixabay",
+                "YOUTUBE_API_KEY": "secret-youtube",
+                "SOME_OTHER_TOKEN": "secret-other",
+                "MY_APP_SECRET": "secret-app",
             }
             with (
                 patch.dict(os.environ, secret_vars),
@@ -597,14 +597,14 @@ class BackgroundEnvironmentTests(unittest.TestCase):
 
 
 class BackgroundDoesNotReloadSecretsTests(unittest.TestCase):
-    """O pai tira as chaves do ambiente do filho; o filho não pode trazê-las de volta lendo o `.env`."""
+    """The parent takes the keys out of the child's environment; the child must not reload them from `.env`."""
 
     SECRETS = ("PEXELS_API_KEY", "PIXABAY_API_KEY", "YOUTUBE_API_KEY")
 
     def write_env(self, folder):
-        path = Path(folder) / "chaves.env"
+        path = Path(folder) / "keys.env"
         path.write_text(
-            "PEXELS_API_KEY=segredo-pexels\nPIXABAY_API_KEY=segredo-pixabay\nYOUTUBE_API_KEY=segredo-youtube\n"
+            "PEXELS_API_KEY=secret-pexels\nPIXABAY_API_KEY=secret-pixabay\nYOUTUBE_API_KEY=secret-youtube\n"
             "GB_GIF_WIDTH=400\nGB_LOG_LEVEL=DEBUG\n",
             encoding="utf-8",
         )
@@ -613,7 +613,7 @@ class BackgroundDoesNotReloadSecretsTests(unittest.TestCase):
 
     @contextmanager
     def clean_environment(self, *, marker=None):
-        """Ambiente sem as chaves e com `marker` (ou nenhum) no marcador; o registro de `load_env` limpo."""
+        """Environment without the keys and with `marker` (or none) as the marker; the `load_env` record is clean."""
         names = (*self.SECRETS, "GB_GIF_WIDTH", "GB_LOG_LEVEL", serve.CHILD_ENV)
         with patch.dict(os.environ), patch.dict(config._ENV_APPLIED):  # pylint: disable=protected-access
             for name in names:
@@ -623,7 +623,7 @@ class BackgroundDoesNotReloadSecretsTests(unittest.TestCase):
             yield
 
     def load(self, command, folder):
-        """O que o despacho do comando faz com o `.env` (`load_environment`); devolve o que o ambiente ficou tendo."""
+        """What the command dispatch does with `.env` (`load_environment`); return what the environment then has."""
         args = Namespace(command=command, project=None, env_file=str(self.write_env(folder)), profile=None)
         env_loader.load_environment(args, warn=False)
         return {key: os.environ.get(key) for key in (*self.SECRETS, "GB_GIF_WIDTH")}
@@ -653,24 +653,24 @@ class BackgroundDoesNotReloadSecretsTests(unittest.TestCase):
         for command in ("search", "doctor", "serve"):
             for value in (config.SERVE_CHILD_TOKEN, "1", "0", "true"):
                 if command == "serve" and value == config.SERVE_CHILD_TOKEN:
-                    continue  # esse é o filho de fundo
+                    continue  # this one is the background child
                 with (
                     self.subTest(command=command, value=value),
                     tempfile.TemporaryDirectory() as tmp,
                     self.clean_environment(marker=value),
                 ):
                     loaded = self.load(command, tmp)
-                    self.assertEqual("segredo-pexels", loaded["PEXELS_API_KEY"])
-                    self.assertEqual("segredo-youtube", loaded["YOUTUBE_API_KEY"])
+                    self.assertEqual("secret-pexels", loaded["PEXELS_API_KEY"])
+                    self.assertEqual("secret-youtube", loaded["YOUTUBE_API_KEY"])
 
     def test_every_process_other_than_the_serve_child_still_reads_the_keys(self):
         with tempfile.TemporaryDirectory() as tmp, self.clean_environment():
             loaded = self.load("search", tmp)
-            self.assertEqual("segredo-pexels", loaded["PEXELS_API_KEY"])
+            self.assertEqual("secret-pexels", loaded["PEXELS_API_KEY"])
 
     def test_a_real_background_child_never_sees_the_keys_of_the_env_file(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = _project_with_review(Path(tmp) / "projeto")
+            root = _project_with_review(Path(tmp) / "project")
             env_file = self.write_env(tmp)
             with self.clean_environment():
                 os.environ["GB_ENV_FILE"] = str(env_file)
@@ -681,10 +681,10 @@ class BackgroundDoesNotReloadSecretsTests(unittest.TestCase):
                 finally:
                     serve.stop(root)
             lines = [line for line in log.splitlines() if "event=config" in line]
-            # O `.env` foi lido (o nível DEBUG vem dele, e a linha só existe nesse nível) e as chaves ficaram de fora.
+            # `.env` was read (the DEBUG level comes from it, and the line needs that level), and the keys stayed out.
             self.assertEqual(1, len(lines), log)
             self.assertRegex(lines[0], r"provider_keys=(?![a-z])")
-            for secret in ("segredo-pexels", "segredo-pixabay", "segredo-youtube"):
+            for secret in ("secret-pexels", "secret-pixabay", "secret-youtube"):
                 self.assertNotIn(secret, log)
 
 
@@ -701,7 +701,7 @@ class MissingStoryboardMessageTests(unittest.TestCase):
 
 
 class ServeLogRedactionTests(unittest.TestCase):
-    """O que o servidor de fundo escreve em `.serve.log` passa pela mesma redação do `getbrolls.log`."""
+    """What the background server writes to `.serve.log` goes through the same redaction as `getbrolls.log`."""
 
     def test_the_child_environment_asks_for_the_filter(self):
         self.assertEqual(config.SERVE_CHILD_TOKEN, serve._child_environment({}, None)[serve.CHILD_ENV])
@@ -714,17 +714,17 @@ class ServeLogRedactionTests(unittest.TestCase):
     def test_every_line_of_the_child_is_redacted_before_it_is_written(self):
         raw = io.StringIO()
         stream = serve.RedactedStream(raw)
-        stream.write("login password=hunter2 falhou em /Volumes/Externo/pessoa/a.mp4: sem acesso\n")
+        stream.write("login password=hunter2 failed at /Volumes/External/person/a.mp4: no access\n")
         stream.write("par")
-        stream.write("cial token=abc")
-        stream.write("defghijk\nFim /Volumes/pessoa/b c.mp4")
+        stream.write("tial token=abc")
+        stream.write("defghijk\nEnd /Volumes/person/b c.mp4")
         self.assertEqual(2, raw.getvalue().count("\n"))  # the last line has no break yet
         stream.finish()
         out = raw.getvalue()
-        for word in ("hunter2", "Externo", "pessoa", "abcdefghijk", "b c"):
+        for word in ("hunter2", "External", "person", "abcdefghijk", "b c"):
             self.assertNotIn(word, out)
         self.assertIn("password=[REDACTED]", out)
-        self.assertIn(": sem acesso", out)
+        self.assertIn(": no access", out)
         self.assertEqual(3, out.count("\n"))
         self.assertFalse(stream.isatty())
 
@@ -743,7 +743,7 @@ class ServeLogRedactionTests(unittest.TestCase):
             closed = []
             fake = MagicMock()
             fake.server_close.side_effect = lambda: closed.append(True)
-            fake.session_id = "sessao"
+            fake.session_id = "session"
             with (
                 patch.object(serve, "start", return_value=(fake, 4321)),
                 patch.object(serve.effects, "serve"),
@@ -770,7 +770,7 @@ class ServeLogRedactionTests(unittest.TestCase):
 
 
 class PingTargetValidationTests(unittest.TestCase):
-    """Item 5: o `urlopen` do ping só abre um alvo http local, nunca outro esquema/host."""
+    """Item 5: the `urlopen` of the ping only opens a local http target, never another scheme/host."""
 
     def test_only_local_http_targets_are_accepted(self):
         self.assertTrue(serve._valid_ping_target("http://127.0.0.1:8767/__ping"))
@@ -788,13 +788,13 @@ class PingTargetValidationTests(unittest.TestCase):
 
 
 class SessionComparisonTests(unittest.TestCase):
-    """Item 6: a checagem de sessão do ping é comparação de tempo constante."""
+    """Item 6: the session check of the ping is a constant-time comparison."""
 
     def test_ping_treats_a_non_string_session_as_a_mismatch_not_a_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project_with_review(Path(tmp))
-            # Aninhado de propósito: combinar os dois `with` faz o pylint reportar
-            # "used-before-assignment" de `port` (falso positivo).
+            # Nested on purpose: joining the two `with` makes pylint report
+            # "used-before-assignment" for `port` (false positive).
             with _serving(root) as (server, port):  # noqa: SIM117
                 with patch.object(serve.json, "loads", return_value={"session": 12345, "port": port}):
                     self.assertFalse(serve._ping(port, server.session_id, timeout=2.0))

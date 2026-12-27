@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import media
 from getbrolls.config import settings
@@ -69,8 +69,8 @@ class WorkflowTests(unittest.TestCase):
             path = Path(d) / "review.json"
             payload["items"][1]["signature"] = "stale"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            # Importação parcial: o trecho que mudou é pulado com o motivo, e
-            # só ele — o outro segue valendo, porque a decisão humana dele continua de pé.
+            # Partial import: the shot that changed is skipped with its reason, and only
+            # that one. The other still counts, because its human decision still stands.
             result = import_review(ledger, path, "reviewer")
             self.assertEqual(1, result["imported"])
             self.assertEqual(
@@ -142,7 +142,7 @@ if __name__ == "__main__":
 class ContactSheetTests(unittest.TestCase):
     """The CLI contact sheet mirrors gb_contact.sh: padded grid, cell times, labels when possible."""
 
-    # Preenchido pelo fake de ffmpeg antes do diretório temporário sumir.
+    # Filled in by the fake ffmpeg before the temporary directory goes away.
     banner_text = ""
 
     def make_source(self, root, seconds=4):
@@ -202,7 +202,7 @@ class ContactSheetTests(unittest.TestCase):
                 2,
                 5,
                 cfg,
-                label={"title": "Foguete", "id": "youtube:abc"},
+                label={"title": "Rocket", "id": "youtube:abc"},
             )
             self.assertTrue(result["sheet_labels"])
             sheet_filter = next(a for a in calls if "tile=3x1" in " ".join(a))
@@ -257,7 +257,7 @@ class ContactSheetTests(unittest.TestCase):
 
     def test_font_pin_must_exist(self):
 
-        with patch.dict(os.environ, {"GB_FONT_FILE": "/nao/existe.ttf"}), self.assertRaises(ValueError):
+        with patch.dict(os.environ, {"GB_FONT_FILE": "/does/not/exist.ttf"}), self.assertRaises(ValueError):
             find_font()
 
 
@@ -279,7 +279,7 @@ class RejectedDecisionImportTest(unittest.TestCase):
                         "signature": signature(c),
                         "reviewEpoch": review_epoch(c),
                         "state": "rejected",
-                        "comment": "Não é o foguete certo",
+                        "comment": "Not the right rocket",
                         "suggestion": "",
                     }
                 ],

@@ -1,12 +1,12 @@
-"""Uma regra só de destino público para toda saída: o transporte interno (`http`) e o pin do curl do Instagram.
+"""A single public destination rule for every way out: the internal transport (`http`) and the curl pin for Instagram.
 
-Cada forma de IPv6 que embute ou traduz um IPv4 (mapeado `::ffff:a.b.c.d`, compatível `::a.b.c.d`, NAT64
-`64:ff9b::/96` e `64:ff9b:1::/48`, SIIT `::ffff:0:a.b.c.d`, 6to4 `2002::/16`, Teredo `2001::/32`) e o bloco
-SRv6 `5f00::/16` são recusados, inclusive quando o IPv4 dentro é público: uma pilha que traduz o prefixo
-alcança o IPv4, e a resposta do `ipaddress` para eles muda entre versões do Python. O relay anycast do 6to4
-em IPv4 (`192.88.99.0/24`) também. E o seletor de formato do link aberto aceita só `https` e HLS
-(`m3u8_native`, `m3u8`), com o protocolo inteiro: nunca `http` em claro, segmento DASH nem `https\n`.
-Tudo offline: DNS sintético e, quando instalado, o yt-dlp lendo um info.json local com `--simulate`.
+Every form of IPv6 that embeds or translates an IPv4 (mapped `::ffff:a.b.c.d`, compatible `::a.b.c.d`, NAT64
+`64:ff9b::/96` and `64:ff9b:1::/48`, SIIT `::ffff:0:a.b.c.d`, 6to4 `2002::/16`, Teredo `2001::/32`) and the SRv6
+block `5f00::/16` are refused, even when the IPv4 inside is public: a stack that translates the prefix
+reaches the IPv4, and the answer of `ipaddress` for them changes between Python versions. So is the 6to4 anycast
+relay in IPv4 (`192.88.99.0/24`). And the format selector of the open link accepts only `https` and HLS
+(`m3u8_native`, `m3u8`), with the whole protocol: never plaintext `http`, a DASH segment or `https\n`.
+All offline: synthetic DNS and, when it is installed, yt-dlp reading a local info.json with `--simulate`.
 """
 
 import contextlib
@@ -21,8 +21,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import http as gb_http
 from getbrolls import instagram_urls, social
@@ -32,7 +32,7 @@ from getbrolls.instagram_common import CollectError
 PUBLIC_V4 = "93.184.216.34"
 PUBLIC_V6 = "2606:4700:4700::1111"
 
-# (forma, endereço): o IPv4 de dentro é loopback, privado, link-local (metadados de nuvem) ou público.
+# (form, address): the IPv4 inside is loopback, private, link-local (cloud metadata) or public.
 EMBEDDED_FORMS = (
     ("mapped_loopback", "::ffff:127.0.0.1"),
     ("mapped_private", "::ffff:10.0.0.1"),
@@ -55,14 +55,14 @@ EMBEDDED_FORMS = (
 
 
 def answer_for(ip):
-    """Uma linha de `getaddrinfo` para `ip` na porta 443."""
+    """One `getaddrinfo` row for `ip` on port 443."""
     family = socket.AF_INET6 if ":" in ip else socket.AF_INET
     sockaddr = (ip, 443, 0, 0) if family == socket.AF_INET6 else (ip, 443)
     return [(family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", sockaddr)]
 
 
 class SharedRuleTests(unittest.TestCase):
-    """`http.public_address` é a regra única; nenhuma das formas conta como destino público."""
+    """`http.public_address` is the single rule; none of the forms counts as a public destination."""
 
     def test_every_embedded_or_translated_form_is_not_public(self):
         for form, ip in EMBEDDED_FORMS:
@@ -70,7 +70,7 @@ class SharedRuleTests(unittest.TestCase):
                 self.assertFalse(gb_http.public_address(ip))
 
     def test_the_sixtofour_relay_anycast_is_not_public(self):
-        # 192.88.99.0/24 (RFC 7526): o relay anycast do 6to4 é o lado IPv4 do mesmo túnel de `2002::/16`.
+        # 192.88.99.0/24 (RFC 7526): the 6to4 anycast relay is the IPv4 side of the same tunnel as `2002::/16`.
         for ip in ("192.88.99.1", "192.88.99.0", "192.88.99.255"):
             with self.subTest(ip=ip):
                 self.assertFalse(gb_http.public_address(ip))
@@ -85,7 +85,7 @@ class SharedRuleTests(unittest.TestCase):
 
 
 class TransportPathTests(unittest.TestCase):
-    """Os caminhos do `http`: o IP literal na URL (`public_url`) e o endereço que o DNS devolve (`_safe_network`)."""
+    """The paths of `http`: the literal IP in the URL (`public_url`) and the address DNS returns (`_safe_network`)."""
 
     def test_public_url_drops_a_literal_embedded_address(self):
         for form, ip in EMBEDDED_FORMS:
@@ -110,7 +110,7 @@ class TransportPathTests(unittest.TestCase):
 
 
 class InstagramPathTests(unittest.TestCase):
-    """O pin do curl do Instagram usa a mesma regra: IP literal na URL e endereço resolvido do host."""
+    """The curl pin for Instagram uses the same rule: a literal IP in the URL and the resolved address of the host."""
 
     def refuse(self, url):
         stderr = io.StringIO()
@@ -123,14 +123,14 @@ class InstagramPathTests(unittest.TestCase):
         self.assertIn("reason=private_address", "\n".join(cm.output))
 
     def test_a_literal_embedded_address_is_refused(self):
-        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("sem DNS")):
+        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("no DNS")):
             for form, ip in EMBEDDED_FORMS:
                 with self.subTest(form=form):
                     self.refuse(f"https://[{ip}]/media")
 
     def test_a_host_resolving_to_an_embedded_address_is_refused(self):
         for form, ip in EMBEDDED_FORMS:
-            # O endereço suspeito vem ao lado de um público: basta um para recusar o host inteiro.
+            # The suspicious address comes next to a public one: one is enough to refuse the whole host.
             rows = answer_for(PUBLIC_V4) + answer_for(ip)
             with self.subTest(form=form), patch.object(socket, "getaddrinfo", return_value=rows):
                 self.refuse("https://media.example.org/media")
@@ -147,7 +147,7 @@ class InstagramPathTests(unittest.TestCase):
         self.assertIsNone(instagram_urls.validate_media_url(f"https://[{PUBLIC_V6}]/m", Path("cfg.conf"))[1])
 
 
-# Os protocolos que o yt-dlp atribui a um formato (`determine_protocol` e os extratores).
+# The protocols that yt-dlp gives to a format (`determine_protocol` and the extractors).
 ACCEPTED_PROTOCOLS = ("https", "m3u8_native", "m3u8")
 REFUSED_PROTOCOLS = (
     "http",
@@ -169,7 +169,7 @@ REFUSED_PROTOCOLS = (
 
 
 class ProtocolFilterTests(unittest.TestCase):
-    """O filtro do link aberto casa o protocolo inteiro: só `https`, `m3u8_native` e `m3u8`."""
+    """The filter of the open link matches the whole protocol: only `https`, `m3u8_native` and `m3u8`."""
 
     def pattern(self):
         found = re.fullmatch(r"\[protocol~='(.*)'\]", social.HTTP_PROTOCOL_FILTER)
@@ -177,7 +177,7 @@ class ProtocolFilterTests(unittest.TestCase):
         return re.compile(found.group(1) if found else "")
 
     def test_only_https_and_hls_protocols_match(self):
-        # O `~=` do yt-dlp é `re.search`: sem as duas âncoras, `http` e `m3u8_native+https` passariam.
+        # yt-dlp's `~=` is `re.search`: without the two anchors, `http` and `m3u8_native+https` would pass.
         pattern = self.pattern()
         for protocol in ACCEPTED_PROTOCOLS:
             with self.subTest(protocol=protocol):
@@ -187,7 +187,7 @@ class ProtocolFilterTests(unittest.TestCase):
                 self.assertIsNone(pattern.search(protocol))
 
     def test_a_trailing_line_break_does_not_match(self):
-        # `$` também casa antes de um `\n` final; a âncora do fim precisa ser exata (`\Z`).
+        # `$` also matches before a final `\n`; the end anchor must be exact (`\Z`).
         pattern = self.pattern()
         for protocol in ACCEPTED_PROTOCOLS:
             for tail in ("\n", "\r\n", "\n\n"):
@@ -200,7 +200,7 @@ YT_DLP = shutil.which("yt-dlp")
 
 @unittest.skipUnless(YT_DLP, "yt-dlp required")
 class ProtocolFilterWithYtDlpTests(unittest.TestCase):
-    """O seletor real do link aberto (`OPEN_WEB_FORMAT`) no yt-dlp, lendo um info.json local com `--simulate`."""
+    """The real selector of the open link (`OPEN_WEB_FORMAT`) in yt-dlp, reading a local info.json with `--simulate`."""
 
     def selected(self, formats):
         info = {

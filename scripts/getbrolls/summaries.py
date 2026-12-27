@@ -1,9 +1,9 @@
-"""Frases de resumo e de próximo passo dos comandos, e as regras de estágio que elas leem."""
+"""Summary and next-step sentences of the commands, and the stage rules that they read."""
 
 from . import labels
 from .queue import summary_line as queue_summary_line
 
-# Etapas do fluxo, na ordem coleta → revisão → entrega, com singular e plural.
+# Stages of the flow, in the order collection → review → delivery, with singular and plural.
 STATUS_STAGES = (
     ("candidates", "candidate found", "candidates found"),
     ("previews", "preview generated", "previews generated"),
@@ -19,7 +19,7 @@ STATUS_STAGES = (
 PREVIEW_ARTIFACTS = ("gif_path", "contact_sheet_path", "poster_path")
 
 
-# Storyboard publicado sem nenhuma prévia: a página sobe, mas não há o que decidir.
+# Storyboard published with no preview at all: the page opens, but there is nothing to decide.
 EMPTY_STORYBOARD = (
     "Empty Storyboard: there are no previews. The page opens, but there is nothing to decide. "
     "Generate the previews with `preview` before you send the address to anyone."
@@ -35,22 +35,22 @@ def _identifier(result):
 
 
 def _rejection_note(result):
-    """Fecho da linha de `reject`: o motivo dito, e "revisão invalidada" só quando havia uma.
+    """End of the `reject` line: the reason given, and "review invalidated" only when there was a review.
 
-    O item recém-buscado nunca passou por revisão nenhuma. Dizer que a revisão dele
-    foi invalidada inventava um passo que não existiu e assustava quem só descartou
-    um candidato ruim.
+    A candidate that was just found never went through any review. Saying that its review
+    was invalidated made up a step that did not exist and scared people who had only
+    dropped a bad candidate.
     """
     reason = (result.get("rejection") or {}).get("reason") or result.get("reason")
     tail = f": {reason}" if reason else ""
-    # `review` some do candidato ao rejeitar, então quem sabe se havia uma é o próprio
-    # resultado: `invalidated` vem dos lotes, `review` da rota de um item só.
+    # `review` disappears from the candidate on reject, so what knows whether there was one is the
+    # result itself: `invalidated` comes from the batches, `review` from the route of a single item.
     had_review = bool(result.get("invalidated_review") or (result.get("rejection") or {}).get("invalidated_review"))
     return (tail + "; review invalidated." if had_review else tail + ".") if (tail or had_review) else "."
 
 
 def _note(result):
-    """Observação do provedor, quando houver, colada ao fim da linha humana."""
+    """The provider's note, when there is one, at the end of the human line."""
     note = result.get("note")
     return f" {note}" if note else ""
 
@@ -61,7 +61,7 @@ def _status_line(result):
     return f"Summarized the project: {stages}."
 
 
-# Uma linha por comando do fluxo: verbo + objeto + resultado, sempre em PT-BR.
+# One line per command of the flow: verb + object + result, always in English.
 FLOW_SUMMARIES = {
     "search": lambda r: (
         f"Searched for candidates: "
@@ -111,22 +111,22 @@ FLOW_SUMMARIES = {
 
 
 def with_summary(command, result):
-    """Acrescenta a linha humana ao JSON do comando sem tocar nas chaves existentes."""
+    """Add the human line to the JSON of the command without touching the existing keys."""
     formatter = FLOW_SUMMARIES.get(command)
     if formatter is None or not isinstance(result, dict) or "summary" in result:
         return result
     line = formatter(result)
-    # `summary` é sempre um objeto com `line`. Alguns comandos devolviam a frase solta
-    # como string, e quem lê o JSON tinha que saber de cor qual comando fala de que
-    # jeito — a mesma leitura (`summary.line`) tem que servir para todos.
+    # `summary` is always an object with `line`. Some commands used to return the bare sentence
+    # as a string, and whoever read the JSON had to know by heart which command speaks in which
+    # way: the same reading (`summary.line`) has to work for all of them.
     return {**result, "summary": line if isinstance(line, dict) else {"line": line}}
 
 
-# Escada do fluxo: a primeira condição verdadeira nomeia o próximo passo real.
-# Item aprovado segue para permit/fetch/verify/deliver antes de prévia nova: quem
-# sobrou sem quadro é rascunho (ver `guidance.flow_complete`), não trava o aprovado.
-# Texto para o agente de cada degrau: `summary.next` do `status` sai daqui pelo
-# mesmo degrau que `summary.do` (ver `summary_next`).
+# Ladder of the flow: the first true condition names the real next step.
+# An approved item goes on to permit/fetch/verify/deliver before a new preview: what
+# was left without a frame is a draft (see `guidance.flow_complete`), it does not block the approved one.
+# Text for the agent on each step: the `summary.next` of `status` comes from here, from the
+# same step as `summary.do` (see `summary_next`).
 SEARCH_NEXT = "No candidates yet: record sources with search or resolve."
 
 
@@ -180,18 +180,18 @@ STATUS_LADDER = (
 
 
 def provider_error_text(name, error):
-    """`<fonte>: <erro>`, sem repetir o nome quando o erro de plugin já vem como
-    "Plugin <fonte>: …" ou "Source <fonte> belongs to the plugin …" (dava "pasta_local:
-    Plugin pasta_local: …" e "pasta_local: Source pasta_local …")."""
+    """`<source>: <error>`, without repeating the name when the plugin error already starts with
+    "Plugin <source>: …" or "Source <source> belongs to the plugin …" (it used to give "pasta_local:
+    Plugin pasta_local: …" and "pasta_local: Source pasta_local …")."""
     text = str(error)
     return text if text.startswith((f"Plugin {name}:", f"Source {name} ")) else f"{name}: {text}"
 
 
 def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
-    """Próximo passo real do fluxo, derivado das contagens por etapa.
+    """Real next step of the flow, derived from the counts per stage.
 
-    `pending_preview` e `undelivered` completam a mesma escada que `guidance.STEPS`
-    percorre: sem eles, `summary.next` e `summary.do` nomeariam etapas diferentes.
+    `pending_preview` and `undelivered` complete the same ladder that `guidance.STEPS`
+    walks through: without them, `summary.next` and `summary.do` would name different stages.
     """
     counts = {
         **counts,
@@ -204,9 +204,9 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
 
     state = {"undelivered": counts["undelivered"]}
     counts = {"pending": 0, "rejected": 0, **counts}
-    # Mesma ordem de `guidance.next_action`: decisão humana pendente ganha de tudo,
-    # inclusive do veredito de fim de fluxo. Só depois dela é que a entrega pronta vira
-    # "Fluxo completo", e aí a sobra sem prévia é aparte, não próximo passo.
+    # Same order as `guidance.next_action`: a pending human decision wins over everything,
+    # including the verdict that the flow is over. Only after it does the finished delivery become
+    # "All done", and then the leftover without a preview is an aside, not the next step.
     if counts.get("pending"):
         return PENDING_DECISION_NEXT
     if flow_complete(state, counts):
@@ -226,11 +226,11 @@ def _format_next(format_pending):
 
 
 def summary_next(do, state):
-    """`summary.next` do `status`: o texto para o agente do mesmo degrau de `summary.do`.
+    """`summary.next` of `status`: the text for the agent of the same step as `summary.do`.
 
-    `summary.next` vinha de uma escada própria, só de contagens: com um beat do brief
-    sem material, ela dizia "Fluxo completo" enquanto `summary.do` mandava buscar.
-    Degrau sem texto próprio aqui usa o `why` dele.
+    `summary.next` used to come from a ladder of its own, only from counts: with a brief beat
+    that had no footage, it said "All done" while `summary.do` said to search.
+    A step without a text of its own here uses its `why`.
     """
     from .guidance import leftover_aside, leftovers
 
@@ -269,8 +269,8 @@ def _is_plugin_candidate(c):
 
 
 def _plugin_reference_note(c):
-    """Frase extra do resumo de `preview --reference-only` de um candidato de plugin que
-    ficou sem imagem: diz se a fonte não mandou miniatura ou se ela não baixou."""
+    """Extra sentence in the summary of `preview --reference-only` for a plugin candidate that
+    has no image: it says whether the source sent no thumbnail or the thumbnail did not download."""
     preview = c.get("preview") or {}
     if not _is_plugin_candidate(c) or preview.get("poster_path"):
         return ""
@@ -286,8 +286,8 @@ def _plugin_reference_note(c):
 
 
 def _plugin_nothing_seen(c):
-    """Candidato de plugin sem nada que a pessoa possa ter visto: sem prévia
-    local, sem `poster_url` e sem `embed_url`. Fonte embutida nunca cai aqui."""
+    """Plugin candidate with nothing that the person could have seen: no local
+    preview, no `poster_url` and no `embed_url`. A built-in source never gets here."""
     preview = c.get("preview") or {}
     return _is_plugin_candidate(c) and not (_has_preview(c) or preview.get("poster_url") or preview.get("embed_url"))
 
@@ -305,13 +305,13 @@ def _stage_status(c, field):
     return (c.get(field) or {}).get("status")
 
 
-# Um predicado por etapa: a mesma leitura serve para contagem, lista e item.
+# One predicate per stage: the same reading works for the count, the list and the item.
 STAGE_TESTS = {
     "candidates": lambda _c: True,
     "previews": _has_preview,
-    # Decisão pendente é decisão que *pode* ser tomada: sem prévia ninguém decide, e
-    # contar o candidato recém-buscado como pendente inflava o número e mandava a
-    # pessoa decidir algo que ela ainda não tem como ver.
+    # A pending decision is a decision that *can* be made: without a preview nobody decides, and
+    # counting a candidate that was just found as pending inflated the number and told the
+    # person to decide something that they have no way to see yet.
     "pending": lambda c: _has_preview(c) and _stage_status(c, "approval") not in ("approved", "rejected"),
     "approved": lambda c: _stage_status(c, "approval") == "approved",
     "rejected": lambda c: _stage_status(c, "approval") == "rejected",
@@ -321,24 +321,24 @@ STAGE_TESTS = {
 }
 
 
-# `summary.next` quando `summary.do` manda a prévia de referência (fonte de plugin
-# que só entrega o arquivo no `fetch`): o texto genérico "Gere prévias com preview…"
-# contradizia o comando pronto ao lado. Fontes embutidas nunca chegam aqui.
+# `summary.next` when `summary.do` asks for the reference preview (a plugin source
+# that only delivers the file in `fetch`): the generic text "Generate previews with preview…"
+# contradicted the ready command next to it. Built-in sources never get here.
 REFERENCE_ONLY_NEXT = (
     "Record the reference preview (preview --reference-only) of the candidate whose source delivers "
     "the file only in fetch; then approve, permit and fetch."
 )
 
 
-# `summary.next` quando o BRIEF.md ainda não tem beats porque o projeto tem ROTEIRO.md:
-# buscar sem beat não tem alvo, e repetir `brief --validate` não muda nada.
+# `summary.next` when BRIEF.md has no beats yet because the project has ROTEIRO.md:
+# a search without a beat has no target, and running `brief --validate` again changes nothing.
 ROTEIRO_SYNC_NEXT = (
     "Review ROTEIRO.md with the person and run `roteiro --action sync --project PROJECT`: the beats "
     "come from it. Then `brief --project PROJECT` shows the command to run for each beat."
 )
 
 
-# Mesmo degrau, antes da revisão: o sync recusaria, então o passo é conferir e mostrar.
+# Same step, before the review: the sync would refuse, so the step is to check and show.
 ROTEIRO_CHECK_NEXT = (
     "Run `roteiro --action check --project PROJECT`, show the script to the person and record the review "
     'with `roteiro --action review --project PROJECT --by NAME --channel chat --statement "…" --expect REVIEW_SHA256`; '

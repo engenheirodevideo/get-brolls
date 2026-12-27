@@ -1,33 +1,34 @@
-"""Textos, tetos e tabelas constantes do `setup` (sem lógica): mensagens ao usuário, marcadores de falha do pip
-e dicas de instalação das ferramentas do sistema. `bootstrap` reexporta tudo daqui."""
+"""Texts, limits and constant tables of `setup` (no logic): messages to the person, markers of a pip failure
+and installation hints for the system tools. `bootstrap` reexports everything from here."""
 
 import re
 
 from .config import TOOL_PATH_KEYS
 
-# Executável do `doctor` → id do passo; os que não estão aqui usam o próprio nome.
+# Executable of `doctor` → step id; the ones that are not here use their own name.
 STEP_IDS = {"yt-dlp": "ytdlp", "playwright-cli": "playwright"}
-# Passos que o runtime da instalação resolve (vêm primeiro); os outros são do sistema.
+# Steps that the runtime of the installation solves (they come first); the others belong to the system.
 RUNTIME_STEPS = ("ytdlp", "playwright")
-# Pin → executável que ele fixa: um pin quebrado reprova o passo, como no `doctor`.
+# Pin → the executable that it pins: a broken pin makes the step fail, as in `doctor`.
 _PIN_TOOLS = {**{key: name for name, key in TOOL_PATH_KEYS.items()}, "GB_VENV_PATH": "yt-dlp"}
-# Pins que tiram a `.venv` das mãos do `setup`.
+# Pins that take the `.venv` out of the hands of `setup`.
 _VENV_PINS = ("GB_YTDLP_PATH", "GB_VENV_PATH")
 
 PART_STEP = {"venv": "ytdlp", "tools": "playwright"}
-# Teto de cada passo, em segundos; estourou → a árvore do processo é encerrada (código 124).
+# Time limit of each step, in seconds; once it passes, the process tree is stopped (code 124).
 STEP_TIMEOUT_S = {"venv": 300, "pip": 1200, "npm": 1200, "probe": 60, "health": 20}
-# Sonda barata da venv em uso: o Python dela importa o yt_dlp? (`venv_health`)
+# Cheap probe of the venv in use: does its Python import yt_dlp? (`venv_health`)
 HEALTH_LABEL = "health"
 MIN_NODE_MAJOR = 22
-# argv do npm: constante (sem caminho), então passa pela regra do `.cmd` no Windows; a
-# pasta vai no `cwd` (o npm usa o `package.json` dali) e o cache, pelo ambiente.
+# argv of npm: constant (with no path), so it passes the rule of the `.cmd` on Windows; the
+# folder goes in `cwd` (npm uses the `package.json` there) and the cache, through the environment.
 _NPM_ARGS = ("ci", "--ignore-scripts", "--no-audit", "--no-fund")
 _TOOLS_FILES = ("package.json", "package-lock.json")
 NPM_CACHE = ".npm-cache"
 TAIL_LINES = 40
-# Linhas `ERROR:` do passo (e a linha seguinte, que nomeia o pacote) que sobrevivem ao corte da cauda: o pip lista um
-# `Expected sha256` por hash do pacote (até 170), e sem isso a cauda perderia o diagnóstico de um arquivo adulterado.
+# `ERROR:` lines of the step (and the next line, which names the package) that survive the cut of the tail: pip lists
+# one `Expected sha256` per hash of the package (up to 170), and without this the tail would lose the diagnosis of a
+# tampered file.
 KEPT_ERROR_LINES = 8
 TIMED_OUT = 124
 LOCK_NAME = ".getbrolls-setup.lock"
@@ -37,10 +38,10 @@ _PIP_FLAGS = ("--disable-pip-version-check", "--no-input", "--progress-bar", "of
 _HASHED_FLAGS = ("--require-hashes", "--only-binary", ":all:")
 _UPGRADE_SPECS = ("yt-dlp[default]", "yt-dlp-ejs")
 _BATCH_SAFE = re.compile(r"[A-Za-z0-9_\-=.]+")
-# `PIP_NO_BINARY` traria o sdist de volta (e as ferramentas de construção sem hash) ao passo do pip.
+# `PIP_NO_BINARY` would bring the sdist back (and the build tools without a hash) to the pip step.
 _ENV_DROPPED = ("PYTHONPATH", "PYTHONHOME", "PIP_NO_BINARY")
-# Segredos que o passo do npm precisa: o `.npmrc` de um registro privado costuma ler
-# `${NPM_TOKEN}`. Os outros `*_TOKEN`/`*_KEY` continuam de fora de todo passo.
+# Secrets that the npm step needs: the `.npmrc` of a private registry usually reads
+# `${NPM_TOKEN}`. The other `*_TOKEN`/`*_KEY` are still left out of every step.
 _NPM_SECRETS = ("NPM_TOKEN",)
 
 PIP_VERSION_FAILED = (
@@ -152,15 +153,15 @@ _NETWORK_MARKERS = (
     "network is unreachable",
     "connection refused",
 )
-# O pip com `--require-hashes`: arquivo cujo sha256 não confere, ou requisito sem hash nenhum.
+# pip with `--require-hashes`: a file whose sha256 does not match, or a requirement with no hash at all.
 _HASH_MARKERS = ("do not match the hashes", "hashes are required")
 _VERSION_MARKERS = ("requires-python", "requires a different python")
-# Conflito de resolução/restrições: não é a versão do Python nem a rede.
+# Resolution/constraint conflict: it is not the Python version nor the network.
 _CONFLICT_MARKERS = ("resolutionimpossible", "conflicting dependencies", "constraint file", "constraints.txt")
-# "No matching distribution" só aponta o Python quando o pip cita a etiqueta/versão dele.
+# "No matching distribution" only points to Python when pip quotes its tag/version.
 _PYTHON_TAG_HINTS = ("python_tag", "no wheel for tag", "different python", "python version", " cp3")
 
-# Ferramenta do sistema → sistema operacional → como instalar. Só dica: o `setup` não instala.
+# System tool → operating system → how to install it. Only a hint: `setup` does not install it.
 _NODE_HINTS = {
     "darwin": "brew install node",
     "linux": "install Node 22+ (nodejs.org or the package manager of your distribution)",

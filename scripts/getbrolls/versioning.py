@@ -1,15 +1,15 @@
-"""Leitura tolerante do `schema_version` dos JSON que o getbrolls grava.
+"""Tolerant reading of the `schema_version` of the JSON files that getbrolls writes.
 
-Regra única para as famílias que já existiam: campo ausente vale 1 (arquivo gravado
-antes de o campo existir); inteiro maior que o suportado é recusado com uma frase
-padrão, para a pessoa atualizar em vez de perder dado; qualquer outro valor (texto,
-`True`, `1.0`, zero ou negativo) é inválido. Toda gravação nova declara a versão.
+One rule for the families that already existed: a missing field counts as 1 (a file written
+before the field existed); an integer greater than the supported one is refused with a standard
+sentence, so that the person updates instead of losing data; any other value (text,
+`True`, `1.0`, zero or negative) is invalid. Every new write declares the version.
 
-As famílias de dado criadas a partir da 2.6 (projeto, análise, cliente, template)
-declaram a versão num campo só, autodescritivo: `"schema": "getbrolls.<família>/<N>"`.
-`read_schema` e `stamp_schema` fazem o mesmo papel para essa forma, com a mesma regra
-(ausente = 1, maior que o suportado recusado com a frase padrão).
-Módulo folha: não importa nada do getbrolls.
+The data families created from 2.6 on (project, analysis, client, recipe) declare the version
+in a single self-describing field: `"schema": "getbrolls.<family>/<N>"`.
+`read_schema` and `stamp_schema` do the same job for that form, with the same rule
+(missing = 1, greater than the supported one refused with the standard sentence).
+Leaf module: it imports nothing from getbrolls.
 """
 
 import re
@@ -17,21 +17,21 @@ from collections.abc import Callable
 
 FIELD = "schema_version"
 SCHEMA_FIELD = "schema"
-FIRST_VERSION = 1  # a primeira versão, a que vale quando o campo falta
+FIRST_VERSION = 1  # the first version, the one that counts when the field is missing
 _SCHEMA = re.compile(r"getbrolls\.([a-z][a-z0-9_]*)/([1-9][0-9]*)")
 
 
 def read_version(data: dict, label: str, supported: int, invalid: str | None = None) -> int:
-    """Versão declarada em `data` (ausente = 1); `ValueError` quando não dá para ler.
+    """The version declared in `data` (missing = 1); `ValueError` when it cannot be read.
 
-    `label` nomeia o arquivo na frase de versão mais nova. `invalid` substitui a
-    mensagem padrão de valor inválido, para quem já tem a própria mensagem de arquivo
-    incompatível; a frase de versão mais nova é sempre a mesma.
+    `label` names the file in the newer-version sentence. `invalid` replaces the default
+    message for an invalid value, for code that already has its own message for an
+    incompatible file; the newer-version sentence is always the same.
     """
     if FIELD not in data:
         return FIRST_VERSION
     value = data[FIELD]
-    # `type(...) is int`: `True == 1` e `1.0 == 1` não podem passar pelo inteiro 1.
+    # `type(...) is int`: `True == 1` and `1.0 == 1` must not pass for the integer 1.
     if type(value) is not int or value < 1:
         raise ValueError(
             invalid or f"{label} is not compatible: {FIELD} must be a whole number of 1 or more (got {value!r})."
@@ -44,12 +44,12 @@ def read_version(data: dict, label: str, supported: int, invalid: str | None = N
 
 
 def stamp(data: dict, version: int) -> dict:
-    """Cópia rasa de `data` com `schema_version` = `version` como primeira chave."""
+    """A shallow copy of `data` with `schema_version` = `version` as the first key."""
     return {FIELD: version, **{k: v for k, v in data.items() if k != FIELD}}
 
 
 def schema_name(family: str, version: int) -> str:
-    """Valor do campo `schema` de uma família: `getbrolls.<família>/<versão>`."""
+    """The value of the `schema` field of a family: `getbrolls.<family>/<version>`."""
     return f"getbrolls.{family}/{version}"
 
 
@@ -60,14 +60,14 @@ def read_schema(
     label: str | None = None,
     invalid: str | Callable[[], Exception] | None = None,
 ) -> int:
-    """Versão de `data` pelo campo `schema` da família `family` (ausente = 1).
+    """The version of `data` by the `schema` field of the family `family` (missing = 1).
 
-    Valor que não é `getbrolls.<family>/<N>` (texto de outra família, `N` com zero à
-    esquerda, número solto) é inválido: `ValueError` com a frase padrão, com o texto
-    `invalid` ou, quando `invalid` é uma função, a exceção que ela devolve (quem lê um
-    registro inteiro troca pela própria mensagem sem comparar texto). `N` maior que
-    `supported` é sempre `ValueError` com a frase de versão mais nova do `schema_version`.
-    `label` nomeia o arquivo.
+    A value that is not `getbrolls.<family>/<N>` (text of another family, `N` with a leading
+    zero, a bare number) is invalid: `ValueError` with the standard sentence, with the text
+    `invalid` or, when `invalid` is a function, the exception that it returns (code that reads a
+    whole registry puts its own message there without comparing text). `N` greater than
+    `supported` is always a `ValueError` with the newer-version sentence of `schema_version`.
+    `label` names the file.
     """
     label = label or f"getbrolls.{family}"
     if SCHEMA_FIELD not in data:
@@ -91,5 +91,5 @@ def read_schema(
 
 
 def stamp_schema(data: dict, family: str, version: int) -> dict:
-    """Cópia rasa de `data` com `schema` = `getbrolls.<family>/<version>` como primeira chave."""
+    """A shallow copy of `data` with `schema` = `getbrolls.<family>/<version>` as the first key."""
     return {SCHEMA_FIELD: schema_name(family, version), **{k: v for k, v in data.items() if k != SCHEMA_FIELD}}

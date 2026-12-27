@@ -1,7 +1,7 @@
-# Régua do pylint só para tests/. Repete os limites do pyproject.toml
-# (--rcfile não herda: só copia o que está definido abaixo) e desliga apenas o
-# que é intrínseco ao jeito como esta suíte com unittest é escrita — nunca um
-# desconto geral de qualidade.
+# pylint rules for tests/ only. It repeats the limits of pyproject.toml
+# (--rcfile does not inherit: only what is defined below counts) and turns off only
+# what is intrinsic to the way this unittest suite is written; it never lowers
+# the quality bar in general.
 #
 # `PYTHONPATH=scripts:tests pylint --rcfile tests/pylintrc tests`
 
@@ -13,35 +13,35 @@ max-line-length = 120
 
 [MESSAGES CONTROL]
 disable =
-    # O nome do método de teste é a própria documentação (test_algo_bem_especifico);
-    # exigir docstring em cada um duplicaria o nome em prosa.
+    # The name of the test method is its own documentation (test_something_very_specific);
+    # requiring a docstring in each one would repeat the name in prose.
     missing-function-docstring,
     missing-class-docstring,
     missing-module-docstring,
-    # Testes exercitam internals de propósito (estado interno, atributo "privado"
-    # do objeto sob teste) — isso não é acoplamento indevido aqui.
+    # Tests exercise internals on purpose (internal state, a "private" attribute
+    # of the object under test): here that is not improper coupling.
     protected-access,
-    # Uma classe TestCase por cenário é o padrão do unittest, não falta de coesão;
-    # uma classe com dezenas de test_* também é normal nesta suíte.
+    # One TestCase class per scenario is the unittest pattern, not a lack of cohesion;
+    # a class with dozens of test_* is also normal in this suite.
     too-few-public-methods,
     too-many-public-methods,
-    # Assinaturas de mock/patch/fake replicam a função real que substituem;
-    # parâmetros não usados ali são propositais (o ruff já ignora ARG em tests/*
-    # pelo mesmo motivo, em pyproject.toml).
+    # Signatures of a mock/patch/fake mirror the real function that they replace;
+    # unused parameters there are on purpose (ruff already ignores ARG in tests/*
+    # for the same reason, in pyproject.toml).
     unused-argument,
-    # Fixtures parecidas entre testes são parecidas de propósito: cada teste
-    # fica legível e independente, sem indireção para "não repetir".
+    # Fixtures that look alike between tests do so on purpose: each test stays
+    # readable and independent, with no indirection just to "avoid repetition".
     duplicate-code,
-    # Falso positivo sistemático: os testes dos plugins de exemplo carregam o `plugin.py` com
-    # exec()/compile num namespace novo (como o loader de produção faz); o pylint não infere os
-    # atributos de um módulo montado em runtime e sinaliza "no-member" para cada atributo real.
+    # Systematic false positive: the tests of the example plugins load `plugin.py` with
+    # exec()/compile in a new namespace (as the production loader does); pylint does not infer the
+    # attributes of a module built at run time and reports "no-member" for each real attribute.
     no-member,
-    # Falso positivo sistemático: vários testes reimportam um módulo da stdlib já
-    # importado no topo do arquivo (json, sys, tempfile, subprocess, io, Path,
-    # patch, http, queue, social, re, argparse, time, logs, PluginApi, Registry)
-    # dentro do próprio método de teste, para isolar o setup daquele teste
-    # específico (o mesmo padrão de import tardio que PLC0415/import-outside-toplevel
-    # cobre no ruff e no pylint principal). O nome local sombreia o import de
-    # módulo, o que W0621 aponta como "redefined-outer-name" sem ser um bug —
-    # não há uso acidental do símbolo errado em nenhuma ocorrência da baseline.
+    # Systematic false positive: several tests import again, inside the test method
+    # itself, a module already imported at the top of the file (json, sys, tempfile,
+    # subprocess, io, Path, patch, http, queue, social, re, argparse, time, logs,
+    # PluginApi, Registry), to isolate the setup of that specific test (the same late
+    # import pattern that PLC0415/import-outside-toplevel covers in ruff and in the
+    # main pylint configuration). The local name shadows the module import, which W0621
+    # reports as "redefined-outer-name" without being a bug: no occurrence in the
+    # baseline uses the wrong symbol by accident.
     redefined-outer-name,

@@ -1,7 +1,7 @@
-"""Link direto de vídeo (.m3u8/.mp4) e leitor de página com player embutido, sem rede.
+"""Direct video link (.m3u8/.mp4) and the reader of a page with an embedded player, with no network.
 
-Toda página, player e endereço daqui é sintético: conta 00000000-…, player `a…a`, vídeo `b…b`.
-A rede é trocada no limite certo: `web_text.get_text` nos testes do leitor, o socket nos do transporte.
+Every page, player and address here is synthetic: account 00000000-…, player `a…a`, video `b…b`.
+The network is swapped at the right boundary: `web_text.get_text` in the reader tests, the socket in the transport ones.
 """
 
 import io
@@ -15,8 +15,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_sdk_plugin_providers import PluginTestCase
 
 from getbrolls import acquisition, http, page_video, providers, queue, social, stream_check, web_text
@@ -27,21 +27,21 @@ from getbrolls.http import ProviderError
 ACCOUNT = "00000000-0000-0000-0000-000000000000"
 PLAYER = "aaaaaaaaaaaaaaaaaaaaaaaa"
 VIDEO = "bbbbbbbbbbbbbbbbbbbbbbbb"
-PAGE = "https://pagina.example/oferta?utm_source=bio#topo"
+PAGE = "https://pagina.example/oferta?utm_source=bio#top"
 REFERER = "https://pagina.example/oferta"
-# Player sintético: nenhum nome de serviço real; o leitor acha o player pela forma, não pelo nome.
+# Synthetic player: no name of a real service; the reader finds the player by its shape, not by its name.
 PLAYER_TAG = "site-player"
 PLAYER_HOST = "static.player.example"
 CDN_HOST = "cdn.example"
 PLAYER_JS = f"https://{PLAYER_HOST}/{ACCOUNT}/players/{PLAYER}/v4/player.js"
 HLS = f"https://{CDN_HOST}/{ACCOUNT}/{VIDEO}/main.m3u8"
 PUBLIC_IP = "93.184.216.34"
-# Os `KEYFORMAT` de DRM de CDM (Widevine e PlayReady pelo UUID do sistema).
+# The `KEYFORMAT` values of CDM DRM (Widevine and PlayReady by the system UUID).
 WIDEVINE = "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"
 PLAYREADY = "urn:uuid:9a04f079-9840-4286-ab92-e65be0885f95"
 
 PAGE_HTML = f"""<!doctype html><html><body>
-<h1>Oferta</h1>
+<h1>Offer</h1>
 <{PLAYER_TAG} id="player-{PLAYER}" style="display:block;margin:0 auto"></{PLAYER_TAG}>
 <script type="text/javascript">var s=document.createElement("script");
 s.src="{PLAYER_JS}",s.async=!0,document.head.appendChild(s);</script>
@@ -55,7 +55,7 @@ PLAYER_BODY = (
     + '"}};window.sitePlayer=c}();'
 )
 
-# Playlist HLS de mídia sintética: init, um segmento relativo e um absoluto, tudo HTTPS público.
+# HLS playlist of synthetic media: init, one relative segment and one absolute, all public HTTPS.
 MEDIA_PLAYLIST = """#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-TARGETDURATION:6
@@ -68,26 +68,26 @@ https://cdn2.videos.example/seg1.ts
 #EXT-X-ENDLIST
 """
 
-# A página, o player e o HLS que ele cita: o `resolve` de uma página com player embutido lê os três
-# (o HLS pelo `stream_check`).
+# The page, the player and the HLS that it names: `resolve` of a page with an embedded player reads all three
+# (the HLS through `stream_check`).
 EMBEDDED_PLAYER_PAGES = {PAGE: PAGE_HTML, PLAYER_JS: PLAYER_BODY, HLS: MEDIA_PLAYLIST}
 
 
 def public_dns(*_args, **_kwargs):
-    """Resposta de DNS sintética: um endereço público só."""
+    """Synthetic DNS answer: a single public address."""
     return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (PUBLIC_IP, 443))]
 
 
 def fake_get_text(pages):
-    """`web_text.get_text` de mentira: devolve o corpo da URL pedida e anota cada pedido."""
+    """A fake `web_text.get_text`: returns the body of the requested URL and notes each request."""
     calls = []
 
     def get_text(url, max_bytes, allowed_hosts=None, *, encoding=None):
         calls.append({"url": url, "max_bytes": max_bytes, "allowed_hosts": allowed_hosts, "encoding": encoding})
         if url not in pages:
-            raise AssertionError(f"pedido inesperado: {url}")
+            raise AssertionError(f"unexpected request: {url}")
         answer = pages[url]
-        # Uma tupla `(url_final, corpo)` simula um redirecionamento já seguido e conferido.
+        # A tuple `(final_url, body)` simulates a redirect already followed and checked.
         return answer if isinstance(answer, tuple) else (url, answer)
 
     return get_text, calls
@@ -97,11 +97,11 @@ class DirectVideoRouteTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(socket, "getaddrinfo", side_effect=public_dns))
         self.reader = self.enterContext(
-            patch.object(web_text, "get_text", side_effect=AssertionError("link direto não abre página"))
+            patch.object(web_text, "get_text", side_effect=AssertionError("a direct link does not open a page"))
         )
 
     def test_a_public_m3u8_becomes_a_yt_dlp_candidate(self):
-        url = "https://videos.example/curso/aula/main.m3u8"
+        url = "https://videos.example/course/lesson/main.m3u8"
         item = providers.resolve(url)
         self.assertEqual("direct_stream", item["provider"])
         self.assertTrue(item["id"].startswith("direct_stream:"))
@@ -116,7 +116,7 @@ class DirectVideoRouteTests(unittest.TestCase):
         self.assertFalse(acquisition.direct_media(item))
 
     def test_suffix_is_case_insensitive_and_the_query_is_kept(self):
-        url = "https://videos.example/arquivo/CLIPE.MP4?v=2"
+        url = "https://videos.example/file/CLIP.MP4?v=2"
         item = providers.resolve(url)
         self.assertEqual("direct_stream", item["provider"])
         self.assertEqual(url, item["source_url"])
@@ -129,7 +129,7 @@ class DirectVideoRouteTests(unittest.TestCase):
     def test_private_loopback_metadata_and_credentials_are_refused(self):
         for url in (
             "http://videos.example/a.mp4",
-            "https://usuario:senha@videos.example/a.mp4",
+            "https://user:password@videos.example/a.mp4",
             "https://127.0.0.1/a.mp4",
             "https://localhost/a.m3u8",
             "https://10.0.0.5/a.m3u8",
@@ -148,7 +148,7 @@ class DirectVideoRouteTests(unittest.TestCase):
             patch.object(socket, "getaddrinfo", return_value=private),
             self.assertRaisesRegex(ProviderError, "private or local network"),
         ):
-            providers.resolve("https://interno.example/a.m3u8")
+            providers.resolve("https://internal.example/a.m3u8")
 
     def test_the_route_is_listed_honestly(self):
         caps = providers.capabilities()
@@ -159,7 +159,7 @@ class DirectVideoRouteTests(unittest.TestCase):
         self.assertFalse(caps["embedded_player"]["search"])
         self.assertIn("yt-dlp", caps["embedded_player"]["transport"])
         with self.assertRaisesRegex(ProviderError, "This source has no search"):
-            providers.search("direct_stream", "aula", 1)
+            providers.search("direct_stream", "lesson", 1)
 
 
 class EmbeddedPlayerReaderTests(unittest.TestCase):
@@ -197,12 +197,12 @@ class EmbeddedPlayerReaderTests(unittest.TestCase):
         self.assertEqual(HLS, item["source_url"])
 
     def test_player_js_behind_userinfo_is_ignored(self):
-        html = PAGE_HTML.replace(f"https://{PLAYER_HOST}/", f"https://{PLAYER_HOST}@outro.example/")
+        html = PAGE_HTML.replace(f"https://{PLAYER_HOST}/", f"https://{PLAYER_HOST}@other.example/")
         _, calls = self.refusal_with({PAGE: html})
         self.assertEqual([PAGE], [c["url"] for c in calls])
 
     def test_the_player_drm_flag_does_not_refuse_the_stream(self):
-        # A chave `drm` do player não decide a recusa: o HLS é tentado como o navegador o toca.
+        # The `drm` key of the player does not decide the refusal: the HLS is attempted as the browser plays it.
         for flag in ('"drm":true', "drm:!0", "'drm': true"):
             with self.subTest(flag=flag):
                 body = PLAYER_BODY.replace('"drm":false', flag)
@@ -262,7 +262,7 @@ class EmbeddedPlayerReaderTests(unittest.TestCase):
 
 
 class WireSocket:
-    """Socket de mentira: o HTTP do urllib roda de verdade, cada conexão lê a próxima resposta da fila."""
+    """A fake socket: the HTTP of urllib runs for real, and each connection reads the next response in the queue."""
 
     def __init__(self, wire):
         self.wire = wire
@@ -290,7 +290,7 @@ class WireSocket:
 
 
 def fake_media_run(args, *, op=None):
-    """`media.run` de mentira: o FFmpeg "escreve" o arquivo de saída (o último argumento) e não devolve nada."""
+    """A fake `media.run`: FFmpeg "writes" the output file (the last argument) and returns nothing."""
     del op
     if args[0] == "ffmpeg" and args[-1] != "-":
         Path(args[-1]).write_bytes(b"x")
@@ -298,7 +298,7 @@ def fake_media_run(args, *, op=None):
 
 
 def response(body, status="200 OK", headers=()):
-    """Resposta HTTP crua com `Content-Length` certo."""
+    """A raw HTTP response with the right `Content-Length`."""
     head = [f"HTTP/1.1 {status}", f"Content-Length: {len(body)}", *headers]
     return ("\r\n".join(head) + "\r\n\r\n").encode() + body
 
@@ -323,69 +323,69 @@ class GetTextTransportTests(unittest.TestCase):
 
     def test_reads_a_public_page_as_text(self):
         wire = self.exercise([response(b"<html>ok</html>", headers=["Content-Type: text/html"])])
-        final, text = web_text.get_text("https://pagina.example/oferta", 1024)
-        self.assertEqual(("https://pagina.example/oferta", "<html>ok</html>"), (final, text))
+        final, text = web_text.get_text("https://page.example/offer", 1024)
+        self.assertEqual(("https://page.example/offer", "<html>ok</html>"), (final, text))
         self.assertEqual([(PUBLIC_IP, 443)], wire["connections"])
 
     def test_a_body_over_the_cap_is_refused(self):
         self.exercise([b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + b"x" * 2048])
         with self.assertRaisesRegex(ProviderError, "over the read limit"):
-            web_text.get_text("https://pagina.example/grande", 1024)
+            web_text.get_text("https://page.example/large", 1024)
 
     def test_a_declared_length_over_the_cap_is_refused_before_reading(self):
         self.exercise([response(b"x" * 2048)])
         with self.assertRaisesRegex(ProviderError, "over the read limit"):
-            web_text.get_text("https://pagina.example/grande", 1024)
+            web_text.get_text("https://page.example/large", 1024)
 
     def test_redirect_to_a_private_ip_is_refused_without_connecting(self):
         wire = self.exercise([response(b"", "302 Found", ["Location: https://10.0.0.1/admin"])])
         with self.assertRaises(ProviderError):
-            web_text.get_text("https://pagina.example/curto", 1024)
+            web_text.get_text("https://page.example/short", 1024)
         self.assertEqual([(PUBLIC_IP, 443)], wire["connections"])
 
     def test_redirect_to_a_name_that_resolves_private_is_refused(self):
         wire = self.exercise(
-            [response(b"", "301 Moved", ["Location: https://interno.example/x"])],
-            answers={"interno.example": "10.0.0.7"},
+            [response(b"", "301 Moved", ["Location: https://internal.example/x"])],
+            answers={"internal.example": "10.0.0.7"},
         )
         with self.assertRaisesRegex(ProviderError, "Network destination"):
-            web_text.get_text("https://pagina.example/curto", 1024)
+            web_text.get_text("https://page.example/short", 1024)
         self.assertEqual([(PUBLIC_IP, 443)], wire["connections"])
-        self.assertEqual(["pagina.example", "interno.example"], wire["lookups"])
+        self.assertEqual(["page.example", "internal.example"], wire["lookups"])
 
     def test_a_public_redirect_is_followed_and_revalidated_without_cookies(self):
         wire = self.exercise(
             [
-                response(b"", "302 Found", ["Location: /final", "Set-Cookie: sessao=abc"]),
+                response(b"", "302 Found", ["Location: /final", "Set-Cookie: session=abc"]),
                 response(b"<html>final</html>"),
             ]
         )
-        final, text = web_text.get_text("https://pagina.example/curto", 1024)
-        self.assertEqual(("https://pagina.example/final", "<html>final</html>"), (final, text))
-        self.assertEqual(["pagina.example", "pagina.example"], wire["lookups"])
+        final, text = web_text.get_text("https://page.example/short", 1024)
+        self.assertEqual(("https://page.example/final", "<html>final</html>"), (final, text))
+        self.assertEqual(["page.example", "page.example"], wire["lookups"])
         self.assertNotIn(b"Cookie:", wire["requests"][1])
 
     def test_a_redirect_outside_the_allowlist_is_refused(self):
-        wire = self.exercise([response(b"", "302 Found", ["Location: https://outro.example/player.js"])])
+        wire = self.exercise([response(b"", "302 Found", ["Location: https://other.example/player.js"])])
         with self.assertRaisesRegex(ProviderError, "outside the ones allowed"):
             web_text.get_text(PLAYER_JS, 1024, allowed_hosts=(PLAYER_HOST,))
         self.assertEqual(1, len(wire["connections"]))
 
     def test_a_redirect_to_plain_http_is_refused(self):
-        self.exercise([response(b"", "302 Found", ["Location: http://pagina.example/final"])])
+        self.exercise([response(b"", "302 Found", ["Location: http://page.example/final"])])
         with self.assertRaises(ProviderError):
-            web_text.get_text("https://pagina.example/curto", 1024)
+            web_text.get_text("https://page.example/short", 1024)
 
     def test_too_many_redirects_are_refused(self):
-        hop = response(b"", "302 Found", ["Location: /de-novo"])
+        hop = response(b"", "302 Found", ["Location: /again"])
         self.exercise([hop] * 10)
         with self.assertRaisesRegex(ProviderError, "redirects"):
-            web_text.get_text("https://pagina.example/curto", 1024)
+            web_text.get_text("https://page.example/short", 1024)
 
     def test_an_http_error_names_the_status(self):
-        self.exercise([response(b"nao", "404 Not Found")])
+        self.exercise([response(b"no", "404 Not Found")])
         with self.assertRaisesRegex(ProviderError, "HTTP 404"):
-            web_text.get_text("https://pagina.example/sumiu", 1024)
+            web_text.get_text("https://page.example/gone", 1024)
 
     def test_an_oversized_page_is_bounded_through_resolve(self):
         self.exercise([b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + b"x" * 4096])
@@ -393,7 +393,7 @@ class GetTextTransportTests(unittest.TestCase):
             patch.object(page_video, "PAGE_MAX_BYTES", 1024),
             self.assertRaisesRegex(ProviderError, "Unsupported URL source"),
         ):
-            providers.resolve("https://pagina.example/grande")
+            providers.resolve("https://page.example/large")
 
 
 class RefererReachesYtDlpTests(unittest.TestCase):
@@ -414,7 +414,7 @@ class RefererReachesYtDlpTests(unittest.TestCase):
             patch("getbrolls.media.run", side_effect=fake_media_run),
         ):
             social.download_segment(HLS, Path(tmp) / "clip.mp4", 0, 2, referer=REFERER)
-            social.download_segment(HLS, Path(tmp) / "outro.mp4", 0, 2)
+            social.download_segment(HLS, Path(tmp) / "other.mp4", 0, 2)
         self.assertEqual(2, len(seen))
         with_referer, without = seen[0], seen[1]
         self.assertEqual(["--referer", REFERER], with_referer[with_referer.index("--referer") :][:2])
@@ -426,7 +426,7 @@ class RefererReachesYtDlpTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(socket, "getaddrinfo", side_effect=public_dns),
-            patch.object(social, "run", side_effect=AssertionError("yt-dlp não roda")),
+            patch.object(social, "run", side_effect=AssertionError("yt-dlp must not run")),
             self.assertRaises(ProviderError),
         ):
             social.download_segment(HLS, Path(tmp) / "clip.mp4", 0, 2, referer="https://127.0.0.1/x")
@@ -503,7 +503,7 @@ class InspectReadsTheHlsWithTheRefererTests(unittest.TestCase):
             patch.object(web_text, "get_text", side_effect=get_text),
             patch.object(social, "probe_remote", side_effect=probe_remote),
         ):
-            main(["inspect", *argv_tail, "--query", "oferta", "--project", str(root)])
+            main(["inspect", *argv_tail, "--query", "offer", "--project", str(root)])
         return seen
 
     def test_inspect_by_page_url_reads_the_hls_not_the_page(self):
@@ -522,21 +522,21 @@ class InspectReadsTheHlsWithTheRefererTests(unittest.TestCase):
 
     def test_inspect_of_a_direct_link_has_no_referer(self):
         with tempfile.TemporaryDirectory() as tmp:
-            url = "https://videos.example/aula.m3u8"
+            url = "https://videos.example/lesson.m3u8"
             self.assertEqual([(url, None)], self.inspect(["--url", url], Path(tmp)))
 
 
 class QueueDoesNotOpenPagesTests(unittest.TestCase):
     def test_queue_add_refuses_an_unknown_page_without_reading_it(self):
         with (
-            patch.object(web_text, "get_text", side_effect=AssertionError("a fila não abre página")),
+            patch.object(web_text, "get_text", side_effect=AssertionError("the queue does not open a page")),
             self.assertRaisesRegex(ValueError, "Unsupported URL source"),
         ):
             queue.add(queue.empty_state(), "instagram", [PAGE])
 
     def test_resolve_without_reading_pages_still_takes_a_direct_link(self):
         with (
-            patch.object(web_text, "get_text", side_effect=AssertionError("sem leitura de página")),
+            patch.object(web_text, "get_text", side_effect=AssertionError("no page reading")),
             patch.object(socket, "getaddrinfo", side_effect=public_dns),
         ):
             self.assertEqual(
@@ -548,8 +548,8 @@ class PluginPrecedenceTests(PluginTestCase):
     def test_a_plugin_host_still_wins_over_the_direct_route(self):
         self.enable()
         with (
-            patch.object(web_text, "get_text", side_effect=AssertionError("página não deve ser aberta")),
-            patch.object(socket, "getaddrinfo", side_effect=AssertionError("sem DNS para host de plugin")),
+            patch.object(web_text, "get_text", side_effect=AssertionError("the page must not be opened")),
+            patch.object(socket, "getaddrinfo", side_effect=AssertionError("no DNS for a plugin host")),
         ):
             item = providers.resolve("https://demo.example/v/1.mp4")
         self.assertEqual("demo:1", item["id"])
@@ -562,19 +562,19 @@ class PluginPrecedenceTests(PluginTestCase):
         self.assertEqual("direct_stream", item["provider"])
 
 
-STREAM = "https://videos.example/curso/main.m3u8"
+STREAM = "https://videos.example/course/main.m3u8"
 MASTER_PLAYLIST = """#EXTM3U
 #EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720
 720/index.m3u8
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="pt",URI="audio/index.m3u8"
 #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
-https://videos.example/curso/360/index.m3u8
+https://videos.example/course/360/index.m3u8
 """
 MP4_HEAD = b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41"
 
 
 def dns_by_host(private_hosts):
-    """DNS sintético: os hosts listados respondem com IP privado, os outros com IP público."""
+    """Synthetic DNS: the listed hosts answer with a private IP, the others with a public IP."""
 
     def resolve(host, *_args, **_kwargs):
         ip = "10.0.0.9" if host in private_hosts else PUBLIC_IP
@@ -584,11 +584,11 @@ def dns_by_host(private_hosts):
 
 
 class StreamCheckTests(unittest.TestCase):
-    """O que o yt-dlp/ffmpeg vai buscar sozinho (variante, segmento, chave, map) é conferido antes."""
+    """What yt-dlp/ffmpeg will fetch on its own (variant, segment, key, map) is checked first."""
 
     def setUp(self):
         self.dns = self.enterContext(patch.object(socket, "getaddrinfo", side_effect=public_dns))
-        self.enterContext(patch.object(web_text, "peek", side_effect=AssertionError("HLS não é espiado como MP4")))
+        self.enterContext(patch.object(web_text, "peek", side_effect=AssertionError("HLS is not peeked at as MP4")))
 
     def vet_with(self, pages, url=STREAM):
         get_text, calls = fake_get_text(pages)
@@ -609,26 +609,26 @@ class StreamCheckTests(unittest.TestCase):
 
     def test_a_master_reads_one_level_of_variants_and_renditions(self):
         variants = {
-            "https://videos.example/curso/720/index.m3u8": MEDIA_PLAYLIST,
-            "https://videos.example/curso/audio/index.m3u8": MEDIA_PLAYLIST,
-            "https://videos.example/curso/360/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/720/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/audio/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/360/index.m3u8": MEDIA_PLAYLIST,
         }
         final, calls = self.vet_with({STREAM: MASTER_PLAYLIST, **variants})
         self.assertEqual(STREAM, final)
         self.assertEqual([STREAM, *variants], [c["url"] for c in calls])
 
     def test_the_final_url_after_a_redirect_is_what_yt_dlp_gets(self):
-        moved = "https://outra-cdn.example/v/main.m3u8"
+        moved = "https://other-cdn.example/v/main.m3u8"
         final, _ = self.vet_with({STREAM: (moved, MEDIA_PLAYLIST)})
         self.assertEqual(moved, final)
 
     def test_variants_resolve_against_the_final_url(self):
-        moved = "https://outra-cdn.example/v/main.m3u8"
+        moved = "https://other-cdn.example/v/main.m3u8"
         pages = {
             STREAM: (moved, MASTER_PLAYLIST),
-            "https://outra-cdn.example/v/720/index.m3u8": MEDIA_PLAYLIST,
-            "https://outra-cdn.example/v/audio/index.m3u8": MEDIA_PLAYLIST,
-            "https://videos.example/curso/360/index.m3u8": MEDIA_PLAYLIST,
+            "https://other-cdn.example/v/720/index.m3u8": MEDIA_PLAYLIST,
+            "https://other-cdn.example/v/audio/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/360/index.m3u8": MEDIA_PLAYLIST,
         }
         final, calls = self.vet_with(pages)
         self.assertEqual(moved, final)
@@ -658,7 +658,7 @@ class StreamCheckTests(unittest.TestCase):
         for old, new in (
             ('URI="init.mp4"', 'URI="http://127.0.0.1/init.mp4"'),
             ('URI="https://chaves.example/k1"', 'URI="https://192.168.0.1/k1"'),
-            ('URI="init.mp4"', "URI=http://127.0.0.1/sem-aspas.mp4"),
+            ('URI="init.mp4"', "URI=http://127.0.0.1/no-quotes.mp4"),
         ):
             with self.subTest(new=new):
                 msg, _ = self.refusal_with({STREAM: MEDIA_PLAYLIST.replace(old, new)})
@@ -677,9 +677,9 @@ class StreamCheckTests(unittest.TestCase):
         hostile = MEDIA_PLAYLIST.replace("seg0.ts", "http://127.0.0.1:18082/internal/admin/action.ts")
         pages = {
             STREAM: MASTER_PLAYLIST,
-            "https://videos.example/curso/720/index.m3u8": MEDIA_PLAYLIST,
-            "https://videos.example/curso/audio/index.m3u8": hostile,
-            "https://videos.example/curso/360/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/720/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/audio/index.m3u8": hostile,
+            "https://videos.example/course/360/index.m3u8": MEDIA_PLAYLIST,
         }
         msg, _ = self.refusal_with(pages)
         self.assertIn("outside the public internet", msg)
@@ -687,9 +687,9 @@ class StreamCheckTests(unittest.TestCase):
     def test_a_variant_that_is_itself_a_master_is_refused(self):
         pages = {
             STREAM: MASTER_PLAYLIST,
-            "https://videos.example/curso/720/index.m3u8": MASTER_PLAYLIST,
-            "https://videos.example/curso/audio/index.m3u8": MEDIA_PLAYLIST,
-            "https://videos.example/curso/360/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/720/index.m3u8": MASTER_PLAYLIST,
+            "https://videos.example/course/audio/index.m3u8": MEDIA_PLAYLIST,
+            "https://videos.example/course/360/index.m3u8": MEDIA_PLAYLIST,
         }
         msg, _ = self.refusal_with(pages)
         self.assertIn("another playlist of variants", msg)
@@ -711,11 +711,11 @@ class StreamCheckTests(unittest.TestCase):
 
     def test_only_cdm_keyformats_are_refused_as_drm(self):
         for key in (
-            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://chave",KEYFORMAT="com.apple.streamingkeydelivery"',
-            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://chave"',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://key",KEYFORMAT="com.apple.streamingkeydelivery"',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://key"',
             f'#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES-CTR,URI="data:text/plain;base64,AAAA",KEYFORMAT="{WIDEVINE}"',
-            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://chaves.example/p",KEYFORMAT="com.microsoft.playready"',
-            f'#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://chaves.example/p",KEYFORMAT="{PLAYREADY}"',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://keys.example/p",KEYFORMAT="com.microsoft.playready"',
+            f'#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://keys.example/p",KEYFORMAT="{PLAYREADY}"',
         ):
             with self.subTest(key=key):
                 body = MEDIA_PLAYLIST.replace("#EXT-X-TARGETDURATION:6", key + "\n#EXT-X-TARGETDURATION:6")
@@ -725,10 +725,10 @@ class StreamCheckTests(unittest.TestCase):
 
     def test_aes_128_and_keys_without_a_cdm_format_are_attempted(self):
         for key in (
-            '#EXT-X-KEY:METHOD=AES-128,URI="https://chaves.example/k2"',
-            '#EXT-X-KEY:METHOD=AES-128,URI="https://chaves.example/k2",KEYFORMAT="identity"',
-            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://chaves.example/k3"',
-            '#EXT-X-KEY:METHOD=SAMPLE-AES-CTR,URI="https://chaves.example/w"',
+            '#EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k2"',
+            '#EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k2",KEYFORMAT="identity"',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="https://keys.example/k3"',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES-CTR,URI="https://keys.example/w"',
         ):
             with self.subTest(key=key):
                 body = MEDIA_PLAYLIST.replace("#EXT-X-TARGETDURATION:6", key + "\n#EXT-X-TARGETDURATION:6")
@@ -757,18 +757,18 @@ class StreamCheckTests(unittest.TestCase):
         self.assertIn("event=stream_check", joined)
         self.assertIn("host=videos.example", joined)
         self.assertIn("reason=uri_not_public", joined)
-        for secret in ("/curso", "internal", "18082", "action.ts"):
+        for secret in ("/course", "internal", "18082", "action.ts"):
             self.assertNotIn(secret, joined)
 
 
 class Mp4CheckTests(unittest.TestCase):
-    """O `.mp4` é espiado: só segue o que é MP4 de fato, depois dos redirecionamentos conferidos."""
+    """The `.mp4` is peeked at: only what is really MP4 goes on, after the checked redirects."""
 
     URL = "https://videos.example/a.mp4"
 
     def setUp(self):
         self.enterContext(patch.object(socket, "getaddrinfo", side_effect=public_dns))
-        self.enterContext(patch.object(web_text, "get_text", side_effect=AssertionError("MP4 não é lido como texto")))
+        self.enterContext(patch.object(web_text, "get_text", side_effect=AssertionError("MP4 is not read as text")))
 
     def test_a_real_mp4_passes_with_the_final_url(self):
         moved = "https://cdn.videos.example/a.mp4"
@@ -833,19 +833,19 @@ class YtDlpGetsOnlyVettedStreamsTests(unittest.TestCase):
                 self.subTest(call=call),
                 patch.object(socket, "getaddrinfo", side_effect=public_dns),
                 patch.object(web_text, "get_text", side_effect=get_text),
-                patch.object(social, "run", side_effect=AssertionError("yt-dlp não roda")),
+                patch.object(social, "run", side_effect=AssertionError("yt-dlp must not run")),
                 self.assertRaisesRegex(ProviderError, "outside the public internet"),
             ):
                 call()
 
     def test_yt_dlp_gets_the_vetted_final_url(self):
-        moved = "https://outra-cdn.example/v/main.m3u8"
+        moved = "https://other-cdn.example/v/main.m3u8"
         seen = self.run_download(STREAM, {STREAM: (moved, MEDIA_PLAYLIST)})
         self.assertEqual(moved, seen[0][-1])
 
     def test_a_youtube_link_is_not_vetted_as_a_stream(self):
         url = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
-        with patch.object(stream_check, "vet", side_effect=AssertionError("YouTube não passa pelo stream_check")):
+        with patch.object(stream_check, "vet", side_effect=AssertionError("YouTube does not go through stream_check")):
             seen = self.run_download(url, {})
         self.assertEqual(url, seen[0][-1])
 
@@ -932,13 +932,13 @@ class GetTextDeadlineAndPeekTests(unittest.TestCase):
             patch.object(web_text, "TEXT_DEADLINE_S", 0),
             self.assertRaisesRegex(ProviderError, "within the time limit"),
         ):
-            web_text.get_text("https://pagina.example/lenta", 4 * web_text.TEXT_CHUNK)
+            web_text.get_text("https://page.example/slow", 4 * web_text.TEXT_CHUNK)
         self.assertEqual([socket.SHUT_RDWR], wire["shutdowns"])
 
     def test_a_body_in_many_chunks_is_read_whole(self):
         body = b"y" * (3 * web_text.TEXT_CHUNK + 7)
         self.exercise([response(body)])
-        _, text = web_text.get_text("https://pagina.example/longa", 4 * web_text.TEXT_CHUNK)
+        _, text = web_text.get_text("https://page.example/long", 4 * web_text.TEXT_CHUNK)
         self.assertEqual(len(body), len(text))
 
     def test_peek_reads_only_the_head_after_revalidated_redirects(self):
@@ -957,8 +957,8 @@ class GetTextDeadlineAndPeekTests(unittest.TestCase):
 
     def test_peek_refuses_a_redirect_to_a_private_name(self):
         wire = self.exercise(
-            [response(b"", "302 Found", ["Location: https://interno.example/a.mp4"])],
-            answers={"interno.example": "10.0.0.7"},
+            [response(b"", "302 Found", ["Location: https://internal.example/a.mp4"])],
+            answers={"internal.example": "10.0.0.7"},
         )
         with self.assertRaisesRegex(ProviderError, "Network destination"):
             web_text.peek("https://videos.example/a.mp4", 64)

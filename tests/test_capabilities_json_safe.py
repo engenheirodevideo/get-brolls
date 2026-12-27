@@ -1,17 +1,17 @@
-"""capabilities._json_safe: valores de default do argparse viram JSON sem perder o tipo."""
+"""capabilities._json_safe: the default values of argparse become JSON without losing their type."""
 
 import unittest
 from pathlib import Path, PureWindowsPath
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import capabilities
 
 
 class JsonSafeTests(unittest.TestCase):
     def test_scalars_pass_through_unchanged(self):
-        for value in ("texto", 3, 1.5, True, None):
+        for value in ("text", 3, 1.5, True, None):
             with self.subTest(value=value):
                 self.assertEqual(value, capabilities._json_safe(value))
 

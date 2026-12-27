@@ -1,4 +1,4 @@
-"""`scripts/check_anchors.py` contra uma árvore de docs temporária."""
+"""`scripts/check_anchors.py` against a temporary tree of docs."""
 
 import contextlib
 import io
@@ -11,7 +11,7 @@ from pathlib import Path, PureWindowsPath
 from typing import ClassVar
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 # isort: split
@@ -22,7 +22,7 @@ class AnchorTreeCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-anchors-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.guide = self.put("docs/GUIDE.md", "# Guia\n\n## Seção real\n\n## Outra\n")
+        self.guide = self.put("docs/GUIDE.md", "# Guide\n\n## Seção real\n\n## Other\n")
         (self.tmp / "references").mkdir()
         self.skill = self.tmp / "SKILL.md"
         self.targets = [self.skill]
@@ -69,9 +69,9 @@ class WindowsPathTests(unittest.TestCase):
         skill = root / "SKILL.md"
         reference = root / "references" / "a.md"
         files = {
-            str(guide): "# Guia\n",
+            str(guide): "# Guide\n",
             str(skill): "[x](docs/GUIDE.md#nope)\n",
-            str(reference): "veja GUIDE.md#nope2 e [y](missing.md)\n",
+            str(reference): "see GUIDE.md#nope2 and [y](missing.md)\n",
         }
         with (
             mock.patch.object(WindowsFile, "files", files),
@@ -92,10 +92,10 @@ class WindowsPathTests(unittest.TestCase):
 
 class CheckTests(AnchorTreeCase):
     def test_main_reports_broken_guide_anchors_and_exits_1(self):
-        self.put("SKILL.md", "[a](docs/GUIDE.md#seção-real) [b](docs/GUIDE.md#nao-existe)\n")
+        self.put("SKILL.md", "[a](docs/GUIDE.md#seção-real) [b](docs/GUIDE.md#not-there)\n")
         code, out = self.run_main()
         self.assertEqual(1, code)
-        self.assertEqual("Broken anchors found:\n- SKILL.md: broken anchor GUIDE.md#nao-existe\n", out)
+        self.assertEqual("Broken anchors found:\n- SKILL.md: broken anchor GUIDE.md#not-there\n", out)
 
     def test_main_ok_when_everything_resolves(self):
         self.put("SKILL.md", "[a](docs/GUIDE.md#seção-real)\n")
@@ -112,37 +112,37 @@ class CheckTests(AnchorTreeCase):
         self.assertIn("file not found", out)
 
     def test_missing_target_file_is_skipped(self):
-        self.targets.append(self.tmp / "README.md")  # não existe
-        self.put("SKILL.md", "sem âncoras\n")
+        self.targets.append(self.tmp / "README.md")  # does not exist
+        self.put("SKILL.md", "no anchors\n")
         with self.patched():
             self.assertEqual([], anchors.check())
 
     def test_relative_links_are_checked_only_inside_references(self):
         ref = self.put(
             "references/a.md",
-            "[ok](b.md) [ok2](b.md#titulo-b) [morto](c.md) [ancora](b.md#nada) "
+            "[ok](b.md) [ok2](b.md#title-b) [dead](c.md) [anchor](b.md#nothing) "
             "[img](../x.png) [ext](https://x.dev/y.md)\n",
         )
-        self.put("references/b.md", "# Titulo B\n")
-        # fora de references/ o mesmo link quebrado é ignorado
-        self.put("SKILL.md", "[morto](c.md)\n")
+        self.put("references/b.md", "# Title B\n")
+        # outside references/ the same broken link is ignored
+        self.put("SKILL.md", "[dead](c.md)\n")
         self.targets.append(ref)
         with self.patched():
             problems = anchors.check()
         self.assertEqual(
             [
                 "references/a.md: broken link c.md",
-                "references/a.md: broken anchor b.md#nada",
+                "references/a.md: broken anchor b.md#nothing",
             ],
             problems,
         )
 
     def test_dotdot_links_resolve_relative_to_the_file(self):
-        ref = self.put("references/a.md", "[guia](../docs/GUIDE.md#outra) [ruim](../docs/GUIDE.md#zzz)\n")
+        ref = self.put("references/a.md", "[guide](../docs/GUIDE.md#other) [bad](../docs/GUIDE.md#zzz)\n")
         self.targets.append(ref)
         with self.patched():
             problems = anchors.check()
-        # a mesma referência é pega pela regra GUIDE.md# e pela de link relativo
+        # the same reference is caught by the GUIDE.md# rule and by the relative link rule
         self.assertEqual(
             [
                 "references/a.md: broken anchor GUIDE.md#zzz",
@@ -154,15 +154,15 @@ class CheckTests(AnchorTreeCase):
 
 class ParsingTests(unittest.TestCase):
     def test_duplicate_headings_get_numeric_suffixes(self):
-        slugs = anchors.extract_headings("## Dica\n\ntexto\n\n## Dica\n\n## Dica\n")
-        self.assertEqual({"dica", "dica-1", "dica-2"}, slugs)
+        slugs = anchors.extract_headings("## Hint\n\ntext\n\n## Hint\n\n## Hint\n")
+        self.assertEqual({"hint", "hint-1", "hint-2"}, slugs)
 
     def test_tilde_fences_and_non_headings_are_ignored(self):
-        slugs = anchors.extract_headings("~~~\n## dentro\n~~~\n#sem-espaco\ntexto\n## fora\n")
-        self.assertEqual({"fora"}, slugs)
+        slugs = anchors.extract_headings("~~~\n## inside\n~~~\n#no-space\ntext\n## outside\n")
+        self.assertEqual({"outside"}, slugs)
 
     def test_find_anchor_refs_and_relative_links(self):
-        text = "`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard` e [x](./a.md#h) e [y](b.md)"
+        text = "`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard` and [x](./a.md#h) and [y](b.md)"
         self.assertEqual(["storyboard"], anchors.find_anchor_refs(text))
         self.assertEqual(["./a.md#h", "b.md"], anchors.find_relative_links(text))
 

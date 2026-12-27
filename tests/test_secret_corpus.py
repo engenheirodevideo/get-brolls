@@ -1,9 +1,9 @@
-"""Corpus de segredos com a forma de verdade: cada um sai `[REDACTED]` (ou some) em toda porta de saída.
+"""Corpus of secrets with the real shape: each one comes out as `[REDACTED]` (or vanishes) at every exit.
 
-As portas são as que levam texto para fora: `runtime.redact`, o `diagnostics.jsonl` (`redact_diagnostic`, o
-`repr` e o traceback), o valor e a mensagem de log, o `stderr_tail` (ferramenta e corpo HTTP), a mensagem do
-envelope JSON e `labels.message_of`. Quando precisão e cobertura brigam, ganha a cobertura: redigir uma palavra
-normal é aceitável, vazar uma chave não é. Os nomes comuns que começam com `sk-` (`sk-learn-pipeline`) ficam.
+The exits are the ones that take text out: `runtime.redact`, `diagnostics.jsonl` (`redact_diagnostic`, the
+`repr` and the traceback), the value and the message of the log, `stderr_tail` (tool and HTTP body), the message of
+the JSON envelope and `labels.message_of`. When precision and recall conflict, recall wins: redacting an ordinary
+word is acceptable, leaking a key is not. The common names that start with `sk-` (`sk-learn-pipeline`) stay.
 """
 
 import json
@@ -13,41 +13,41 @@ import re
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _fake_secrets import joined
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _timing import best_of
 
 from getbrolls import labels, logs, runtime
 
-# (texto, o pedaço do segredo que nunca pode sobrar). Os valores são inventados, com a forma de cada provedor.
+# (text, the piece of the secret that must never be left). The values are made up, with the shape of each provider.
 CORPUS = (
-    ("chave sk-" + "Z9y8X7w6V5u4" * 4 + " fim", "Z9y8X7w6V5u4"),
-    (joined("chave sk-proj-", "Ab3d_E5fG-7hJ9kL1mN3_pQ5r-S7tU9vW1xY3zAb3dE5fG7h fim"), "7hJ9kL1mN3"),
-    (joined("chave sk-proj-", "abc_def-ghi_jkl-mno_pqr-stu_vwx-yz0_123 fim"), "mno_pqr"),
-    (joined("chave sk-ant-", "api03-Qw3rTy7uIo9p-As1dFg5hJk_Zx2cV4bN6mQw3rTy7uIo9pAs1d-AA fim"), "Qw3rTy7uIo9p"),
-    (joined("chave sk-ant-", "admin01-k_Ey-WiTh-WoRdS-inside-0123456789abcdef fim"), "WiTh-WoRdS"),
-    ("chave sk-0123456789abcdef0123456789abcdef fim", "0123456789abcdef0123"),
-    (joined("chave sk-svcacct-", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 fim"), "AbCdEfGhIjKlMnOp"),
-    (joined("chave sk-or-v1-", "0123456789abcdef0123456789abcdef0123456789abcdef fim"), "0123456789abcdef0123"),
-    ("chave sk-1f0e9d8c-7b6a-4c5d-9e8f-0a1b2c3d4e5f fim", "7b6a-4c5d"),
-    ("chave sk-deadbeef-cafebabe-facade-0123456789ab fim", "cafebabe-facade"),
-    ("chave sk-" + "a" * 40 + " fim", "a" * 30),
-    ("token ghp_" + "A1b2C3d4E5f6G7h8I9j0" * 2 + " fim", "A1b2C3d4E5f6"),
-    ("token gho_" + "x" * 36 + " fim", "x" * 20),
-    ("token ghs_" + "Q1w2E3r4T5y6U7i8O9p0" * 2 + " fim", "Q1w2E3r4T5y6"),
-    ("token github_pat_11ABCDEFG0" + "a1B2c3D4e5_" * 7 + " fim", "a1B2c3D4e5"),
-    (joined("slack xoxb-", "1234567890-1234567890123-AbCdEfGhIjKlMnOpQrStUvWx fim"), "AbCdEfGhIjKlMnOp"),
+    ("value sk-" + "Z9y8X7w6V5u4" * 4 + " end", "Z9y8X7w6V5u4"),
+    (joined("value sk-proj-", "Ab3d_E5fG-7hJ9kL1mN3_pQ5r-S7tU9vW1xY3zAb3dE5fG7h end"), "7hJ9kL1mN3"),
+    (joined("value sk-proj-", "abc_def-ghi_jkl-mno_pqr-stu_vwx-yz0_123 end"), "mno_pqr"),
+    (joined("value sk-ant-", "api03-Qw3rTy7uIo9p-As1dFg5hJk_Zx2cV4bN6mQw3rTy7uIo9pAs1d-AA end"), "Qw3rTy7uIo9p"),
+    (joined("value sk-ant-", "admin01-k_Ey-WiTh-WoRdS-inside-0123456789abcdef end"), "WiTh-WoRdS"),
+    ("value sk-0123456789abcdef0123456789abcdef end", "0123456789abcdef0123"),
+    (joined("value sk-svcacct-", "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 end"), "AbCdEfGhIjKlMnOp"),
+    (joined("value sk-or-v1-", "0123456789abcdef0123456789abcdef0123456789abcdef end"), "0123456789abcdef0123"),
+    ("value sk-1f0e9d8c-7b6a-4c5d-9e8f-0a1b2c3d4e5f end", "7b6a-4c5d"),
+    ("value sk-deadbeef-cafebabe-facade-0123456789ab end", "cafebabe-facade"),
+    ("value sk-" + "a" * 40 + " end", "a" * 30),
+    ("token ghp_" + "A1b2C3d4E5f6G7h8I9j0" * 2 + " end", "A1b2C3d4E5f6"),
+    ("token gho_" + "x" * 36 + " end", "x" * 20),
+    ("token ghs_" + "Q1w2E3r4T5y6U7i8O9p0" * 2 + " end", "Q1w2E3r4T5y6"),
+    ("token github_pat_11ABCDEFG0" + "a1B2c3D4e5_" * 7 + " end", "a1B2c3D4e5"),
+    (joined("slack xoxb-", "1234567890-1234567890123-AbCdEfGhIjKlMnOpQrStUvWx end"), "AbCdEfGhIjKlMnOp"),
     (
-        joined("slack xoxp-", "1234567890-1234567890-1234567890123-abcdef0123456789abcdef0123456789 fim"),
+        joined("slack xoxp-", "1234567890-1234567890-1234567890123-abcdef0123456789abcdef0123456789 end"),
         "abcdef0123456789",
     ),
-    (joined("slack xoxa-", "2-1234567890-abcdefABCDEF fim"), "abcdefABCDEF"),
-    (joined("slack xoxs-", "1234567890-AbCdEf123456 fim"), "AbCdEf123456"),
-    (joined("slack xoxb-", "AbCdEfGhIjKlMnOpQr fim"), "AbCdEfGhIjKl"),
-    (joined("slack xoxp-", "T0123ABCD-u4567EFGH-WxYz fim"), "T0123ABCD-u4567"),
-    (joined("aws AKIA", "IOSFODNN7EXAMPLE fim"), "IOSFODNN7EXAMPLE"),
-    (joined("aws ASIA", "Y34FZKBOKMUTVV7A fim"), "Y34FZKBOKMUTVV7A"),
+    (joined("slack xoxa-", "2-1234567890-abcdefABCDEF end"), "abcdefABCDEF"),
+    (joined("slack xoxs-", "1234567890-AbCdEf123456 end"), "AbCdEf123456"),
+    (joined("slack xoxb-", "AbCdEfGhIjKlMnOpQr end"), "AbCdEfGhIjKl"),
+    (joined("slack xoxp-", "T0123ABCD-u4567EFGH-WxYz end"), "T0123ABCD-u4567"),
+    (joined("aws AKIA", "IOSFODNN7EXAMPLE end"), "IOSFODNN7EXAMPLE"),
+    (joined("aws ASIA", "Y34FZKBOKMUTVV7A end"), "Y34FZKBOKMUTVV7A"),
     ("aws_secret_access_key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
     ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
     ("Authorization: Bearer abc.def-ghi_jkl", "abc.def-ghi"),
@@ -55,7 +55,7 @@ CORPUS = (
     ('{"Authorization": "token s3cr3tvalue"}', "s3cr3tvalue"),
     (joined("curl -H 'X-Api-Key: ", "k3y-v4lu3-123'"), "k3y-v4lu3"),
     ("Cookie: sessionid=abc123def456", "abc123def456"),
-    ("erro Bearer eyJhbGciOiJIUzI1NiJ9.e30.ZRrHA1JJJW8opsbCGfG_HACGpVUMN_a9IV7pAx_Zmeo", "ZRrHA1JJJW8"),
+    ("error Bearer eyJhbGciOiJIUzI1NiJ9.e30.ZRrHA1JJJW8opsbCGfG_HACGpVUMN_a9IV7pAx_Zmeo", "ZRrHA1JJJW8"),
     (
         joined(
             "jwt eyJ",
@@ -64,14 +64,14 @@ CORPUS = (
         ),
         "dozjgNryP4J3",
     ),
-    ("GET /v1/search?api_key=abcd1234efgh&q=gato", "abcd1234efgh"),
-    ("GET /v1/search?access_token=abcd1234efgh&q=gato", "abcd1234efgh"),
+    ("GET /v1/search?api_key=abcd1234efgh&q=cat", "abcd1234efgh"),
+    ("GET /v1/search?access_token=abcd1234efgh&q=cat", "abcd1234efgh"),
     (joined("token=", "abcd1234efgh5678"), "abcd1234efgh5678"),
     ("password=hunter2hunter2", "hunter2hunter2"),
-    (joined("PEXELS_API_KEY=", "abcd1234efgh5678 e GB_TOKEN=", "zyxw9876vuts"), "zyxw9876vuts"),
+    (joined("PEXELS_API_KEY=", "abcd1234efgh5678 and GB_TOKEN=", "zyxw9876vuts"), "zyxw9876vuts"),
     ("client_secret=Zm9vYmFyYmF6cXV4", "Zm9vYmFyYmF6cXV4"),
     ("X-Amz-Signature=0123456789abcdef0123", "0123456789abcdef0123"),
-    ("https://user:pa55w0rd@exemplo.com/a?b=c", "pa55w0rd"),
+    ("https://user:pa55w0rd@example.com/a?b=c", "pa55w0rd"),
     (
         joined(
             "-----BEGIN ",
@@ -89,86 +89,85 @@ CORPUS = (
         "MIIEvQIBADANBgkq",
     ),
     # Prefixed keys of other providers (the documented prefix, synthetic filler).
-    (joined("stripe sk_live_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("stripe sk_test_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("stripe rk_live_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("stripe rk_test_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("stripe pk_live_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("stripe whsec_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("google AIza", "SyAb1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0UvW fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("google ya29.", "a0Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("google GOCSPX-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("huggingface hf_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("gitlab glpat-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("gitlab glrt-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("npm npm_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2 fim"), "Ef3Gh4Ij5Kl6"),
+    (joined("stripe sk_live_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("stripe sk_test_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("stripe rk_live_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("stripe rk_test_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("stripe pk_live_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("stripe whsec_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("google AIza", "SyAb1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0UvW end"), "Ef3Gh4Ij5Kl6"),
+    (joined("google ya29.", "a0Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv end"), "Ef3Gh4Ij5Kl6"),
+    (joined("google GOCSPX-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr end"), "Ef3Gh4Ij5Kl6"),
+    (joined("huggingface hf_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv end"), "Ef3Gh4Ij5Kl6"),
+    (joined("gitlab glpat-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn end"), "Ef3Gh4Ij5Kl6"),
+    (joined("gitlab glrt-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn end"), "Ef3Gh4Ij5Kl6"),
+    (joined("npm npm_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2 end"), "Ef3Gh4Ij5Kl6"),
     (
         joined(
             "slack xapp-",
-            "1-A0123BCDEFG-1234567890123-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef fim",
+            "1-A0123BCDEFG-1234567890123-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef end",
         ),
         "1234567890123-01234",
     ),
-    (joined("twilio SK", "0123456789abcdef0123456789abcdef fim"), "0123456789abcdef01"),
+    (joined("twilio SK", "0123456789abcdef0123456789abcdef end"), "0123456789abcdef01"),
     (
-        joined("sendgrid SG.", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7O.Pq8Rs9Tu0Vw1Xy2Za3Bc4De5Fg6Hi7Jk8Lm9No0Pq1Rs2T fim"),
+        joined("sendgrid SG.", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7O.Pq8Rs9Tu0Vw1Xy2Za3Bc4De5Fg6Hi7Jk8Lm9No0Pq1Rs2T end"),
         "Ef3Gh4Ij5Kl6",
     ),
-    (joined("mailgun ke", "y-0123456789abcdef0123456789abcdef fim"), "0123456789abcdef01"),
+    (joined("mailgun ke", "y-0123456789abcdef0123456789abcdef end"), "0123456789abcdef01"),
     (
-        joined("digitalocean dop_v1_", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef fim"),
+        joined("digitalocean dop_v1_", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef end"),
         "0123456789abcdef01",
     ),
-    (joined("shopify shpat_", "0123456789abcdef0123456789abcdef fim"), "0123456789abcdef01"),
-    (joined("shopify shpss_", "0123456789abcdef0123456789abcdef fim"), "0123456789abcdef01"),
-    (joined("pypi pypi-", "AgEIcHlwaS5vcmcCJDAb1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd5Ef6 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("discord MTIzNDU2Nzg5MDEyMzQ1Njc4.", "GaBcDe.Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("telegram 123456789:", "AAHb1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uvw fim"), "Ef3Gh4Ij5Kl6"),
+    (joined("shopify shpat_", "0123456789abcdef0123456789abcdef end"), "0123456789abcdef01"),
+    (joined("shopify shpss_", "0123456789abcdef0123456789abcdef end"), "0123456789abcdef01"),
+    (joined("pypi pypi-", "AgEIcHlwaS5vcmcCJDAb1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd5Ef6 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("discord MTIzNDU2Nzg5MDEyMzQ1Njc4.", "GaBcDe.Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv end"), "Ef3Gh4Ij5Kl6"),
+    (joined("telegram 123456789:", "AAHb1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uvw end"), "Ef3Gh4Ij5Kl6"),
     (
         joined("azure AccountName=x;AccountKey=", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv+/Wx2Yz3==;EndpointSuffix=core"),
         "Ef3Gh4Ij5Kl6",
     ),
-    (joined("groq gsk_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd5 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("perplexity pplx-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("xai xai-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd5Ef6 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("linear lin_a", "pi_Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("notion ntn_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4 fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("notion sec", "ret_Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab fim"), "Ef3Gh4Ij5Kl6"),
+    (joined("groq gsk_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd5 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("perplexity pplx-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("xai xai-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd5Ef6 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("linear lin_a", "pi_Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("notion ntn_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4 end"), "Ef3Gh4Ij5Kl6"),
+    (joined("notion sec", "ret_Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab end"), "Ef3Gh4Ij5Kl6"),
     (
-        joined("postman PMAK-", "0123456789abcdef01234567-0123456789abcdef0123456789abcdef01 fim"),
+        joined("postman PMAK-", "0123456789abcdef01234567-0123456789abcdef0123456789abcdef01 end"),
         "0123456789abcdef0123",
     ),
-    (joined("databricks da", "pi0123456789abcdef0123456789abcdef fim"), "0123456789abcdef01"),
-    (joined("square sq0atp-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7O fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("square sq0csp-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd fim"), "Ef3Gh4Ij5Kl6"),
-    (joined("age AGE-SECRET-KEY-", "1QYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQG fim"), "QYQSZQGPQYQSZQGP"),
-    (joined("grafana glsa_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv_01234567 fim"), "Ef3Gh4Ij5Kl6"),
-    ("sk- random words sk-qzxwvk-plmnbt-rtyxcv-wqzkfh fim", "plmnbt-rtyxcv"),
-    (joined("aws exata x AKIA", "ABCDEFGHIJKLMNOP, fim"), "ABCDEFGHIJKLMNOP"),
+    (joined("databricks da", "pi0123456789abcdef0123456789abcdef end"), "0123456789abcdef01"),
+    (joined("square sq0atp-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7O end"), "Ef3Gh4Ij5Kl6"),
+    (joined("square sq0csp-", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2Yz3Ab4Cd end"), "Ef3Gh4Ij5Kl6"),
+    (joined("age AGE-SECRET-KEY-", "1QYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQG end"), "QYQSZQGPQYQSZQGP"),
+    (joined("grafana glsa_", "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv_01234567 end"), "Ef3Gh4Ij5Kl6"),
+    ("sk- random words sk-qzxwvk-plmnbt-rtyxcv-wqzkfh end", "plmnbt-rtyxcv"),
+    (joined("aws exact x AKIA", "ABCDEFGHIJKLMNOP, end"), "ABCDEFGHIJKLMNOP"),
 )
 
-# Nomes comuns que começam com `sk-` (ou têm `sk-` dentro): nunca uma chave.
-# Texto comum: nada nele tem a forma de uma chave.
+# Ordinary text: nothing in it has the shape of a key. The last line stays in Portuguese, for its accent.
 KEPT = (
-    "a receita key-lime-pie e o pacote npm_config",
-    "commit 3fa2c1d9e8b7a6f5 e sha256 " + "a" * 64,
-    "youtube id dQw4w9WgXcQ e playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
+    "the recipe key-lime-pie and the package npm_config",
+    "commit 3fa2c1d9e8b7a6f5 and sha256 " + "a" * 64,
+    "youtube id dQw4w9WgXcQ and playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
     "às 12:30 do dia 10/10 e o placar 3:1",
 )
-# Nomes que começam como uma chave: só cobertura, então saem `[REDACTED]` também (redigir a mais é o lado seguro).
+# Names that start like a key: recall only, so they come out `[REDACTED]` too (redacting too much is the safe side).
 REDACTED_TOO = (
     ("sk-learn-pipeline-tutorial-for-beginners", "pipeline-tutorial"),
-    ("a pasta sk-reels-acme-2026-video-final-v2", "acme-2026"),
+    ("the folder sk-reels-acme-2026-video-final-v2", "acme-2026"),
     ("ask-me-anything-session-recording-2026", "session-recording"),
-    ("o projeto sk-lab-notas-de-aula-2026-v3", "notas-de-aula"),
+    ("the project sk-lab-class-notes-2026-v3", "class-notes"),
     ("xoxo-forever-and-always-2026", "forever-and"),
     (joined("AKIA", "PRESSRELEASEJANUARY"), "PRESSRELEASE"),
-    ("o vídeo eyJabcdefgh.ab.cdefghij é uma string base64", "abcdefgh.ab"),
+    ("the video eyJabcdefgh.ab.cdefghij is a base64 string", "abcdefgh.ab"),
 )
 
 
-# As formas que o `_tokens` redigia em 6176c70 (linha de base): o que elas pegavam, o código de hoje
-# pega também, em todo contexto (`test_nothing_redacted_at_the_approved_review_leaks_now`).
+# The shapes that `_tokens` redacted in 6176c70 (baseline): what they caught, the code of today
+# catches too, in every context (`test_nothing_redacted_at_the_approved_review_leaks_now`).
 BASELINE_6176C70 = (
     re.compile(
         r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY-----(?:(?!-----END )[\s\S]){0,20000}"
@@ -182,7 +181,7 @@ BASELINE_6176C70 = (
     ),
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),
 )
-# O prefixo que o `event=op` já tratava como segredo em 6176c70 (`effects._SECRET_SHAPED`).
+# The prefix that `event=op` already treated as a secret in 6176c70 (`effects._SECRET_SHAPED`).
 BASELINE_EFFECT_PREFIXES = (
     "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "sk-", "xoxa-", "xoxb-", "xoxp-", "xoxr-", "xoxs-",
     "glpat-", "akia", "aiza", "AKIA", "AIza",
@@ -190,7 +189,7 @@ BASELINE_EFFECT_PREFIXES = (
 
 
 def _tokens_of_corpus():
-    """Cada credencial do corpus que sai sozinha: a palavra que tem o pedaço que não pode sobrar."""
+    """Each credential of the corpus that comes out on its own: the word with the piece that must never be left."""
     found = []
     from getbrolls import _tokens  # pylint: disable=import-outside-toplevel
 
@@ -205,22 +204,22 @@ def _tokens_of_corpus():
 
 
 def _contexts(token):
-    """O token colado em texto, numa query, entre aspas, em JSON, no fim do texto e no meio de linhas."""
+    """The token glued to text, in a query, in quotes, in JSON, at the end of the text and in the middle of lines."""
     return {
-        "sozinho": token,
-        "colado à direita": token + "seguido",
-        "colado à esquerda": "chave" + token,
-        "colado dos dois lados": "abc" + token + "xyz",
-        "query": "GET /v1/busca?id=1&t=" + token + "&q=gato",
-        "query no fim": "GET /v1/busca?t=" + token,
-        "aspas duplas": 'valor "' + token + '" fim',
-        "aspas simples": "valor '" + token + "' fim",
-        "json": json.dumps({"token": token, "outro": 1}),
-        "json escapado": json.dumps(json.dumps({"token": token})),
-        "fim do texto": "o valor é " + token,
-        "várias linhas": "linha 1\n" + token + "\nlinha 3",
-        "depois de dois pontos": "token:" + token,
-        "entre parênteses": "(" + token + ")",
+        "alone": token,
+        "glued on the right": token + "segment",
+        "glued on the left": "value" + token,
+        "glued on both sides": "abc" + token + "xyz",
+        "query": "GET /v1/search?id=1&t=" + token + "&q=cat",
+        "end of the query": "GET /v1/search?t=" + token,
+        "double quotes": 'value "' + token + '" end',
+        "single quotes": "value '" + token + "' end",
+        "json": json.dumps({"token": token, "other": 1}),
+        "escaped json": json.dumps(json.dumps({"token": token})),
+        "end of the text": "the value is " + token,
+        "several lines": "line 1\n" + token + "\nline 3",
+        "after a colon": "token:" + token,
+        "in parentheses": "(" + token + ")",
     }
 
 
@@ -249,7 +248,7 @@ def _traceback(text):
 
 ENTRY_POINTS = {
     "redact": lambda text: runtime.redact(text, limit=None),
-    "redact (corte)": runtime.redact,
+    "redact (cut)": runtime.redact,
     "redact_diagnostic": runtime.redact_diagnostic,
     "log value": logs._format_value,  # pylint: disable=protected-access
     "log message": _filtered,
@@ -281,7 +280,7 @@ class SecretCorpusTests(unittest.TestCase):
                 for offset in range(max(0, cap - len(text) - 2), cap + 2):
                     out = run("." * offset + " " + text)  # padding no core can contain
                     if core in out:
-                        self.fail(f"{core!r} sobrou com o corte em {offset} ({cap})")
+                        self.fail(f"{core!r} was left with the cut at {offset} ({cap})")
 
     def test_the_fixtures_written_in_pieces_keep_the_shape_of_a_real_secret(self):
         # `joined` glues the pieces back: a cut in the wrong place would drop or add a character, and the redaction
@@ -308,10 +307,10 @@ class SecretCorpusTests(unittest.TestCase):
                 self.assertIn(shape, whole)
 
     def test_a_key_id_is_redacted_whole_with_what_is_glued_to_it(self):
-        self.assertEqual("x [REDACTED], fim", runtime.redact(joined("x AKIA", "ABCDEFGHIJKLMNOP, fim")))
+        self.assertEqual("x [REDACTED], end", runtime.redact(joined("x AKIA", "ABCDEFGHIJKLMNOP, end")))
         # Recall first: what is glued to a key id goes with it (`AKIA…EXAMPLEsecret`), so a long uppercase word
         # that starts like one goes whole too, never `[REDACTED]ARY`.
-        self.assertEqual("x [REDACTED] fim", runtime.redact(joined("x AKIA", "IOSFODNN7EXAMPLEsecret fim")))
+        self.assertEqual("x [REDACTED] end", runtime.redact(joined("x AKIA", "IOSFODNN7EXAMPLEsecret end")))
         self.assertEqual("[REDACTED]", runtime.redact(joined("AKIA", "PRESSRELEASEJANUARY")))
 
     def test_effects_and_redact_share_the_secret_shapes(self):

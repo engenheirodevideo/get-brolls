@@ -1,8 +1,8 @@
-"""Caminho de quem começa: `init` → `roteiro new` → `check` → `init-brief` → `status`, sem editar JSON.
+"""The beginner's path: `init` → `roteiro new` → `check` → `init-brief` → `status`, without editing JSON.
 
-Cada `summary.do` dessa sequência tem que apontar para um comando que dá certo no estado
-em que o projeto está — o roteiro em 9:16 não pode travar num RULES.md em "native" que
-ninguém escolheu, nem o BRIEF.md nascer em "native" com um beat de exemplo.
+Each `summary.do` of this sequence has to point to a command that works in the state the project
+is in: the 9:16 script must not get stuck on a RULES.md in "native" that nobody chose, and
+BRIEF.md must not start in "native" with a sample beat.
 """
 
 import json
@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_roteiro_cli import REVIEW, CliCase
 
@@ -25,7 +25,7 @@ def _json_block(path):
 
 
 def _tail(command):
-    """Argumentos depois do prefixo da CLI (`python3 .../gb.py`), para rodar com `run_cli`."""
+    """The arguments after the CLI prefix (`python3 .../gb.py`), to run with `run_cli`."""
     argv = shlex.split(command)
     for index, arg in enumerate(argv):
         if arg.endswith("gb.py") or arg == "getbrolls":
@@ -41,7 +41,7 @@ class BeginnerPathTests(CliCase):
         self.project = base / "p"
 
     def follow(self, do, expect=0):
-        """Roda o `summary.do.command` como veio, sem trocar nada."""
+        """Runs `summary.do.command` as it came, without changing anything."""
         return run_cli(*_tail(do["command"]), expect=expect)
 
     def test_init_roteiro_new_then_check_succeeds_without_rules(self):
@@ -82,7 +82,7 @@ class BeginnerPathTests(CliCase):
         self.assertIn("ROTEIRO.md", made["summary"]["line"])
         self.cli("brief", "--validate")
         self.assertEqual([], load_brief(self.project)["beats"])
-        # O check não trava no BRIEF.md recém-criado.
+        # The check does not get stuck on the BRIEF.md that was just created.
         self.cli("roteiro", "--action", "check")
 
     def test_init_brief_without_roteiro_keeps_the_template(self):

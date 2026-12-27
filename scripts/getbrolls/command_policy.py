@@ -9,17 +9,17 @@ import contextvars
 ACTIVE: contextvars.ContextVar[dict | None] = contextvars.ContextVar("getbrolls_operation", default=None)
 
 
-# Comandos que só leem o projeto: sem trava exclusiva e sem criar a árvore.
-# `brief` entra aqui porque só lê BRIEF.md, RULES.md e o manifesto já existente.
-# `doctor` aceita `--project` por uniformidade com o resto da CLI, mas diagnostica a
-# instalação: não pode criar `brolls/` numa pasta que talvez nem seja um projeto.
-# `capabilities` só descreve o parser e o manifesto dos plugins, sem projeto.
-# `setup` nunca recebe nem toca projeto; instala só em `$GB_HOME/runtime` ou `GB_RUNTIME_DIR`.
-# `x` roda comando de plugin, que só lê o projeto por cópias (CommandContext).
-# `profile` só grava `$GB_HOME/trusted-profiles.json` (trust/untrust), nunca um projeto.
-# `rules` só mostra as regras em vigor; `library --search` só consulta a biblioteca pessoal
-# (`$GB_HOME/library`); `references` só lê as referências já decididas do projeto. `providers` só lista
-# as fontes e o que está configurado, sem projeto.
+# Commands that only read the project: no exclusive lock and the tree is not created.
+# `brief` is here because it only reads BRIEF.md, RULES.md and the manifest that already exists.
+# `doctor` accepts `--project` to be uniform with the rest of the CLI, but it diagnoses the
+# installation: it cannot create `brolls/` in a folder that may not even be a project.
+# `capabilities` only describes the parser and the manifest of the plugins, with no project.
+# `setup` never receives or touches a project; it installs only in `$GB_HOME/runtime` or `GB_RUNTIME_DIR`.
+# `x` runs a plugin command, which only reads the project through copies (CommandContext).
+# `profile` only writes `$GB_HOME/trusted-profiles.json` (trust/untrust), never a project.
+# `rules` only shows the rules in effect; `library --search` only queries the personal library
+# (`$GB_HOME/library`); `references` only reads the references already decided in the project. `providers`
+# only lists the sources and what is configured, with no project.
 READ_ONLY_COMMANDS = (
     "status",
     "serve",
@@ -35,15 +35,15 @@ READ_ONLY_COMMANDS = (
     "providers",
     "environment",
 )
-# (comando, ação) somente leitura, além dos comandos inteiros acima: `queue --action status` só consulta
-# queue.json (mesmo contrato de `status`), nunca deve tomar a trava exclusiva. `roteiro --action check|plan`
-# e `assets` também só leem: plano de cena, sync simulado e inventário de componentes, sem trava nem árvore
-# nova. `client --action list|show` só lê `$GB_HOME/clients.json` e o `client.json` de cada pasta;
-# `recipe --action list|show` só lê as pastas de receita dos clientes registrados, e `template --action
-# freeze|list|show` só recusa com o comando novo. `migrate --action plan` só mostra o `project.json` que o
-# `apply` gravaria. `analysis --action list|check` só lê `analysis/`, sem criar a pasta. `plugins --action
-# list` só lê o inventário. O `plugins --action check` fica de fora: ele executa o `register()` do plugin
-# (código de terceiros, sem sandbox), e o core não garante que esse código não grave.
+# (command, action) that only reads, besides the whole commands above: `queue --action status` only reads
+# queue.json (same contract as `status`) and must never take the exclusive lock. `roteiro --action check|plan`
+# and `assets` also only read: scene plan, simulated sync and component inventory, with no lock and no new
+# tree. `client --action list|show` only reads `$GB_HOME/clients.json` and the `client.json` of each folder;
+# `recipe --action list|show` only reads the recipe folders of the registered clients, and `template --action
+# freeze|list|show` only refuses and names the new command. `migrate --action plan` only shows the `project.json`
+# that `apply` would write. `analysis --action list|check` only reads `analysis/`, without creating the folder.
+# `plugins --action list` only reads the inventory. `plugins --action check` stays out: it runs the plugin's
+# `register()` (third-party code, no sandbox), and the core does not guarantee that this code writes nothing.
 READ_ONLY_ACTIONS = {
     ("analysis", "check"),
     ("analysis", "list"),
@@ -65,53 +65,54 @@ READ_ONLY_ACTIONS = {
     ("plugins", "search"),
 }
 
-# (comando, ação) que grava só sob a própria trava, nunca sob a do projeto: `analysis
-# --action register` calcula o sha256 de uma mídia grande sem segurar o projeto, e só a
-# troca dos arquivos de `analysis/` fica dentro de `analysis/.lock`.
+# (command, action) that writes only under its own lock, never under the project's: `analysis
+# --action register` computes the sha256 of a large media file without holding the project, and only the
+# replacement of the files of `analysis/` happens inside `analysis/.lock`.
 OWN_LOCK_ACTIONS = {("analysis", "register")}
 
-# Comandos que criam o projeto (ou o `project.json`) e só tomam a trava dele depois de
-# validar tudo: um `init` recusado (cliente desconhecido, template adulterado, flag errada)
-# ou um `migrate` numa pasta que não existe não pode deixar para trás a pasta do projeto,
-# `brolls/.command.lock` nem um log. O log de auditoria só é
-# gravado quando `brolls/` já existe (ou seja, depois que o próprio comando a criou).
+# Commands that create the project (or `project.json`) and only take its lock after they
+# validate everything: a refused `init` (unknown client, tampered template, wrong flag)
+# or a `migrate` in a folder that does not exist cannot leave behind the project folder,
+# `brolls/.command.lock` or a log. The audit log is only
+# written when `brolls/` already exists (that is, after the command itself created it).
 SELF_LOCKED_COMMANDS = ("init", "migrate")
 
-# Comandos de etapa: trabalham sobre candidatos que `search`/`resolve` já registraram. Um typo
-# no `--project` de um deles (uma pasta que não existe) é recusado antes da trava e do log:
-# nunca cria um projeto vazio. Numa pasta que já existe, mesmo sem `brolls/`, eles rodam como
-# sempre (`review` monta o Storyboard vazio). `search`, `resolve`, `init*`, `roteiro` e `queue`
-# continuam criando o projeto, inclusive a pasta.
+# Stage commands: they work on candidates that `search`/`resolve` already recorded. A typo
+# in the `--project` of one of them (a folder that does not exist) is refused before the lock and the log:
+# it never creates an empty project. In a folder that already exists, even without `brolls/`, they run as
+# always (`review` builds the empty Storyboard). `search`, `resolve`, `init*`, `roteiro` and `queue`
+# still create the project, folder included.
 _DECISION_STAGES = ("preview", "approve", "permit", "reject", "review", "import-review", "remember")
 _FILE_STAGES = ("fetch", "verify", "deliver")
 STAGE_COMMANDS = _DECISION_STAGES + _FILE_STAGES
 
 
-# Comandos que lidam com um `project.json` ilegível do seu jeito (`status` o mostra como problema do layout; `init`
-# e `migrate` o recusam por nome); nos outros ele é um erro de E/S, nunca um projeto sem componentes.
+# Commands that handle an unreadable `project.json` in their own way (`status` shows it as a layout problem; `init`
+# and `migrate` refuse it by name); in the others it is an I/O error, never a project without components.
 LAYOUT_TOLERANT = frozenset({"status", "init", "migrate"})
 
 
-# Ações que gravam em `$GB_HOME` (plugins/, plugins.json, marketplaces): uma por vez,
-# sob `$GB_HOME/.plugins.lock`. A prévia também entra: ela monta o staging em plugins/.
+# Actions that write to `$GB_HOME` (plugins/, plugins.json, marketplaces): one at a time,
+# under `$GB_HOME/.plugins.lock`. The preview is included too: it builds the staging in plugins/.
 WRITING_ACTIONS = frozenset(
     {"enable", "disable", "install", "update", "remove", "marketplace-add", "marketplace-remove", "marketplace-update"}
 )
 
 
-# (comando, ação) sem projeto que muda o estado da instalação (`$GB_HOME`): só eles gravam o log do app da
-# instalação (`$GB_HOME/logs/getbrolls.log`), do mesmo jeito que só o comando que grava num projeto grava o
-# `brolls/getbrolls.log`. `plugins` usa as ações que já tomam a trava dos plugins e `setup`/`profile` entram
-# por flag e ação (ver `writes_installation`); `list`, `show`, `check`, `search`, `doctor` e o resto só leem.
+# (command, action) without a project that changes the state of the installation (`$GB_HOME`): only these write
+# the app log of the installation (`$GB_HOME/logs/getbrolls.log`), just as only a command that writes to a project
+# writes `brolls/getbrolls.log`. `plugins` uses the actions that already take the plugins lock, and `setup`/`profile`
+# are decided by flag and action (see `writes_installation`); `list`, `show`, `check`, `search`, `doctor` and the
+# rest only read.
 INSTALLATION_WRITES = frozenset({("client", "add"), ("client", "remove")})
 
 
 def writes_installation(args):
-    """O comando muda a instalação (plugins, marketplaces, clientes, perfil confiável, `setup`)?
+    """Does the command change the installation (plugins, marketplaces, clients, trusted profile, `setup`)?
 
-    Só ele abre o log do app da instalação; um comando que só lê não cria o arquivo. A
-    prévia do `profile --action trust` (sem `--yes`) só lê o getbrolls.toml, e a forma
-    posicional antiga (`legacy`) só recusa: o `trust --yes` e o `untrust` é que gravam `trusted-profiles.json`.
+    Only such a command opens the app log of the installation; a command that only reads does not create the
+    file. The preview of `profile --action trust` (without `--yes`) only reads getbrolls.toml, and the old
+    positional form (`legacy`) only refuses: `trust --yes` and `untrust` are what write `trusted-profiles.json`.
     """
     command = args.command
     if command == "plugins":
@@ -121,11 +122,11 @@ def writes_installation(args):
     if command == "profile":
         action = getattr(args, "action", None)
         if getattr(args, "legacy", None):
-            return False  # a forma antiga só recusa (`renamed`): nada grava, nem o log
+            return False  # the old form only refuses (`renamed`): it writes nothing, not even the log
         return action == "untrust" or (action == "trust" and bool(getattr(args, "yes", False)))
     return (command, getattr(args, "action", None)) in INSTALLATION_WRITES
 
 
-# Comandos cujo erro sai sem a dica de recovery (nenhum erro mostra traceback nem
-# repr à pessoa; esses ficam só em diagnostics.jsonl).
+# Commands whose error comes out without the recovery hint (no error shows the person a traceback
+# or a repr; those stay only in diagnostics.jsonl).
 QUIET_ERROR_COMMANDS = ("plugins", "x", "export", "assets", "client", "analysis", "template", "recipe")

@@ -1,7 +1,7 @@
-"""Exemplo do SDK `exporter_example`: o exportador lista as cenas em CSV (`cortes.csv`) e num EXPORT.md.
+"""SDK example `exporter_example`: the exporter lists the scenes in a CSV (`cortes.csv`) and in an EXPORT.md.
 
-Função pura (sem arquivo, rede, relógio nem mídia); todo texto do plano é dado não confiável: no CSV,
-uma célula nunca vira fórmula nem quebra a linha; no Markdown, a marcação sai escapada.
+Pure function (no file, network, clock or media); all text in the plan is untrusted data: in the CSV,
+a cell never becomes a formula or breaks the line; in the Markdown, markup comes out escaped.
 """
 
 import copy
@@ -10,7 +10,7 @@ import io
 import json
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 
@@ -22,7 +22,7 @@ PLAN = json.loads((ROOT / "examples" / "plans" / "reels.plan.json").read_text(en
 
 
 def load_plugin():
-    """Roda o `plugin.py` como o loader roda: compilado da fonte, num módulo novo."""
+    """Run `plugin.py` the way the loader does: compiled from source, in a new module."""
     source = (EXAMPLE / "plugin.py").read_bytes()
     namespace: dict = {"__name__": "getbrolls_plugins.exporter_example"}
     exec(compile(source, str(EXAMPLE / "plugin.py"), "exec", dont_inherit=True), namespace)  # noqa: S102  # pylint: disable=exec-used
@@ -54,7 +54,7 @@ class CortesTests(unittest.TestCase):
         self.assertEqual(["EXPORT.md", "cortes.csv"], sorted(result.files))
         self.assertEqual([], result.media)
         raw = result.files["cortes.csv"]
-        self.assertTrue(raw.startswith("\ufeff"), "o Excel em português só lê UTF-8 com BOM")
+        self.assertTrue(raw.startswith("\ufeff"), "Excel in Portuguese reads UTF-8 only with a BOM")
         return list(csv.reader(io.StringIO(raw.removeprefix("\ufeff"), newline=""), delimiter=";")), result.files[
             "EXPORT.md"
         ]
@@ -74,14 +74,14 @@ class CortesTests(unittest.TestCase):
         self.assertEqual("cena;inicio_s;duracao_s;layout;titulo;fala", header)
 
     def test_hostile_roteiro_text_becomes_the_exact_neutralised_cell(self):
-        # Uma cena por valor hostil: o plano de exemplo tem só 4 cenas, e um zip curto largaria valores.
+        # One scene per hostile value: the sample plan has only 4 scenes, and a short zip would drop values.
         hostile = [
             ('=HYPERLINK("http://x")', '\'=HYPERLINK("http://x")'),
             ("+cmd", "'+cmd"),
             ("-2+3", "'-2+3"),
             ("@SUM(A1)", "'@SUM(A1)"),
-            ("linha um\nlinha dois", "linha um linha dois"),
-            ("linha um\r\nlinha dois", "linha um linha dois"),
+            ("line one\nline two", "line one line two"),
+            ("line one\r\nline two", "line one line two"),
             ("\t=1", "'=1"),
             ("\r=1", "'=1"),
             ('ação; "oi"', 'ação; "oi"'),
@@ -108,9 +108,9 @@ class CortesTests(unittest.TestCase):
 
     def test_markdown_markup_from_the_plan_is_escaped(self):
         plan = copy.deepcopy(PLAN)
-        plan["meta"]["tema"] = "# [clique](http://x) <script>"
+        plan["meta"]["tema"] = "# [click](http://x) <script>"
         _, export_md = self.rows(plan)
-        self.assertIn("\\# \\[clique\\]\\(http://x\\) \\<script\\>", export_md)
+        self.assertIn("\\# \\[click\\]\\(http://x\\) \\<script\\>", export_md)
 
     def test_an_unknown_export_version_is_a_plugin_error(self):
         plan = {**copy.deepcopy(PLAN), "export_version": 3}

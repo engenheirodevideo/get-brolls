@@ -1,5 +1,5 @@
-"""`print` de plugin nunca corrompe o JSON do stdout da CLI.
-Uma subclasse de KeyboardInterrupt levantada pelo plugin é falha dele."""
+"""A plugin's `print` never corrupts the JSON that the CLI writes to stdout.
+A KeyboardInterrupt subclass raised by the plugin is the plugin's own failure."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import ready_exit
 from _paths import CLI_ARGV
 from _plugin_pins import pin_plugins
@@ -17,14 +17,14 @@ from test_sdk_loader import MANIFEST, LoaderTestCase
 
 from getbrolls.sdk.registry import get_registry
 
-NOISY_MANIFEST = {**MANIFEST, "contributes": {"providers": ["demo"], "commands": ["oi"]}}
+NOISY_MANIFEST = {**MANIFEST, "contributes": {"providers": ["demo"], "commands": ["hi"]}}
 NOISY_PLUGIN = """
 print("HELLO FROM PLUGIN IMPORT")
 
 from getbrolls.sdk.contracts import ProviderCapabilities
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True)
 
@@ -42,24 +42,24 @@ class Fonte:
         return item
 
 
-def oi(args, ctx):
+def hi(args, ctx):
     print("HELLO FROM COMMAND")
     return {"ok": True}
 
 
 def register(api):
     print("HELLO FROM REGISTER")
-    api.provider(Fonte(api))
-    api.command("oi", oi, "diz oi")
+    api.provider(Source(api))
+    api.command("hi", hi, "says hi")
 """
 
 INTERRUPT_PLUGIN = """
-class Falso(KeyboardInterrupt):
+class Fake(KeyboardInterrupt):
     pass
 
 
 def register(api):
-    raise Falso()
+    raise Fake()
 """
 
 
@@ -76,7 +76,7 @@ class PluginStdoutTests(LoaderTestCase):
             timeout=120,
         )
         out = json.loads(done.stdout)
-        # `doctor` sai 4 quando falta algo obrigatório nesta máquina, com o JSON em stdout.
+        # `doctor` exits 4 when something required is missing on this machine, with the JSON on stdout.
         expected = ready_exit(out) if args[0] == "doctor" else 0
         self.assertEqual(expected, done.returncode, done.stderr)
         return out, done.stderr
@@ -89,8 +89,8 @@ class PluginStdoutTests(LoaderTestCase):
         for args, marker in (
             (("providers",), "HELLO FROM REGISTER"),
             (("doctor",), "HELLO FROM PLUGIN IMPORT"),
-            (("search", "--provider", "demo", "--query", "mar", "--project", str(project)), "HELLO FROM SEARCH"),
-            (("x", "demo", "oi"), "HELLO FROM COMMAND"),
+            (("search", "--provider", "demo", "--query", "sea", "--project", str(project)), "HELLO FROM SEARCH"),
+            (("x", "demo", "hi"), "HELLO FROM COMMAND"),
         ):
             with self.subTest(args=args):
                 out, err = self.run_gb(*args)

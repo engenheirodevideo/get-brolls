@@ -6,9 +6,9 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.config import settings
 from getbrolls.ledger import Ledger
@@ -113,7 +113,7 @@ class StabilityTests(unittest.TestCase):
             self.assertEqual(json.loads(log)["status"], "error")
 
             def warn(_):
-                record_warning("STATIC_FALLBACK", "Use estático")
+                record_warning("STATIC_FALLBACK", "Use the still image")
                 return {"done": True}
 
             result = audited(args, warn)

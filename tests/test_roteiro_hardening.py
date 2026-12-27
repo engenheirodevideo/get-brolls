@@ -1,4 +1,4 @@
-"""ROTEIRO.md com entrada hostil: texto escondido, notas, âncoras, takes e desempenho."""
+"""ROTEIRO.md with hostile input: hidden text, notes, anchors, takes and performance."""
 
 import shutil
 import tempfile
@@ -6,14 +6,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _timing import best_of
 
 from getbrolls import roteiro
 
-HEAD = '---\ntype: roteiro\ngenero: reels\ntema: "t"\n---\n'  # corpo começa na linha 6
+HEAD = '---\ntype: roteiro\ngenero: reels\ntema: "t"\n---\n'  # the body starts on line 6
 
 
 def parse(body, plugins=frozenset()):
@@ -25,14 +25,14 @@ def errors_of(body, plugins=frozenset()):
         parse(body, plugins)
     except roteiro.RoteiroError as exc:
         return exc.errors
-    raise AssertionError("o roteiro devia ter sido recusado")
+    raise AssertionError("the script should have been refused")
 
 
 class HiddenTextTests(unittest.TestCase):
     def test_heading_comment_must_be_the_trailing_id(self):
         cases = {
-            "## A <!-- c01 --> resto\n[A-ROLL]\n": "only valid at the end",
-            "## A <!-- nota --> <!-- c01 -->\n[A-ROLL]\n": "only valid at the end",
+            "## A <!-- c01 --> rest\n[A-ROLL]\n": "only valid at the end",
+            "## A <!-- note --> <!-- c01 -->\n[A-ROLL]\n": "only valid at the end",
             "## A <!-- x -->\n[A-ROLL]\n": 'the scene id "x" is not valid',
             "## A -->\n[A-ROLL]\n": "only valid at the end",
         }
@@ -43,16 +43,16 @@ class HiddenTextTests(unittest.TestCase):
                 self.assertIn(fragment, found[0][1])
 
     def test_html_comment_in_body_is_an_error(self):
-        found = errors_of("## A <!-- c01 -->\n[A-ROLL]\nFala <!-- escondida --> visível.\n")
+        found = errors_of("## A <!-- c01 -->\n[A-ROLL]\nLine <!-- hidden --> visible.\n")
         self.assertEqual(found[0][0], 8)
         self.assertIn("hides text", found[0][1])
 
     def test_multiline_comment_is_caught_on_its_first_line(self):
-        found = errors_of("## A\n[A-ROLL]\n<!--\n[BROLL: escondido]\n-->\n")
+        found = errors_of("## A\n[A-ROLL]\n<!--\n[BROLL: hidden]\n-->\n")
         self.assertEqual(found[0][0], 8)
 
     def test_comment_opened_before_the_first_scene_is_an_error(self):
-        body = "# Titulo <!--\n## Escondida\n[BROLL: segredo]\nfala escondida\n-->\n## Visivel\n[A-ROLL]\nOi."
+        body = "# Title <!--\n## Hidden\n[BROLL: secret]\nhidden line\n-->\n## Visible\n[A-ROLL]\nHi."
         found = errors_of(body)
         self.assertEqual([n for n, _ in found], [6, 10])
         self.assertIn("hides text", found[0][1])
@@ -72,15 +72,15 @@ class EncodingTests(unittest.TestCase):
             "---  \r\n"
             "## A\r\n"
             "[A-ROLL]\r\n"
-            "Oi.\r\n"
+            "Hi.\r\n"
         )
         (self.project / "ROTEIRO.md").write_bytes(raw.encode("utf-8"))
         text = roteiro.load_text(self.project)
         self.assertFalse(text.startswith("\N{ZERO WIDTH NO-BREAK SPACE}"))
         self.assertNotIn("\r", text)
         doc = roteiro.parse(text, plugins=frozenset())
-        self.assertEqual(doc.scenes[0].speech, "Oi.")
-        self.assertEqual(roteiro.parse(raw, plugins=frozenset()).scenes[0].speech, "Oi.")
+        self.assertEqual(doc.scenes[0].speech, "Hi.")
+        self.assertEqual(roteiro.parse(raw, plugins=frozenset()).scenes[0].speech, "Hi.")
 
     def test_load_text_without_file_says_how_to_create(self):
         with self.assertRaises(ValueError) as ctx:
@@ -96,20 +96,20 @@ class EncodingTests(unittest.TestCase):
 
 class DirectiveArgsTests(unittest.TestCase):
     def test_all_args_unquoted_uniformly_with_flags(self):
-        doc = parse("## A\n[SPLIT: \"Texto na tela\" | 'mapa antigo']\n[SFX: 'whoosh']\n")
+        doc = parse("## A\n[SPLIT: \"Text on screen\" | 'old map']\n[SFX: 'whoosh']\n")
         scene = doc.scenes[0]
-        self.assertEqual(scene.layout.args, ("Texto na tela", "mapa antigo"))
+        self.assertEqual(scene.layout.args, ("Text on screen", "old map"))
         self.assertEqual(scene.layout.quoted, (True, True))
         self.assertEqual(scene.layers[0].args, ("whoosh",))
-        full = parse('## A\n[FULL: "Comenta BROLL"]\n').scenes[0].layout
-        self.assertEqual((full.args, full.quoted), (("Comenta BROLL",), (True,)))
+        full = parse('## A\n[FULL: "Comment BROLL"]\n').scenes[0].layout
+        self.assertEqual((full.args, full.quoted), (("Comment BROLL",), (True,)))
 
     def test_lettering_accepts_single_quotes(self):
-        doc = parse("## A\n[A-ROLL]\n[LETTERING: 'oi' | neon]\n")
-        self.assertEqual(doc.scenes[0].layers[0].args, ("oi", "neon"))
+        doc = parse("## A\n[A-ROLL]\n[LETTERING: 'hi' | neon]\n")
+        self.assertEqual(doc.scenes[0].layers[0].args, ("hi", "neon"))
 
     def test_arity_error_does_not_add_missing_layout(self):
-        for body in ("## A\n[BROLL]\n", "## A\n[SPLIT: um lado]\n", "## A\n[BROLL: a | b]\n", "## A\n[SPLTI: a | b]\n"):
+        for body in ("## A\n[BROLL]\n", "## A\n[SPLIT: half]\n", "## A\n[BROLL: a | b]\n", "## A\n[SPLTI: a | b]\n"):
             with self.subTest(body=body):
                 found = errors_of(body)
                 self.assertEqual(len(found), 1, found)
@@ -127,7 +127,7 @@ class DirectiveArgsTests(unittest.TestCase):
         self.assertIn("two sides", errors_of("## A\n[SPLIT: 'x | y']\n")[0][1])
         lettering = parse("## A\n[A-ROLL]\n[LETTERING: 'a | b' | neon]\n").scenes[0].layers[0]
         self.assertEqual((lettering.args, lettering.quoted), (("a | b", "neon"), (True, False)))
-        self.assertIn("BROLL accepts at most 1", errors_of("## A\n[BROLL: copo d'água | x]\n")[0][1])
+        self.assertIn("BROLL accepts at most 1", errors_of("## A\n[BROLL: the dog's bowl | x]\n")[0][1])
         apostrophe = parse('## A\n[A-ROLL]\n[LETTERING: "d\'água" | neon]\n').scenes[0].layers[0]
         self.assertEqual(apostrophe.args, ("d'água", "neon"))
         self.assertEqual(parse("## A\n[BROLL: Sampa's skyline]\n").scenes[0].layout.args, ("Sampa's skyline",))
@@ -135,35 +135,35 @@ class DirectiveArgsTests(unittest.TestCase):
 
 class PluginAndNotesTests(unittest.TestCase):
     def test_extension_needs_an_enabled_plugin(self):
-        doc = parse('## A\n[A-ROLL]\n[hf:zoom-in: "1.2" | lento]\n', plugins=frozenset({"hf"}))
+        doc = parse('## A\n[A-ROLL]\n[hf:zoom-in: "1.2" | slow]\n', plugins=frozenset({"hf"}))
         ext = doc.scenes[0].extensions[0]
-        self.assertEqual((ext.plugin, ext.name, ext.args), ("hf", "zoom-in", ("1.2", "lento")))
+        self.assertEqual((ext.plugin, ext.name, ext.args), ("hf", "zoom-in", ("1.2", "slow")))
         found = errors_of("## A\n[A-ROLL]\n[hff:zoom-in]\n", plugins=frozenset({"hf"}))
         self.assertIn("did you mean hf:zoom-in", found[0][1])
         found = errors_of("## A\n[A-ROLL]\n[hf:zoom-in]\n")
         self.assertIn("is not enabled", found[0][1])
 
     def test_enabled_plugins_reads_the_preload_inventory(self):
-        rows = [{"id": "hf", "status": "enabled"}, {"id": "velho", "status": "disabled"}]
+        rows = [{"id": "hf", "status": "enabled"}, {"id": "old", "status": "disabled"}]
         with mock.patch("getbrolls.sdk.loader.inventory", return_value=rows):
             self.assertEqual(roteiro.enabled_plugins(), frozenset({"hf"}))
-        with mock.patch("getbrolls.sdk.loader.inventory", side_effect=ValueError("plugins.json quebrado")):
+        with mock.patch("getbrolls.sdk.loader.inventory", side_effect=ValueError("broken plugins.json")):
             self.assertEqual(roteiro.enabled_plugins(), frozenset())
 
     def test_whole_line_stage_note_is_a_warning_outside_speech(self):
-        doc = parse("## A\n[A-ROLL]\n[pausa]\nOi [risos] gente.\n[olha pra câmera]\nTchau.\n")
+        doc = parse("## A\n[A-ROLL]\n[pause]\nHi [laughs] everyone.\n[looks at the camera]\nBye.\n")
         scene = doc.scenes[0]
-        self.assertEqual(scene.speech, "Oi [risos] gente.\nTchau.")
-        self.assertEqual(scene.speech_clean, "Oi gente.\nTchau.")
-        self.assertEqual(scene.notes, ("pausa", "risos", "olha pra câmera"))
+        self.assertEqual(scene.speech, "Hi [laughs] everyone.\nBye.")
+        self.assertEqual(scene.speech_clean, "Hi everyone.\nBye.")
+        self.assertEqual(scene.notes, ("pause", "laughs", "looks at the camera"))
         text = " ".join(doc.warnings)
-        self.assertIn('line 8: "[pausa]" is not a directive', text)
-        self.assertIn('line 10: "[olha pra câmera]"', text)
+        self.assertIn('line 8: "[pause]" is not a directive', text)
+        self.assertIn('line 10: "[looks at the camera]"', text)
 
     def test_links_wikilinks_and_checkboxes_are_not_notes(self):
-        scene = parse("## A\n[A-ROLL]\n- [ ] tarefa [[Nota]] e [site](https://a.b)\n").scenes[0]
+        scene = parse("## A\n[A-ROLL]\n- [ ] task [[Note]] and [site](https://a.b)\n").scenes[0]
         self.assertEqual(scene.notes, ())
-        self.assertEqual(scene.speech_clean, "- [ ] tarefa [[Nota]] e [site](https://a.b)")
+        self.assertEqual(scene.speech_clean, "- [ ] task [[Note]] and [site](https://a.b)")
 
     def test_typo_of_a_directive_is_still_an_error(self):
         self.assertIn("did you mean LETTERING", errors_of('## A\n[A-ROLL]\n[LETERING: "x"]\n')[0][1])
@@ -171,7 +171,7 @@ class PluginAndNotesTests(unittest.TestCase):
 
 class HeadingTests(unittest.TestCase):
     def test_malformed_heading_is_one_error_without_cascade(self):
-        for body in ("##Titulo\n[A-ROLL]\nFala.\n", "## \n[A-ROLL]\nFala.\n", "##\n[BROLL: x]\n"):
+        for body in ("##Title\n[A-ROLL]\nLine.\n", "## \n[A-ROLL]\nLine.\n", "##\n[BROLL: x]\n"):
             with self.subTest(body=body):
                 found = errors_of(body)
                 self.assertEqual(len(found), 1, found)
@@ -201,13 +201,11 @@ class HeadingTests(unittest.TestCase):
 
 class FrontmatterCommentTests(unittest.TestCase):
     def test_inline_comment_after_value_is_a_clear_error(self):
-        _, _, found = roteiro.parse_frontmatter(
-            ["---", "type: roteiro", "genero: reels # meu gênero", "tema: t", "---"]
-        )
+        _, _, found = roteiro.parse_frontmatter(["---", "type: roteiro", "genero: reels # my genre", "tema: t", "---"])
         self.assertEqual(found[0][0], 3)
         self.assertIn("comment at the end of the line", found[0][1])
-        meta, _, found = roteiro.parse_frontmatter(["---", "type: roteiro", "genero: reels", 'tema: "IA #1"', "---"])
-        self.assertEqual((found, meta["tema"]), ([], "IA #1"))
+        meta, _, found = roteiro.parse_frontmatter(["---", "type: roteiro", "genero: reels", 'tema: "AI #1"', "---"])
+        self.assertEqual((found, meta["tema"]), ([], "AI #1"))
 
     def test_single_quotes_work_in_frontmatter(self):
         meta, _, found = roteiro.parse_frontmatter(
@@ -219,8 +217,8 @@ class FrontmatterCommentTests(unittest.TestCase):
 class AnchorTests(unittest.TestCase):
     def test_layers_record_the_speech_line_they_precede(self):
         body = (
-            '## A\n[A-ROLL]\n[SFX: whoosh]\nUm dois três.\n\n[LETTERING: "x"]\n[pausa]\n'
-            "Quatro [risos] cinco.\n[MUSICA: fim]\n"
+            '## A\n[A-ROLL]\n[SFX: whoosh]\nOne two three.\n\n[LETTERING: "x"]\n[pause]\n'
+            "Four [laughs] five.\n[MUSICA: fim]\n"
         )
         scene = parse(body).scenes[0]
         whoosh, lettering, music = scene.layers
@@ -229,15 +227,15 @@ class AnchorTests(unittest.TestCase):
         self.assertEqual((music.anchor, music.word_offset), (roteiro.END_ANCHOR, 5))
 
     def test_anchor_indexes_speech_clean_lines(self):
-        scene = parse("## A\n[A-ROLL]\nOi.\n[risos] [pausa]\n[SFX: x]\nTchau.\n").scenes[0]
-        self.assertEqual(scene.speech_clean.split("\n"), ["Oi.", "Tchau."])
+        scene = parse("## A\n[A-ROLL]\nHi.\n[laughs] [pause]\n[SFX: x]\nBye.\n").scenes[0]
+        self.assertEqual(scene.speech_clean.split("\n"), ["Hi.", "Bye."])
         self.assertEqual((scene.layers[0].anchor, scene.layers[0].word_offset), (1, 1))
 
     def test_placeholder_left_from_skeleton_warns(self):
-        doc = parse("## A\n[BROLL: {o que aparece}]\n{a dor}\n")
+        doc = parse("## A\n[BROLL: {what appears}]\n{the pain}\n")
         text = " ".join(doc.warnings)
-        self.assertIn("line 7: {o que aparece} looks like starter text", text)
-        self.assertIn("line 8: {a dor}", text)
+        self.assertIn("line 7: {what appears} looks like starter text", text)
+        self.assertIn("line 8: {the pain}", text)
 
 
 HTML_ERROR = "HTML in the script can hide text from the review; write in plain text"
@@ -245,16 +243,16 @@ HTML_ERROR = "HTML in the script can hide text from the review; write in plain t
 
 class HtmlAndInvisibleTests(unittest.TestCase):
     def test_hidden_div_with_a_lettering_inside_is_refused(self):
-        body = '## Gancho\n[A-ROLL]\n<div hidden>\n\n[LETTERING: "COMPRE JÁ"]\n</div>\nfala visível\n'
+        body = '## Hook\n[A-ROLL]\n<div hidden>\n\n[LETTERING: "BUY NOW"]\n</div>\nvisible line\n'
         found = errors_of(body)
         self.assertEqual(found, [(8, HTML_ERROR), (11, HTML_ERROR)])
 
     def test_any_tag_in_the_body_is_refused_with_its_line(self):
         cases = {
-            '<span style="display:none">texto escondido</span> fala visível': 8,
-            "Fala com quebra<br/>no meio": 8,
-            "</b> fechando": 8,
-            "[BROLL: <o que aparece>]": 8,
+            '<span style="display:none">hidden text</span> visible line': 8,
+            "Line with a break<br/>in the middle": 8,
+            "</b> closing": 8,
+            "[BROLL: <what appears>]": 8,
             "<!DOCTYPE html>": 8,
             "<ação escondida>": 8,
         }
@@ -263,15 +261,15 @@ class HtmlAndInvisibleTests(unittest.TestCase):
                 self.assertIn((number, HTML_ERROR), errors_of(f"## A\n[A-ROLL]\n{line}\n"))
 
     def test_tag_in_a_heading_or_before_the_first_scene_is_refused(self):
-        self.assertIn((6, HTML_ERROR), errors_of("# Título <b>x</b>\n## A\n[A-ROLL]\nOi.\n"))
-        self.assertIn((6, HTML_ERROR), errors_of("## A <i>x</i>\n[A-ROLL]\nOi.\n"))
+        self.assertIn((6, HTML_ERROR), errors_of("# Title <b>x</b>\n## A\n[A-ROLL]\nHi.\n"))
+        self.assertIn((6, HTML_ERROR), errors_of("## A <i>x</i>\n[A-ROLL]\nHi.\n"))
 
     def test_less_than_that_is_not_a_tag_stays_valid(self):
-        doc = parse("## A\n[A-ROLL]\nEu <3 edição.\nSe a < b, corta.\nx <= 2 e 1<2.\n")
-        self.assertEqual(doc.scenes[0].speech_clean, "Eu <3 edição.\nSe a < b, corta.\nx <= 2 e 1<2.")
+        doc = parse("## A\n[A-ROLL]\nI <3 editing.\nIf a < b, cut.\nx <= 2 and 1<2.\n")
+        self.assertEqual(doc.scenes[0].speech_clean, "I <3 editing.\nIf a < b, cut.\nx <= 2 and 1<2.")
 
     def test_invisible_control_in_the_frontmatter_is_refused(self):
-        text = '---\ntype: roteiro\ngenero: reels\ntema: "t\u200bema"\n---\n## A\n[A-ROLL]\nOi.\n'
+        text = '---\ntype: roteiro\ngenero: reels\ntema: "t\u200bema"\n---\n## A\n[A-ROLL]\nHi.\n'
         with self.assertRaises(roteiro.RoteiroError) as ctx:
             roteiro.parse(text, plugins=frozenset())
         self.assertEqual([n for n, _ in ctx.exception.errors], [4])
@@ -289,26 +287,26 @@ class HtmlAndInvisibleTests(unittest.TestCase):
         }
         for char, name in cases.items():
             with self.subTest(name=name):
-                found = errors_of(f"## A\n[BROLL: gato{char} fofo]\nOi.\n")
+                found = errors_of(f"## A\n[BROLL: cute{char} cat]\nHi.\n")
                 self.assertEqual([n for n, _ in found], [7])
                 self.assertIn(name, found[0][1])
                 self.assertIn(f"U+{ord(char):04X}", found[0][1])
 
     def test_bom_only_at_the_start_of_the_file(self):
-        doc = roteiro.parse("\ufeff" + HEAD + "## A\n[A-ROLL]\nOi.\n", plugins=frozenset())
-        self.assertEqual(doc.scenes[0].speech, "Oi.")
+        doc = roteiro.parse("\ufeff" + HEAD + "## A\n[A-ROLL]\nHi.\n", plugins=frozenset())
+        self.assertEqual(doc.scenes[0].speech, "Hi.")
 
     def test_zero_width_joiners_stay_valid(self):
-        doc = parse("## A\n[A-ROLL]\nFamília 👨\u200d👩\u200d👧 e नमस्\u200cते.\n")
+        doc = parse("## A\n[A-ROLL]\nFamily 👨\u200d👩\u200d👧 and नमस्\u200cते.\n")
         self.assertIn("\u200d", doc.scenes[0].speech)
         self.assertIn("\u200c", doc.scenes[0].speech)
 
     def test_lone_carriage_return_is_refused_but_crlf_is_not(self):
-        found = errors_of("## A\n[A-ROLL]\nFala\rescondida\n")
+        found = errors_of("## A\n[A-ROLL]\nLine\rhidden\n")
         self.assertEqual([n for n, _ in found], [8])
         self.assertIn("CR", found[0][1])
-        doc = parse("## A\r\n[A-ROLL]\r\nOi.\r\n")
-        self.assertEqual(doc.scenes[0].speech, "Oi.")
+        doc = parse("## A\r\n[A-ROLL]\r\nHi.\r\n")
+        self.assertEqual(doc.scenes[0].speech, "Hi.")
 
 
 if __name__ == "__main__":

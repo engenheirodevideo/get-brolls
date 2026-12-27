@@ -19,13 +19,13 @@ import unittest
 import urllib.error
 from pathlib import Path
 
-# Any só aparece citado em cast("Any", ...); o pyright resolve a string, o pylint não.
+# Any only appears quoted in cast("Any", ...); pyright resolves the string, pylint does not.
 from typing import Any, cast  # pylint: disable=unused-import
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _portable import unlink_frozen
 
 from getbrolls import cli, http, instagram_media, media, providers, queue, runtime, social
@@ -278,7 +278,7 @@ class MediaErrorSeparationTests(unittest.TestCase):
 class DrawtextCacheTests(unittest.TestCase):
     def setUp(self):
         media._DRAWTEXT.clear()
-        # Ciclo de vida cobre o teste inteiro; a limpeza já é feita via addCleanup.
+        # The lifetime covers the whole test; addCleanup does the cleanup.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.env_patch = patch.dict("os.environ", {"GB_CACHE_DIR": self.tmp.name})
@@ -316,7 +316,7 @@ class DrawtextCacheTests(unittest.TestCase):
         try:
             with (
                 patch.object(media, "tool_path", return_value=str(self.ffmpeg_file)),
-                patch.object(media, "run", side_effect=ValueError("ffmpeg não encontrado")),
+                patch.object(media, "run", side_effect=ValueError("ffmpeg not found")),
             ):
                 self.assertFalse(media.drawtext_available())
         finally:
@@ -456,7 +456,7 @@ class ProviderErrorAuditedTests(unittest.TestCase):
         args = __import__("argparse").Namespace(command="status", project=None)
 
         def boom(_args):
-            raise ProviderError("fonte recusou")
+            raise ProviderError("the source refused")
 
         with self.assertRaises(runtime.OperationError) as ctx:
             runtime.audited(args, boom)
@@ -467,7 +467,7 @@ class ProviderErrorAuditedTests(unittest.TestCase):
         args = __import__("argparse").Namespace(command="status", project=None)
 
         def boom(_args):
-            raise ProviderError("fonte recusou")
+            raise ProviderError("the source refused")
 
         with self.assertRaises(runtime.OperationError) as ctx:
             runtime.audited(args, boom)
@@ -541,7 +541,7 @@ class MultilineWarningsTests(unittest.TestCase):
 class DrawtextProbeFailureNotCachedTests(unittest.TestCase):
     def setUp(self):
         media._DRAWTEXT.clear()
-        # Ciclo de vida cobre o teste inteiro; a limpeza já é feita via addCleanup.
+        # The lifetime covers the whole test; addCleanup does the cleanup.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.env_patch = patch.dict("os.environ", {"GB_CACHE_DIR": self.tmp.name})
@@ -562,7 +562,7 @@ class DrawtextProbeFailureNotCachedTests(unittest.TestCase):
                     os.environ.pop(other, None)
                     with (
                         patch.object(media, "tool_path", return_value=str(self.ffmpeg_file)),
-                        patch.object(media, "run", side_effect=ValueError("ffmpeg não encontrado")),
+                        patch.object(media, "run", side_effect=ValueError("ffmpeg not found")),
                     ):
                         self.assertFalse(media.drawtext_available())
                     cache_path = media._drawtext_cache_path(str(self.ffmpeg_file))
@@ -691,7 +691,7 @@ class CacheAndBodyReadNarrowingTests(unittest.TestCase):
             token = runtime.ACTIVE.set(event)
             try:
                 with patch.dict("os.environ", {"GETBROLLS_CACHE_DIR": tmp}):
-                    os.environ.pop("GB_CACHE_DIR", None)  # o nome novo venceria o antigo
+                    os.environ.pop("GB_CACHE_DIR", None)  # the new name would win over the old one
                     cache_path = Path(tmp) / (hashlib.sha256(b"https://example.org/api").hexdigest() + ".json")
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     cache_path.write_bytes(b"not valid json")
@@ -719,13 +719,13 @@ class StderrTailTotalLengthCapTests(unittest.TestCase):
 
 
 class RecoveredWriteReportingTests(unittest.TestCase):
-    """A gravação interrompida que um comando retoma não é a gravação desse comando."""
+    """The interrupted write that a command finishes is not that command's own write."""
 
     def test_recovery_is_not_reported_as_this_commands_commit(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             event = {
-                "transaction": "interrompida:0",
+                "transaction": "interrupted:0",
                 "at": "2026-10-07T12:00:00+00:00",
                 "operation": "fixture",
                 "id": None,
@@ -734,7 +734,7 @@ class RecoveredWriteReportingTests(unittest.TestCase):
             }
             ledger.pending.write_text(json.dumps({"data": ledger.data, "events": [event]}), encoding="utf-8")
             error = run_cli(
-                "approve", "--candidate", "nope", "--by", "reviewer", "--statement", "aprovo", project=tmp, expect=1
+                "approve", "--candidate", "nope", "--by", "reviewer", "--statement", "approved", project=tmp, expect=1
             )
             self.assertFalse(ledger.pending.exists())
         self.assertIs(False, error["state_committed"])
@@ -744,19 +744,19 @@ class RecoveredWriteReportingTests(unittest.TestCase):
         self.assertIn("recovered=true", error["hint"])
 
     def test_the_commit_hint_wins_when_the_command_also_recovered(self):
-        # `roteiro` abre o Ledger (que pode concluir a gravação de outro) e grava: com os dois,
-        # a dica não pode dizer que este comando não gravou nada.
+        # `roteiro` opens the Ledger (which may finish the write of another command) and writes: with both,
+        # the hint cannot say that this command wrote nothing.
         both = {"state_committed": True, "recovered": True}
         hint = runtime._error_hint  # pylint: disable=protected-access
         self.assertIsNone(hint("roteiro", both))
         self.assertIn("review", hint("approve", both) or "")
         self.assertIn("deliver", hint("deliver", {**both, "delivery_conflicts": True}) or "")
-        # Sem conflito de entrega, o `deliver` que gravou o estado (a troca de formato) leva a de `review`.
+        # With no delivery conflict, the `deliver` that wrote the state (the format change) gets the `review` hint.
         self.assertIn("review", hint("deliver", both) or "")
 
     def test_the_recovered_hint_does_not_promise_that_nothing_was_written(self):
-        # Prévias e GIFs vão para o disco antes do journal: `state_committed=false` só diz que
-        # o estado do projeto (o manifesto) não foi gravado.
+        # Previews and GIFs go to disk before the journal: `state_committed=false` only says that
+        # the state of the project (the manifest) was not written.
         text = runtime._error_hint("preview", {"recovered": True}) or ""  # pylint: disable=protected-access
         self.assertIn("recovered=true", text)
         self.assertIn("state_committed=false", text)
@@ -766,22 +766,22 @@ class RecoveredWriteReportingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             Ledger(tmp)
             error = run_cli(
-                "approve", "--candidate", "nope", "--by", "reviewer", "--statement", "aprovo", project=tmp, expect=1
+                "approve", "--candidate", "nope", "--by", "reviewer", "--statement", "approved", project=tmp, expect=1
             )
         self.assertIs(False, error["recovered"])
         self.assertNotIn("hint", error)
 
 
 def _delivered_candidate(source_id, title):
-    """Candidato já coletado e conferido, com clipe e contact sheet próprios."""
+    """Candidate already collected and verified, with its own clip and contact sheet."""
     c = candidate("local", source_id, title, source_url="https://example.org/" + source_id)
     set_segment(c, 0, 2)
     c["creator"]["name"] = "creator"
     c["preview"]["contact_sheet_path"] = f"previews/{source_id}.jpg"
     c["approval"] = {"status": "approved", "by": "reviewer", "at": now(), "revision": 1}
-    c["approval"].update({"channel": "chat", "statement": "aprovo"})
+    c["approval"].update({"channel": "chat", "statement": "approved"})
     c["rights"]["status"] = "permitted"
-    c["rights"]["evidence"] = ["Condições conferidas na página da fonte"]
+    c["rights"]["evidence"] = ["Conditions checked on the source page"]
     c["output"] = {"path": f"clips/{source_id}.mp4", "sha256": "a" * 64, "verified": True}
     c["state"] = "verified"
     return c
@@ -792,31 +792,31 @@ def _store(ledger, c):
     ledger.save_many("fixture", [stored])
     for rel in (stored["output"]["path"], stored["preview"]["contact_sheet_path"]):
         (ledger.root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (ledger.root / rel).write_bytes(b"conteudo de " + rel.encode())
+        (ledger.root / rel).write_bytes(b"content of " + rel.encode())
 
 
 class DeliverConflictHintTests(unittest.TestCase):
     def test_deliver_conflict_hint_talks_about_the_conflict(self):
-        # Os itens sem conflito já foram entregues (state_committed=true), mas regenerar o
-        # Storyboard não resolve nada: o que falta é resolver o arquivo em conflito.
+        # The items without a conflict were already delivered (state_committed=true), but generating the
+        # Storyboard again solves nothing: the file in conflict is what still has to be resolved.
         with tempfile.TemporaryDirectory() as tmp:
-            _store(Ledger(tmp), _delivered_candidate("a", "Palco"))
+            _store(Ledger(tmp), _delivered_candidate("a", "Stage"))
             first = run_cli("deliver", project=tmp)
             media = Path(tmp) / first["items"][0]["path"]
             unlink_frozen(media)
-            media.write_bytes(b"edicao da pessoa")
-            _store(Ledger(tmp), _delivered_candidate("b", "Outro"))
+            media.write_bytes(b"edited by the person")
+            _store(Ledger(tmp), _delivered_candidate("b", "Other"))
             error = run_cli("deliver", project=tmp, expect=1)
         self.assertIs(True, error["state_committed"])
         self.assertNotIn("review", error["hint"])
         self.assertIn("deliver", error["hint"])
         self.assertIn("conflict", error["hint"])
-        # A marca que escolhe a dica é interna: não entra no JSON de erro.
+        # The mark that chooses the hint is internal: it does not go into the error JSON.
         self.assertNotIn("delivery_conflicts", error)
 
     def test_a_deliver_refused_after_a_format_commit_gets_the_review_hint(self):
-        # A troca de formato grava `format_changed` antes de o `deliver` recusar o BRIEF.md
-        # inválido: o estado foi gravado, mas nada foi entregue e não há conflito nenhum.
+        # The format change writes `format_changed` before `deliver` refuses the BRIEF.md that is
+        # not valid: the state was written, but nothing was delivered and there is no conflict at all.
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             c = candidate("local", "seen", "Synthetic", "https://example.org/a")

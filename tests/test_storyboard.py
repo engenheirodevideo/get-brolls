@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls.ledger import Ledger
@@ -15,9 +15,9 @@ from getbrolls.storyboard import render_page
 
 class StoryboardTest(unittest.TestCase):
     def test_empty_and_escaped_portable_review(self):
-        page = render_page([], title="Teste <script>")
+        page = render_page([], title="Test <script>")
         self.assertIn("Nothing here yet", page)
-        self.assertIn("Teste &lt;script&gt;", page)
+        self.assertIn("Test &lt;script&gt;", page)
         self.assertNotIn("data:font/ttf;base64,", page)
         self.assertIn("system-ui", page)
 
@@ -25,17 +25,17 @@ class StoryboardTest(unittest.TestCase):
         page = render_page(
             [
                 {
-                    "title": "Plano <1>",
-                    "content": "<p>Fonte verificada</p>",
-                    "narration": "Fala & contexto",
+                    "title": "Shot <1>",
+                    "content": "<p>Verified source</p>",
+                    "narration": "Line & context",
                     "time": "2–8 s",
                 }
             ]
         )
-        self.assertIn("Plano &lt;1&gt;", page)
+        self.assertIn("Shot &lt;1&gt;", page)
         self.assertIn('data-index="0"', page)
         self.assertIn('id="shot-0"', page)
-        self.assertIn("Fala &amp; contexto", page)
+        self.assertIn("Line &amp; context", page)
 
     def test_rendered_storyboard_uses_current_logo(self):
         logo = ROOT / "assets" / "brand-logo.png"
@@ -48,11 +48,11 @@ class StoryboardTest(unittest.TestCase):
 
 
 def render_one(**overrides):
-    """Um candidato de YouTube renderizado pelo pipeline real, do ledger ao HTML."""
+    """A YouTube candidate rendered by the real pipeline, from the ledger to the HTML."""
 
     with tempfile.TemporaryDirectory() as d:
         ledger = Ledger(d)
-        c = candidate("youtube", "abc", "Foguete decolando")
+        c = candidate("youtube", "abc", "Rocket lifting off")
         c["source_url"] = "https://www.youtube.com/watch?v=abc"
         set_segment(c, 7, 12)
         c["preview"].update(overrides)
@@ -98,7 +98,7 @@ class ContactSheetRenderingTest(unittest.TestCase):
         self.assertIn('<span class="preview-badge">image only</span>', page)
         self.assertNotIn("Shot from the video", page)
         self.assertNotIn('alt="Preview', page)
-        self.assertIn('alt="Source thumbnail: Foguete decolando"', page)
+        self.assertIn('alt="Source thumbnail: Rocket lifting off"', page)
 
 
 class StoryboardV2Test(unittest.TestCase):
@@ -108,15 +108,15 @@ class StoryboardV2Test(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             ledger = Ledger(d)
-            bare = candidate("youtube", "one", "Sem prévia ainda")
+            bare = candidate("youtube", "one", "No preview yet")
             bare["source_url"] = "https://www.youtube.com/watch?v=one"
             bare["preview"]["poster_url"] = "https://i.ytimg.com/vi/one/hq.jpg"
-            shown = candidate("youtube", "two", "Foguete <decolando>")
+            shown = candidate("youtube", "two", "Rocket <lifting off>")
             shown["source_url"] = "https://www.youtube.com/watch?v=two"
             shown["creator"]["name"] = "KHOU 11"
             shown["media"]["duration_s"] = 122.0
             set_segment(shown, 59, 65)
-            shown["narration"] = "e o foguete saiu do chão"
+            shown["narration"] = "and the rocket left the ground in Alcântara"
             shown["preview"].update(
                 poster_path="previews/b-poster.jpg",
                 gif_path="previews/b.gif",
@@ -139,16 +139,16 @@ class StoryboardV2Test(unittest.TestCase):
         # Source card, speech bubble and the three decisions.
         self.assertIn('<a class="source-link-card" href="https://www.youtube.com/watch?v=two"', page)
         self.assertIn('<span class="source-domain">youtube.com</span>', page)
-        self.assertIn("<strong>Foguete &lt;decolando&gt;</strong>", page)
+        self.assertIn("<strong>Rocket &lt;lifting off&gt;</strong>", page)
         self.assertIn("<p>cut 0:59.0–1:05.0 of 2:02.0</p>", page)
         self.assertIn("Why this one:", page)
         self.assertIn("Can you use it? not checked yet", page)
         self.assertIn('<span class="cut-position"', page)
         self.assertIn("Open the original source ↗", page)
         self.assertIn('<span class="script-label">Script line</span>', page)
-        self.assertIn("“e o foguete saiu do chão”", page)
-        # Três botões: "outra fonte" virou caixinha dentro de "Pedir ajuste"; o valor
-        # exportado `alternative` segue existindo no JS/no schema.
+        self.assertIn("“and the rocket left the ground in Alcântara”", page)
+        # Three buttons: "another source" became a checkbox inside "Ask for changes"; the exported
+        # value `alternative` still exists in the JS and in the schema.
         for decision in ("approved", "changes", "rejected"):
             self.assertIn(f'data-decision="{decision}"', page)
         self.assertNotIn('data-decision="alternative"', page)
@@ -161,7 +161,7 @@ class StoryboardV2Test(unittest.TestCase):
         self.assertIn('id="shot-0" data-preview="0"', page)
         self.assertIn('id="shot-1" data-preview="1"', page)
         self.assertIn('data-animated-thumb="previews/b.gif"', page)
-        # The old toolbar and the "Revisar trecho" panel are gone.
+        # The old toolbar and the "Review shot" panel are gone.
         self.assertNotIn('<section class="review-toolbar">', page)
         self.assertNotIn("Review shot", page)
 
@@ -173,10 +173,10 @@ class StoryboardV2Test(unittest.TestCase):
 
 
 class PanelStringsSnapshotTest(unittest.TestCase):
-    """As frases do painel de decisão: mudá-las é decisão de produto, não refactor.
+    """The sentences of the decision panel: changing them is a product decision, not a refactor.
 
-    `REVIEW_PANEL` e as mensagens do `review.js` ficam presos aqui: quem trocar um
-    texto vê o teste vermelho e decide de propósito.
+    `REVIEW_PANEL` and the `review.js` messages are pinned here: whoever changes a
+    text sees the test go red and decides on purpose.
     """
 
     ASSETS = ROOT / "assets"
@@ -236,8 +236,8 @@ class PanelStringsSnapshotTest(unittest.TestCase):
             self.assertIn(f'{state}: "{label}"', js)
 
     def test_a_refused_save_shows_the_server_reason_after_the_download(self):
-        """O `serve` responde a gravação recusada com `{"error": …}`; a página lê esse
-        motivo e só o escreve depois do download, que limpa o aviso ao terminar."""
+        """`serve` answers a refused save with `{"error": …}`; the page reads that
+        reason and writes it only after the download, which clears the notice when it ends."""
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
         self.assertIn(".catch(() => ({}))", js)
         self.assertIn("throw Object.assign(new Error(String(response.status)), { reason: body.error });", js)
@@ -246,25 +246,25 @@ class PanelStringsSnapshotTest(unittest.TestCase):
         self.assertLess(failure.index("download(result);"), failure.index("note(error.reason"))
 
     def test_the_live_region_is_mounted_empty_at_load_without_a_timer(self):
-        """Determinismo: a região viva existe desde o load e o export só troca o texto."""
+        """Determinism: the live region exists from load on, and the export only changes the text."""
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
         self.assertIn('<p class="export-done" role="status" aria-live="polite"></p>', js)
         self.assertIn('const done = document.querySelector(".export-done");', js)
-        # O `setTimeout(…, 100)` que atrasava o anúncio saiu de cena.
+        # The `setTimeout(…, 100)` that delayed the announcement is gone.
         self.assertNotIn("bar.after(done)", js)
         self.assertNotIn("}, 100);", js)
-        # O único `setTimeout` que sobra é o `revokeObjectURL`, que não é anúncio.
+        # The only `setTimeout` left is the one for `revokeObjectURL`, which is not an announcement.
         self.assertEqual(1, js.count("setTimeout("))
         self.assertIn("setTimeout(() => URL.revokeObjectURL(url), 1000);", js)
-        # Vazia ela não pinta faixa nenhuma na página.
+        # Empty, it paints no strip on the page.
         self.assertIn(".export-done:empty{display:none}", (self.ASSETS / "review.css").read_text(encoding="utf-8"))
 
     def test_the_panel_column_has_no_fixed_width_that_would_overflow_375px(self):
-        """375 px sem overflow: nada no painel pode ter largura fixa maior que isso."""
+        """375 px without overflow: nothing in the panel may have a fixed width larger than that."""
 
         css = (self.ASSETS / "review.css").read_text(encoding="utf-8")
         for value in re.findall(r"(?:^|[;{])\s*(?:min-)?width:\s*(\d+)px", css):
-            self.assertLessEqual(int(value), 375, f"largura fixa de {value}px estoura a tela de 375 px")
+            self.assertLessEqual(int(value), 375, f"a fixed width of {value}px overflows the 375 px screen")
 
 
 class AssembledSceneTest(unittest.TestCase):
@@ -323,9 +323,9 @@ class ReviewFlowTest(unittest.TestCase):
     def test_line_then_source_then_decision(self):
         with tempfile.TemporaryDirectory() as d:
             ledger = Ledger(d)
-            c = candidate("youtube", "abc", "Foguete decolando")
+            c = candidate("youtube", "abc", "Rocket lifting off")
             c["source_url"] = "https://www.youtube.com/watch?v=abc"
-            c["narration"] = "e o foguete saiu do chão"
+            c["narration"] = "and the rocket left the ground in Alcântara"
             set_segment(c, 7, 12)
             c["preview"].update(poster_path="previews/a-poster.jpg", contact_sheet_path="previews/a-sheet.jpg")
             ledger.data["items"].append(c)
@@ -333,7 +333,12 @@ class ReviewFlowTest(unittest.TestCase):
         panel = page[page.index("<template") :].split("</template>")[0]
         order = [
             panel.index(mark)
-            for mark in ("e o foguete saiu do chão", "source-link-card", "contact-sheet", 'data-decision="approved"')
+            for mark in (
+                "and the rocket left the ground in Alcântara",
+                "source-link-card",
+                "contact-sheet",
+                'data-decision="approved"',
+            )
         ]
         self.assertEqual(sorted(order), order)
 
@@ -343,9 +348,9 @@ class ReviewFlowTest(unittest.TestCase):
             self.assertIn(f'data-decision="{state}" data-key="{key}" aria-keyshortcuts="{key}"', page)
 
     def test_the_selector_says_the_position(self):
-        page = render_page([{"title": "Um", "content": ""}, {"title": "Dois", "content": ""}])
-        self.assertIn('<option value="0">1 of 2 · Um</option>', page)
-        self.assertIn('<option value="1">2 of 2 · Dois</option>', page)
+        page = render_page([{"title": "One", "content": ""}, {"title": "Two", "content": ""}])
+        self.assertIn('<option value="0">1 of 2 · One</option>', page)
+        self.assertIn('<option value="1">2 of 2 · Two</option>', page)
 
     def test_navigation_keeps_working_after_the_controls_move_into_the_viewer(self):
         """`review.js` moves prev/select/next; looking them up again by id after the viewer was
@@ -403,13 +408,13 @@ class ReviewFlowTest(unittest.TestCase):
 
 
 class GalleryThumbnailFallbackTest(unittest.TestCase):
-    """Sem imagem, a miniatura diz só a tarja; a frase longa fica no detalhe."""
+    """Without an image, the thumbnail says only the badge; the long sentence stays in the detail."""
 
     def test_the_gallery_fallback_is_the_badge_text_and_the_panel_keeps_the_long_one(self):
-        page = render_page([{"title": "Sem imagem", "content": "<p>x</p>", "no_preview": True}])
+        page = render_page([{"title": "No image", "content": "<p>x</p>", "no_preview": True}])
         self.assertIn('<div class="thumbs"><span class="placeholder">image only</span>', page)
         self.assertIn('<span class="preview-badge">image only</span>', page)
-        # O cartão da galeria não repete a explicação comprida.
+        # The gallery card does not repeat the long explanation.
         gallery = page.split('<div class="gallery">')[1].split("<template")[0]
         self.assertNotIn("No moving preview", gallery)
 

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Baixa e mescla pares de configs curl de vídeo/áudio de Reels do Instagram.
+"""Download and merge pairs of curl configs for the video/audio of Instagram Reels.
 
-Um navegador autorizado captura URLs diretas da CDN como arquivos de config curl, um
-config somente vídeo e um config somente áudio. Este script baixa ou reaproveita as
-partes, mescla com ffmpeg e verifica os streams/hash de áudio da saída.
+An authorized browser captures direct CDN URLs as curl config files, one video-only config and
+one audio-only config. This script downloads or reuses the parts, merges them with ffmpeg and
+verifies the streams and the audio hash of the output.
 
-Nunca imprime URLs assinadas da CDN. Lotes têm ritmo (pausa aleatória entre stems, teto
-por execução) e param no primeiro HTTP 401/403/429 para nunca martelar uma conta enquanto a
-CDN já está recusando. Três casos, porque esperar só serve a um deles: um 429 é limite de
-ritmo (cooldown, espere e volte ao mesmo escopo); um 403 cuja URL assinada tem `oe` no
-passado é URL expirada (falha do item, recapture pela mesma rota autorizada); qualquer outro
-401/403 é recusa (o lote termina, sem cooldown e sem horário para voltar: diagnostique).
+It never prints signed CDN URLs. Batches are paced (a random pause between stems, a limit per
+run) and stop at the first HTTP 401/403/429, so that an account is never hammered while the CDN
+is already refusing. There are three cases, because waiting helps only one of them: a 429 is a
+rate limit (cooldown: wait and go back to the same scope); a 403 whose signed URL has an `oe` in
+the past is an expired URL (the item fails; recapture through the same authorized route); any other
+401/403 is a refusal (the batch ends, with no cooldown and no time to come back: diagnose).
 """
 
 # pylint: disable=missing-function-docstring,too-many-arguments,too-many-locals
@@ -75,12 +75,12 @@ if __package__:
     )
     from .runtime import redact
     from .sdk import schemas
-else:  # Executado diretamente como `python3 scripts/getbrolls/instagram_pairs.py`, per docs/GUIDE.md.
-    # Também roda como `python -m getbrolls.instagram_pairs`; este ramo é só o modo script.
-    # Rodado como arquivo, a pasta deste módulo entra em `sys.path`, e o `queue.py`/`http.py`
-    # do pacote encobririam os da stdlib (`logging.handlers` importa `queue`).
-    # Só este módulo, o ponto de entrada, faz esse ajuste: os irmãos `instagram_*` são sempre carregados
-    # como `getbrolls.instagram_*` e usam importações relativas simples.
+else:  # Run directly as `python3 scripts/getbrolls/instagram_pairs.py`, per docs/GUIDE.md.
+    # It also runs as `python -m getbrolls.instagram_pairs`; this branch is only the script mode.
+    # When it runs as a file, the folder of this module goes into `sys.path`, and the `queue.py`/`http.py`
+    # of the package would shadow the stdlib ones (`logging.handlers` imports `queue`).
+    # Only this module, the entry point, makes this adjustment: the `instagram_*` siblings are always loaded
+    # as `getbrolls.instagram_*` and use simple relative imports.
     _package_dir = Path(__file__).resolve().parent
     sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != _package_dir]
     sys.path.insert(0, str(_package_dir.parent))
@@ -352,7 +352,7 @@ def _add_pace_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Monta o parser de argumentos do comando de pares."""
+    """Build the argument parser of the pairs command."""
     parser = argparse.ArgumentParser(
         description=(
             "Download/merge pairs of video+audio curl configs of Instagram Reels without printing signed URLs."
@@ -375,7 +375,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def write_summary(path: Path | None, summary: dict) -> None:
-    """Grava o resumo incremental; um OSError vira WARNING e não interrompe o lote."""
+    """Write the incremental summary; an OSError becomes a WARNING and does not stop the batch."""
     if path is None:
         return
     try:
@@ -408,7 +408,7 @@ def _skip(results: list[dict], stem: str, reason: str) -> None:
 
 
 def _pause_before(stem: str, low: int, high: int) -> None:
-    """Pausa aleatória para o lote nunca bater na CDN no ritmo de uma máquina."""
+    """Random pause, so that the batch never hits the CDN at the pace of a machine."""
     pause = random.uniform(low, high)  # noqa: S311 - pacing jitter, not security
     print(f"-- pacing: waiting {pause:.1f}s before {stem}", file=sys.stderr)
     logs.event(_log, logging.DEBUG, "pace", wait_s=round(pause, 1))
@@ -448,19 +448,19 @@ def _recorded(args, record, *what):
 def _record_failure(
     results: list[dict], stem: str, exc: BaseException, args
 ) -> tuple[str | None, BaseException | None]:
-    """Registra o stem com falha e diz se (e por que) o resto do lote para."""
+    """Record the failed stem and say whether (and why) the rest of the batch stops."""
     if isinstance(exc, CollectError):
         reason = exc.message
         cooldown = exc.cooldown
     else:
-        # Uma exceção inesperada (não CollectError) não pode derrubar o resumo: registra
-        # com o nome do tipo e trata como qualquer outra falha.
+        # An unexpected exception (not a CollectError) must not bring down the summary: record it
+        # with the type name and treat it like any other failure.
         reason = redact(f"{type(exc).__name__}: {exc}")
         cooldown = False
     results.append({"stem": stem, "status": "failed", "reason": reason})
     if getattr(exc, "refused", False):
-        # Recusa de acesso: o lote termina pelo mesmo caminho de qualquer erro fatal, com ou sem
-        # --continue-on-error. A fila ganha uma parada, nunca um cooldown nem um horário.
+        # Access refusal: the batch ends by the same path as any fatal error, with or without
+        # --continue-on-error. The queue gets a stop, never a cooldown or a time.
         status = getattr(exc, "http_status", None)
         stopped_at = _recorded(args, record_queue_refusal, reason, f"http_{status}")
         logs.event(_log, logging.WARNING, "refused", http_status=status, stop_recorded=bool(stopped_at))
@@ -482,13 +482,13 @@ def _record_failure(
     if not args.continue_on_error:
         return "aborted", exc
     if getattr(exc, "expired", False):
-        # URLs capturadas juntas vencem juntas: o resto do lote espera a recaptura, sem um pedido por item.
+        # URLs captured together expire together: the rest waits for the recapture, without one request per item.
         return "recapture", None
     return None, None
 
 
 def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR0915 - pace/cap/hold/summary loop
-    """Processa stems em ordem com ritmo, teto por execução, resumo incremental e detecção de bloqueio."""
+    """Process stems in order with pacing, a limit per run, an incremental summary and block detection."""
     # pylint: disable=too-many-branches  # the same loop the noqa above names
     low, high = parse_pace(args.pace)
     if args.max_per_run < 1:
@@ -505,7 +505,7 @@ def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR09
         )
 
     try:
-        # Valida que o caminho do resumo é gravável antes do primeiro stem.
+        # Check that the summary path is writable before the first stem.
         write_summary(args.summary_json, snapshot())
         for stem, video_config, audio_config in pairs:
             if stop_reason:
@@ -568,9 +568,9 @@ def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR09
 
 
 def refuse_when_stopped(pairs, args) -> None:
-    """Lê `work/queue.json` (só leitura) antes de qualquer pedido: parada ou cooldown em vigor, o lote não sai.
+    """Read `work/queue.json` (read-only) before any request: a stop or cooldown in effect holds the batch.
 
-    Uma fila ilegível, ou o módulo da fila indisponível, também recusa: sem saber, não se pede.
+    An unreadable queue, or an unavailable queue module, also refuses: without knowing, it sends no request.
     """
     held = _queue_hold(args)
     if held is None:
@@ -642,8 +642,8 @@ def _main(argv: list[str] | None = None) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Run the batch and release the log file when it ends, however it ends."""
     for stream in (sys.stdout, sys.stderr):
-        # UTF-8 like `getbrolls` itself: a Windows pipe defaults to cp1252, and the
-        # help and the errors are in Portuguese. TextIO does not declare `reconfigure`.
+        # UTF-8 like `getbrolls` itself: a Windows pipe defaults to cp1252, and the paths in the
+        # output can have characters outside it. TextIO does not declare `reconfigure`.
         with contextlib.suppress(AttributeError, OSError):
             stream.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
     try:

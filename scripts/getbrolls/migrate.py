@@ -1,11 +1,11 @@
-"""`migrate`: adota o layout 1 num projeto antigo acrescentando só o `project.json`.
+"""`migrate`: adopts layout 1 in an old project by adding only `project.json`.
 
-Nenhum arquivo é movido, renomeado, copiado ou apagado. `--action plan` mostra o que seria
-gravado sem tomar trava nem criar nada; `--action apply` grava o `project.json`. O id é
-sempre o que o `plan` mostrou: o `project_id` do manifesto quando é um uuid (em
-minúsculas), um uuid derivado dele (uuid5) quando é outro texto, e só sem nenhum
-`project_id` um id novo, gerado no `apply` (o `plan` diz "será gerado"). Projeto que já
-tem `project.json` válido não tem nada a migrar: `plan` e `apply` saem com 0 e
+No file is moved, renamed, copied or deleted. `--action plan` shows what would be
+written without taking a lock or creating anything; `--action apply` writes `project.json`. The id is
+always the one that `plan` showed: the `project_id` of the manifest when it is a uuid (in
+lowercase), a uuid derived from it (uuid5) when it is another text, and only without any
+`project_id` a new id, generated in `apply` (`plan` says that it "will be generated"). A project that
+already has a valid `project.json` has nothing to migrate: `plan` and `apply` exit with 0 and
 `changed: false`.
 """
 
@@ -20,15 +20,15 @@ from .runtime import record_warning
 
 _log = logs.get("migrate")
 
-# Espaço dos ids derivados de um `project_id` antigo que não é uuid: o mesmo texto vira
-# sempre o mesmo id, no `plan` e no `apply`.
+# Namespace of the ids derived from an old `project_id` that is not a uuid: the same text always
+# becomes the same id, in `plan` and in `apply`.
 _LEGACY_ID_NAMESPACE = uuid.UUID("5b0f6d52-8a57-4f0c-9d1e-0c9a3f7b2e61")
 
 ACTIONS = ("plan", "apply")
 
 
 def _refused(reason, exc):
-    """Registra a recusa (`migrate_refused`: motivo e `error_code`) e devolve `exc` para levantar."""
+    """Log the refusal (`migrate_refused`: reason and `error_code`) and return `exc` to be raised."""
     return logs.refusal(_log, "migrate_refused", exc, reason=reason)
 
 
@@ -54,7 +54,7 @@ def _refuse_when_not_adoptable(project):
 
 
 def _roteiro_client(project):
-    """O `cliente` do frontmatter do ROTEIRO.md do getbrolls, ou `None`; nunca levanta."""
+    """The `cliente` of the frontmatter of the getbrolls ROTEIRO.md, or `None`; it never raises."""
     try:
         if not roteiro_frontmatter.is_roteiro(project):
             return None
@@ -73,10 +73,10 @@ def _legacy_clips(project):
 
 
 def _manifest_id(project):
-    """(id que o `project.json` vai ter ou `None` quando será gerado, notas sobre ele, de onde vem).
+    """(id that `project.json` will have, or `None` when it will be generated, notes about it, where it comes from).
 
-    De onde vem: `manifest` (o do manifesto, já uuid), `normalized` (o do manifesto em minúsculas),
-    `derived` (uuid5 de um texto que não é uuid) ou `generated` (o manifesto não tem id)."""
+    Where it comes from: `manifest` (the one in the manifest, already a uuid), `normalized` (that one in lowercase),
+    `derived` (uuid5 of a text that is not a uuid) or `generated` (the manifest has no id)."""
     try:
         raw = Ledger(project, recover=False).data.get("project_id")
     except (OSError, ValueError):
@@ -163,11 +163,11 @@ def _nothing_to_migrate(project, found, action):
 
 
 def run(args):
-    """`migrate --action plan|apply`; `ValueError` quando o projeto não pode ser adotado."""
+    """`migrate --action plan|apply`; `ValueError` when the project cannot be adopted."""
     project = Path(args.project).expanduser().resolve()
     if not strict_is_dir(project):
         raise _refused(
-            # A pasta como a pessoa a digitou: resolvida, um link no caminho mudaria a grafia.
+            # The folder as the person typed it: resolved, a link in the path would change the spelling.
             "not_a_folder",
             ValueError(
                 f"{getattr(args, 'project_typed', None) or args.project} is not a folder. Point --project "
@@ -204,12 +204,12 @@ def run(args):
         record_warning("MIGRATE_BROLL_EXISTS", note)
     if doc["id"] is None:
         doc = {**doc, "id": layout.new_project_doc()["id"]}
-    # Uma linha `migrate.apply`, emitida no fim do bloco: já com o log do projeto ligado.
+    # One `migrate.apply` line, emitted at the end of the block: by then the project log is on.
     with effects.op("migrate.apply", project / layout.PROJECT_FILE):
-        # A trava do projeto só agora, depois de conferir que a pasta existe e pode ser adotada.
+        # The project lock only now, after checking that the folder exists and can be adopted.
         with runtime.project_lock(project):
             layout.write_project(project, doc)
-        # Sem `brolls/` o log do projeto estava desligado até aqui: a trava acabou de criá-la.
+        # Without `brolls/` the project log was off until here: the lock has just created the folder.
         logs.enable_project(project)
     logs.event(
         _log,

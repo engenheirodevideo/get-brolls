@@ -1,8 +1,8 @@
-"""`getbrolls.effects`: uma linha `event=op` por operação, com as chaves do esquema, o `error_code`
-da CLI, o alvo redigido, e nunca derrubando a operação quando o log falha.
+"""`getbrolls.effects`: one `event=op` line per operation, with the keys of the schema, the `error_code`
+of the CLI, the redacted target, and never breaking the operation when the log fails.
 
-O emissor (`logs.event`) é trocado por um gravador: os testes conferem os campos que ele
-recebeu, nunca o texto de uma linha.
+The emitter (`logs.event`) is replaced by a recorder: the tests check the fields it
+received, never the text of a line.
 """
 
 import contextlib
@@ -21,8 +21,8 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _fake_secrets import joined
 from _listing import visible_names
 from _override import override
@@ -40,7 +40,7 @@ POSIX = os.name != "nt"
 
 
 class Recorder:
-    """Faz as vezes de `logs.event`: guarda `(nível, evento, campos)` de cada chamada."""
+    """Stands in for `logs.event`: keeps `(level, event, fields)` of each call."""
 
     def __init__(self):
         self.calls = []
@@ -54,7 +54,7 @@ class Recorder:
     def one(self):
         found = self.ops()
         if len(found) != 1:
-            raise AssertionError(f"esperava 1 linha op, achei {len(found)}: {found}")
+            raise AssertionError(f"expected 1 op line, found {len(found)}: {found}")
         return found[0]
 
 
@@ -66,21 +66,21 @@ class EffectsCase(unittest.TestCase):
         patcher = mock.patch.object(logs, "event", self.recorder)
         patcher.start()
         self.addCleanup(patcher.stop)
-        # O logger do effects responde que quer a linha mesmo sem handler configurado.
+        # The logger of effects says that it wants the line even with no handler configured.
         enabled = mock.patch.object(effects._logger, "isEnabledFor", return_value=True)
         enabled.start()
         self.addCleanup(enabled.stop)
-        # Sem projeto configurado por outro teste: os caminhos do tmp não viram relativos a ele.
+        # No project configured by another test: the paths of the temp folder do not become relative to it.
         state = mock.patch.dict(logs._state, {"project": None, "command": None})
         state.start()
         self.addCleanup(state.stop)
 
 
 def target_of(value):
-    """`effects.redact_target(value)`, que para um caminho, URL ou comando nunca é `None`."""
+    """`effects.redact_target(value)`, which is never `None` for a path, URL or command."""
     text = effects.redact_target(value)
     if text is None:
-        raise AssertionError(f"sem alvo para {value!r}")
+        raise AssertionError(f"no target for {value!r}")
     return text
 
 
@@ -104,13 +104,13 @@ class OneLinePerOperationTests(EffectsCase):
             ("fs.write", "ok", None, None), (row["operation"], row["outcome"], row["error_code"], row["error"])
         )
         self.assertIsInstance(row["duration_ms"], int)
-        self.assertNotIn("bytes", row)  # o tamanho de um arquivo de estado não vai para a linha
+        self.assertNotIn("bytes", row)  # the size of a state file does not go into the line
         self.assertEqual("olá", target.read_text(encoding="utf-8"))
 
     def test_info_on_success_and_warning_on_failure(self):
-        effects.mkdir(self.tmp / "nova")
+        effects.mkdir(self.tmp / "new")
         with self.assertRaises(FileNotFoundError):
-            effects.rmdir(self.tmp / "nao-existe")
+            effects.rmdir(self.tmp / "missing")
         levels = [level for level, name, _fields in self.recorder.calls if name == "op"]
         self.assertEqual([20, 30], levels)
 
@@ -118,14 +118,14 @@ class OneLinePerOperationTests(EffectsCase):
         source = self.tmp / "src.txt"
         source.write_text("x", encoding="utf-8")
         steps = {
-            "fs.copy": lambda: effects.copy_file(source, self.tmp / "copia.txt"),
-            "fs.replace": lambda: effects.replace(self.tmp / "copia.txt", self.tmp / "trocada.txt"),
-            "fs.rename": lambda: effects.rename(self.tmp / "trocada.txt", self.tmp / "renomeada.txt"),
+            "fs.copy": lambda: effects.copy_file(source, self.tmp / "copy.txt"),
+            "fs.replace": lambda: effects.replace(self.tmp / "copy.txt", self.tmp / "replaced.txt"),
+            "fs.rename": lambda: effects.rename(self.tmp / "replaced.txt", self.tmp / "renamed.txt"),
             "fs.link": lambda: effects.link(source, self.tmp / "link.txt"),
             "fs.unlink": lambda: effects.unlink(self.tmp / "link.txt"),
-            "fs.mkdir": lambda: effects.mkdir(self.tmp / "pasta" / "funda", parents=True),
-            "fs.rmdir": lambda: effects.rmdir(self.tmp / "pasta" / "funda"),
-            "fs.rmtree": lambda: effects.rmtree(self.tmp / "pasta"),
+            "fs.mkdir": lambda: effects.mkdir(self.tmp / "folder" / "deep", parents=True),
+            "fs.rmdir": lambda: effects.rmdir(self.tmp / "folder" / "deep"),
+            "fs.rmtree": lambda: effects.rmtree(self.tmp / "folder"),
             "proc.run": lambda: effects.run([sys.executable, "-c", "pass"], check=True),
         }
         for operation, step in steps.items():
@@ -158,15 +158,15 @@ class OneLinePerOperationTests(EffectsCase):
         self.assertEqual(["manifest.json"], [p.name for p in path.parent.iterdir()])
 
     def test_nothing_to_do_logs_nothing(self):
-        existing = self.tmp / "ja-existe"
+        existing = self.tmp / "already-there"
         existing.mkdir()
         effects.mkdir(existing, exist_ok=True)
-        effects.unlink(self.tmp / "sumiu", missing_ok=True)
-        effects.rmtree(self.tmp / "nunca-houve", ignore_errors=True)
+        effects.unlink(self.tmp / "gone", missing_ok=True)
+        effects.rmtree(self.tmp / "never-was", ignore_errors=True)
         with self.assertRaises(FileExistsError):
             effects.mkdir(existing)
         with self.assertRaises(FileNotFoundError):
-            effects.unlink(self.tmp / "sumiu")
+            effects.unlink(self.tmp / "gone")
         self.assertEqual([], self.recorder.ops())
 
     def test_a_batch_folds_its_nested_operations_into_one_line_with_a_count(self):
@@ -183,7 +183,7 @@ class OneLinePerOperationTests(EffectsCase):
         with effects.batch("fs.rmtree", folder):
             effects.write_atomic(folder / "a.json", "{}")
             with contextlib.suppress(OSError):
-                effects.unlink(folder)  # uma pasta: unlink falha
+                effects.unlink(folder)  # a folder: unlink fails
         rows = self.recorder.ops()
         self.assertEqual(["fs.unlink", "fs.rmtree"], [row["operation"] for row in rows])
         self.assertEqual("error", rows[0]["outcome"])
@@ -192,11 +192,11 @@ class OneLinePerOperationTests(EffectsCase):
 
     def test_an_expected_failure_before_a_fallback_is_an_info_skip_with_its_reason(self):
         with self.assertRaises(FileExistsError), effects.op("fs.copy", self.tmp / "x", fallback=(FileExistsError,)):
-            raise FileExistsError(errno.EEXIST, "existe")
+            raise FileExistsError(errno.EEXIST, "exists")
         with self.assertRaises(OSError), effects.op("fs.rename", self.tmp / "y", fallback=(errno.ENOTEMPTY,)):
-            raise OSError(errno.ENOTEMPTY, "cheia")
+            raise OSError(errno.ENOTEMPTY, "not empty")
         with self.assertRaises(PermissionError), effects.op("fs.unlink", self.tmp / "z", fallback=(FileExistsError,)):
-            raise PermissionError(errno.EACCES, "negado")
+            raise PermissionError(errno.EACCES, "denied")
         rows = self.recorder.ops()
         self.assertEqual(
             [("skipped", "eexist", None), ("skipped", "enotempty", None), ("error", None, "IO_ERROR")],
@@ -207,7 +207,7 @@ class OneLinePerOperationTests(EffectsCase):
     def test_a_hardlink_across_volumes_falls_back_to_a_copy_without_an_error_line(self):
         source = self.tmp / "clip.mp4"
         source.write_bytes(b"video")
-        with mock.patch.object(os, "link", side_effect=OSError(errno.EXDEV, "outro volume")):
+        with mock.patch.object(os, "link", side_effect=OSError(errno.EXDEV, "another volume")):
             method = delivery.link_or_copy(source, self.tmp / "entrega" / "clip.mp4", allow_symlink=False)
         self.assertEqual("copy", method)
         rows = self.recorder.ops()
@@ -217,7 +217,7 @@ class OneLinePerOperationTests(EffectsCase):
         self.assertFalse([row for row in rows if row["outcome"] == "error"], rows)
 
     def test_a_thaw_retry_is_not_an_error(self):
-        path = self.tmp / "congelado.mp4"
+        path = self.tmp / "frozen.mp4"
         path.write_bytes(b"x")
         real = Path.unlink
         calls = []
@@ -225,7 +225,7 @@ class OneLinePerOperationTests(EffectsCase):
         def windows_like(target, missing_ok=False):
             calls.append(target)
             if len(calls) == 1:
-                raise PermissionError(errno.EACCES, "somente leitura")
+                raise PermissionError(errno.EACCES, "read-only")
             return real(target, missing_ok=missing_ok)
 
         with mock.patch.object(Path, "unlink", windows_like):
@@ -234,11 +234,11 @@ class OneLinePerOperationTests(EffectsCase):
         self.assertEqual([("skipped", "eacces"), ("ok", None)], [(row["outcome"], row.get("fallback")) for row in rows])
 
     def test_a_thaw_whose_chmod_fails_still_logs_an_error(self):
-        path = self.tmp / "congelado.mp4"
+        path = self.tmp / "frozen.mp4"
         path.write_bytes(b"x")
         with (
-            mock.patch.object(Path, "unlink", side_effect=PermissionError(errno.EACCES, "somente leitura")),
-            mock.patch.object(Path, "chmod", side_effect=PermissionError(errno.EPERM, "não é seu")),
+            mock.patch.object(Path, "unlink", side_effect=PermissionError(errno.EACCES, "read-only")),
+            mock.patch.object(Path, "chmod", side_effect=PermissionError(errno.EPERM, "not yours")),
             self.assertRaises(PermissionError),
         ):
             delivery_sweep.thaw_unlink(path)
@@ -253,7 +253,7 @@ class OneLinePerOperationTests(EffectsCase):
         part = folder / "clip.mp4.part"
         part.write_bytes(b"x")
         with (
-            mock.patch.object(Path, "replace", side_effect=PermissionError(errno.EACCES, "pasta trancada")),
+            mock.patch.object(Path, "replace", side_effect=PermissionError(errno.EACCES, "locked folder")),
             self.assertRaises(PermissionError),
         ):
             delivery_files._take_name(part, folder / "clip.mp4", linked=self.tmp / "src.mp4")
@@ -264,8 +264,8 @@ class OneLinePerOperationTests(EffectsCase):
         folder = self.tmp / "entrega"
         folder.mkdir()
         part, dest, source = folder / "clip.mp4.part", folder / "clip.mp4", self.tmp / "src.mp4"
-        part.write_bytes(b"novo")
-        source.write_bytes(b"velho")
+        part.write_bytes(b"new")
+        source.write_bytes(b"old")
         dest.hardlink_to(source)
         real = Path.replace
         calls = []
@@ -273,19 +273,19 @@ class OneLinePerOperationTests(EffectsCase):
         def windows_like(path, target):
             calls.append(path)
             if len(calls) == 1:
-                raise PermissionError(errno.EACCES, "somente leitura")
+                raise PermissionError(errno.EACCES, "read-only")
             return real(path, target)
 
         with mock.patch.object(Path, "replace", windows_like):
             delivery_files._take_name(part, dest, linked=source)
         rows = [row for row in self.recorder.ops() if row["operation"] == "fs.replace"]
         self.assertEqual([("skipped", "eacces"), ("ok", None)], [(row["outcome"], row.get("fallback")) for row in rows])
-        self.assertEqual(b"novo", dest.read_bytes())
+        self.assertEqual(b"new", dest.read_bytes())
 
     def test_a_link_that_fails_for_an_unexpected_reason_is_an_error(self):
         source = self.tmp / "clip.mp4"
         source.write_bytes(b"video")
-        with mock.patch.object(os, "link", side_effect=OSError(errno.EIO, "disco")):
+        with mock.patch.object(os, "link", side_effect=OSError(errno.EIO, "disk")):
             delivery.link_or_copy(source, self.tmp / "entrega" / "clip.mp4", allow_symlink=False)
         link = next(row for row in self.recorder.ops() if row["operation"] == "fs.link")
         self.assertEqual(("error", "IO_ERROR"), (link["outcome"], link["error_code"]))
@@ -297,7 +297,7 @@ class OneLinePerOperationTests(EffectsCase):
         self.assertEqual(20, self.recorder.calls[0][0])
 
     def test_only_known_extras_reach_the_line(self):
-        with effects.op("fs.write", self.tmp / "x", bytes=3, count=2, sha12="abc", query="q=segredo") as handle:
+        with effects.op("fs.write", self.tmp / "x", bytes=3, count=2, sha12="abc", query="q=secret") as handle:
             handle.set(exit=0, env="PATH=/x")
         row = self.recorder.one()
         self.assertTrue({"bytes", "count", "sha12", "exit"} <= set(row))
@@ -307,10 +307,10 @@ class OneLinePerOperationTests(EffectsCase):
     def test_the_command_comes_from_the_running_cli_command(self):
         token = runtime.ACTIVE.set({"operation": "fetch", "warnings": []})
         try:
-            effects.mkdir(self.tmp / "dentro")
+            effects.mkdir(self.tmp / "inside")
         finally:
             runtime.ACTIVE.reset(token)
-        effects.mkdir(self.tmp / "fora")
+        effects.mkdir(self.tmp / "outside")
         self.assertEqual(["fetch", None], [row["command"] for row in self.recorder.ops()])
 
     def test_a_temporary_folder_logs_its_creation_and_removal_by_its_parent(self):
@@ -331,7 +331,7 @@ class OneLinePerOperationTests(EffectsCase):
         with mock.patch.object(effects.os, "kill") as killed:
             effects.kill(4321, 15, target="serve")
             with self.assertRaises(TypeError):
-                effects.kill(4321, 15)  # pyright: ignore[reportCallIssue]  # pylint: disable=missing-kwoa  # sem alvo
+                effects.kill(4321, 15)  # pyright: ignore[reportCallIssue]  # pylint: disable=missing-kwoa  # no target
         killed.assert_called_once_with(4321, 15)
         row = self.recorder.one()
         self.assertEqual(("proc.kill", "serve", 4321), (row["operation"], row["target"], row["pid"]))
@@ -363,7 +363,7 @@ class OneLinePerOperationTests(EffectsCase):
 
     @mock.patch.dict(os.environ)
     def test_open_url_logs_one_net_line_with_the_host_for_a_string_and_for_a_request(self):
-        # O proxy do ambiente não pode desviar o GET de loopback.
+        # The proxy of the environment must not divert the loopback GET.
         for name in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
             os.environ.pop(name, None)
 
@@ -410,7 +410,7 @@ class OneLinePerOperationTests(EffectsCase):
 
 
 class ErrorCodeTests(EffectsCase):
-    """O `error_code` da linha é o que a CLI daria à exceção, se ela chegasse lá como está."""
+    """The `error_code` of the line is what the CLI would give the exception if it got there as it is."""
 
     def failing(self, exc):
         with self.assertRaises(type(exc)) as caught, effects.op("fs.write", self.tmp / "x"):
@@ -420,21 +420,21 @@ class ErrorCodeTests(EffectsCase):
 
     def test_exception_class_maps_to_the_cli_code_and_outcome(self):
         cases = [
-            (PermissionError(errno.EACCES, "negado"), "IO_ERROR", "error"),
-            (FileNotFoundError(errno.ENOENT, "sumiu"), "IO_ERROR", "error"),
-            (ValueError("dado ruim"), "INVALID_DATA", "refused"),
-            (UsageError("uso"), "USAGE_ERROR", "refused"),
-            (PrerequisiteError("falta ffmpeg"), "PREREQUISITE_MISSING", "refused"),
-            (LockedError("ocupado"), "LOCKED", "refused"),
+            (PermissionError(errno.EACCES, "denied"), "IO_ERROR", "error"),
+            (FileNotFoundError(errno.ENOENT, "gone"), "IO_ERROR", "error"),
+            (ValueError("bad data"), "INVALID_DATA", "refused"),
+            (UsageError("usage"), "USAGE_ERROR", "refused"),
+            (PrerequisiteError("ffmpeg is missing"), "PREREQUISITE_MISSING", "refused"),
+            (LockedError("busy"), "LOCKED", "refused"),
             (KeyError("bug"), "INTERNAL_ERROR", "error"),
-            # Ferramenta externa que falhou ou estourou o tempo: erro de operação, não bug.
+            # An external tool that failed or ran out of time: an operation error, not a bug.
             (subprocess.TimeoutExpired(["x"], 1), "INVALID_DATA", "error"),
             (subprocess.CalledProcessError(2, ["yt-dlp"]), "INVALID_DATA", "error"),
-            # Recusas do core que não são `ValueError`.
+            # Refusals of the core that are not a `ValueError`.
             (UnsafeFileError("link"), "INVALID_DATA", "refused"),
-            (CollectError("falhou"), "INVALID_DATA", "refused"),
-            # Um passo do pip que falhou é falha, não recusa: a classe diz `outcome = "error"`.
-            (_StepFailedError("pip falhou", StepResult(1, ()), code="venv_failed"), "INVALID_DATA", "error"),
+            (CollectError("failed"), "INVALID_DATA", "refused"),
+            # A pip step that failed is a failure, not a refusal: the class says `outcome = "error"`.
+            (_StepFailedError("pip failed", StepResult(1, ()), code="venv_failed"), "INVALID_DATA", "error"),
             (RuntimeError("bug"), "INTERNAL_ERROR", "error"),
             (KeyboardInterrupt(), "INTERRUPTED", "error"),
         ]
@@ -450,9 +450,9 @@ class ErrorCodeTests(EffectsCase):
         self.assertEqual("USAGE_ERROR", self.recorder.ops()[0]["error_code"])
 
     def test_the_line_never_carries_the_message_of_the_exception(self):
-        self.failing(OSError(errno.EIO, "/caminho/secreto token=abc123"))
+        self.failing(OSError(errno.EIO, "/path/secret token=abc123"))
         self.assertNotIn("abc123", repr(self.recorder.calls))
-        self.assertNotIn("secreto", repr(self.recorder.calls))
+        self.assertNotIn("secret", repr(self.recorder.calls))
 
 
 class RedactionTests(EffectsCase):
@@ -462,39 +462,39 @@ class RedactionTests(EffectsCase):
             self.assertEqual("brolls", target_of(str(self.tmp / "brolls")))
 
     def test_a_name_the_core_does_not_give_itself_is_hashed_with_its_extension(self):
-        # A pasta do beat nasce do título do candidato e o clipe do nome do shot: nada disso vai ao log.
-        path = self.tmp / "entrega" / "01-show-ac-dc-ao-vivo" / "abertura-clip.MP4"
+        # The beat folder comes from the title of the candidate and the clip from the shot name: none of it is logged.
+        path = self.tmp / "entrega" / "01-show-ac-dc-live" / "opening-clip.MP4"
         with mock.patch.dict(logs._state, {"project": self.tmp}):
             shown = target_of(path)
             again = target_of(str(path))
         self.assertRegex(shown, r"^entrega/#[0-9a-f]{8}/#[0-9a-f]{8}\.mp4$")
         self.assertEqual(shown, again)
         self.assertNotIn("ac-dc", shown)
-        self.assertNotIn("abertura", shown)
+        self.assertNotIn("opening", shown)
 
     def test_a_path_inside_gb_home_is_relative_to_it(self):
         home = Path(os.environ["GB_HOME"])
         self.assertEqual("$GB_HOME/plugins.json", target_of(home / "plugins.json"))
-        self.assertRegex(target_of(home / "plugins" / "demo_secreto"), r"^\$GB_HOME/plugins/#[0-9a-f]{8}$")
+        self.assertRegex(target_of(home / "plugins" / "demo_secret"), r"^\$GB_HOME/plugins/#[0-9a-f]{8}$")
 
     def test_a_path_outside_the_project_and_gb_home_is_only_a_hash(self):
-        outside = self.tmp / "Clientes" / "cliente-secreto" / "clip.mov"
+        outside = self.tmp / "Clients" / "secret-client" / "clip.mov"
         shown = target_of(outside)
         self.assertRegex(shown, r"^#[0-9a-f]{8}\.mov$")
         self.assertEqual(shown, target_of(str(outside)))
-        self.assertNotIn("cliente-secreto", shown)
+        self.assertNotIn("secret-client", shown)
 
     def test_a_path_in_the_home_folder_is_never_spelled_out(self):
-        with mock.patch.object(Path, "home", return_value=self.tmp / "pessoa"):
-            shown = target_of(self.tmp / "pessoa" / "Videos" / "ferias.mp4")
+        with mock.patch.object(Path, "home", return_value=self.tmp / "person"):
+            shown = target_of(self.tmp / "person" / "Videos" / "vacation.mp4")
         self.assertRegex(shown, r"^#[0-9a-f]{8}\.mp4$")
 
     def test_a_url_is_only_its_host(self):
-        # O caminho de uma URL pode ser a credencial (webhook do Slack, link do Dropbox, id do Drive,
-        # token no caminho): como em todo o resto do log, só o host.
+        # The path of a URL can be the credential (Slack webhook, Dropbox link, Drive id,
+        # token in the path): as in all the rest of the log, only the host.
         cases = {
-            "https://user:senha@api.example.com/v1/videos/123?api_key=SEGREDO&token=abc#frag": "api.example.com",
-            "https://www.dropbox.com/s/a1b2c3d4e5f6g7h/Cliente_Acme_final.mp4?dl=1": "www.dropbox.com",
+            "https://user:password@api.example.com/v1/videos/123?api_key=SECRET&token=abc#frag": "api.example.com",
+            "https://www.dropbox.com/s/a1b2c3d4e5f6g7h/Client_Acme_final.mp4?dl=1": "www.dropbox.com",
             joined(
                 "https://hooks.slack.com/", "services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
             ): "hooks.slack.com",
@@ -509,7 +509,7 @@ class RedactionTests(EffectsCase):
                 self.assertEqual(host, target_of(url))
 
     def test_a_command_is_the_name_of_its_executable_only(self):
-        argv = ["/opt/tools/bin/yt-dlp", "--add-header", "Authorization: Bearer SEGREDO", "https://x.test/?sig=1"]
+        argv = ["/opt/tools/bin/yt-dlp", "--add-header", "Authorization: Bearer SECRET", "https://x.test/?sig=1"]
         self.assertEqual("yt-dlp", target_of(argv))
 
     def test_a_list_command_is_an_exact_path_never_split_into_words(self):
@@ -553,9 +553,9 @@ class RedactionTests(EffectsCase):
             r".\ffmpeg.exe -i x": "ffmpeg",
             r"\\server\share\bin\ffprobe.exe -v": "ffprobe",
             "/opt/tools/bin/yt-dlp --cookies x": "yt-dlp",
-            "echo --api-key=SEGREDO": "echo",
-            'ffmpeg -i "/srv/cliente/segredo.mov': "ffmpeg",
-            "C:/tools/ffmpeg.EXE 'sem fim": "ffmpeg",
+            "echo --api-key=SECRET": "echo",
+            'ffmpeg -i "/srv/client/secret.mov': "ffmpeg",
+            "C:/tools/ffmpeg.EXE 'no end": "ffmpeg",
             "   ": "-",
             "": "-",
             "C:\\ -x": "-",
@@ -565,16 +565,16 @@ class RedactionTests(EffectsCase):
                 self.assertEqual(tool, effects._executable(command, shell_text=True))
                 shown = target_of([effects.ShellText(command)])
                 self.assertEqual(tool, shown)
-                self.assertNotIn("SEGREDO", shown)
-                self.assertNotIn("cliente", shown)
-                self.assertNotIn("segredo", shown)
+                self.assertNotIn("SECRET", shown)
+                self.assertNotIn("client", shown)
+                self.assertNotIn("secret", shown)
 
     def test_run_marks_a_string_command_as_shell_text_and_a_path_as_a_path(self):
         with (
             mock.patch.object(effects.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)),
             mock.patch.object(effects, "op", wraps=effects.op) as spy,
         ):
-            effects.run("echo --api-key=SEGREDO", shell=True)  # noqa: S604
+            effects.run("echo --api-key=SECRET", shell=True)  # noqa: S604
             effects.run(Path("/Users/Review Team/bin/yt-dlp"))
             effects.run(["/Users/Review Team/bin/yt-dlp", "-x"])
             seen = [call.args[1] for call in spy.call_args_list]
@@ -585,22 +585,22 @@ class RedactionTests(EffectsCase):
         self.assertNotIn("Team", repr(self.recorder.calls))
 
     def test_a_logged_operation_carries_only_the_redacted_target(self):
-        argv = [sys.executable, "-c", "pass", "--password=SEGREDO"]
+        argv = [sys.executable, "-c", "pass", "--password=SECRET"]
         effects.run(argv, check=True)
         row = self.recorder.one()
         self.assertEqual(Path(sys.executable).name.removesuffix(".exe"), row["target"])
-        self.assertNotIn("SEGREDO", repr(self.recorder.calls))
+        self.assertNotIn("SECRET", repr(self.recorder.calls))
 
     def test_a_shell_string_command_logs_only_its_first_word(self):
-        effects.run("echo --api-key=SEGREDO", shell=True, check=False, capture_output=True)  # noqa: S604
+        effects.run("echo --api-key=SECRET", shell=True, check=False, capture_output=True)  # noqa: S604
         row = self.recorder.one()
         self.assertEqual("echo", row["target"])
-        self.assertNotIn("SEGREDO", repr(self.recorder.calls))
+        self.assertNotIn("SECRET", repr(self.recorder.calls))
         self.assertEqual("yt-dlp", target_of((effects.ShellText("/opt/bin/yt-dlp --cookies x"),)))
 
     def test_a_plain_text_target_that_is_not_an_id_is_hashed(self):
         for text in (
-            joined("Cliente Acme segredo ghp_", "ABCDEF1234567890abcdef1234567890abcd"),
+            joined("Client Acme secret ghp_", "ABCDEF1234567890abcdef1234567890abcd"),
             joined("ghp_", "ABCDEF1234567890abcdef1234567890abcd"),
             "sk-live-SECRET1234567890abcdefgh",
             joined("xoxb-", "1234-5678-abcdefghijkl"),
@@ -615,18 +615,18 @@ class RedactionTests(EffectsCase):
 
     def test_an_id_stays_as_it_is_and_a_long_text_is_hashed(self):
         self.assertEqual("demo_export", target_of("demo_export"))
-        self.assertRegex(target_of("x" * 500), r"^#[0-9a-f]{8}$")  # longo demais para um id: só o hash
+        self.assertRegex(target_of("x" * 500), r"^#[0-9a-f]{8}$")  # too long for an id: only the hash
 
     def test_redaction_never_raises(self):
         class Broken(os.PathLike):
             def __fspath__(self):
-                raise RuntimeError("quebrado")
+                raise RuntimeError("broken")
 
         self.assertEqual("-", target_of(Broken()))
 
 
 class SaltedHashTests(EffectsCase):
-    """O hash de um nome é um HMAC com sal desta instalação, e só o último nome guarda a extensão."""
+    """The hash of a name is an HMAC with the salt of this installation, and only the last name keeps its extension."""
 
     def setUp(self):
         super().setUp()
@@ -665,15 +665,15 @@ class SaltedHashTests(EffectsCase):
 
     def test_another_installation_gets_other_hashes(self):
         shown = target_of(self.project / "entrega" / "reviewer-notes")
-        with mock.patch.dict(os.environ, {"GB_HOME": str(self.tmp / "outra")}):
+        with mock.patch.dict(os.environ, {"GB_HOME": str(self.tmp / "other")}):
             self.assertNotEqual(shown, target_of(self.project / "entrega" / "reviewer-notes"))
 
     def test_an_unreadable_salt_never_falls_back_to_an_unsalted_hash(self):
         self.home.mkdir()
-        self.salt_file().write_text("curto\n", encoding="utf-8")
+        self.salt_file().write_text("short\n", encoding="utf-8")
         shown = target_of(self.project / "entrega" / "reviewer-notes")
         self.assertNotEqual("entrega/#" + hashlib.sha256(b"reviewer-notes").hexdigest()[:8], shown)
-        self.assertRegex(self.salt_file().read_text(encoding="utf-8"), r"^[0-9a-f]{64}\n$")  # trocado, não editado
+        self.assertRegex(self.salt_file().read_text(encoding="utf-8"), r"^[0-9a-f]{64}\n$")  # replaced, not edited
 
     def warnings(self):
         return [fields["reason"] for _level, name, fields in self.recorder.calls if name == "log_salt_unavailable"]
@@ -684,7 +684,7 @@ class SaltedHashTests(EffectsCase):
 
     def test_a_linked_salt_is_never_followed_and_warns_once(self):
         self.home.mkdir()
-        elsewhere = self.tmp / "outro-sal"
+        elsewhere = self.tmp / "other-salt"
         elsewhere.write_text("ab" * 32 + "\n", encoding="ascii")
         self.salt_file().symlink_to(elsewhere)
         target_of(self.project / "entrega" / "a")
@@ -695,7 +695,7 @@ class SaltedHashTests(EffectsCase):
 
     def test_a_malformed_salt_warns_and_is_replaced_by_a_good_one(self):
         self.home.mkdir()
-        self.salt_file().write_text("nao-e-sal\n", encoding="utf-8")
+        self.salt_file().write_text("not-a-salt\n", encoding="utf-8")
         self.assertEqual("malformed", effects.salt_state())
         first = target_of(self.project / "entrega" / "a")
         self.assertEqual(["malformed"], self.warnings())
@@ -708,17 +708,17 @@ class SaltedHashTests(EffectsCase):
         results.append(effects_salt._create_salt(self.salt_file(), swap=True))
 
     def test_without_flock_two_racing_repairers_keep_the_same_salt(self):
-        """Sem `fcntl` (Windows), o conserto do sal passa por uma trava em arquivo no `$GB_HOME`."""
+        """Without `fcntl` (Windows), the repair of the salt goes through a lock file in `$GB_HOME`."""
         self.home.mkdir()
         real_aside = effects_salt._set_aside
 
         def slow_aside(path):
-            time.sleep(0.02)  # alarga a janela entre conferir e trocar, onde a corrida acontece
+            time.sleep(0.02)  # widens the window between check and swap, where the race happens
             real_aside(path)
 
         with mock.patch.object(logs, "fcntl", None), mock.patch.object(effects_salt, "_set_aside", slow_aside):
             for round_number in range(15):
-                self.salt_file().write_text("nao-e-sal\n", encoding="utf-8")
+                self.salt_file().write_text("not-a-salt\n", encoding="utf-8")
                 results = []
                 workers = [threading.Thread(target=self.repair_into, args=(results,)) for _ in range(2)]
                 for worker in workers:
@@ -735,13 +735,13 @@ class SaltedHashTests(EffectsCase):
 
     def test_a_repair_removes_the_malformed_file_and_old_leftovers(self):
         self.home.mkdir()
-        self.salt_file().write_text("nao-e-sal\n", encoding="utf-8")
-        (self.home / f"{effects_salt.SALT_FILE}.bad-antigo").write_text("x", encoding="utf-8")
+        self.salt_file().write_text("not-a-salt\n", encoding="utf-8")
+        (self.home / f"{effects_salt.SALT_FILE}.bad-old").write_text("x", encoding="utf-8")
         target_of(self.project / "entrega" / "a")
         self.assertEqual([effects_salt.SALT_FILE], visible_names(self.home))
         self.assertEqual("ok", effects.salt_state())
 
-    @unittest.skipUnless(POSIX and effective_uid() != 0, "permissões POSIX, sem root")
+    @unittest.skipUnless(POSIX and effective_uid() != 0, "POSIX permissions, without root")
     def test_a_read_only_home_warns_and_uses_a_salt_of_the_process(self):
         self.home.mkdir()
         self.home.chmod(0o500)
@@ -752,10 +752,10 @@ class SaltedHashTests(EffectsCase):
         self.assertEqual("readonly", effects.salt_state())
         self.assertEqual([], sorted(self.home.iterdir()))
 
-    @unittest.skipUnless(POSIX and effective_uid() != 0, "permissões POSIX, sem root")
+    @unittest.skipUnless(POSIX and effective_uid() != 0, "POSIX permissions, without root")
     def test_doctor_tells_a_home_that_cannot_hold_the_salt_from_one_that_will(self):
-        self.assertEqual("missing", effects.salt_state())  # `$GB_HOME` ainda não existe: nasce na 1ª linha
-        locked = self.tmp / "trancada"
+        self.assertEqual("missing", effects.salt_state())  # `$GB_HOME` does not exist yet: the 1st line creates it
+        locked = self.tmp / "locked"
         locked.mkdir()
         locked.chmod(0o500)
         self.addCleanup(locked.chmod, 0o700)
@@ -764,7 +764,7 @@ class SaltedHashTests(EffectsCase):
         self.assertFalse(self.home.exists())
 
     def test_without_hardlinks_the_salt_is_created_in_place_and_stays_stable(self):
-        with mock.patch.object(Path, "hardlink_to", side_effect=OSError(errno.ENOTSUP, "sem links")):
+        with mock.patch.object(Path, "hardlink_to", side_effect=OSError(errno.ENOTSUP, "no links")):
             first = target_of(self.project / "entrega" / "a")
             self.fresh_process()
             second = target_of(self.project / "entrega" / "a")
@@ -793,8 +793,8 @@ class SaltedHashTests(EffectsCase):
         cases = {
             ("entrega", "reviewer.notes"): r"^entrega/#[0-9a-f]{8}$",
             ("entrega", "reviewer.notes", "clip.MP4"): r"^entrega/#[0-9a-f]{8}/#[0-9a-f]{8}\.mp4$",
-            ("entrega", "Cliente.Acme", "nota.segredo"): r"^entrega/#[0-9a-f]{8}/#[0-9a-f]{8}$",
-            ("entrega", "legendas.srt"): r"^entrega/#[0-9a-f]{8}\.srt$",
+            ("entrega", "Client.Acme", "note.secret"): r"^entrega/#[0-9a-f]{8}/#[0-9a-f]{8}$",
+            ("entrega", "captions.srt"): r"^entrega/#[0-9a-f]{8}\.srt$",
         }
         for parts, pattern in cases.items():
             with self.subTest(parts=parts):
@@ -809,19 +809,19 @@ class LoggingNeverBreaksTheOperationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as raw:
             path = Path(raw) / "a.txt"
             with (
-                mock.patch.object(logs, "event", side_effect=RuntimeError("log quebrado")),
+                mock.patch.object(logs, "event", side_effect=RuntimeError("broken log")),
                 mock.patch.object(effects._logger, "isEnabledFor", return_value=True),
             ):
-                effects.write_text(path, "conteúdo", encoding="utf-8")
+                effects.write_text(path, "content", encoding="utf-8")
                 with self.assertRaises(FileExistsError):
-                    effects.write_text(path, "outro", exclusive=True, encoding="utf-8")
-            self.assertEqual("conteúdo", path.read_text(encoding="utf-8"))
+                    effects.write_text(path, "other", exclusive=True, encoding="utf-8")
+            self.assertEqual("content", path.read_text(encoding="utf-8"))
 
     def test_an_unwritable_log_file_drops_the_line_and_the_operation_goes_on(self):
         with tempfile.TemporaryDirectory() as raw:
             project = Path(raw) / "proj"
             (project / "brolls").mkdir(parents=True)
-            # Uma pasta no lugar do arquivo de log: o handler não consegue abrir, a linha cai.
+            # A folder in place of the log file: the handler cannot open it, the line is dropped.
             (project / "brolls" / logs.LOG_FILENAME).mkdir()
             logs.configure(project, read_only=False)
             try:
@@ -834,9 +834,9 @@ class LoggingNeverBreaksTheOperationTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as raw,
             mock.patch.object(effects._logger, "isEnabledFor", return_value=False),
-            mock.patch.object(effects, "redact_target", side_effect=AssertionError("redigiu sem precisar")),
+            mock.patch.object(effects, "redact_target", side_effect=AssertionError("redacted without need")),
         ):
-            effects.mkdir(Path(raw) / "nova")
+            effects.mkdir(Path(raw) / "new")
 
 
 if __name__ == "__main__":

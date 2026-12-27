@@ -1,8 +1,8 @@
-"""Grafia única dos tipos de extensão que esta versão do SDK carrega.
+"""Single spelling of the extension types that this version of the SDK loads.
 
-O manifesto usa o plural (`contributes.providers`); a CLI, o registro e o scaffold
-usam o singular (`provider`). Todo lugar que precisa de um dos dois deriva daqui.
-Só biblioteca padrão: módulo folha, importável por qualquer outro do SDK.
+The manifest uses the plural (`contributes.providers`); the CLI, the registry and the scaffold
+use the singular (`provider`). Every place that needs one of the two takes it from here.
+Standard library only: a leaf module, importable by any other one of the SDK.
 """
 
 from collections.abc import Mapping
@@ -19,14 +19,14 @@ SINGULAR_TO_PLURAL: dict[str, str] = {
 PLURAL_TO_SINGULAR: dict[str, str] = {plural_kind: kind for kind, plural_kind in SINGULAR_TO_PLURAL.items()}
 SUPPORTED_SINGULAR: tuple[str, ...] = tuple(SINGULAR_TO_PLURAL)
 SUPPORTED_PLURAL: tuple[str, ...] = tuple(SINGULAR_TO_PLURAL.values())
-# Tipos que só um plugin oficial contribui nesta versão: o manifesto de terceiro, o `plugins new` e o
-# índice de marketplace os recusam (abrir para terceiros é outra versão, com revisão de segurança).
+# Types that only an official plugin contributes in this version: a third-party manifest, `plugins new` and the
+# marketplace index refuse them (opening them to third parties is for another version, with a security review).
 OFFICIAL_ONLY_SINGULAR: tuple[str, ...] = ("environment",)
 THIRD_PARTY_SINGULAR: tuple[str, ...] = tuple(kind for kind in SUPPORTED_SINGULAR if kind not in OFFICIAL_ONLY_SINGULAR)
 
 
 def plural(kind: str) -> str:
-    """`provider` → `providers`; `ValueError` para um tipo que o SDK não carrega."""
+    """`provider` → `providers`; `ValueError` for a type that the SDK does not load."""
     try:
         return SINGULAR_TO_PLURAL[kind]
     except (KeyError, TypeError):
@@ -34,7 +34,7 @@ def plural(kind: str) -> str:
 
 
 def singular(kind: str) -> str:
-    """`providers` → `provider`; `ValueError` para um tipo que o SDK não carrega."""
+    """`providers` → `provider`; `ValueError` for a type that the SDK does not load."""
     try:
         return PLURAL_TO_SINGULAR[kind]
     except (KeyError, TypeError):
@@ -42,10 +42,10 @@ def singular(kind: str) -> str:
 
 
 def contributed(contributes: Mapping[str, list[str]]) -> list[str]:
-    """Tipos (no singular, em ordem alfabética) com ao menos um nome em `contributes`.
+    """Types (in the singular, in alphabetical order) with at least one name in `contributes`.
 
-    Tipos guardados para versões futuras (`analyzers`, `catalogs`…) ficam de fora:
-    esta versão do SDK não os carrega."""
+    Types reserved for future versions (`analyzers`, `catalogs`…) are left out:
+    this version of the SDK does not load them."""
     return sorted(
         PLURAL_TO_SINGULAR[kind] for kind, names in contributes.items() if kind in PLURAL_TO_SINGULAR and names
     )

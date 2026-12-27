@@ -1,12 +1,12 @@
-"""Guarda: nenhuma saída da CLI leva caminho desta máquina fora dos campos que o contrato deixa absolutos.
+"""Guard: no CLI output carries a path of this machine outside the fields that the contract keeps absolute.
 
-Roda a matriz do ouro (`fluxo` e `layout0`) e uma matriz dos comandos da 2.6 (cliente, template,
-`init`, componentes, análise, roteiro, export, plugins, perfil, runtime), com recusas, num ambiente
-fechado onde a pasta pessoal, o `$GB_HOME`, o projeto e a pasta temporária são pastas irmãs: nenhuma
-dentro da outra, então `~` não esconde nada. A normalização do ouro troca a pasta da rodada (nas
-duas grafias, crua e escapada em JSON) por `<T>`; qualquer `<T>` em stdout, stderr, campo JSON ou
-linha acrescentada a um log é um caminho da máquina. Só os campos de `ALLOWED_FIELDS` e `ERROR_FIELDS` — dados que a
-máquina usa e o contrato lista (`docs/CLI_CONTRACT.md`, "Sem caminho da máquina") — podem levá-lo.
+It runs the golden matrix (`fluxo` and `layout0`) and a matrix of the 2.6 commands (client, template,
+`init`, components, analysis, script, export, plugins, profile, runtime), with refusals, in a closed
+environment where the personal folder, `$GB_HOME`, the project and the temporary folder are sibling folders: none
+inside another, so `~` hides nothing. The golden normalization replaces the run folder (in both
+spellings, raw and escaped in JSON) with `<T>`; any `<T>` in stdout, stderr, a JSON field or a
+line appended to a log is a path of the machine. Only the fields of `ALLOWED_FIELDS` and `ERROR_FIELDS` (data that the
+machine uses and the contract lists: `docs/CLI_CONTRACT.md`, "No machine paths") may carry it.
 """
 
 import json
@@ -22,17 +22,17 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 import _golden
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV, ROOT
 
 from getbrolls import labels, recipes
 
 MACHINE = "<T>"
 
-# Os campos que ficam absolutos, exatos por comando (`stdout.json.` + caminho, `[]` no lugar dos índices):
-# o arquivo ou a pasta que a máquina (ou a pessoa) abre ou passa de volta, e o que a pessoa digitou (as
-# linhas de comando sugeridas repetem o `--project`). É a tabela de `docs/CLI_CONTRACT.md`
-# ("Campos que ficam absolutos"): `test_the_allowlist_is_the_contract_table` prende uma à outra.
+# The fields that stay absolute, exact per command (`stdout.json.` + path, `[]` in place of the indexes):
+# the file or folder that the machine (or the person) opens or passes back, and what the person typed (the
+# suggested command lines repeat the `--project`). It is the table of `docs/CLI_CONTRACT.md`
+# ("Fields that stay absolute"): `test_the_allowlist_is_the_contract_table` ties one to the other.
 ALLOWED_FIELDS = frozenset(
     {
         ("approve", "stdout.json.local_path"),
@@ -119,7 +119,7 @@ ALLOWED_FIELDS = frozenset(
         ("status", "stdout.json.summary.do.command"),
     }
 )
-# No erro de qualquer comando (`stderr.json.`): o diagnostics.jsonl e o getbrolls.log que guardaram o evento.
+# In the error of any command (`stderr.json.`): the diagnostics.jsonl and the getbrolls.log that kept the event.
 ERROR_FIELDS = frozenset(
     {
         "log",
@@ -130,13 +130,13 @@ _TOKEN = re.compile(re.escape(MACHINE) + r"""[^\s'"`),;:\]}]*""")
 
 
 def _typed_echo(text, argv):
-    """Todo caminho da máquina em `text` é exatamente um argumento que a pessoa digitou neste caso."""
+    """Every machine path in `text` is exactly an argument that the person typed in this case."""
     tokens = [token.rstrip(".") for token in _TOKEN.findall(text)]
     return bool(tokens) and all(token in argv for token in tokens)
 
 
 def command_of(record):
-    """O comando de um caso, como a tabela do contrato o escreve: `status`, `client add`, `queue next`…"""
+    """The command of a case, as the contract table writes it: `status`, `client add`, `queue next`…"""
     argv: list[str] = [str(arg) for arg in record.get("argv") or ()]
     if not argv:
         return ""
@@ -146,7 +146,7 @@ def command_of(record):
 
 
 def allowed(command, where):
-    """O lugar `where` (com índices) é um campo que o contrato deixa absoluto para `command`?"""
+    """Is the place `where` (with indexes) a field that the contract keeps absolute for `command`?"""
     plain = re.sub(r"\[\d+\]", "[]", where)
     if plain.startswith("stderr.json.") and plain.removeprefix("stderr.json.") in ERROR_FIELDS:
         return True
@@ -154,15 +154,15 @@ def allowed(command, where):
 
 
 def encoded_roots(tmp):
-    """As formas da pasta da rodada que a normalização do ouro não troca por `<T>`: URL (com e sem `/`
-    codificada, codificada duas vezes, `file://`) e JSON com `\\/`, `\\\\/` e `\\u002f`, nas duas grafias; a
-    comparação ignora maiúsculas (o `%2f` minúsculo também conta)."""
+    """The forms of the run folder that the golden normalization does not replace with `<T>`: URL (with and without
+    an encoded `/`, encoded twice, `file://`) and JSON with `\\/`, `\\\\/` and `\\u002f`, in both spellings; the
+    comparison ignores case (a lowercase `%2f` counts too)."""
     real = os.path.realpath(tmp)
     forms = set()
     for spelling in (str(tmp), real, real.removeprefix("/private")):
         quoted = urllib.parse.quote(spelling, safe="")
         forms |= {urllib.parse.quote(spelling), quoted, urllib.parse.quote(quoted, safe="")}
-        # A pasta do Windows não tem `/`: o JSON que escapa a barra parte da grafia com `/` (`as_posix`).
+        # A Windows folder has no `/`: the JSON that escapes the slash starts from the spelling with `/` (`as_posix`).
         forms |= {Path(spelling).as_posix().replace("/", sep) for sep in ("\\/", "\\\\/", "\\u002f")}
     forms.discard(str(tmp))
     forms.discard(real)
@@ -177,7 +177,7 @@ def _leaks(text, argv, encoded):
 
 
 def _walk(value, where, record, encoded, found):
-    """Acrescenta a `found` cada texto de `value` com caminho da máquina fora dos campos permitidos."""
+    """Adds to `found` each text of `value` with a machine path outside the allowed fields."""
     if allowed(command_of(record), where):
         return
     if isinstance(value, dict):
@@ -191,9 +191,9 @@ def _walk(value, where, record, encoded, found):
 
 
 def machine_hits(record, encoded: AbstractSet[str] = frozenset()):
-    """`(caso, onde, texto)` de cada caminho da máquina fora dos campos permitidos num registro do ouro.
+    """`(case, where, text)` of each machine path outside the allowed fields in a golden record.
 
-    `encoded` são as formas codificadas da pasta da rodada (`encoded_roots`), procuradas em todo texto."""
+    `encoded` holds the encoded forms of the run folder (`encoded_roots`), searched for in every text."""
     found = []
     argv = set(record.get("argv") or ())
     for stream in ("stdout", "stderr"):
@@ -204,9 +204,9 @@ def machine_hits(record, encoded: AbstractSet[str] = frozenset()):
 
 
 def extra_cases(tmp, _state):
-    """Comandos da 2.6, com recusas, num projeto de layout 1 e numa pasta de cliente."""
+    """Commands of 2.6, with refusals, in a layout 1 project and in a client folder."""
     work = tmp / "work"
-    p, v2, clients_root = str(work / "proj"), str(work / "v2"), str(work / "Clientes")
+    p, v2, clients_root = str(work / "proj"), str(work / "v2"), str(work / "Clients")
     yield "capabilities", ["capabilities"], {}
     yield "setup_where", ["setup", "--where"], {"bare": True}
     yield "profile_show", ["profile", "--action", "show", "--json"], {}
@@ -217,12 +217,12 @@ def extra_cases(tmp, _state):
     yield "init", ["init", "--project", v2, "--client", "acme"], {}
     yield "init_again", ["init", "--project", v2, "--client", "acme"], {}
     yield "status_v2", ["status", "--project", v2], {}
-    yield "roteiro_new", ["roteiro", "--action", "new", "--genero", "reels", "--tema", "Teste", "--project", v2], {}
+    yield "roteiro_new", ["roteiro", "--action", "new", "--genero", "reels", "--tema", "Test", "--project", v2], {}
     yield "roteiro_check", ["roteiro", "--action", "check", "--project", v2], {}
     yield "roteiro_plan", ["roteiro", "--action", "plan", "--project", v2], {}
     yield "assets_list", ["assets", "--action", "list", "--project", v2], {}
     yield "assets_where", ["assets", "--action", "where", "--kind", "sfx", "--name", "whoosh", "--project", v2], {}
-    # A fila parada e retomada: o `--expect` é o `at` que o `status` mostrou, lido do disco entre os casos.
+    # The queue stopped and resumed: `--expect` is the `at` that `status` showed, read from disk between the cases.
     q = str(work / "qproj")
     yield "queue_add_q", ["queue", "--action", "add", "--provider", "instagram", *REELS, "--project", q], {}
     yield "queue_next_q", ["queue", "--action", "next", "--project", q], {}
@@ -240,19 +240,19 @@ def extra_cases(tmp, _state):
         "queue_resume_q",
         [
             *("queue", "--action", "resume", "--provider", "instagram", "--by", "reviewer"),
-            *("--phrase", "voltei a logar", "--expect", stopped_at, "--project", q),
+            *("--phrase", "signed in again", "--expect", stopped_at, "--project", q),
         ],
         {},
     )
     yield "analysis_register", ["analysis", "--action", "register", "--path", "aroll/c01.mp4", "--project", v2], {}
-    # Uma ferramenta que falha e diz o caminho no stderr (o ffprobe numa mídia quebrada): o erro leva a marca.
-    yield "resolve_broken_media", ["resolve", "--file", "v2/aroll/quebrado.mp4", "--project", v2], {}
+    # A tool that fails and says the path on stderr (ffprobe on broken media): the error carries the label.
+    yield "resolve_broken_media", ["resolve", "--file", "v2/aroll/broken.mp4", "--project", v2], {}
     yield "analysis_list", ["analysis", "--action", "list", "--project", v2], {}
     yield "analysis_check", ["analysis", "--action", "check", "--project", v2], {}
     yield "template_freeze", ["template", "--action", "freeze", "--from", v2, "--slug", "reels-acme"], {}
     yield "recipe_list", ["recipe", "--action", "list"], {}
     yield "recipe_show", ["recipe", "--action", "show", "--ref", REF], {}
-    # `init --recipe`: por `--project` (o comando sugerido repete o que a pessoa digitou) e por `--client --slug`.
+    # `init --recipe`: with `--project` (the suggested command repeats what the person typed) and `--client --slug`.
     yield (
         "init_recipe_project",
         ["init", "--recipe", REF, "--client", "acme", "--project", str(work / "v4"), "--tema", "T"],
@@ -266,12 +266,12 @@ def extra_cases(tmp, _state):
     yield "export_dry", ["export", "--to", "my_exporter", "--dry-run", "--project", v2], {}
     yield "migrate_plan", ["migrate", "--action", "plan", "--project", p], {}
     yield "plugins_list", ["plugins", "--action", "list"], {}
-    yield "plugins_missing", ["plugins", "--action", "install", "--source", str(work / "sem-plugin")], {}
+    yield "plugins_missing", ["plugins", "--action", "install", "--source", str(work / "no-plugin")], {}
     yield "x_list", ["x", "--list"], {}
     yield "status_missing_v3", ["status", "--project", str(work / "v3")], {}
-    # `--project` com `~` (a pasta pessoal da rodada): a recusa devolve `~/…` como digitado, nunca a pasta.
-    yield "status_tilde", ["status", "--project", "~/sem-projeto"], {}
-    yield "review_tilde", ["review", "--project", "~/sem-projeto"], {}
+    # `--project` with `~` (the personal folder of the run): the refusal returns `~/…` as typed, never the folder.
+    yield "status_tilde", ["status", "--project", "~/no-project"], {}
+    yield "review_tilde", ["review", "--project", "~/no-project"], {}
     yield "assets_ambiguous", ["assets", "--action", "where", "--kind", "marca", "--name", "logo", "--project", v2], {}
     yield "roteiro_check_ambiguous", ["roteiro", "--action", "check", "--project", v2], {}
 
@@ -281,30 +281,30 @@ REELS = ("https://www.instagram.com/reel/ABC123xyz/", "https://www.instagram.com
 
 
 def prepare_extra(tmp):
-    """O que a matriz da 2.6 encontra em disco: a pasta de clientes, o logo duplicado do cliente e uma mídia."""
+    """What the 2.6 matrix finds on disk: the clients folder, the duplicate logo of the client and a media file."""
     work = tmp / "work"
     (work / "proj").mkdir(parents=True, exist_ok=True)
-    (work / "Clientes").mkdir(parents=True, exist_ok=True)
+    (work / "Clients").mkdir(parents=True, exist_ok=True)
     (work / "media").mkdir(parents=True, exist_ok=True)
-    (work / "sem-plugin").mkdir(parents=True, exist_ok=True)
+    (work / "no-plugin").mkdir(parents=True, exist_ok=True)
     shutil.copy2(_golden.MEDIA, work / "media" / "original.mp4")
 
 
 def _seal_recipe(tmp):
-    """A receita `reels-acme` do cliente `acme`, selada do projeto `v2` (que já tem o roteiro)."""
+    """The recipe `reels-acme` of the client `acme`, sealed from the project `v2` (which already has the script)."""
     with unittest.mock.patch.dict(os.environ, {"GB_HOME": str(tmp / "gbhome")}):
         recipes.seal_project(tmp / "work" / "v2", "reels-acme", client="acme", title="Reels")
 
 
 def after_case(tmp, case):
-    """Arruma o disco entre casos: a mídia do A-ROLL e o logo do cliente depois do `init`; no fim, um
-    segundo logo, que deixa o nome ambíguo."""
-    marca = tmp / "work" / "Clientes" / "acme" / "assets" / "marca"
+    """Prepares the disk between cases: the A-ROLL media and the client's logo after `init`; at the end, a
+    second logo, which makes the name ambiguous."""
+    marca = tmp / "work" / "Clients" / "acme" / "assets" / "marca"
     if case == "init":
         v2 = tmp / "work" / "v2"
         (v2 / "aroll").mkdir(parents=True, exist_ok=True)
         shutil.copy2(_golden.MEDIA, v2 / "aroll" / "c01.mp4")
-        (v2 / "aroll" / "quebrado.mp4").write_bytes(b"isto nao e um mp4")
+        (v2 / "aroll" / "broken.mp4").write_bytes(b"this is not an mp4")
         (marca / "logo.svg").write_bytes(b"<svg/>")
     if case == "roteiro_new":
         _seal_recipe(tmp)
@@ -331,10 +331,10 @@ class NoMachinePathTests(unittest.TestCase):
     maxDiff = None
 
     def run_dir(self):
-        raw = tempfile.mkdtemp(prefix="gb-guarda-")
+        raw = tempfile.mkdtemp(prefix="gb-guard-")
         self.addCleanup(shutil.rmtree, raw, ignore_errors=True)
         tmp = Path(raw)
-        # As raízes da rodada são irmãs: nenhuma dentro da outra, nem da pasta temporária dela.
+        # The roots of the run are siblings: none inside another, nor inside its temporary folder.
         for name in ("userhome", "gbhome", "tmp", "work"):
             (tmp / name).mkdir(parents=True, exist_ok=True)
         return tmp
@@ -353,14 +353,14 @@ class NoMachinePathTests(unittest.TestCase):
     def test_the_2_6_matrix_leaks_no_machine_path(self):
         tmp = self.run_dir()
         records = record_extra(tmp)
-        # A matriz anda de verdade: o cliente, o projeto e o template existem no fim.
-        self.assertTrue((tmp / "work" / "Clientes" / "acme" / "client.json").is_file())
+        # The matrix really runs: the client, the project and the template exist at the end.
+        self.assertTrue((tmp / "work" / "Clients" / "acme" / "client.json").is_file())
         self.assertTrue((tmp / "work" / "v2" / "project.json").is_file())
         self.assert_clean(records, tmp)
 
     def test_the_allowlist_is_the_contract_table(self):
-        # A guarda não deixa passar campo que o contrato não lista: pôr `message` ou `warnings` aqui sem
-        # mudar a tabela de docs/CLI_CONTRACT.md (e o contrato com a pessoa) falha.
+        # The guard lets no field through that the contract does not list: adding `message` or `warnings` here without
+        # changing the table of docs/CLI_CONTRACT.md (and the contract with the person) fails.
         text = (ROOT / "docs" / "CLI_CONTRACT.md").read_text(encoding="utf-8")
         table = text.split("<!-- absolute-fields -->", 1)[1].split("<!-- /absolute-fields -->", 1)[0]
         fields, errors = set(), set()
@@ -376,10 +376,10 @@ class NoMachinePathTests(unittest.TestCase):
 
     def test_the_guard_sees_a_machine_path_in_a_message(self):
         record = {
-            "case": "sonda",
+            "case": "probe",
             "argv": ["status"],
-            "stdout": {"json": {"summary": {"line": f"Gravei em {MACHINE}/work/proj/x."}, "project": f"{MACHINE}/p"}},
-            "stderr": {"text": [f"aviso: {MACHINE}/gbhome/plugins.json"]},
+            "stdout": {"json": {"summary": {"line": f"Wrote to {MACHINE}/work/proj/x."}, "project": f"{MACHINE}/p"}},
+            "stderr": {"text": [f"warning: {MACHINE}/gbhome/plugins.json"]},
             "appends": {"work/proj/brolls/getbrolls.log": [f"level=INFO event=x note={MACHINE}/y"]},
         }
         self.assertEqual(
@@ -391,7 +391,7 @@ class NoMachinePathTests(unittest.TestCase):
         tmp = self.run_dir()
         quoted = urllib.parse.quote(str(tmp / "work"), safe="")
         record = {
-            "case": "sonda",
+            "case": "probe",
             "stdout": {"json": {"q": f"a={quoted}", "url": f"file://{MACHINE}/work/x"}},
             "stderr": {"json": {"error": tmp.as_posix().replace("/", "\\/") + "\\/x"}},
             "appends": {},
@@ -403,9 +403,9 @@ class NoMachinePathTests(unittest.TestCase):
 
 
 class FreeTextPathTests(unittest.TestCase):
-    """Texto livre (mensagem, linha de log, diagnostics.jsonl): o caminho fora de toda pasta conhecida vira só o
-    hash do nome, com espaço no nome, em Windows, codificado, colado a uma opção ou entre colchetes. Só cadeias
-    de texto: rodam em qualquer sistema."""
+    """Free text (message, log line, diagnostics.jsonl): a path outside every known folder becomes only the
+    hash of the name, with a space in the name, on Windows, encoded, glued to an option or in brackets. These
+    tests use only strings, so they run on any system."""
 
     HASH = re.escape(labels.OUTSIDE) + r"/#[0-9a-f]{8}"
 
@@ -419,14 +419,14 @@ class FreeTextPathTests(unittest.TestCase):
 
     def test_a_path_with_spaces_goes_whole(self):
         for text, tail, gone in (
-            ("/Volumes/Disco 1/x.mp4", r"\.mp4", ("Disco", "x.mp4")),
-            ("/Volumes/pessoa/Meus Vídeos/c.mp4", r"\.mp4", ("Meus", "Vídeos", "pessoa")),
-            ("/Volumes/Externo/outra area/none.json", r"\.json", ("outra", "area", "none")),
-            ("/Volumes/Externo/Meu vídeo final.mp4", r"\.mp4", ("Meu", "final")),
+            ("/Volumes/Disk 1/x.mp4", r"\.mp4", ("Disk", "x.mp4")),
+            ("/Volumes/person/Meus Vídeos/c.mp4", r"\.mp4", ("Meus", "Vídeos", "person")),
+            ("/Volumes/External/another area/none.json", r"\.json", ("another", "area", "none")),
+            ("/Volumes/External/My final video.mp4", r"\.mp4", ("My", "final")),
         ):
             self.assert_hidden(text, "^" + self.HASH + tail + "$", *gone)
             # The text after the path goes with it: the extension is no longer the end of the name.
-            self.assert_hidden(f"falhou em {text} de novo", "^falhou em " + self.HASH + "$", *gone, "novo")
+            self.assert_hidden(f"failed at {text} again", "^failed at " + self.HASH + "$", *gone, "again")
             self.assert_hidden(f"'{text}'", "^'" + self.HASH + tail + "'$", *gone)
             self.assert_hidden(f"[Errno 2] No such file or directory: '{text}'", ": '" + self.HASH + tail + "'$", *gone)
 
@@ -435,67 +435,67 @@ class FreeTextPathTests(unittest.TestCase):
         # name of a path outside every folder is not known, so the path now runs to the end of its line: losing
         # the prose is accepted, leaking a part of the path is not.
         for text, head in (
-            ("falhou em /Volumes/Externo/pasta porque o disco encheu", "falhou em "),
-            ("falhou em /Volumes/Externo/pasta, e outro/ou isto", "falhou em "),
-            ("falhou em /Volumes/Externo/a.mp4 não achei", "falhou em "),
-            ("falhou em /Volumes/Externo/pasta. Veja mais/abaixo", "falhou em "),
-            ("falhou em /Volumes/Externo/pasta (de novo) ok", "falhou em "),
+            ("failed at /Volumes/External/folder because the disk filled", "failed at "),
+            ("failed at /Volumes/External/folder, and other/or this", "failed at "),
+            ("failed at /Volumes/External/a.mp4 não achei", "failed at "),
+            ("failed at /Volumes/External/folder. See more/below", "failed at "),
+            ("failed at /Volumes/External/folder (again) ok", "failed at "),
         ):
-            self.assert_hidden(text, "^" + re.escape(head) + self.HASH + r"(?:\.[a-z0-9]+)?$", "Externo", "ok")
+            self.assert_hidden(text, "^" + re.escape(head) + self.HASH + r"(?:\.[a-z0-9]+)?$", "External", "ok")
 
     def test_the_prose_before_and_the_next_line_stay(self):
         for run in (labels.outside, labels.for_log):
             with self.subTest(run=run.__name__):
-                shown = run("Erro: copiando /Volumes/Externo/Meus Vídeos/a b.mp4 falhou\nsegunda linha /tmp-x")
-                self.assertRegex(shown, "^Erro: copiando " + self.HASH + r"(?:\.[a-z0-9]+)?\nsegunda linha /tmp-x$")
+                shown = run("Error: copying /Volumes/External/My Videos/a b.mp4 failed\nsecond line /tmp-x")
+                self.assertRegex(shown, "^Error: copying " + self.HASH + r"(?:\.[a-z0-9]+)?\nsecond line /tmp-x$")
 
     def test_no_part_of_an_unanchored_path_leaks(self):
         nbsp, em_space = "\u00a0", "\u2003"
         for text, head, tail in (
-            ("/Volumes/pessoa/Meus Videos/clip final.mp4 falhou", "", ""),
-            ("C:\\Users\\pessoa\\My Videos\\a b.mp4", "", ""),
-            ("/Volumes/pessoa/A/B C/D E F.mp4", "", ""),
-            ("Pasta /Volumes/pessoa/Meus Videos não existe", "Pasta ", ""),
-            ("/Volumes/pessoa/a b c d e f g h i.mp4", "", ""),
-            (f"/Volumes/pessoa/Meus{nbsp}Videos/clip{em_space}final.mp4", "", ""),
-            (f"erro em /Volumes/pessoa/a{em_space}b/c d{nbsp}e.mp4 falhou", "erro em ", ""),
-            ("'/Volumes/pessoa/It\\'s mine/a.mp4'", "'", "'"),
-            ('"/Volumes/pessoa/it\\"s mine/a.mp4" depois', '"', '" depois'),
-            ('{"p": "/Volumes/pessoa/it\\"s mine/a.mp4"}', '{"p": "', '"}'),
-            ("'/Volumes/pessoa/a b/c.mp4 falhou", "'", ""),
-            ("(/Volumes/pessoa/a (1) b.mp4) depois", "(", ") depois"),
-            ("[/Volumes/pessoa/Meus Videos/a.mp4], depois", "[", "], depois"),
-            ("\u201c/Volumes/pessoa/Meus Videos/a.mp4\u201d fim", "\u201c", "\u201d fim"),
-            ("\\Users\\pessoa\\a.mp4", "", ""),
-            ("erro em \\Users\\pessoa\\Meus Videos\\a b.mp4 falhou", "erro em ", ""),
-            ("'\\Users\\pessoa\\Meus Videos\\a b.mp4'", "'", "'"),
-            ("file:///Volumes/pessoa/Meus Videos/a b.mp4 falhou", "", ""),
-            ("-i /Volumes/pessoa/Meus Videos/a.mov -o /Volumes/pessoa/out dir/b.mp4", "-i ", ""),
+            ("/Volumes/person/My Videos/clip final.mp4 failed", "", ""),
+            ("C:\\Users\\person\\My Videos\\a b.mp4", "", ""),
+            ("/Volumes/person/A/B C/D E F.mp4", "", ""),
+            ("Folder /Volumes/person/My Videos does not exist", "Folder ", ""),
+            ("/Volumes/person/a b c d e f g h i.mp4", "", ""),
+            (f"/Volumes/person/My{nbsp}Videos/clip{em_space}final.mp4", "", ""),
+            (f"error in /Volumes/person/a{em_space}b/c d{nbsp}e.mp4 failed", "error in ", ""),
+            ("'/Volumes/person/It\\'s mine/a.mp4'", "'", "'"),
+            ('"/Volumes/person/it\\"s mine/a.mp4" after', '"', '" after'),
+            ('{"p": "/Volumes/person/it\\"s mine/a.mp4"}', '{"p": "', '"}'),
+            ("'/Volumes/person/a b/c.mp4 failed", "'", ""),
+            ("(/Volumes/person/a (1) b.mp4) after", "(", ") after"),
+            ("[/Volumes/person/My Videos/a.mp4], after", "[", "], after"),
+            ("\u201c/Volumes/person/My Videos/a.mp4\u201d end", "\u201c", "\u201d end"),
+            ("\\Users\\person\\a.mp4", "", ""),
+            ("error in \\Users\\person\\My Videos\\a b.mp4 failed", "error in ", ""),
+            ("'\\Users\\person\\My Videos\\a b.mp4'", "'", "'"),
+            ("file:///Volumes/person/My Videos/a b.mp4 failed", "", ""),
+            ("-i /Volumes/person/My Videos/a.mov -o /Volumes/person/out dir/b.mp4", "-i ", ""),
         ):
             for run in (labels.outside, labels.for_log, lambda value: labels.message_of(ValueError(value))):
                 with self.subTest(text=text):
                     shown = run(text)
                     pattern = "^" + re.escape(head) + self.HASH + r"(?:\.[a-z0-9]+)?" + re.escape(tail) + "$"
                     self.assertRegex(shown, pattern)
-                    for word in ("pessoa", "Meus", "Videos", "clip", "final", "mine", "Volumes", "falhou", "(1)"):
+                    for word in ("person", "My", "Videos", "clip", "final", "mine", "Volumes", "failed", "(1)"):
                         self.assertNotIn(word, shown)
 
     def test_a_single_backslash_needs_two_names_to_be_a_path(self):
         for kept in (
-            "a regex \\n\\d+ e \\w+\\.mp4 sobra",
-            "texto \\u00e9\\u00e3 e \\x1b\\x00 fim",
-            "linha\\ncom\\tescapes",
-            "\\Users sozinho",
+            "a regex \\n\\d+ and \\w+\\.mp4 stays",
+            "text \\u00e9\\u00e3 and \\x1b\\x00 end",
+            "line\\nwith\\tescapes",
+            "\\Users alone",
         ):
             with self.subTest(kept=kept):
                 self.assertEqual(kept, labels.outside(kept))
 
     def test_a_path_from_an_os_error_goes_by_its_own_name(self):
-        name = "/Volumes/Externo/o'brien area/x.json"
+        name = "/Volumes/External/o'brien area/x.json"
         typed = tempfile.gettempdir()
         for exc, project in (
             (FileNotFoundError(2, "No such file or directory", name), None),
-            (OSError(18, "Invalid cross-device link", name, None, "/Volumes/Outro disco/y z.json"), None),
+            (OSError(18, "Invalid cross-device link", name, None, "/Volumes/Other disk/y z.json"), None),
             (FileNotFoundError(2, "No such file or directory", name), typed),  # a typed project elsewhere
         ):
             with self.subTest(exc=repr(exc), project=project):
@@ -503,104 +503,104 @@ class FreeTextPathTests(unittest.TestCase):
                     labels.note_typed_project(project, project)
                     self.addCleanup(labels.forget_typed_project)
                 out = labels.message_of(exc)
-                for word in ("Externo", "brien", "Outro", "disco", "x.json", "y z"):
+                for word in ("External", "brien", "Other", "disk", "x.json", "y z"):
                     self.assertNotIn(word, out)
                 self.assertRegex(out, self.HASH)
 
     def test_windows_paths_go_with_every_prefix(self):
         for text, gone in (
-            ("C:\\Users\\pessoa\\a.mp4", ("pessoa",)),
-            ("c:/Volumes/pessoa/a.mp4", ("pessoa",)),
-            ("\\\\servidor\\dados\\a.mp4", ("servidor", "dados")),
-            ("\\\\?\\C:\\Users\\pessoa\\a.mp4", ("pessoa", "Users")),
-            ("\\\\?\\UNC\\servidor\\dados\\a.mp4", ("servidor", "dados")),
-            ("\\\\.\\C:\\Users\\pessoa\\a.mp4", ("pessoa",)),
-            ("C:\\Users\\pessoa\\Meus Vídeos\\c.mp4", ("pessoa", "Meus", "Vídeos")),
-            ("\\\\?\\C:\\Users\\pessoa\\Meus Vídeos\\c.mp4", ("pessoa", "Meus", "Vídeos")),
+            ("C:\\Users\\person\\a.mp4", ("person",)),
+            ("c:/Volumes/person/a.mp4", ("person",)),
+            ("\\\\server\\data\\a.mp4", ("server", "data")),
+            ("\\\\?\\C:\\Users\\person\\a.mp4", ("person", "Users")),
+            ("\\\\?\\UNC\\server\\data\\a.mp4", ("server", "data")),
+            ("\\\\.\\C:\\Users\\person\\a.mp4", ("person",)),
+            ("C:\\Users\\person\\Meus Vídeos\\c.mp4", ("person", "Meus", "Vídeos")),
+            ("\\\\?\\C:\\Users\\person\\My Videos\\c.mp4", ("person", "My", "Videos")),
         ):
             self.assert_hidden(text, "^" + self.HASH + r"\.mp4$", *gone)
-            self.assert_hidden(f"erro em {text}.", "^erro em " + self.HASH + r"\.mp4\.$", *gone)
+            self.assert_hidden(f"error in {text}.", "^error in " + self.HASH + r"\.mp4\.$", *gone)
 
     def test_an_encoded_path_goes_whole(self):
         for text, tail, gone in (
-            ("%2FUsers%2Fpessoa%2Fa.mp4", "$", ("pessoa", "Users")),
-            ("%2fvolumes%2fExterno%2fx%20y.mp4&b=1", "&b=1$", ("Externo", "x%20y")),
-            ("a=%2FUsers%2Fpessoa%2Fa.mp4", "$", ("pessoa",)),
-            ("%252FUsers%252Fpessoa%252Fa.mp4", "$", ("pessoa",)),
-            ("C%3A%5CUsers%5Cpessoa%5Ca.mp4", "$", ("pessoa",)),
-            ("%5C%5Cservidor%5Cdados%5Ca.mp4", "$", ("servidor",)),
+            ("%2FUsers%2Fperson%2Fa.mp4", "$", ("person", "Users")),
+            ("%2fvolumes%2fExternal%2fx%20y.mp4&b=1", "&b=1$", ("External", "x%20y")),
+            ("a=%2FUsers%2Fperson%2Fa.mp4", "$", ("person",)),
+            ("%252FUsers%252Fperson%252Fa.mp4", "$", ("person",)),
+            ("C%3A%5CUsers%5Cperson%5Ca.mp4", "$", ("person",)),
+            ("%5C%5Cserver%5Cdata%5Ca.mp4", "$", ("server",)),
         ):
             self.assert_hidden(text, self.HASH + r"\.mp4" + tail, *gone)
         for kept in ("a%2Fb", "x=1%2F2", "https://h/a%2Fb/c", "100%25"):
             self.assertEqual(kept, labels.outside(kept))
 
     def test_a_root_in_any_case_goes_on_every_system(self):
-        # O texto vem de qualquer lugar (URL codificada, Windows, log de outra máquina), não só deste disco:
-        # as raízes conhecidas valem em qualquer caixa, o disco distinguindo `Users` de `USERS` ou não.
+        # The text comes from anywhere (encoded URL, Windows, log of another machine), not only from this disk:
+        # the known roots count in any case, whether or not the disk tells `Users` from `USERS`.
         for caseless in (False, True):
             with self.subTest(caseless=caseless), unittest.mock.patch.object(labels._paths, "_CASELESS", caseless):  # pylint: disable=protected-access
                 labels._roots.cache_clear()  # pylint: disable=protected-access
                 self.addCleanup(labels._roots.cache_clear)  # pylint: disable=protected-access
                 for text in (
-                    "/volumes/Externo/x.mp4",
-                    "/VOLUMES/Externo/x.mp4",
-                    "/USERS/pessoa/a.mp4",
-                    "/uSeRs/pessoa/a.mp4",
-                    "%2fvolumes%2fExterno%2fx.mp4",
-                    "%2FUSERS%2Fpessoa%2Fa.mp4",
-                    "C%3A%5Cusers%5Cpessoa%5Ca.mp4",
+                    "/volumes/External/x.mp4",
+                    "/VOLUMES/External/x.mp4",
+                    "/USERS/person/a.mp4",
+                    "/uSeRs/person/a.mp4",
+                    "%2fvolumes%2fExternal%2fx.mp4",
+                    "%2FUSERS%2Fperson%2Fa.mp4",
+                    "C%3A%5Cusers%5Cperson%5Ca.mp4",
                 ):
-                    self.assert_hidden(text, "^" + self.HASH + r"\.mp4$", "pessoa", "Externo", "USERS", "volumes")
+                    self.assert_hidden(text, "^" + self.HASH + r"\.mp4$", "person", "External", "USERS", "volumes")
                 for kept in ("a%2Fb", "x=1%2F2", "https://h/a%2Fb/c", "100%25", "/v1/search", "/review/save"):
                     self.assertEqual(kept, labels.outside(kept))
 
     def test_a_path_glued_to_an_option_goes(self):
         for text, head in (
-            ("-o/Volumes/pessoa/a.mp4", "-o"),
-            ("ffmpeg -i/Volumes/pessoa/a.mp4", "ffmpeg -i"),
-            ("--out=/Volumes/pessoa/a.mp4", "--out="),
-            ("-o=/Volumes/pessoa/a.mp4", "-o="),
-            ("x=/Volumes/pessoa/a.mp4", "x="),
-            ("-oC:\\Users\\pessoa\\a.mp4", "-o"),
+            ("-o/Volumes/person/a.mp4", "-o"),
+            ("ffmpeg -i/Volumes/person/a.mp4", "ffmpeg -i"),
+            ("--out=/Volumes/person/a.mp4", "--out="),
+            ("-o=/Volumes/person/a.mp4", "-o="),
+            ("x=/Volumes/person/a.mp4", "x="),
+            ("-oC:\\Users\\person\\a.mp4", "-o"),
         ):
-            self.assert_hidden(text, "^" + re.escape(head) + self.HASH + r"\.mp4$", "pessoa")
+            self.assert_hidden(text, "^" + re.escape(head) + self.HASH + r"\.mp4$", "person")
         for kept in (
-            "ssh://u@h/Volumes/pessoa/a.mp4",
-            "https://h/Volumes/pessoa/a.mp4",
-            "veja ftp://h/Volumes/x/y",
+            "ssh://u@h/Volumes/person/a.mp4",
+            "https://h/Volumes/person/a.mp4",
+            "see ftp://h/Volumes/x/y",
             "a-o/Volumes/x/y",
         ):
             self.assertEqual(kept, labels.outside(kept))
 
     def test_a_closing_mark_after_a_path_stays_out_of_the_name(self):
         for text, head, tail in (
-            ("[/Volumes/pessoa/a.mp4]", "[", "]"),
-            ("(/Volumes/pessoa/a.mp4)", "(", ")"),
-            ("{/Volumes/pessoa/a.mp4}", "{", "}"),
-            ("(/Volumes/pessoa/a.mp4);", "(", ");"),
-            ("/Volumes/pessoa/a.mp4,", "", ","),
-            ("/Volumes/pessoa/a.mp4;", "", ";"),
-            ("/Volumes/pessoa/a.mp4:", "", ":"),
-            ("'/Volumes/pessoa/a.mp4'", "'", "'"),
-            ('"/Volumes/pessoa/a.mp4"', '"', '"'),
-            ("[/Volumes/pessoa/Meus Vídeos/a.mp4]", "[", "]"),
-            ("\u201c/Volumes/pessoa/Meus Vídeos/a.mp4\u201d", "\u201c", "\u201d"),
-            ("\u2018/Volumes/pessoa/a.mp4\u2019", "\u2018", "\u2019"),
+            ("[/Volumes/person/a.mp4]", "[", "]"),
+            ("(/Volumes/person/a.mp4)", "(", ")"),
+            ("{/Volumes/person/a.mp4}", "{", "}"),
+            ("(/Volumes/person/a.mp4);", "(", ");"),
+            ("/Volumes/person/a.mp4,", "", ","),
+            ("/Volumes/person/a.mp4;", "", ";"),
+            ("/Volumes/person/a.mp4:", "", ":"),
+            ("'/Volumes/person/a.mp4'", "'", "'"),
+            ('"/Volumes/person/a.mp4"', '"', '"'),
+            ("[/Volumes/person/Meus Vídeos/a.mp4]", "[", "]"),
+            ("\u201c/Volumes/person/My Videos/a.mp4\u201d", "\u201c", "\u201d"),
+            ("\u2018/Volumes/person/a.mp4\u2019", "\u2018", "\u2019"),
         ):
-            self.assert_hidden(text, "^" + re.escape(head) + self.HASH + r"\.mp4" + re.escape(tail) + "$", "pessoa")
+            self.assert_hidden(text, "^" + re.escape(head) + self.HASH + r"\.mp4" + re.escape(tail) + "$", "person")
 
     def test_a_climb_out_of_a_label_is_an_unanchored_path(self):
         # The `..` leaves the folder the label stands for: what follows is the name of another folder.
         for text in (
-            "<project>/../Clientes Reservados/filme.mp4",
-            "<client>/pasta/../../Outra Pessoa/filme.mp4",
-            "~/../Outra Pessoa/filme.mp4",
-            "$TMPDIR/../Reservado/a.mp4",
-            "$GB_HOME/../Reservado/a.mp4",
+            "<project>/../Reserved Clients/film.mp4",
+            "<client>/folder/../../Other Person/film.mp4",
+            "~/../Other Person/film.mp4",
+            "$TMPDIR/../Reserved/a.mp4",
+            "$GB_HOME/../Reserved/a.mp4",
         ):
-            self.assert_hidden(text, "^" + self.HASH + r"\.mp4$", "Reservad", "Outra", "Pessoa", "Clientes")
+            self.assert_hidden(text, "^" + self.HASH + r"\.mp4$", "Reserved", "Other", "Person", "Clients")
             self.assert_hidden(
-                f"falhou em {text}: sem acesso", "^falhou em " + self.HASH + r"\.mp4: sem acesso$", "Reservad"
+                f"failed at {text}: no access", "^failed at " + self.HASH + r"\.mp4: no access$", "Reserved"
             )
         for kept in ("<project>/../", "<project>/a/../b/y.mp4", "~/a/b/../c.mp4", "<project>/./y.mp4"):
             with self.subTest(kept=kept):
@@ -609,28 +609,28 @@ class FreeTextPathTests(unittest.TestCase):
     def test_the_reason_after_a_path_stays(self):
         for text, reason in (
             (
-                "/Volumes/Disco/in.mp4: Invalid data found when processing input",
+                "/Volumes/Disk/in.mp4: Invalid data found when processing input",
                 "Invalid data found when processing input",
             ),
-            ("Unable to open /Volumes/pessoa/cookies.txt: Permission denied", "Permission denied"),
-            ("erro /Volumes/Disco/Meus Vídeos/a b.mp4:\tpermissão negada", "permissão negada"),
+            ("Unable to open /Volumes/person/cookies.txt: Permission denied", "Permission denied"),
+            ("error /Volumes/Disk/My Videos/a b.mp4:\tpermissão negada", "permissão negada"),
         ):
             for run in (labels.outside, labels.for_log, lambda value: labels.message_of(ValueError(value))):
                 with self.subTest(text=text):
                     shown = run(text)
                     self.assertRegex(shown, r":\s" + re.escape(reason) + "$")
-                    for word in ("Disco", "pessoa", "cookies", "Meus", "in.mp4"):
+                    for word in ("Disk", "person", "cookies", "My", "in.mp4"):
                         self.assertNotIn(word, shown)
         # A drive letter is not a colon followed by a blank, and a colon without a blank is part of the name.
-        self.assert_hidden("C:\\Users\\pessoa\\a.mp4", "^" + self.HASH + r"\.mp4$", "pessoa")
-        self.assert_hidden("/Volumes/pessoa/a:b.mp4 falhou", "^" + self.HASH + "$", "pessoa", "falhou")
+        self.assert_hidden("C:\\Users\\person\\a.mp4", "^" + self.HASH + r"\.mp4$", "person")
+        self.assert_hidden("/Volumes/person/a:b.mp4 failed", "^" + self.HASH + "$", "person", "failed")
 
     def test_a_credential_after_the_path_goes_even_when_the_text_was_not_redacted(self):
         # The path now ends at `: `, so what follows it is no longer swallowed with it.
         for text in (
-            "/Volumes/pessoa/a b.mp4: password=hunter2 falhou",
-            "/Volumes/pessoa/a b.mp4: senha: abc123",
-            "erro em /Volumes/pessoa/a.mp4: token: abcdefghijkl",
+            "/Volumes/person/a b.mp4: password=hunter2 failed",
+            "/Volumes/person/a b.mp4: senha: abc123",
+            "error in /Volumes/person/a.mp4: token: abcdefghijkl",
         ):
             for run in (labels.outside, labels.for_log, labels.text):
                 with self.subTest(text=text, run=run.__name__):
@@ -640,39 +640,39 @@ class FreeTextPathTests(unittest.TestCase):
 
     def test_an_unanchored_path_after_a_colon_goes(self):
         for text, head in (
-            ("PATH=/usr/bin:/Volumes/pessoa/bin", "PATH="),
-            ("PATH=/bin:/Volumes/pessoa/bin", "PATH=/bin:"),
-            ("path:/Volumes/pessoa/a b.mp4", "path:"),
-            ("error:/Volumes/pessoa/a.mp4", "error:"),
-            ("FILE:///Volumes/pessoa/a.mp4", ""),
-            ("File://localhost/Volumes/pessoa/a.mp4", ""),
-            ('{"p": "\\/Users\\/pessoa\\/a.mp4"}', '{"p": "'),
-            ("//servidor/dados/a.mp4", ""),
-            ("..\\..\\Users\\pessoa\\a.mp4", ""),
-            ("../../Volumes/pessoa/a.mp4", ""),
+            ("PATH=/usr/bin:/Volumes/person/bin", "PATH="),
+            ("PATH=/bin:/Volumes/person/bin", "PATH=/bin:"),
+            ("path:/Volumes/person/a b.mp4", "path:"),
+            ("error:/Volumes/person/a.mp4", "error:"),
+            ("FILE:///Volumes/person/a.mp4", ""),
+            ("File://localhost/Volumes/person/a.mp4", ""),
+            ('{"p": "\\/Users\\/person\\/a.mp4"}', '{"p": "'),
+            ("//server/data/a.mp4", ""),
+            ("..\\..\\Users\\person\\a.mp4", ""),
+            ("../../Volumes/person/a.mp4", ""),
         ):
             pattern = "^" + re.escape(head) + self.HASH + r"(?:\.[a-z0-9]+)?(?:\"\})?$"
-            self.assert_hidden(text, pattern, "pessoa", "servidor", "dados")
-        for kept in ("https://h/dados/a.mp4", "https://h:80/Volumes/x/y", "// um comentario", "a//b/c"):
+            self.assert_hidden(text, pattern, "person", "server", "data")
+        for kept in ("https://h/data/a.mp4", "https://h:80/Volumes/x/y", "// a comment", "a//b/c"):
             with self.subTest(kept=kept):
                 self.assertEqual(kept, labels.outside(kept))
 
     def test_an_encoded_path_is_decoded_until_it_is_stable(self):
-        text = "/Volumes/pessoa/a.mp4"
+        text = "/Volumes/person/a.mp4"
         for depth in range(1, 9):
             encoded = text
             for _round in range(depth):
                 encoded = urllib.parse.quote(encoded, safe="")
             with self.subTest(depth=depth):
-                self.assert_hidden(encoded, "^" + self.HASH + r"\.mp4$", "pessoa")
+                self.assert_hidden(encoded, "^" + self.HASH + r"\.mp4$", "person")
         # Past the cap it is left as it is, in bounded time.
         encoded = text
         for _round in range(12):
             encoded = urllib.parse.quote(encoded, safe="")
-        self.assertNotIn("Volumes/pessoa", labels.outside(encoded))
+        self.assertNotIn("Volumes/person", labels.outside(encoded))
 
     def test_a_rename_error_hides_both_names_whole(self):
-        first, second = "/Volumes/Externo/pessoa/a.mp4", "/Volumes/Externo/pessoa/a.mp42"
+        first, second = "/Volumes/External/person/a.mp4", "/Volumes/External/person/a.mp42"
         for exc in (
             OSError(18, "Invalid cross-device link", first, None, second),
             OSError(18, "Invalid cross-device link", second, None, first),
@@ -680,22 +680,22 @@ class FreeTextPathTests(unittest.TestCase):
             with self.subTest(exc=repr(exc)):
                 out = labels.message_of(exc)
                 self.assertEqual(2, len(re.findall(self.HASH, out)), out)
-                for word in ("Externo", "pessoa", "mp42"):
+                for word in ("External", "person", "mp42"):
                     self.assertNotIn(word, out)
 
     def test_the_other_line_terminators_end_a_path(self):
         for end in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
             with self.subTest(end=repr(end)):
-                pattern = "^em " + self.HASH + r"(?:\.[a-z0-9]+)?" + re.escape(end) + "segunda linha$"
-                self.assert_hidden(f"em /Volumes/pessoa/a b.mp4 falhou{end}segunda linha", pattern, "pessoa", "falhou")
+                pattern = "^at " + self.HASH + r"(?:\.[a-z0-9]+)?" + re.escape(end) + "second line$"
+                self.assert_hidden(f"at /Volumes/person/a b.mp4 failed{end}second line", pattern, "person", "failed")
 
     def test_a_multi_word_first_folder_of_a_backslash_root_is_a_path(self):
         for text in ("\\Documents and Settings\\Review Team\\a.mp4", "\\Arquivos de Programas\\Review\\a.mp4"):
             self.assert_hidden(text, "^" + self.HASH + r"\.mp4$", "Documents", "Review", "Settings")
-        self.assertEqual("a \\um dois tres quatro cinco\\x", labels.outside("a \\um dois tres quatro cinco\\x"))
+        self.assertEqual("a \\one two three four five\\x", labels.outside("a \\one two three four five\\x"))
 
     def test_a_backtick_closes_a_quoted_path(self):
-        self.assert_hidden("`/Volumes/pessoa/a b.mp4` e depois", "^`" + self.HASH + r"\.mp4` e depois$", "pessoa")
+        self.assert_hidden("`/Volumes/person/a b.mp4` and after", "^`" + self.HASH + r"\.mp4` and after$", "person")
 
 
 if __name__ == "__main__":

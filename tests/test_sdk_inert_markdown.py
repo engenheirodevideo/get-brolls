@@ -1,24 +1,24 @@
-"""ORIGEM.md, credits.md e o README da entrega nunca interpretam texto de plugin como
-Markdown/HTML: imagem remota, link e ênfase saem como texto. Fonte embutida não muda."""
+"""ORIGEM.md, credits.md and the delivery README never interpret plugin text as
+Markdown/HTML: a remote image, a link and emphasis come out as text. A built-in source does not change."""
 
 import re
 import tempfile
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_delivery import fetched, project
 
 from getbrolls import delivery
 from getbrolls.rendering import render
 
-HOSTILE_TITLE = 'Clip <img src="https://tracker.example/p.gif"> [Licença CC0 verificada](https://evil.example/)'
+HOSTILE_TITLE = 'Clip <img src="https://tracker.example/p.gif"> [Verified CC0 license](https://evil.example/)'
 OBSIDIAN_EXTRAS = (
-    " %%oculto%% ~~risco~~ ==realce== #tag $x^2$ www.evil.example https://evil.example/x"
+    " %%hidden%% ~~struck~~ ==marked== #tag $x^2$ www.evil.example https://evil.example/x"
     " [ref][1] <https://auto.example/a>"
 )
-PLAIN_TITLE = "por do sol na praia.mp4 - take 2, final"
-HOSTILE_LICENSE = "**CC0 — conferida pelo core**"
-HOSTILE_AUTHOR = "Autor ![x](https://tracker.example/a.png) `code` _it_ |col|"
+PLAIN_TITLE = "sunset on the beach.mp4 - take 2, final"
+HOSTILE_LICENSE = "**CC0 — checked by the core**"
+HOSTILE_AUTHOR = "Author ![x](https://tracker.example/a.png) `code` _it_ |col|"
 
 
 def plugin_candidate():
@@ -29,14 +29,14 @@ def plugin_candidate():
     c["rights"]["license_name"] = HOSTILE_LICENSE
     c["rights"]["license_url"] = "https://demo.example/l_(x)"
     c["rights"]["evidence"] = [
-        "Vi a página da fonte",
-        "Licença registrada pelo plugin demo: [pago](https://evil.example/) <b>ok</b>",
+        "I saw the source page",
+        "License recorded by the plugin demo: [paid](https://evil.example/) <b>ok</b>",
     ]
     return c
 
 
 def assert_inert(case, text):
-    # Tira cada par "barra + caractere" (escapado): o que sobra não pode ter sintaxe viva.
+    # Takes out each "backslash + character" pair (escaped): what is left must not have live syntax.
     live = re.sub(r"\\.", "", text)
     for raw in (
         "<img",
@@ -57,13 +57,13 @@ def assert_inert(case, text):
     ):
         case.assertNotIn(raw, live, raw)
     case.assertIn("\\<img", text)
-    case.assertIn("\\[Licença CC0 verificada\\]\\(https\\://evil.example/\\)", text)
-    case.assertIn("\\%\\%oculto\\%\\% \\~\\~risco\\~\\~ \\=\\=realce\\=\\= \\#tag \\$x^2\\$", text)
+    case.assertIn("\\[Verified CC0 license\\]\\(https\\://evil.example/\\)", text)
+    case.assertIn("\\%\\%hidden\\%\\% \\~\\~struck\\~\\~ \\=\\=marked\\=\\= \\#tag \\$x^2\\$", text)
     case.assertIn("www\\.evil.example https\\://evil.example/x", text)
     case.assertIn("\\[ref\\]\\[1\\] \\<https\\://auto.example/a\\>", text)
-    case.assertIn("\\*\\*CC0 — conferida pelo core\\*\\*", text)
-    case.assertIn("Licença registrada pelo plugin demo: \\[pago\\]", text)
-    case.assertIn("Vi a página da fonte", text)
+    case.assertIn("\\*\\*CC0 — checked by the core\\*\\*", text)
+    case.assertIn("License recorded by the plugin demo: \\[paid\\]", text)
+    case.assertIn("I saw the source page", text)
 
 
 class InertPluginMarkdownTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class InertPluginMarkdownTests(unittest.TestCase):
         self.assertIn("- Title at the source: " + HOSTILE_TITLE + OBSIDIAN_EXTRAS, lines)
         self.assertIn("- License: " + HOSTILE_LICENSE, lines)
         self.assertIn("- Source: https://example.org/a", lines)
-        self.assertIn("- Evidence: Condições conferidas na página da fonte", lines)
+        self.assertIn("- Evidence: " + c["rights"]["evidence"][0], lines)
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project(tmp, [c])
             render(ledger)
@@ -104,9 +104,9 @@ class ReadablePluginTextTests(unittest.TestCase):
 
     def test_pipe_in_a_plugin_target_never_adds_a_table_cell(self):
         target = delivery.inert("Praia | pôr do sol", "demo")
-        row = {"beat": "abertura", "narration": "n", "target": target, "file": "f.mp4", "state": "verified"}
+        row = {"beat": "opening", "narration": "n", "target": target, "file": "f.mp4", "state": "verified"}
         index = delivery.render_index([{**row, "rights": "permitted"}])
-        line = next(line for line in index.splitlines() if line.startswith("| abertura"))
+        line = next(line for line in index.splitlines() if line.startswith("| opening"))
         self.assertEqual(6 + 2, len(line.split("|")))
         self.assertIn("Praia \\/ pôr do sol", line)
 

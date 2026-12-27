@@ -1,9 +1,9 @@
-"""Uma grafia só para os tipos de extensão: singular (CLI, registro) e plural (manifesto)."""
+"""A single spelling for the extension kinds: singular (CLI, registry) and plural (manifest)."""
 
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.cli import build_parser
 from getbrolls.sdk import kinds, manifest, registry, scaffold, testing
@@ -13,7 +13,7 @@ from getbrolls.sdk.registry import Registry
 
 
 def _kind_choices():
-    """As `choices` de `plugins --kind`, lidas do parser de verdade."""
+    """The `choices` of `plugins --kind`, read from the real parser."""
     parser = build_parser()
     subparsers = next(a for a in parser._actions if a.choices and "plugins" in a.choices)  # pylint: disable=protected-access
     plugins = dict(subparsers.choices or {})["plugins"]

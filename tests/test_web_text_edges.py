@@ -1,23 +1,23 @@
-"""Ramos de erro da leitura de texto público: falha de leitura dentro e fora do prazo, e limite inválido.
+"""Error branches of reading public text: a read failure within and past the deadline, and an invalid limit.
 
-Sem rede: a resposta e o opener são dublês; o prazo vencido é um `deadline_at` no passado.
+No network: the response and the opener are test doubles; the expired deadline is a `deadline_at` in the past.
 """
 
 import time
 import unittest
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import web_text
 from getbrolls.errors import ProviderError
 
-URL = "https://cdn.videos.example/pagina.html"
+URL = "https://cdn.videos.example/page.html"
 
 
 class _Clock:
-    """Um `_Deadline` falso: só responde se o prazo venceu."""
+    """A fake `_Deadline`: it only answers whether the deadline has expired."""
 
     def __init__(self, expired):
         self._expired = expired
@@ -27,7 +27,7 @@ class _Clock:
 
 
 class _BrokenResponse:
-    """Uma resposta cujo `read` levanta `error`."""
+    """A response whose `read` raises `error`."""
 
     def __init__(self, error):
         self.headers = {}
@@ -89,7 +89,7 @@ class FollowTests(unittest.TestCase):
         for limit in (0, -1):
             with (
                 self.subTest(limit=limit),
-                patch.object(web_text, "_text_once", side_effect=AssertionError("pediu")),
+                patch.object(web_text, "_text_once", side_effect=AssertionError("a request was made")),
                 self.assertRaises(ProviderError) as caught,
             ):
                 web_text.get_text(URL, limit)

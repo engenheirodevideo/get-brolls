@@ -1,12 +1,13 @@
-"""`init --recipe`: projeto novo a partir de uma versão de receita do cliente, com o `recipe.lock.json`.
+"""`init --recipe`: a new project from a version of a client's recipe, with the `recipe.lock.json`.
 
-O projeto ganha `project.json` (cliente, ref canônica da receita, quadro e fps), um `ROTEIRO.md` em
-rascunho com uma cena por cena da receita, as pastas do layout 1, o `RULES.md` no formato do roteiro
-(quando falta) e os componentes. O que a pasta do cliente já tem (mesmo nome, mesmo sha256) fica lá,
-no nível `client`; o resto é copiado para `assets/<tipo>/` do projeto, no nível `project`, sempre sem
-licença. O lock guarda a ref, o sha256 do `getbrolls-recipe.json` e, por item, tipo, nome, nível,
-caminho relativo ao nível e sha256: `status` e `export` avisam `RECIPE_LOCK_DRIFT` quando o item achado
-hoje não bate. Tamanho e mtime são só cache: iguais aos do arquivo, o sha256 não é recalculado.
+The project gets `project.json` (client, canonical ref of the recipe, frame size and fps), a draft
+`ROTEIRO.md` with one scene per scene of the recipe, the layout 1 folders, the `RULES.md` in the format of the
+script (when it is missing) and the components. What the client folder already has (same name, same sha256)
+stays there, in the `client` tier; the rest is copied to `assets/<kind>/` of the project, in the `project`
+tier, always without a license. The lock keeps the ref, the sha256 of `getbrolls-recipe.json` and, per item,
+the kind, name, tier, path relative to the tier and sha256: `status` and `export` warn `RECIPE_LOCK_DRIFT`
+when the item found today does not match. Size and mtime are only a cache: when they match the file, the
+sha256 is not computed again.
 """
 
 import contextlib
@@ -41,15 +42,15 @@ _log = logs.get("recipe_init")
 
 LOCK_FILE = "recipe.lock.json"
 LOCK_FAMILY = "recipe_lock"
-# O lock antigo: não é lido; o `migrate --project` converte.
+# The old lock: it is not read; `migrate --project` converts it.
 OLD_LOCK_FILE = "template.lock.json"
 LOCK_MAX = 4 * 1024 * 1024
-# Níveis que o `init` grava hoje; nível desconhecido no lock é enum aberto (`ENUM_UNKNOWN`).
+# Tiers that `init` writes today; an unknown tier in the lock is an open enum (`ENUM_UNKNOWN`).
 TIERS = ("project", "client")
 
 
 def _refused(reason, exc, **fields):
-    """Registra a recusa (`recipe_refused`, ação `init`) e devolve `exc` para levantar."""
+    """Record the refusal (`recipe_refused`, action `init`) and return `exc` to raise."""
     return logs.refusal(_log, "recipe_refused", exc, action="init", reason=reason, **fields)
 
 
@@ -61,7 +62,7 @@ def _frontmatter_value(text, flag):
 
 
 def roteiro_text(doc, owner, tema):
-    """`ROTEIRO.md` novo de uma receita: frontmatter com tema e cliente, uma cena por cena da receita."""
+    """The new `ROTEIRO.md` of the recipe: frontmatter with topic and client, one scene per scene of the recipe."""
     if doc["genero"] not in roteiro.GENRES:
         raise _refused(
             "genre_unknown",
@@ -87,7 +88,7 @@ def roteiro_text(doc, owner, tema):
 
 
 def _checked_roteiro(doc, text):
-    """O roteiro gerado lê de volta com as mesmas cenas; senão a receita não serve."""
+    """The generated script reads back with the same scenes; otherwise the recipe cannot be used."""
     try:
         parsed = roteiro.parse(text, plugins=frozenset())
     except roteiro.RoteiroError as exc:
@@ -110,7 +111,7 @@ def _checked_roteiro(doc, text):
 
 
 def _client_match(owner, spec, item):
-    """O arquivo único da pasta do cliente com o nome do componente, ou `None`."""
+    """The only file of the client folder with the name of the component, or `None`."""
     folder = assets.client_components(owner, spec)
     if folder is None:
         return None
@@ -122,13 +123,13 @@ def _client_match(owner, spec, item):
 
 
 def _install(project, folder, owner, items, created):
-    """Itens do lock: o que o cliente já tem fica lá (nível `client`); o resto é copiado sem licença.
+    """Items of the lock: what the client has stays there (`client` tier); the rest is copied without a license.
 
-    `items` são os do `components.json` que o `show` acabou de conferir; cada arquivo é conferido de
-    novo no caminho (`recipes.component_path`) e pelo sha256 dos bytes copiados. A cópia é sempre
-    arquivo a arquivo (`copy_hashed`, só o que a lista cita): nunca a pasta da versão, que traria o
-    modo somente leitura e o lixo do sistema para dentro do projeto. Tipo que esta versão não
-    conhece fica de fora, com `ENUM_UNKNOWN`.
+    `items` are the ones of the `components.json` that `show` has just checked; the path of each file is
+    checked again (`recipes.component_path`), and so is the sha256 of the copied bytes. The copy is always
+    file by file (`copy_hashed`, only what the list names): never the version folder, which would bring
+    the read-only mode and the junk files of the system into the project. A kind that this version does
+    not know is left out, with `ENUM_UNKNOWN`.
     """
     installed, warnings = [], []
     for item in items:
@@ -159,7 +160,7 @@ def _install(project, folder, owner, items, created):
                 "tier": tier,
                 "path": path,
                 "sha256": item["sha256"],
-                # Cache do `status`: tamanho e mtime iguais aos daqui pulam o sha256 do arquivo.
+                # Cache for `status`: a size and an mtime equal to these skip the sha256 of the file.
                 "size": seen.st_size,
                 "mtime_ns": seen.st_mtime_ns,
             }
@@ -168,9 +169,9 @@ def _install(project, folder, owner, items, created):
 
 
 def validate_lock(doc, label=LOCK_FILE):
-    """Confere `doc` contra o schema publicado do `recipe.lock.json`; `ValueError` senão."""
+    """Check `doc` against the published schema of `recipe.lock.json`; `ValueError` otherwise."""
     if not isinstance(doc, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             f"{label} must be a JSON object."
         )
     versioning.read_schema(doc, LOCK_FAMILY, schemas.version(LOCK_FAMILY), label=label)
@@ -192,14 +193,14 @@ def _undo(created):
 
 # pylint: disable-next=too-many-arguments  # the options of init --recipe
 def plan_instance(project, ref, client, tema, *, canvas=None, fps=None, typed=None) -> dict:  # noqa: PLR0913 - options
-    """Tudo o que `init --recipe` confere antes de criar qualquer coisa; devolve o plano de `write_instance`.
+    """Everything that `init --recipe` checks before it creates anything; returns the plan for `write_instance`.
 
-    Recusa projeto existente, pasta de trabalho que é link, receita que não está íntegra (inclusive o
-    `getbrolls-recipe.json` que não bate com o selo) e tema ou cenas que não viram um roteiro válido,
-    sem criar nem a pasta do projeto.
+    It refuses an existing project, a working folder that is a link, a recipe that is not intact (including a
+    `getbrolls-recipe.json` that does not match the seal) and a topic or scenes that cannot become a valid
+    script, without creating even the project folder.
     """
     project = Path(project).expanduser().resolve()
-    # sem `--project` digitado, a pasta pela marca: nunca o caminho da máquina
+    # without a typed `--project`, the folder by its label: never the path on this machine
     layout.refuse_existing(
         project, typed or labels.shown(project, project=project), _refused, files_kept=("ROTEIRO.md", LOCK_FILE)
     )
@@ -237,7 +238,7 @@ def _format(doc):
 
 
 def _write_lock(project, shown, installed):
-    """Grava o `recipe.lock.json` da instância (validado) e devolve o caminho."""
+    """Write the `recipe.lock.json` of the instance (validated) and return its path."""
     lock = {
         "recipe": shown["ref"],
         "recipe_sha256": shown["recipe_sha256"],
@@ -255,8 +256,8 @@ def _write_lock(project, shown, installed):
 
 
 def _result(plan, installed, folders, seeded, typed):
-    """O resultado de `init --recipe`: o que foi criado e o próximo passo (`typed`: o `--project` digitado)."""
-    from . import guidance  # tardio: o guidance puxa o resto da CLI
+    """The result of `init --recipe`: what was created and the next step (`typed`: the `--project` as typed)."""
+    from . import guidance  # late import: guidance pulls in the rest of the CLI
 
     project, shown, project_doc = plan["project"], plan["shown"], plan["project_doc"]
     return {
@@ -282,11 +283,12 @@ def _result(plan, installed, folders, seeded, typed):
 
 
 def write_instance(plan, *, typed=None) -> dict:
-    """Grava o plano de `plan_instance`; desfaz o que gravou quando algo falha no meio.
+    """Write the plan of `plan_instance`; undo what was written when something fails midway.
 
-    `typed` é o `--project` como a pessoa o digitou: o comando sugerido o repete assim (sem ele, a pasta do projeto).
+    `typed` is the `--project` as the person typed it: the suggested command repeats it that way (without it,
+    the project folder).
     """
-    from . import rules  # tardio: o rules puxa brief/queue
+    from . import rules  # late import: rules pulls in brief/queue
 
     project, shown = plan["project"], plan["shown"]
     created = [] if strict_exists(project) else [project]
@@ -310,10 +312,10 @@ def write_instance(plan, *, typed=None) -> dict:
 
 
 def log_applied(plan, result):
-    """`recipe_applied` (INFO): o que `init --recipe` criou, em ids e contagens.
+    """`recipe_applied` (INFO): what `init --recipe` created, in ids and counts.
 
-    Quem chama (o `init`) liga o log do projeto antes, porque o projeto só passa a ter `brolls/`
-    quando a gravação termina; por isso o evento não sai de `write_instance`.
+    The caller (`init`) turns on the project log first, because the project only has `brolls/` when
+    the write ends; that is why the event does not come out of `write_instance`.
     """
     doc = plan["shown"]["recipe"]
     items = result["items"]
@@ -347,10 +349,10 @@ def _refuse_constant(token):
 
 
 def lock_warnings(project) -> list:
-    """Avisos de um projeto com `recipe.lock.json`: item achado hoje com outro sha256, sumido ou lock ilegível.
+    """Warnings of a project with `recipe.lock.json`: an item missing or with another sha256, an unreadable lock.
 
-    Nunca levanta; projeto sem lock não tem aviso. O `template.lock.json` antigo vira
-    `OLD_SHAPE` com o que apagar à mão.
+    Never raises; a project without a lock has no warning. The old `template.lock.json` becomes
+    `OLD_SHAPE` with what to delete by hand.
     """
     root = Path(project).expanduser().resolve()
     path = root / LOCK_FILE
@@ -369,7 +371,7 @@ def lock_warnings(project) -> list:
             raise ValueError("not a regular file")
         lock = validate_lock(json.loads(path.read_text(encoding="utf-8"), parse_constant=_refuse_constant))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
-        # O texto de um `OSError` traz o caminho absoluto do arquivo: só o motivo vai para o aviso.
+        # The text of an `OSError` has the absolute path of the file: only the reason goes into the warning.
         what = f"could not be read ({labels.reason(exc)})" if isinstance(exc, OSError) else f"is not readable ({exc})"
         return [labels.text(f"{LOCK_FILE} {what}; the components of the recipe cannot be checked.")]
     out = []
@@ -379,7 +381,7 @@ def lock_warnings(project) -> list:
     if (declared.get("client"), declared.get("recipe")) != (owner, lock["recipe"]):
         out.append(f"{LOCK_FILE} belongs to the recipe {lock['recipe']}, not to the one in project.json.")
     if found.problem:
-        # Sem o cliente do project.json o nível `client` não resolve: conferir os itens só acusaria deriva falsa.
+        # Without the client of project.json the `client` tier does not resolve: every item would be false drift.
         return out
     for item in lock["items"]:
         warning = _item_warning(project, root, lock["recipe"], item)
@@ -389,7 +391,7 @@ def lock_warnings(project) -> list:
 
 
 def _item_warning(project, root, recipe, item):
-    """O aviso de um item do lock, ou `None` quando ele ainda é o do lock (tipo ou nível desconhecido: pulado)."""
+    """The warning of a lock item, or `None` when it is still the one in the lock (unknown kind or tier: skipped)."""
     if not (
         open_enums.known("component_kind", item["kind"], assets.ASSET_KINDS)
         and open_enums.known("tier", item["tier"], TIERS)
@@ -403,9 +405,9 @@ def _item_warning(project, root, recipe, item):
 
 
 def _item_state(project, root, recipe, item, label):
-    """`_item_warning` de um item conhecido; o `OSError` de uma pasta que não abre sobe para quem chamou."""
+    """`_item_warning` of a known item; the `OSError` of a folder that does not open goes up to the caller."""
     if item["tier"] == "project" and not strict_lexists(root.joinpath(*item["path"].split("/"))):
-        # A cópia do init sumiu: outro arquivo com o mesmo nome achado em outro lugar não é "mudou".
+        # The copy made by init is gone: another file with the same name found elsewhere is not "changed".
         return f"{label} of the recipe {recipe} disappeared from {item['path']} after init."
     try:
         found = assets.resolve(project, item["kind"], item["name"])
@@ -419,7 +421,7 @@ def _item_state(project, root, recipe, item, label):
 
 
 def _same_component(path, item):
-    """O arquivo ainda é o do lock: tamanho e mtime iguais aos gravados pulam o sha256 (cache do `status`)."""
+    """Whether the file is still the one in the lock: the same size and mtime skip the sha256 (cache for `status`)."""
     try:
         seen = path.stat()
     # lenient: cache probe: a component it cannot stat skips the size cache, the sha256 decides
@@ -431,6 +433,6 @@ def _same_component(path, item):
 
 
 def record_lock_warnings(project):
-    """`lock_warnings` como avisos `RECIPE_LOCK_DRIFT` do comando em curso."""
+    """`lock_warnings` as `RECIPE_LOCK_DRIFT` warnings of the command in progress."""
     for warning in lock_warnings(project):
         runtime.record_warning("RECIPE_LOCK_DRIFT", warning)

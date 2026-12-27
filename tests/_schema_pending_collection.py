@@ -1,7 +1,7 @@
-"""Literais de versão e produtores sem mapa da família acervo (ledger, fila, biblioteca) a tirar do código."""
+"""Version literals and unmapped writers of the collection family (ledger, queue, library) still to leave the code."""
 
 OWNER = "collection"
-# chave do literal -> schema alvo ("schema" ou "schema.campo"; tupla quando vale para vários)
+# literal key -> target schema ("schema" or "schema.field"; a tuple when it applies to more than one)
 LITERALS: dict[str, str | tuple[str, ...]] = {}
-# produtores de JSON ainda sem mapa em WRITERS/EXCLUDED: chave -> por quê
+# JSON writers not mapped yet in WRITERS/EXCLUDED: key -> why
 UNMAPPED_WRITERS: dict[str, str] = {}

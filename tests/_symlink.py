@@ -1,9 +1,9 @@
-"""Link simbólico: a sonda de verdade, uma vez por rodada, no lugar de "o Windows não cria".
+"""Symbolic link: a real probe, once per run, in place of "Windows does not create one".
 
-No Windows `os.symlink` pede o privilégio de criar link (ou o modo de desenvolvedor); o runner do CI o tem e a
-máquina de quem desenvolve talvez não. Um teste que precisa de link roda onde o link nasce e pula, com o
-motivo certo, onde não nasce. A sonda cria um link de pasta e um de arquivo numa pasta temporária e confere que
-o de arquivo resolve; o resultado vale para o processo inteiro.
+On Windows `os.symlink` asks for the privilege to create a link (or for developer mode); the CI runner has it and a
+developer's machine may not. A test that needs a link runs where the link can be created and skips, with the right
+reason, where it cannot. The probe creates a link to a folder and a link to a file in a temporary folder and checks
+that the file link resolves; the result holds for the whole process.
 """
 
 import tempfile
@@ -11,21 +11,21 @@ import unittest
 from pathlib import Path
 
 SKIP_REASON = (
-    "este sistema não criou um link simbólico na sonda (os.symlink recusou: no Windows falta o privilégio de "
-    "criar link ou o modo de desenvolvedor)"
+    "this system did not create a symbolic link in the probe (os.symlink refused: on Windows the privilege to "
+    "create a link or developer mode is missing)"
 )
 
 
 def probe_symlinks():
-    """Cria um link de pasta e um de arquivo numa pasta temporária; `True` só se os dois nascem e resolvem."""
+    """Create a link to a folder and one to a file in a temporary folder; `True` only if both exist and resolve."""
     try:
         with tempfile.TemporaryDirectory(prefix="gb-symlink-probe-") as raw:
             base = Path(raw)
-            (base / "pasta").mkdir()
-            (base / "arquivo.txt").write_text("alvo", encoding="utf-8")
-            (base / "link-pasta").symlink_to(base / "pasta", target_is_directory=True)
-            (base / "link-arquivo").symlink_to(base / "arquivo.txt")
-            return (base / "link-arquivo").read_text(encoding="utf-8") == "alvo" and (base / "link-pasta").is_dir()
+            (base / "folder").mkdir()
+            (base / "file.txt").write_text("target", encoding="utf-8")
+            (base / "folder-link").symlink_to(base / "folder", target_is_directory=True)
+            (base / "file-link").symlink_to(base / "file.txt")
+            return (base / "file-link").read_text(encoding="utf-8") == "target" and (base / "folder-link").is_dir()
     except (OSError, NotImplementedError):
         return False
 

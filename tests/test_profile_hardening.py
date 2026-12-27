@@ -1,9 +1,9 @@
-"""getbrolls.toml depois dos gates: avisos da prévia de confiança e o `GB_HOME` do perfil.
+"""getbrolls.toml after the gates: warnings of the trust preview and the `GB_HOME` of the profile.
 
-Um `home`/`runtime_dir`/`cache_dir` dentro da pasta do toml fica gravável por quem grava
-o repositório; o `.env` e o `plugins.json` desse `GB_HOME` não entram no sha do perfil.
-Por isso a prévia avisa e, com o `GB_HOME` vindo do perfil, esses dois arquivos passam
-pelas mesmas recusas do próprio toml (link, outro dono, gravável por grupo/outros).
+A `home`/`runtime_dir`/`cache_dir` inside the folder of the toml can be written by whoever can write to
+the repository; the `.env` and the `plugins.json` of that `GB_HOME` are not part of the profile's sha.
+So the preview warns and, when `GB_HOME` comes from the profile, those two files go through the same
+refusals as the toml itself (link, another owner, writable by group/others).
 """
 
 import json
@@ -11,7 +11,7 @@ import os
 import unittest
 import unittest.mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_profile_cli import ProfileCliCase, write
 
 from getbrolls import profile
@@ -36,15 +36,15 @@ class TrustPreviewWarningTests(ProfileCliCase):
         self.assertEqual([], preview["warnings"])
 
     def test_unknown_plugin_ids_are_warned(self):
-        (self.home / "plugins" / "conhecido").mkdir(parents=True)
-        write(self.toml, 'plugins = ["conhecido", "fantasma"]\n')
+        (self.home / "plugins" / "known_plugin").mkdir(parents=True)
+        write(self.toml, 'plugins = ["known_plugin", "ghost_plugin"]\n')
         preview = self.json_out(self.run_cli("profile", "--action", "trust"))
         warnings = "\n".join(preview["warnings"])
-        self.assertIn("fantasma", warnings)
-        self.assertNotIn("conhecido", warnings)
+        self.assertIn("ghost_plugin", warnings)
+        self.assertNotIn("known_plugin", warnings)
 
 
-@unittest.skipUnless(POSIX, "dono e permissões de grupo/outros são do POSIX")
+@unittest.skipUnless(POSIX, "owner and group/other permissions exist only on POSIX")
 class ProfileHomeGuardTests(ProfileCliCase):
     def trusted_home(self):
         write(self.toml, 'home = "h"\n')
@@ -79,21 +79,21 @@ class ProfileHomeGuardTests(ProfileCliCase):
 
     def test_symlinked_marketplaces_in_the_profile_home_is_refused(self):
         home, env = self.trusted_home()
-        (self.tmp / "fora").mkdir()
+        (self.tmp / "outside").mkdir()
         home.mkdir(parents=True, exist_ok=True)
-        (home / "marketplaces").symlink_to(self.tmp / "fora", target_is_directory=True)
+        (home / "marketplaces").symlink_to(self.tmp / "outside", target_is_directory=True)
         done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)
         self.assertIn("marketplaces", done.stderr)
         self.assertIn("link", done.stderr)
 
     def test_marketplace_remove_refuses_a_linked_cache_folder(self):
-        (self.tmp / "fora" / "exemplo").mkdir(parents=True)
-        (self.home / "marketplaces").symlink_to(self.tmp / "fora", target_is_directory=True)
+        (self.tmp / "outside" / "example").mkdir(parents=True)
+        (self.home / "marketplaces").symlink_to(self.tmp / "outside", target_is_directory=True)
         with unittest.mock.patch.dict(os.environ, {"GB_HOME": str(self.home)}), self.assertRaises(ValueError) as raised:
-            marketplace.remove("exemplo")
+            marketplace.remove("example")
         self.assertIn("link", str(raised.exception))
-        self.assertTrue((self.tmp / "fora" / "exemplo").is_dir(), "nada fora de $GB_HOME é apagado")
+        self.assertTrue((self.tmp / "outside" / "example").is_dir(), "nothing outside $GB_HOME is deleted")
 
     def test_a_private_env_in_the_profile_home_still_works(self):
         home, env = self.trusted_home()

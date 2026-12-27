@@ -1,10 +1,10 @@
-"""Schema do plano de export em dois modos: o publicado (aberto) e o estrito dos testes.
+"""Schema of the export plan in two modes: the published one (open) and the strict one of the tests.
 
-O `schemas/export_plan.schema.json` publicado deixa os objetos que podem crescer
-abertos para quem consome o plano. Os testes do core conferem a saída contra uma
-variante fechada, derivada aqui: todo objeto com `properties` ganha
-`additionalProperties: false` e exige todos os campos, então campo novo no core só passa
-com o schema atualizado, e campo que some da saída é pego mesmo fora de `required`.
+The published `schemas/export_plan.schema.json` leaves the objects that can grow open
+for whoever consumes the plan. The core tests check the output against a closed variant,
+derived here: every object with `properties` gets `additionalProperties: false` and
+requires all its fields. So a new field in the core only passes with the schema updated,
+and a field that disappears from the output is caught even when it is not in `required`.
 """
 
 import copy
@@ -33,18 +33,18 @@ def _close(node):
 
 
 def close(schema):
-    """Cópia fechada de qualquer schema publicado, pela mesma regra de `strict`."""
+    """Closed copy of any published schema, by the same rule as `strict`."""
     closed = copy.deepcopy(schema)
     _close(closed)
     return closed
 
 
 def strict(schema=None):
-    """Cópia fechada do schema: o que o core grava tem que casar com ela.
+    """Closed copy of the schema: what the core writes must match it.
 
-    `plan_version` fica travado em `3` aqui (o schema publicado só exige `>= 3`,
-    informativo para o exportador): o core sempre grava `3` hoje, e a variante
-    estrita continua pegando um valor diferente por engano.
+    `plan_version` is pinned to `3` here (the published schema only requires `>= 3`,
+    informative for the exporter): the core always writes `3` today, and the strict
+    variant still catches a different value written by mistake.
     """
     closed = copy.deepcopy(published() if schema is None else schema)
     _close(closed)

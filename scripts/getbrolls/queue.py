@@ -10,10 +10,10 @@ anything else is a plain failure.
 """
 
 # pylint: disable=missing-function-docstring,too-many-locals,cyclic-import
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0). O ciclo
-# (getbrolls.queue <-> getbrolls.rules) já existia antes da 2.6.0: `report()`
-# importa `rules.load_rules` tardiamente (dentro de função) exatamente para
-# quebrar esse ciclo em tempo de execução.
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0). The cycle
+# (getbrolls.queue <-> getbrolls.rules) already existed before 2.6.0: `hint()`
+# imports `rules.load_rules` late (inside the function) exactly to
+# break that cycle at run time.
 
 import json
 import logging
@@ -196,7 +196,7 @@ def _check_shapes(data, path):
         if state is None:
             continue
         if not isinstance(state, dict):
-            raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+            raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
                 f"queue.json is not valid at {where}: the state of {name!r} is corrupted. "
                 "Keep the file and restore a valid copy."
             )
@@ -224,14 +224,14 @@ def load(path):
             f"queue.json is not valid at {labels.shown(path)}. Keep the file and restore a valid copy."
         ) from None
     if not isinstance(data, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             f"queue.json is not compatible at {labels.shown(path)}."
         )
     current = schemas.version("queue")
     invalid = f"queue.json is not compatible at {labels.shown(path)} (expected schema_version {current})."
     versioning.read_version(data, f"queue.json at {labels.shown(path)}", current, invalid=invalid)
     if not isinstance(data.get("items"), list) or not isinstance(data.get("providers"), dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             f"queue.json is not compatible at {labels.shown(path)}."
         )
     _check_shapes(data, path)
@@ -345,7 +345,7 @@ def _stopped(state, provider):
     if state is None:
         return None
     if not isinstance(state, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
             f"queue.json is not valid: the state of {provider!r} is corrupted. Keep the file and restore a valid copy."
         )
     stopped = state.get("stopped")
@@ -418,7 +418,7 @@ def add(data, provider, urls, at=None):
     known = {item["id"] for item in data["items"]}
     added, duplicates = [], []
     for url in urls:
-        # A fila só leva Instagram, TikTok e YouTube: página de host desconhecido é recusada sem ser aberta.
+        # The queue only takes Instagram, TikTok and YouTube: a page on an unknown host is refused, not opened.
         item = resolve(url, read_pages=False)
         if item["provider"] != provider:
             raise ValueError(f"The URL belongs to {item['provider']}, not to {provider}: {item['source_url']}")

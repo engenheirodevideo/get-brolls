@@ -17,7 +17,7 @@ EXIT_CODES = (
     (EXIT_INTERRUPTED, "interrupted", "Interrupted (Ctrl+C)"),
 )
 
-# Uma linha por subcomando: o que ele faz no fluxo coleta → revisão → entrega.
+# One line per subcommand: what it does in the flow collection → review → delivery.
 SUMMARIES = {
     "providers": "List the available sources, their transport and the configured keys",
     "doctor": "Diagnose dependencies, pinned paths and usable sources",

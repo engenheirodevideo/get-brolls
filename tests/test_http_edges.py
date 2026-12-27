@@ -1,4 +1,4 @@
-"""http.py: transporte preso a IPs públicos, respostas ruins, downloads truncados e Retry-After."""
+"""http.py: transport pinned to public IPs, bad answers, truncated downloads and Retry-After."""
 
 import email.message
 import errno
@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import http
 from getbrolls.http import ProviderError
@@ -50,7 +50,7 @@ class FakeResponse:
 
 
 class ScriptedOpener:
-    """Cada `open` consome um passo: exceção é levantada, resposta é devolvida."""
+    """Each `open` consumes one step: an exception is raised, a response is returned."""
 
     def __init__(self, *steps):
         self.steps = list(steps)
@@ -68,11 +68,11 @@ def http_error(code, retry_after=None):
     headers = email.message.Message()
     if retry_after is not None:
         headers["Retry-After"] = retry_after
-    return urllib.error.HTTPError("https://api.example.org/v1", code, "erro", headers, io.BytesIO(b""))
+    return urllib.error.HTTPError("https://api.example.org/v1", code, "error", headers, io.BytesIO(b""))
 
 
 class FakeSocket:
-    """Socket que falha em `connect` para os IPs de `failing` e registra o que aconteceu."""
+    """Socket that fails in `connect` for the IPs in `failing` and records what happened."""
 
     failing: ClassVar[tuple[str, ...]] = ()
     created: ClassVar[list] = []
@@ -93,7 +93,7 @@ class FakeSocket:
     def connect(self, sockaddr):
         self.target = sockaddr[0]
         if sockaddr[0] in FakeSocket.failing:
-            raise OSError(errno.ECONNREFUSED, "recusado")
+            raise OSError(errno.ECONNREFUSED, "refused")
 
     def close(self):
         self.closed = True
@@ -101,7 +101,7 @@ class FakeSocket:
 
 class SmallHelperTests(unittest.TestCase):
     def test_host_of_gives_the_hostname_only_and_a_dash_for_a_malformed_url(self):
-        self.assertEqual("api.example.org", http._host_of("https://api.example.org/v1?key=segredo"))
+        self.assertEqual("api.example.org", http._host_of("https://api.example.org/v1?key=hidden-value"))
         self.assertEqual("-", http._host_of("https://[::1"))
 
     def test_strict_secret_key_ignores_names_that_are_not_text(self):
@@ -117,7 +117,7 @@ class SmallHelperTests(unittest.TestCase):
         self.assertIsNone(http._retry_after_seconds(None))
         self.assertIsNone(http._retry_after_seconds(""))
         self.assertIsNone(http._retry_after_seconds("   "))
-        self.assertIsNone(http._retry_after_seconds("quando der"))
+        self.assertIsNone(http._retry_after_seconds("whenever"))
 
     def test_retry_after_in_seconds_is_capped_unless_the_cap_is_off(self):
         self.assertEqual(7, http._retry_after_seconds("7"))
@@ -125,7 +125,7 @@ class SmallHelperTests(unittest.TestCase):
         self.assertEqual(9999, http._retry_after_seconds("9999", cap=None))
 
     def test_retry_after_as_an_http_date_without_a_zone_is_read_as_utc(self):
-        # `-0000` é a forma da RFC 2822 para "fuso desconhecido": o datetime sai sem tzinfo.
+        # `-0000` is the RFC 2822 form for "unknown time zone": the datetime comes out without tzinfo.
         self.assertEqual(http.RETRY_AFTER_CAP_S, http._retry_after_seconds("Wed, 21 Oct 2099 07:28:00 -0000"))
         self.assertEqual(0, http._retry_after_seconds("Wed, 21 Oct 2015 07:28:00 GMT"))
 
@@ -155,7 +155,7 @@ class RetryAfterRoundingTests(unittest.TestCase):
 class DownloadRenditionTests(unittest.TestCase):
     def test_a_rendition_over_the_cap_logs_the_fallback_and_the_next_one_is_used(self):
         fresh = {
-            "media_url": "https://images.example.org/orig.tif?sig=segredo",
+            "media_url": "https://images.example.org/orig.tif?sig=hidden-value",
             "media_url_fallbacks": ["https://images.example.org/large.jpg", "https://images.example.org/small.jpg"],
         }
         tried = []
@@ -170,12 +170,12 @@ class DownloadRenditionTests(unittest.TestCase):
             patch.object(http, "download", side_effect=download),
             self.assertLogs("getbrolls.http", level="INFO") as cm,
         ):
-            used = http.download_rendition(fresh, Path("alvo.jpg"))
+            used = http.download_rendition(fresh, Path("target.jpg"))
         self.assertEqual("https://images.example.org/large.jpg", used)
         self.assertEqual(fresh["media_url_fallbacks"][:1], tried[1:])
         events = _logs.events(cm.output, "download_fallback")
         self.assertEqual([("images.example.org", "size_cap")], [(e["host"], e["reason"]) for e in events])
-        self.assertNotIn("segredo", "\n".join(cm.output))
+        self.assertNotIn("hidden-value", "\n".join(cm.output))
 
     def test_the_smallest_rendition_over_the_cap_raises_after_one_fallback_line_per_larger_one(self):
         fresh = {"media_url": "https://a.example.org/1", "media_url_fallbacks": ["https://b.example.org/2"]}
@@ -184,7 +184,7 @@ class DownloadRenditionTests(unittest.TestCase):
             self.assertLogs("getbrolls.http", level="INFO") as cm,
             self.assertRaises(http.DownloadTooLargeError),
         ):
-            http.download_rendition(fresh, Path("alvo.jpg"))
+            http.download_rendition(fresh, Path("target.jpg"))
         self.assertEqual(2, downloaded.call_count)
         self.assertEqual(["a.example.org"], [e["host"] for e in _logs.events(cm.output, "download_fallback")])
 
@@ -192,18 +192,18 @@ class DownloadRenditionTests(unittest.TestCase):
 class SafeNetworkTests(unittest.TestCase):
     def test_a_host_that_does_not_resolve_is_refused_and_logged_without_the_path(self):
         with (
-            patch.object(http.socket, "getaddrinfo", side_effect=socket.gaierror("sem DNS")),
+            patch.object(http.socket, "getaddrinfo", side_effect=socket.gaierror("no DNS")),
             self.assertLogs("getbrolls.http", level="WARNING") as cm,
             self.assertRaisesRegex(ProviderError, "Could not resolve"),
         ):
-            http._safe_network("https://api.example.org/v1?key=segredo")
+            http._safe_network("https://api.example.org/v1?key=hidden-value")
         event = _logs.events(cm.output, "request_refused")[0]
         self.assertEqual(("api.example.org", "dns_resolution_failed"), (event["host"], event["reason"]))
-        self.assertNotIn("segredo", "\n".join(cm.output))
+        self.assertNotIn("hidden-value", "\n".join(cm.output))
 
 
 class PinnedConnectionTests(unittest.TestCase):
-    """O handler conecta só aos IPs que ele mesmo validou, sem uma segunda consulta de DNS."""
+    """The handler connects only to the IPs that it validated itself, without a second DNS lookup."""
 
     def setUp(self):
         FakeSocket.created = []
@@ -281,7 +281,7 @@ class GetJsonEdgeTests(unittest.TestCase):
             self.assertLogs("getbrolls.http", level="WARNING") as cm,
             self.assertRaisesRegex(ProviderError, "JSON response of the source is not valid"),
         ):
-            self.get(FakeResponse(b"<html>nao e json</html>"))
+            self.get(FakeResponse(b"<html>not json</html>"))
         self.assertEqual(1, self.opener.calls)
         event = _logs.events(cm.output, "request")[0]
         self.assertEqual(("json", None, "1"), (event["op"], event["status"], event["attempt"]))
@@ -298,7 +298,7 @@ class DownloadEdgeTests(unittest.TestCase):
     URL = "https://videos.example.org/clip.mp4"
 
     def setUp(self):
-        # O ciclo de vida cobre o teste inteiro; a limpeza é feita via addCleanup.
+        # It lives for the whole test; addCleanup removes it.
         tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(tmp.cleanup)
         self.target = Path(tmp.name) / "clip.mp4"
@@ -321,34 +321,34 @@ class DownloadEdgeTests(unittest.TestCase):
     def test_a_non_positive_byte_limit_is_refused_before_any_request(self):
         with (
             self.assertRaisesRegex(ProviderError, "The byte limit is not valid"),
-            patch.object(http, "_opener", side_effect=AssertionError("não devia abrir a rede")),
+            patch.object(http, "_opener", side_effect=AssertionError("must not open the network")),
         ):
             http.download(self.URL, self.target, max_bytes=0)
         self.assertFalse(self.target.exists())
 
     def test_a_value_error_from_the_transport_without_headers_names_its_type_and_message(self):
-        with self.assertRaisesRegex(ProviderError, r"public file \(ValueError: url quebrada\)"):
-            self.download(ValueError("url quebrada"))
+        with self.assertRaisesRegex(ProviderError, r"public file \(ValueError: broken url\)"):
+            self.download(ValueError("broken url"))
         self.assertFalse(self.target.exists())
 
     def test_a_write_failure_while_streaming_names_the_errno_and_the_file(self):
         class FullDisk:
             def write(self, chunk):
-                raise OSError(errno.ENOSPC, "sem espaço", "/disco/clip.mp4")
+                raise OSError(errno.ENOSPC, "no space", "/disk/clip.mp4")
 
         # Outside every known folder, only the name is left: never the machine path.
         # Outside every known folder, neither the folder nor the name: a hash and the extension.
         with self.assertRaisesRegex(
             ProviderError, rf"errno {errno.ENOSPC}\): <folder outside the project>/#[0-9a-f]{{8}}\.mp4$"
         ):
-            http._download_write_body(FakeResponse(b"dados"), FullDisk(), self.target, 1024, lambda size=None: None)
+            http._download_write_body(FakeResponse(b"data"), FullDisk(), self.target, 1024, lambda size=None: None)
 
     def test_a_body_over_the_cap_stops_at_the_cap_and_raises_the_size_error(self):
         raised = []
 
         def too_big(size=None):
             raised.append(size)
-            return http.DownloadTooLargeError("grande demais")
+            return http.DownloadTooLargeError("too large")
 
         with self.assertRaises(http.DownloadTooLargeError):
             http._download_write_body(FakeResponse(b"x" * 50), io.BytesIO(), self.target, 10, too_big)

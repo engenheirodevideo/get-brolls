@@ -1,12 +1,12 @@
-"""O arquivo trazido pela rota de `fetch` é achado no cache do projeto atual: um
-projeto movido reaproveita o próprio arquivo, e uma cópia nunca lê o cache do
-projeto original (nem por uma entrada antiga com caminho absoluto)."""
+"""The file brought by the `fetch` route is found in the cache of the current project: a
+moved project reuses its own file, and a copy never reads the cache of the original
+project (not even through an old entry with an absolute path)."""
 
 import json
 import shutil
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg
 from _symlink import needs_symlink
 from test_sdk_route_fetch import FetchRouteCase
@@ -18,7 +18,7 @@ from getbrolls.runtime import OperationError
 class FetchCacheLocationTests(FetchRouteCase):
     def first_fetch(self):
         self.enable()
-        ident = self.gb("search", "--provider", "demo", "--query", "mar")["items"][0]["id"]
+        ident = self.gb("search", "--provider", "demo", "--query", "sea")["items"][0]["id"]
         self.approve_range(ident, 0, 1)
         self.gb("fetch", "--candidate", ident)
         self.assertEqual(["demo:1"], self.calls_made())
@@ -44,7 +44,7 @@ class FetchCacheLocationTests(FetchRouteCase):
 
     def test_moved_project_reuses_its_own_file(self):
         ident = self.first_fetch()
-        self.project = self.relocate("-movido")
+        self.project = self.relocate("-moved")
         self.approve_range(ident, 1, 2)
         done = self.gb("fetch", "--candidate", ident)
         self.assertTrue(done["output"]["verified"])
@@ -53,10 +53,10 @@ class FetchCacheLocationTests(FetchRouteCase):
     def test_copy_never_reads_the_original_cache(self):
         ident = self.first_fetch()
         original = self.project
-        self.project = self.relocate("-copia", copy=True)
+        self.project = self.relocate("-copy", copy=True)
         cache = self.project / ".getbrolls-sources"
-        # Entrada no formato antigo (absoluto, apontando para o original) e sem o
-        # arquivo na cópia: o original continua lá, mas a cópia não pode usá-lo.
+        # An entry in the old format (absolute, pointing to the original) and without the
+        # file in the copy: the original is still there, but the copy must not use it.
         data = json.loads(self.index(self.project).read_text(encoding="utf-8"))
         for entries in (value for value in data.values() if isinstance(value, list)):  # skips `schema_version`
             for entry in entries:
@@ -74,7 +74,7 @@ class FetchCacheLocationTests(FetchRouteCase):
     def test_legacy_absolute_entry_is_found_by_name_in_this_cache(self):
         ident = self.first_fetch()
         original = self.project
-        self.project = self.relocate("-legado", copy=True)
+        self.project = self.relocate("-legacy", copy=True)
         data = json.loads(self.index(self.project).read_text(encoding="utf-8"))
         for entries in (value for value in data.values() if isinstance(value, list)):  # skips `schema_version`
             for entry in entries:
@@ -87,8 +87,8 @@ class FetchCacheLocationTests(FetchRouteCase):
         self.assertEqual(["demo:1"], self.calls_made())
 
     def refetch_after(self, ident, rewrite):
-        """Reescreve cada entrada de fetch do índice com `rewrite(cache, entry)` e tenta
-        um novo intervalo: sem arquivo válido no cache, o fetch é recusado."""
+        """Rewrites each fetch entry of the index with `rewrite(cache, entry)` and tries
+        a new range: without a valid file in the cache, the fetch is refused."""
         cache = self.project / ".getbrolls-sources"
         data = json.loads(self.index(self.project).read_text(encoding="utf-8"))
         for entries in (value for value in data.values() if isinstance(value, list)):  # skips `schema_version`
@@ -115,7 +115,7 @@ class FetchCacheLocationTests(FetchRouteCase):
     @needs_symlink
     def test_symlink_planted_in_the_cache_is_not_followed(self):
         ident = self.first_fetch()
-        outside = self.project.parent / (self.project.name + "-fora.bin")
+        outside = self.project.parent / (self.project.name + "-outside.bin")
         self.addCleanup(outside.unlink, missing_ok=True)
 
         def plant_link(cache, entry):

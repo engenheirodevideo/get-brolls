@@ -1,12 +1,12 @@
 """Bounded HTTPS JSON transport. Cache is private and never part of reports."""
 
 # pylint: disable=missing-class-docstring,arguments-renamed,unused-argument,protected-access,cyclic-import
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0). `arguments-renamed`
-# e `unused-argument` vêm de `_PinnedHTTPSHandler.https_open`/`connect_pinned`, que
-# seguem a assinatura fixa de `urllib.request`/`http.client`; `protected-access` é o
-# `_create_connection` interno de `HTTPSConnection`, trocado de propósito para pinar
-# o IP resolvido sem repetir a validação de TLS/hostname. `ProviderError` mora em `errors`
-# e continua acessível aqui (`http.ProviderError`, a mesma classe).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0). `arguments-renamed`
+# and `unused-argument` come from `_PinnedHTTPSHandler.https_open`/`connect_pinned`, which
+# follow the fixed signature of `urllib.request`/`http.client`; `protected-access` is the
+# internal `_create_connection` of `HTTPSConnection`, replaced on purpose to pin
+# the resolved IP without repeating the TLS/hostname validation. `ProviderError` lives in `errors`
+# and is still reachable here (`http.ProviderError`, the same class).
 
 import contextlib
 import email.utils
@@ -42,7 +42,7 @@ def _host_of(url):
 
 
 class DownloadTooLargeError(ProviderError):
-    """O arquivo passa do teto de download: quem tem versão menor da mesma mídia tenta ela."""
+    """The file is over the download limit: whoever has a smaller version of the same media tries it."""
 
 
 SECRET_NAMES = {
@@ -58,28 +58,28 @@ SECRET_NAMES = {
 
 
 def _normalize_key(name):
-    """`name` em minúsculas, sem "-"/"_"/espaço/qualquer separador — para comparar
-    `access_token`, `accessToken` e `X-Api-Key` como o MESMO nome. Casar só
-    snake_case exato deixaria passar `accessToken`, `x-api-key`,
-    `aws_secret_access_key`, `x-amz-security-token`, `jwt` e `credentials`:
-    formato real de API não é sempre snake_case."""
+    """`name` in lowercase, without "-"/"_"/space/any separator, to compare
+    `access_token`, `accessToken` and `X-Api-Key` as the SAME name. Matching only
+    exact snake_case would let `accessToken`, `x-api-key`,
+    `aws_secret_access_key`, `x-amz-security-token`, `jwt` and `credentials` through:
+    the real format of an API is not always snake_case."""
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-# Nome de chave de JSON descartado só no
-# scrub estrito (`_scrub(strict=True)`, só o caminho de plugin), além de
-# `SECRET_NAMES` acima (que já vale para todo mundo). Cada item aqui é usado com
-# `str.endswith` sobre `_normalize_key(k)`, o que cobre IGUALDADE exata (o nome
-# normalizado bate o marcador inteiro, ex.: `jwt`, `secret`, `credentials`) E
-# nome composto de verdade (`aws_secret_access_key` normalizado termina em
-# `secretaccesskey`; `x-api-key` termina em `apikey`; `x-amz-security-token`
-# termina em `securitytoken`). Uma lista explícita, não `runtime.SECRET_NAME_RE`
-# (o regex amplo usado para nome de QUERY de URL, em `_secret_query_name`): esse
-# regex casa qualquer nome que só TERMINE em "key"/"token"/"policy" sozinho, o
-# que derrubava chave de paginação ou id de plugin sem ser credencial nenhuma
+# JSON key names dropped only in the
+# strict scrub (`_scrub(strict=True)`, only the plugin path), on top of
+# `SECRET_NAMES` above (which already applies to everyone). Each item here is used with
+# `str.endswith` on `_normalize_key(k)`, which covers exact EQUALITY (the normalized
+# name matches the whole marker, e.g. `jwt`, `secret`, `credentials`) AND
+# a real compound name (`aws_secret_access_key` normalized ends in
+# `secretaccesskey`; `x-api-key` ends in `apikey`; `x-amz-security-token`
+# ends in `securitytoken`). An explicit list, not `runtime.SECRET_NAME_RE`
+# (the broad regex used for a URL QUERY name, in `_secret_query_name`): that
+# regex matches any name that merely ENDS in "key"/"token"/"policy", which
+# dropped a pagination key or a plugin id that was no credential at all
 # (`next_page_token`, `page_token`, `continuation_token`, `sort_key`,
-# `cursor_key`, `cursor`...). Por isso nenhum marcador aqui é um sufixo genérico
-# como "key"/"token" isolado — só combinações fortes de credencial.
+# `cursor_key`, `cursor`...). That is why no marker here is a generic suffix
+# like "key"/"token" alone, only strong credential combinations.
 STRICT_JSON_SECRET_KEY_MARKERS = (
     "accesstoken",
     "refreshtoken",
@@ -105,9 +105,9 @@ STRICT_JSON_SECRET_KEY_MARKERS = (
 )
 
 
-# Nomes curtos demais para valer como sufixo (`pwd` acabaria em qualquer coisa que
-# termine assim; `hmac` em `sha256hmac`, legítimo ou não): só o nome normalizado
-# INTEIRO conta.
+# Names too short to count as a suffix (`pwd` would match anything that
+# ends that way; `hmac` in `sha256hmac`, legitimate or not): only the WHOLE
+# normalized name counts.
 STRICT_JSON_SECRET_EXACT = frozenset({"pwd", "hmac"})
 
 
@@ -118,16 +118,16 @@ def _strict_secret_key(name):
     return normalized in STRICT_JSON_SECRET_EXACT or normalized.endswith(STRICT_JSON_SECRET_KEY_MARKERS)
 
 
-# Rótulo que um leitor de IPv4 ao estilo `inet_aton` aceitaria: decimal, octal (`0177`) ou hexadecimal (`0x7f`).
+# Label that an IPv4 reader in the style of `inet_aton` would accept: decimal, octal (`0177`) or hexadecimal (`0x7f`).
 _NUMERIC_LABEL = re.compile(r"(?:0x[0-9a-f]*|[0-9]+)", re.IGNORECASE)
 
 
 def ambiguous_numeric_host(hostname):
-    """Host todo numérico que não é um IPv4 canônico (`0177.0.0.1`, `0x7f.1`, `2130706433`, `127.0.0.1.`).
+    """All-numeric host that is not a canonical IPv4 (`0177.0.0.1`, `0x7f.1`, `2130706433`, `127.0.0.1.`).
 
-    O `getaddrinfo` do macOS lê `0177` como decimal e o `inet_aton` (curl, navegador) como octal:
-    o mesmo texto chega a endereços diferentes conforme a ferramenta. Nome de verdade nunca é
-    todo numérico (não existe TLD numérico), então a recusa não pega domínio nenhum.
+    `getaddrinfo` on macOS reads `0177` as decimal and `inet_aton` (curl, browser) as octal:
+    the same text reaches different addresses depending on the tool. A real name is never
+    all numeric (there is no numeric TLD), so the refusal does not catch any domain.
     """
     bare = hostname.removesuffix(".")
     if not bare or not all(_NUMERIC_LABEL.fullmatch(label) for label in bare.split(".")):
@@ -138,11 +138,11 @@ def ambiguous_numeric_host(hostname):
         return True
 
 
-# Prefixos IPv6 que embutem ou traduzem um IPv4 qualquer, inclusive interno, recusados mesmo quando o IPv4 de
-# dentro é público: uma pilha ou tradutor que roteia o prefixo alcança o IPv4, e o `ipaddress` muda de resposta
-# entre versões (o mapeado `::ffff:a.b.c.d` é privado no 3.11 e segue o IPv4 no 3.13+). NAT64 (RFC 6052
-# `64:ff9b::/96` e RFC 8215 `64:ff9b:1::/48`), o IPv4-compatível obsoleto (`::a.b.c.d`, `::/96`), o mapeado
-# (`::ffff:0:0/96`), o SIIT (`::ffff:0:a.b.c.d`, `::ffff:0:0:0/96`), o 6to4 (`2002::/16`, RFC 3056) e o
+# IPv6 prefixes that embed or translate any IPv4, an internal one included, refused even when the IPv4
+# inside is public: a stack or translator that routes the prefix reaches the IPv4, and `ipaddress` changes its answer
+# between versions (the mapped `::ffff:a.b.c.d` is private in 3.11 and follows the IPv4 in 3.13+). NAT64 (RFC 6052
+# `64:ff9b::/96` and RFC 8215 `64:ff9b:1::/48`), the obsolete IPv4-compatible (`::a.b.c.d`, `::/96`), the mapped
+# one (`::ffff:0:0/96`), SIIT (`::ffff:0:a.b.c.d`, `::ffff:0:0:0/96`), 6to4 (`2002::/16`, RFC 3056) and
 # Teredo (`2001::/32`, RFC 4380).
 _EMBEDDED_IPV4 = (
     ipaddress.ip_network("64:ff9b::/96"),
@@ -152,18 +152,18 @@ _EMBEDDED_IPV4 = (
     ipaddress.ip_network("::ffff:0:0:0/96"),
     ipaddress.ip_network("2002::/16"),
     ipaddress.ip_network("2001::/32"),
-    # SIDs de SRv6 (RFC 9602): o IANA os marca como não alcançáveis globalmente, mas `ipaddress` os conta como globais.
+    # SRv6 SIDs (RFC 9602): IANA marks them as not globally reachable, but `ipaddress` counts them as global.
     ipaddress.ip_network("5f00::/16"),
 )
-# O relay anycast do 6to4 (RFC 7526): o lado IPv4 do túnel de `2002::/16`, que `ipaddress` conta como global.
+# The 6to4 anycast relay (RFC 7526): the IPv4 side of the `2002::/16` tunnel, which `ipaddress` counts as global.
 _TUNNEL_IPV4 = (ipaddress.ip_network("192.88.99.0/24"),)
 
 
 def public_address(address):
-    """O endereço é destino público: `is_global`, não multicast e fora de `_EMBEDDED_IPV4` e `_TUNNEL_IPV4`.
+    """The address is a public destination: `is_global`, not multicast and outside `_EMBEDDED_IPV4` and `_TUNNEL_IPV4`.
 
-    A regra única de toda saída: o transporte interno, o proxy de saída conferida e o pin do curl do
-    Instagram. `ValueError` quando o texto não é endereço IP.
+    The single rule for all outgoing traffic: the internal transport, the checked egress proxy and the curl pin for
+    Instagram. `ValueError` when the text is not an IP address.
     """
     ip = ipaddress.ip_address(address)
     if not ip.is_global or ip.is_multicast:
@@ -195,7 +195,7 @@ def public_url(url, allow_signed=False, strict=False):
 
 
 def _split(url):
-    """`urlsplit(url)`; `None` com colchete sem fechar ou IPv6 inválido (`https://[::1/`, `[zz]`), que ele recusa."""
+    """`urlsplit(url)`; `None` for an unclosed bracket or invalid IPv6 (`https://[::1/`, `[zz]`), which it refuses."""
     try:
         return urllib.parse.urlsplit(url)
     except ValueError:
@@ -203,7 +203,7 @@ def _split(url):
 
 
 def _public_host(hostname):
-    """O host serve como destino público: IP global, ou nome válido que não é `localhost`, `.local` nem numérico."""
+    """The host works as a public destination: global IP, or a valid name, not `localhost`, `.local` or numeric."""
     if not _dns_labels_ok(hostname):
         return False
     try:
@@ -214,11 +214,11 @@ def _public_host(hostname):
 
 
 def _secret_query_name(key, strict=False):
-    """Nome de query que carrega credencial: os nomes exatos de sempre e os prefixos
-    de assinatura S3/GCS; com `strict` (URL de plugin), também qualquer nome que
-    termine numa palavra secreta (`password`, `hmac`, `jwt`, `client_secret`,
+    """Query name that carries a credential: the usual exact names and the S3/GCS
+    signature prefixes; with `strict` (a plugin's URL), also any name that
+    ends in a secret word (`password`, `hmac`, `jwt`, `client_secret`,
     `auth_token`, Akamai `__token__`/`hdnts`/`hdnea`, CloudFront `Policy`/
-    `Key-Pair-Id` — ver `runtime.SECRET_NAME_RE`)."""
+    `Key-Pair-Id`: see `runtime.SECRET_NAME_RE`)."""
     lowered = key.lower()
     if lowered in SECRET_NAMES or lowered.startswith(("x-amz-", "x-goog-")):
         return True
@@ -247,23 +247,23 @@ def encoded_url(url):
 
 
 def _port(parts):
-    """A porta da URL; `-1` quando ela não é número ou passa de 65535 (o `urlsplit` levanta `ValueError`)."""
+    """The port of the URL; `-1` when it is not a number or is over 65535 (`urlsplit` raises `ValueError`)."""
     try:
         return parts.port
     except ValueError:
         return -1
 
 
-# Limites de um nome DNS (RFC 1035): o nome inteiro e cada rótulo entre pontos.
+# Limits of a DNS name (RFC 1035): the whole name and each label between dots.
 DNS_NAME_MAX = 253
 DNS_LABEL_MAX = 63
 
 
 def _dns_labels_ok(hostname):
-    """Nome com rótulos de 1 a 63 caracteres (um ponto final é aceito); IPv6 literal não tem rótulos.
+    """Name with labels of 1 to 63 characters (a final dot is accepted); a literal IPv6 has no labels.
 
-    O `getaddrinfo` codifica o nome em `idna` e levanta `UnicodeError` em rótulo vazio ou longo
-    (`a..b.example`): a recusa vem antes, com o mesmo motivo de destino inválido.
+    `getaddrinfo` encodes the name in `idna` and raises `UnicodeError` for an empty or long label
+    (`a..b.example`): the refusal comes first, with the same reason as an invalid destination.
     """
     if ":" in hostname:
         return True
@@ -272,7 +272,7 @@ def _dns_labels_ok(hostname):
 
 
 class InvalidTargetError(ProviderError):
-    """O endereço não é um destino HTTPS válido (esquema, credencial, porta, nome); não é o DNS que recusou."""
+    """The address is not a valid HTTPS destination (scheme, credential, port, name); it was not DNS that refused."""
 
 
 def _refuse_target(host):
@@ -291,7 +291,7 @@ def _network_url(url):
     return p
 
 
-# Texto da recusa de destino privado/local; `providers` o troca por uma frase sobre o link.
+# Text of the refusal of a private/local destination; `providers` replaces it with a sentence about the link.
 PRIVATE_DESTINATION = "Network destination not allowed"
 
 
@@ -300,7 +300,7 @@ def _safe_network(url):
     try:
         addresses = socket.getaddrinfo(p.hostname, 443, type=socket.SOCK_STREAM)
     except (UnicodeError, ValueError):
-        # O nome não vira `idna` (rótulo que só a codificação recusa): destino inválido, sem consulta feita.
+        # The name does not become `idna` (a label that only the encoding refuses): invalid destination, no lookup made.
         raise _refuse_target(p.hostname) from None
     except OSError:
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="dns_resolution_failed")
@@ -314,8 +314,8 @@ def _safe_network(url):
 class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     """Resolve once per request; connect to those IPs with normal hostname TLS.
 
-    `on_connect`, quando dado, recebe o socket já com TLS logo depois de conectar: `web_text`
-    o usa para fechar a conexão no prazo total da leitura.
+    `on_connect`, when given, receives the socket already with TLS right after connecting: `web_text`
+    uses it to close the connection at the total time limit of the read.
     """
 
     def __init__(self, *args, on_connect=None, **kwargs):
@@ -325,7 +325,7 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     def https_open(self, request):
         addresses = _safe_network(request.full_url)
 
-        # `address` é ignorado de propósito: casa a assinatura de `_create_connection`.
+        # `address` is ignored on purpose: it matches the signature of `_create_connection`.
         def connect_pinned(address, timeout=30, source_address=None):  # noqa: ARG001
             # Do not call create_connection(): it performs another DNS lookup.
             last_error = None
@@ -371,9 +371,9 @@ def _opener():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHTTPSHandler(), _NoRedirect())
 
 
-# As variáveis de proxy que entram em `install.proxy`. `NO_PROXY` conta como posta. O aviso só vale para as que o
-# `curl` e o `yt-dlp` aplicam às transferências HTTPS do getbrolls (`HTTPS_PROXY` e `ALL_PROXY`): `HTTP_PROXY` só vale
-# para endereços `http://`.
+# The proxy variables that go into `install.proxy`. `NO_PROXY` counts as set. The hint only applies to the ones that
+# `curl` and `yt-dlp` use for getbrolls' HTTPS transfers (`HTTPS_PROXY` and `ALL_PROXY`): `HTTP_PROXY` only counts
+# for `http://` addresses.
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
 HINT_VARIABLES = ("HTTPS_PROXY", "ALL_PROXY")
 PROXY_HINT = (
@@ -383,11 +383,12 @@ PROXY_HINT = (
 
 
 def proxy_report():
-    """O que `doctor` mostra em `install.proxy`, ou `None` quando nenhuma variável de proxy está posta.
+    """What `doctor` shows in `install.proxy`, or `None` when no proxy variable is set.
 
-    Só os nomes das variáveis (ordenados, nunca os valores, que podem levar usuário e senha) e quem as respeita.
-    Este transporte ignora todas (`_opener`); o `curl`, o `yt-dlp` e o navegador, que o getbrolls só dispara, leem do
-    ambiente. Com `HTTPS_PROXY` ou `ALL_PROXY` posta, `hint` diz quem a respeita. Nunca levanta."""
+    Only the names of the variables (sorted, never the values, which can carry a user and password) and who honors them.
+    This transport ignores all of them (`_opener`). Of the programs that getbrolls only launches, `curl` and `yt-dlp`
+    read the environment and the browser follows the system proxy. With `HTTPS_PROXY` or `ALL_PROXY` set, `hint` says
+    who honors it. It never raises."""
     found = sorted(key for key, value in os.environ.items() if key.upper() in PROXY_VARIABLES and value.strip())
     if not found:
         return None
@@ -402,14 +403,14 @@ def proxy_report():
 
 
 def proxy_install_entry():
-    """`{"proxy": proxy_report()}` para somar a `install` do `doctor`; `{}` sem variável de proxy."""
+    """`{"proxy": proxy_report()}` to add to the `install` of `doctor`; `{}` without a proxy variable."""
     report = proxy_report()
     return {} if report is None else {"proxy": report}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     # pylint: disable=too-many-arguments,too-many-positional-arguments
-    # Legado: assinatura fixa de `HTTPRedirectHandler.redirect_request` (corpo idêntico ao código anterior à 2.6.0).
+    # Legacy: fixed signature of `HTTPRedirectHandler.redirect_request` (body identical to the code before 2.6.0).
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ARG002, PLR0913, PLR0917
         logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(req.full_url), reason="redirect_refused")
         raise ProviderError("API redirect not allowed")
@@ -419,17 +420,17 @@ _EMBEDDED_URL = re.compile(r"(?i)https?://[^\s\"'<>]+")
 
 
 def _scrub(value, keep_signed=False, strict=False):
-    """Limpa a resposta JSON: chave de segredo some, URL assinada/insegura vira `None`.
+    """Clean the JSON response: a secret key disappears, a signed/unsafe URL becomes `None`.
 
-    `strict=True` (só o caminho de plugin, `PluginApi.get_json`) vai além, sem mudar
-    nada para os built-ins: casa o esquema sem diferenciar maiúsculas (`HTTPS://`),
-    troca por "[URL omitida]" uma URL assinada que venha no meio de um texto e
-    descarta toda chave de JSON cujo nome normalizado (`_normalize_key`: minúsculo,
-    sem "-"/"_"/espaço) bate ou termina num marcador forte de credencial
+    `strict=True` (only the plugin path, `PluginApi.get_json`) goes further, without changing
+    anything for the built-ins: it matches the scheme in any case (`HTTPS://`),
+    replaces with "[URL omitted]" a signed URL that comes in the middle of a text and
+    drops every JSON key whose normalized name (`_normalize_key`: lowercase,
+    without "-"/"_"/space) equals or ends in a strong credential marker
     (`STRICT_JSON_SECRET_KEY_MARKERS`: `refresh_token`/`refreshToken`,
-    `client_secret`, `x-api-key`, `aws_secret_access_key`, `password`...), não só
-    os nomes exatos de `SECRET_NAMES`. Chave de paginação/id (`next_page_token`,
-    `sort_key`, `cursor_key`, `cursor`...) não é credencial e sobrevive."""
+    `client_secret`, `x-api-key`, `aws_secret_access_key`, `password`...), not only
+    the exact names of `SECRET_NAMES`. A pagination/id key (`next_page_token`,
+    `sort_key`, `cursor_key`, `cursor`...) is not a credential and survives."""
     if isinstance(value, dict):
         return {
             k: _scrub(v, keep_signed, strict)
@@ -455,8 +456,8 @@ def _scrub(value, keep_signed=False, strict=False):
 
 RETRY_AFTER_CAP_S = 60
 
-# `get_json` tenta 3 vezes (`for attempt in range(3)`); o índice da última tentativa
-# (0-based) é quando parar de tentar de novo e propagar o erro.
+# `get_json` tries 3 times (`for attempt in range(3)`); the index of the last attempt
+# (0-based) is when it stops trying again and lets the error go up.
 LAST_ATTEMPT_INDEX = 2
 
 
@@ -481,11 +482,11 @@ def _retry_after_seconds(value, cap: int | None = RETRY_AFTER_CAP_S):
     return limit(max(0, int(delta + 0.999)))
 
 
-_NO_CACHE = object()  # sentinel: distingue "sem cache utilizável" de um valor cacheado igual a None
+_NO_CACHE = object()  # sentinel: tells "no usable cache" apart from a cached value equal to None
 
 
 def _get_json_from_cache(cache_path, cache_ttl, host):
-    """Lê o cache local se ainda válido; devolve os dados, ou `_NO_CACHE` se não há cache utilizável."""
+    """Read the local cache if it is still valid; return the data, or `_NO_CACHE` if there is no usable cache."""
     # lenient: HTTP response cache: an unusable cache means a fresh request
     if not (cache_ttl and cache_path.is_file() and time.time() - cache_path.stat().st_mtime < cache_ttl):
         return _NO_CACHE
@@ -516,7 +517,7 @@ def _get_json_from_cache(cache_path, cache_ttl, host):
 
 
 def _get_json_request_headers(headers):
-    """Cabeçalhos padrão da requisição, com os do chamador sobrepostos por cima."""
+    """Default headers of the request, with the caller's on top."""
     request_headers = {
         "User-Agent": f"Get-Brolls/{__version__} (video research; contact: local operator)",
         "Accept": "application/json",
@@ -526,11 +527,11 @@ def _get_json_request_headers(headers):
 
 
 def _transport_detail(error, quiet):
-    """`Tipo: motivo` de uma falha de transporte do `get_json`, para a mensagem.
+    """`Type: reason` of a transport failure of `get_json`, for the message.
 
-    O texto de uma `HTTPException` vem do servidor (`BadStatusLine` traz a linha de status
-    crua, de até 64 KB e com CR/LF): vai redigido, numa linha e cortado, e com `quiet`
-    (`quiet_errors`) fica só o tipo."""
+    The text of an `HTTPException` comes from the server (`BadStatusLine` carries the raw status
+    line, up to 64 KB and with CR/LF): it goes redacted, on one line and cut, and with `quiet`
+    (`quiet_errors`) only the type is left."""
     name = type(error).__name__
     if isinstance(error, http.client.HTTPException):
         detail = "" if quiet else stderr_tail(str(error))
@@ -541,7 +542,7 @@ def _transport_detail(error, quiet):
 def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
     url, params=None, headers=None, cache_ttl=0, keep_signed=False, quiet_errors=False, strict_scrub=False
 ):
-    # Legado: um parâmetro por opção do transporte; dividir muda a API usada pelo SDK.
+    # Legacy: one parameter per option of the transport; splitting it changes the API that the SDK uses.
     # pylint: disable=too-many-arguments,too-many-branches,too-many-locals
     # pylint: disable=too-many-positional-arguments,too-many-statements
     """`quiet_errors=True` drops the HTTPError response body from the message (the
@@ -601,7 +602,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                 # echo back part of the credential (e.g. a fake key in a 403 body), so
                 # it never reaches the message in that case. Built-in providers keep
                 # their exact previous message, even the ones that pass `headers`
-                # (e.g. Pexels' Authorization) — "sem plugins, saída idêntica".
+                # (e.g. Pexels' Authorization): "without plugins, identical output".
                 detail = stderr_tail(body.decode("utf-8", errors="replace"))
             suffix = f": {detail}" if detail else ""
             if code in (401, 403):
@@ -759,15 +760,15 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
 
 
 def public_destination(url):
-    """Recusa a URL cujo host não é HTTPS público na porta 443 ou resolve para endereço privado/local."""
+    """Refuse a URL whose host is not public HTTPS on port 443 or resolves to a private/local address."""
     _safe_network(url)
 
 
 def download_rendition(fresh, target, **kwargs):
-    """Baixa `media_url`; acima do teto, tenta as versões menores de `media_url_fallbacks`.
+    """Download `media_url`; over the limit, try the smaller versions of `media_url_fallbacks`.
 
-    Só a fonte que publica versões da mesma mídia (foto da NASA) traz fallbacks; para
-    as outras, o erro de teto sai igual ao de `download`. Devolve a URL usada.
+    Only a source that publishes versions of the same media (a NASA photo) brings fallbacks; for
+    the others, the limit error comes out the same as in `download`. Return the URL used.
     """
     *larger, last = [fresh["media_url"], *(fresh.get("media_url_fallbacks") or [])]
     for url in larger:
@@ -777,7 +778,7 @@ def download_rendition(fresh, target, **kwargs):
             logs.event(_logger, logging.INFO, "download_fallback", host=_host_of(url), reason="size_cap")
             continue
         return url
-    # A menor versão: acima do teto também, o erro de teto sai para quem chamou.
+    # The smallest version: if it is over the limit too, the limit error goes up to the caller.
     download(last, target, **kwargs)
     return last
 
@@ -786,7 +787,7 @@ DOWNLOAD_MAX_BYTES = 512 * 1024 * 1024
 
 
 def _download_write_body(response, output, target, max_bytes, too_big):
-    """Copia a resposta para `output` em blocos, abortando se passar do teto; devolve os bytes recebidos."""
+    """Copy the response to `output` in blocks, stopping if it goes over the limit; return the bytes received."""
     received = 0
     while True:
         chunk = response.read(min(1024 * 1024, max_bytes - received + 1))
@@ -808,8 +809,8 @@ def download(  # noqa: C901, PLR0912, PLR0915
     url, target, max_bytes=DOWNLOAD_MAX_BYTES, headers=None, allow_signed=False
 ):
     # pylint: disable=too-many-branches,too-many-statements,too-many-locals
-    # Legado (parcial): fluxo de erro/retry idêntico ao código anterior à 2.6.0; só os
-    # parâmetros/knobs mudaram. Existing size; streaming download with cleanup
+    # Legacy (partial): error/retry flow identical to the code before 2.6.0; only the
+    # parameters/knobs changed. Existing size; streaming download with cleanup
     # on every failure path.
     """Stream only public HTTPS to an exclusive file; remove partials on failure.
 
@@ -828,11 +829,11 @@ def download(  # noqa: C901, PLR0912, PLR0915
         raise ProviderError("The byte limit is not valid")
 
     def too_big(size=None):
-        """Diz o tamanho e o teto, em MB, e o que fazer — não manda ler RULES.md.
+        """Say the size and the limit, in MB, and what to do; it does not tell anyone to read RULES.md.
 
-        O teto de download não vem das regras editoriais: é limite de transporte.
-        Mandar a pessoa abrir `docs/RULES.md` a fazia procurar um ajuste que não
-        existe lá, e a mensagem não dizia nem quanto o arquivo tinha.
+        The download limit does not come from the editorial rules: it is a transport limit.
+        Sending the person to `docs/RULES.md` made them look for a setting that does not
+        exist there, and the message did not even say how big the file was.
         """
         cap = max_bytes / (1024 * 1024)
         actual = f"{size / (1024 * 1024):.1f} MB" if size else "over the limit"

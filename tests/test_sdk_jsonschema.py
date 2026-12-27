@@ -1,9 +1,9 @@
-"""Validador stdlib do subconjunto de JSON Schema usado pelo SDK."""
+"""Stdlib validator of the JSON Schema subset that the SDK uses."""
 
 import json
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls.sdk.jsonschema import SchemaError, check_schema, errors, validate
@@ -46,8 +46,8 @@ class SubsetTests(unittest.TestCase):
 
     def test_validate_raises_value_error_with_label(self):
         with self.assertRaises(ValueError) as caught:
-            validate({}, PERSON, label="Pessoa")
-        self.assertIn("Pessoa does not match the schema", str(caught.exception))
+            validate({}, PERSON, label="Person")
+        self.assertIn("Person does not match the schema", str(caught.exception))
 
     def test_check_schema_refuses_keywords_outside_subset(self):
         check_schema(PERSON)

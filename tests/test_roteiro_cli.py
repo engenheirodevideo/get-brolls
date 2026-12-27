@@ -1,4 +1,4 @@
-"""CLI do roteiro e das rotas de componentes, ponta a ponta (subprocesso)."""
+"""CLI of `roteiro` and of the component routes, end to end (subprocess)."""
 
 import contextlib
 import io
@@ -10,10 +10,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import (  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import (  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
     ROOT,
     suggested_argv,
 )
@@ -35,7 +35,7 @@ BRIEF = {
 }  # fmt: skip
 AUDIT_TRAIL = "brolls/diagnostics.jsonl"
 MISSING = "has no ROTEIRO.md"
-REVIEW = ("--by", "reviewer", "--statement", "aprovado, pode seguir")
+REVIEW = ("--by", "reviewer", "--statement", "approved, go ahead")
 
 
 def tree(root):
@@ -53,20 +53,21 @@ class CliCase(unittest.TestCase):
     def fill_skeleton(self, path=None):
         path = path or self.project / "ROTEIRO.md"
         text = path.read_text(encoding="utf-8")
+        # Two of the lines stay in Portuguese, one of them with accents: test_logging_analysis_roteiro.py quotes them.
         for old, new in (
             ("{hook: the line that holds people in the first 3 seconds}", "Você não precisa editar 4 horas."),
             ("{what the person sees while you talk}", "timeline cheia"),
-            ("{the pain, in one sentence}", "Todo mundo trava."),
-            ("{screen or b-roll}", "tela do app"),
-            ("{what proves that it works}", "Ele acha e corta."),
-            ("{what the person does now}", "Comenta BROLL."),
+            ("{the pain, in one sentence}", "Everyone gets stuck."),
+            ("{screen or b-roll}", "app screen"),
+            ("{what proves that it works}", "It finds and cuts."),
+            ("{what the person does now}", "Comment BROLL."),
         ):
             text = text.replace(old, new)
-        # `newline="\n"`: no Windows o modo texto gravaria CRLF, e o review/sync preservam o CRLF da pessoa.
+        # `newline="\n"`: on Windows text mode would write CRLF, and review/sync keep the CRLF of the person.
         path.write_text(text, encoding="utf-8", newline="\n")
 
     def review(self, expect=0):
-        """`review` com o `--expect` do hash que o `check` mostra, como a skill faz depois de mostrar o roteiro."""
+        """`review` with `--expect` set to the hash that `check` shows, as the skill does after it shows the script."""
         sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]
         return self.cli("roteiro", "--action", "review", *REVIEW, "--expect", sha, expect=expect)
 
@@ -76,15 +77,15 @@ class CliCase(unittest.TestCase):
         )
 
     def reviewed(self):
-        """Projeto com RULES.md em reels, roteiro preenchido e revisado, BRIEF.md sem beats."""
+        """A project with RULES.md in reels, a filled and reviewed script, and BRIEF.md without beats."""
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.fill_skeleton()
         self.write_brief()
         self.review()
 
     def ready(self):
-        """Projeto revisado e sincronizado."""
+        """A reviewed and synced project."""
         self.reviewed()
         return self.cli("roteiro", "--action", "sync")
 
@@ -99,7 +100,7 @@ class CliCase(unittest.TestCase):
         c = models.candidate("youtube", source_id, "t", f"https://www.youtube.com/watch?v={source_id}")
         c["shot"] = shot
         models.set_segment(c, 0, 4)
-        models.approve(c, "reviewer", "chat", "aprovo")
+        models.approve(c, "reviewer", "chat", "I approve")
         ledger.add(c)
         ledger.save("test", c)
         return c["id"]
@@ -107,7 +108,7 @@ class CliCase(unittest.TestCase):
 
 class RoteiroCliTests(CliCase):
     def test_new_check_review_plan_sync_flow(self):
-        created = self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        created = self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         for folder in (
             "aroll",
             "assets/marca",
@@ -121,15 +122,15 @@ class RoteiroCliTests(CliCase):
             self.assertTrue((self.project / folder).is_dir(), folder)
         self.assertEqual(["aroll", *(f"assets/{n}" for n in layout.ASSET_FOLDERS)], created["folders"])
         self.assertIsNone(created["backup"])
-        refused = self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA", expect=1)
+        refused = self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI", expect=1)
         self.assertIn("--force", refused["error"])
         (self.project / "ROTEIRO.md").write_text(
             (self.project / "ROTEIRO.md").read_text(encoding="utf-8") + "\n", encoding="utf-8"
         )
-        forced = self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA", "--force")
+        forced = self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI", "--force")
         self.assertTrue(Path(forced["backup"]).read_text(encoding="utf-8").endswith("\n\n"))
 
-        # Sem RULES.md, o `new` cria um no formato do roteiro: o check não trava em "native".
+        # Without RULES.md, `new` creates one in the format of the script: check does not get stuck on "native".
         self.assertIn('"video_format": "reels"', (self.project / "RULES.md").read_text(encoding="utf-8"))
         skeleton = self.cli("roteiro", "--action", "check")
         self.assertIn("looks like starter text", " ".join(skeleton["warnings"]))
@@ -162,7 +163,7 @@ class RoteiroCliTests(CliCase):
                 before.pop(AUDIT_TRAIL, None)
                 self.cli("roteiro", "--action", action)
                 after = tree(self.project)
-                self.assertIn(AUDIT_TRAIL, after)  # só a trilha de auditoria cresce, como em `status`
+                self.assertIn(AUDIT_TRAIL, after)  # only the audit trail grows, as in `status`
                 after.pop(AUDIT_TRAIL)
                 self.assertEqual(before, after)
 
@@ -210,20 +211,20 @@ class RoteiroCliTests(CliCase):
 class FrontmatterCliTests(CliCase):
     OBSIDIAN = (
         "created: 2026-09-26\nupdated: 2026-09-26\ntags:\n  - get-brolls\n  - reels\n"
-        "aliases:\n  - Roteiro IA\ncssclasses:\n  - wide\n"
+        "aliases:\n  - AI script\ncssclasses:\n  - wide\n"
     )
 
     def with_head(self, extra):
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.fill_skeleton()
         self.edit("type: roteiro\n", "type: roteiro\n" + extra)
 
     def test_a_full_obsidian_frontmatter_passes_check(self):
-        self.with_head(self.OBSIDIAN + "cliente: acme-corp\nestilo: rampa-e-whip\n")
+        self.with_head(self.OBSIDIAN + "cliente: acme-corp\nestilo: ramp-and-whip\n")
         checked = self.cli("roteiro", "--action", "check")
         self.assertEqual(4, len(checked["scenes"]))
-        self.assertEqual(("acme-corp", "rampa-e-whip"), (checked["meta"]["cliente"], checked["meta"]["estilo"]))
+        self.assertEqual(("acme-corp", "ramp-and-whip"), (checked["meta"]["cliente"], checked["meta"]["estilo"]))
         self.assertFalse({"tags", "aliases", "created", "updated", "cssclasses"} & set(checked["meta"]))
 
     def test_a_client_that_is_not_a_slug_is_a_clear_error(self):
@@ -254,20 +255,20 @@ class GuidanceCommandTests(CliCase):
 
 class NewForceBackupTests(CliCase):
     def new(self, *extra, expect=0):
-        return self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA", *extra, expect=expect)
+        return self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI", *extra, expect=expect)
 
     def test_force_never_overwrites_a_backup_nor_the_sync_backup(self):
         self.new()
         path = self.project / "ROTEIRO.md"
         sync_bak = self.project / "ROTEIRO.md.sync.bak"
-        sync_bak.write_text("do sync", encoding="utf-8")
+        sync_bak.write_text("from the sync", encoding="utf-8")
         contents = []
         for round_ in range(3):
-            path.write_text(f"versão {round_}\n", encoding="utf-8")
-            contents.append(f"versão {round_}\n")
+            path.write_text(f"version {round_}\n", encoding="utf-8")
+            contents.append(f"version {round_}\n")
             forced = self.new("--force")
             self.assertIsNotNone(forced["backup"])
-        self.assertEqual((self.project / "ROTEIRO.md.bak").read_text(encoding="utf-8"), "versão 0\n")
+        self.assertEqual((self.project / "ROTEIRO.md.bak").read_text(encoding="utf-8"), "version 0\n")
         backups = sorted(self.project.glob("ROTEIRO.md.*.bak"))
         stamped = [p for p in backups if p.name != "ROTEIRO.md.sync.bak"]
         self.assertEqual(len(stamped), 2, [p.name for p in backups])
@@ -275,24 +276,24 @@ class NewForceBackupTests(CliCase):
             self.assertRegex(p.name, r"^ROTEIRO\.md\.\d{8}-\d{6}(-\d+)?\.bak$")
         saved = sorted(p.read_text(encoding="utf-8") for p in [self.project / "ROTEIRO.md.bak", *stamped])
         self.assertEqual(saved, contents)
-        self.assertEqual(sync_bak.read_text(encoding="utf-8"), "do sync")
+        self.assertEqual(sync_bak.read_text(encoding="utf-8"), "from the sync")
 
     def test_force_writes_through_a_roteiro_link(self):
-        notes = self.project / "notas"
+        notes = self.project / "notes"
         notes.mkdir()
-        real = notes / "roteiro.md"
-        real.write_text("antigo\n", encoding="utf-8")
+        real = notes / "script.md"
+        real.write_text("old\n", encoding="utf-8")
         (self.project / "ROTEIRO.md").symlink_to(real)
         forced = self.new("--force")
         self.assertTrue((self.project / "ROTEIRO.md").is_symlink())
         self.assertIn("type: roteiro", real.read_text(encoding="utf-8"))
-        self.assertEqual(Path(forced["backup"]).read_text(encoding="utf-8"), "antigo\n")
+        self.assertEqual(Path(forced["backup"]).read_text(encoding="utf-8"), "old\n")
 
 
 class ReviewWriteTests(CliCase):
     def base(self):
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.fill_skeleton()
         self.write_brief()
 
@@ -310,9 +311,9 @@ class ReviewWriteTests(CliCase):
 
     def test_review_writes_through_a_roteiro_link(self):
         self.base()
-        notes = self.project / "notas"
+        notes = self.project / "notes"
         notes.mkdir()
-        real = notes / "roteiro.md"
+        real = notes / "script.md"
         shutil.move(self.project / "ROTEIRO.md", real)
         (self.project / "ROTEIRO.md").symlink_to(real)
         self.review()
@@ -326,7 +327,7 @@ class ReviewExpectTests(CliCase):
     def setUp(self):
         super().setUp()
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.fill_skeleton()
         self.write_brief()
         self.path = self.project / "ROTEIRO.md"
@@ -348,7 +349,7 @@ class ReviewExpectTests(CliCase):
 
     def test_review_of_another_version_is_refused_without_writing(self):
         sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]
-        self.edit("Todo mundo trava.", "Todo mundo desiste.")
+        self.edit("Everyone gets stuck.", "Everyone gives up.")
         before = self.path.read_bytes()
         refused = self.cli("roteiro", "--action", "review", *REVIEW, "--expect", sha, expect=1)
         self.assertIn(self.CHANGED, refused["error"])
@@ -357,11 +358,11 @@ class ReviewExpectTests(CliCase):
 
     def test_edit_during_the_review_is_refused_without_writing(self):
         sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]
-        edited = self.path.read_text(encoding="utf-8").replace("Todo mundo trava.", "Todo mundo desiste.")
+        edited = self.path.read_text(encoding="utf-8").replace("Everyone gets stuck.", "Everyone gives up.")
         real_set_status = roteiro_review.set_status
 
         def autosave_in_the_middle(text, status):
-            self.path.write_text(edited, encoding="utf-8")  # o Obsidian grava entre a leitura e a escrita
+            self.path.write_text(edited, encoding="utf-8")  # Obsidian saves between the read and the write
             return real_set_status(text, status)
 
         args = build_parser().parse_args(
@@ -381,7 +382,7 @@ class TargetGateSummaryTests(CliCase):
     def test_plan_lists_and_confirmed_sync_echoes_invalidated_approvals(self):
         self.ready()
         candidate = self.approved("c02")
-        self.edit("[BROLL: timeline cheia]", "[BROLL: mesa de edição]")
+        self.edit("[BROLL: timeline cheia]", "[BROLL: editing desk]")
         self.review()
         planned = self.cli("roteiro", "--action", "plan")
         self.assertEqual(planned["affected_approvals"], [{"candidate": candidate, "beat": "c02"}])
@@ -395,8 +396,8 @@ class TargetGateSummaryTests(CliCase):
 
     def test_refused_plan_says_refused_and_never_zero_beats(self):
         self.ready()
-        self.approved("c03-a", source_id="prova")
-        self.edit("## Proof <!-- c03 -->\n[SPLIT: tela do app | A-ROLL]", "## Proof\n[SPLIT: tela nova | A-ROLL]")
+        self.approved("c03-a", source_id="proof")
+        self.edit("## Proof <!-- c03 -->\n[SPLIT: app screen | A-ROLL]", "## Proof\n[SPLIT: new screen | A-ROLL]")
         planned = self.cli("roteiro", "--action", "plan")
         self.assertIsNone(planned["beats"])
         self.assertIsNone(planned["total_s"])
@@ -407,15 +408,15 @@ class TargetGateSummaryTests(CliCase):
 
 
 class BrokenRoteiroPathTests(CliCase):
-    """ROTEIRO.md que existe mas não é arquivo: nunca "crie com new" (empurraria para new --force)."""
+    """ROTEIRO.md that exists but is not a file: never "create it with new" (that would lead to new --force)."""
 
     ACTIONS = (
         ("check",),
         ("plan",),
         ("review", *REVIEW, "--expect", "0" * 64),
         ("sync",),
-        ("new", "--genero", "reels", "--tema", "IA"),
-        ("new", "--genero", "reels", "--tema", "IA", "--force"),
+        ("new", "--genero", "reels", "--tema", "AI"),
+        ("new", "--genero", "reels", "--tema", "AI", "--force"),
     )
 
     def setUp(self):
@@ -435,13 +436,13 @@ class BrokenRoteiroPathTests(CliCase):
                 self.assertEqual(before, self.content())
 
     def content(self):
-        """A árvore fora de brolls/ (trava, logs e trilha de auditoria de quem grava ficam lá)."""
+        """The tree outside brolls/ (the lock, logs and audit trail of the commands that write live there)."""
         return {name: data for name, data in tree(self.project).items() if not name.startswith("brolls")}
 
     def test_dangling_link(self):
-        (self.project / "ROTEIRO.md").symlink_to(self.project / "sumiu.md")
+        (self.project / "ROTEIRO.md").symlink_to(self.project / "gone.md")
         self.assert_refused("broken link")
-        self.assertIn("sumiu.md", self.cli("roteiro", "--action", "check", expect=1)["error"])
+        self.assertIn("gone.md", self.cli("roteiro", "--action", "check", expect=1)["error"])
         self.assertTrue((self.project / "ROTEIRO.md").is_symlink())
 
     def test_looping_link(self):
@@ -453,10 +454,10 @@ class BrokenRoteiroPathTests(CliCase):
         self.assert_refused("is a folder")
 
 
-@unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "precisa de permissão POSIX")
+@unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs POSIX permissions")
 class WriteErrorTests(CliCase):
     def lock_project_root(self):
-        self.project.chmod(0o555)  # raiz só leitura de propósito; a limpeza devolve a escrita
+        self.project.chmod(0o555)  # read-only root on purpose; the cleanup makes it writable again
         self.addCleanup(self.project.chmod, 0o755)
 
     def assert_clean(self, error):
@@ -465,31 +466,31 @@ class WriteErrorTests(CliCase):
         self.assertNotIn("Errno", error["error"])
         self.assertNotIn("Traceback", error["error"])
 
-    def test_review_new_and_sync_render_permission_errors_in_portuguese(self):
+    def test_review_new_and_sync_render_permission_errors_in_plain_words(self):
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.fill_skeleton()
         self.write_brief()
-        sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]  # cria brolls/ antes de travar a raiz
+        sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]  # creates brolls/ before the root is locked
         (self.project / "brolls").mkdir(exist_ok=True)
         self.lock_project_root()
         self.assert_clean(self.cli("roteiro", "--action", "review", *REVIEW, "--expect", sha, expect=1))
-        # O review que não gravou o ROTEIRO.md não registra nada; o sync abaixo precisa de uma revisão válida.
+        # A review that did not write ROTEIRO.md records nothing; the sync below needs a valid review.
         self.assertFalse((self.project / "brolls" / "roteiro-reviews.jsonl").exists())
         doc = roteiro.parse(roteiro.load_text(self.project))
-        roteiro_review.record_review(self.project, doc, "reviewer", "chat", "aprovado, pode seguir")
+        roteiro_review.record_review(self.project, doc, "reviewer", "chat", "approved, go ahead")
         self.assert_clean(
-            self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA", "--force", expect=1)
+            self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI", "--force", expect=1)
         )
         self.assert_clean(self.cli("roteiro", "--action", "sync", expect=1))
 
 
 class RoteiroLoggingTests(CliCase):
-    """`roteiro_review` e `roteiro_sync` no `getbrolls.log`: campos-base, sem caminho nem texto do roteiro."""
+    """`roteiro_review` and `roteiro_sync` in `getbrolls.log`: base fields, without a path or text of the script."""
 
     def test_review_and_sync_log_the_right_fields(self):
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.fill_skeleton()
         self.write_brief()
         sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]
@@ -500,25 +501,25 @@ class RoteiroLoggingTests(CliCase):
         review_event = _events(text, "roteiro_review")[-1]
         self.assertEqual(sha, review_event["sha256"])
         self.assertEqual("chat", review_event["channel"])
-        self.assertIsNone(review_event["projeto_id"])  # projeto sem plugin/board nunca ganhou id
+        self.assertIsNone(review_event["projeto_id"])  # a project without a plugin or board never got an id
 
         sync_event = _events(text, "roteiro_sync")[-1]
         self.assertIsNone(sync_event["projeto_id"])
         self.assertEqual(str(len(synced["new"])), sync_event["beats_criados"])
-        alterados = len(set(synced["target_changed"]) | set(synced["speech_changed"]))
-        self.assertEqual(str(alterados), sync_event["beats_alterados"])
+        changed = len(set(synced["target_changed"]) | set(synced["speech_changed"]))
+        self.assertEqual(str(changed), sync_event["beats_alterados"])
         self.assertEqual(str(len(synced["retired"])), sync_event["beats_aposentados"])
 
         self.assertNotIn(str(self.project), text)
-        self.assertNotIn(REVIEW[3], text)  # a frase de revisão nunca vaza
-        self.assertNotIn("Você não precisa editar 4 horas", text)  # nem a fala do roteiro
+        self.assertNotIn(REVIEW[3], text)  # the review statement never leaks
+        self.assertNotIn("Você não precisa editar 4 horas", text)  # nor does the line of the script
 
 
 class SkeletonGateTests(CliCase):
     def setUp(self):
         super().setUp()
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "IA")
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", "AI")
         self.write_brief()
 
     def test_check_warns_with_a_distinct_code_and_lists_the_scenes(self):

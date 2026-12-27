@@ -1,8 +1,8 @@
-"""Um `getbrolls.toml` reproduz o que o script de variáveis de ambiente do workspace já faz.
+"""A `getbrolls.toml` reproduces what the environment variable script of the workspace already does.
 
-O molde em `tests/fixtures/workspace_wrapper/` tem o mesmo conjunto de ajustes de um
-wrapper de workspace (`GB_HOME`, cache, venv, yt-dlp, FFmpeg e plugins desligados) escrito
-das duas formas. Os testes rodam o `doctor` com cada uma e exigem o mesmo resultado.
+The template in `tests/fixtures/workspace_wrapper/` has the same set of settings of a
+workspace wrapper (`GB_HOME`, cache, venv, yt-dlp, FFmpeg and plugins off) written both
+ways. The tests run `doctor` with each one and require the same result.
 """
 
 import hashlib
@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT, WHEEL_MODE, cli
 from _symlink import needs_symlink
 
@@ -25,7 +25,7 @@ from getbrolls import __version__, profile
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "workspace_wrapper"
 NT = os.name == "nt"
 BIN, EXE = ("Scripts", ".cmd") if NT else ("bin", "")
-# O que o ambiente de quem roda não pode decidir por estes testes.
+# What the environment of whoever runs the suite must not decide for these tests.
 _DROPPED = {
     *profile.FIELDS.values(),
     "GB_PROFILE",
@@ -41,7 +41,7 @@ def sha(path):
 
 
 def parse_exports(text):
-    """Variáveis de um `env` de wrapper: só as linhas `export NOME="valor"`."""
+    """Variables of a wrapper `env`: only the lines `export NAME="value"`."""
     found = {}
     for raw in text.splitlines():
         line = raw.strip()
@@ -51,7 +51,7 @@ def parse_exports(text):
     return found
 
 
-@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "precisa de ffmpeg e ffprobe")
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe")
 class WorkspaceParityCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
@@ -102,7 +102,7 @@ class WorkspaceParityCase(unittest.TestCase):
         return environ
 
     def wrapper_env(self):
-        """O ambiente que o script do workspace monta, com o `mkdir` que ele faz antes do `exec`."""
+        """The environment that the workspace script builds, with the `mkdir` that it does before the `exec`."""
         exports = parse_exports(self.env_file.read_text(encoding="utf-8"))
         for name in ("GB_HOME", "GB_CACHE_DIR"):
             Path(exports[name]).mkdir(parents=True, exist_ok=True)
@@ -120,7 +120,7 @@ class WorkspaceParityCase(unittest.TestCase):
     @staticmethod
     def normalized(done):
         doctor = json.loads(done.stdout)
-        # Origem é o que muda de propósito (ambiente × perfil); o valor tem que ser o mesmo.
+        # The origin is what changes on purpose (environment or profile); the value must be the same.
         del doctor["install"]["profile"]
         del doctor["install"]["gb_home_source"]
         return doctor
@@ -177,9 +177,9 @@ class ProfileParityTests(WorkspaceParityCase):
         b = self.doctor_b()
         self.assertEqual(a.returncode, b.returncode, b.stderr)
 
-    @unittest.skipIf(NT or WHEEL_MODE or not shutil.which("bash"), "o script do workspace é bash sobre o checkout")
+    @unittest.skipIf(NT or WHEEL_MODE or not shutil.which("bash"), "the workspace script is bash over the checkout")
     def test_env_wrapper_script_is_equivalent(self):
-        self.wrapper_env()  # o script faz o mesmo `mkdir` que o ambiente de A
+        self.wrapper_env()  # the script does the same `mkdir` as the environment of A
         env = {**self.base_env(), "GB_PROFILE": "off"}
         env["PATH"] = self.pin_python3() + os.pathsep + env.get("PATH", "")
         script = self.run_script("doctor", env=env)
@@ -188,10 +188,10 @@ class ProfileParityTests(WorkspaceParityCase):
         self.assertEqual(self.normalized(direct), self.normalized(script))
 
     def pin_python3(self):
-        """Pasta com um `python3` que executa o interpretador do teste.
+        """Folder with a `python3` that runs the interpreter of the test.
 
-        O script do workspace chama `python3` do PATH; sem isto ele poderia ser outra versão
-        que a de A e a comparação mediria a máquina, não o script.
+        The workspace script calls `python3` from PATH; without this it could be a version
+        other than the one of A, and the comparison would measure the machine, not the script.
         """
         shim_dir = self.tmp / "pinned_python"
         shim_dir.mkdir(exist_ok=True)
@@ -247,7 +247,7 @@ class ProfileGuardTests(WorkspaceParityCase):
         (project / "brolls").mkdir(parents=True)
         inherited = {**env, "GB_PROFILE": str(self.toml), "GB_PROFILE_SHA256": sha(self.toml)}
         self.assertEqual(0, self.run_cli("status", "--project", project, cwd=self.ws, env=inherited).returncode)
-        self.toml.write_text(self.toml.read_text(encoding="utf-8") + "# editado\n", encoding="utf-8")
+        self.toml.write_text(self.toml.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
         done = self.run_cli("status", "--project", project, cwd=self.ws, env=inherited)
         self.assertEqual(2, done.returncode, done.stderr)
         self.assertIn("changed after", json.loads(done.stderr)["error"])

@@ -1,16 +1,15 @@
 """The per-subcommand argument adders of the project commands."""
 
 # pylint: disable=duplicate-code
-# `FORMAT_GATE_SUBCOMMANDS` repete, de propósito, os nomes de subcomando que `cli_parser.build_parser` registra.
+# `FORMAT_GATE_SUBCOMMANDS` repeats, on purpose, the subcommand names that `cli_parser.build_parser` registers.
 
 import argparse
 
 from . import presets, renamed, vocab
 
-# Subcomandos que `execute()` (commands.py) de fato leva até
-# `sync_formats(ledger, rules, confirm=...)`: os demais retornam antes (serve, queue,
-# init-rules, init-brief, brief, learn, library, rules) ou estão em READ_ONLY_CONSULTS
-# (references, inspect) — `--confirm-format-change` não tem efeito nenhum lá.
+# Subcommands that `execute()` (commands.py) really takes to `sync_formats(ledger, rules, confirm=...)`: the others
+# leave before that (serve, queue, init-rules, init-brief, brief, learn, library, rules) or are in READ_ONLY_CONSULTS
+# (references, inspect), where `--confirm-format-change` has no effect at all.
 FORMAT_GATE_SUBCOMMANDS = (
     "search",
     "resolve",
@@ -36,17 +35,15 @@ def _recipe_ref(text):
 
 
 def _add_confirm_format_change_arg(p, name):
-    """`--confirm-format-change`, visível só nos comandos que chegam a `sync_formats`."""
-    # `roteiro`, `assets`, `export` e `analysis` nascem sem a flag: eles nunca chegam a `sync_formats`.
+    """`--confirm-format-change`, visible only in the commands that reach `sync_formats`."""
+    # `roteiro`, `assets`, `export` and `analysis` were created without the flag: they never reach `sync_formats`.
     if name in ("status", "init", "migrate", "roteiro", "assets", "export", "analysis"):
         return
-    # Mudar o formato-alvo derruba aprovações humanas; qualquer comando que
-    # sincronize formato precisa deste sim explícito antes de apagá-las. Mas
-    # `execute()` só chega a `sync_formats` (commands.py) depois de passar
-    # pelos retornos antecipados de serve/queue/init-rules/init-brief/brief/
-    # learn/library/rules e por cima de READ_ONLY_CONSULTS (references,
-    # inspect) — nesses a flag continua aceita (scripts e agentes já a
-    # passam para eles) mas some do `--help` porque nunca teve efeito ali.
+    # Changing the target format drops human approvals; any command that syncs the format needs this explicit yes
+    # before it erases them. But `execute()` only reaches `sync_formats` (commands.py) after the early returns of
+    # serve/queue/init-rules/init-brief/brief/learn/library/rules and past READ_ONLY_CONSULTS (references, inspect).
+    # In those the flag is still accepted (scripts and agents already pass it to them) but is not in `--help`, because
+    # it never had an effect there.
     reaches_sync_formats = name in FORMAT_GATE_SUBCOMMANDS
     p.add_argument(
         "--confirm-format-change",
@@ -58,7 +55,7 @@ def _add_confirm_format_change_arg(p, name):
 
 
 def _add_roteiro_args(p, name):
-    """Flags de `roteiro` (new/check/review/plan/sync)."""
+    """Flags of `roteiro` (new/check/review/plan/sync)."""
     if name != "roteiro":
         return
     from .roteiro import GENRES
@@ -100,7 +97,7 @@ def _add_roteiro_args(p, name):
 
 
 def _add_assets_args(p, name):
-    """Flags de `assets` (list/where)."""
+    """Flags of `assets` (list/where)."""
     if name != "assets":
         return
     from .assets import ASSET_KINDS
@@ -116,7 +113,7 @@ def _add_assets_args(p, name):
 
 
 def _add_analysis_args(p, name):
-    """Flags de `analysis` (list/check/register)."""
+    """Flags of `analysis` (list/check/register)."""
     if name != "analysis":
         return
     from .vocab import MEDIA_ROLES
@@ -144,7 +141,7 @@ def _add_analysis_args(p, name):
 
 
 def _add_export_args(p, name):
-    """Flags de `export`."""
+    """Flags of `export`."""
     if name != "export":
         return
     p.add_argument(
@@ -158,7 +155,7 @@ def _add_export_args(p, name):
 
 
 def _add_serve_args(p, name):
-    """Flags de `serve`."""
+    """Flags of `serve`."""
     if name != "serve":
         return
     g = p.add_mutually_exclusive_group()
@@ -181,7 +178,7 @@ def _add_serve_args(p, name):
 
 
 def _add_deliver_args(p, name):
-    """Flags de `deliver`."""
+    """Flags of `deliver`."""
     if name != "deliver":
         return
     p.add_argument(
@@ -192,7 +189,7 @@ def _add_deliver_args(p, name):
 
 
 def _add_queue_args(p, name):
-    """Flags de `queue` (add/next/mark/status)."""
+    """Flags of `queue` (add/next/mark/status)."""
     if name != "queue":
         return
     mark_help = (
@@ -230,22 +227,20 @@ def _add_queue_args(p, name):
 
 
 def _add_candidate_arg(p, name):
-    """`--candidate`, com a exigência e a repetição corretas para cada comando."""
+    """`--candidate`, with the right requirement and repetition for each command."""
     if name == "approve":
-        # Repetível de propósito: "aprovei todos" do usuário quer dizer "os que
-        # você me mostrou", e só quem mostrou sabe quais foram. Listar os IDs é
-        # mais barato que descobrir depois que `--all` pegou um descarte com
-        # prévia esquecida em disco.
+        # Repeatable on purpose: a person's "I approved all of them" means "the ones that you showed me", and only
+        # whoever showed them knows which ones they were. Listing the ids is cheaper than finding out later that
+        # `--all` picked up a discarded one with a forgotten preview on disk.
         p.add_argument(
             "--candidate",
             action="append",
             help="Id of the candidate to approve; repeat the flag to approve several (or use --all)",
         )
     elif name == "reject":
-        # Repetível como `approve`, e pelo mesmo motivo: quem descarta descarta em
-        # leva, olhando a mesma lista que mostrou. Sem `--all`: rejeitar em massa o
-        # que ninguém viu apagaria candidato bom por engano, e aqui não há `--all`
-        # que valha o risco.
+        # Repeatable like `approve`, and for the same reason: whoever discards does it in batches, looking at the same
+        # list that was shown. Without `--all`: rejecting in bulk what nobody saw would drop a good candidate by
+        # mistake, and no `--all` is worth that risk here.
         p.add_argument(
             "--candidate",
             action="append",
@@ -261,7 +256,7 @@ def _add_candidate_arg(p, name):
 
 
 def _add_fetch_args(p, name):
-    """Flags de `fetch`."""
+    """Flags of `fetch`."""
     if name != "fetch":
         return
     p.add_argument(
@@ -275,7 +270,7 @@ def _add_fetch_args(p, name):
 
 
 def _add_start_end_args(p, name):
-    """`--start`/`--end`, comuns a `preview` e `approve`."""
+    """`--start`/`--end`, shared by `preview` and `approve`."""
     if name not in ("preview", "approve"):
         return
     p.add_argument("--start", type=float, help="Start of the range in the source, in seconds")
@@ -283,7 +278,7 @@ def _add_start_end_args(p, name):
 
 
 def _add_inspect_args(p, name):
-    """Flags de `inspect`."""
+    """Flags of `inspect`."""
     if name != "inspect":
         return
     g = p.add_mutually_exclusive_group(required=True)
@@ -305,7 +300,7 @@ def _add_inspect_args(p, name):
 
 
 def _add_preview_args(p, name):
-    """Flags de `preview` além de `--candidate`/`--start`/`--end`."""
+    """Flags of `preview` other than `--candidate`/`--start`/`--end`."""
     if name != "preview":
         return
     p.add_argument(
@@ -323,7 +318,7 @@ def _add_preview_args(p, name):
 
 
 def _add_import_review_args(p, name):
-    """Flags de `import-review`."""
+    """Flags of `import-review`."""
     if name != "import-review":
         return
     p.add_argument(
@@ -334,7 +329,7 @@ def _add_import_review_args(p, name):
 
 
 def _add_approve_args(p, name):
-    """Flags de `approve` além de `--candidate`/`--start`/`--end`."""
+    """Flags of `approve` other than `--candidate`/`--start`/`--end`."""
     if name != "approve":
         return
     p.add_argument(
@@ -363,16 +358,15 @@ def _add_approve_args(p, name):
 
 
 def _add_permit_args(p, name):
-    """Flags de `permit`."""
+    """Flags of `permit`."""
     if name != "permit":
         return
     p.add_argument(
         "--preset",
-        # Sem `choices=`: isso exigiria hashear a pasta de todo plugin instalado
-        # (`presets.names()` -> `loader.declared`) a cada comando, `--help`
-        # incluso, e ignoraria o `GB_PLUGINS`/`GB_HOME` de um `--env-file` (lido
-        # depois do parser). `main()` valida logo depois do `.env`, antes de
-        # abrir o projeto (`_check_preset_name`), com a mensagem do argparse.
+        # No `choices=`: that would require hashing the folder of every installed plugin (`presets.names()` ->
+        # `loader.declared`) on each command, `--help` included, and would ignore the `GB_PLUGINS`/`GB_HOME` of an
+        # `--env-file` (read after the parser). `main()` validates right after the `.env`, before it opens the project
+        # (`_check_preset_name`), with the argparse message.
         help=(
             "Generic conditions of the source, always with the request to check the original page; built-in "
             "names: " + ", ".join(sorted(presets.PERMIT_PRESETS)) + "; or the name of a preset of an enabled plugin"
@@ -396,7 +390,7 @@ def _add_permit_args(p, name):
 
 
 def _add_remember_args(p, name):
-    """Flags de `remember`."""
+    """Flags of `remember`."""
     if name != "remember":
         return
     p.add_argument(
@@ -410,7 +404,7 @@ def _add_remember_args(p, name):
 
 
 def _add_learn_args(p, name):
-    """Flags de `learn`."""
+    """Flags of `learn`."""
     if name != "learn":
         return
     p.add_argument("--query", help="Real search that you ran, as typed in the source")
@@ -431,7 +425,7 @@ def _add_learn_args(p, name):
 
 
 def _add_library_args(p, name):
-    """Flags de `library`."""
+    """Flags of `library`."""
     if name != "library":
         return
     p.add_argument(
@@ -448,7 +442,7 @@ def _add_library_args(p, name):
 
 
 def _checked(parse):
-    """Tipo de argparse a partir de um parser que levanta `ValueError`: valor ruim é erro de uso."""
+    """An argparse type made from a parser that raises `ValueError`: a bad value is a usage error."""
 
     def convert(text):
         try:
@@ -461,10 +455,9 @@ def _checked(parse):
 
 
 class _IntOption:  # pylint: disable=too-few-public-methods
-    """Tipo de argparse de um inteiro validado por `parse` (como `_checked`).
+    """The argparse type of an integer validated by `parse` (like `_checked`).
 
-    `value_type` faz o `capabilities` continuar descrevendo a opção como `int`, como uma
-    opção de `type=int`."""
+    `value_type` makes `capabilities` still describe the option as `int`, like an option with `type=int`."""
 
     value_type = "int"
 
@@ -480,8 +473,8 @@ PORT_RANGE = (1, 65535)
 
 
 def _port(text):
-    """Porta TCP de `--port`: 1 a 65535. Fora disso o bind daria `OverflowError` (saída 3), e
-    0 viraria a porta padrão em silêncio."""
+    """TCP port of `--port`: 1 to 65535. Outside that range the bind would raise `OverflowError` (exit 3), and 0 would
+    silently become the default port."""
     low, high = PORT_RANGE
     try:
         value = int(text)
@@ -517,7 +510,7 @@ def _parse_fps(text):
 
 
 def _init_renamed(args):
-    """`init --template` (também abreviado a partir de `--templ`): o `Rename` dele, antes de qualquer outro erro."""
+    """`init --template` (also abbreviated, from `--templ` on): its `Rename`, before any other error."""
     for arg in args:
         flag = arg.split("=", 1)[0]
         if flag.startswith("--templ") and "--template".startswith(flag):
@@ -526,7 +519,7 @@ def _init_renamed(args):
 
 
 def _add_init_args(p, name):
-    """Flags de `init`."""
+    """Flags of `init`."""
     if name != "init":
         return
     p.add_argument(
@@ -550,7 +543,7 @@ def _add_init_args(p, name):
             "cat:getbrolls/recipe/<client>.<slug>@<N> (without @N, the latest version)"
         ),
     )
-    # `--template`, o nome antigo: recusado com o `--recipe` (saída 2), nunca lido.
+    # `--template`, the old name: refused with a message that names `--recipe` (exit 2), never read.
     p.add_argument("--template", dest="old_template", help=argparse.SUPPRESS)
     p.renamed = _init_renamed
     p.add_argument("--tema", help="Topic of the ROTEIRO.md created from the recipe (required with --recipe)")
@@ -563,7 +556,7 @@ def _add_init_args(p, name):
 
 
 def _add_migrate_args(p, name):
-    """Flags de `migrate`."""
+    """Flags of `migrate`."""
     if name != "migrate":
         return
     p.add_argument(
@@ -580,7 +573,7 @@ def _add_migrate_args(p, name):
 
 
 def _add_init_rules_args(p, name):
-    """Flags de `init-rules`."""
+    """Flags of `init-rules`."""
     if name != "init-rules":
         return
     p.add_argument(
@@ -610,7 +603,7 @@ def _add_init_rules_args(p, name):
 
 
 def _add_brief_args(p, name):
-    """Flags de `brief`."""
+    """Flags of `brief`."""
     if name != "brief":
         return
     p.add_argument(
@@ -625,14 +618,14 @@ def _add_brief_args(p, name):
 
 
 def _add_browser_plan_args(p, name):
-    """Flags de `browser-plan`."""
+    """Flags of `browser-plan`."""
     if name != "browser-plan":
         return
     p.add_argument("--url", required=True, help="Public URL of the page to capture")
 
 
 def _add_search_args(p, name):
-    """Flags de `search`."""
+    """Flags of `search`."""
     if name != "search":
         return
     p.add_argument(
@@ -669,7 +662,7 @@ def _add_search_args(p, name):
 
 
 def _add_reject_args(p, name):
-    """Flags de `reject` além de `--candidate`."""
+    """Flags of `reject` other than `--candidate`."""
     if name != "reject":
         return
     p.add_argument(
@@ -679,7 +672,7 @@ def _add_reject_args(p, name):
 
 
 def _add_resolve_args(p, name):
-    """Flags de `resolve`."""
+    """Flags of `resolve`."""
     if name != "resolve":
         return
     p.add_argument(
@@ -749,6 +742,6 @@ _PROJECT_SUBCOMMAND_ARG_ADDERS = (
 
 
 def _add_project_subcommand_args(p, name):
-    """Acrescenta as flags específicas de `name` ao subparser (todo comando com `--project`)."""
+    """Add the specific flags of `name` to the subparser (every command with `--project`)."""
     for add_args in _PROJECT_SUBCOMMAND_ARG_ADDERS:
         add_args(p, name)

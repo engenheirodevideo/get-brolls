@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import CLI_ARGV
 from test_recipe_store import OWNER, RecipeCase

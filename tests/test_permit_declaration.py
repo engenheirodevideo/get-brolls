@@ -1,22 +1,22 @@
-"""Declaração de responsabilidade dita no chat, sem edição manual de RULES.md."""
+"""Declaration of responsibility given in the chat, without editing RULES.md by hand."""
 
 import tempfile
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
 
-TEXT = "Gravei este material e assumo a responsabilidade pelo uso."
+TEXT = "I recorded this material and I take responsibility for its use."
 
 
 def fixture(root):
     ledger = Ledger(root)
-    c = candidate("local", "a", "Trecho")
+    c = candidate("local", "a", "Shot")
     set_segment(c, 0, 1)
     ledger.add(c)
     ledger.save("fixture")
@@ -65,7 +65,7 @@ class PermitDeclarationTests(unittest.TestCase):
                 "--declared-by",
                 "reviewer team",
                 "--declaration-text",
-                "curto demais",
+                "too short",
                 expect=1,
             )
             self.assertIn("20", short["error"])
@@ -120,7 +120,7 @@ class PermitDeclarationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ident = fixture(tmp)
             base = ["permit", "--candidate", ident, "--project", tmp]
-            result = run_cli(*base, "--evidence", "Material próprio do teste")
+            result = run_cli(*base, "--evidence", "Material made for this test")
             self.assertEqual("per_item_evidence", result["rights"]["basis"])
             self.assertIsNone(result["rights"].get("declaration_channel"))
             nothing = run_cli(*base, expect=1)

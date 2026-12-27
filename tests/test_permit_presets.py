@@ -1,4 +1,4 @@
-"""`permit --preset` escreve as condições genéricas da fonte — nunca uma licença."""
+"""`permit --preset` writes the generic conditions of the source, never a license."""
 
 import json
 import subprocess
@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from typing import Any
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV
 
 from getbrolls.commands import PERMIT_PRESETS
@@ -71,13 +71,13 @@ class PermitPresetTests(unittest.TestCase):
                 "--preset",
                 "commons",
                 "--evidence",
-                "Licença CC BY-SA 4.0 declarada na página do arquivo.",
+                "License CC BY-SA 4.0 stated on the page of Café.webm.",
                 "--project",
                 tmp,
             )
             evidence = result["rights"]["evidence"][0]
             self.assertIn("check the source page: ", evidence)
-            self.assertIn("Licença CC BY-SA 4.0", evidence)
+            self.assertIn("License CC BY-SA 4.0 stated on the page of Café.webm.", evidence)
 
     def test_unknown_preset_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,10 +1,10 @@
-"""Confere a `.venv` que o runtime usa contra os pinos de `requirements-bootstrap.txt` e `requirements.txt`.
+"""Check the `.venv` that the runtime uses against the pins of `requirements-bootstrap.txt` and `requirements.txt`.
 
-A venv em uso é a do runtime (`$GB_HOME/runtime/<sha>/.venv` ou `GB_RUNTIME_DIR`), a `.venv` antiga do
-checkout enquanto o runtime compartilhado não existe, ou a de `GB_VENV_PATH`. Atualizar o código (git pull,
-`/plugin update`) sem rodar o `setup`, ou um `setup` que falhou no meio, pode deixar em uso uma venv com as
-versões antigas: o `doctor` precisa dizer isso em vez de "tudo certo". Só lê: roda o Python da venv para
-listar os pacotes instalados e não instala nem corrige nada.
+The venv in use is the one of the runtime (`$GB_HOME/runtime/<sha>/.venv` or `GB_RUNTIME_DIR`), the old `.venv`
+of the checkout while the shared runtime does not exist, or the one in `GB_VENV_PATH`. Updating the code (git
+pull, `/plugin update`) without running `setup`, or a `setup` that failed halfway, can leave a venv with the old
+versions in use: `doctor` must say so instead of "all good". It only reads: it runs the Python of the venv to
+list the installed packages, and it does not install or fix anything.
 """
 
 import json
@@ -20,7 +20,7 @@ from .errors import DataRootError
 PYTHON_LAYOUTS = ("Scripts/python.exe", "bin/python")
 LIST_TIMEOUT_S = 30
 
-# A versão que tira a raiz distrustada do pacote de certificados (GHSA-6q48-6c7w-9gw2).
+# The version that removes the distrusted root from the certificate package (GHSA-6q48-6c7w-9gw2).
 CERTIFI_FLOOR = "2026.10.19"
 CERTIFI_NOTE = (
     "certifi in this venv still trusts the root emSign ECC Root CA - G3 (GHSA-6q48-6c7w-9gw2); "
@@ -32,22 +32,22 @@ PINNED_VENV_FIX = (
     "(with --require-hashes), or remove GB_VENV_PATH and do this: {fix}"
 )
 
-# Pares [nome, versão] de tudo que o `importlib.metadata` do Python da venv enxerga, duplicados inclusive.
+# Pairs [name, version] of everything that `importlib.metadata` sees in the Python of the venv, duplicates included.
 _LIST_SNIPPET = (
     "import importlib.metadata as m, json; "
     "print(json.dumps([[d.metadata['Name'], d.version] for d in m.distributions() if d.metadata['Name']]))"
 )
-_PAIR = 2  # cada linha da listagem é [nome, versão]
+_PAIR = 2  # each row of the listing is [name, version]
 _PIN = re.compile(r"([A-Za-z0-9_.\-]+)(?:\[[^\]]*\])?==([^\s;\\]+)\s*(;)?")
 
 
 def normalize_name(name):
-    """Nome canônico do PEP 503: `Charset_Normalizer` e `charset-normalizer` são o mesmo pacote."""
+    """Canonical name of PEP 503: `Charset_Normalizer` and `charset-normalizer` are the same package."""
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def normalize_version(version):
-    """`2026.07.22` e `2026.7.22` são a mesma versão: zeros à esquerda não contam."""
+    """`2026.07.22` and `2026.7.22` are the same version: leading zeros do not count."""
     return ".".join(str(int(part)) if part.isdigit() else part.lower() for part in version.split("."))
 
 
@@ -56,8 +56,8 @@ def _version_key(version):
 
 
 def pinned_versions(root=None):
-    """`{nome: versão}` dos arquivos de requisitos da venv (os dados da instalação, ou `root`); linhas com
-    marcador (só PyPy) ficam de fora."""
+    """`{name: version}` of the requirements files of the venv (the data of the installation, or `root`); lines
+    with a marker (PyPy only) are left out."""
     root = Path(root) if root is not None else _paths.data_root()
     pins = {}
     for name in _paths.PART_FILES["venv"]:
@@ -77,10 +77,10 @@ def pinned_versions(root=None):
 
 
 def venv_python(base):
-    """Python da venv (layout do Windows ou do Unix), ou None quando não há nenhum."""
+    """Python of the venv (Windows or Unix layout), or None when there is none."""
     for relative in PYTHON_LAYOUTS:
         candidate = Path(base) / relative
-        # Link quebrado (o Python do sistema foi atualizado e sumiu) conta: a venv existe e está quebrada.
+        # A broken link (the system Python was updated and is gone) counts: the venv exists and is broken.
         # lenient(2): tool discovery in the venv: no Python there is the `absent` answer
         if candidate.is_file() or candidate.is_symlink():
             return candidate
@@ -88,14 +88,14 @@ def venv_python(base):
 
 
 def runtime_venv():
-    """`(pasta, origem)` da venv que o runtime usaria: origem `GB_VENV_PATH`, `gb_home`, `GB_RUNTIME_DIR`,
-    `profile` ou `checkout`; pasta None (origem `pinned` ou `skipped`) quando o yt-dlp não vem de venv nenhuma."""
+    """`(folder, origin)` of the venv that the runtime would use: origin `GB_VENV_PATH`, `gb_home`, `GB_RUNTIME_DIR`,
+    `profile` or `checkout`; folder None (origin `pinned` or `skipped`) when yt-dlp does not come from any venv."""
     try:
         if executable_override("GB_YTDLP_PATH"):
             return None, "pinned"
         base = venv_override()
     except ValueError:
-        # Pin inválido (GB_YTDLP_PATH ou GB_VENV_PATH) já entra em `missing` pelo próprio pino.
+        # An invalid pin (GB_YTDLP_PATH or GB_VENV_PATH) already goes into `missing` through the pin itself.
         return None, "skipped"
     if base is not None:
         return base, "GB_VENV_PATH"
@@ -104,7 +104,7 @@ def runtime_venv():
 
 
 def installed_versions(python):
-    """`{nome: [versões]}` instalados na venv; levanta OSError/ValueError quando o Python dela não roda."""
+    """`{name: [versions]}` installed in the venv; raises OSError/ValueError when its Python does not run."""
     done = effects.run(
         [str(python), "-I", "-c", _LIST_SNIPPET],
         env={key: value for key, value in os.environ.items() if not key.endswith(SECRET_ENV_SUFFIXES)},
@@ -127,14 +127,14 @@ def installed_versions(python):
 
 
 def _differences(installed, pins):
-    """As linhas de diferença entre o instalado e os pinos, na ordem dos nomes."""
+    """The lines of difference between what is installed and the pins, in name order."""
     found = []
     for name, pinned in sorted(pins.items()):
         versions = installed.get(name)
         if not versions:
             found.append(f"{name} missing (pinned {pinned})")
         elif len(versions) > 1:
-            # Qual o `import` acha depende da ordem do disco: dois `.dist-info` nunca passam por "ok".
+            # Which one `import` finds depends on the order on disk: two `.dist-info` never pass as "ok".
             found.append(f"{name} duplicated ({', '.join(sorted(versions))})")
         elif normalize_version(versions[0]) != normalize_version(pinned):
             found.append(f"{name} {versions[0]} (pinned {pinned})")
@@ -142,7 +142,7 @@ def _differences(installed, pins):
 
 
 def _upgraded_pins(base, installed):
-    """Recupera só as versões registradas pelo upgrade da própria venv gerenciada."""
+    """Recover only the versions recorded by the upgrade of the managed venv itself."""
     folder = Path(base)
     if folder.name != _paths.RUNTIME_PARTS["venv"]:
         return {}
@@ -160,8 +160,8 @@ def _upgraded_pins(base, installed):
         for name in ("yt-dlp", "yt-dlp-ejs")
         if isinstance(value := upgraded.get(name), str) and re.fullmatch(r"[0-9][a-zA-Z0-9_.+!-]{0,99}", value)
     }
-    # Marcadores antigos só registravam o yt-dlp. Com ele instalado na versão registrada, o EJS instalado vale;
-    # sem isso, o EJS continua sujeito ao pino original.
+    # Old markers only recorded yt-dlp. With it installed at the recorded version, the installed EJS counts;
+    # without that, the EJS is still subject to the original pin.
     ytdlp, ejs = installed.get("yt-dlp") or [], installed.get("yt-dlp-ejs") or []
     if (
         "yt-dlp-ejs" not in upgraded
@@ -175,9 +175,9 @@ def _upgraded_pins(base, installed):
 
 
 def venv_report(base=None, root=None):
-    """Estado da venv: `ok`, `stale` (versão diferente ou pacote ausente; a troca do `setup --upgrade ytdlp` não
-    conta), `absent`, `broken`, `pinned`, `skipped` (pin inválido, ou `reason` `install_data_missing` quando faltam os
-    pinos); `source` diz de onde veio a venv (ver `runtime_venv`), None quando `base` foi dada."""
+    """State of the venv: `ok`, `stale` (another version or a missing package; the change made by `setup --upgrade
+    ytdlp` does not count), `absent`, `broken`, `pinned`, `skipped` (invalid pin, or `reason` `install_data_missing`
+    if the pins are missing); `source` says where the venv came from (see `runtime_venv`), None if `base` was given."""
     source = None
     if base is None:
         base, source = runtime_venv()
@@ -198,7 +198,7 @@ def venv_report(base=None, root=None):
     try:
         pins = pinned_versions(root)
     except DataRootError:
-        # Sem os dados da instalação não há pinos: o item "dados da instalação" do `doctor` é quem avisa.
+        # Without the installation data there are no pins: the "installation data" item of `doctor` gives the warning.
         report["status"] = "skipped"
         report["reason"] = "install_data_missing"
         return report
@@ -213,14 +213,15 @@ def venv_report(base=None, root=None):
 
 
 def missing_entries(report, fix):
-    """Itens de `summary.missing` para a venv: vazio quando ela bate com os pinos, não existe ou não é usada.
+    """Items of `summary.missing` for the venv: empty when it matches the pins, does not exist or is not in use.
 
-    A venv de `GB_VENV_PATH` é da pessoa: o `setup` não mexe nela, então o conserto diz o que fazer com ela.
+    The venv of `GB_VENV_PATH` belongs to the person: `setup` does not touch it, so the fix says what to do with it.
     """
     status = report["status"]
     if report.get("source") == "GB_VENV_PATH":
         fix = PINNED_VENV_FIX.format(fix=fix)
-    # `absent` não entra: sem venv o yt-dlp vem do PATH (que vale) ou falta, e o item `yt-dlp` já diz o conserto.
+    # `absent` does not go in: with no venv, yt-dlp comes from PATH (which counts) or is missing, and
+    # then the `yt-dlp` item already gives the fix.
     if status == "broken":
         note = (
             f"The Python of the venv {report['python']} does not run ({report.get('error')}); "

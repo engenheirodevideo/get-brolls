@@ -1,13 +1,13 @@
-"""Jornadas das travas: projeto ocupado por outro comando e fila de lote parada por recusa da plataforma.
+"""Lock journeys: a project held by another command and a batch queue stopped by a platform refusal.
 
-Em ambos a pessoa leva uma recusa sem perder nada: o estado fica como estava, o comando só leitura segue
-respondendo e, quando a causa passa (a trava solta, a retomada atestada), repetir o mesmo comando funciona.
+In both the person gets a refusal and loses nothing: the state stays as it was, the read-only command keeps
+answering and, when the cause is gone (the lock released, the resume attested), the same command works again.
 """
 
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _journeys import JourneyCase, write_brief
 from _media import skip_unless_ffmpeg
 
@@ -31,8 +31,8 @@ class LockedProjectJourney(JourneyCase):
         snapshot = self.ledger_bytes()
         commands = (
             ("preview", "--candidate", FIRST, "--start", 0, "--end", 2),
-            ("approve", "--candidate", FIRST, "--by", "reviewer", "--statement", "aprovo"),
-            ("permit", "--candidate", FIRST, "--evidence", "Material próprio."),
+            ("approve", "--candidate", FIRST, "--by", "reviewer", "--statement", "I approve"),
+            ("permit", "--candidate", FIRST, "--evidence", "Own material."),
             ("fetch", "--candidate", FIRST),
             ("reject", "--candidate", FIRST),
             ("deliver",),
@@ -46,7 +46,7 @@ class LockedProjectJourney(JourneyCase):
                     self.assertIn("Another command is using this project", error["error"])
                     self.assertFalse(error["state_committed"])
             self.assertEqual(snapshot, self.ledger_bytes())
-            self.assertEqual([], self.calls_made(), "nenhuma recusa chegou a pedir mídia à fonte")
+            self.assertEqual([], self.calls_made(), "no refusal got as far as asking the source for media")
             self.assertFalse((self.project / "entrega").exists())
 
     def test_status_keeps_answering_during_the_lock_and_does_not_touch_the_ledger(self):
@@ -64,7 +64,7 @@ class LockedProjectJourney(JourneyCase):
         self.assertEqual("pending", self.item(FIRST)["approval"]["status"])
         fetched = self.collect(FIRST)
         self.assertTrue(fetched["output"]["verified"])
-        # Uma trava no meio da cadeia não desfaz o que já estava gravado.
+        # A lock in the middle of the chain does not undo what was already written.
         with project_lock(self.project):
             self.gb("deliver", expect=1)
         self.assertEqual("verified", self.item(FIRST)["state"])
@@ -72,7 +72,7 @@ class LockedProjectJourney(JourneyCase):
 
 
 class StoppedQueueJourney(JourneyCase):
-    """O lote social para na recusa da plataforma e só volta com a retomada atestada por uma pessoa."""
+    """The social batch stops at the platform's refusal and only comes back with a resume that a person attests."""
 
     def queue(self, action, *args, expect=0):
         return self.gb("queue", "--action", action, *args, expect=expect)
@@ -88,7 +88,7 @@ class StoppedQueueJourney(JourneyCase):
         self.assertEqual("instagram:ABC123xyz", first_id)
         self.assertIsNone(marked["cooldown"])
         self.assertEqual("access_refused", marked["stop"]["kind"])
-        # Parada: nem o próximo item sai nem a fila sugere hora de voltar.
+        # A stop: the next item does not come out and the queue does not suggest a time to come back.
         refused = self.queue("next", expect=1)
         self.assertEqual("INVALID_DATA", refused["error_code"])
         self.assertIn("--by NAME", refused["message"])
@@ -96,9 +96,10 @@ class StoppedQueueJourney(JourneyCase):
         status = self.queue("status")
         stopped = status["providers"]["instagram"]["stopped"]
         self.assertEqual("login", stopped["class"])
-        # Retomada: sem nome, sem frase ou com carimbo velho, recusa; o certo libera só o próximo item.
+        # The resume: without a name, without the exact words or with an old timestamp, it is refused; the right one
+        # releases only the next item.
         base = ("--provider", "instagram")
-        phrase = "voltei a logar, pode seguir"
+        phrase = "I signed in again, you can go on"
         for extra in (
             (),
             ("--by", "reviewer"),
@@ -111,7 +112,7 @@ class StoppedQueueJourney(JourneyCase):
         self.queue("next", expect=1)
         resumed = self.queue("resume", *base, "--by", "reviewer", "--phrase", phrase, "--expect", stopped["at"])
         self.assertEqual(("resume", "instagram", "reviewer"), (resumed["action"], resumed["provider"], resumed["by"]))
-        self.assertNotIn(phrase, str(resumed), "a frase fica só no queue.json privado")
+        self.assertNotIn(phrase, str(resumed), "the exact words stay only in the private queue.json")
         again = self.queue("resume", *base, "--by", "reviewer", "--phrase", phrase, "--expect", stopped["at"], expect=1)
         self.assertEqual("INVALID_DATA", again["error_code"])
         self.assertEqual("instagram:DEF456uvw", self.queue("next")["item"]["id"])

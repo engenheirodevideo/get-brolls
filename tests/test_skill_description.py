@@ -1,21 +1,21 @@
-"""Smoke de triggering: a description do SKILL.md cobre as palavras que a
-pessoa realmente usa.
+"""Smoke test of triggering: the description of SKILL.md covers the words that a
+person really uses.
 
-Não simula o roteador de skills — só garante que, para cada frase típica do
-corpus, a palavra-gatilho dela está escrita na description. Sem isso, o melhor
-fluxo do mundo nunca chega a rodar.
+It does not simulate the skill router. It only makes sure that, for each typical phrase
+of the corpus, its trigger word is written in the description. Without it, the best
+flow in the world never gets to run.
 """
 
 import re
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import SKILLS
 
-# (frase que a pessoa escreve, palavra-gatilho que precisa estar na description)
+# (phrase that the person writes, trigger word that must be in the description)
 PHRASES = [
     ("preciso de uns vídeos de apoio pro meu Reel", "vídeos de apoio"),
-    ("me acha um corte do Elon falando sobre Marte", "corte do X falando Y"),
+    ("me acha um corte do CEO falando sobre Marte", "corte do X falando Y"),
     ("quero um print da tela do site deles", "print da tela"),
     ("junta umas imagens de apoio pra essa aula", "imagens de apoio"),
     ("coleta b-roll pro vídeo novo", "b-roll"),
@@ -31,9 +31,9 @@ PHRASES = [
     ("grab images of the news story", "a news story"),
 ]
 
-# O limite também é gatilho: sem ele a skill é chamada para editar o vídeo. A partir
-# da 2.6.0 a skill também escreve e organiza roteiro, então o limite não pode mais
-# dizer "não monta": só que ela nunca renderiza nem edita o vídeo final.
+# The boundary is a trigger too: without it the skill is called to edit the video. From
+# 2.6.0 on the skill also writes and organizes scripts, so the boundary can no longer
+# say "does not assemble": only that it never renders or edits the final video.
 BOUNDARY = "Does not render or edit the finished video"
 BOUNDARY_PT = "Não renderiza nem edita o vídeo final."
 ROTEIRO_TRIGGERS = ("roteiros de reels", "writes and organizes reels scripts")
@@ -42,11 +42,11 @@ EXPORT_TRIGGERS = ("exporta o projeto", "exports the project")
 
 def description(path):
     match = re.search(r"\A---\n(.*?)\n---\n", path.read_text(encoding="utf-8"), re.DOTALL)
-    assert match, f"{path} sem frontmatter"
+    assert match, f"{path} without frontmatter"
     for line in match.group(1).splitlines():
         if line.strip().startswith("description:"):
             return line.split(":", 1)[1].strip()
-    raise AssertionError(f"{path} sem description")
+    raise AssertionError(f"{path} without a description")
 
 
 class DescriptionTriggerTests(unittest.TestCase):
@@ -57,7 +57,7 @@ class DescriptionTriggerTests(unittest.TestCase):
                 self.assertIn(
                     trigger.lower(),
                     text,
-                    f'{path.name}: gatilho ausente para "{phrase}" → {trigger}',
+                    f'{path.name}: missing trigger for "{phrase}" → {trigger}',
                 )
 
     def test_description_states_what_the_skill_is_not_for(self):
@@ -66,13 +66,14 @@ class DescriptionTriggerTests(unittest.TestCase):
             self.assertIn(BOUNDARY_PT, description(path))
 
     def test_description_also_triggers_on_roteiro_and_export(self):
-        """ "Escreve roteiro" e "exporta o projeto" pedem a mesma skill que "coleta b-roll": um gatilho
-        novo não pode apagar o outro."""
+        """ "Write a script" and "export the project" ask for the same skill as "collect B-roll": a new
+        trigger must not erase the other one."""
         for path in SKILLS:
             text = description(path).lower()
             for trigger in (*ROTEIRO_TRIGGERS, *EXPORT_TRIGGERS):
                 self.assertIn(trigger, text)
-            self.assertNotRegex(text, r"plugins? \(hyperframes\)")  # a entrega ao HyperFrames chega pela ponte oficial
+            # The delivery to HyperFrames comes through the official bridge.
+            self.assertNotRegex(text, r"plugins? \(hyperframes\)")
             self.assertIn("b-roll", text)
 
     def test_descriptions_match_between_root_and_mirror(self):

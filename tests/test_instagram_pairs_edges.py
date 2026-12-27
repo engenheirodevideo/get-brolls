@@ -1,4 +1,4 @@
-"""instagram_pairs: recusas de URL do config curl, falhas do curl/ffmpeg e do resumo (sem rede)."""
+"""instagram_pairs: URL refusals in the curl config, and curl/ffmpeg and summary failures (no network)."""
 
 import contextlib
 import errno
@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _logs import LogCase
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 
 from getbrolls import instagram_common, instagram_media, labels, queue
@@ -45,7 +45,7 @@ def curl_failure(returncode, stderr):
 
 
 class QuietCase(LogCase):
-    """Terminal em silêncio, com o stderr guardado em `self.err`."""
+    """Silent terminal, with stderr kept in `self.err`."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="gb-igpairs-")).resolve()
@@ -72,11 +72,11 @@ class ShellEchoTests(QuietCase):
         self.assertEqual("", self.err.getvalue())
 
     def test_a_failed_command_is_a_collect_error_with_its_exit_and_stderr_tail(self):
-        failing = curl_failure(3, "boom: falhou feio")
+        failing = curl_failure(3, "boom: failed badly")
         with patch.object(subprocess, "run", side_effect=failing), self.assertRaises(ig.CollectError) as caught:
             ig.run(["ffmpeg", "-i", "x"], quiet=True)
         self.assertEqual(1, caught.exception.code)
-        self.assertIn("ffmpeg failed (exit 3): boom: falhou feio", caught.exception.message)
+        self.assertIn("ffmpeg failed (exit 3): boom: failed badly", caught.exception.message)
         self.assertIn("ERROR: ffmpeg failed (exit 3)", self.err.getvalue())
 
 
@@ -96,40 +96,40 @@ class UrlRefusalTests(QuietCase):
     def test_every_refusal_reports_its_reason_and_never_the_url(self):
         cases = {
             "https://[::1/secret": "invalid_url",
-            "https://segredo.example.org:99999/x": "invalid_url",
-            "https://segredo.example.org/a\x00b": "invalid_url",
-            "https://segredo.example.org/a\x1fb": "invalid_url",
-            "https://segredo.example.org/a\x7fb": "invalid_url",
-            "https://segredo.example.org/a\tb": "invalid_url",
-            "ftp://segredo.example.org/x": "scheme_or_host_invalid",
-            "http://segredo.example.org/x": "scheme_or_host_invalid",
-            "https:///segredo": "scheme_or_host_invalid",
-            "https://user:pw@segredo.example.org/x": "credentials_in_url",
-            "https://user@segredo.example.org/x": "credentials_in_url",
-            "https://segredo.example.org:8443/x": "nonstandard_port",
-            "https://segredo.example.org./x": "trailing_dot_host",
-            "https://localhost/segredo": "local_host",
-            "https://a.localhost/segredo": "local_host",
-            "https://printer.local/segredo": "local_host",
-            "https://segredo_x.example.org/x": "invalid_hostname",
-            "https://-segredo.example.org/x": "invalid_hostname",
-            "https://10.0.0.2/segredo": "private_address",
-            "https://127.0.0.1/segredo": "private_address",
-            "https://[::1]/segredo": "private_address",
+            "https://secret.example.org:99999/x": "invalid_url",
+            "https://secret.example.org/a\x00b": "invalid_url",
+            "https://secret.example.org/a\x1fb": "invalid_url",
+            "https://secret.example.org/a\x7fb": "invalid_url",
+            "https://secret.example.org/a\tb": "invalid_url",
+            "ftp://secret.example.org/x": "scheme_or_host_invalid",
+            "http://secret.example.org/x": "scheme_or_host_invalid",
+            "https:///secret": "scheme_or_host_invalid",
+            "https://user:pw@secret.example.org/x": "credentials_in_url",
+            "https://user@secret.example.org/x": "credentials_in_url",
+            "https://secret.example.org:8443/x": "nonstandard_port",
+            "https://secret.example.org./x": "trailing_dot_host",
+            "https://localhost/secret": "local_host",
+            "https://a.localhost/secret": "local_host",
+            "https://printer.local/secret": "local_host",
+            "https://secret_x.example.org/x": "invalid_hostname",
+            "https://-secret.example.org/x": "invalid_hostname",
+            "https://10.0.0.2/secret": "private_address",
+            "https://127.0.0.1/secret": "private_address",
+            "https://[::1]/secret": "private_address",
         }
         for url, reason in cases.items():
             with self.subTest(url=url):
                 rows, error = self.refusal(url)
                 self.assertEqual([reason], [row["reason"] for row in rows])
-                self.assertNotIn("segredo", error.message)
-                self.assertNotIn("segredo", self.err.getvalue())
+                self.assertNotIn("secret", error.message)
+                self.assertNotIn("secret", self.err.getvalue())
 
     def test_dns_failures_and_private_answers_are_refused(self):
         private = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.0.9", 443))]
         mixed = [PUBLIC_ROW, (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("fd00::1", 443, 0, 0))]
         for name, dns, reason in (
-            ("gaierror", socket.gaierror(socket.EAI_NONAME, "sem nome"), "dns_resolution_failed"),
-            ("oserror", OSError("rede fora"), "dns_resolution_failed"),
+            ("gaierror", socket.gaierror(socket.EAI_NONAME, "no name"), "dns_resolution_failed"),
+            ("oserror", OSError("network down"), "dns_resolution_failed"),
             ("empty", [], "dns_no_address"),
             ("private", private, "private_address"),
             ("mixed", mixed, "private_address"),
@@ -149,7 +149,7 @@ class UrlRefusalTests(QuietCase):
         for url in ("https://93.184.216.34/v", "https://[2606:2800:220:1:248:1893:25c8:1946]/v"):
             with self.subTest(url=url):
                 conf = write_conf(self.root / "c.conf", url)
-                with patch.object(socket, "getaddrinfo", side_effect=AssertionError("sem DNS")):
+                with patch.object(socket, "getaddrinfo", side_effect=AssertionError("no DNS")):
                     parsed = ig.parse_curl_config(conf)
                 self.assertEqual({"url": url, "output": None, "curl_resolve": None}, parsed)
 
@@ -161,7 +161,7 @@ class UrlRefusalTests(QuietCase):
 
     def test_a_config_without_a_url_line_is_refused(self):
         conf = self.root / "c.conf"
-        conf.write_text('# só comentário\noutput = "x.mp4"\n', encoding="utf-8")
+        conf.write_text('# only a comment\noutput = "x.mp4"\n', encoding="utf-8")
         with self.assertRaisesRegex(ig.CollectError, "the url line is missing in the curl config"):
             ig.parse_curl_config(conf)
 
@@ -175,25 +175,25 @@ class UrlRefusalTests(QuietCase):
 class StemAndPairTests(QuietCase):
     def test_flat_student_and_auto_layouts(self):
         out = self.root / "out"
-        self.assertEqual(out / "aluno_01_AbC.mp4", ig.infer_output_for_stem("aluno_01_AbC", out, "flat"))
-        self.assertEqual(out / "aluno" / "01_AbC.mp4", ig.infer_output_for_stem("aluno_01_AbC", out, "student"))
-        self.assertEqual(out / "aluno" / "01_AbC.mp4", ig.infer_output_for_stem("aluno_01_AbC", out, "auto"))
-        # `01_A_x`: o "usuário" é só um número de duas casas, então não é stem de aluno.
+        self.assertEqual(out / "student_01_AbC.mp4", ig.infer_output_for_stem("student_01_AbC", out, "flat"))
+        self.assertEqual(out / "student" / "01_AbC.mp4", ig.infer_output_for_stem("student_01_AbC", out, "student"))
+        self.assertEqual(out / "student" / "01_AbC.mp4", ig.infer_output_for_stem("student_01_AbC", out, "auto"))
+        # `01_02_x`: the "username" is only a two-digit number, so it is not a student stem.
         self.assertEqual(out / "01_02_x.mp4", ig.infer_output_for_stem("01_02_x", out, "auto"))
-        self.assertEqual(out / "solto.mp4", ig.infer_output_for_stem("solto", out, "auto"))
+        self.assertEqual(out / "loose.mp4", ig.infer_output_for_stem("loose", out, "auto"))
 
     def test_layout_student_demands_the_student_shape(self):
         with self.assertRaisesRegex(ig.CollectError, "layout=student needs a stem"):
-            ig.infer_output_for_stem("solto", self.root / "out", "student")
+            ig.infer_output_for_stem("loose", self.root / "out", "student")
 
     @needs_symlink
     def test_a_user_folder_that_links_outside_the_output_dir_is_refused(self):
-        out, fora = self.root / "out", self.root / "fora"
+        out, outside = self.root / "out", self.root / "outside"
         out.mkdir()
-        fora.mkdir()
-        (out / "aluno").symlink_to(fora)
+        outside.mkdir()
+        (out / "student").symlink_to(outside)
         with self.assertRaisesRegex(ig.CollectError, "inside --output-dir"):
-            ig.infer_output_for_stem("aluno_01_AbC", out, "student")
+            ig.infer_output_for_stem("student_01_AbC", out, "student")
 
     def test_pair_configs_pairs_by_stem_in_sorted_order(self):
         for stem in ("b", "a"):
@@ -307,23 +307,23 @@ class DownloadEdgeTests(QuietCase):
         def ok(cmd, **kwargs):
             commands.append(cmd)
             inputs.append(kwargs.get("input"))
-            Path(cmd[cmd.index("--output") + 1]).write_bytes(b"midia")
+            Path(cmd[cmd.index("--output") + 1]).write_bytes(b"media")
             return subprocess.CompletedProcess(cmd, 0)
 
         with patch.object(subprocess, "run", side_effect=ok):
             self.assertEqual("downloaded", self.download(conf))
         self.assertNotIn("--resolve", commands[0])
         self.assertEqual(b'url = "https://93.184.216.34/v"\n', inputs[0])
-        self.assertEqual(b"midia", self.part.read_bytes())
+        self.assertEqual(b"media", self.part.read_bytes())
 
     def run_download(self, url):
-        """Baixa `url` com um curl de mentira e devolve (argv, stdin, kwargs) da chamada."""
+        """Download `url` with a fake curl and return (argv, stdin, kwargs) of the call."""
         conf = write_conf(self.root / "v.conf", url)
         seen = {}
 
         def ok(cmd, **kwargs):
             seen.update(cmd=cmd, input=kwargs.get("input"), kwargs=kwargs)
-            Path(cmd[cmd.index("--output") + 1]).write_bytes(b"midia")
+            Path(cmd[cmd.index("--output") + 1]).write_bytes(b"media")
             return subprocess.CompletedProcess(cmd, 0)
 
         with patch.object(subprocess, "run", side_effect=ok):
@@ -331,9 +331,9 @@ class DownloadEdgeTests(QuietCase):
         return seen["cmd"], seen["input"], seen["kwargs"]
 
     def test_the_signed_url_reaches_curl_on_stdin_and_never_in_the_argument_list(self):
-        url = "https://media.example.test/v.mp4?oe=6A1B2C3D&oh=ASSINATURA-SECRETA&bytestart=0"
+        url = "https://media.example.test/v.mp4?oe=6A1B2C3D&oh=SECRET-SIGNATURE&bytestart=0"
         cmd, stdin, _kwargs = self.run_download(url)
-        self.assertFalse(any("ASSINATURA-SECRETA" in arg or url in arg for arg in cmd), cmd)
+        self.assertFalse(any("SECRET-SIGNATURE" in arg or url in arg for arg in cmd), cmd)
         self.assertFalse(any(arg.startswith("http") for arg in cmd), cmd)
         self.assertEqual(["--config", "-"], cmd[-2:])
         self.assertEqual(f'url = "{url}"\n'.encode(), stdin)
@@ -357,8 +357,8 @@ class DownloadEdgeTests(QuietCase):
         self.assertEqual('url = "caf\u00e9"\n'.encode(), ig.curl_config_input("caf\u00e9"))
 
     def test_a_corrupt_config_output_is_refused_instead_of_reused(self):
-        source = self.root / "ja-baixado.mp4"
-        source.write_bytes(b"truncado")
+        source = self.root / "already-downloaded.mp4"
+        source.write_bytes(b"truncated")
         conf = write_conf(self.root / "v.conf", "https://example.org/v", output=source)
         with (
             patch.object(subprocess, "run", side_effect=curl_failure(1, "Invalid data")),
@@ -368,18 +368,18 @@ class DownloadEdgeTests(QuietCase):
         self.assertFalse(self.part.exists())
 
     def test_a_valid_config_output_is_copied_to_the_part_or_left_alone_when_it_is_the_part(self):
-        source = self.root / "ja-baixado.mp4"
-        source.write_bytes(b"completo")
+        source = self.root / "already-downloaded.mp4"
+        source.write_bytes(b"complete")
         probe_ok = subprocess.CompletedProcess([], 0, "{}", "")
         with patch.object(subprocess, "run", return_value=probe_ok) as probe:
             conf = write_conf(self.root / "v.conf", "https://example.org/v", output=source)
             self.assertEqual("reused-config-output", self.download(conf, prefer_config_output=True))
-            self.assertEqual(b"completo", self.part.read_bytes())
+            self.assertEqual(b"complete", self.part.read_bytes())
             self.assertEqual("ffprobe", probe.call_args.args[0][0])
             same = write_conf(self.root / "same.conf", "https://example.org/v", output=self.part)
-            self.part.write_bytes(b"intacto")
+            self.part.write_bytes(b"intact")
             self.assertEqual("reused-config-output", self.download(same, prefer_config_output=True))
-        self.assertEqual(b"intacto", self.part.read_bytes())
+        self.assertEqual(b"intact", self.part.read_bytes())
 
 
 class MergeAndVerifyTests(QuietCase):
@@ -443,19 +443,19 @@ class MergeAndVerifyTests(QuietCase):
 class PublishAndProcessTests(QuietCase):
     def test_a_write_that_fails_after_the_file_was_created_removes_the_partial_output(self):
         source = self.root / "src.mp4"
-        source.write_bytes(b"midia")
+        source.write_bytes(b"media")
         destination = self.root / "out.mp4"
-        with patch.object(os, "fsync", side_effect=OSError(errno.EIO, "disco")), self.assertRaises(OSError):
+        with patch.object(os, "fsync", side_effect=OSError(errno.EIO, "disk")), self.assertRaises(OSError):
             ig.publish_exclusive(source, destination)
         self.assertFalse(destination.exists())
-        self.assertEqual(b"midia", source.read_bytes())
+        self.assertEqual(b"media", source.read_bytes())
 
     def test_a_missing_source_fails_without_touching_the_destination(self):
         destination = self.root / "out.mp4"
-        destination.write_bytes(b"de outra pessoa")
+        destination.write_bytes(b"someone else's")
         with self.assertRaises(FileNotFoundError):
-            ig.publish_exclusive(self.root / "nao-existe.mp4", destination)
-        self.assertEqual(b"de outra pessoa", destination.read_bytes())
+            ig.publish_exclusive(self.root / "not-there.mp4", destination)
+        self.assertEqual(b"someone else's", destination.read_bytes())
 
     def process(self, **patches):
         output = self.root / "out" / "x.mp4"
@@ -478,22 +478,22 @@ class PublishAndProcessTests(QuietCase):
                 copy_streams=True,
             )
         self.assertFalse(output.exists())
-        self.assertEqual([], list(output.parent.iterdir()), "a pasta temporária do estágio some")
+        self.assertEqual([], list(output.parent.iterdir()), "the temporary folder of the stage is gone")
         return self.rows(logged), caught.exception
 
     def test_a_failed_merge_is_logged_and_leaves_no_output(self):
-        rows, error = self.process(merge=ig.CollectError("ffmpeg falhou"))
-        self.assertEqual("ffmpeg falhou", error.message)
+        rows, error = self.process(merge=ig.CollectError("ffmpeg broke"))
+        self.assertEqual("ffmpeg broke", error.message)
         self.assertEqual("error", rows.one("pair_stage", stage="merge")["status"])
-        self.assertEqual(["merge"], [row["stage"] for row in rows.all("pair_stage")], "a validação nem começou")
+        self.assertEqual(["merge"], [row["stage"] for row in rows.all("pair_stage")], "the validation did not start")
 
     def test_a_failed_validation_is_logged_and_publishes_nothing(self):
         def merged(_video, _audio, pending, *, copy_streams):
             self.assertTrue(copy_streams)
-            pending.write_bytes(b"mesclado")
+            pending.write_bytes(b"merged")
 
-        rows, error = self.process(merge=merged, verify=ig.CollectError("sem áudio"))
-        self.assertEqual("sem áudio", error.message)
+        rows, error = self.process(merge=merged, verify=ig.CollectError("no audio"))
+        self.assertEqual("no audio", error.message)
         self.assertEqual("ok", rows.one("pair_stage", stage="merge")["status"])
         self.assertEqual("error", rows.one("pair_stage", stage="validation")["status"])
 
@@ -504,16 +504,16 @@ class SummaryWriteTests(QuietCase):
         self.assertEqual("", self.err.getvalue())
 
     def test_an_unwritable_summary_is_a_warning_and_never_stops_the_batch(self):
-        blocker = self.root / "arquivo"
-        blocker.write_text("não é pasta", encoding="utf-8")
+        blocker = self.root / "file"
+        blocker.write_text("not a folder", encoding="utf-8")
         self.assertIsNone(ig.write_summary(blocker / "sub" / "s.json", {"a": 1}))
         self.assertIn("WARNING: could not write --summary-json", self.err.getvalue())
-        self.assertEqual("não é pasta", blocker.read_text(encoding="utf-8"))
+        self.assertEqual("not a folder", blocker.read_text(encoding="utf-8"))
 
     def test_the_summary_is_written_as_utf8_json(self):
-        path = self.root / "pasta" / "s.json"
-        ig.write_summary(path, {"motivo": "ação"})
-        self.assertEqual({"motivo": "ação"}, json.loads(path.read_text(encoding="utf-8")))
+        path = self.root / "folder" / "s.json"
+        ig.write_summary(path, {"reason": "ação"})
+        self.assertEqual({"reason": "ação"}, json.loads(path.read_text(encoding="utf-8")))
 
 
 class CooldownRecordTests(QuietCase):
@@ -530,20 +530,20 @@ class CooldownRecordTests(QuietCase):
             self.assertIsNone(ig.record_queue_cooldown(self.root, "403"))
         self.assertIn("dependencies not available", self.err.getvalue())
         with (
-            patch("getbrolls.runtime.project_lock", side_effect=OSError("trava ocupada")),
+            patch("getbrolls.runtime.project_lock", side_effect=OSError("lock held")),
             self.assertRaises(ig.QueueNotRecordedError),
         ):
             ig.record_queue_cooldown(self.root, "403")
         self.assertIn("cooldown not recorded: I/O error", self.err.getvalue())
-        with patch("getbrolls.queue.record_cooldown", side_effect=ValueError("fila ruim")):
+        with patch("getbrolls.queue.record_cooldown", side_effect=ValueError("bad queue")):
             self.assertIsNone(ig.record_queue_cooldown(self.root, "403"))
-        self.assertIn("cooldown not recorded (fila ruim)", self.err.getvalue())
+        self.assertIn("cooldown not recorded (bad queue)", self.err.getvalue())
         self.assertFalse(
             queue.load(queue.queue_path(self.root))["providers"].get("instagram", {}).get("cooldown_until")
         )
 
     def test_a_project_without_queue_json_records_nothing(self):
-        empty = self.root / "outro"
+        empty = self.root / "other"
         empty.mkdir()
         self.assertIsNone(ig.record_queue_cooldown(empty, "403"))
         self.assertIn("no work/queue.json", self.err.getvalue())
@@ -574,21 +574,21 @@ class BatchEdgeTests(QuietCase):
     def test_an_unexpected_exception_is_recorded_by_type_and_the_batch_goes_on(self):
         def flaky(**kwargs):
             if kwargs["stem"] == "01_A":
-                raise RuntimeError("falha https://cdn.example/segredo?x=1 inesperada")
+                raise RuntimeError("failure at https://cdn.example/secret?x=1 was unexpected")
             return {"output": str(kwargs["output"]), "stem": kwargs["stem"], "audio_hash_sha256": "h"}
 
         with patch.object(ig, "process_one", side_effect=flaky):
             self.assertEqual(1, ig.main(self.argv("--continue-on-error")))
         results = self.summary()["results"]
         self.assertEqual(["failed", "done"], [item["status"] for item in results])
-        self.assertTrue(results[0]["reason"].startswith("RuntimeError: falha"))
+        self.assertTrue(results[0]["reason"].startswith("RuntimeError: failure"))
         self.assertNotIn("cdn.example", results[0]["reason"])
 
     def test_an_unexpected_exception_without_continue_ends_the_batch_with_exit_1(self):
-        with patch.object(ig, "process_one", side_effect=RuntimeError("quebrou")) as processed:
+        with patch.object(ig, "process_one", side_effect=RuntimeError("broke")) as processed:
             self.assertEqual(1, ig.main(self.argv()))
         self.assertEqual(1, processed.call_count)
-        self.assertIn("-- batch stopped: RuntimeError: quebrou", self.err.getvalue())
+        self.assertIn("-- batch stopped: RuntimeError: broke", self.err.getvalue())
         self.assertEqual(["failed", "skipped"], [item["status"] for item in self.summary()["results"]])
 
     def test_duplicate_audio_is_only_an_error_when_the_hashes_repeat(self):
@@ -597,12 +597,12 @@ class BatchEdgeTests(QuietCase):
 
         with patch.object(ig, "process_one", side_effect=hashed(lambda kw: kw["stem"])):
             self.assertEqual(0, ig.main(self.argv("--fail-on-duplicate-audio")))
-        with patch.object(ig, "process_one", side_effect=hashed(lambda kw: "igual")):
+        with patch.object(ig, "process_one", side_effect=hashed(lambda kw: "same")):
             self.assertEqual(1, ig.main(self.argv("--fail-on-duplicate-audio", "--output-dir", str(self.root / "o2"))))
         self.assertIn("duplicate audio hash found", self.err.getvalue())
 
     def assert_refused(self, argv, message):
-        """A setup refusal ends like every batch error: exit 1 and the PT message, never a traceback."""
+        """A setup refusal ends like every batch error: exit 1 and the message, never a traceback."""
         self.assertEqual(1, ig.main(argv))
         self.assertIn(f"ERROR: {message}", self.err.getvalue())
         self.assertIn(f"-- batch stopped: {message}", self.err.getvalue())
@@ -619,7 +619,7 @@ class BatchEdgeTests(QuietCase):
         self.assert_refused(["--config-dir", str(self.root / "configs")], "--output-dir is required with --config-dir")
 
     def test_a_config_dir_without_pairs_is_refused_with_exit_1(self):
-        empty = self.root / "vazio"
+        empty = self.root / "empty"
         empty.mkdir()
         self.assert_refused(
             ["--config-dir", str(empty), "--output-dir", str(self.root / "out")],

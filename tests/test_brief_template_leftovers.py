@@ -1,16 +1,16 @@
-"""`brief --validate` não chama de válido o modelo que ninguém preencheu.
+"""`brief --validate` does not call valid a template that nobody filled in.
 
-L-6: `init-brief` seguido de `brief --validate`, sem editar nada, respondia
-"válido: 1 beat" com o título "Troque pelo nome real do vídeo" — e o agente seguia
-buscando pelo texto de exemplo do modelo.
+L-6: `init-brief` followed by `brief --validate`, with nothing edited, answered
+"valid: 1 beat" with the title "Replace with the real name of the video", and the agent went on
+to search for the sample text of the template.
 """
 
 import copy
 import tempfile
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_brief import VALID, write_brief
 

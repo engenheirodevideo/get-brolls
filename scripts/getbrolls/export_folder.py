@@ -1,11 +1,11 @@
-"""Pastas de export numeradas: `exports/<exporter>/001/`, `002/`… e `LATEST`.
+"""Numbered export folders: `exports/<exporter>/001/`, `002/`… and `LATEST`.
 
-Cada `getbrolls export` grava uma pasta nova. O core nunca apaga, substitui nem mescla uma
-pasta numerada: render, transcrição, Studio e edição à mão dentro dela são da pessoa.
-A escrita acontece em `exports/<exporter>/.staging-<uuid8>/` (mesmo volume), com o
-marcador do core como primeiro arquivo e o plano entregue ao exporter
-(`getbrolls-plan.json`) logo depois; no fim, `os.rename` para o próximo número e
-`LATEST` passa a apontar para ela. Falha no meio remove só o staging desta execução.
+Each `getbrolls export` writes a new folder. The core never deletes, replaces or merges a
+numbered folder: render, transcription, Studio and hand edits inside it belong to the person.
+The writing happens in `exports/<exporter>/.staging-<uuid8>/` (same volume), with the
+core's marker as the first file and the plan handed to the exporter
+(`getbrolls-plan.json`) right after it; at the end, `os.rename` to the next number and
+`LATEST` then points to it. A failure in the middle removes only the staging of this run.
 """
 
 import contextlib
@@ -25,7 +25,7 @@ from .sdk import loader, schemas
 EXPORTS_DIR = "exports"
 MARKER = ".getbrolls-export.json"
 MARKER_ID = "getbrolls-export"
-# O plano exato entregue ao exporter, gravado pelo core em toda pasta numerada.
+# The exact plan handed to the exporter, written by the core in every numbered folder.
 PLAN_FILE = "getbrolls-plan.json"
 LATEST = "LATEST"
 STAGING_PREFIX = ".staging-"
@@ -33,7 +33,7 @@ NUMBER_RE = re.compile(r"[0-9]{3,}")
 LATEST_TMP_RE = re.compile(r"LATEST\.tmp-[0-9a-f]{8}")
 RESERVED_NAMES = (MARKER.casefold(), f"{MARKER}.tmp".casefold(), PLAN_FILE.casefold())
 RENAME_ATTEMPTS = 5
-# Pasta em uso (preview, antivírus, indexador): tenta o mesmo número de novo antes de desistir.
+# Folder in use (preview, antivirus, indexer): try the same number again before giving up.
 BUSY_ATTEMPTS = 3
 BUSY_WAIT_S = 0.5
 BUSY_MESSAGE = (
@@ -46,16 +46,16 @@ _O_BINARY = getattr(os, "O_BINARY", 0)
 
 
 def folder_name(number):
-    """O número do export com 3 dígitos, com zero à esquerda (`1` -> `"001"`)."""
+    """The export number with 3 digits, padded with zeros on the left (`1` -> `"001"`)."""
     return f"{number:03d}"
 
 
 def exporter_root(project, exporter):
-    """`<projeto>/exports/<exporter>`, sem criar; `exports/` e a pasta do exporter nunca são link nem arquivo."""
+    """`<project>/exports/<exporter>`, not created; `exports/` and the exporter's folder are never a link or a file."""
     base = Path(project).expanduser().resolve() / EXPORTS_DIR
     root = base / exporter
     for path, label in ((base, "exports/"), (root, f"exports/{exporter}/")):
-        if loader._is_link(path):  # pylint: disable=protected-access  # cross: helper privado do sdk (fora do escopo)
+        if loader._is_link(path):  # pylint: disable=protected-access  # cross: private helper of the sdk (out of scope)
             raise ValueError(
                 f"{label} is a link: the export only writes to a real folder of the project. "
                 "Replace the link with a folder and try again."
@@ -66,7 +66,7 @@ def exporter_root(project, exporter):
 
 
 def _latest_number(root):
-    """Número em `LATEST` quando ele é um arquivo regular com um número; None no resto."""
+    """Number in `LATEST` when it is a regular file with a number; None otherwise."""
     path = root / LATEST
     try:
         if not stat.S_ISREG(path.lstat().st_mode):
@@ -79,7 +79,7 @@ def _latest_number(root):
 
 
 def next_number(root):
-    """Maior entre as pastas numeradas e o `LATEST` válido, mais um: nunca reaproveita um número."""
+    """Highest of the numbered folders and a valid `LATEST`, plus one: it never reuses a number."""
     numbers = [0]
     if strict_is_dir(root):
         numbers += [int(p.name) for p in root.iterdir() if NUMBER_RE.fullmatch(p.name)]
@@ -90,7 +90,7 @@ def next_number(root):
 
 
 def _read_marker(path):
-    """Marcador do core como dict: arquivo regular pequeno, `"marker": "getbrolls-export"` e versão que o core lê."""
+    """The core's marker as a dict: small regular file, `"marker": "getbrolls-export"` and a version the core reads."""
     try:
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_size > MARKER_MAX_BYTES:
@@ -101,9 +101,9 @@ def _read_marker(path):
         return None
     if not isinstance(data, dict) or data.get("marker") != MARKER_ID:
         return None
-    # Marcador de versão mais nova (ou com versão inválida): o core não o lê nem apaga o staging dele. O resto
-    # do formato fica por conta de quem lê (marcadores feitos à mão ou incompletos seguem valendo como hoje);
-    # o schema amarra o que o core grava.
+    # Marker of a newer version (or with an invalid version): the core does not read it or delete its staging. The rest
+    # of the format is up to whoever reads it (markers made by hand or incomplete still count as they do today);
+    # the schema binds what the core writes.
     try:
         versioning.read_version(data, MARKER, schemas.version("export_marker"))
     except ValueError:
@@ -112,7 +112,7 @@ def _read_marker(path):
 
 
 def latest_marker(root):
-    """Marcador `complete` da pasta que `LATEST` aponta; None sem export anterior legível."""
+    """`complete` marker of the folder that `LATEST` points to; None without a readable earlier export."""
     number = _latest_number(root)
     if number is None:
         return None
@@ -121,9 +121,9 @@ def latest_marker(root):
 
 
 def changed_sources(marker, sources, project, number=None):
-    """Avisos de fonte que mudou desde o export que `LATEST` aponta; nunca bloqueia.
+    """Warnings about a source that changed since the export that `LATEST` points to; it never blocks.
 
-    `number` é o número planejado do export novo, citado no aviso quando vem.
+    `number` is the planned number of the new export, named in the warning when given.
     """
     if not marker:
         return []
@@ -142,14 +142,14 @@ def changed_sources(marker, sources, project, number=None):
 
 
 def _remove_file(path, source):
-    """Apaga um arquivo do staging; hardlink congelado (Windows) volta a ser somente-leitura na origem.
+    """Delete a file of the staging; a frozen hardlink (Windows) becomes read-only again at the source.
 
-    O recongelamento roda mesmo quando o `unlink` falha de novo depois do degelo. Hardlink que o
-    marcador não registrou (`source` None) nunca é degelado: o inode pode ser de um arquivo de fora
-    do staging, e o erro deixa o staging marcado, com aviso, para apagar à mão.
+    The refreezing runs even when the `unlink` fails again after the thaw. A hardlink that the
+    marker did not record (`source` None) is never thawed: the inode may belong to a file outside
+    the staging, and the error leaves the staging marked, with a warning, to delete by hand.
     """
     try:
-        # Hardlink congelado que o marcador registrou (Windows): o degelo abaixo apaga, não é erro.
+        # A frozen hardlink that the marker recorded (Windows): the thaw below deletes it, it is not an error.
         effects.unlink(path, fallback=(PermissionError,) if source is not None else ())
     except PermissionError:
         if source is None and path.lstat().st_nlink > 1:
@@ -158,19 +158,19 @@ def _remove_file(path, source):
             delivery_sweep.thaw_unlink(path)
         finally:
             if source is not None:
-                delivery_files._freeze(source, "hardlink")  # pylint: disable=protected-access  # cross: idem
+                delivery_files._freeze(source, "hardlink")  # pylint: disable=protected-access  # cross: same as above
 
 
 def remove_staging(staging, sources_by_rel=None):
-    """Remove um staging do core sem nunca deixar um clipe ligado com escrita; nunca segue link.
+    """Remove a staging of the core without ever leaving a linked clip writable; it never follows a link.
 
-    O marcador sai por último, logo antes da pasta: se algo falhar no meio, o que sobra
-    continua marcado e o próximo export o varre.
+    The marker is removed last, right before the folder: if something fails in the middle, what is
+    left is still marked and the next export sweeps it.
     """
     staging = Path(staging)
     sources_by_rel = sources_by_rel or {}
     marker = staging / MARKER
-    # Uma linha `fs.rmtree` para o staging inteiro: cada arquivo apagado conta no `count`.
+    # One `fs.rmtree` line for the whole staging: each deleted file counts in `count`.
     with effects.batch("fs.rmtree", staging):
         for current, dirs, files in os.walk(staging, topdown=False):
             folder = Path(current)
@@ -191,7 +191,7 @@ def remove_staging(staging, sources_by_rel=None):
 
 
 def _relative_path(base, relative):
-    """`base/relative` para um relativo POSIX limpo (sem `..`, sem absoluto); None no resto."""
+    """`base/relative` for a clean POSIX relative path (no `..`, not absolute); None otherwise."""
     if not isinstance(relative, str) or not relative.isprintable() or "\\" in relative:
         return None
     pure = PurePosixPath(relative)
@@ -210,10 +210,10 @@ def _same_file(a, b):
 
 
 def _recorded_sources(root, staging, marker):
-    """`{destino: fonte absoluta}` dos hardlinks que o marcador do staging registrou.
+    """`{destination: absolute source}` of the hardlinks that the staging marker recorded.
 
-    Só vale fonte dentro do projeto que ainda é o mesmo inode do arquivo no staging: um
-    marcador editado à mão nunca faz a varredura congelar outro arquivo.
+    Only a source inside the project that is still the same inode as the file in the staging counts: a
+    marker edited by hand never makes the sweep freeze another file.
     """
     project = root.parent.parent
     found = {}
@@ -227,12 +227,12 @@ def _recorded_sources(root, staging, marker):
 
 
 def _reason(exc):
-    """Motivo curto de um OSError, sem o caminho absoluto que `str(exc)` traz."""
+    """Short reason of an OSError, without the absolute path that `str(exc)` includes."""
     return exc.strerror or type(exc).__name__
 
 
 def sweep_abandoned(root):
-    """Remove `.staging-*` abandonado que tem o marcador do core e `LATEST.tmp-*` perdido; o resto fica, com aviso."""
+    """Remove abandoned `.staging-*` with the core's marker and stray `LATEST.tmp-*`; the rest stays, with a warning."""
     warnings = []
     # lenient: sweep of abandoned staging; best effort
     if not root.is_dir():
@@ -251,7 +251,7 @@ def sweep_abandoned(root):
             continue
         if not path.name.startswith(STAGING_PREFIX):
             continue
-        is_link = loader._is_link(path)  # pylint: disable=protected-access  # cross: helper privado do sdk
+        is_link = loader._is_link(path)  # pylint: disable=protected-access  # cross: private helper of the sdk
         # lenient: an entry it cannot stat gets the no-marker warning below and stays in place
         marker = None if is_link or not path.is_dir() else _read_marker(path / MARKER)
         if marker is None:
@@ -270,12 +270,12 @@ def sweep_abandoned(root):
 
 
 def _write_new(path, data):
-    """Cria o arquivo (nunca sobrescreve, nunca segue link, nunca cria pasta) e grava tudo até o disco."""
+    """Create the file (never overwrite, never follow a link, never create a folder) and write it through to disk."""
     with effects.op("fs.write", path):
-        # Sem `O_NOFOLLOW` (Windows) o `O_EXCL` não barra um link pendente: o link é recusado
-        # como um nome que já existe, em todo sistema, como o `O_EXCL` do POSIX já faz. Entre esta
-        # conferência e a criação resta a janela que `open_regular` também aceita.
-        if loader._is_link(Path(path)):  # pylint: disable=protected-access  # cross: helper privado do sdk
+        # Without `O_NOFOLLOW` (Windows), `O_EXCL` does not stop a dangling link: the link is refused
+        # like a name that already exists, on every system, as the `O_EXCL` of POSIX already does. Between this
+        # check and the creation there is still the window that `open_regular` also accepts.
+        if loader._is_link(Path(path)):  # pylint: disable=protected-access  # cross: private helper of the sdk
             raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(path))
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW | _O_BINARY, 0o644)
         with effects.owned_stream(fd) as stream:
@@ -285,7 +285,7 @@ def _write_new(path, data):
 
 
 def _utf8(text, where):
-    """Bytes UTF-8 do texto; surrogate solto (transcrição quebrada) vira erro claro, nunca UnicodeEncodeError."""
+    """UTF-8 bytes of the text; a lone surrogate (broken transcription) is a clear error, never UnicodeEncodeError."""
     try:
         return text.encode("utf-8")
     except UnicodeEncodeError:
@@ -296,9 +296,9 @@ def _utf8(text, where):
 
 
 def _inside(staging, relative):
-    """Caminho dentro do staging; relativo POSIX sem `..` (o validador do SDK já confere o resto)."""
+    """Path inside the staging; POSIX relative without `..` (the SDK validator already checks the rest)."""
     pure = PurePosixPath(relative)
-    # `isprintable()` recusa NUL, controle e surrogate solto (que o `os.open` não codifica).
+    # `isprintable()` refuses NUL, control characters and a lone surrogate (which `os.open` does not encode).
     bad = pure.is_absolute() or ".." in pure.parts or "\\" in relative or not relative.isprintable()
     if bad or not pure.parts:
         raise ValueError(f"The export path is not valid: {relative!r}.")
@@ -308,7 +308,7 @@ def _inside(staging, relative):
 
 
 def _marker_bytes(base, state, number, media):
-    # A identidade do marcador vem depois da base: `marker_base` nunca a sobrescreve.
+    # The identity of the marker comes after the base: `marker_base` never overwrites it.
     body = {
         **base,
         "schema_version": schemas.version("export_marker"),
@@ -321,14 +321,14 @@ def _marker_bytes(base, state, number, media):
 
 
 def _rewrite_marker(staging, base, state, number, media):
-    """Troca o marcador de uma vez (temporário + `os.replace`); nunca recria o staging que sumiu."""
+    """Replace the marker in one step (temporary file + `os.replace`); never recreate a staging that is gone."""
     tmp = staging / f"{MARKER}.tmp"
     _write_new(tmp, _marker_bytes(base, state, number, media))
     effects.replace(tmp, staging / MARKER)
 
 
 def _refreeze_source(root, source):
-    """Caminho da fonte relativo ao projeto, para a varredura recongelar um hardlink; None fora do projeto."""
+    """Path of the source relative to the project, so the sweep can refreeze a hardlink; None outside the project."""
     if source["method"] != "hardlink":
         return None
     path, project = Path(source["path"]), root.parent.parent
@@ -336,7 +336,7 @@ def _refreeze_source(root, source):
 
 
 def _moved(wanted, number):
-    """Aviso quando outra pasta ocupou o número planejado: o EXPORT.md cita o número antigo."""
+    """Warning when another folder took the planned number: EXPORT.md names the old number."""
     if number == wanted:
         return []
     old, new = folder_name(wanted), folder_name(number)
@@ -353,23 +353,23 @@ def _taken(target):
 
 
 def _rename_free(staging, target):
-    """True quando o staging virou `target`; False quando o número já está ocupado.
+    """True when the staging became `target`; False when the number is already taken.
 
-    Só colisão de verdade (`FileExistsError`, EEXIST, ENOTEMPTY ou o alvo agora existe)
-    passa ao próximo número. Pasta em uso (`PermissionError`) tenta o mesmo número de
-    novo e depois para com uma mensagem honesta; outro erro para com o motivo.
+    Only a real collision (`FileExistsError`, EEXIST, ENOTEMPTY or a target that now exists)
+    moves on to the next number. A folder in use (`PermissionError`) tries the same number
+    again and then stops with an honest message; any other error stops with the reason.
     """
     for _ in range(BUSY_ATTEMPTS):
         if _taken(target):
             return False
         try:
-            # Número já tomado (outro export ao mesmo tempo): o seguinte é tentado, não é erro.
+            # Number already taken (another export at the same time): the next one is tried, it is not an error.
             effects.rename(staging, target, fallback=(FileExistsError, errno.EEXIST, errno.ENOTEMPTY))
         except OSError as exc:
             if isinstance(exc, FileExistsError) or exc.errno in (errno.EEXIST, errno.ENOTEMPTY) or _taken(target):
                 return False
             if not isinstance(exc, PermissionError):
-                raise ValueError(  # noqa: TRY004 - classifica o erro de I/O; a falha é ValueError (saída 1)
+                raise ValueError(  # noqa: TRY004 - it classifies the I/O error; the failure is ValueError (exit 1)
                     f"Could not rename the export folder ({_reason(exc)}). Run the export again."
                 ) from None
             time.sleep(BUSY_WAIT_S)
@@ -379,7 +379,7 @@ def _rename_free(staging, target):
 
 
 def _promote(root, staging, number, marker):
-    """Renomeia o staging para o próximo número livre (até 5 tentativas); devolve (número, avisos)."""
+    """Rename the staging to the next free number (up to 5 attempts); return (number, warnings)."""
     base, media = marker
     wanted = number
     for _ in range(RENAME_ATTEMPTS):
@@ -393,7 +393,7 @@ def _promote(root, staging, number, marker):
 
 
 def _write_latest(root, number):
-    """Aponta `LATEST` para o export novo; falha aqui é aviso (o export já está na pasta numerada)."""
+    """Point `LATEST` to the new export; a failure here is a warning (the export is already in the numbered folder)."""
     path = root / LATEST
     shown = f"{EXPORTS_DIR}/{root.name}/{LATEST}"
     # lenient: link test; the strict checks on the same line raise for a locked folder
@@ -415,7 +415,7 @@ def _write_latest(root, number):
 
 
 def _write_plain_files(staging, files):
-    """Grava cada arquivo de texto do export dentro do staging, criando as subpastas que faltarem."""
+    """Write each text file of the export inside the staging, creating the subfolders that are missing."""
     for relative, text in files.items():
         target = _inside(staging, relative)
         data = _utf8(text, f"The text of {relative}")
@@ -424,14 +424,14 @@ def _write_plain_files(staging, files):
 
 
 def _place_media(spec, placements, sources_by_rel):
-    """Põe cada mídia do plano no staging (hardlink/clone/cópia), registrando o marcador antes de ligar."""
+    """Place each media file of the plan in the staging (hardlink/clone/copy), writing the marker before linking."""
     media, placed, copied = {}, [], 0
     for media_id, dest, source in placements:
         target = _inside(spec["staging"], dest)
         refreeze = _refreeze_source(spec["root"], source)
         if source["method"] == "hardlink":
             sources_by_rel[dest] = source["path"]
-            # Registrado antes de ligar: a varredura acha a fonte mesmo se este processo morrer.
+            # Recorded before linking: the sweep finds the source even if this process dies.
             media[dest] = {"media_id": media_id, "refreeze_source": refreeze}
             _rewrite_marker(spec["staging"], spec["marker_base"], "staging", spec["number"], media)
         method, size = spec["place"](source, target)
@@ -446,13 +446,13 @@ def _place_media(spec, placements, sources_by_rel):
 
 
 def write_export(root, number, content, marker_base, place):
-    """Grava um export novo e devolve `{"number", "media", "copied_bytes", "warnings", "latest"}`.
+    """Write a new export and return `{"number", "media", "copied_bytes", "warnings", "latest"}`.
 
-    `latest` diz se `LATEST` passou a apontar para ele (falha ali é só aviso).
+    `latest` says whether `LATEST` now points to it (a failure there is only a warning).
 
-    `content` = `{"files": {relpath: texto}, "plan": texto | None, "placements": [(media_id, dest, fonte)]}`;
-    `plan` vira `getbrolls-plan.json`, logo depois do marcador;
-    `place(fonte, destino_absoluto) -> (método, bytes copiados)` põe cada mídia.
+    `content` = `{"files": {relpath: text}, "plan": text | None, "placements": [(media_id, dest, source)]}`;
+    `plan` becomes `getbrolls-plan.json`, right after the marker;
+    `place(source, absolute_destination) -> (method, bytes copied)` places each media file.
     """
     warnings = sweep_abandoned(root)
     effects.mkdir(root, parents=True, exist_ok=True)
@@ -470,7 +470,7 @@ def write_export(root, number, content, marker_base, place):
     finally:
         # lenient: finally: removal of our own staging; must not mask the export error
         if staging.exists():
-            # Se nem isso der, o staging fica com o marcador e o próximo export real o varre.
+            # If even that fails, the staging keeps the marker and the next real export sweeps it.
             with contextlib.suppress(OSError):
                 remove_staging(staging, sources_by_rel)
     latest = _write_latest(root, number)

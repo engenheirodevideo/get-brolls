@@ -1,4 +1,4 @@
-"""Contrato de autoexplicação da CLI: help, versão, veredito do doctor e erros úteis."""
+"""The CLI explains itself: help, version, the doctor verdict and useful errors."""
 
 import argparse
 import json
@@ -8,10 +8,10 @@ import sys
 import unittest
 from unittest import mock
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 
-# efeito de import: insere scripts/ em sys.path
+# import effect: puts scripts/ on sys.path
 from _paths import CLI, CLI_ARGV, ROOT, WHEEL_MODE  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls import __version__, media, social
@@ -24,7 +24,7 @@ def subparsers(parser):
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             return action
-    raise AssertionError("parser sem subcomandos")
+    raise AssertionError("parser without subcommands")
 
 
 class HelpContractTests(unittest.TestCase):
@@ -33,7 +33,7 @@ class HelpContractTests(unittest.TestCase):
         described = {choice.dest for choice in action._choices_actions}
         self.assertEqual(set(action.choices), described)
         for choice in action._choices_actions:
-            self.assertTrue(choice.help, f"subcomando sem help: {choice.dest}")
+            self.assertTrue(choice.help, f"subcommand without help: {choice.dest}")
             self.assertEqual(SUMMARIES[choice.dest], choice.help)
 
     def test_every_subcommand_argument_declares_help(self):
@@ -44,7 +44,7 @@ class HelpContractTests(unittest.TestCase):
                     continue
                 if not argument.help:
                     missing.append(f"{name} {argument.option_strings}")
-        self.assertEqual([], missing, "argumentos sem help")
+        self.assertEqual([], missing, "arguments without help")
 
     def test_root_options_declare_help(self):
         for argument in build_parser()._actions:
@@ -76,7 +76,7 @@ class DoctorVerdictTests(unittest.TestCase):
             check=False,
         )
         payload = json.loads(done.stdout)
-        # 4 é o `doctor` dizendo que falta algo obrigatório, com o JSON em stdout.
+        # 4 is `doctor` saying that something required is missing, with the JSON on stdout.
         self.assertEqual(4 if payload["summary"]["missing"] else 0, done.returncode, done.stderr)
         return payload
 
@@ -91,7 +91,7 @@ class DoctorVerdictTests(unittest.TestCase):
         self.assertEqual("summary", next(iter(payload)))
         summary = payload["summary"]
         self.assertEqual(["ok", "missing", "optional"], list(summary)[:3])
-        # `do` só aparece quando há o que fazer pelo instalador (venv ausente ou desatualizada).
+        # `do` appears only when the installer has something to do (the venv is missing or out of date).
         self.assertLessEqual(set(summary) - {"ok", "missing", "optional"}, {"do"})
         for key in ("ok", "missing", "optional"):
             self.assertIsInstance(summary[key], list)
@@ -122,7 +122,7 @@ class DoctorVerdictTests(unittest.TestCase):
 
 class ActionableErrorTests(unittest.TestCase):
     def test_missing_ytdlp_names_the_installer(self):
-        # A suíte fixa `GB_YTDLP_PATH` num yt-dlp de mentira (`_isolation`); aqui é a falta do yt-dlp que se testa.
+        # The suite points `GB_YTDLP_PATH` at a fake yt-dlp (`_isolation`); here the test is about a missing yt-dlp.
         self.enterContext(mock.patch.dict(os.environ))
         os.environ.pop("GB_YTDLP_PATH", None)
         original_local = social.local_ytdlp
@@ -145,7 +145,7 @@ class ActionableErrorTests(unittest.TestCase):
     def test_absent_ffmpeg_is_distinguishable_from_bad_range(self):
 
         with self.assertRaises(ValueError) as absent:
-            media.run(["ffmpeg-inexistente-getbrolls", "-version"])
+            media.run(["ffmpeg-missing-getbrolls", "-version"])
         self.assertIn("not found", str(absent.exception))
         self.assertIn("doctor", str(absent.exception))
 
@@ -155,16 +155,16 @@ class ActionableErrorTests(unittest.TestCase):
         self.assertIn("doctor", str(failed.exception))
 
 
-# `--confirm-format-change` só aparece em `--help` onde tem efeito.
+# `--confirm-format-change` appears in `--help` only where it has an effect.
 #
-# `execute()` (commands.py) só chega a `sync_formats` depois de passar pelos retornos
-# antecipados de `serve`, `queue`, `init-rules`, `init-brief`, `brief`, `learn`,
-# `library` e `rules`, e por cima de `READ_ONLY_CONSULTS` (`references`, `inspect`).
-# Nesses, a flag continua aceita — scripts e agentes já a passam para eles hoje — mas
-# some do texto de ajuda porque nunca teve efeito ali.
+# `execute()` (commands.py) reaches `sync_formats` only after the early returns of
+# `serve`, `queue`, `init-rules`, `init-brief`, `brief`, `learn`, `library` and
+# `rules`, and past `READ_ONLY_CONSULTS` (`references`, `inspect`). There the flag is
+# still accepted, because scripts and agents already pass it to them today, but it is
+# left out of the help text because it never had an effect there.
 
-# Subcomandos que aceitam `--project` mas retornam antes de `sync_formats` (ou estão em
-# `READ_ONLY_CONSULTS`): a flag continua aceita por compatibilidade, mas escondida.
+# Subcommands that accept `--project` but return before `sync_formats` (or are in
+# `READ_ONLY_CONSULTS`): the flag is still accepted for compatibility, but hidden.
 NO_OP_SUBCOMMANDS = (
     "serve",
     "queue",
@@ -205,13 +205,13 @@ class ConfirmFormatChangeHelpTests(unittest.TestCase):
                 elif subcommand == "inspect":
                     extra = ["--url", "https://example.org/a"]
                 elif subcommand == "library":
-                    extra = ["--search", "termo"]
+                    extra = ["--search", "term"]
                 try:
                     parsed = parser.parse_args(
                         [subcommand, "--project", "/tmp/whatever", "--confirm-format-change", *extra]
                     )
                 except SystemExit as exc:
-                    self.fail(f"{subcommand} rejeitou --confirm-format-change: SystemExit({exc.code})")
+                    self.fail(f"{subcommand} rejected --confirm-format-change: SystemExit({exc.code})")
                 self.assertTrue(getattr(parsed, "confirm_format_change", False))
 
 

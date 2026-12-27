@@ -1,4 +1,4 @@
-"""Biblioteca global: ponteiro editorial entre projetos, nunca licença nem aprovação."""
+"""Global library: an editorial pointer between projects, never a license or an approval."""
 
 import json
 import os
@@ -7,8 +7,8 @@ import shlex
 import stat
 import tempfile
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimport under an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import tempfile as tf  # pylint: disable=reimported
 import threading
 import unittest
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
 import _isolation
 from _cli import run_cli
 from _paths import ROOT
@@ -33,19 +33,19 @@ from getbrolls.review import project_id
 
 def approved_candidate(project, source_url="https://www.youtube.com/watch?v=abc"):
     ledger = Ledger(project)
-    c = ledger.add(candidate("youtube", "abc", "Foguete da NASA subindo", source_url))
+    c = ledger.add(candidate("youtube", "abc", "NASA rocket lifting off", source_url))
     c["creator"] = {"name": "NASA", "url": "https://www.nasa.gov"}
     c["media"]["duration_s"] = 120.0
     set_segment(c, 10.0, 14.0)
     c["preview"]["contact_sheet_path"] = "previews/abc.jpg"
-    approve(c, "reviewer", channel="chat", statement="Aprovo esse, pode usar.")
+    approve(c, "reviewer", channel="chat", statement="I approve this one, you can use it.")
     ledger.save("approve", c)
     return ledger, c
 
 
 class LibraryBase(unittest.TestCase):
     def setUp(self):
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # The lifetime covers the whole test (or class); the cleanup is already done through addCleanup/tearDownClass.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / "home"
@@ -63,25 +63,25 @@ class LibraryBase(unittest.TestCase):
 class LibraryTests(LibraryBase):
     def test_every_answer_says_rights_do_not_travel(self):
         for answer in (
-            library.learn_query("foguete decolando", "youtube", "hit"),
-            library.learn_preference("Prefiro plano aberto de foguete."),
-            library.search("foguete"),
+            library.learn_query("rocket launching", "youtube", "hit"),
+            library.learn_preference("I prefer a wide shot of the rocket."),
+            library.search("rocket"),
         ):
             self.assertTrue(answer["rights_not_transferable"])
 
     def test_a_query_is_capped_and_stripped_of_control_characters_before_it_is_stored(self):
-        raw = "foguete\x00 de\ncolar\r\tvermelho\x1b[31m " + "z" * 500
+        raw = "rocket\x00 with\nred\r\tstripes\x1b[31m " + "z" * 500
         entry = library.learn_query(raw, "youtube", "hit")["entry"]
         stored = json.loads(library.index_path().read_text(encoding="utf-8"))["queries"][0]["query"]
         self.assertEqual(stored, entry["query"])
         self.assertLessEqual(len(stored), library.MAX_QUERY_CHARS)
-        self.assertTrue(stored.startswith("foguete de colar vermelho"))
+        self.assertTrue(stored.startswith("rocket with red stripes"))
         self.assertTrue(all(ch.isprintable() for ch in stored))
 
     def test_the_index_is_written_atomically_and_private(self):
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launching", "youtube", "hit")
         path = library.index_path()
-        if os.name != "nt":  # Windows não tem bits POSIX de permissão
+        if os.name != "nt":  # Windows has no POSIX permission bits
             self.assertEqual(0o600, stat.S_IMODE(path.stat().st_mode))
         self.assertFalse(list(path.parent.glob("*.tmp")))
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -90,23 +90,23 @@ class LibraryTests(LibraryBase):
         self.assertEqual({"hit": 1, "miss": 0}, data["providers"]["youtube"]["outcomes"])
 
     def test_a_note_becomes_a_file_under_notes(self):
-        answer = library.learn_query("foguete decolando", "youtube", "miss", note="Só resultados de simulação.")
+        answer = library.learn_query("rocket launching", "youtube", "miss", note="Only simulations from São Paulo.")
         note = library.library_dir() / answer["entry"]["note"]
-        self.assertIn("simulação", note.read_text(encoding="utf-8"))
-        if os.name != "nt":  # Windows não tem bits POSIX de permissão
+        self.assertIn("São Paulo", note.read_text(encoding="utf-8"))
+        if os.name != "nt":  # Windows has no POSIX permission bits
             self.assertEqual(0o600, stat.S_IMODE(note.stat().st_mode))
 
     def test_off_disables_reading_and_writing(self):
         os.environ["GB_LIBRARY"] = "off"
-        answer = library.learn_query("foguete", "youtube", "hit")
+        answer = library.learn_query("rocket", "youtube", "hit")
         self.assertFalse(answer["enabled"])
         self.assertTrue(answer["rights_not_transferable"])
         self.assertFalse(library.index_path().exists())
-        self.assertEqual([], library.search("foguete")["assets"])
+        self.assertEqual([], library.search("rocket")["assets"])
 
     def test_from_candidate_copies_the_pointer_and_never_the_rights(self):
         ledger, c = approved_candidate(self.project)
-        remember(ledger, c, "approved", "Plano aberto exato da fala.", "reviewer")
+        remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")
         answer = library.learn_from_candidate(self.project, c["id"])
         entry = answer["entry"]
         self.assertTrue(answer["rights_not_transferable"])
@@ -119,7 +119,7 @@ class LibraryTests(LibraryBase):
 
     def test_the_ledger_of_a_project_never_names_another_project_path(self):
         ledger, c = approved_candidate(self.project)
-        remember(ledger, c, "approved", "Plano aberto exato da fala.", "reviewer")
+        remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")
         identity = project_id(ledger)
         library.learn_from_candidate(self.project, c["id"], shot="beat-01")
         raw = library.index_path().read_text(encoding="utf-8")
@@ -132,7 +132,7 @@ class LibraryTests(LibraryBase):
 
     def test_reusing_the_same_asset_only_adds_a_use(self):
         ledger, c = approved_candidate(self.project)
-        remember(ledger, c, "approved", "Plano aberto exato da fala.", "reviewer")
+        remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")
         first = library.learn_from_candidate(self.project, c["id"], shot="beat-01")
         second = library.learn_from_candidate(self.project, c["id"], shot="beat-02")
         self.assertEqual(first["entry"]["asset_id"], second["entry"]["asset_id"])
@@ -147,12 +147,12 @@ class LibraryTests(LibraryBase):
 
     def test_a_library_entry_never_makes_fetch_pass_in_another_project(self):
         ledger, c = approved_candidate(self.project)
-        remember(ledger, c, "approved", "Plano aberto exato da fala.", "reviewer")
+        remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")
         library.learn_from_candidate(self.project, c["id"])
-        other = Path(self.tmp.name) / "outro"
+        other = Path(self.tmp.name) / "other"
         other.mkdir()
-        fresh = Ledger(other).add(candidate("youtube", "abc", "Foguete da NASA subindo", c["source_url"]))
-        hits = library.search("foguete")["assets"]
+        fresh = Ledger(other).add(candidate("youtube", "abc", "NASA rocket lifting off", c["source_url"]))
+        hits = library.search("rocket")["assets"]
         self.assertTrue(hits)
         with self.assertRaises(ValueError):
             require_fetch(fresh)
@@ -165,8 +165,8 @@ class LibraryTests(LibraryBase):
 
         def write(n):
             try:
-                library.learn_query(f"busca {n}", "youtube", "hit")
-            # O teste quer a falha real, para garantir que nenhuma ocorreu.
+                library.learn_query(f"search {n}", "youtube", "hit")
+            # The test wants the real failure, to make sure that none happened.
             except Exception as e:  # noqa: BLE001  # pylint: disable=broad-exception-caught
                 errors.append(e)
 
@@ -183,34 +183,34 @@ class LibraryTests(LibraryBase):
 
     def test_the_same_query_counts_up_instead_of_piling_lines(self):
         for _ in range(3):
-            library.learn_query("foguete decolando", "pexels", "miss", auto=True)
+            library.learn_query("rocket launching", "pexels", "miss", auto=True)
         data = json.loads(library.index_path().read_text(encoding="utf-8"))
         self.assertEqual(1, len(data["queries"]))
         self.assertEqual(3, data["queries"][0]["count"])
         self.assertEqual(3, data["providers"]["pexels"]["outcomes"]["miss"])
 
     def test_the_query_list_has_a_ceiling_and_drops_automatic_ones_first(self):
-        library.learn_query("busca escrita por gente", "youtube", "hit")
+        library.learn_query("search written by a person", "youtube", "hit")
         for n in range(library.MAX_QUERIES + 10):
-            library.learn_query(f"automatica {n}", "pexels", "miss", auto=True)
+            library.learn_query(f"automatic {n}", "pexels", "miss", auto=True)
         data = json.loads(library.index_path().read_text(encoding="utf-8"))
         self.assertEqual(library.MAX_QUERIES, len(data["queries"]))
-        self.assertIn("busca escrita por gente", [q["query"] for q in data["queries"]])
+        self.assertIn("search written by a person", [q["query"] for q in data["queries"]])
 
     def test_hints_never_repeat_free_text_from_another_project(self):
         ledger, c = approved_candidate(self.project)
-        remember(ledger, c, "approved", "Cliente X pediu esse plano.", "reviewer")
+        remember(ledger, c, "approved", "Client X asked for this shot.", "reviewer")
         library.learn_from_candidate(self.project, c["id"])
-        for hint in library.hints("foguete"):
+        for hint in library.hints("rocket"):
             self.assertNotIn("reason", hint)
             self.assertNotIn("by", hint)
-        explicit = library.search("foguete")["assets"][0]
-        self.assertEqual("Cliente X pediu esse plano.", explicit["reason"])
+        explicit = library.search("rocket")["assets"][0]
+        self.assertEqual("Client X asked for this shot.", explicit["reason"])
 
     def test_an_unreadable_index_never_breaks_search(self):
-        library.learn_query("foguete decolando", "youtube", "hit")
-        library.index_path().write_text("{ isso não é json", encoding="utf-8")
-        self.assertEqual([], library.hints("foguete"))
+        library.learn_query("rocket launching", "youtube", "hit")
+        library.index_path().write_text("{ this is not json", encoding="utf-8")
+        self.assertEqual([], library.hints("rocket"))
 
     def test_the_tests_never_point_at_the_real_home(self):
 
@@ -224,11 +224,11 @@ class LibraryTests(LibraryBase):
 
     def test_search_finds_assets_queries_and_preferences(self):
         ledger, c = approved_candidate(self.project)
-        remember(ledger, c, "approved", "Plano aberto exato da fala.", "reviewer")
+        remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")
         library.learn_from_candidate(self.project, c["id"])
-        library.learn_query("foguete decolando", "youtube", "hit")
-        library.learn_preference("Foguete sempre em plano aberto.")
-        answer = library.search("FOGUETE")
+        library.learn_query("rocket launching", "youtube", "hit")
+        library.learn_preference("Rocket always in a wide shot.")
+        answer = library.search("ROCKET")
         self.assertTrue(answer["assets"] and answer["queries"] and answer["preferences"])
         self.assertEqual([], library.search("sushi")["assets"])
 
@@ -250,7 +250,7 @@ class LibraryCommandTests(LibraryBase):
             "--project",
             self.project,
             "--query",
-            "foguete decolando",
+            "rocket launching",
             "--provider",
             "youtube",
             "--outcome",
@@ -258,7 +258,7 @@ class LibraryCommandTests(LibraryBase):
             env=env,
         )
         self.assertTrue(answer["rights_not_transferable"])
-        found = run_cli("library", "--project", self.project, "--search", "foguete", env=env)
+        found = run_cli("library", "--project", self.project, "--search", "rocket", env=env)
         self.assertTrue(found["rights_not_transferable"])
         self.assertEqual(1, len(found["queries"]))
 
@@ -270,14 +270,14 @@ class LibraryCommandTests(LibraryBase):
                 "--project",
                 str(self.project),
                 "--query",
-                "foguete decolando",
+                "rocket launching",
                 "--provider",
                 "pexels",
             ]
         )
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launching", "youtube", "hit")
         with (
-            patch("getbrolls.providers.search", side_effect=ValueError("chave ausente")),
+            patch("getbrolls.providers.search", side_effect=ValueError("missing key")),
             self.assertRaises(ValueError),
         ):
             execute(args)
@@ -290,7 +290,7 @@ class LibraryCommandTests(LibraryBase):
         hints = result["library_hints"]
         self.assertTrue(all(h["rights_not_transferable"] for h in hints))
         self.assertLessEqual(len(hints), 5)
-        self.assertIn("foguete decolando", [h.get("query") for h in hints])
+        self.assertIn("rocket launching", [h.get("query") for h in hints])
 
     def test_the_search_rung_mentions_the_library_without_changing_the_command(self):
 
@@ -301,7 +301,7 @@ class LibraryCommandTests(LibraryBase):
         }
         plain = next_action(state)
         self.assertNotIn("check the library", plain["for_human"])
-        library.learn_query("foguete decolando", "youtube", "hit")
+        library.learn_query("rocket launching", "youtube", "hit")
         with_library = next_action(state)
         self.assertIn("check the library", with_library["for_human"])
         self.assertEqual(plain["command"], with_library["command"])
@@ -313,17 +313,17 @@ class LibraryCommandTests(LibraryBase):
 
 
 class IsolationIsStructural(unittest.TestCase):
-    """`tests/_isolation.py` era convenção: seis módulos importavam, o resto contava com a sorte.
+    """`tests/_isolation.py` was a convention: six modules imported it, the rest relied on luck.
 
-    `discover -s tests` não importa `tests/__init__.py`, e unittest não tem hook de
-    sessão, então não dá para pôr isso num lugar só. O que dá é garantir por teste:
-    todo módulo que chega na biblioteca, na escada ou na CLI — direta ou
-    indiretamente — importa `_isolation` antes, e nenhuma rodada toca `~/.getbrolls`.
+    `discover -s tests` does not import `tests/__init__.py`, and unittest has no session
+    hook, so this cannot live in one place. What a test can do is guarantee it:
+    every module that reaches the library, the `next_action` ladder or the CLI, directly or
+    indirectly, imports `_isolation` first, and no run touches `~/.getbrolls`.
     """
 
-    # `import execute`/`import main` pegam o caso de `execute`/`cli.main` entrarem só
-    # como referência (ex.: `audited(args, execute)`), sem "execute(" literal no texto;
-    # `load_rules` é o próprio ponto que lê `~/.getbrolls/RULES.md` em `rules.py`.
+    # `import execute`/`import main` catch the case where `execute`/`cli.main` come in only
+    # as a reference (such as `audited(args, execute)`), with no literal "execute(" in the text;
+    # `load_rules` is the very point that reads `~/.getbrolls/RULES.md` in `rules.py`.
     REACHES_HOME = re.compile(
         r"\blibrary\b|\bguidance\b|next_action|commands\.execute|\bexecute\(|run_cli|gb\.py"
         r"|load_rules|import execute\b|from getbrolls\.cli import main\b"

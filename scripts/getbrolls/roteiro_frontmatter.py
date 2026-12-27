@@ -1,10 +1,10 @@
-"""Gramática do frontmatter do `ROTEIRO.md`: campos, `type: roteiro` e `is_roteiro`.
+"""Grammar of the `ROTEIRO.md` frontmatter: fields, `type: roteiro` and `is_roteiro`.
 
-Módulo folha: só stdlib, nunca `.brief`, `.brief_source` nem `.sdk`. `is_roteiro` mora
-aqui (não em `roteiro.py`) para que `brief_source.load_brief`/`retired_beat_ids` o leiam
-sem puxar o resto de `roteiro.py` — que importa `sdk.loader` (via `enabled_plugins`) e
-reabriria o ciclo `sdk.contracts <-> brief`. `roteiro.py` reexporta tudo daqui para
-manter o caminho de import de sempre.
+A leaf module: only the standard library, never `.brief`, `.brief_source` or `.sdk`. `is_roteiro`
+lives here (not in `roteiro.py`) so that `brief_source.load_brief`/`retired_beat_ids` can read it
+without pulling in the rest of `roteiro.py`, which imports `sdk.loader` (through `enabled_plugins`)
+and would reopen the cycle `sdk.contracts <-> brief`. `roteiro.py` re-exports everything from here to
+keep the usual import path.
 """
 
 import difflib
@@ -15,7 +15,7 @@ from pathlib import Path
 ROTEIRO_FILE = "ROTEIRO.md"
 STATUSES = ("draft", "revisado")
 ASPECT_TO_FORMAT = {"9:16": "reels", "16:9": "horizontal"}
-# Gênero é eixo de conteúdo; proporção de tela é `aspecto`. Nunca misturar com FORMATS.
+# Genre is about the content; the aspect ratio is `aspecto`. Never mix it with FORMATS.
 GENRES = {
     "reels": {
         "aspecto": "9:16",
@@ -27,8 +27,8 @@ GENRES = {
         ),
     },
 }
-# Fonte única do texto de esqueleto: cada `{...}` que `roteiro new` grava (alvo de BROLL/SPLIT e fala).
-# `roteiro_commands.skeleton` escreve estas linhas; `check`, `review` e `sync` reconhecem o mesmo texto.
+# Single source of the starter text: each `{...}` that `roteiro new` writes (BROLL/SPLIT target and script line).
+# `roteiro_commands.skeleton` writes these lines; `check`, `review` and `sync` recognize the same text.
 # The starter text of 2.6.x: frozen, so an untouched script made by it is still "not filled in".
 _OLD_SKELETON_FRAGMENTS = frozenset(
     {
@@ -48,36 +48,36 @@ SKELETON_FRAGMENTS = _OLD_SKELETON_FRAGMENTS | frozenset(
 )
 KEYS = ("type", "genero", "aspecto", "duracao_alvo_s", "tema", "legenda", "status", "cliente", "estilo")
 REQUIRED = ("type", "genero", "tema")
-# Chaves que só dão nome: o valor passa adiante (plano de export) e nenhum recurso o usa ainda.
+# Keys that only give a name: the value is passed on (export plan) and no feature uses it yet.
 SLUG_KEYS = ("cliente", "estilo")
-# Chaves antigas que mudaram de nome: o `check` recusa com o nome novo (sem alias).
+# Old keys that changed their name: `check` refuses them with the new name (no alias).
 RENAMED_KEYS = {"direcao": "estilo"}
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SLUG_MAX = 64
-# Espaço antes dos dois-pontos é tolerado: `legenda : false` é a chave `legenda`.
+# A space before the colon is tolerated: `legenda : false` is the key `legenda`.
 _PAIR = re.compile(r"^([a-z_]+)[ \t]*:(.*)$")
-# Chave de outra ferramenta: começa sem espaço, `-`, `#` ou aspas e termina em `:` seguido de espaço ou fim.
+# A key of another tool: starts without a space, `-`, `#` or quote and ends in `:` followed by a space or the end.
 _OTHER_KEY = re.compile(r"^([^\s#:\-\"'][^:]*):(?:\s|$)")
 
 
 def fold(text):
-    """Chave de comparação: minúsculas, sem acento, espaços colapsados."""
+    """Comparison key: lowercase, without accents, spaces collapsed."""
     decomposed = unicodedata.normalize("NFKD", text)
     plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     return " ".join(plain.lower().split())
 
 
 def roteiro_path(project):
-    """Caminho absoluto do `ROTEIRO.md` do projeto."""
+    """Absolute path of the project's `ROTEIRO.md`."""
     return Path(project).expanduser().resolve() / ROTEIRO_FILE
 
 
 def is_roteiro(project):
-    """True só quando ROTEIRO.md é do getbrolls: o primeiro frontmatter tem `type: roteiro`.
+    """True only when ROTEIRO.md belongs to getbrolls: the first frontmatter has `type: roteiro`.
 
-    O roteiro que a pessoa já escreve por conta própria (sem frontmatter, ou com outro
-    `type`) conta como ausente: não libera brief sem beats nem aposenta nada. Só lê e
-    nunca levanta — arquivo ilegível, pasta ou link quebrado também contam como ausente.
+    The script that the person already writes on their own (without frontmatter, or with another
+    `type`) counts as absent: it does not allow a brief without beats and retires nothing. Only reads
+    and never raises: an unreadable file, a folder or a broken link also count as absent.
     """
     path = roteiro_path(project)
     try:
@@ -97,9 +97,9 @@ def is_roteiro(project):
 
 
 def roteiro_format(project):
-    """`reels`/`horizontal` do `aspecto` de um ROTEIRO.md do getbrolls; None sem roteiro ou com erro.
+    """`reels`/`horizontal` from the `aspecto` of a getbrolls ROTEIRO.md; None without a script or with an error.
 
-    Só lê e nunca levanta, como `is_roteiro`: quem precisa do erro roda o `check`.
+    Only reads and never raises, like `is_roteiro`: whoever needs the error runs `check`.
     """
     if not is_roteiro(project):
         return None
@@ -112,7 +112,7 @@ def roteiro_format(project):
 
 
 def _unquote(value):
-    """Tira aspas duplas ou simples que envolvem o valor inteiro; `\\"` vira aspa literal."""
+    """Strip the double or single quotes that wrap the whole value; `\\"` becomes a literal quote."""
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":  # noqa: PLR2004 - opening + closing quote
         return value[1:-1].replace('\\"', '"'), True
     return value.replace('\\"', '"'), False
@@ -134,7 +134,7 @@ def _field(  # noqa: C901, PLR0911, PLR0912 - one branch and return per field ru
         meta[key] = value
         return None
     if key == "duracao_alvo_s":
-        # Até 4 dígitos antes do `int()`: milhares de dígitos o fariam levantar (limite de conversão do Python).
+        # Up to 4 digits before the `int()`: thousands of digits would make it raise (Python's conversion limit).
         if quoted or not (value.isascii() and value.isdigit() and len(value) <= 4 and 5 <= int(value) <= 600):  # noqa: PLR2004 - spec bounds  # pylint: disable=line-too-long
             return '"duracao_alvo_s" must be a whole number from 5 to 600'
         meta[key] = int(value)
@@ -165,19 +165,19 @@ def _field(  # noqa: C901, PLR0911, PLR0912 - one branch and return per field ru
 
 
 def frontmatter_key(line):
-    """Chave do getbrolls numa linha do frontmatter (`status : x` inclusive), ou None."""
+    """The getbrolls key in a frontmatter line (`status : x` included), or None."""
     match = _PAIR.match(line)
     return match.group(1) if match else None
 
 
 def _renamed_message(key, new):
-    """A recusa de uma chave que mudou de nome, com a chave como foi escrita."""
+    """The refusal of a key that changed its name, with the key as it was written."""
     return f'"{key}" is now called "{new}": replace `{key}:` with `{new}:`'
 
 
 def _foreign_key_problem(line):
-    """Erro de uma linha que não é chave do getbrolls, ou None quando é chave de outra ferramenta
-    (ignorada). Chave nossa com caixa, acento ou espaço trocados, ou quase igual, é erro com sugestão."""
+    """The error of a line that is not a getbrolls key, or None when it is a key of another tool (ignored).
+    A key of ours with a different case, accent or space, or almost equal, is an error with a suggestion."""
     other = _OTHER_KEY.match(line)
     if other is None:
         return "use key: value"
@@ -195,11 +195,11 @@ def _foreign_key_problem(line):
 
 def parse_frontmatter(lines):  # noqa: C901, PLR0912 - one branch per grammar rule
     # pylint: disable=too-many-branches  # one branch per grammar rule
-    """Devolve (meta, índice da primeira linha do corpo, erros)."""
+    """Return (meta, index of the first line of the body, errors)."""
     if not lines or lines[0].strip() != "---":
         return {}, 0, [(1, 'the script must start with the frontmatter between "---" lines')]
     meta, errors, seen = {}, [], set()
-    # Depois de uma chave de outra ferramenta, a lista ou o bloco indentado dela também é ignorado.
+    # After a key of another tool, its list or indented block is ignored too.
     skipping = False
     for index in range(1, len(lines)):
         line = lines[index]
@@ -236,7 +236,7 @@ def parse_frontmatter(lines):  # noqa: C901, PLR0912 - one branch per grammar ru
             errors.append((number, message + " (or use quotes if it is part of the value)"))
             continue
         if key in SLUG_KEYS and (not value or (not quoted and value in ("null", "~"))):
-            continue  # propriedade em branco (o Obsidian grava `cliente:`) vale como ausente
+            continue  # a blank property (Obsidian writes `cliente:`) counts as absent
         if not value:
             errors.append((number, f'"{key}" needs a value'))
             continue

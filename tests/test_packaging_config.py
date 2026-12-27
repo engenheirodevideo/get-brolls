@@ -1,8 +1,8 @@
-"""Configuração de distribuição: metadados, dados do wheel e allowlist do sdist.
+"""Distribution configuration: metadata, wheel data and sdist allowlist.
 
-Estático e rápido: lê `pyproject.toml` com `tomllib`, sem construir nada. O
-`uv build` monta o sdist primeiro e o wheel a partir dele, então todo arquivo que
-o wheel força para `_data/` precisa estar na allowlist do sdist.
+Static and fast: it reads `pyproject.toml` with `tomllib`, without building anything.
+`uv build` makes the sdist first and the wheel from it, so every file that
+the wheel forces into `_data/` has to be on the sdist allowlist.
 """
 
 import os
@@ -13,7 +13,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import __version__
@@ -43,7 +43,7 @@ def _force_include() -> dict[str, str]:
 
 
 def _wheel_mapping() -> dict[str, str]:
-    """Origem no repositório → destino no wheel: pastas por `sources`, arquivos por `force-include`."""
+    """Source in the repository → target in the wheel: folders from `sources`, files from `force-include`."""
     return {**_wheel()["sources"], **_force_include()}
 
 
@@ -99,7 +99,7 @@ class WheelData(unittest.TestCase):
                 self.assertEqual(DATA_PREFIX + entry, shipped, entry)
 
     def test_the_installed_plugin_tree_mirrors_the_checkout(self):
-        """`plugins/bridges/`, `plugins/getbrolls/` e `plugins/examples/` ficam no mesmo caminho em `_data/`."""
+        """`plugins/bridges/`, `plugins/getbrolls/` and `plugins/examples/` keep the same path in `_data/`."""
         self.assertEqual(("plugins/bridges", "plugins/getbrolls"), loader.OFFICIAL_DIRS)
         mapping = _wheel()["sources"]
         for folder in ("plugins/bridges", "plugins/getbrolls", "plugins/examples"):
@@ -115,7 +115,7 @@ class WheelData(unittest.TestCase):
 
 
 class NoSecretsShipped(unittest.TestCase):
-    """`force-include` ignora o `exclude` do hatch: por ele só passam arquivos com nome, nunca pastas."""
+    """`force-include` ignores the `exclude` of hatch: only named files go through it, never folders."""
 
     ENV_PATTERNS = ("**/.env", "**/.env.*")
 
@@ -129,7 +129,7 @@ class NoSecretsShipped(unittest.TestCase):
         for label, excludes in (("build", build["exclude"]), ("sdist", build["targets"]["sdist"]["exclude"])):
             for pattern in (*self.ENV_PATTERNS, "**/__pycache__", "**/*.pyc"):
                 self.assertIn(pattern, excludes, label)
-        self.assertNotIn("exclude", _wheel(), "o wheel herda o `exclude` global")
+        self.assertNotIn("exclude", _wheel(), "the wheel inherits the global `exclude`")
 
 
 class SdistAllowlist(unittest.TestCase):
@@ -148,7 +148,7 @@ class SdistAllowlist(unittest.TestCase):
 
 class ProjectUrls(unittest.TestCase):
     def test_every_file_url_points_at_a_tracked_file(self):
-        """Uma URL `/blob/<ref>/<arquivo>` dos metadados aponta para um arquivo que existe na árvore."""
+        """A `/blob/<ref>/<file>` URL of the metadata points to a file that exists in the tree."""
         urls = _config()["project"]["urls"]
         self.assertIn("Homepage", urls)
         for label, url in urls.items():
@@ -156,7 +156,7 @@ class ProjectUrls(unittest.TestCase):
             _, blob, rest = url.partition("/blob/")
             if blob:
                 relative = rest.partition("/")[2]
-                self.assertTrue((ROOT / relative).is_file(), f"{label}: {relative} não existe")
+                self.assertTrue((ROOT / relative).is_file(), f"{label}: {relative} does not exist")
 
 
 class ModuleEntryPoints(unittest.TestCase):

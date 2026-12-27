@@ -1,7 +1,7 @@
-"""O job `pypi` de `.github/workflows/release.yml`: contrato do arquivo e os blocos `run:` com `gh` e `curl` de mentira.
+"""The `pypi` job of `.github/workflows/release.yml`: the file contract and the `run:` blocks with fake `gh` and `curl`.
 
-O índice de mentira guarda `arquivo -> sha256`; o passo da Action vira uma função que "envia" o que está na pasta de
-upload. O resto dos passos de shell roda como está, no mesmo `bash -eo pipefail` do runner.
+The fake index keeps `file -> sha256`; the Action step becomes a function that "uploads" what is in the upload
+folder. The other shell steps run as they are, in the same `bash -eo pipefail` as the runner.
 """
 
 import hashlib
@@ -33,7 +33,7 @@ RESOLVE, DOWNLOAD, PLAN, RECHECK, PUBLISH, VERIFY = (
 )
 HASHES = "Record the verified SHA-256 values for the PyPI job"
 FAKE_CURL = '''#!{python}
-"""curl de mentira: serve o JSON de `https://pypi.org/pypi/getbrolls/<versão>/json` a partir de FAKE_INDEX."""
+"""fake curl: serves the JSON of `https://pypi.org/pypi/getbrolls/<version>/json` from FAKE_INDEX."""
 import json
 import os
 import sys
@@ -45,7 +45,7 @@ url = args[-1]
 assert url == "https://pypi.org/pypi/getbrolls/" + os.environ["VERSION"] + "/json", url
 index = json.loads(Path(os.environ["FAKE_INDEX"]).read_text(encoding="utf-8"))
 status = os.environ.get("FAKE_PYPI_STATUS")
-window = os.environ.get("FAKE_PYPI_FAIL_RANGE")  # "a,b": as leituras de número a até b-1 (a partir de 0) falham
+window = os.environ.get("FAKE_PYPI_FAIL_RANGE")  # "a,b": the reads numbered a to b-1 (from 0) fail
 counter = Path(os.environ["FAKE_INDEX"] + ".calls")
 calls = int(counter.read_text(encoding="utf-8")) if counter.exists() else 0
 counter.write_text(str(calls + 1), encoding="utf-8")
@@ -53,7 +53,7 @@ if window:
     first, last = (int(part) for part in window.split(","))
     if first <= calls < last:
         sys.exit(6)
-window = os.environ.get("FAKE_PYPI_STATUS_RANGE")  # o mesmo, mas respondendo 503
+window = os.environ.get("FAKE_PYPI_STATUS_RANGE")  # the same, but answering 503
 if window:
     first, last = (int(part) for part in window.split(","))
     if first <= calls < last:
@@ -76,8 +76,8 @@ else:
     print(200, end="")
 '''
 FAKE_GH = """#!{python}
-\"\"\"gh de mentira: `release download TAG --repo R --dir D` copia os arquivos de FAKE_RELEASE para D;
-`api <caminho> --jq <expressão>` aplica o jq de verdade ao JSON de FAKE_API (tag e release).\"\"\"
+\"\"\"fake gh: `release download TAG --repo R --dir D` copies the files of FAKE_RELEASE to D;
+`api <path> --jq <expression>` applies the real jq to the JSON of FAKE_API (tag and release).\"\"\"
 import json
 import os
 import shutil
@@ -110,12 +110,12 @@ if args[:1] == ["api"]:
     sys.stdout.write(done.stdout)
     sys.stderr.write(done.stderr)
     sys.exit(done.returncode)
-print("gh inesperado: " + " ".join(args), file=sys.stderr)
+print("unexpected gh: " + " ".join(args), file=sys.stderr)
 sys.exit(2)
 """
 
 
-# Os inputs que a versão fixada da Action (`pypa/gh-action-pypi-publish`) declara no `action.yml`.
+# The inputs that the pinned version of the Action (`pypa/gh-action-pypi-publish`) declares in its `action.yml`.
 ACTION_INPUTS = frozenset(
     {
         "user",
@@ -139,7 +139,7 @@ RELEASE_ID = 4242
 
 
 def _recorded_hashes(sums: str) -> tuple[int, str]:
-    """O passo `Record the verified SHA-256 values` do job assets, de verdade, sobre um `dist.sha256`."""
+    """The real `Record the verified SHA-256 values` step of the assets job, run on a `dist.sha256`."""
     (step,) = (step for step in workflow_steps(WORKFLOW)["assets"] if step.name == HASHES)
     with tempfile.TemporaryDirectory(prefix="gb-hashes-") as folder:
         temp = Path(folder)
@@ -177,7 +177,7 @@ def _job_text() -> str:
 
 
 def _job_outputs(job: str) -> dict[str, str]:
-    """O bloco `outputs:` do job, como `nome -> expressão`."""
+    """The `outputs:` block of the job, as `name -> expression`."""
     after = WORKFLOW.read_text(encoding="utf-8").split(f"\n  {job}:\n", 1)[1]
     body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + after)[0]
     block = body.split("    outputs:\n", 1)[1]
@@ -196,14 +196,14 @@ def _step_id(step: Step) -> str:
 
 
 def _resolve(expression: str, steps: dict[str, dict[str, str]]) -> str:
-    """`${{ steps.<id>.outputs.<nome> }}` como o runner: vazio quando o passo não existe."""
+    """`${{ steps.<id>.outputs.<name> }}` as the runner does it: empty when the step does not exist."""
     found = re.fullmatch(r"\$\{\{\s*steps\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_]+)\s*\}\}", expression)
     assert found is not None, expression
     return steps.get(found.group(1), {}).get(found.group(2), "")
 
 
 def _assets_outputs(recorded: str) -> dict[str, str]:
-    """As saídas do job assets: o passo de hashes, de verdade, ligado pelo `id` e pelo mapa `outputs:` do job."""
+    """The outputs of the assets job: the real hashes step, wired by its `id` and by the `outputs:` map of the job."""
     (hashes,) = (step for step in workflow_steps(WORKFLOW)["assets"] if step.name == HASHES)
     steps = {_step_id(hashes): dict(line.split("=", 1) for line in recorded.splitlines())}
     return {name: _resolve(expression, steps) for name, expression in _job_outputs("assets").items()}
@@ -330,8 +330,8 @@ class PypiJobContractTests(unittest.TestCase):
         self.assertEqual("true", step.with_.get("skip-existing"))
 
 
-@unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
-class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-instance-attributes  # peças do cenário
+@unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
+class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-instance-attributes  # scenario parts
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-pypi-sim-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -374,10 +374,10 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         )
         self.shipped = dict(self.files)
 
-    # -- cenário ---------------------------------------------------------------------------------------
+    # -- scenario --------------------------------------------------------------------------------------
 
     def ship(self, files: dict[str, bytes] | None = None) -> None:
-        """Os arquivos que estão na release (por padrão, os testados)."""
+        """The files on the release (by default, the tested ones)."""
         self.shipped = dict(self.files if files is None else files)
 
     def index(self, entries: dict[str, str]) -> None:
@@ -389,7 +389,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
     def indexed(self) -> dict[str, str]:
         return json.loads(self.index_file.read_text(encoding="utf-8"))
 
-    # -- execução --------------------------------------------------------------------------------------
+    # -- run -------------------------------------------------------------------------------------------
 
     def _env(self) -> dict[str, str]:
         env = {
@@ -412,7 +412,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         return env
 
     def _job_env(self) -> dict[str, str]:
-        """O `env:` do job, resolvido como o runner: as saídas do job assets e do job release."""
+        """The `env:` of the job, resolved like the runner: the outputs of the assets job and of the release job."""
         values = {"needs.assets.outputs." + key: value for key, value in self.assets_outputs.items()}
         values["needs.release.outputs.release_id"] = str(RELEASE_ID)
         block = _job_text().split("    env:\n", 1)[1].split("    steps:\n", 1)[0]
@@ -422,19 +422,19 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
             expression = re.fullmatch(r"\$\{\{\s*(.+?)\s*\}\}", raw)
             self.assertIsNotNone(expression, line)
             assert expression is not None
-            resolved[key] = values[expression.group(1)]  # KeyError: o workflow lê uma saída que não existe
+            resolved[key] = values[expression.group(1)]  # KeyError: the workflow reads an output that does not exist
         return resolved
 
     def _publish(self, step: Step) -> bool:
-        """A Action: envia o que está em `packages-dir` ao índice, com os inputs que o passo declara."""
-        self.assertLessEqual(set(step.with_), ACTION_INPUTS, "input que a Action fixada não declara")
+        """The Action: uploads what is in `packages-dir` to the index, with the inputs that the step declares."""
+        self.assertLessEqual(set(step.with_), ACTION_INPUTS, "input that the pinned Action does not declare")
         folder = Path(re.sub(r"\$\{\{\s*runner\.temp\s*\}\}", str(self.runner_temp), step.with_["packages-dir"]))
         skip_existing = step.with_.get("skip-existing", "false") == "true"
         index = self.indexed()
         ok = True
         for path in sorted(folder.iterdir()) if folder.is_dir() else []:
             if path.name in index and not skip_existing:
-                self.results.append((step.name, 1, f"{path.name} já existe"))
+                self.results.append((step.name, 1, f"{path.name} already exists"))
                 ok = False
                 break
             self.uploaded.append(path.name)
@@ -445,7 +445,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         return ok
 
     def _condition(self, step: Step) -> bool:
-        """O `if:` do passo, no único formato que o job usa: `steps.<id>.outputs.<nome> == '<valor>'`."""
+        """The `if:` of the step, in the only format the job uses: `steps.<id>.outputs.<name> == '<value>'`."""
         expression = step.keys.get("if")
         if not expression:
             return True
@@ -455,11 +455,11 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         return self.step_outputs.get(found.group(1), {}).get(found.group(2), "") == found.group(3)
 
     def _run_step(self, step: Step, env: dict[str, str]) -> int:
-        """Um bloco `run:` no bash do runner; guarda a saída, o código e as saídas do passo pelo `id`."""
+        """A `run:` block in the bash of the runner; keeps the output, the code and the step outputs by `id`."""
         script = self.runner_temp / "step.sh"
         script.write_text(step.run, encoding="utf-8")
         step_env = dict(env)
-        step_env.update(dict.fromkeys(step.env, "token-de-teste"))
+        step_env.update(dict.fromkeys(step.env, "test-token"))
         output = self.runner_temp / "github_output"
         output.write_text("", encoding="utf-8")
         step_env["GITHUB_OUTPUT"] = str(output)
@@ -510,7 +510,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
     def text(self, name: str) -> str:
         return next(out for step, _code, out in self.results if step == name)
 
-    # -- cenários --------------------------------------------------------------------------------------
+    # -- scenarios -------------------------------------------------------------------------------------
 
     def test_a_new_version_uploads_both_tested_files_and_ends_serving_them(self):
         self.assertTrue(self.run_job(), self.results)
@@ -543,8 +543,9 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.assertEqual({SDIST: "0" * 64}, self.indexed())
 
     def test_an_index_that_never_serves_the_tested_files_fails_the_final_check(self):
-        # O passo de plano ainda vê o índice vazio (página em cache) e a Action pula o que já existe
-        # (`skip-existing`): só o passo final, que relê o índice, pega o arquivo que não é o testado.
+        # The plan step still sees the empty index (cached page) and the Action skips what already exists
+        # (`skip-existing`): only the final step, which reads the index again, catches the file that is not
+        # the tested one.
         self.assertFalse(self.run_job(publish_effect=False))
         self.assertEqual(VERIFY, self.failed())
 
@@ -611,7 +612,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.assertEqual(sorted([SDIST, WHEEL]), sorted(self.uploaded))
 
     def test_a_conflicting_hash_that_appears_after_the_planning_fails_the_final_check(self):
-        # Entre o plano e o fim, outro envio põe um arquivo diferente com o mesmo nome (a Action pula o que existe).
+        # Between the plan and the end, another upload puts a different file under the same name (the Action skips it).
         self.after_publish = lambda: self.index({**self.indexed(), WHEEL: "0" * 64})
         self.assertFalse(self.run_job())
         self.assertEqual(VERIFY, self.failed())
@@ -624,7 +625,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.assertEqual([], self.uploaded)
 
     def test_the_final_check_retries_transient_errors_and_then_passes(self):
-        # A leitura do plano (nº 0) passa; as duas do passo final (nº 1 e 2) falham e a seguinte passa.
+        # The plan read (number 0) passes; the two of the final step (numbers 1 and 2) fail and the next one passes.
         self.env_extra["FAKE_PYPI_FAIL_RANGE"] = "1,3"
         self.assertTrue(self.run_job(), self.results)
         self.assertEqual(sorted([SDIST, WHEEL]), sorted(self.uploaded))

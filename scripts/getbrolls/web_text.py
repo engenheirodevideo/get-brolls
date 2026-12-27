@@ -1,10 +1,10 @@
-"""Leitura de uma página, script ou playlist pública como texto, e a espiada no começo de um arquivo.
+"""Read a public page, script or playlist as text, and peek at the start of a file.
 
-O transporte é o de `http`: IP de cada pedido conferido e fixado (`_PinnedHTTPSHandler`),
-sem proxy do ambiente e sem cookie. A diferença é o redirecionamento: aqui ele é seguido,
-até `TEXT_MAX_REDIRECTS` vezes, e cada destino passa de novo pelas mesmas regras antes de
-conectar. A leitura tem teto de bytes e prazo total, não só o timeout do socket: no fim do
-prazo, um timer derruba a conexão (`_Deadline`), em qualquer fase da resposta.
+The transport is the one in `http`: the IP of each request is checked and pinned (`_PinnedHTTPSHandler`),
+with no proxy from the environment and no cookie. The difference is the redirect: here it is followed,
+up to `TEXT_MAX_REDIRECTS` times, and each destination goes through the same rules again before
+connecting. The read has a byte limit and a total time limit, not only the socket timeout: when the
+time is up, a timer drops the connection (`_Deadline`), at any stage of the response.
 """
 
 import contextlib
@@ -26,9 +26,9 @@ _logger = logs.get("http")
 
 
 class _KeepRedirect(urllib.request.HTTPRedirectHandler):
-    """Não segue redirecionamento: o 3xx volta como `HTTPError`, e `get_text` revalida o destino."""
+    """Does not follow a redirect: the 3xx comes back as `HTTPError`, and `get_text` validates the destination again."""
 
-    # pylint: disable-next=too-many-arguments,too-many-positional-arguments  # assinatura fixa do urllib
+    # pylint: disable-next=too-many-arguments,too-many-positional-arguments  # fixed urllib signature
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ARG002, PLR0913, PLR0917
         return None
 
@@ -36,13 +36,13 @@ class _KeepRedirect(urllib.request.HTTPRedirectHandler):
 REDIRECT_CODES = (301, 302, 303, 307, 308)
 TEXT_MAX_REDIRECTS = 3
 TEXT_TIMEOUT_S = 15
-# Prazo total de uma leitura de texto: o timeout do socket vale por operação, não pela resposta inteira.
+# Total time limit of a text read: the socket timeout applies per operation, not to the whole response.
 TEXT_DEADLINE_S = 30
 TEXT_CHUNK = 64 * 1024
 
 
 def _text_target(url, allowed_hosts):
-    """Confere o destino de `get_text` antes de conectar: HTTPS público, sem credencial, no allowlist."""
+    """Check the destination of `get_text` before connecting: public HTTPS, no credential, in the allowlist."""
     host = (_host_of(url) or "-").lower()
     if not public_url(url):
         logs.event(_logger, logging.WARNING, "request_refused", host=host, reason="not_public_url")
@@ -60,12 +60,12 @@ def _late():
 
 
 class _Deadline:
-    """Prazo de um pedido (`at`, em `time.monotonic`): quando vence, um timer derruba o socket com `shutdown`.
+    """Time limit of a request (`at`, in `time.monotonic`): when it is up, a timer drops the socket with `shutdown`.
 
-    O timeout do socket vale por operação, e o `read`/`readline` do `http.client` repetem o `recv`
-    até juntar o bloco ou a linha: um servidor que manda um byte a cada 14 s seguraria cabeçalhos
-    ou corpo sem fim. O `shutdown` acorda o `recv` parado em qualquer fase; o handshake TLS já tem
-    prazo próprio (o timeout do socket vale para ele inteiro).
+    The socket timeout applies per operation, and the `read`/`readline` of `http.client` repeat the `recv`
+    until they have the whole block or line: a server that sends one byte every 14 s would hold the headers
+    or the body forever. The `shutdown` wakes the stuck `recv` at any stage; the TLS handshake already has
+    a time limit of its own (the socket timeout applies to all of it).
     """
 
     def __init__(self, at):
@@ -77,15 +77,15 @@ class _Deadline:
         self._timer.daemon = True
 
     def expired(self):
-        """O prazo venceu (o timer já disparou ou o relógio passou de `at`)."""
+        """The time is up (the timer already fired or the clock went past `at`)."""
         return self._fired or time.monotonic() >= self.at
 
     def remaining(self):
-        """Segundos até `at`; zero quando já venceu."""
+        """Seconds until `at`; zero when the time is already up."""
         return max(0.0, self.at - time.monotonic())
 
     def watch(self, sock):
-        """Passa a vigiar `sock` (o `on_connect` do `_PinnedHTTPSHandler`); vencido o prazo, derruba já."""
+        """Start watching `sock` (the `on_connect` of `_PinnedHTTPSHandler`); if the time is up, drop it at once."""
         with self._lock:
             self._sockets.append(sock)
             fired = self._fired
@@ -110,20 +110,20 @@ class _Deadline:
 
 
 def _shutdown(sock):
-    """Derruba a conexão: o `recv` parado na outra thread volta com fim de arquivo ou erro.
+    """Drop the connection: the stuck `recv` in the other thread returns with end of file or an error.
 
-    Socket já fechado levanta `OSError` (nada a derrubar). No `SSLSocket`, a leitura seguinte à
-    derrubada levanta `ValueError`, que `_read_body` e `_text_once` também tratam como prazo vencido.
+    A socket that is already closed raises `OSError` (nothing to drop). In `SSLSocket`, the read after the
+    drop raises `ValueError`, which `_read_body` and `_text_once` also treat as the time being up.
     """
     with contextlib.suppress(OSError):
         sock.shutdown(socket.SHUT_RDWR)
 
 
 def _read_body(response, max_bytes, deadline, head_only=False) -> bytes:
-    """Corpo da resposta em blocos, com teto de `max_bytes` e o prazo total de `deadline` (`_Deadline`).
+    """Body of the response in blocks, with a limit of `max_bytes` and the total time limit of `deadline` (`_Deadline`).
 
-    Um bloco cortado pelo prazo (o timer derrubou o socket) não passa por resposta inteira: termina
-    na recusa de prazo. Com `head_only` (o `peek`), lê só até `max_bytes` e para, sem recusar.
+    A block cut by the time limit (the timer dropped the socket) does not pass for a whole response: it ends
+    in the time limit refusal. With `head_only` (`peek`), it reads only up to `max_bytes` and stops, without refusing.
     """
     too_big = ProviderError(f"The page is over the read limit of {max_bytes // 1024} KB")
     length = response.headers.get("Content-Length")
@@ -151,8 +151,8 @@ def _read_body(response, max_bytes, deadline, head_only=False) -> bytes:
 
 
 def _decode(raw, charset):
-    """O corpo como texto no charset da resposta; charset desconhecido ou hostil (`idna`, que recusa o
-    `errors="replace"` com `UnicodeError`) cai para UTF-8 com substituição."""
+    """The body as text in the charset of the response; an unknown or hostile charset (`idna`, which refuses
+    `errors="replace"` with `UnicodeError`) falls back to UTF-8 with replacement."""
     try:
         return raw.decode(charset or "utf-8", errors="replace")
     except (LookupError, UnicodeError):
@@ -160,7 +160,7 @@ def _decode(raw, charset):
 
 
 class _Answer(NamedTuple):
-    """Uma resposta de `_text_once`: corpo, tipo e charset, ou o destino de um redirecionamento."""
+    """A response of `_text_once`: body, type and charset, or the destination of a redirect."""
 
     body: bytes
     content_type: str
@@ -169,26 +169,26 @@ class _Answer(NamedTuple):
 
 
 def _request(url, max_bytes, head_only):
-    """O pedido GET; com `head_only`, só os primeiros `max_bytes` (`Range`)."""
+    """The GET request; with `head_only`, only the first `max_bytes` (`Range`)."""
     headers = {
         "User-Agent": f"Get-Brolls/{__version__} (video research; contact: local operator)",
         "Accept": "*/*" if head_only else "text/html,application/javascript,text/javascript,*/*;q=0.5",
     }
     if head_only:
         headers["Range"] = f"bytes=0-{max_bytes - 1}"
-    # O opener confere o destino em `https_open` (`_safe_network`), antes de conectar.
+    # The opener checks the destination in `https_open` (`_safe_network`), before connecting.
     return urllib.request.Request(url, headers=headers)  # noqa: S310
 
 
 def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
-    """Um GET: o corpo (até `max_bytes`) ou o destino quando a resposta é um redirecionamento.
+    """One GET: the body (up to `max_bytes`) or the destination when the response is a redirect.
 
-    `deadline_at` é o fim do prazo da leitura inteira, redirecionamentos incluídos. Com `head_only`,
-    pede só os primeiros `max_bytes` (`Range`) e lê só eles.
+    `deadline_at` is the end of the time limit of the whole read, redirects included. With `head_only`,
+    it asks only for the first `max_bytes` (`Range`) and reads only those.
     """
     started = time.monotonic()
     deadline = _Deadline(deadline_at)
-    # Sem `HTTPCookieProcessor`: nenhum cookie é guardado nem enviado; sem proxy do ambiente.
+    # Without `HTTPCookieProcessor`: no cookie is kept or sent; no proxy from the environment.
     opener = urllib.request.build_opener(
         urllib.request.ProxyHandler({}), _PinnedHTTPSHandler(on_connect=deadline.watch), _KeepRedirect()
     )
@@ -212,7 +212,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
         location = (getattr(error, "headers", None) or {}).get("Location")
         error.close()
         if deadline.expired():
-            # O timer derrubou a conexão no meio dos cabeçalhos: o que chegou não é a resposta inteira.
+            # The timer dropped the connection in the middle of the headers: what arrived is not the whole response.
             raise _late() from None
         if error.code in REDIRECT_CODES and location:
             return _Answer(b"", "", None, urllib.parse.urljoin(url, location.strip()))
@@ -233,7 +233,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
 
 
 def _follow(url, max_bytes, allowed_hosts, head_only=False) -> tuple[str, _Answer]:
-    """Segue até `TEXT_MAX_REDIRECTS` redirecionamentos, conferindo cada destino antes de conectar."""
+    """Follow up to `TEXT_MAX_REDIRECTS` redirects, checking each destination before connecting."""
     if max_bytes <= 0:
         raise ProviderError("The byte limit is not valid")
     allowed = None if allowed_hosts is None else tuple(h.lower() for h in allowed_hosts)
@@ -251,26 +251,26 @@ def _follow(url, max_bytes, allowed_hosts, head_only=False) -> tuple[str, _Answe
 
 
 def get_text(url, max_bytes, allowed_hosts=None, *, encoding=None) -> tuple[str, str]:
-    """Lê uma página ou script público como texto; devolve `(url_final, texto)`.
+    """Read a public page or script as text; return `(final_url, text)`.
 
-    Com `encoding`, o corpo é lido nele, e o charset que a resposta declara não conta (a playlist
-    é lida pelos bytes, como o downloader nativo do yt-dlp a lê).
+    With `encoding`, the body is read in that encoding, and the charset that the response declares does not count (the
+    playlist is read from its bytes, as the native downloader of yt-dlp reads it).
 
-    Teto de `max_bytes`, prazo total de `TEXT_DEADLINE_S` (cabeçalhos e corpo, redirecionamentos
-    incluídos), sem cookie e sem proxy, com o IP de cada pedido conferido (`_PinnedHTTPSHandler`).
-    Redirecionamento é seguido até
-    `TEXT_MAX_REDIRECTS` vezes, e cada destino passa de novo pelas mesmas regras; com
-    `allowed_hosts`, nenhum pedido sai para um host fora dele, nem por redirecionamento.
+    Limit of `max_bytes`, total time limit of `TEXT_DEADLINE_S` (headers and body, redirects
+    included), no cookie and no proxy, with the IP of each request checked (`_PinnedHTTPSHandler`).
+    A redirect is followed up to
+    `TEXT_MAX_REDIRECTS` times, and each destination goes through the same rules again; with
+    `allowed_hosts`, no request goes out to a host outside it, not even through a redirect.
     """
     final, answer = _follow(url, max_bytes, allowed_hosts)
     return final, _decode(answer.body, encoding or answer.charset)
 
 
 def peek(url, size, allowed_hosts=None) -> tuple[str, str, bytes]:
-    """Os primeiros `size` bytes de um arquivo público: `(url_final, content_type, bytes)`.
+    """The first `size` bytes of a public file: `(final_url, content_type, bytes)`.
 
-    Mesmas travas de `get_text` (IP conferido, redirecionamento revalidado, sem cookie); pede
-    só o começo (`Range: bytes=0-…`) e lê no máximo `size` bytes, mesmo que o servidor mande tudo.
+    The same guards as `get_text` (IP checked, redirect validated again, no cookie); it asks only for
+    the start (`Range: bytes=0-…`) and reads at most `size` bytes, even if the server sends everything.
     """
     final, answer = _follow(url, size, allowed_hosts, head_only=True)
     return final, answer.content_type, answer.body

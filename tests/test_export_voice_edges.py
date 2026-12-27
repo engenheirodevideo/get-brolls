@@ -1,4 +1,4 @@
-"""Voz no export: ffprobe com resposta ruim e falhas de leitura do sidecar e da transcrição de `analysis/`."""
+"""Voice in the export: bad ffprobe answers and read failures of the sidecar and of the transcript in `analysis/`."""
 
 import errno
 import json
@@ -9,15 +9,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_export_voice import PRODUCER, analysis_words, words
 
 from getbrolls import analysis, export_voice
 
 
 def probe_with(raw):
-    """`probe_voice` de um arquivo qualquer com o ffprobe respondendo `raw`."""
+    """`probe_voice` of any file with ffprobe answering `raw`."""
     with mock.patch.object(export_voice.media, "run", return_value=raw):
         return export_voice.probe_voice(Path("aroll/c01.mov"))
 
@@ -30,7 +30,7 @@ class ProbeAnswerTests(unittest.TestCase):
 
     def test_unreadable_answers_are_refused(self):
         for raw in (
-            "isto não é json",
+            "this is not json",
             "[1, 2]",
             '{"streams": [1]}',
             '{"streams": [{"codec_type": "video"}], "format": "x"}',
@@ -65,12 +65,12 @@ class ProbeAnswerTests(unittest.TestCase):
 
     def test_other_value_errors_from_the_run_pass_through(self):
         with (
-            mock.patch.object(export_voice.media, "run", side_effect=ValueError("arquivo corrompido")),
+            mock.patch.object(export_voice.media, "run", side_effect=ValueError("corrupt file")),
             self.assertRaises(ValueError) as caught,
         ):
             export_voice.probe_voice(Path("aroll/c01.mov"))
         self.assertNotIsInstance(caught.exception, export_voice.ProbeMissingError)
-        self.assertEqual("arquivo corrompido", str(caught.exception))
+        self.assertEqual("corrupt file", str(caught.exception))
 
 
 class SidecarReadFailureTests(unittest.TestCase):
@@ -95,15 +95,15 @@ class SidecarReadFailureTests(unittest.TestCase):
         )
 
     def test_lstat_failure_is_reported_as_unreadable(self):
-        with mock.patch.object(Path, "lstat", side_effect=PermissionError(errno.EACCES, "negado")):
+        with mock.patch.object(Path, "lstat", side_effect=PermissionError(errno.EACCES, "denied")):
             self.assert_refused("could not read it")
 
     def test_open_failure_is_reported_as_unreadable(self):
-        with mock.patch.object(export_voice.os, "open", side_effect=PermissionError(errno.EACCES, "negado")):
+        with mock.patch.object(export_voice.os, "open", side_effect=PermissionError(errno.EACCES, "denied")):
             self.assert_refused("could not read it")
 
     def test_open_loop_error_is_reported_as_a_link(self):
-        with mock.patch.object(export_voice.os, "open", side_effect=OSError(errno.ELOOP, "laço")):
+        with mock.patch.object(export_voice.os, "open", side_effect=OSError(errno.ELOOP, "loop")):
             self.assert_refused("is a link")
 
     def test_fstat_failure_is_reported_as_unreadable_and_closes_the_fd(self):
@@ -119,7 +119,7 @@ class SidecarReadFailureTests(unittest.TestCase):
     def test_a_file_that_grows_past_the_limit_after_the_stat_is_refused_while_reading(self):
         self.sidecar.write_bytes(b" " * (export_voice.SIDECAR_MAX_BYTES + 10))
         os.utime(self.sidecar, ns=(2_000_000_000_000, 2_000_000_000_000))
-        with mock.patch.object(export_voice, "_info_problem", return_value=None):  # tamanho do `stat` já velho
+        with mock.patch.object(export_voice, "_info_problem", return_value=None):  # the size from `stat` is stale
             self.assert_refused("is over 1 MiB")
 
     def test_a_file_swapped_for_a_hardlink_between_the_lstat_and_the_open_is_refused(self):
@@ -143,7 +143,7 @@ class AnalysisFailureTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.project, ignore_errors=True)
         (self.project / "aroll").mkdir()
         self.voice = self.project / "aroll" / "c03.mov"
-        self.voice.write_bytes(b"voz da cena tres")
+        self.voice.write_bytes(b"voice of scene three")
         self.media_id = analysis.ensure_media(self.project, "aroll/c03.mov", probe=False)["media_id"]
 
     def transcript(self, word_list, status="done"):
@@ -159,14 +159,14 @@ class AnalysisFailureTests(unittest.TestCase):
         outside = Path(tempfile.mkdtemp(prefix="gb-voice-outside-"))
         self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
         voice = outside / "c03.mov"
-        voice.write_bytes(b"voz")
-        self.transcript(analysis_words(("analise", 0.0, 1.0)))
+        voice.write_bytes(b"voice")
+        self.transcript(analysis_words(("analysis", 0.0, 1.0)))
         self.assertEqual((None, []), self.run_words(voice=voice))
 
     def test_corrupt_transcript_file_is_a_warning_with_its_code(self):
-        self.transcript(analysis_words(("analise", 0.0, 1.0)))
+        self.transcript(analysis_words(("analysis", 0.0, 1.0)))
         path = self.project / "analysis" / "media" / self.media_id / "transcript.json"
-        path.write_text("{ isto não é json", encoding="utf-8")
+        path.write_text("{ this is not json", encoding="utf-8")
         found, warnings = self.run_words()
         self.assertIsNone(found)
         self.assertEqual(1, len(warnings))
@@ -176,8 +176,8 @@ class AnalysisFailureTests(unittest.TestCase):
         self.assertNotIn("not readable", warnings[0])
 
     def test_value_error_from_the_reader_is_a_warning_without_a_code(self):
-        self.transcript(analysis_words(("analise", 0.0, 1.0)))
-        with mock.patch.object(analysis, "read_component", side_effect=ValueError("id ruim")):
+        self.transcript(analysis_words(("analysis", 0.0, 1.0)))
+        with mock.patch.object(analysis, "read_component", side_effect=ValueError("bad id")):
             found, warnings = self.run_words()
         self.assertIsNone(found)
         self.assertEqual(
@@ -196,9 +196,9 @@ class AnalysisFailureTests(unittest.TestCase):
         self.assertEqual((None, []), self.run_words())
 
     def test_words_past_the_scene_window_are_dropped_with_a_warning(self):
-        self.transcript(analysis_words(("fica", 0.0, 0.5), ("sai", 2.0, 3.0)))
+        self.transcript(analysis_words(("stays", 0.0, 0.5), ("leaves", 2.0, 3.0)))
         found, warnings = self.run_words(window=(10.0, 1.0))
-        self.assertEqual(words(("fica", 10.0, 10.5)), found)
+        self.assertEqual(words(("stays", 10.0, 10.5)), found)
         self.assertEqual(["c03: 1 word(s) of the transcript in analysis/ go past the end of the scene"], warnings)
 
 

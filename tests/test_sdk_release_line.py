@@ -1,19 +1,19 @@
-"""Linha de release: plugin só é compatível se `requires_getbrolls` fecha antes do próximo minor.
+"""Release line: a plugin is only compatible if `requires_getbrolls` closes before the next minor.
 
-- `manifest.LINE_CEILING` sai do major.minor da versão instalada (`2.6.x` -> `"2.7"`);
-- a faixa precisa de limite superior e ele não pode passar do teto (`<2.7`, `<=2.6.9`, `==2.6.2` servem;
-  `<3`, sem limite, `<=2.7` e `>=2.7.3,<3` não);
-- o `plugins --action new`, as pontes do pacote e os exemplos declaram faixas que servem;
-- o marketplace recusa a entrada fora da linha antes de qualquer rede, com a mesma mensagem, e uma
-  entrada fora da linha nunca sai com `tier_verified`;
-- esta linha não tem índice oficial remoto: nenhuma origem dá `tier_verified`.
+- `manifest.LINE_CEILING` comes from the major.minor of the installed version (`2.6.x` -> `"2.7"`);
+- the range needs an upper limit, and it cannot go past the ceiling (`<2.7`, `<=2.6.9`, `==2.6.2` work;
+  `<3`, no limit, `<=2.7` and `>=2.7.3,<3` do not);
+- `plugins --action new`, the bridges of the package and the examples declare ranges that work;
+- the marketplace refuses an entry outside the line before any network access, with the same message, and an
+  entry outside the line never comes out with `tier_verified`;
+- this line has no remote official index: no origin gives `tier_verified`.
 """
 
 import json
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from test_sdk_install import git, head, write_plugin
 from test_sdk_loader import MANIFEST
@@ -69,7 +69,7 @@ class LineCeilingTests(unittest.TestCase):
                 self.assertIn(f"<{NEXT_LINE}", problem)
 
     def test_the_line_check_comes_before_the_version_check(self):
-        # `>=2.7.3,<3` também não aceita a versão instalada; a recusa nomeia a linha, que é a causa.
+        # `>=2.7.3,<3` does not accept the installed version either; the refusal names the line, which is the cause.
         problem = manifest.compatibility_problem(_spec_manifest(f">={NEXT_LINE}.3,<{NEXT_MAJOR}"))
         assert problem is not None
         self.assertIn("newer line", problem)
@@ -123,8 +123,8 @@ class MarketplaceLineTests(MarketInstallCase):
         self.assertEqual("official (declared, not verified)", row["tier_label"])
 
     def official_named(self, requires=None):
-        """Marketplace local chamado `getbrolls-plugins`, com `demo` declarando `requires` (ou o padrão)."""
-        repo = self.work / "oficial"
+        """Local marketplace named `getbrolls-plugins`, with `demo` declaring `requires` (or the default)."""
+        repo = self.work / "official"
         plugin = {**MANIFEST, "requires_getbrolls": requires or MANIFEST["requires_getbrolls"]}
         write_plugin(repo / "plugins" / "demo", plugin)
         git(repo, "init", "--quiet")

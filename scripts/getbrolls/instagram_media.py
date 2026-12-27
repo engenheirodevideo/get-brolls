@@ -28,21 +28,21 @@ from .runtime import stderr_tail
 # The same logger as the entry module (`getbrolls.instagram_pairs`): the log lines keep their source name.
 _log = logs.get("instagram_pairs")
 
-# curl exit 22 com um destes códigos HTTP no stderr significa que a CDN está nos recusando.
+# curl exit 22 with one of these HTTP codes in stderr means that the CDN is refusing us.
 BLOCKED_RE = re.compile(r"(?:error|returned error|HTTP/[\d.]+)\s*:?\s*(401|403|429)\b", re.IGNORECASE)
-# O `oe` da URL assinada da CDN: o instante em que ela deixa de valer, em segundos Unix, em hexadecimal.
+# The `oe` of the signed CDN URL: the moment it stops being valid, in Unix seconds, in hexadecimal.
 _OE_RE = re.compile(r"^[0-9A-Fa-f]{1,16}$")
-OE_SKEW_S = 300  # relógio local adiantado: um `oe` vencido há menos disso ainda pode ser uma recusa de verdade
+OE_SKEW_S = 300  # a fast local clock: an `oe` that expired less than this ago can still be a real refusal
 
 
 def ensure_tool(name: str) -> None:
-    """Encerra com erro se a ferramenta externa não estiver no PATH."""
+    """Exit with an error if the external tool is not in the PATH."""
     if shutil.which(name) is None:
         die(f"required command not found: {name}")
 
 
 def _reused_part_is_valid(path: Path) -> bool:
-    """Sanidade rápida via ffprobe numa parte reaproveitada; mídia corrompida/truncada não segue em silêncio."""
+    """Quick ffprobe sanity check of a reused part; corrupted/truncated media does not go on in silence."""
     try:
         effects.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(path)],
@@ -68,10 +68,11 @@ def _log_pair_stage(stage: str | None, started: float, *, status: str, size: int
 
 
 def signed_url_expired(url: str, now: float | None = None) -> bool:
-    """True só quando a URL assinada traz um `oe` legível, único, não nulo e vencido há mais de `OE_SKEW_S`.
+    """True only when the signed URL has a single, readable, nonzero `oe` that expired over `OE_SKEW_S` ago.
 
-    Sem `oe`, com um `oe` ilegível, repetido ou zero, ou vencido há pouco, a expiração não está confirmada:
-    quem chama trata o 403 como recusa e para para diagnosticar, em vez de supor que bastava recapturar.
+    Without an `oe`, with an unreadable, repeated or zero `oe`, or one that just expired, the expiry is not
+    confirmed: the caller treats the 403 as a refusal and stops to diagnose, instead of assuming that a
+    recapture was enough.
     """
     try:
         values = parse_qs(urlsplit(url).query, keep_blank_values=True).get("oe", [])
@@ -84,7 +85,7 @@ def signed_url_expired(url: str, now: float | None = None) -> bool:
 
 
 def _cdn_error(status: str, where: str, url: str) -> CollectError:
-    """O erro de um curl 22 com 401/403/429, já impresso; a mensagem nunca leva a URL."""
+    """The error of a curl 22 with 401/403/429, already printed; the message never carries the URL."""
     if status == "429":
         message = (
             f"The CDN limited the pace of the config {where} with HTTP 429; stop the batch, wait for the cooldown "
@@ -92,7 +93,7 @@ def _cdn_error(status: str, where: str, url: str) -> CollectError:
         )
         error = CollectError(message, cooldown=True)
     elif status == "403" and signed_url_expired(url):
-        # Sem o número do status: a fila lê "403" como recusa, e aqui o motivo é outro.
+        # Without the status number: the queue reads "403" as a refusal, and here the reason is different.
         message = (
             f"Signed URL expired (oe in the past) in the config {where}; "
             "recapture it by the same authorized route before you try again"
@@ -150,7 +151,7 @@ def _fetch_part(  # noqa: PLR0913 - the config, the part and the log context of 
 ) -> int:
     """Run curl for one config into `part_path`; the size of the downloaded part."""
     effects.mkdir(part_path.parent, parents=True, exist_ok=True)
-    # Preserva partes existentes válidas até a transferência substituta ter sucesso.
+    # Keep valid existing parts until the replacement transfer succeeds.
     with effects.temp_dir(folder=part_path.parent) as stage_dir:
         pending = Path(stage_dir) / "download.part"
         cmd = [
@@ -177,7 +178,7 @@ def _fetch_part(  # noqa: PLR0913 - the config, the part and the log context of 
             stderr = exc.stderr or b""
             if isinstance(stderr, bytes):
                 stderr = stderr.decode("utf-8", errors="replace")
-            curl_fail = exc.returncode == 22  # noqa: PLR2004 - curl --fail; ver comentário no topo do arquivo
+            curl_fail = exc.returncode == 22  # noqa: PLR2004 - curl --fail; see the comment at the top of the file
             blocked = BLOCKED_RE.search(stderr) if curl_fail else None
             if blocked:
                 _log_pair_stage(stage, started, status="error")
@@ -212,7 +213,7 @@ def download_or_reuse(  # noqa: PLR0913 - existing size; one branch per source c
     prefer_config_output: bool,
     stage: str | None = None,
 ) -> str:
-    """Baixa a mídia do config curl ou reaproveita a parte já baixada."""
+    """Download the media of the curl config or reuse the part already downloaded."""
     started = time.monotonic()
     where = labels.shown(cfg_path)  # in the messages: the folder by its label, so the prose after it survives
     parsed = parse_curl_config(cfg_path)
@@ -232,7 +233,7 @@ def download_or_reuse(  # noqa: PLR0913 - existing size; one branch per source c
 
 
 def merge_parts(video_part: Path, audio_part: Path, output: Path, *, copy_streams: bool) -> None:
-    """Junta as partes de vídeo e áudio num único arquivo com ffmpeg."""
+    """Join the video and audio parts in a single file with ffmpeg."""
     effects.mkdir(output.parent, parents=True, exist_ok=True)
     if copy_streams:
         cmd = [
@@ -286,7 +287,7 @@ def merge_parts(video_part: Path, audio_part: Path, output: Path, *, copy_stream
 
 
 def ffprobe_json(path: Path) -> dict:
-    """Devolve a saída JSON do ffprobe para o arquivo."""
+    """Return the JSON output of ffprobe for the file."""
     result = instagram_common.run(
         [
             "ffprobe",
@@ -305,7 +306,7 @@ def ffprobe_json(path: Path) -> dict:
 
 
 def audio_hash(path: Path) -> str:
-    """Devolve o hash do fluxo de áudio copiado do arquivo."""
+    """Return the hash of the audio stream copied from the file."""
     with effects.temp_dir(prefix="getbrolls-ig-audiohash-") as tmp:
         audio = Path(tmp) / "audio.aac"
         instagram_common.run(
@@ -320,7 +321,7 @@ def audio_hash(path: Path) -> str:
 
 
 def verify_output(path: Path, *, compute_audio_hash: bool = True) -> dict:
-    """Confere com ffprobe os fluxos do arquivo final e devolve o resumo."""
+    """Check the streams of the final file with ffprobe and return the summary."""
     data = ffprobe_json(path)
     streams = data.get("streams", [])
     video_streams = [s for s in streams if s.get("codec_type") == "video"]
@@ -340,14 +341,14 @@ def verify_output(path: Path, *, compute_audio_hash: bool = True) -> dict:
         "width": v0.get("width"),
         "height": v0.get("height"),
         "audio_codec": a0.get("codec_name"),
-        # Só é calculado com --fail-on-duplicate-audio (remux + SHA-256 não é grátis);
-        # a chave permanece presente para o schema do resumo ser estável nos dois casos.
+        # Calculated only with --fail-on-duplicate-audio (remux + SHA-256 is not free);
+        # the key stays present so that the schema of the summary is stable in both cases.
         "audio_hash_sha256": audio_hash(path) if compute_audio_hash else None,
     }
 
 
 def publish_exclusive(source: Path, destination: Path) -> None:
-    """Copia a origem para o destino sem sobrescrever um arquivo existente."""
+    """Copy the source to the destination without overwriting an existing file."""
     created = False
     try:
         with (

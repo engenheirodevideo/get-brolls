@@ -1,11 +1,11 @@
-"""Caminhos da máquina em texto para a pessoa: cada pasta conhecida vira a marca dela.
+"""Machine paths in text for the person: each known folder becomes its label.
 
-Uma mensagem, um aviso ou uma linha de log nunca leva o caminho absoluto desta máquina
-(`docs/CLI_CONTRACT.md`, "Sem caminho da máquina"). A pasta é dita pela marca: `<project>/…`
-(o projeto do comando), `<client>/…` (quando quem chama sabe a pasta do cliente),
-`$GB_HOME/…`, `$GB_CACHE_DIR/…`, `$GB_RUNTIME_DIR/…`, `$TMPDIR/…` e `~/…`. Fora de todas,
-sobra `<folder outside the project>/<nome>`, nunca o caminho inteiro. O caminho que a pessoa
-digitou e o comando devolve como veio não passa por aqui.
+A message, a warning or a log line never has the absolute path of this machine
+(`docs/CLI_CONTRACT.md`, "No machine paths"). The folder is named by its label: `<project>/…`
+(the project of the command), `<client>/…` (when the caller knows the client's folder),
+`$GB_HOME/…`, `$GB_CACHE_DIR/…`, `$GB_RUNTIME_DIR/…`, `$TMPDIR/…` and `~/…`. Outside all of them,
+what is left is `<folder outside the project>/<name>`, never the whole path. The path that the person
+typed and that the command gives back as it came does not go through here.
 """
 
 import contextlib
@@ -20,24 +20,24 @@ from pathlib import Path, PurePath
 from . import _paths, _tokens, redaction
 
 OUTSIDE = "<folder outside the project>"
-# O `--project` como a pessoa o digitou e a pasta que ele vale (`note_typed_project`): o erro de E/S de um
-# arquivo dentro dele (ou de uma pasta acima, como a pasta travada) o devolve nas palavras dela (`as_typed`).
+# The `--project` as the person typed it and the folder it stands for (`note_typed_project`): the I/O error of a
+# file inside it (or of a folder above it, such as the locked folder) gives it back in their words (`as_typed`).
 _TYPED: list[tuple[str, tuple[Path, ...]]] = []
-# Marca do caminho digitado durante a redação: sem barra, nenhum padrão de pasta a toca.
+# Mark of the typed path during redaction: with no slash, no folder pattern touches it.
 _TYPED_MARK = "\x00typed\x00"
-# O `--project` digitado só como caminho inteiro e sem nada dentro dele (`em /x/proj;`, `'~/x'`): nunca
-# `/x/proj2` nem `/x/proj/brolls`, que são outros caminhos e vão pela marca.
+# The typed `--project` only as a whole path and with nothing inside it (`at /x/proj;`, `'~/x'`): never
+# `/x/proj2` nor `/x/proj/brolls`, which are other paths and go out by their label.
 _TYPED_END = r"(?=$|[\s;,'\")\]:]|\.(?:$|\s))"
-# Teto da entrada da redação (64 KiB): um texto maior sai inteiro como `<text omitted: N characters>`. Nunca
-# é cortado antes de redigido: um caminho ou um token cortado no meio não casaria com o padrão e sobraria
-# cru. O corte de tamanho de quem chama (o valor de log, a mensagem) vem DEPOIS da redação.
+# Limit of the redaction's input (64 KiB): a longer text goes out whole as `<text omitted: N characters>`. It is
+# never cut before it is redacted: a path or a token cut in the middle would not match the pattern and would be
+# left raw. The caller's cut by length (the log value, the message) comes AFTER the redaction.
 INPUT_MAX = 65_536
 
 
 def anchors(project=None, extra=()):
-    """`(pasta, marca)` desta máquina, para `_paths.label`: `extra` primeiro, depois o projeto
-    (`project`, ou o do comando em curso), `$GB_HOME`, o cache, um `$GB_RUNTIME_DIR` explícito,
-    a pasta temporária e a pasta pessoal. Nunca levanta; uma pasta que não dá para saber fica de fora."""
+    """`(folder, label)` of this machine, for `_paths.label`: `extra` first, then the project
+    (`project`, or the one of the running command), `$GB_HOME`, the cache, an explicit `$GB_RUNTIME_DIR`,
+    the temporary folder and the home folder. Never raises; a folder that cannot be known is left out."""
     from . import logs  # local: logs imports this module
 
     found = [(root, tag) for root, tag in extra if root is not None]
@@ -62,9 +62,9 @@ def anchors(project=None, extra=()):
 
 
 def _typed_spellings(project):
-    """Como a pessoa escreveu o `--project` (`note_typed_project`) quando é a mesma pasta que `project`, comparada
-    pelo caminho de verdade: um link para a pasta, ou, no Windows, o nome curto (`RUNNER~1`) de uma pasta de nome
-    longo. Só a grafia lexical conta aqui; a resolvida é a que `project` já traz. Nunca levanta."""
+    """How the person wrote the `--project` (`note_typed_project`) when it is the same folder as `project`, compared
+    by the real path: a link to the folder or, on Windows, the short name (`RUNNER~1`) of a folder with a long
+    name. Only the lexical spelling counts here; the resolved one is what `project` already has. Never raises."""
     typed = _TYPED[:1]  # one read: another thread may forget the typed project between a test and an index
     if not typed:
         return ()
@@ -80,8 +80,8 @@ def _typed_spellings(project):
 
 
 def shown(path, *, project=None, extra=()) -> str:
-    """`path` para uma mensagem: a marca da pasta mais funda que o guarda, ou
-    `<folder outside the project>/#<hash>.<ext>` (`_hidden_name`). Nunca o caminho absoluto; nunca levanta."""
+    """`path` for a message: the label of the deepest folder that holds it, or
+    `<folder outside the project>/#<hash>.<ext>` (`_hidden_name`). Never the absolute path; never raises."""
     if not isinstance(path, (str, os.PathLike)) or not str(path):
         return str(path)  # nothing that names a folder (`None`): as it came
     found = _paths.label(path, anchors(project, extra))
@@ -92,14 +92,14 @@ def shown(path, *, project=None, extra=()) -> str:
 
 
 def text(value, *, project=None, extra=()) -> str:
-    """`value` (texto livre: o motivo de um `OSError`, uma linha de log) com cada grafia das
-    pastas de `anchors` trocada pela marca, só como caminho inteiro; o caminho absoluto que nenhuma
-    guardou (a irmã `Projeto 2` de `Projeto`, uma pasta de outro disco) sai por `outside`, com o
-    hash do nome: nada do que passa por aqui leva o caminho da máquina. O caminho que a pessoa
-    digitou e a mensagem devolve como veio não passa por aqui."""
+    """`value` (free text: the reason of an `OSError`, a log line) with each spelling of the
+    folders of `anchors` replaced by its label, only as a whole path; the absolute path that none of them
+    held (the sibling `Project 2` of `Project`, a folder on another disk) goes out through `outside`, with the
+    hash of the name: nothing that goes through here has the machine path. The path that the person
+    typed and that the message gives back as it came does not go through here."""
     result = bounded(value)
     if result != str(value):
-        return result  # omitido inteiro: nada a redigir
+        return result  # omitted whole: nothing to redact
     result = _tokens.hide_labelled(_tokens.hide(result))  # credentials first: no folder or path rule ever sees one
     if "/" not in result and "\\" not in result and "%" not in result:
         return result  # no path in it, not even URL-encoded (once or twice): the common case of a log value
@@ -110,21 +110,21 @@ def text(value, *, project=None, extra=()) -> str:
 
 
 def note_typed_project(typed, project) -> None:
-    """Guarda o `--project` digitado (`~/x`, `proj`) e a pasta que ele vale, como escrita e resolvida (no macOS
-    `/var/…` é `/private/var/…`), para `as_typed`."""
+    """Keep the typed `--project` (`~/x`, `proj`) and the folder it stands for, as written and resolved (on macOS
+    `/var/…` is `/private/var/…`), for `as_typed`."""
     written = _paths._lexical(Path(project).expanduser())  # pylint: disable=protected-access
     _TYPED[:] = [(str(typed), tuple(dict.fromkeys((written, Path(os.path.realpath(written))))))]
 
 
 def forget_typed_project() -> None:
-    """Esquece o `--project` digitado (outro comando, ou testes)."""
+    """Forget the typed `--project` (another command, or tests)."""
     _TYPED.clear()
 
 
 def as_typed(path) -> str | None:
-    """`path` nas palavras da pessoa, quando é o `--project` digitado, um arquivo dentro dele (o digitado mais
-    o resto) ou uma pasta acima dele (o digitado sem os últimos nomes): `None` fora disso. Só compara o texto
-    dos caminhos (nada de disco): uma pasta travada acima do projeto também sai como a pessoa a escreveu."""
+    """`path` in the person's words, when it is the typed `--project`, a file inside it (what was typed plus
+    the rest) or a folder above it (what was typed without its last names): `None` otherwise. Only compares the text
+    of the paths (nothing from disk): a locked folder above the project also goes out as the person wrote it."""
     if not _TYPED or not isinstance(path, (str, os.PathLike)) or not str(path):
         return None
     typed, roots = _TYPED[0]
@@ -146,8 +146,8 @@ def as_typed(path) -> str | None:
 
 
 def message_of(exc, limit=None, *, project=None) -> str:
-    """O texto de um erro para a mensagem do comando: redigido (`redaction.redact`), com as pastas pela marca e o
-    arquivo de um `OSError` dentro do `--project` (ou acima dele) como a pessoa o digitou; só então o corte."""
+    """The text of an error for the command's message: redacted (`redaction.redact`), with the folders by their label
+    and the file of an `OSError` inside the `--project` (or above it) as the person typed it; only then the cut."""
     # Credentials first, on the whole text (and on the typed path it gives back): then the typed path, the labels
     # and the cut.
     value = redaction.redact(exc, limit=None)
@@ -158,7 +158,7 @@ def message_of(exc, limit=None, *, project=None) -> str:
     if typed is not None and name in value:
         value = value.replace(name, _TYPED_MARK)
     elif _TYPED:
-        # The refusal that repeats the `--project` (`Projeto não encontrado em /x/proj;`) keeps it as typed.
+        # The refusal that repeats the `--project` (`Project not found at /x/proj;`) keeps it as typed.
         typed = _TYPED[0][0]
         value = re.sub(r"(?<![\w/\\.~-])" + re.escape(typed) + _TYPED_END, lambda _found: _TYPED_MARK, value)
     else:
@@ -169,9 +169,9 @@ def message_of(exc, limit=None, *, project=None) -> str:
 
 
 def _known_names(exc, value, project):
-    """`value` (o texto de `exc`) com cada caminho que o próprio erro carrega (`filename`, `filename2`) trocado
-    pela marca dele, pelo texto exato do caminho: um nome com espaço ou aspas não depende do padrão de texto livre.
-    O mais longo primeiro, e só como nome inteiro: `a.mp4` não é o começo de `a.mp42`."""
+    """`value` (the text of `exc`) with each path that the error itself carries (`filename`, `filename2`) replaced
+    by its label, matched by its exact text: a name with a space or quotes does not depend on the free-text
+    pattern. The longest first, and only as a whole name: `a.mp4` is not the start of `a.mp42`."""
     marks = {}
     for name in (exc.filename, exc.filename2):
         if not isinstance(name, (str, os.PathLike)):
@@ -188,7 +188,7 @@ def _known_names(exc, value, project):
 
 
 def bounded(value, limit=INPUT_MAX) -> str:
-    """`value` como veio até `limit` caracteres; além disso, nada dele: `<text omitted: N characters>`."""
+    """`value` as it came up to `limit` characters; past that, nothing of it: `<text omitted: N characters>`."""
     result = str(value)
     return result if len(result) <= limit else f"<text omitted: {len(result)} characters>"
 
@@ -197,28 +197,28 @@ _DRIVE_LETTER = re.compile(r"[A-Za-z]:")
 
 
 def _hidden_name(path) -> str:
-    """O nome de um arquivo ou pasta fora de toda pasta conhecida, sem dizê-lo: o nome de um arquivo de
-    cliente já é dado do cliente. Fica o hash com a chave da instalação e a extensão conhecida, como no
-    `event=op` (`#3fa2c1d9.mp4`): dá para reconhecer o mesmo arquivo de novo, não para ler o nome."""
+    """The name of a file or folder outside every known folder, without saying it: the name of a client's
+    file is already the client's data. What stays is the hash with the installation's key and the known extension,
+    as in `event=op` (`#3fa2c1d9.mp4`): enough to recognize the same file again, not to read the name."""
     from . import effects  # local: effects imports logs, which imports this module
 
     name = re.split(r"[/\\]", str(path).rstrip("/\\"))[-1]
     if _DRIVE_LETTER.fullmatch(name):
         return ""  # `C:\` is the root of a disk, as `/` is: no name
-    # A chave que já existe; nunca a cria (um comando que só lê não grava nada): `effects.message_key`.
+    # The key that already exists; never creates it (a command that only reads writes nothing): `effects.message_key`.
     return effects._hashed(name, key=effects.message_key()) if name else ""  # pylint: disable=protected-access
 
 
-# Um caminho absoluto que sobrou num texto de log: POSIX (`/a/b`, nunca depois de um nome, de `/`, de `>` ou de
-# `$`: URL, caminho relativo e marca ficam; depois de uma opção curta, `-o/a/b`, ou de um `:` que não abre `//`
-# (`erro:/a/b`, `PATH=/bin:/a/b`), sim), com `//servidor/pasta` (dois nomes), Windows (`C:\\a\\b`, `C:/a/b`),
-# UNC (`\\\\servidor\\pasta`), com prefixo estendido (`\\\\?\\C:\\a`, `\\\\?\\UNC\\s\\p`, `\\\\.\\C:\\a`), da raiz
-# com uma barra invertida só (`\Users\x\a.mp4`: dois nomes ou mais, o primeiro, de até quatro palavras, com duas
-# letras ou mais e não um escape `\u00e9`/`\x1b`: `\n`, `\d+` e `\w+\.mp4` são texto), escapado em JSON
-# (`\/Users\/x`), subindo de pastas (`..\..\Users\x`), `file://` (maiúsculas ou minúsculas) ou a subida para fora
-# de uma marca (`<project>/../Outro/a.mp4`, `~/../Outro`, `$TMPDIR/../Outro`): a marca só vale para dentro da pasta
-# dela, então o que vem depois do `..` é o nome de outra pasta. Um só quantificador sobre uma classe: linear, sem
-# nada para voltar atrás; onde o caminho acaba é `_Ends`.
+# An absolute path left over in a log text: POSIX (`/a/b`, never after a name, after `/`, after `>` or after `$`:
+# a URL, a relative path and a label stay; after a short option, `-o/a/b`, or after a `:` that does not open `//`
+# (`error:/a/b`, `PATH=/bin:/a/b`), yes), with `//server/folder` (two names), Windows (`C:\\a\\b`, `C:/a/b`),
+# UNC (`\\\\server\\folder`), with an extended prefix (`\\\\?\\C:\\a`, `\\\\?\\UNC\\s\\p`, `\\\\.\\C:\\a`), from the
+# root with a single backslash (`\Users\x\a.mp4`: two names or more, the first one, of up to four words, with two
+# letters or more and not an escape `\u00e9`/`\x1b`: `\n`, `\d+` and `\w+\.mp4` are text), escaped in JSON
+# (`\/Users\/x`), climbing folders (`..\..\Users\x`), `file://` (uppercase or lowercase) or the climb out
+# of a label (`<project>/../Other/a.mp4`, `~/../Other`, `$TMPDIR/../Other`): the label only holds inside its own
+# folder, so what comes after the `..` is the name of another folder. A single quantifier over one class: linear,
+# with nothing to backtrack; where the path ends is up to `_Ends`.
 _LABEL_HEAD = r"(?:<[^<>\s/]{1,40}>|\$[A-Z_]{2,20}|~)"
 _START = (
     r"(?:/|[A-Za-z]:[\\/]|\\\\(?=\w|[?.]\\)|\\/(?=[\w$.-])"
@@ -233,19 +233,19 @@ _ABSOLUTE = re.compile(
     + _START
     + r"[^\s'\"`\u201c\u201d\u2018\u2019<>|:]+"
 )
-# Um caminho codificado como URL (`%2FUsers%2Fx%2Fa.mp4`, uma ou duas vezes): a corrida de caracteres de URL
-# que tem uma barra codificada. Só começa no começo da corrida: linear.
+# A path encoded as a URL (`%2FUsers%2Fx%2Fa.mp4`, once or twice): the run of URL characters
+# that has an encoded slash. It only starts at the start of the run: linear.
 _ENCODED = re.compile(r"(?<![\w%.~+-])(?=[\w.~%+-]*%(?:25)*(?:2[Ff]|5[Cc]))[\w.~%+-]+")
 _TRAILING = ",;:()[]{}."
-# Onde acaba um caminho de texto livre fora de toda pasta conhecida (`_Ends`): o nome pode ter espaço e o texto
-# não diz onde ele acaba, então o caminho vale do começo até o fim da linha, ou até o fecho de quem o abriu
-# (aspas, colchete, parêntese ou chave logo antes dele). Sem quem o abra, vale só até um `: ` ou um `; ` (dois
-# pontos ou ponto e vírgula e um branco): é onde as mensagens põem o motivo (`/x/a.mp4: Invalid data found`) ou
-# o resto da frase (`em /x/proj; nenhum arquivo foi criado`), e o que vem depois fica, desde que não haja barra
-# depois dele, na mesma linha: com barra (`Cliente; Parte 1; Final/a.mp4`) o nome da pasta continua e o caminho
-# também. Um `C:\` não é isso, nem um `:` ou `;` colado ao nome. Perder a frase depois do caminho é aceito;
-# deixar sobrar um pedaço do nome, não. Quem sabe o nome (o `filename` de um `OSError`) o troca pelo texto exato
-# antes disto.
+# Where a free-text path outside every known folder ends (`_Ends`): the name may have a space and the text
+# does not say where it ends, so the path runs from its start to the end of the line, or to the closer of what
+# opened it (a quote, square bracket, parenthesis or brace right before it). With nothing that opens it, it runs
+# only to a `: ` or a `; ` (a colon or a semicolon and a blank): that is where the messages put the reason
+# (`/x/a.mp4: Invalid data found`) or the rest of the sentence (`at /x/proj; no file was created`), and what comes
+# after stays, as long as there is no slash after it on the same line: with a slash
+# (`Client; Part 1; Final/a.mp4`) the folder name goes on and so does the path. A `C:\` is not that, and neither is
+# a `:` or `;` stuck to the name. Losing the sentence after the path is accepted; leaving a piece of the name is
+# not. Whoever knows the name (the `filename` of an `OSError`) replaces it by its exact text before this.
 _LINE_END = re.compile(r"[\r\n\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
 _REASON = re.compile(r"[:;]\s")
 _CLOSERS = {
@@ -260,12 +260,12 @@ _CLOSERS = {
     "<": ">",
 }
 _QUOTES = frozenset("'\"`\u201c\u2018")
-# Um nome só a partir da raiz (`/4`, `/tmp`) diz pouco e quase nunca é caminho: o caminho tem dois ou mais.
+# A single name from the root (`/4`, `/tmp`) says little and is almost never a path: a path has two or more.
 _MIN_NAMES = 2
-# Quantas vezes uma corrida de URL é decodificada (`%2525252F` é uma barra codificada quatro vezes).
+# How many times a URL run is decoded (`%2525252F` is a slash encoded four times).
 _DECODE_ROUNDS = 8
-# A primeira pasta de um caminho POSIX de verdade: o que existe na raiz deste disco mais as raízes de
-# costume em outro sistema. `/v1/search` (uma rota) e `/review/save` (uma rota de servidor) não são disco.
+# The first folder of a real POSIX path: what exists at the root of this disk plus the usual roots of
+# another system. `/v1/search` (a route) and `/review/save` (a server route) are not disk.
 _KNOWN_ROOTS = frozenset(
     {"Applications", "Library", "Network", "System", "Users", "Volumes", "cygdrive", "etc", "home", "media"}
     | {"mnt", "net", "opt", "private", "root", "run", "srv", "tmp", "usr", "var", "workspace", "workspaces"}
@@ -274,8 +274,8 @@ _KNOWN_ROOTS = frozenset(
 
 @functools.lru_cache(maxsize=1)
 def _roots() -> frozenset[str]:
-    """`_KNOWN_ROOTS` e os nomes da raiz deste disco, sempre sem diferença de maiúsculas."""
-    # O texto vem de qualquer sistema (URL codificada, Windows, log de outra máquina), não só deste disco.
+    """`_KNOWN_ROOTS` and the names at the root of this disk, always case-insensitive."""
+    # The text comes from any system (an encoded URL, Windows, the log of another machine), not only from this disk.
     try:
         here = {child.name for child in Path(os.sep).iterdir()}
     except OSError:
@@ -285,7 +285,7 @@ def _roots() -> frozenset[str]:
 
 
 def _climbs_out(rest) -> bool:
-    """`rest` (o que vem depois de `<marca>/`) sobe acima da pasta da marca: mais `..` do que nomes até ali."""
+    """`rest` (what comes after `<label>/`) climbs above the label's folder: more `..` than names up to there."""
     depth = 0
     for part in re.split(r"[/\\]", rest):
         if part == "..":
@@ -298,9 +298,9 @@ def _climbs_out(rest) -> bool:
 
 
 def _a_path(core) -> bool:
-    """`core` é caminho de disco: `file://`, UNC, `//servidor/pasta`, uma subida para fora de uma marca ou dois
-    nomes ou mais a partir da raiz (`/Users/x`, `C:\\a\\b`), com a primeira pasta POSIX em `_roots`. `/4`,
-    `/tmp` sozinho e `/v1/search` ficam."""
+    """`core` is a disk path: `file://`, UNC, `//server/folder`, a climb out of a label or two
+    names or more from the root (`/Users/x`, `C:\\a\\b`), with the first POSIX folder in `_roots`. `/4`,
+    `/tmp` alone and `/v1/search` stay."""
     if core.casefold().startswith(("file:", "\\\\")):
         return True
     head = re.match(_LABEL_HEAD + "/", core)
@@ -316,13 +316,13 @@ def _a_path(core) -> bool:
     if windows:
         return True
     if core.startswith("//"):
-        return True  # `//servidor/pasta`: a network share, whatever the server is called
+        return True  # `//server/folder`: a network share, whatever the server is called
     return names[0].casefold() in _roots()
 
 
 def _decoded_path(run):
-    """A corrida de URL `run` (`%2FUsers%2Fx%2Fa.mp4`) como o caminho que ela esconde, decodificada até ficar
-    estável (no máximo `_DECODE_ROUNDS` vezes); `None` quando o que sai não é um caminho de disco."""
+    """The URL run `run` (`%2FUsers%2Fx%2Fa.mp4`) as the path that it hides, decoded until it is
+    stable (at most `_DECODE_ROUNDS` times); `None` when what comes out is not a disk path."""
     decoded = run
     for _round in range(_DECODE_ROUNDS):
         again = urllib.parse.unquote(decoded)
@@ -335,8 +335,8 @@ def _decoded_path(run):
 
 
 def _marked(path) -> str | None:
-    """O caminho `path` (sem a pontuação do fim) como `<folder outside the project>/<nome>`, ou `None` quando não é
-    caminho de disco: uma barra solta, uma rota ou uma fração."""
+    """The path `path` (without its final punctuation) as `<folder outside the project>/<name>`, or `None` when it is
+    not a disk path: a lone slash, a route or a fraction."""
     name = re.split(r"[/\\]", path.rstrip("/\\"))[-1]
     if not name or not any(char.isalnum() for char in name) or not _a_path(path):
         return None
@@ -344,9 +344,9 @@ def _marked(path) -> str | None:
 
 
 class _Ends:  # pylint: disable=too-few-public-methods
-    """Onde acaba cada caminho de texto livre de um mesmo texto (`end`). O fim da linha e o próximo `: ` ou `; ` são
-    guardados: os começos chegam em ordem, então cada um é procurado uma vez só por texto (linear, mesmo com
-    milhares de caminhos na mesma linha)."""
+    """Where each free-text path of the same text ends (`end`). The end of the line and the next `: ` or `; ` are
+    kept: the starts come in order, so each one is looked for only once per text (linear, even with
+    thousands of paths on the same line)."""
 
     def __init__(self, text_):
         self.text = text_
@@ -362,19 +362,19 @@ class _Ends:  # pylint: disable=too-few-public-methods
         return found.start() if found else len(self.text)
 
     def _last_separator(self, start):
-        """Onde está a última barra (`/` ou `\\`) da linha atual, procurada a partir de `start` (-1 sem barra).
-        Guardada por linha: os começos chegam em ordem, então cada linha é varrida uma vez só."""
+        """Where the last slash (`/` or `\\`) of the current line is, looked for from `start` on (-1 with no slash).
+        Kept per line: the starts come in order, so each line is scanned only once."""
         if self._separators_line != self._line:
             self._separators_line = self._line
             self._separator = max(self.text.rfind("/", start, self._line), self.text.rfind("\\", start, self._line))
         return self._separator
 
     def _reason_end(self, start):
-        """O primeiro `: ` ou `; ` depois de `start` sem nenhuma barra depois dele, até o fim da linha: é a frase do
-        motivo. Com barra em qualquer ponto depois, na mesma linha, o nome da pasta ainda pode não ter acabado
-        (`Cliente; Parte 1; Final/a.mp4`) e o caminho segue; sem terminador assim, vai até o fim da linha.
-        Fica de fora o que nenhuma regra separa: um nome de arquivo com `; ` e sem barra depois
-        (`Clip; take 2.mp4: erro`) é igual a uma frase."""
+        """The first `: ` or `; ` after `start` with no slash after it, up to the end of the line: it is the sentence
+        with the reason. With a slash anywhere after it, on the same line, the folder name may not be over yet
+        (`Client; Part 1; Final/a.mp4`) and the path goes on; with no such terminator, it runs to the end of the line.
+        Not covered, because no rule tells them apart: a file name with `; ` and no slash after it
+        (`Clip; take 2.mp4: error`) looks the same as a sentence."""
         position = start
         while True:
             self._reason = self._next(_REASON, position, self._reason)
@@ -386,9 +386,10 @@ class _Ends:  # pylint: disable=too-few-public-methods
             position = after
 
     def end(self, start):
-        """Onde acaba o caminho que começa em `start`: no fecho de quem o abriu (a aspa, com a barra invertida que
-        escapa; o colchete, o parêntese ou a chave, contando os que abrem dentro) ou, sem fecho, no fim da linha;
-        sem quem abra, no primeiro `: ` ou `; ` sem barra depois dele na linha (`_reason_end`) ou no fim da linha."""
+        """Where the path that starts at `start` ends: at the closer of what opened it (the quote, with the backslash
+        that escapes; the square bracket, the parenthesis or the brace, counting the ones that open inside) or, with
+        no closer, at the end of the line; with nothing that opens it, at the first `: ` or `; ` with no slash after
+        it on the line (`_reason_end`) or at the end of the line."""
         self._line = self._next(_LINE_END, start, self._line)
         opener = self.text[start - 1] if start else ""
         closer = _CLOSERS.get(opener)
@@ -411,10 +412,10 @@ class _Ends:  # pylint: disable=too-few-public-methods
 
 
 def outside(value) -> str:
-    """`value` (uma linha de log ou do diagnostics.jsonl, já com `text`) com cada caminho absoluto que
-    nenhuma pasta conhecida guardou trocado por `<folder outside the project>/<nome>`: no log, nem a
-    pasta de fora fica (`docs/CLI_CONTRACT.md`). A pontuação do fim volta depois do nome. A troca pode
-    alongar o texto (`/a` vira `<folder outside the project>/#…`): o resultado passa de novo pelo teto."""
+    """`value` (a line of the log or of diagnostics.jsonl, already through `text`) with each absolute path that
+    no known folder held replaced by `<folder outside the project>/<name>`: in the log, not even the
+    outside folder stays (`docs/CLI_CONTRACT.md`). The final punctuation comes back after the name. The replacement
+    can make the text longer (`/a` becomes `<folder outside the project>/#…`): the result passes the limit again."""
 
     def encoded(found):
         decoded = _decoded_path(found.group(0))
@@ -446,15 +447,15 @@ def outside(value) -> str:
 
 
 def for_log(value, limit=None, *, project=None) -> str:
-    """`value` para o log, o diagnóstico ou a mensagem: as pastas pela marca (`text`, com `project` ou o projeto
-    do comando em curso), o que sobrou de fora pelo hash (`outside`) e só então o corte em `limit`: um corte
-    antes deixaria o começo de um caminho cru."""
+    """`value` for the log, the diagnostics or the message: the folders by their label (`text`, with `project` or the
+    project of the running command), what was left outside by its hash (`outside`) and only then the cut at `limit`:
+    a cut before that would leave the start of a path raw."""
     result = outside(text(value, project=project))
     return result if limit is None else result[:limit]
 
 
 def labelled(value, *, project=None):
-    """`value` (um JSON: dict, lista, texto) com `text` e depois `outside` aplicados a cada texto dentro dele."""
+    """`value` (a JSON: dict, list, text) with `text` and then `outside` applied to each text inside it."""
     if isinstance(value, dict):
         return {key: labelled(item, project=project) for key, item in value.items()}
     if isinstance(value, list):
@@ -463,14 +464,14 @@ def labelled(value, *, project=None):
 
 
 def reason(exc, *, project=None) -> str:
-    """O motivo de um erro para uma mensagem: de um `OSError`, só o texto do sistema
-    (`strerror`), que não repete o caminho do arquivo; de outro erro, `text(exc)`."""
+    """The reason of an error for a message: for an `OSError`, only the system's text
+    (`strerror`), which does not repeat the file path; for another error, `text(exc)`."""
     if isinstance(exc, OSError):
         return exc.strerror or type(exc).__name__
     return text(exc, project=project)
 
 
-# Motivo em português de cada `errno` conhecido; os outros caem no texto do sistema.
+# Reason in plain English for each known `errno`; the others fall back to the system's text.
 OS_REASONS = {
     errno.EACCES: "permission denied",
     errno.EPERM: "permission denied",
@@ -481,7 +482,7 @@ _OS_REASONS_MORE = {
     errno.EEXIST: "the file already exists",
     errno.ENAMETOOLONG: "the name is too long",
 }
-# O que fazer, conforme o `errno`; o resto pede só para conferir e repetir.
+# What to do, by `errno`; for the rest, it only asks to check and try again.
 _OS_ADVICE = {
     errno.EACCES: "Check the permissions",
     errno.EPERM: "Check the permissions",
@@ -493,8 +494,9 @@ _OS_ADVICE = {
 
 
 def os_message(exc, *, project=None) -> str:
-    """A mensagem de um `OSError` do sistema (permissão, nome longo, disco): onde e o motivo em português, sem o
-    `[Errno N]` nem o caminho da máquina. O arquivo sai como a pessoa digitou o `--project` ou pela marca da pasta."""
+    """The message for a system `OSError` (permission, long name, disk): where, and the reason in plain English,
+    without the `[Errno N]` or the machine path. The file goes out as the person typed the `--project` or by the label
+    of its folder."""
     detail = OS_REASONS.get(exc.errno) or _OS_REASONS_MORE.get(exc.errno) or exc.strerror or type(exc).__name__
     advice = _OS_ADVICE.get(exc.errno, "Check the path and the permissions")
     if exc.filename and isinstance(exc.filename, (str, os.PathLike)):

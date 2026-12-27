@@ -1,25 +1,25 @@
-"""Portões do export: roteiro do getbrolls, UTF-8, BRIEF.md da pasta, problemas, revisão e sync em dia."""
+"""Export gates: a getbrolls script, UTF-8, the BRIEF.md of the folder, problems, review and an up-to-date sync."""
 
 import json
 import os
 from unittest import mock
 
-from _isolation import GB_HOME  # efeito de import: define GB_HOME (e o teste o compara antes e depois)
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _isolation import GB_HOME  # import effect: sets GB_HOME (and the test compares it before and after)
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_roteiro_sync import BRIEF, SyncCase, tree, write_rules
 
 from getbrolls import export_gates, roteiro_sync
 
 
 class GateCase(SyncCase):
-    """Projeto de `test_roteiro_sync`: RULES.md em reels, BRIEF.md com um beat manual, roteiro de três cenas."""
+    """The project of `test_roteiro_sync`: RULES.md in reels, BRIEF.md with one manual beat, script of three scenes."""
 
     def ready(self):
         self.review()
         self.sync()
 
     def snapshot(self):
-        """Projeto inteiro e GB_HOME inteiro: os portões só leem, passando ou recusando."""
+        """The whole project and the whole GB_HOME: the gates only read, whether they pass or refuse."""
         return tree(self.project), tree(GB_HOME)
 
     def check(self):
@@ -27,7 +27,7 @@ class GateCase(SyncCase):
         try:
             return export_gates.check(self.project, plugins=frozenset())
         finally:
-            self.assertEqual(before, self.snapshot(), "os portões do export gravaram algo")
+            self.assertEqual(before, self.snapshot(), "the export gates wrote something")
 
     def refused(self, fragment):
         with self.assertRaises(ValueError) as caught:
@@ -68,7 +68,7 @@ class RoteiroGateTests(GateCase):
         self.refused("is not in UTF-8")
 
     def test_someone_elses_roteiro_is_refused(self):
-        self.write("# Meu roteiro\n\nTexto solto.\n")
+        self.write("# My script\n\nLoose text.\n")
         self.refused(export_gates.NOT_ROTEIRO)
 
     def test_pending_journal_is_refused_without_recovering(self):
@@ -95,13 +95,13 @@ class BriefGateTests(GateCase):
 
     def test_brief_link_is_refused_with_export_text(self):
         self.ready()
-        real = self.project / "notas" / "brief-real.md"
+        real = self.project / "notes" / "brief-real.md"
         real.parent.mkdir()
         (self.project / "BRIEF.md").rename(real)
         try:
             (self.project / "BRIEF.md").symlink_to(real)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         self.refused(export_gates.BRIEF_OUTSIDE)
 
     def test_missing_brief_asks_for_the_sync(self):
@@ -132,7 +132,7 @@ class ReviewAndSyncGateTests(GateCase):
 
     def test_new_scene_without_id_is_refused(self):
         self.ready()
-        text = self.text("ROTEIRO.md") + "\n## Nova\n[BROLL: praia]\nMais.\n"
+        text = self.text("ROTEIRO.md") + "\n## New\n[BROLL: beach]\nMore.\n"
         self.write(text)
         self.review()
         self.refused(export_gates.OUT_OF_SYNC)

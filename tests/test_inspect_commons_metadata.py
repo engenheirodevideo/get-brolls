@@ -1,9 +1,9 @@
-"""`inspect` de vídeo do Commons lê a duração da API, sem baixar o arquivo inteiro.
+"""`inspect` of a Commons video reads the duration from the API, without downloading the whole file.
 
-No uso real, `inspect --candidate commons:<vídeo>` baixou 72 MB para dentro do
-projeto antes de qualquer confirmação — e só depois disse "Confirme antes de
-baixar". O Commons publica a duração no mesmo `imageinfo` que a busca já pede;
-com ela, o `inspect` cumpre o que o guia promete: metadados primeiro, nada de mídia.
+In real use, `inspect --candidate commons:<video>` downloaded 72 MB into the
+project before any confirmation, and only then said "Confirm before you
+download". Commons publishes the duration in the same `imageinfo` that the search already
+asks for; with it, `inspect` does what the guide promises: metadata first, no media.
 """
 
 import tempfile
@@ -11,9 +11,9 @@ import types
 import unittest
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import providers
 from getbrolls.commands import execute
@@ -40,11 +40,11 @@ PAGE = {
 def api(url, params=None, **kwargs):
     if url.startswith("https://commons.wikimedia.org/w/api.php"):
         return {"query": {"pages": {str(PAGE["pageid"]): PAGE}}}
-    raise AssertionError(f"pedido inesperado: {url}")
+    raise AssertionError(f"unexpected request: {url}")
 
 
 def refuse_download(*args, **kwargs):
-    raise AssertionError("inspect não pode baixar o vídeo do Commons: a duração vem da API")
+    raise AssertionError("inspect must not download the Commons video: the duration comes from the API")
 
 
 def ns(**values):

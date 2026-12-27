@@ -1,22 +1,23 @@
-"""Jornada do roteiro à exportação: rules → roteiro → revisão humana → sync → coleta do b-roll → export.
+"""Journey from the script to the export: rules → roteiro → human review → sync → B-roll collection → export.
 
-O exporter é um plugin local mínimo (`demo_export`); o HyperFrames de verdade tem o próprio teste. Aqui vale o
-caminho da pessoa e as recusas do meio dele: sem revisão humana, com o roteiro mudado depois dela, com o plugin
-desligado. Cada recusa não grava nada em `exports/`, e repetir o comando depois do conserto funciona.
+The exporter is a minimal local plugin (`demo_export`); the real HyperFrames has its own test. What counts here is
+the person's path and the refusals along it: without human review, with the script changed after it, with the plugin
+off. Each refusal writes nothing to `exports/`, and repeating the command after the fix works.
 """
 
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _journeys import BRIEF, JourneyCase, brief_with, install_plugin, write_brief
 from _media import skip_unless_ffmpeg, synth_video
 
 CLIP = "demo:1:shot:c02"
+# One accented line on purpose: it has to reach the export unchanged.
 ROTEIRO = (
-    '---\ntype: roteiro\ngenero: reels\ntema: "mar"\n---\n\n'
-    "## Gancho\n[A-ROLL]\nO mar estava calmo.\n\n"
-    "## Virada\n[BROLL: mar calmo ao amanhecer]\nEntão o céu fechou.\n"
+    '---\ntype: roteiro\ngenero: reels\ntema: "sea"\n---\n\n'
+    "## Hook\n[A-ROLL]\nThe sea was calm.\n\n"
+    "## Turn\n[BROLL: calm sea at dawn]\nEntão o céu fechou.\n"
 )
 EXPORTER = """
 from getbrolls.sdk import ExportResult, MediaRequest
@@ -29,7 +30,7 @@ def export(plan, options):
         for media_id, row in plan["media"].items()
         if row["available"]
     ]
-    return ExportResult(files={"index.html": speech}, media=media, notes=["nota do demo"])
+    return ExportResult(files={"index.html": speech}, media=media, notes=["note from the demo"])
 
 
 def resolve(kind, name):
@@ -37,7 +38,7 @@ def resolve(kind, name):
 
 
 def register(api):
-    api.exporter("demo_export", export, "Exporter de teste")
+    api.exporter("demo_export", export, "Test exporter")
     api.resolver("demo_export_media", resolve, ["sfx", "musica"])
 """
 EXPORTER_MANIFEST = {
@@ -68,7 +69,7 @@ class RoteiroToExportJourney(JourneyCase):
     def reviewed_and_synced(self):
         sha = self.gb("roteiro", "--action", "check")["review"]["sha256"]
         self.gb(
-            "roteiro", "--action", "review", "--by", "reviewer", "--statement", "aprovado, pode seguir", "--expect", sha
+            "roteiro", "--action", "review", "--by", "reviewer", "--statement", "approved, go ahead", "--expect", sha
         )
         return self.gb("roteiro", "--action", "sync")
 
@@ -82,12 +83,12 @@ class RoteiroToExportJourney(JourneyCase):
         return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")) if folder.exists() else []
 
     def test_the_reviewed_script_with_a_collected_clip_becomes_a_numbered_export(self):
-        # Sem revisão humana nada anda: o export recusa e não cria a pasta.
+        # Without human review nothing moves: export refuses and does not create the folder.
         unreviewed = self.export(expect=1)
         self.assertEqual("INVALID_DATA", unreviewed["error_code"])
         self.assertIn("human review", unreviewed["error"])
         self.assertEqual([], self.exports())
-        # O sync também exige a revisão: recusa e não escreve nada no BRIEF.md.
+        # sync requires the review too: it refuses and writes nothing to BRIEF.md.
         brief_before = (self.project / "BRIEF.md").read_bytes()
         no_sync = self.gb("roteiro", "--action", "sync", expect=1)
         self.assertIn("human review", no_sync["error"])
@@ -95,20 +96,20 @@ class RoteiroToExportJourney(JourneyCase):
         synced = self.reviewed_and_synced()
         self.assertEqual(["c02"], synced["new"])
         self.assertEqual(["ROTEIRO.md", "BRIEF.md", "brolls/roteiro-state.json"], synced["written"])
-        # Plugin ainda desligado: recusa, e o conserto é o que a mensagem manda fazer.
+        # Plugin still off: it refuses, and the fix is what the message says to do.
         self.install_exporter(enable=False)
         refused = self.export(expect=1)
         self.assertIn("disabled", refused["error"])
         self.assertIn("plugins --action enable --id demo_export", refused["error"])
         self.assertEqual([], self.exports())
         self.gb("plugins", "--action", "enable", "--id", "demo_export", "--yes", project=False)
-        # Ensaio: mostra o que faria e não grava; o aviso diz que falta o clipe do b-roll.
+        # Dry run: it shows what it would do and writes nothing; the warning says that the B-roll clip is missing.
         dry = self.export("--dry-run")
         self.assertTrue(dry["dry_run"])
         self.assertIn("c02: B-roll without a collected clip (beat c02)", dry["warnings"])
         self.assertEqual([], self.exports())
-        # Coleta do b-roll do beat c02 pelo caminho comum e a gravação do A-ROLL.
-        found = self.search("mar calmo", "c02")
+        # B-roll of beat c02 collected by the common path, and the A-ROLL recording.
+        found = self.search("calm sea", "c02")
         self.assertEqual(CLIP, found["items"][0]["id"])
         fetched = self.collect(CLIP, start=0, end=3)
         self.gb("deliver")
@@ -120,11 +121,11 @@ class RoteiroToExportJourney(JourneyCase):
             (out["exporter"], out["out"], out["number"], out["latest"], out["dry_run"]),
         )
         self.assertEqual(["index.html"], out["files"])
-        self.assertEqual(["Note from the plugin demo_export: nota do demo"], out["notes"])
+        self.assertEqual(["Note from the plugin demo_export: note from the demo"], out["notes"])
         self.assertNotIn("c02: B-roll without a collected clip (beat c02)", out["warnings"])
         folder = self.project / out["out"]
         self.assertEqual(
-            "O mar estava calmo.\nEntão o céu fechou.\n", (folder / "index.html").read_text(encoding="utf-8")
+            "The sea was calm.\nEntão o céu fechou.\n", (folder / "index.html").read_text(encoding="utf-8")
         )
         self.assertEqual("001\n", (folder.parent / "LATEST").read_text(encoding="utf-8"))
         clip = self.project / "brolls" / fetched["output"]["path"]
@@ -132,7 +133,7 @@ class RoteiroToExportJourney(JourneyCase):
         self.assertIn("assets/clip-demo-1-shot-c02.mp4", copied)
         self.assertEqual(clip.read_bytes(), (folder / "assets/clip-demo-1-shot-c02.mp4").read_bytes())
         self.assertIn("assets/aroll-c01.mp4", copied)
-        # Nova exportação é nova pasta; a primeira fica como estava.
+        # A new export is a new folder; the first one stays as it was.
         first = (folder / "index.html").read_bytes()
         again = self.export()
         self.assertEqual("002", again["number"])
@@ -145,14 +146,14 @@ class RoteiroToExportJourney(JourneyCase):
         self.assertEqual("001", self.export()["number"])
         exported = self.exports()
         text = (self.project / "ROTEIRO.md").read_text(encoding="utf-8")
-        (self.project / "ROTEIRO.md").write_text(text.replace("calmo.", "calmo demais."), encoding="utf-8")
+        (self.project / "ROTEIRO.md").write_text(text.replace("calm.", "too calm."), encoding="utf-8")
         blocked = self.export(expect=1)
         self.assertIn("changed after the review", blocked["error"])
         self.assertEqual(exported, self.exports())
         self.reviewed_and_synced()
         second = self.export()
         self.assertEqual("002", second["number"])
-        self.assertIn("calmo demais.", (self.project / second["out"] / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("too calm.", (self.project / second["out"] / "index.html").read_text(encoding="utf-8"))
 
     def test_an_exporter_that_was_never_installed_is_refused_by_name(self):
         self.reviewed_and_synced()

@@ -178,7 +178,7 @@ CORE_NAMES = frozenset(
 )  # fmt: skip
 _SUFFIX = re.compile(r"\.([A-Za-z0-9]{1,5})$")
 # Extensions a hashed file name keeps (only the last name of a path, and only these): what kind
-# of file it is, never a word someone typed (`reviewer.notes`, `Cliente.Acme`).
+# of file it is, never a word someone typed (`reviewer.notes`, `Client.Acme`).
 KEPT_SUFFIXES = frozenset(
     {
         "mp4", "mov", "m4v", "webm", "mkv", "mp3", "wav", "m4a", "aac", "jpg", "jpeg", "png", "webp",

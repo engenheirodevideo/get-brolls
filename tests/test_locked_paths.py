@@ -1,4 +1,4 @@
-"""Folders and files the system will not open: one labelled PT-BR `IO_ERROR`, the same on 3.11 and 3.14.
+"""Folders and files the system will not open: one labelled `IO_ERROR`, the same on 3.11 and 3.14.
 
 Until 3.13 `Path.exists()` raises the EACCES and from 3.14 it answers `False`, so the same locked folder
 used to fail in two different places and print two different messages (one of them the raw `[Errno 13]`).
@@ -6,7 +6,7 @@ used to fail in two different places and print two different messages (one of th
 
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_recipe_edges import NEEDS_EACCES, can_symlink
 from test_recipe_init import RecipeInitCase
@@ -94,7 +94,7 @@ class RecipeListProblemTests(LockedCase):
     @NEEDS_EACCES
     def test_a_locked_client_root_is_a_client_row_and_not_a_failure(self):
         self.seal()
-        other = self.tmp / "Clientes2"
+        other = self.tmp / "Clients2"
         other.mkdir()
         run_cli("client", "--action", "add", "--slug", "beta", "--root", other)
         self.lock(self.client)
@@ -109,20 +109,20 @@ class RecipeListProblemTests(LockedCase):
 
     def test_a_linked_slug_folder_is_listed_as_a_problem(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         self.seal()
-        (self.client / "recipes" / "atalho").symlink_to(self.slug_dir(), target_is_directory=True)
+        (self.client / "recipes" / "shortcut").symlink_to(self.slug_dir(), target_is_directory=True)
         found = recipes.list_recipes()
         self.assertEqual(["reels-split"], [row["slug"] for row in found["recipes"]])
         self.assertEqual(1, len(found["clients_with_problems"]))
         entry = found["clients_with_problems"][0]
         self.assertEqual((OWNER, "link"), (entry["owner"], entry["problem_code"]))
-        self.assertIn('"atalho" is a link', entry["problem"])
+        self.assertIn('"shortcut" is a link', entry["problem"])
         self.assertNotIn(str(self.tmp), entry["problem"])
 
     def test_a_linked_version_folder_is_a_row_with_a_problem(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         self.seal()
         (self.slug_dir() / "2").symlink_to(self.slug_dir() / "1", target_is_directory=True)
         rows = {row["version"]: row for row in recipes.list_recipes()["recipes"]}
@@ -135,9 +135,9 @@ class RecipeListProblemTests(LockedCase):
 
     def test_the_list_command_shows_both_links(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         self.seal()
-        (self.client / "recipes" / "atalho").symlink_to(self.slug_dir(), target_is_directory=True)
+        (self.client / "recipes" / "shortcut").symlink_to(self.slug_dir(), target_is_directory=True)
         (self.slug_dir() / "2").symlink_to(self.slug_dir() / "1", target_is_directory=True)
         listed = run_cli("recipe", "--action", "list")
         self.assertEqual({"link"}, {row["problem_code"] for row in listed["clients_with_problems"]})

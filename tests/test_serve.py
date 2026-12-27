@@ -1,15 +1,15 @@
-"""`gb.py serve` sobe um servidor local só-leitura para brolls/review.html."""
+"""`gb.py serve` starts a local read-only server for brolls/review.html."""
 
 import json
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimport with an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import json as _json  # pylint: disable=reimported
 import socket
 import subprocess
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimport with an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import subprocess as _subprocess  # pylint: disable=reimported
 import sys
 import tempfile
@@ -22,9 +22,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import (  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import (  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
     CLI_ARGV,
     ROOT,
 )
@@ -75,7 +75,7 @@ class ServeStartTests(unittest.TestCase):
     def test_get_outside_served_directory_is_404(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project_with_review(Path(tmp))
-            # Um arquivo fora de brolls/ nunca deve ser alcançável pelo servidor.
+            # A file outside brolls/ must never be reachable through the server.
             (root / "secret.txt").write_text("nope", encoding="utf-8")
             server, port = serve.start(root, port=0)
             with self._running(server):
@@ -124,7 +124,7 @@ class ServeMissingStoryboardEnvelopeTests(unittest.TestCase):
 
 
 class SaveEndpointTests(unittest.TestCase):
-    """A página salva as decisões direto no projeto, sem passar pela pasta de Downloads."""
+    """The page saves the decisions straight into the project, without going through the Downloads folder."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -185,14 +185,14 @@ class SaveEndpointTests(unittest.TestCase):
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
                 assert server.save_token is not None
-                for token in ("", "outro-token", server.save_token + "x"):
+                for token in ("", "another-token", server.save_token + "x"):
                     with self.assertRaises(urllib.error.HTTPError) as ctx:
                         self._post(port, {"items": []}, token)
                     self.assertEqual(403, ctx.exception.code)
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def _raw_post(self, port, token, body, path=serve.SAVE_PATH):
-        """POST cru: devolve `(resposta inteira, erro do socket ou None)` lendo até o servidor fechar."""
+        """Raw POST: return `(whole response, socket error or None)`, reading until the server closes."""
         head = (
             f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n"
             f"{serve.TOKEN_HEADER}: {token}\r\nContent-Length: {len(body)}\r\n\r\n"
@@ -200,7 +200,7 @@ class SaveEndpointTests(unittest.TestCase):
         received, failure = b"", None
         with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
             conn.sendall(head + body)
-            # O cliente espera a resposta antes de fechar: um servidor que fechou sem ler o corpo já mandou o RST.
+            # The client waits for the answer before closing: a server that closed with the body unread has sent RST.
             time.sleep(0.2)
             try:
                 while chunk := conn.recv(65536):
@@ -210,15 +210,15 @@ class SaveEndpointTests(unittest.TestCase):
         return received, failure
 
     def test_a_refused_post_reads_the_body_so_the_client_gets_the_status_not_a_reset(self):
-        """Fechar com o corpo sem ler faz o sistema mandar RST: no Windows o cliente leva `ConnectionAbortedError`
-        (WinError 10053) no lugar do 403/404 que explica a recusa. Toda recusa do POST lê o corpo antes."""
+        """Closing with the body unread makes the system send RST: on Windows the client gets `ConnectionAbortedError`
+        (WinError 10053) instead of the 403/404 that explains the refusal. Every POST refusal reads the body first."""
         body = b'{"items": [' + b'{"id": "local:a"}, ' * 4000 + b'{"id": "local:b"}]}'
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
                 for token, path, status in (
-                    ("outro-token", serve.SAVE_PATH, b" 403 "),
-                    (server.save_token, "/outro", b" 404 "),
+                    ("another-token", serve.SAVE_PATH, b" 403 "),
+                    (server.save_token, "/other", b" 404 "),
                 ):
                     with self.subTest(path=path, token=token):
                         received, failure = self._raw_post(port, token, body, path)
@@ -227,13 +227,13 @@ class SaveEndpointTests(unittest.TestCase):
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def test_an_uninitialised_token_refuses_instead_of_matching_the_empty_string(self):
-        """`save_token=""` fazia `compare_digest("", "")` valer: fail-open, não fail-closed."""
+        """`save_token=""` made `compare_digest("", "")` true: fail-open, not fail-closed."""
         self.assertIsNone(serve._ExclusiveServer.save_token)
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
                 server.save_token = None
-                for token in ("", "qualquer"):
+                for token in ("", "anything"):
                     with self.assertRaises(urllib.error.HTTPError) as ctx:
                         self._post(port, {"items": []}, token)
                     self.assertEqual(403, ctx.exception.code)
@@ -268,23 +268,23 @@ class SaveEndpointTests(unittest.TestCase):
 
 
 def _serve_log(root):
-    """O log do servidor de fundo, para a falha dizer o que o filho reclamou."""
+    """The log of the background server, so that the failure says what the child complained about."""
     log = Path(root) / "brolls" / serve.LOG_FILE
     if not log.is_file():
-        return f"(sem {log})"
+        return f"(no {log})"
     return f"{log}:\n{log.read_text(encoding='utf-8', errors='replace')}"
 
 
 def _start_background(test, root):
-    """`start_background` com o log do filho anexado quando ele não sobe."""
+    """`start_background` with the log of the child attached when it does not start."""
     try:
         return serve.start_background(root, port=0)
-    except ValueError as exc:  # pragma: no cover - só quando o CI falha
+    except ValueError as exc:  # pragma: no cover - only when the CI fails
         raise test.failureException(f"{exc}\n\n{_serve_log(root)}") from exc
 
 
 class BackgroundServeTests(unittest.TestCase):
-    """`serve --background` roda igual no Windows: subprocesso solto + PID em arquivo."""
+    """`serve --background` runs the same on Windows: a detached subprocess + the PID in a file."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -328,7 +328,7 @@ class BackgroundServeTests(unittest.TestCase):
 
 
 class ServerIdentityTests(unittest.TestCase):
-    """PID sozinho não prova nada — o servidor precisa se identificar."""
+    """A PID alone proves nothing: the server must identify itself."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -340,8 +340,8 @@ class ServerIdentityTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
-            # Um processo vivo qualquer, que não é o nosso servidor: o PID existe,
-            # mas ninguém responde ao ping com a nossa sessão.
+            # Some live process that is not our server: the PID exists,
+            # but nobody answers the ping with our session.
             with _subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"]) as innocent:
                 try:
                     (root / "brolls" / ".serve.pid").write_text(
@@ -349,7 +349,7 @@ class ServerIdentityTests(unittest.TestCase):
                             {
                                 "pid": innocent.pid,
                                 "port": 1,
-                                "session": "sessao-que-nunca-existiu",
+                                "session": "session-that-never-existed",
                                 "urls": [],
                             }
                         ),
@@ -360,7 +360,7 @@ class ServerIdentityTests(unittest.TestCase):
                     self.assertFalse(result["stopped"])
                     self.assertEqual("stale_pid", result["reason"])
                     self.assertFalse((root / "brolls" / ".serve.pid").exists())
-                    self.assertIsNone(innocent.poll(), "o processo inocente foi morto")
+                    self.assertIsNone(innocent.poll(), "the innocent process was killed")
                 finally:
                     innocent.kill()
                     innocent.wait(timeout=5)
@@ -375,7 +375,7 @@ class ServerIdentityTests(unittest.TestCase):
                 pid_file = root / "brolls" / ".serve.pid"
                 record = _json.loads(pid_file.read_text(encoding="utf-8"))
                 self.assertTrue(record["session"])
-                pid_file.write_text(_json.dumps({**record, "session": "outra"}), encoding="utf-8")
+                pid_file.write_text(_json.dumps({**record, "session": "another"}), encoding="utf-8")
                 self.assertFalse(serve.state(root)["running"])
                 pid_file.write_text(_json.dumps(record), encoding="utf-8")
             finally:
@@ -401,7 +401,7 @@ class ServerIdentityTests(unittest.TestCase):
 
 
 class RebindingTests(unittest.TestCase):
-    """Um nome que resolve para 127.0.0.1 continua sendo outra origem."""
+    """A name that resolves to 127.0.0.1 is still another origin."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -473,7 +473,7 @@ class RebindingTests(unittest.TestCase):
                         {
                             "Host": f"127.0.0.1:{port}",
                             "Content-Type": "application/json",
-                            serve.TOKEN_HEADER: "tökén-nao-ascii",
+                            serve.TOKEN_HEADER: "tökén-not-ascii",
                         },
                         method="POST",
                         body=_json.dumps({"items": []}).encode(),
@@ -487,7 +487,7 @@ class SaveWriteHardeningTests(unittest.TestCase):
             root = Path(tmp)
             brolls = root / "brolls"
             (brolls / serve.REVIEWS_DIR).mkdir(parents=True)
-            target = root / "fora-do-projeto.json"
+            target = root / "outside-the-project.json"
             name = time.strftime("%Y%m%d-%H%M%S") + ".json"
             (brolls / serve.REVIEWS_DIR / name).symlink_to(target)
             with self.assertRaises(ValueError):
@@ -499,7 +499,7 @@ class SaveWriteHardeningTests(unittest.TestCase):
             root = Path(tmp)
             brolls = root / "brolls"
             brolls.mkdir(parents=True)
-            elsewhere = root / "outro-lugar"
+            elsewhere = root / "elsewhere"
             elsewhere.mkdir()
             (brolls / serve.REVIEWS_DIR).symlink_to(elsewhere)
             with self.assertRaises(ValueError):
@@ -508,29 +508,29 @@ class SaveWriteHardeningTests(unittest.TestCase):
 
 
 class LogRotationTests(unittest.TestCase):
-    """O log da rodada anterior não pode sumir nem crescer sem teto."""
+    """The log of the previous run cannot disappear or grow without a limit."""
 
     def test_the_previous_log_is_kept_in_serve_log_1_on_start(self):
         with tempfile.TemporaryDirectory() as tmp:
             brolls = Path(tmp) / "brolls"
             brolls.mkdir(parents=True)
             log = brolls / serve.LOG_FILE
-            log.write_text("por que o servidor caiu ontem\n", encoding="utf-8")
+            log.write_text("why the server went down yesterday\n", encoding="utf-8")
             serve._rotate_log(log)
             rotated = brolls / serve.LOG_ROTATE_FILE
-            self.assertEqual("por que o servidor caiu ontem\n", rotated.read_text(encoding="utf-8"))
+            self.assertEqual("why the server went down yesterday\n", rotated.read_text(encoding="utf-8"))
 
     def test_only_the_last_megabyte_survives_the_rotation(self):
         with tempfile.TemporaryDirectory() as tmp:
             brolls = Path(tmp) / "brolls"
             brolls.mkdir(parents=True)
             log = brolls / serve.LOG_FILE
-            log.write_bytes(b"a" * (serve.LOG_KEEP_BYTES + 5000) + b"FIM")
+            log.write_bytes(b"a" * (serve.LOG_KEEP_BYTES + 5000) + b"END")
             serve._rotate_log(log)
             kept = (brolls / serve.LOG_ROTATE_FILE).read_bytes()
             self.assertEqual(serve.LOG_KEEP_BYTES, len(kept))
-            # O fim do log é o que interessa: é onde está o erro.
-            self.assertTrue(kept.endswith(b"FIM"))
+            # The end of the log is what matters: that is where the error is.
+            self.assertTrue(kept.endswith(b"END"))
 
     def test_a_missing_or_empty_log_rotates_to_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -545,11 +545,11 @@ class LogRotationTests(unittest.TestCase):
 
 
 class SlowButAliveServerTests(unittest.TestCase):
-    """Um servidor vivo e lento não pode ser tratado como PID podre e ficar órfão.
+    """A server that is alive but slow cannot be treated as a stale PID and be left orphaned.
 
-    O teto de 0,25 s existe para o `status`, que só lê. Quem vai agir sobre o
-    processo — `stop()` e `start_background()` — paga 1,0 s: classificar como morto
-    um servidor que estava só ocupado apagaria o PID file sem nunca mandar o SIGTERM.
+    The limit of 0.25 s exists for `status`, which only reads. Whoever will act on the
+    process, `stop()` and `start_background()`, pays 1.0 s: classifying as dead a server
+    that was only busy would delete the PID file without ever sending the SIGTERM.
     """
 
     def _project(self, root):
@@ -559,12 +559,12 @@ class SlowButAliveServerTests(unittest.TestCase):
         return root
 
     def slow_ping(self, answers_after=0.5):
-        """Ping de um servidor que só responde depois de `answers_after` segundos."""
+        """Ping of a server that only answers after `answers_after` seconds."""
         real = serve._ping
 
         def ping(port, session, timeout=1.0):
             time.sleep(min(timeout, answers_after))
-            # Com o teto abaixo do tempo de resposta, o socket estoura antes: False.
+            # With the limit below the response time, the socket times out first: False.
             return real(port, session, timeout=timeout) if timeout > answers_after else False
 
         return ping
@@ -577,17 +577,17 @@ class SlowButAliveServerTests(unittest.TestCase):
             pid = json.loads((root / "brolls" / ".serve.pid").read_text(encoding="utf-8"))["pid"]
             try:
                 with patch.object(serve, "_ping", self.slow_ping()):
-                    # O `status` desiste aos 0,25 s — e não mexe em nada por isso.
+                    # `status` gives up at 0.25 s, and it changes nothing because of that.
                     self.assertFalse(serve.state(root)["running"])
                     self.assertTrue((root / "brolls" / ".serve.pid").is_file())
                     stopped = serve.stop(root)
             finally:
-                if serve._alive(pid):  # pragma: no cover - só quando o teste falha
+                if serve._alive(pid):  # pragma: no cover - only when the test fails
                     serve.stop(root)
             self.assertTrue(stopped["stopped"], stopped)
             self.assertIsNone(stopped["reason"])
             self.assertEqual(pid, stopped["pid"])
-            self.assertFalse(serve._alive(pid), "o servidor lento ficou órfão")
+            self.assertFalse(serve._alive(pid), "the slow server was left orphaned")
             self.assertFalse((root / "brolls" / ".serve.pid").exists())
             self.assertTrue(started["background"])
 
@@ -610,7 +610,7 @@ class SlowButAliveServerTests(unittest.TestCase):
 
 
 class DeadPidCostsNothingTests(unittest.TestCase):
-    """`status` é leitura barata: com o PID morto não se abre socket nenhum."""
+    """`status` is a cheap read: with a dead PID no socket is opened."""
 
     def dead_pid(self):
 
@@ -627,11 +627,11 @@ class DeadPidCostsNothingTests(unittest.TestCase):
             (brolls / ".serve.pid").write_text(
                 _json.dumps(
                     {
-                        # Porta que ninguém escuta e que, num firewall calado, seguraria
-                        # o ping até o timeout.
+                        # A port that nobody listens on and that, behind a silent firewall, would hold
+                        # the ping until the timeout.
                         "pid": self.dead_pid(),
                         "port": 9,
-                        "session": "sessao-de-um-processo-morto",
+                        "session": "session-of-a-dead-process",
                         "urls": [],
                     }
                 ),
@@ -640,7 +640,7 @@ class DeadPidCostsNothingTests(unittest.TestCase):
             elapsed, answer = best_of(lambda: serve.state(root), 0.25)
             self.assertFalse(answer["running"])
             self.assertIsNone(answer["pid"])
-            self.assertLessEqual(elapsed, 0.25, f"`state()` levou {elapsed:.3f} s com o PID morto")
+            self.assertLessEqual(elapsed, 0.25, f"`state()` took {elapsed:.3f} s with a dead PID")
 
     def test_the_ping_never_waits_longer_than_a_quarter_second_per_try(self):
         self.assertEqual(0.25, serve.PING_TIMEOUT_S)
@@ -656,7 +656,7 @@ class DeadPidCostsNothingTests(unittest.TestCase):
                 _json.dumps({"pid": self.dead_pid(), "port": 9, "session": "x", "urls": []}),
                 encoding="utf-8",
             )
-            with patch.object(serve, "_ping", side_effect=AssertionError("o ping não devia acontecer")):
+            with patch.object(serve, "_ping", side_effect=AssertionError("the ping should not happen")):
                 self.assertFalse(serve.state(root)["running"])
 
 

@@ -1,11 +1,11 @@
-"""Uma pasta sem permissão é erro de E/S, não ausência, em qualquer Python.
+"""A folder without permission is an I/O error, not an absence, on any Python.
 
-Desde o 3.14, `Path.exists()`/`is_dir()`/`is_file()`/`is_symlink()` respondem `False` a
-qualquer `OSError`; até o 3.13 eles relançavam o EACCES. Onde a resposta decide o que o
-comando diz, grava ou apaga, o getbrolls usa `_paths.strict_*`: o `PermissionError` sobe
-até a CLI como `IO_ERROR` (saída `1`) em vez de virar "não existe", lista vazia com saída
-`0`, padrão silencioso ou gravação por cima. Cada teste tranca uma pasta (`chmod 000`) e
-chama, por baixo dela, o ponto que decide.
+Since 3.14, `Path.exists()`/`is_dir()`/`is_file()`/`is_symlink()` answer `False` to any
+`OSError`; up to 3.13 they re-raised the EACCES. Where the answer decides what the
+command says, writes or deletes, getbrolls uses `_paths.strict_*`: the `PermissionError` goes
+up to the CLI as `IO_ERROR` (exit `1`) instead of becoming "does not exist", an empty list with
+exit `0`, a silent default or an overwrite. Each test locks a folder (`chmod 000`) and calls,
+below it, the point that decides.
 """
 
 import errno
@@ -20,9 +20,9 @@ from unittest.mock import patch
 
 import _existence_guard
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # também põe `scripts/` no sys.path
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # also puts `scripts/` on sys.path
 from _posix import effective_uid
 
 from getbrolls import (
@@ -65,26 +65,26 @@ from getbrolls.sdk import files as sdk_files
 from getbrolls.sdk import git_source, loader, marketplace, remove, scaffold
 
 # pylint: disable=protected-access
-# Os pontos que decidem são, em boa parte, internos de cada módulo: aqui eles são chamados
-# direto, sob uma pasta trancada, sem montar o comando inteiro.
+# The points that decide are mostly internal to each module: here they are called directly,
+# below a locked folder, without setting up the whole command.
 
 POSIX = os.name != "nt"
 ROOT_USER = POSIX and effective_uid() == 0
-NEEDS_EACCES = unittest.skipUnless(POSIX and not ROOT_USER, "permissões POSIX, sem root")
+NEEDS_EACCES = unittest.skipUnless(POSIX and not ROOT_USER, "POSIX permissions, not root")
 
 
 class Locked(unittest.TestCase):
-    """Uma pasta só do teste e, dentro dela, `trancada/` sem permissão nenhuma."""
+    """A folder that belongs to the test and, inside it, `locked/` with no permission at all."""
 
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="gb-py314-")).resolve()
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.locked = self.base / "trancada"
+        self.locked = self.base / "locked"
         self.locked.mkdir()
         self.locked.chmod(0)
         self.addCleanup(self.locked.chmod, 0o700)
-        # Um projeto, um arquivo e um `$GB_HOME` por baixo da pasta trancada.
-        self.project = self.locked / "projeto"
+        # A project, a file and a `$GB_HOME` below the locked folder.
+        self.project = self.locked / "project"
         self.home = self.locked / "gbhome"
 
     def assert_denied(self, calls):
@@ -101,16 +101,16 @@ class StrictLexistsTests(Locked):
     def test_strict_lexists_raises_on_a_locked_folder_and_sees_a_broken_link(self):
         with self.assertRaises(PermissionError):
             _paths.strict_lexists(self.locked / "x")
-        self.assertFalse(_paths.strict_lexists(self.base / "nao-existe"))
+        self.assertFalse(_paths.strict_lexists(self.base / "missing"))
         self.assertFalse(_paths.strict_lexists(self.base / "x\0y"))
-        broken = self.base / "link-quebrado"
-        broken.symlink_to(self.base / "sumiu")
+        broken = self.base / "broken-link"
+        broken.symlink_to(self.base / "gone")
         self.assertTrue(_paths.strict_lexists(broken))
         self.assertFalse(_paths.strict_exists(broken))
 
     def test_a_name_too_long_is_an_io_error_as_on_python_3_11(self):
-        # O 3.11 só tomava por ausência ENOENT, ENOTDIR, EBADF e ELOOP: um nome longo demais
-        # relançava (IO_ERROR na CLI). As `strict_*` mantêm isso; o 3.14 diria `False`.
+        # 3.11 only took ENOENT, ENOTDIR, EBADF and ELOOP as absence: for a name that was too long it re-raised
+        # the error (IO_ERROR in the CLI). The `strict_*` functions keep that; 3.14 would say `False`.
         too_long = self.base / ("a" * 300)
         for check in (_paths.strict_exists, _paths.strict_is_dir, _paths.strict_is_file, _paths.strict_lexists):
             with self.subTest(check=check.__name__), self.assertRaises(OSError) as caught:
@@ -123,12 +123,14 @@ class ProjectLayoutTests(Locked):
     def test_a_locked_project_is_an_io_error_for_layout_init_and_migrate(self):
         self.assert_denied(
             {
-                # Antes: `None` (layout 0), e os clipes iam para a pasta antiga.
+                # Before: `None` (layout 0), and the clips went to the old folder.
                 "layout.load_project": lambda: layout.load_project(self.project),
-                # Antes: passava calado, e o init seguia para gravar.
+                # Before: it passed silently, and init went on to write.
                 "project_init._refuse_existing": lambda: project_init._refuse_existing(self.project, str(self.project)),
-                "recipe_init.plan_instance": lambda: recipe_init.plan_instance(self.project, "reels@1", "acme", "Tema"),
-                # Antes: "não é uma pasta" (INVALID_DATA).
+                "recipe_init.plan_instance": lambda: recipe_init.plan_instance(
+                    self.project, "reels@1", "acme", "Topic"
+                ),
+                # Before: "is not a folder" (INVALID_DATA).
                 "migrate.run": lambda: migrate.run(SimpleNamespace(project=str(self.project))),
             }
         )
@@ -141,7 +143,7 @@ class ProjectStateTests(Locked):
         with self.locked_home():
             self.assert_denied(
                 {
-                    # Antes: 0 eventos, 0 referências, sem fila, sem decisões: saída 0.
+                    # Before: 0 events, 0 references, no queue, no decisions: exit 0.
                     "commands.status_journal": lambda: commands.status_journal(brolls),
                     "commands.status_references": lambda: commands.status_references(brolls),
                     "memory.load_references": lambda: memory.load_references(brolls),
@@ -149,25 +151,25 @@ class ProjectStateTests(Locked):
                     "queue.hint": lambda: queue.hint(self.project),
                     "queue.record_cooldown": lambda: queue.record_cooldown(self.project, "youtube", "429"),
                     "review.latest_review_file": lambda: review.latest_review_file(brolls),
-                    # Antes: biblioteca vazia, depois gravada por cima do índice de verdade.
+                    # Before: an empty library, later written over the real index.
                     "library.load_index": library.load_index,
                 }
             )
 
     def test_a_local_file_in_a_locked_folder_is_not_reported_missing(self):
-        args = SimpleNamespace(file=str(self.locked / "clipe.mp4"), url=None)
-        # Antes: "Arquivo local inexistente." (INVALID_DATA).
+        args = SimpleNamespace(file=str(self.locked / "clip.mp4"), url=None)
+        # Before: "The local file does not exist." (INVALID_DATA).
         self.assert_denied({"commands._resolve_build_candidate": lambda: commands._resolve_build_candidate(args)})
 
 
 @NEEDS_EACCES
 class SettingsFilesTests(Locked):
     def test_rules_brief_env_and_pins_in_a_locked_folder_are_io_errors(self):
-        target = str(self.locked / "arquivo")
+        target = str(self.locked / "file")
         cases = {
-            # Antes: o RULES.md global sumia calado, e as restrições dele junto.
+            # Before: the global RULES.md vanished silently, and its restrictions with it.
             "rules.rules_layers (global)": ({"GB_HOME": str(self.home)}, lambda: rules.rules_layers(self.base)),
-            # Antes: "aponta para um arquivo que não existe".
+            # Before: "points to a file that does not exist".
             "rules.rules_layers (GB_RULES_FILE)": ({"GB_RULES_FILE": target}, lambda: rules.rules_layers(self.base)),
             "brief_source.load_brief": ({"GB_BRIEF_FILE": target}, lambda: brief_source.load_brief(self.base)),
             "config.executable_override": (
@@ -176,7 +178,7 @@ class SettingsFilesTests(Locked):
             ),
             "config.venv_override": ({"GB_VENV_PATH": target}, config.venv_override),
             "media.find_font": ({"GB_FONT_FILE": target}, media.find_font),
-            # Antes: nenhuma chave carregada, calado.
+            # Before: no key loaded, silently.
             "env_loader.load_env": ({}, lambda: env_loader.load_env(target)),
             "rules.video_format_unchosen": ({}, lambda: rules.video_format_unchosen(self.project, {})),
             "rules.seed_project_rules": ({}, lambda: rules.seed_project_rules(self.project, "reels")),
@@ -189,23 +191,23 @@ class SettingsFilesTests(Locked):
 @NEEDS_EACCES
 class RoteiroTests(Locked):
     def test_out_of_sync_never_raises_and_sends_a_locked_project_to_the_sync(self):
-        # A escada do `status`/`brief`/`deliver` só pergunta; o `sync`, que confere com
-        # `strict_*`, é quem mostra o IO_ERROR. Antes: o 3.11 levantava aqui, apesar do
-        # docstring ("nunca levanta"), e o 3.14 já respondia "fora de sincronia".
+        # The ladder of `status`/`brief`/`deliver` only asks; `sync`, which checks with `strict_*`,
+        # is the one that shows the IO_ERROR. Before: 3.11 raised here, despite the docstring
+        # ("never raises"), and 3.14 already answered "out of sync".
         self.assertTrue(roteiro_sync.out_of_sync(self.project, []))
 
     def test_a_locked_project_is_an_io_error_for_roteiro_and_export_gates(self):
         self.assert_denied(
             {
-                # Antes: "ROTEIRO.md não existe; crie com new".
+                # Before: "ROTEIRO.md does not exist; create it with new".
                 "roteiro.load_text": lambda: roteiro.load_text(self.project),
                 "roteiro.path_problem": lambda: roteiro.path_problem(self.project / "ROTEIRO.md"),
-                # Antes: estado vazio, e o sync renumerava as cenas a partir de 1.
+                # Before: an empty state, and sync numbered the scenes again from 1.
                 "roteiro_ids.read_state": lambda: roteiro_ids.read_state(self.project),
-                # Antes: lia estado velho em vez de recusar a gravação pendente.
+                # Before: it read an old state instead of refusing the pending write.
                 "roteiro_sync.ensure_no_pending": lambda: roteiro_sync.ensure_no_pending(self.project),
                 "roteiro_sync._ledger": lambda: roteiro_sync._ledger(self.project, False),
-                # Antes: export sem clipes, ou "fora de sincronia".
+                # Before: an export without clips, or "out of sync".
                 "export_gates._manifest": lambda: export_gates._manifest(self.project),
                 "export_gates._in_sync": lambda: export_gates._in_sync(self.project, []),
             }
@@ -217,13 +219,13 @@ class DeliveryExportTests(Locked):
     def test_a_locked_project_is_an_io_error_for_deliver_and_export(self):
         self.assert_denied(
             {
-                # Antes: os beats do BRIEF.md ficavam de fora da entrega.
+                # Before: the beats of BRIEF.md were left out of the delivery.
                 "delivery._brief_beats": lambda: delivery._brief_beats(self.project, rules={}),
-                # Antes: nada varrido nem relatado.
+                # Before: nothing swept and nothing reported.
                 "delivery_sweep.sweep": lambda: delivery_sweep.sweep(self.project / "entrega", set(), True),
-                # Antes: numeração recomeçava em 1.
+                # Before: the numbering started again at 1.
                 "export_folder.next_number": lambda: export_folder.next_number(self.locked / "exports"),
-                # Antes: `ok: true` sem arquivos, saída 0.
+                # Before: `ok: true` with no files, exit 0.
                 "analysis.check_all": lambda: analysis.check_all(self.project),
             }
         )
@@ -235,13 +237,13 @@ class ClientsTests(Locked):
         with self.locked_home():
             self.assert_denied(
                 {
-                    # Antes: registro vazio, depois gravado por cima do de verdade.
+                    # Before: an empty registry, later written over the real one.
                     "clients.load_registry": clients.load_registry,
                     "recipes.list_recipes": recipes.list_recipes,
                 }
             )
-        # Antes: "--root tem que ser uma pasta existente".
-        self.assert_denied({"clients._checked_base": lambda: clients._checked_base(str(self.locked / "raiz"))})
+        # Before: "--root must be an existing folder".
+        self.assert_denied({"clients._checked_base": lambda: clients._checked_base(str(self.locked / "root"))})
 
 
 @NEEDS_EACCES
@@ -249,13 +251,13 @@ class RecipesTests(Locked):
     def test_a_locked_recipe_version_is_an_io_error_not_a_missing_file(self):
         self.assert_denied(
             {
-                # Antes (3.14): "não é um arquivo comum", como se o json não existisse.
+                # Before (3.14): "is not a regular file", as if the json did not exist.
                 "recipes._read_json": lambda: recipes._read_json(
                     self.locked / recipes.RECIPE_FILE, recipes.RECIPE_FILE, recipes.FAMILY
                 ),
-                # Antes (3.14): "getbrolls-recipe.sha256 não existe".
+                # Before (3.14): "getbrolls-recipe.sha256 does not exist".
                 "recipes._seal_check": lambda: recipes._seal_check(self.locked, b""),
-                # Antes (3.11 e 3.14): `os.walk` engolia o erro e a versão parecia íntegra.
+                # Before (3.11 and 3.14): `os.walk` swallowed the error and the version looked intact.
                 "recipes._tree_problems": lambda: recipes._tree_problems(self.locked, {"files": []}, set()),
                 "recipes._versions": lambda: recipes._versions(self.locked),
             }
@@ -268,7 +270,7 @@ class PluginsTests(Locked):
         with self.locked_home():
             self.assert_denied(
                 {
-                    # Antes: todo plugin desligado, lista vazia com saída 0.
+                    # Before: every plugin off, an empty list with exit 0.
                     "loader.read_state": loader.read_state,
                     "loader.entries": loader.entries,
                     "marketplace.read_state": marketplace.read_state,
@@ -279,11 +281,11 @@ class PluginsTests(Locked):
         folder = self.locked / "plugin"
         self.assert_denied(
             {
-                # Antes: "--path tem que ser a pasta do plugin" (USAGE_ERROR).
+                # Before: "--path must be the plugin folder" (USAGE_ERROR).
                 "sdk.cli._check": lambda: sdk_cli._check(SimpleNamespace(path=str(folder))),
-                # Antes: a pasta local virava URL e era recusada como URL.
+                # Before: the local folder became a URL and was refused as a URL.
                 "git_source.parse_source": lambda: git_source.parse_source(str(folder)),
-                # Antes: "não instalado".
+                # Before: "not installed".
                 "remove._plugin_row": lambda: remove._plugin_row("plugin", folder),
                 "scaffold.new": lambda: scaffold.new("my_plugin", "provider", parent=self.locked),
             }
@@ -293,7 +295,7 @@ class PluginsTests(Locked):
 @NEEDS_EACCES
 class ServeTests(Locked):
     def test_a_locked_project_is_an_io_error_for_serve(self):
-        # Antes: "Storyboard não encontrado; gere-o com review".
+        # Before: "Storyboard not found; generate it with review".
         self.assert_denied(
             {
                 "serve.start": lambda: serve.start(self.project),
@@ -321,13 +323,13 @@ class MarketplaceCacheTests(Locked):
     def test_a_locked_cache_folder_is_an_io_error_not_a_missing_cache(self):
         self.lock(self.cache.parent)
         pin = SimpleNamespace(name="demo", index_sha256="x", commit="0" * 40)
-        # Antes: "o índice em cache sumiu; rode marketplace-update" (INVALID_DATA).
+        # Before: "the cached index is gone; run marketplace-update" (INVALID_DATA).
         self.assert_denied({"marketplace._read_cache": lambda: marketplace._read_cache(pin)})
 
     def test_a_cache_left_behind_a_locked_folder_is_reported_as_left_over(self):
         folder = self.cache.parent
         self.lock(folder.parent)
-        # Antes: `None` ("saiu inteira") com a pasta ainda lá; o `remove` dizia `leftover: None`.
+        # Before: `None` ("all of it is gone") with the folder still there; `remove` said `leftover: None`.
         self.assertEqual("PermissionError", marketplace._delete_cache(folder))
         folder.parent.chmod(0o700)
         self.assertTrue(folder.is_dir())
@@ -335,10 +337,10 @@ class MarketplaceCacheTests(Locked):
 
 @NEEDS_EACCES
 class ReadOnlyFolderTests(unittest.TestCase):
-    """Uma pasta `r--` (0444): listar funciona, mas o `stat` de cada entrada dá EACCES.
+    """An `r--` folder (0444): listing works, but the `stat` of each entry gives EACCES.
 
-    Até o 3.13 a conferência de cada entrada levantava; no 3.14 ela diz `False`, e as
-    entradas sumiam caladas da resposta (plugins, clipes, componentes, decisões)."""
+    Up to 3.13 the check of each entry raised; on 3.14 it says `False`, and the entries
+    vanished silently from the answer (plugins, clips, components, decisions)."""
 
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="gb-py314-ronly-")).resolve()
@@ -354,7 +356,7 @@ class ReadOnlyFolderTests(unittest.TestCase):
 
     def test_entries_of_a_read_only_folder_are_an_io_error_where_they_decide(self):
         home = self.base / "home"
-        project = self.base / "projeto"
+        project = self.base / "project"
         entrega = project / "entrega"
         with patch.dict(os.environ, {"GB_HOME": str(home)}):
             plugins = loader.plugins_root()
@@ -366,15 +368,15 @@ class ReadOnlyFolderTests(unittest.TestCase):
             reviews_root = self.base / "brolls"
             self.read_only(reviews_root / "reviews", "a.json")
             calls = {
-                # Antes: lista de plugins vazia com saída 0.
+                # Before: an empty plugin list with exit 0.
                 "loader.entries": loader.entries,
-                # Antes: o plano dizia 0 clipes a adotar.
+                # Before: the plan said 0 clips to adopt.
                 "migrate._legacy_clips": lambda: migrate._legacy_clips(project),
-                # Antes: cada entrada passava por arquivo, e o sweep decidia apagar por isso.
+                # Before: each entry passed as a file, and the sweep decided to delete because of that.
                 "delivery_sweep.sweep": lambda: delivery_sweep.sweep(entrega, set(), True),
-                # Antes: nenhum componente do cliente.
+                # Before: no component of the client.
                 "assets.component_entries": lambda: assets.component_entries(components, assets.ASSET_KINDS["marca"]),
-                # Antes: nenhuma decisão de revisão.
+                # Before: no review decision.
                 "review.latest_review_file": lambda: review.latest_review_file(reviews_root),
             }
             for label, call in calls.items():
@@ -382,39 +384,39 @@ class ReadOnlyFolderTests(unittest.TestCase):
                     call()
 
     def test_freezing_a_read_only_subfolder_warns_instead_of_skipping_silently(self):
-        version = self.base / "versao"
+        version = self.base / "version"
         self.read_only(version / "sub", "a.json")
         warnings = []
         recipes._freeze_files(version, warnings)
-        # Antes (3.14): o arquivo ficava gravável e nenhum aviso dizia isso. Um aviso por caminho: a passada
-        # das pastas não repete o do arquivo que a passada dos arquivos não conseguiu ver.
+        # Before (3.14): the file stayed writable and no warning said so. One warning per path: the pass over
+        # the folders does not repeat the one for a file that the pass over the files could not see.
         self.assertEqual(["sub/a.json: could not make it read-only."], warnings)
 
 
 @NEEDS_EACCES
 class ClipCopiesTests(Locked):
     def test_a_clip_copy_linked_into_a_locked_folder_is_an_io_error_not_a_conflict(self):
-        project = self.base / "projeto-aberto"
+        project = self.base / "open-project"
         project.mkdir()
         layout.write_project(project, layout.new_project_doc())
         (project / "broll").mkdir()
         legacy = project / "brolls" / "clips"
         legacy.mkdir(parents=True)
-        (legacy / "a.mp4").write_bytes(b"antiga")
+        (legacy / "a.mp4").write_bytes(b"old")
         (project / "broll" / "a.mp4").symlink_to(self.locked / "a.mp4")
-        # Antes (3.14): a cópia que não dá para ler sumia do desempate e o erro dizia que
-        # "nenhuma cópia bate com o sha256 registrado".
+        # Before (3.14): the copy that cannot be read vanished from the tie-break and the error said that
+        # "no copy matches the recorded sha256".
         self.assert_denied({"layout.clip_file": lambda: layout.clip_file(project, "clips/a.mp4", sha256="0" * 64)})
 
 
 @NEEDS_EACCES
 class PluginFilesTests(Locked):
     def test_a_plugin_route_file_in_a_locked_folder_is_an_io_error(self):
-        # Antes (3.14): "a rota devolveu um arquivo fora da pasta de trabalho".
+        # Before (3.14): "the route returned a file outside the working folder".
         self.assert_denied(
             {
                 "acquisition.verified_route_file": lambda: acquisition.verified_route_file(
-                    self.locked / "clipe.mp4", self.base, "plugin", "rota"
+                    self.locked / "clip.mp4", self.base, "plugin", "route"
                 )
             }
         )
@@ -422,10 +424,10 @@ class PluginFilesTests(Locked):
     def test_a_read_only_plugin_subfolder_is_an_io_error_for_the_file_list(self):
         plugin = self.base / "plugin"
         (plugin / "sub").mkdir(parents=True)
-        (plugin / "sub" / "dados.json").write_text("{}", encoding="utf-8")
+        (plugin / "sub" / "data.json").write_text("{}", encoding="utf-8")
         (plugin / "sub").chmod(0o444)
         self.addCleanup((plugin / "sub").chmod, 0o700)
-        # Antes (3.14): o arquivo sumia da lista que o hash e a cópia do plugin usam.
+        # Before (3.14): the file vanished from the list that the plugin's hash and copy use.
         self.assert_denied({"sdk.files.counted_files": lambda: list(sdk_files.counted_files(plugin))})
 
     def test_a_locked_file_the_hash_discards_does_not_fail_the_file_list(self):
@@ -435,24 +437,24 @@ class PluginFilesTests(Locked):
         (plugin / "plugin.py").write_text("", encoding="utf-8")
         (plugin / ".git").chmod(0o444)
         self.addCleanup((plugin / ".git").chmod, 0o700)
-        # O `.git` do topo nunca entra no hash: um arquivo dele que não abre não derruba a lista.
+        # The top-level `.git` never goes into the hash: a file in it that cannot be opened does not break the list.
         self.assertEqual(["plugin.py"], [rel.as_posix() for rel, _path in sdk_files.counted_files(plugin)])
 
 
 @NEEDS_EACCES
 class DiagnosticsTests(Locked):
-    """Diagnóstico não diz "não existe" do que só não dá para ver: diz o motivo."""
+    """Diagnostics do not say "does not exist" about something they just cannot see: they give the reason."""
 
     def test_setup_where_reports_a_runtime_folder_it_cannot_see(self):
         with patch.dict(os.environ, {"GB_RUNTIME_DIR": str(self.locked / "runtime")}):
             info = bootstrap.where("venv")
-        # Antes: `exists: false`, como se o setup ainda não tivesse instalado nada ali.
+        # Before: `exists: false`, as if setup had not installed anything there yet.
         self.assertIsNone(info["exists"])
         self.assertEqual("sem_permissao", info["problem"])
 
     def locked_data_root(self):
-        """Pasta de dados com `assets/` trancada e o resto faltando."""
-        root = self.base / "dados"
+        """Data folder with `assets/` locked and the rest missing."""
+        root = self.base / "data"
         (root / "assets").mkdir(parents=True)
         (root / "assets").chmod(0)
         self.addCleanup((root / "assets").chmod, 0o700)
@@ -466,8 +468,8 @@ class DiagnosticsTests(Locked):
             report = install_report.install_report()
             summary = commands.doctor_summary({}, (), report["data_missing"], report["data_unreadable"])
             step = bootstrap._data_step()
-        # Antes: os arquivos de `assets/` saíam em `data_missing` ("Faltam: …"), como se a
-        # instalação estivesse incompleta, e não sem permissão de leitura.
+        # Before: the files of `assets/` came out in `data_missing` ("Missing: …"), as if the
+        # installation were incomplete, when what it lacked was read permission.
         self.assertEqual(missing, report["data_missing"])
         self.assertEqual(unreadable, report["data_unreadable"])
         rows = {
@@ -475,7 +477,7 @@ class DiagnosticsTests(Locked):
             for entry in summary["missing"]
             if entry["item"].startswith("installation data")
         }
-        # Um `item` por linha: quem indexa `summary.missing` pelo item não perde nenhuma.
+        # One `item` per line: whoever indexes `summary.missing` by item loses none.
         self.assertEqual(len(summary["missing"]), len({entry["item"] for entry in summary["missing"]}))
         self.assertEqual(
             {
@@ -485,7 +487,7 @@ class DiagnosticsTests(Locked):
             rows,
         )
         self.assertFalse(step["ok"])
-        # O passo do `setup --check` traz também como repor o que falta: `commands` só leva comando executável.
+        # The `setup --check` step also says how to restore what is missing: `commands` only takes runnable commands.
         self.assertEqual(
             "Missing: "
             + ", ".join(missing)
@@ -508,7 +510,7 @@ class DiagnosticsTests(Locked):
             (runtime_dir / ".venv").chmod(0)
             self.addCleanup((runtime_dir / ".venv").chmod, 0o700)
             info = bootstrap.where("venv")
-        # Antes: `{"error": …}` no 3.11 e `managed: false, problem: null` no 3.14.
+        # Before: `{"error": …}` on 3.11 and `managed: false, problem: null` on 3.14.
         self.assertIs(True, info["exists"])
         self.assertEqual("sem_permissao", info["problem"])
         self.assertIsNone(info["managed"])
@@ -524,21 +526,21 @@ class DiagnosticsTests(Locked):
 @NEEDS_EACCES
 class ExportPlanTests(Locked):
     def test_a_clip_in_a_locked_clip_folder_is_an_io_error_not_a_vanished_file(self):
-        project = self.base / "projeto-aberto"
+        project = self.base / "open-project"
         clips = project / "broll"
         clips.mkdir(parents=True)
         (clips / "a.mp4").write_bytes(b"x")
         clips.chmod(0)
         self.addCleanup(clips.chmod, 0o700)
         collector = export_plan._Collector(project, None)
-        # Antes (3.14): "o arquivo sumiu"; o 3.11 já levantava o EACCES.
+        # Before (3.14): "the file is missing"; 3.11 already raised the EACCES.
         self.assert_denied(
             {"export_plan._clip_file_problem": lambda: collector._clip_file_problem(clips / "a.mp4", clips)}
         )
 
 
-# A varredura mora em `_existence_guard` (o docstring dele diz o que conta como conferência e
-# como o marcador `# lenient: <motivo>` funciona); aqui ficam a regra para o pacote e as provas.
+# The scan lives in `_existence_guard` (its docstring says what counts as a check and how the
+# `# lenient: <reason>` marker works); the rule for the package and the proofs are here.
 PACKAGE = _test_paths.ROOT / "scripts" / "getbrolls"
 REASON = "the folder below was created by this very call"
 
@@ -554,8 +556,8 @@ class ExistenceCheckGuardTests(unittest.TestCase):
         self.assertEqual(
             [],
             problems,
-            "Use `_paths.strict_*` (uma pasta sem permissão vira IO_ERROR) ou, se ausência for "
-            "mesmo a resposta certa, explique com `# lenient: <motivo>` na linha ou logo acima.",
+            "Use `_paths.strict_*` (a folder without permission becomes IO_ERROR) or, if absence really is "
+            "the right answer, explain it with `# lenient: <reason>` on the line or right above it.",
         )
 
     def guard(self, body):

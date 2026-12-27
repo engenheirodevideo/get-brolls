@@ -1,4 +1,4 @@
-"""Estado do fluxo de um projeto: `status`, `deliver`, o estado do `brief` e o que vem a seguir."""
+"""State of the flow of a project: `status`, `deliver`, the state of the `brief` and what comes next."""
 
 import json
 import logging
@@ -22,7 +22,7 @@ _log = logs.get("commands")
 
 
 def status_journal(root):
-    """Leitura do journal append-only: quantos eventos e qual foi o último."""
+    """Read the append-only journal: how many events and which one was the last."""
     path = root / "events.jsonl"
     if not _paths.strict_is_file(path):
         return {"events": 0, "last": None}
@@ -30,7 +30,7 @@ def status_journal(root):
     try:
         last = json.loads(lines[-1]) if lines else None
     except json.JSONDecodeError:
-        # Relatar o estado não pode falhar por causa de um log corrompido.
+        # Reporting the state cannot fail because of a corrupted log.
         return {
             "events": len(lines),
             "last": None,
@@ -40,7 +40,7 @@ def status_journal(root):
 
 
 def status_references(root):
-    """Quantas referências memorizadas o projeto tem, sem derrubar o relatório."""
+    """How many saved references the project has, without breaking the report."""
     path = root / "references.json"
     if not _paths.strict_is_file(path):
         return 0, None
@@ -55,10 +55,10 @@ def status_references(root):
 
 
 def _format_pending(c, rules):
-    """True quando o formato-alvo das regras atuais desfaria a decisão ou a prévia do item.
+    """True when the target format of the current rules would undo the decision or the preview of the item.
 
-    Item rejeitado fica de fora: `sync_formats` só realinha o formato dele, sem invalidar
-    nada, então o `status` não pode prometer uma aprovação invalidada nem pedir decisão.
+    A rejected item is left out: `sync_formats` only realigns its format, without invalidating
+    anything, so `status` cannot announce an invalidated approval or ask for a decision.
     """
     if rules is None:
         return None
@@ -70,10 +70,10 @@ def _format_pending(c, rules):
 
 
 def blocked_entries(beats):
-    """Beats travados, na ordem do brief: `{id, reason, target}` para a escada ler.
+    """Blocked beats, in the order of the brief: `{id, reason, target}` for the ladder to read.
 
-    Uma leitura só para as duas rotas do `brief` e para o `status`: era a divergência
-    entre elas que fazia um comando pedir o fato e o outro mandar buscar.
+    A single reading for the two routes of `brief` and for `status`: the difference between
+    them was what made one command ask for the fact and the other say to search.
     """
     return [
         {
@@ -87,7 +87,7 @@ def blocked_entries(beats):
 
 
 def retired_beat_message(shot):
-    """Frase de recusa para um beat aposentado pelo roteiro, igual em search, resolve e brief."""
+    """Refusal sentence for a beat retired by the script, the same in search, resolve and brief."""
     return (
         f'The beat "{shot}" was retired by the script ("retired": true in BRIEF.md): the scene '
         "left ROTEIRO.md, so there is no footage to look for. If the scene came back, update "
@@ -96,12 +96,12 @@ def retired_beat_message(shot):
     )
 
 
-# Teto do registro de buscas vazias: é memória de orientação, não histórico.
+# Limit of the record of empty searches: it is memory for guidance, not history.
 MAX_EMPTY_SEARCHES = 500
 
 
 def _empty_log(data):
-    """`empty_searches` do manifesto, só com entradas legíveis; lixo vira lista vazia."""
+    """`empty_searches` of the manifest, only with readable entries; garbage becomes an empty list."""
     log = (data or {}).get("empty_searches") if isinstance(data, dict) else None
     if not isinstance(log, list):
         return []
@@ -109,11 +109,11 @@ def _empty_log(data):
 
 
 def record_empty_searches(ledger, shot, empty):
-    """Guarda no manifesto que `search --shot` voltou vazio nesta fonte, com esta query.
+    """Keep in the manifest that `search --shot` came back empty in this source, with this query.
 
-    É o que tira o degrau `brief-search` do laço: sem registro, a escada sugeria a
-    mesma fonte e a mesma query para sempre, sem nunca tentar a próxima permitida.
-    Um registro ilegível (editado à mão) é refeito, nunca derruba a busca.
+    This is what takes the `brief-search` step out of the loop: without the record, the ladder
+    suggested the same source and the same query forever, and never tried the next allowed one.
+    An unreadable record (edited by hand) is made again; it never breaks the search.
     """
     log = _empty_log(ledger.data)
     for provider, query in empty:
@@ -125,7 +125,7 @@ def record_empty_searches(ledger, shot, empty):
 
 
 def tried_searches(data, shot):
-    """Pares (fonte, query) em que a busca deste beat já voltou vazia."""
+    """Pairs (source, query) in which the search for this beat already came back empty."""
     return {
         (e.get("provider"), e.get("query"))
         for e in _empty_log(data)
@@ -134,39 +134,39 @@ def tried_searches(data, shot):
 
 
 def missing_beat_entry(beat_id, resolved, commands, plan):
-    """Beat sem candidato como a escada lê, igual em `status` e em `brief`."""
+    """Beat without a candidate as the ladder reads it, the same in `status` and in `brief`."""
     state = plan["state"]
     return {
         "id": beat_id,
         "search": commands.get("search"),
-        # Todas as fontes e buscas já voltaram vazias: pergunta para a pessoa.
+        # All the sources and searches already came back empty: a question for the person.
         "exhausted": plan["sources"] if state == "exhausted" else [],
         "queries": plan["queries"] if state == "exhausted" else [],
-        # Frase pronta do motivo (esgotado, falta de chave): a escada repassa como veio.
+        # Ready sentence with the reason (exhausted, missing key): the ladder passes it on as it came.
         "note": plan["note"],
-        # A frase para a pessoa muda quando o beat não tem alvo literal: prometer
-        # busca ali contradiz a guarda "literal primeiro, nada de preenchimento".
+        # The sentence for the person changes when the beat has no literal target: to promise a
+        # search there contradicts the guard "literal first, no filler".
         "intent": resolved.get("intent"),
         "target": resolved.get("target"),
-        # Toda fonte que sobra depende de uma chave que falta aqui: o degrau vira
-        # pedido de configuração, não pergunta sobre o conteúdo do trecho.
+        # Every source that is left depends on a key that is missing here: the step becomes a
+        # request for configuration, not a question about the content of the shot.
         "unavailable": plan["needs_keys"] if state in ("unavailable", "needs_keys") else [],
         "unavailable_note": plan["note"] if state == "needs_keys" else None,
-        # Nenhuma fonte com busca por API: o passo é a pessoa trazer o link ou o arquivo.
+        # No source with a search API: the step is for the person to bring the link or the file.
         "resolve": commands.get("resolve") if state == "resolve_only" else None,
         "allowed_sources": list(resolved.get("allowed_sources") or []),
     }
 
 
 def _brief_or_none(project, rules):
-    """Carrega e valida o BRIEF.md; devolve (data, conflicts, resultado antecipado ou None)."""
+    """Load and validate BRIEF.md; return (data, conflicts, early result or None)."""
     from getbrolls.brief import brief_path, load_brief, validate_brief
 
     try:
         data, conflicts = validate_brief(load_brief(project), rules, project=project)
     except (ValueError, OSError) as exc:
-        # Nada do brief quebra o `status`. Arquivo ausente é "faça o brief"; arquivo
-        # presente e errado é "corrija o brief" — degraus e comandos diferentes.
+        # Nothing in the brief breaks `status`. A missing file is "write the brief"; a file that
+        # is there and wrong is "fix the brief": different steps and commands.
         try:
             # lenient: inside except (ValueError, OSError), which maps any error to False
             exists = brief_path(project).exists()
@@ -177,13 +177,13 @@ def _brief_or_none(project, rules):
 
 
 def _missing_beat_entries(project, beats, manifest, stuck, progress):
-    """Beats sem candidato registrado ainda (fora dos aposentados/travados), com seus comandos."""
+    """Beats with no recorded candidate yet (except the retired/blocked ones), with their commands."""
     from getbrolls.brief import beat_commands, search_plan
 
     missing = []
     for b in beats:
         if b["id"] not in progress or b["id"] in stuck or progress[b["id"]]:
-            # Fora de `progress` = beat aposentado: não vira degrau de busca.
+            # Outside `progress` = retired beat: it does not become a search step.
             continue
         tried = tried_searches(manifest, b["id"])
         commands = beat_commands(project, b["resolved"], tried)
@@ -192,10 +192,10 @@ def _missing_beat_entries(project, beats, manifest, stuck, progress):
 
 
 def brief_state(project, rules, items, data=None):
-    """Cobertura dos beats para a escada de orientação, sem gravar nada no projeto.
+    """Coverage of the beats for the guidance ladder, without writing anything in the project.
 
-    Devolve `None` quando não há BRIEF.md legível: esse é o degrau do topo da escada.
-    `data` é o manifesto, para o degrau de busca pular a fonte que já voltou vazia.
+    Returns `None` when there is no readable BRIEF.md: that is the step at the top of the ladder.
+    `data` is the manifest, for the search step to skip the source that already came back empty.
     """
     from getbrolls.brief import beat_progress
 
@@ -205,8 +205,8 @@ def brief_state(project, rules, items, data=None):
         return early
     beats = data["beats"]
     progress = beat_progress(beats, items)
-    # Beat travado sai das duas contas: ele não está coberto e também não é "ainda vou
-    # buscar" — é pergunta em aberto para a pessoa, e vira degrau próprio na escada.
+    # A blocked beat leaves both counts: it is not covered, and it is not "still to be searched"
+    # either. It is an open question for the person, and it gets its own step in the ladder.
     blocked = blocked_entries(beats)
     stuck = {entry["id"] for entry in blocked}
     missing = _missing_beat_entries(project, beats, manifest, stuck, progress)
@@ -216,16 +216,16 @@ def brief_state(project, rules, items, data=None):
         "missing": missing,
         "blocked": blocked,
         "conflicts": conflicts,
-        # O que o `inspect` de um candidato do beat procura: a fala, ou o alvo.
+        # What `inspect` of a candidate of the beat looks for: the narration, or the target.
         "beat_queries": {b["id"]: b["resolved"].get("narration") or b["resolved"]["target"] for b in beats},
-        # Só com ROTEIRO.md do getbrolls: fora de sincronia, a escada manda para o sync;
-        # em dia e sem beat ativo, o `status` diz que o roteiro não pede b-roll e segue.
+        # Only with a getbrolls ROTEIRO.md: out of sync, the ladder sends the person to sync;
+        # in sync and with no active beat, `status` says that the script asks for no b-roll and goes on.
         **_roteiro_flags(roteiro_sync_needed(project, beats), beats, project),
     }
 
 
 def roteiro_sync_needed(project, beats):
-    """None sem ROTEIRO.md do getbrolls; senão, se o brief ainda não reflete o roteiro. Só lê."""
+    """None without a getbrolls ROTEIRO.md; otherwise, whether the brief does not reflect the script yet. Only reads."""
     from getbrolls import roteiro, roteiro_sync
 
     if not roteiro.is_roteiro(project):
@@ -234,7 +234,7 @@ def roteiro_sync_needed(project, beats):
 
 
 def _roteiro_reviewed(project):
-    """O roteiro atual tem revisão válida? Só lê; roteiro que não abre conta como sem revisão."""
+    """Does the current script have a valid review? Only reads; a script that does not open counts as not reviewed."""
     from getbrolls import roteiro, roteiro_review
 
     try:
@@ -244,7 +244,7 @@ def _roteiro_reviewed(project):
 
 
 def _roteiro_skeleton(project):
-    """Rótulos das cenas com texto de esqueleto do `roteiro new`; só lê, roteiro que não abre dá lista vazia."""
+    """Labels of the scenes with starter text of `roteiro new`; only reads, a script that does not open gives []."""
     from getbrolls import roteiro
 
     try:
@@ -257,9 +257,9 @@ def _roteiro_flags(sync_needed, beats, project):
     if sync_needed:
         skeleton = _roteiro_skeleton(project)
         if skeleton:
-            # Review e sync recusam texto de esqueleto: o degrau é editar o roteiro.
+            # Review and sync refuse starter text: the step is to edit the script.
             return {"roteiro_sync": True, "roteiro_skeleton": skeleton}
-        # Sem revisão, o sync recusa: o degrau é o `check`, que mostra o hash para o `review`.
+        # Without a review, sync refuses: the step is `check`, which shows the hash for `review`.
         return {"roteiro_sync": True, **({} if _roteiro_reviewed(project) else {"roteiro_unreviewed": True})}
     if sync_needed is False and not beats:
         return {"roteiro_no_broll": True}
@@ -270,7 +270,7 @@ def _rights_mode(rules):
     return ((rules or {}).get("copyright") or {}).get("mode", "per_item_evidence")
 
 
-# Degrau → (item já está nesta etapa?, item precisa estar nesta anterior?).
+# Step → (does the item still lack this stage?, has it passed the stage that must come before?).
 _PENDING_STAGES = (
     (lambda c: not STAGE_TESTS["previews"](c), lambda _c: True),
     (lambda c: not STAGE_TESTS["permitted"](c), STAGE_TESTS["approved"]),
@@ -279,7 +279,7 @@ _PENDING_STAGES = (
 
 
 def _pending_candidate(items):
-    """Primeiro item que o próximo comando tocaria: o comando sai com id real, não `ID`."""
+    """First item that the next command would touch: the command comes out with a real id, not `ID`."""
     for pending, ready in _PENDING_STAGES:
         for c in items:
             if ready(c) and pending(c):
@@ -288,13 +288,13 @@ def _pending_candidate(items):
 
 
 def _step_candidates(items):
-    """Um id por degrau, sempre de um item que está mesmo naquela etapa.
+    """One id per step, always of an item that really is at that stage.
 
-    Um único "próximo candidato" para a escada inteira nomeava o primeiro item da
-    ordem do manifesto, e num projeto com um rejeitado na frente o degrau `permit`
-    saía com o id desse rejeitado: o comando vinha pronto e a CLI recusava na cara
-    da pessoa. Cada degrau filtra pela própria etapa, e quem foi rejeitado não
-    entra em nenhum deles.
+    A single "next candidate" for the whole ladder named the first item in the order of the
+    manifest, and in a project with a rejected one in front the `permit` step came out with
+    the id of that rejected one: the command came ready and the CLI refused it right in front
+    of the person. Each step filters by its own stage, and a rejected item does not go into
+    any of them.
     """
     alive = [c for c in items if _stage_status(c, "approval") != "rejected"]
 
@@ -312,12 +312,12 @@ def _step_candidates(items):
 
 
 def _uninspected(items):
-    """Candidatos sem duração conhecida e ainda sem prévia, com URL pública para analisar.
+    """Candidates with no known duration and no preview yet, with a public URL to analyze.
 
-    É o que separa o degrau `inspect` do degrau `preview`: sem duração, qualquer
-    `--start/--end` é palpite, e o palpite custa um pedido à fonte. Item rejeitado
-    fica de fora: ninguém gasta pedido à fonte por um trecho já descartado. Foto
-    também: não tem duração nem trecho a descobrir, e vai direto à prévia estática.
+    This is what separates the `inspect` step from the `preview` step: without a duration, any
+    `--start/--end` is a guess, and the guess costs a request to the source. A rejected item
+    is left out: nobody spends a request to the source on a shot already discarded. A photo
+    too: it has no duration or range to find out, and it goes straight to the still preview.
     """
     from .acquisition import fetch_only
 
@@ -329,21 +329,21 @@ def _uninspected(items):
         and c.get("source_url")
         and not _has_preview(c)
         and _stage_status(c, "approval") != "rejected"
-        # Fonte que só entrega no `fetch`: `inspect` é recusado antes de rodar o plugin.
+        # A source that only delivers in `fetch`: `inspect` is refused before the plugin runs.
         and not fetch_only(c)
     ]
 
 
 def _reference_only(items):
-    """Ids dos itens sem quadro cuja fonte só entrega o arquivo no `fetch` (rota de
-    plugin `stage="fetch"`): a prévia deles é `--reference-only`, nunca com mídia."""
+    """Ids of the items with no frame whose source delivers the file only in `fetch` (plugin
+    route `stage="fetch"`): their preview is `--reference-only`, never with media."""
     from .acquisition import fetch_only
 
     return [c["id"] for c in _needs_preview(items) if fetch_only(c)]
 
 
 def serve_state(project):
-    """`serve.running` do relatório: nunca cria nem limpa nada no projeto."""
+    """`serve.running` of the report: it never creates or cleans anything in the project."""
     from getbrolls.serve import state
 
     try:
@@ -353,11 +353,11 @@ def serve_state(project):
 
 
 def deliver_report(ledger, rules, dry_run=False):
-    """Refaz `entrega/` e responde com o resumo humano primeiro, como os outros comandos."""
+    """Build `entrega/` again and answer with the human summary first, like the other commands."""
     from getbrolls.delivery import build_delivery
 
-    # A frase só é calculada depois da materialização (o `build_delivery` chama este
-    # callable no fim), senão o índice mandaria rodar o comando que acabou de rodar.
+    # The sentence is only worked out after the materialization (`build_delivery` calls this
+    # callable at the end); otherwise the index would say to run the command that just ran.
     report = build_delivery(
         ledger.root.parent,
         dry_run=dry_run,
@@ -394,17 +394,17 @@ def deliver_report(ledger, rules, dry_run=False):
             + _count(conflicts, "conflict would make", "conflicts would make")
             + " the real delivery fail (see `conflicts`)."
         )
-    # Mesma escada de `status` e `brief`: a pessoa ouve a mesma frase em qualquer comando.
+    # The same ladder as `status` and `brief`: the person hears the same sentence in any command.
     return {"summary": {"line": line, "next": _flow_next(ledger, rules)}, **report}
 
 
 def _delivery_next(ledger, rules):
-    """O "Próximo passo" do `entrega/README.md`, que não é o mesmo da conversa.
+    """The "Next step" of `entrega/README.md`, which is not the same as the one in the conversation.
 
-    Com entrega pronta e prévia sem decisão, a escada normal mandaria subir o
-    Storyboard — mas quem está lendo esse README está na pasta de arquivos, não na
-    conversa, e o servidor pode nem estar de pé. Aqui o texto diz o que está pronto
-    e o que ficou pendente, sem prometer nada que este arquivo não possa cumprir.
+    With a delivery ready and a preview without a decision, the normal ladder would say to start
+    the Storyboard. But whoever reads that README is in the folder of files, not in the
+    conversation, and the server may not even be up. Here the text says what is ready and
+    what was left pending, without promising anything that this file cannot fulfill.
     """
     items = ledger.data["items"]
     delivered = sum(1 for c in items if (c.get("delivery") or {}).get("path"))
@@ -419,21 +419,21 @@ def _delivery_next(ledger, rules):
 
 
 def _preview_is_image(items):
-    """O item que o degrau `preview` nomeia é uma foto? Então o comando vai sem intervalo."""
+    """Is the item that the `preview` step names a photo? Then the command goes without a range."""
     chosen = _step_candidates(items)["preview"]
     return any(c["id"] == chosen and (c.get("media") or {}).get("kind") == "image" for c in items)
 
 
 def _needs_preview(items):
-    """Itens ainda em jogo e sem nenhum quadro: um item rejeitado não trava o fluxo."""
+    """Items still in play and with no frame at all: a rejected item does not block the flow."""
     return [c for c in items if not _has_preview(c) and _stage_status(c, "approval") != "rejected"]
 
 
 def _undelivered(items, retired=frozenset()):
-    """Arquivos já conferidos que ainda não apareceram em `entrega/`.
+    """Files already verified that have not appeared in `entrega/` yet.
 
-    Clipe de beat aposentado (`retired`, ids do BRIEF.md) fica fora de `entrega/` de
-    propósito: contá-lo aqui deixaria o fluxo pedindo `deliver` para sempre.
+    A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
+    purpose: to count it here would leave the flow asking for `deliver` forever.
     """
     return [
         c
@@ -454,12 +454,12 @@ _UNSET = object()
 
 
 def _live_board_url(project):
-    """URL do Storyboard quando o servidor desta sessão responde; senão None.
+    """URL of the Storyboard when the server of this session answers; otherwise None.
 
-    Somente leitura: `serve.read_pid` lê o arquivo e `serve.state` confirma a
-    identidade por um ping. Sem `.serve.pid` não há consulta nenhuma — e sem
-    servidor no ar não inventamos porta, porque `serve --background` usa uma porta
-    livre qualquer quando a padrão está ocupada.
+    Read only: `serve.read_pid` reads the file and `serve.state` confirms the identity
+    with a ping. Without `.serve.pid` there is no query at all, and without a server up
+    we do not make up a port, because `serve --background` uses any free port when the
+    default one is busy.
     """
     from . import serve
 
@@ -482,7 +482,7 @@ def _live_board_url(project):
 
 
 def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
-    """Estado que a escada de `guidance` lê: a mesma leitura em status, brief e deliver."""
+    """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
     items = ledger.data["items"]
     review_page = _paths.strict_is_file(ledger.root / "review.html")
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
@@ -492,11 +492,11 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
         "format_pending": format_pending,
         "brief": brief_value,
         "review_page": review_page,
-        # Só perguntamos ao servidor quando existe página para ele servir.
+        # We only ask the server when there is a page for it to serve.
         "board_url": _live_board_url(ledger.root.parent) if review_page else None,
         "rights_mode": _rights_mode(rules),
         "candidate": _pending_candidate(items),
-        # Um id por degrau: o comando pronto nunca nomeia item de outra etapa.
+        # One id per step: the ready command never names an item from another stage.
         "candidates": _step_candidates(items),
         "duration_unknown": len(_uninspected(items)),
         "inspect_candidate": next((c["id"] for c in _uninspected(items)), None),
@@ -509,9 +509,9 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
 
 
 def _inspect_query(items, brief):
-    """`--query` pronto para o `inspect` do degrau: a fala (ou o alvo) do beat do candidato.
+    """Ready `--query` for the `inspect` of the step: the narration (or the target) of the beat of the candidate.
 
-    Sem beat no brief, o lugar fica em MAIÚSCULAS para quem conhece a frase preencher.
+    Without a beat in the brief, the place stays in UPPERCASE for whoever knows the line to fill in.
     """
     first = next(iter(_uninspected(items)), None)
     queries = (brief or {}).get("beat_queries") or {}
@@ -519,7 +519,7 @@ def _inspect_query(items, brief):
 
 
 def _flow_next(ledger, rules):
-    """A frase única para repassar à pessoa, sem parafrasear."""
+    """The single sentence to pass on to the person, without paraphrasing."""
     try:
         return next_action(_flow_state(ledger, rules))["for_human"]
     except (ValueError, OSError, KeyError):
@@ -527,8 +527,8 @@ def _flow_next(ledger, rules):
 
 
 class _StatusContext:  # pylint: disable=too-few-public-methods
-    # Contêiner simples de estado derivado, não um objeto com comportamento.
-    """Estado derivado de `status`, compartilhado entre o resumo falado e a lista de itens."""
+    # Simple container of derived state, not an object with behavior.
+    """State derived from `status`, shared between the spoken summary and the list of items."""
 
     def __init__(  # noqa: PLR0913, PLR0917 -- pylint: disable=too-many-arguments,too-many-positional-arguments
         self, ledger, rules, items, counts, format_pending, listing, pending_format
@@ -543,7 +543,7 @@ class _StatusContext:  # pylint: disable=too-few-public-methods
 
 
 def _status_summary(ctx, queue, review_page, brief):
-    """Monta o bloco `summary`: linha falada, degrau seguinte e contagem do brief."""
+    """Build the `summary` block: spoken line, next step and count of the brief."""
     ledger, rules, counts, format_pending = ctx.ledger, ctx.rules, ctx.counts, ctx.format_pending
     line = _status_line({"counts": counts})
     if brief and brief.get("roteiro_no_broll"):
@@ -551,10 +551,10 @@ def _status_summary(ctx, queue, review_page, brief):
     if ledger.recovered:
         line += " There is an interrupted write in this project; the next command that writes will finish it."
     if queue and queue.get("error"):
-        # queue.hint devolveu {"error": ...} (queue.json inválido/OSError): não some do resumo.
+        # queue.hint returned {"error": ...} (invalid queue.json/OSError): it stays in the summary.
         line += f" The queue is not available: {queue['error']}"
     elif queue and queue.get("line"):
-        # Uma linha da fila social, lida sem gravar: contagens e próximo horário permitido.
+        # One line of the social queue, read without writing: counts and the next allowed time.
         line += " " + queue["line"]
     state = _flow_state(
         ledger,
@@ -564,21 +564,21 @@ def _status_summary(ctx, queue, review_page, brief):
         brief=brief,
     )
     do = next_action(state)
-    # Veredito primeiro, como no doctor: o JSON completo continua logo abaixo.
+    # Verdict first, as in doctor: the full JSON is still right below.
     return {
         "line": line,
         "stages": [
             {"stage": plural, "count": counts[key], "items": ctx.listing[key]} for key, _, plural in STATUS_STAGES
         ],
-        # O mesmo degrau de `do`, no texto para o agente: as duas chaves nunca
-        # nomeiam passos diferentes.
+        # The same step as `do`, in the text for the agent: the two keys never
+        # name different steps.
         "next": summary_next(do, state),
-        # Aditivo: `line/stages/next` seguem iguais; `do` traz o mesmo passo já em
-        # comando pronto e `brief` diz quantos beats ainda estão sem material.
+        # Additive: `line/stages/next` stay the same; `do` brings the same step already as a
+        # ready command and `brief` says how many beats still have no footage.
         "do": do,
-        # Mesmo aviso de `review`: a página existe mas não tem o que revisar.
+        # The same warning as in `review`: the page exists but has nothing to review.
         "warnings": ([EMPTY_STORYBOARD] if _paths.strict_is_file(review_page) and not counts["previews"] else []),
-        # `None` enquanto não houver um brief válido para contar (ausente ou inválido).
+        # `None` while there is no valid brief to count (missing or not valid).
         "brief": (
             None
             if brief is None or brief.get("error")
@@ -586,7 +586,7 @@ def _status_summary(ctx, queue, review_page, brief):
                 "beats": brief["beats"],
                 "covered": brief["covered"],
                 "missing": len(brief["missing"]),
-                # Beats que esperam um fato da pessoa: nem cobertos, nem a buscar.
+                # Beats that wait for a fact from the person: neither covered nor to be searched.
                 "blocked": len(brief.get("blocked") or []),
             }
         ),
@@ -594,7 +594,7 @@ def _status_summary(ctx, queue, review_page, brief):
 
 
 def _status_items(ctx):
-    """Lista enxuta de itens para o `status`: só os campos que a pessoa decide a partir de."""
+    """Short list of items for `status`: only the fields that the person decides from."""
     return [
         {
             "id": c["id"],
@@ -604,7 +604,7 @@ def _status_items(ctx):
             "state": c.get("state"),
             "segment": c.get("segment"),
             "approval": (c.get("approval") or {}).get("status"),
-            # Por que este saiu: quem lê a lista não precisa abrir o manifesto.
+            # Why this one is out: whoever reads the list does not need to open the manifest.
             "rejection_reason": (c.get("rejection") or {}).get("reason"),
             "rights": (c.get("rights") or {}).get("status"),
             "preview": _has_preview(c),
@@ -616,13 +616,13 @@ def _status_items(ctx):
 
 
 def _status_layout(project):
-    """`{version, source, problem}` do layout do projeto; somente leitura."""
+    """`{version, source, problem}` of the layout of the project; read only."""
     found = layout.info(project)
     return {"version": found.version, "source": found.source, "problem": found.problem}
 
 
 def status_report(ledger, rules=None, rules_error=None, queue=None):
-    """Onde o projeto está, por etapa. Somente leitura: não grava nada."""
+    """Where the project is, by stage. Read only: it writes nothing."""
     items = ledger.data["items"]
     listing = {key: [c["id"] for c in items if STAGE_TESTS[key](c)] for key, _, _ in STATUS_STAGES}
     counts = {key: len(listing[key]) for key, _, _ in STATUS_STAGES}
@@ -638,12 +638,12 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
         "project": str(ledger.root),
         "counts": counts,
         "stages": listing,
-        # Aditivo, ao lado de "review_page": onde o getbrolls.log está, se existir.
+        # Additive, next to "review_page": where getbrolls.log is, if it exists.
         # lenient: pointer to the log; logs.log_path is a never-raise view
         "log": str(app_log) if app_log.is_file() else None,
         "items": _status_items(ctx),
         "format_pending": format_pending,
-        # Somente leitura: lê o PID file e pergunta ao sistema se o processo vive.
+        # Read only: it reads the PID file and asks the system whether the process is alive.
         "serve": serve_state(ledger.root.parent),
         "layout": _status_layout(ledger.root.parent),
         "rules_error": rules_error,

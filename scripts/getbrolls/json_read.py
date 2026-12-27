@@ -1,8 +1,8 @@
-"""Leitura única de JSON persistido: teto de tamanho e de profundidade, NaN/Infinity e surrogates recusados.
+"""The single reader of persisted JSON: size and depth limits, with NaN/Infinity and surrogates refused.
 
-Módulo base (só a stdlib). Toda falha é `JsonReadError` (um `ValueError`), com `reason` fixo e sem o
-conteúdo do arquivo; quem lê traduz para a própria recusa (`INVALID_DATA`, `store_corrupt`, `None`).
-Assim um arquivo hostil nunca vira `INTERNAL_ERROR` nem passa adiante com um `NaN` dentro.
+Base module (stdlib only). Every failure is a `JsonReadError` (a `ValueError`), with a fixed `reason` and
+without the content of the file; the caller translates it into its own refusal (`INVALID_DATA`,
+`store_corrupt`, `None`). So a hostile file never becomes an `INTERNAL_ERROR` or passes on with a `NaN` inside.
 """
 
 from __future__ import annotations
@@ -19,17 +19,17 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-# Teto padrão: folga larga para uma fila real (dezenas de milhares de itens). O pior caso, 16 MiB de
-# listas vazias, ainda custa centenas de MiB de memória; quem lê arquivo pequeno passa o próprio teto.
+# Default limit: ample room for a real queue (tens of thousands of items). The worst case, 16 MiB of
+# empty lists, still costs hundreds of MiB of memory; code that reads a small file passes its own limit.
 MAX_BYTES = 16 * 1024 * 1024
-# Nenhum arquivo do getbrolls passa de poucos níveis; 64 fica longe do limite de recursão do `json`.
+# No getbrolls file goes beyond a few levels; 64 stays far from the recursion limit of `json`.
 MAX_DEPTH = 64
 
 REASONS = ("too_large", "encoding", "syntax", "non_finite", "too_deep", "not_regular")
-# `O_NONBLOCK` deixa o `open` de um FIFO voltar na hora (sem escritor ele travaria); num arquivo comum não muda nada.
-# O Windows não tem a flag, e lá abrir uma pasta é `PermissionError` (o `_open` a devolve como `not_regular`);
-# `O_BINARY` só existe lá.
-# `O_NOCTTY`: abrir um terminal no caminho do estado não o torna o terminal de controle antes da recusa.
+# `O_NONBLOCK` makes the `open` of a FIFO return at once (with no writer it would hang); a regular file is not affected.
+# Windows does not have the flag, and opening a folder there is a `PermissionError` (`_open` reports it as
+# `not_regular`); `O_BINARY` exists only there.
+# `O_NOCTTY`: opening a terminal at the path of the state does not make it the controlling terminal before the refusal.
 _OPEN_FLAGS = (
     os.O_RDONLY
     | getattr(os, "O_NONBLOCK", 0)
@@ -40,7 +40,7 @@ _OPEN_FLAGS = (
 
 
 class JsonReadError(ValueError):
-    """Documento JSON persistido recusado; `reason` é um dos `REASONS`."""
+    """A refused persisted JSON document; `reason` is one of `REASONS`."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(f"JSON refused ({reason}).")
@@ -48,21 +48,21 @@ class JsonReadError(ValueError):
 
 
 _END = object()
-# Metade de um par UTF-16 sem a outra: o único `str` que o `json` produz e o UTF-8 não codifica.
+# Half of a UTF-16 pair without the other half: the only `str` that `json` produces and UTF-8 does not encode.
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 class _NonFiniteError(ValueError):
-    """Sinal interno: `NaN`, `Infinity` ou um número que só cabe como infinito."""
+    """Internal signal: `NaN`, `Infinity` or a number that only fits as infinity."""
 
 
 def _refuse_constant(_name: str) -> float:
-    """`parse_constant` do `json`: `NaN`, `Infinity` e `-Infinity` são recusados."""
+    """`parse_constant` of `json`: `NaN`, `Infinity` and `-Infinity` are refused."""
     raise _NonFiniteError
 
 
 def _finite_float(text: str) -> float:
-    """`parse_float` do `json`: `1e400` vira infinito no `float`, e é recusado como o `Infinity`."""
+    """`parse_float` of `json`: `1e400` becomes infinity in `float`, and is refused like `Infinity`."""
     value = float(text)
     if not math.isfinite(value):
         raise _NonFiniteError
@@ -70,12 +70,12 @@ def _finite_float(text: str) -> float:
 
 
 def _encodable(text: str) -> bool:
-    """`text` codifica em UTF-8: um escape `\\uD800` sozinho decodifica, mas quebra quem imprime."""
+    """Whether `text` encodes to UTF-8: a lone `\\uD800` escape decodes, but breaks whoever prints it."""
     return text.isascii() or _SURROGATE.search(text) is None
 
 
 def _children(value: object) -> Iterator[object] | None:
-    """Os filhos de uma lista ou de um objeto (chaves e valores); `None` para um escalar."""
+    """The children of a list or an object (keys and values); `None` for a scalar."""
     if isinstance(value, dict):
         return chain.from_iterable(value.items())
     if isinstance(value, list):
@@ -84,11 +84,11 @@ def _children(value: object) -> Iterator[object] | None:
 
 
 def _refusal(value: object, limit: int, *, lone_surrogates: bool = False) -> str | None:
-    """`too_deep` acima de `limit` níveis, `encoding` para string que não vira UTF-8, senão `None`.
+    """`too_deep` above `limit` levels, `encoding` for a string that does not become UTF-8, otherwise `None`.
 
-    `lone_surrogates` dispensa só a checagem de `encoding` (a profundidade continua valendo).
+    `lone_surrogates` skips only the `encoding` check (the depth limit still applies).
 
-    Sem recursão, e a pilha guarda um iterador por nível aberto (no máximo `limit`), não um item por nó."""
+    No recursion, and the stack holds one iterator per open level (at most `limit`), not one item per node."""
     if isinstance(value, str):
         return None if lone_surrogates or _encodable(value) else "encoding"
     root = _children(value)
@@ -114,10 +114,10 @@ def _refusal(value: object, limit: int, *, lone_surrogates: bool = False) -> str
 def loads(
     raw: bytes, *, max_bytes: int | None = None, max_depth: int = MAX_DEPTH, allow_lone_surrogates: bool = False
 ) -> object:
-    """Decodifica `raw` (UTF-8 estrito) com os tetos; qualquer falha é `JsonReadError`.
+    """Decode `raw` (strict UTF-8) within the limits; any failure is a `JsonReadError`.
 
-    `allow_lone_surrogates` aceita escapes `\\udcXX` sozinhos: só para quem os grava de propósito
-    (o marcador, que serializa um caminho POSIX com bytes fora do UTF-8); os demais arquivos recusam."""
+    `allow_lone_surrogates` accepts lone `\\udcXX` escapes: only for code that writes them on purpose
+    (the marker, which serializes a POSIX path with bytes outside UTF-8); the other files refuse them."""
     limit = MAX_BYTES if max_bytes is None else max_bytes
     if len(raw) > limit:
         raise JsonReadError("too_large")
@@ -133,7 +133,7 @@ def loads(
         raise JsonReadError("too_deep") from None
     except MemoryError:
         raise JsonReadError("too_large") from None
-    except ValueError:  # JSONDecodeError e o teto de dígitos de `int`
+    except ValueError:  # JSONDecodeError and the digit limit of `int`
         raise JsonReadError("syntax") from None
     reason = _refusal(value, max_depth, lone_surrogates=allow_lone_surrogates)
     if reason is not None:
@@ -142,7 +142,7 @@ def loads(
 
 
 def _is_dir(path: Path) -> bool:
-    """`path` é uma pasta agora (seguindo link, como o `open`); erro de `stat` conta como não."""
+    """Whether `path` is a folder now (following a link, as `open` does); a `stat` error counts as no."""
     try:
         return stat.S_ISDIR(path.stat().st_mode)
     # lenient: only reclassifies an EACCES already raised; a path that does not stat keeps that PermissionError
@@ -151,10 +151,10 @@ def _is_dir(path: Path) -> bool:
 
 
 def _open(path: Path) -> int:
-    """O descritor de `path`; uma pasta que o sistema recusa abrir (`EACCES` no Windows) é `not_regular`.
+    """The descriptor of `path`; a folder that the system refuses to open (`EACCES` on Windows) is `not_regular`.
 
-    Sem isso a mesma pasta seria "não é um arquivo comum" no POSIX e "sem permissão" no Windows. Um
-    arquivo comum sem acesso continua `PermissionError`: o `stat` só reclassifica o que é pasta."""
+    Without this, the same folder would be "not a regular file" on POSIX and "no permission" on Windows. A
+    regular file without access is still a `PermissionError`: the `stat` only reclassifies what is a folder."""
     try:
         return os.open(path, _OPEN_FLAGS)
     except PermissionError:
@@ -166,11 +166,12 @@ def _open(path: Path) -> int:
 def read(
     path: Path, *, max_bytes: int | None = None, max_depth: int = MAX_DEPTH, allow_lone_surrogates: bool = False
 ) -> object:
-    """Lê no máximo o teto + 1 byte de `path` e decodifica com `loads`; `OSError` passa para quem chamou.
+    """Read at most the limit + 1 byte of `path` and decode with `loads`; an `OSError` passes to the caller.
 
-    Só arquivo comum é lido: FIFO, pasta ou dispositivo é `not_regular`. O tipo vem do `fstat` do descritor já
-    aberto (sem janela entre checar e ler), e a abertura não bloqueia num FIFO sem escritor. Uma pasta que o
-    sistema nem deixa abrir (o Windows) também é `not_regular`, com a mesma mensagem em todo sistema."""
+    Only a regular file is read: a FIFO, a folder or a device is `not_regular`. The type comes from the `fstat` of
+    the descriptor that is already open (no window between the check and the read), and the open does not block on a
+    FIFO with no writer. A folder that the system does not even let the program open (Windows) is also `not_regular`,
+    with the same message on every system."""
     limit = MAX_BYTES if max_bytes is None else max_bytes
     fd = _open(Path(path))
     try:

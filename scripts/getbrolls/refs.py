@@ -1,18 +1,18 @@
-"""Referências (`ref`): um parser e um formatador para toda ref que entra ou sai do core.
+"""References (`ref`): one parser and one formatter for every ref that enters or leaves the core.
 
-Valem a ref de catálogo `cat:<motor>/<tipo>/<id>@<versão>` (a receita é
-`cat:getbrolls/recipe/<dono>.<slug>@<N>`) e as refs locais `asset:<tipo>:<nome>`,
-`handoff:<ambiente>/<NNN>`, `seg:<id>` e `media:<id>`. As outras locais (`scene:`,
-`beat:`…) já têm nome reservado e são recusadas com uma mensagem clara.
+Valid ones are the catalog ref `cat:<engine>/<type>/<id>@<version>` (a recipe is
+`cat:getbrolls/recipe/<owner>.<slug>@<N>`) and the local refs `asset:<type>:<name>`,
+`handoff:<bridge>/<NNN>`, `seg:<id>` and `media:<id>`. The other local ones (`scene:`,
+`beat:`…) already have a reserved name and are refused with a clear message.
 
-Codificação de `id` e `versão`: o texto é normalizado em NFC e cada um de `%` `:` `/`
-`\\` `@` `#` `?`, todo espaço (`str.isspace()`), controle C0/C1 e DEL vira `%XX` (bytes
-UTF-8, hexadecimal maiúsculo). O resto, inclusive acento e letra não latina, fica
-literal. Na leitura, `%xx` minúsculo é aceito; um reservado literal é erro.
+Encoding of `id` and `version`: the text is normalized to NFC and each `%` `:` `/`
+`\\` `@` `#` `?`, every space (`str.isspace()`), C0/C1 control and DEL becomes `%XX` (UTF-8
+bytes, uppercase hexadecimal). The rest, including accents and non-Latin letters, stays
+literal. On reading, lowercase `%xx` is accepted; a literal reserved character is an error.
 
-Folha no import: só stdlib e a regra de slug do frontmatter do roteiro. O nome de
-componente (`assets.valid_name`) e o de ambiente (`sdk.names.NAME_RE`) só entram na
-conferência, por import tardio.
+A leaf on import: only stdlib and the slug rule of the script frontmatter. The component
+name (`assets.valid_name`) and the bridge name (`sdk.names.NAME_RE`) only come in during the
+check, through a late import.
 """
 
 import re
@@ -24,23 +24,23 @@ from .roteiro_frontmatter import SLUG_MAX, SLUG_RE, fold
 LOCAL_KINDS = (
     "scene", "beat", "candidate", "clip", "aroll", "asset", "export", "doc", "task", "handoff", "seg", "media",
 )  # fmt: skip
-# As refs locais que já valem; as outras têm o nome guardado e recusam com a lista destas.
+# The local refs that already work; the others have the name reserved and refuse with the list of these.
 ACCEPTED_LOCAL = ("asset", "handoff", "seg", "media")
 CATALOG = "cat"
 MAX_REF = 512
 MAX_VALUE = 200
 RECIPE_ENGINE = "getbrolls"
 RECIPE_TYPE = "recipe"
-# Dono das receitas da pasta pessoal (`pessoal.<slug>`); `client add` nunca aceita este slug.
+# Owner of the recipes in the personal folder (`pessoal.<slug>`); `client add` never accepts this slug.
 PERSONAL_OWNER = "pessoal"
 
 _RESERVED = frozenset("%:/\\@#?")
 _NAME_RE = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 _PCT_RE = re.compile(r"%[0-9A-Fa-f]{2}")
-_CATALOG_PARTS = 3  # motor, tipo, id
-_RECIPE_PIECES = 2  # dono e slug
+_CATALOG_PARTS = 3  # engine, type, id
+_RECIPE_PIECES = 2  # owner and slug
 _VERSION_NUMBER_RE = re.compile(r"[1-9][0-9]{0,8}")
-_VERSION_MAX = 999_999_999  # o maior que `_VERSION_NUMBER_RE` aceita
+_VERSION_MAX = 999_999_999  # the highest that `_VERSION_NUMBER_RE` accepts
 _HANDOFF_NUMBER_RE = re.compile(r"[0-9]{3,9}")
 _SEG_RE = re.compile(r"seg_[0-9a-f]{10}")
 _MEDIA_RE = re.compile(r"[0-9a-f]{16}")
@@ -54,20 +54,20 @@ _ECHO_MAX = 80
 
 @dataclass(frozen=True)
 class Ref:
-    """Ref já decodificada: `kind` é `cat` (ou um de `LOCAL_KINDS`, recusado por enquanto)."""
+    """Ref already decoded: `kind` is `cat` or one of `LOCAL_KINDS` (only those in `ACCEPTED_LOCAL` are accepted)."""
 
     kind: str
-    parts: tuple[str, ...]  # cat = (motor, tipo, id), valores decodificados
-    version: str | None = None  # só em `cat`
+    parts: tuple[str, ...]  # cat = (engine, type, id), decoded values
+    version: str | None = None  # only in `cat`
 
 
 def _needs_escape(char):
-    # `Cc` é exatamente C0 (U+0000–U+001F), DEL e C1 (U+007F–U+009F).
+    # `Cc` is exactly C0 (U+0000–U+001F), DEL and C1 (U+007F–U+009F).
     return char in _RESERVED or char.isspace() or unicodedata.category(char) == "Cc"
 
 
 def encode(value: str) -> str:
-    """`value` em NFC com os reservados, espaços e controles como `%XX` maiúsculo."""
+    """`value` in NFC with the reserved characters, spaces and controls as uppercase `%XX`."""
     text = unicodedata.normalize("NFC", value)
     return "".join(
         "".join(f"%{byte:02X}" for byte in char.encode("utf-8")) if _needs_escape(char) else char for char in text
@@ -75,7 +75,7 @@ def encode(value: str) -> str:
 
 
 def decode(text: str) -> str:
-    """Inverso de `encode`; `ValueError` com o motivo em `%XX` inválido ou reservado literal."""
+    """Inverse of `encode`; `ValueError` with the reason for an invalid `%XX` or a literal reserved character."""
     out = bytearray()
     index = 0
     while index < len(text):
@@ -108,7 +108,7 @@ def _invalid(text, reason):
 
 
 def _check_value(value, label):
-    """Motivo de um id ou versão decodificado inválido; `None` quando vale."""
+    """Reason why a decoded id or version is not valid; `None` when it is."""
     if not value:
         return "empty value"
     if len(value) > MAX_VALUE:
@@ -130,7 +130,7 @@ def _check_catalog(engine, tipo, ident, version):
 
 
 def _split_local(kind, body):
-    """Os pedaços ainda codificados do corpo de uma ref local; `ValueError` com o motivo."""
+    """The still encoded pieces of the body of a local ref; `ValueError` with the reason."""
     if kind == "asset":
         tipo, colon, name = body.partition(":")
         if not colon:
@@ -146,9 +146,9 @@ def _split_local(kind, body):
 
 def _local_problem(kind, parts):  # noqa: PLR0911 - one return per ref kind rule
     # pylint: disable=too-many-return-statements  # one return per ref kind rule
-    """Motivo de uma ref local já decodificada fora da regra do tipo; `None` quando vale."""
-    from .assets import valid_name  # tardio: assets puxa o roteiro; este módulo fica folha no import
-    from .sdk.names import NAME_RE  # tardio: o pacote sdk carrega o registro
+    """Reason why a decoded local ref breaks the rule of its type; `None` when it is valid."""
+    from .assets import valid_name  # late import: assets pulls in roteiro; this module stays a leaf on import
+    from .sdk.names import NAME_RE  # late import: the sdk package loads the registry
 
     expected = 2 if kind in ("asset", "handoff") else 1
     if len(parts) != expected or not all(isinstance(part, str) and part for part in parts):
@@ -183,7 +183,7 @@ def _parse_local(text, kind, body):
 
 
 def parse(text: str) -> Ref:
-    """A ref de `text`, decodificada; `ValueError` (`Referência inválida "<ref>": <motivo>.`)."""
+    """The ref of `text`, decoded; `ValueError` (`The reference "<ref>" is not valid: <reason>.`)."""
     if not isinstance(text, str):
         raise _invalid(text, _SHAPE)
     if len(text) > MAX_REF:
@@ -213,7 +213,7 @@ def parse(text: str) -> Ref:
 
 
 def format_ref(ref: Ref) -> str:
-    """Texto canônico de `ref`; `ValueError` quando ela não é uma ref válida."""
+    """Canonical text of `ref`; `ValueError` when it is not a valid ref."""
     if ref.kind in ACCEPTED_LOCAL:
         parts = tuple(unicodedata.normalize("NFC", part) if isinstance(part, str) else part for part in ref.parts)
         problem = _local_problem(ref.kind, parts)
@@ -235,7 +235,7 @@ def format_ref(ref: Ref) -> str:
     shown = f"cat:{engine}/{tipo}/…"
     if problem:
         raise _invalid(shown, problem)
-    # `_check_catalog` já garantiu texto nos dois; `str()` só informa o tipo ao pyright.
+    # `_check_catalog` already made sure both are text; `str()` only tells pyright the type.
     text = f"{CATALOG}:{engine}/{tipo}/{encode(str(ident))}@{encode(str(version))}"
     if len(text) > MAX_REF:
         raise _invalid(shown, f"it has more than {MAX_REF} characters")
@@ -243,17 +243,17 @@ def format_ref(ref: Ref) -> str:
 
 
 def canonical(text: str) -> str:
-    """`format_ref(parse(text))`: a mesma ref, na grafia canônica."""
+    """`format_ref(parse(text))`: the same ref, in the canonical spelling."""
     return format_ref(parse(text))
 
 
 def catalog_ref(engine: str, tipo: str, ident: str, version: str) -> str:
-    """Ref canônica `cat:<motor>/<tipo>/<id>@<versão>`, com id e versão codificados."""
+    """Canonical ref `cat:<engine>/<type>/<id>@<version>`, with id and version encoded."""
     return format_ref(Ref(CATALOG, (engine, tipo, ident), version))
 
 
 def same(a: str, b: str) -> bool:
-    """As duas refs são a mesma? `asset` compara tipo e nome dobrado (`Logo` = `logo`); o resto, a forma canônica."""
+    """Are both refs the same? `asset` compares type and folded name (`Logo` = `logo`); the rest, the canonical form."""
     left, right = parse(a), parse(b)
     if left.kind == right.kind == "asset":
         return left.parts[0] == right.parts[0] and fold(left.parts[1]) == fold(right.parts[1])
@@ -261,7 +261,7 @@ def same(a: str, b: str) -> bool:
 
 
 def _recipe_problem(owner, slug, number):
-    """Motivo de dono, slug ou versão de receita fora da regra; dono e versão `None` não são conferidos."""
+    """Reason why the owner, slug or version of a recipe breaks the rule; a `None` owner or version is not checked."""
     for label, value in (("owner", owner), ("slug", slug)):
         if value is None and label == "owner":
             continue
@@ -276,7 +276,7 @@ def _recipe_problem(owner, slug, number):
 
 
 def recipe_ref(owner: str, slug: str, number: int) -> str:
-    """`cat:getbrolls/recipe/<dono>.<slug>@<n>`; `ValueError` com dono, slug ou versão fora da regra."""
+    """`cat:getbrolls/recipe/<owner>.<slug>@<n>`; `ValueError` when owner, slug or version breaks the rule."""
     if owner is None:
         raise _invalid("cat:getbrolls/recipe/…", "the owner is missing: the canonical ref has <owner>.<slug>")
     if number is None:
@@ -288,12 +288,12 @@ def recipe_ref(owner: str, slug: str, number: int) -> str:
 
 
 def recipe_parts(text: str) -> tuple[str | None, str, int | None]:
-    """`(dono ou None, slug, versão ou None)` de `<slug>[@N]`, `<dono>.<slug>[@N]` ou da ref canônica.
+    """`(owner or None, slug, version or None)` of `<slug>[@N]`, `<owner>.<slug>[@N]` or of the canonical ref.
 
-    Sem dono, quem chama usa o cliente do projeto; sem `@N`, a versão que ele escolher. A ref
-    canônica é conferida já decodificada (SPEC2 §2): `%2E` vale o ponto entre dono e slug
-    (`a%2Ex` é `a.x`), mas `%2F` nunca vira pedaço de caminho, porque dono e slug passam pela
-    regra de slug.
+    Without an owner, the caller uses the client of the project; without `@N`, the version it chooses. The canonical
+    ref is checked after decoding (SPEC2 §2): `%2E` counts as the dot between owner and slug
+    (`a%2Ex` is `a.x`), but `%2F` never becomes a piece of a path, because owner and slug go through the
+    slug rule.
     """
     if not isinstance(text, str) or not text or len(text) > MAX_REF:
         raise _invalid(text, _RECIPE_SHAPE)

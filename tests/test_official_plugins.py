@@ -1,4 +1,4 @@
-"""Plugins oficiais: fonte em `plugins/bridges/`, pin gerado no core, fim de linha LF e o bytecode do instalador."""
+"""Official plugins: source in `plugins/bridges/`, pin generated in the core, LF line endings, installer bytecode."""
 
 import contextlib
 import io
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import OFFICIAL_ROOTS, ROOT
 
 from getbrolls import __version__
@@ -86,8 +86,8 @@ class OfficialSourceTests(unittest.TestCase):
                     self.assertNotIn(b"\r\n", path.read_bytes())
         git = shutil.which("git")
         if git is None or not (ROOT / ".git").exists():
-            self.skipTest("sem git: o atributo de fim de linha só se confere num checkout")
-        for path in ("plugins/bridges/hyperframes/plugin.py", "plugins/getbrolls/novo/plugin.py"):
+            self.skipTest("no git: the line ending attribute can only be checked in a checkout")
+        for path in ("plugins/bridges/hyperframes/plugin.py", "plugins/getbrolls/new/plugin.py"):
             done = subprocess.run(
                 [git, "-C", str(ROOT), "check-attr", "eol", "--", path],
                 capture_output=True,
@@ -121,8 +121,8 @@ class InstallerBytecodeTests(unittest.TestCase):
     def test_any_other_bytecode_is_not_tolerated(self):
         cases = {
             "loose pyc": lambda: (self.folder / "plugin.pyc").write_bytes(b"x"),
-            "pyc without source": lambda: self.compiled("outro.cpython-311.pyc"),
-            "other file in cache": lambda: self.compiled("notas.txt"),
+            "pyc without source": lambda: self.compiled("other.cpython-311.pyc"),
+            "other file in cache": lambda: self.compiled("notes.txt"),
             "nested cache": lambda: (self.folder / "sub" / "__pycache__").mkdir(parents=True),
         }
         for name, plant in cases.items():

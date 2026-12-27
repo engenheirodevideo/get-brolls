@@ -18,16 +18,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _fake_secrets import joined
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _timing import best_of
 
 from getbrolls import acquisition, health, http, library, runtime
 from getbrolls.http import ProviderError
 
-skip_on_windows = unittest.skipIf(os.name == "nt", "Bits POSIX de permissão não existem no Windows")
+skip_on_windows = unittest.skipIf(os.name == "nt", "POSIX permission bits do not exist on Windows")
 
 
 # --- Item 2: http.download() must not reclassify programming bugs -----------------
@@ -79,7 +79,7 @@ class DownloadDoesNotMisclassifyBugsTests(unittest.TestCase):
 
 class LibraryHintsCorruptedIndexTests(unittest.TestCase):
     def setUp(self):
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # The lifetime covers the whole test (or class); the cleanup is already done through addCleanup/tearDownClass.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         for key in ("GB_HOME", "GB_LIBRARY"):
@@ -248,9 +248,9 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             ("Cookie: session=sekret-cookie-abc", "[REDACTED]", "sekret-cookie-abc"),
             ("Set-Cookie: session=sekret-cookie-abc; Path=/", "[REDACTED]", "sekret-cookie-abc"),
             (joined("X-Api-Key: ", "sekret-api-key-123"), "[REDACTED]", "sekret-api-key-123"),
-            ("falha ao chamar provedor com token=sekret-plain-token no corpo", "[REDACTED]", "sekret-plain-token"),
-            ("assinatura sig=sekret-signature-value inválida", "[REDACTED]", "sekret-signature-value"),
-            ("key=sekret-bare-key sem URL nenhuma", "[REDACTED]", "sekret-bare-key"),
+            ("provider call failed with token=sekret-plain-token in the body", "[REDACTED]", "sekret-plain-token"),
+            ("signature sig=sekret-signature-value invalid", "[REDACTED]", "sekret-signature-value"),
+            ("key=sekret-bare-key with no URL at all", "[REDACTED]", "sekret-bare-key"),
         ]
         for text, expect_present, expect_absent in cases:
             with self.subTest(text=text):
@@ -264,18 +264,18 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
         (`access_token=`, `api_key=`, `apikey=`), and header redaction used to miss
         a JSON/dict-rendered header name and a bare `Bearer <token>`."""
         cases = [
-            ("access_token=ya29.SECRETVALUE no corpo", "[REDACTED]", "ya29.SECRETVALUE"),
-            ("apikey=SECRETVALUE sem separador", "[REDACTED]", "SECRETVALUE"),
-            ("api_key=SECRETVALUE com underscore", "[REDACTED]", "SECRETVALUE"),
+            ("access_token=ya29.SECRETVALUE in the body", "[REDACTED]", "ya29.SECRETVALUE"),
+            ("apikey=SECRETVALUE without a separator", "[REDACTED]", "SECRETVALUE"),
+            ("api_key=SECRETVALUE with an underscore", "[REDACTED]", "SECRETVALUE"),
             ("client_secret=SECRETVALUE oauth", "[REDACTED]", "SECRETVALUE"),
             ("password=SECRETVALUE login", "[REDACTED]", "SECRETVALUE"),
-            ("X-Amz-Signature=SECRETVALUE assinado", "[REDACTED]", "SECRETVALUE"),
+            ("X-Amz-Signature=SECRETVALUE signed", "[REDACTED]", "SECRETVALUE"),
             ("Key-Pair-Id=SECRETVALUE cloudfront", "[REDACTED]", "SECRETVALUE"),
             ("Policy=SECRETVALUE cloudfront", "[REDACTED]", "SECRETVALUE"),
             ('{"Authorization": "Bearer SECRETVALUE"}', "[REDACTED]", "SECRETVALUE"),
             ("{'Authorization': 'Bearer SECRETVALUE'}", "[REDACTED]", "SECRETVALUE"),
             ("headers={'X-Api-Key': 'SECRETVALUE'}", "[REDACTED]", "SECRETVALUE"),
-            ("Bearer SECRETVALUE12 sem nome de header", "[REDACTED]", "SECRETVALUE12"),
+            ("Bearer SECRETVALUE12 with no header name", "[REDACTED]", "SECRETVALUE12"),
         ]
         for text, expect_present, expect_absent in cases:
             with self.subTest(text=text):
@@ -283,13 +283,13 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
                 self.assertIn(expect_present, result)
                 self.assertNotIn(expect_absent, result)
 
-    def test_prose_mentioning_token_or_chave_with_no_value_stays_intact(self):
+    def test_prose_mentioning_token_or_key_with_no_value_stays_intact(self):
         """A widened pattern must not fire on ordinary prose that merely contains
         one of the trigger words without an `=`/`:` value attached."""
         cases = [
-            "esse token não tem valor nenhum aqui, só a palavra",
-            "troque a chave da porta antes de sair",
-            '--statement "aprovo isso, mesmo citando token e chave no texto"',
+            "this token has no value here, only the word",
+            "change the key of the door before you leave",
+            '--statement "I approve this, even with token and key in the text"',
         ]
         for text in cases:
             with self.subTest(text=text):
@@ -306,7 +306,7 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
 
     def test_existing_provider_key_and_url_redaction_still_works(self):
         with patch.dict(os.environ, {"PEXELS_API_KEY": "pexels-secret-key"}):
-            result = runtime.redact("chave pexels-secret-key na URL https://example.org/x?key=1")
+            result = runtime.redact("key pexels-secret-key in the URL https://example.org/x?key=1")
         self.assertNotIn("pexels-secret-key", result)
         self.assertNotIn("example.org", result)
 
@@ -323,8 +323,8 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
 
     def test_urls_from_data_are_still_hidden(self):
         for text in (
-            "git falhou: https://user:tok@example.org/idx.git",
-            "fetch https://example.org/repo.git falhou",
+            "git failed: https://user:tok@example.org/idx.git",
+            "fetch https://example.org/repo.git failed",
             "https://cdn.example/secret?oh=1",
         ):
             with self.subTest(text=text):
@@ -333,7 +333,7 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
                 self.assertNotIn("example", result)
 
     def test_idempotent(self):
-        text = "Authorization: Bearer abc, https://example.org/x?token=def, key=ghi solto"
+        text = "Authorization: Bearer abc, https://example.org/x?token=def, key=ghi loose"
         once = runtime.redact(text)
         twice = runtime.redact(once)
         self.assertEqual(once, twice)
@@ -344,12 +344,10 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
                 runtime.redact(value)  # must not raise
 
     def test_the_character_before_the_name_survives_redaction(self):
-        self.assertEqual(
-            "Defina PEXELS_API_KEY=[REDACTED] no .env", runtime.redact("Defina PEXELS_API_KEY=suachave no .env")
-        )
+        self.assertEqual("Set PEXELS_API_KEY=[REDACTED] in .env", runtime.redact("Set PEXELS_API_KEY=yourkey in .env"))
 
     def test_words_that_merely_end_in_a_secret_word_are_left_alone(self):
-        text = "monkey=banana e turkey=1 e hotkey=ctrl"
+        text = "monkey=banana and turkey=1 and hotkey=ctrl"
         self.assertEqual(text, runtime.redact(text))
 
     def test_glued_spellings_are_still_caught(self):
@@ -367,12 +365,12 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
     def test_redact_leaves_paths_intact_so_the_message_stays_actionable(self):
         # The person (or the agent driving the CLI) copies paths out of error
         # messages; `~` inside quotes is not expanded by a shell.
-        message = f"Cache gravado em {self.home}/.getbrolls-sources/clip.mp4"
+        message = f"Cache written to {self.home}/.getbrolls-sources/clip.mp4"
         self.assertEqual(message, runtime.redact(message))
 
     def test_scrub_home_replaces_the_prefix_and_keeps_the_rest_legible(self):
-        message = f"Cache gravado em {self.home}/.getbrolls-sources/clip.mp4"
-        self.assertEqual("Cache gravado em ~/.getbrolls-sources/clip.mp4", runtime.scrub_home(message))
+        message = f"Cache written to {self.home}/.getbrolls-sources/clip.mp4"
+        self.assertEqual("Cache written to ~/.getbrolls-sources/clip.mp4", runtime.scrub_home(message))
 
     def test_scrub_home_also_matches_a_json_escaped_prefix(self):
         home = "C:\\Users\\Reviewer"
@@ -381,8 +379,8 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             self.assertNotIn("Reviewer", runtime.scrub_home(line))
 
     def test_scrub_home_hides_a_non_ascii_windows_home(self):
-        # O diagnostics.jsonl é gravado com `ensure_ascii=False`: o "ã" sai cru, só as barras
-        # são escapadas. A forma `\\u00e3` (ensure_ascii=True) não aparece na linha.
+        # diagnostics.jsonl is written with `ensure_ascii=False`: the "ã" comes out raw, only the
+        # backslashes are escaped. The form `\\u00e3` (ensure_ascii=True) does not appear in the line.
         home = "C:\\Users\\Revisão"
         with patch.object(runtime.Path, "home", return_value=Path(home)):
             line = json.dumps({"traceback": home + "\\proj\\x.py", "repr": home}, ensure_ascii=False)
@@ -395,8 +393,8 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             home = Path(tmp) / "reviewer"
             home.mkdir()
             with patch.object(runtime.Path, "home", return_value=home):
-                text = f"{tmp}/reviewerx/a {home}/b '{home}' {home}. /prefixo{home}/c {home}"
-                self.assertEqual(f"{tmp}/reviewerx/a ~/b '~' ~. /prefixo{home}/c ~", runtime.scrub_home(text))
+                text = f"{tmp}/reviewerx/a {home}/b '{home}' {home}. /prefix{home}/c {home}"
+                self.assertEqual(f"{tmp}/reviewerx/a ~/b '~' ~. /prefix{home}/c ~", runtime.scrub_home(text))
 
     def test_scrub_home_on_a_windows_home_ignores_case_and_keeps_a_longer_name(self):
         home = "C:\\Users\\Reviewer"
@@ -414,13 +412,13 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             try:
                 link.symlink_to(real, target_is_directory=True)
             except (OSError, NotImplementedError):
-                self.skipTest("sem permissão para criar link simbólico")
+                self.skipTest("no permission to create a symbolic link")
             with patch.object(runtime.Path, "home", return_value=link):
-                self.assertEqual("~/x e ~/y", runtime.scrub_home(f"{real}/x e {link}/y"))
+                self.assertEqual("~/x and ~/y", runtime.scrub_home(f"{real}/x and {link}/y"))
 
     def test_scrub_home_never_raises(self):
         with patch.object(runtime.Path, "home", side_effect=RuntimeError):
-            self.assertEqual("texto", runtime.scrub_home("texto"))
+            self.assertEqual("text", runtime.scrub_home("text"))
         for value in (None, 123, ["a"]):
             runtime.scrub_home(value)  # must not raise
 
@@ -430,26 +428,26 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             (project / "brolls").mkdir(parents=True)
 
             def boom(_args):
-                raise ValueError(f"arquivo ausente em {project}/x.mp4")
+                raise ValueError(f"file missing in {project}/x.mp4")
 
             args = argparse.Namespace(project=str(project), command="fetch")
             with self.assertRaises(runtime.OperationError) as caught:
                 runtime.audited(args, boom)
-            # Docs/CLI_CONTRACT.md, "Sem caminho da máquina": a mensagem diz a pasta pela marca, não o caminho.
-            self.assertEqual("arquivo ausente em <project>/x.mp4", caught.exception.payload["message"])
+            # docs/CLI_CONTRACT.md, "No machine paths": the message names the folder by its label, not by its path.
+            self.assertEqual("file missing in <project>/x.mp4", caught.exception.payload["message"])
             logged = (project / "brolls" / "diagnostics.jsonl").read_text(encoding="utf-8")
             self.assertNotIn(self.home, logged)
             self.assertIn("~", logged)
 
     def test_diagnostics_hide_secrets_inside_dict_reprs(self):
-        # `repr` e `traceback` mostram o dict como o Python o escreve (`{'access_token': '…'}`),
-        # sem `=` nem cabeçalho: o segredo passava direto para o diagnostics.jsonl.
+        # `repr` and `traceback` show the dict as Python writes it (`{'access_token': '…'}`),
+        # with no `=` and no header: the secret used to go straight into diagnostics.jsonl.
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "proj"
             (project / "brolls").mkdir(parents=True)
 
             def boom(_args):
-                raise KeyError({"access_token": joined("abc12345", "6789"), "beat": "abertura"})
+                raise KeyError({"access_token": joined("abc12345", "6789"), "beat": "opening"})
 
             args = argparse.Namespace(project=str(project), command="fetch")
             with self.assertRaises(runtime.OperationError) as caught:
@@ -458,16 +456,16 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             for field in ("repr", "traceback"):
                 with self.subTest(field=field):
                     self.assertNotIn("abc123456789", event[field])
-                    self.assertIn("abertura", event[field])
+                    self.assertIn("opening", event[field])
                     self.assertIn("access_token", event[field])
             self.assertNotIn("abc123456789", json.dumps(caught.exception.payload))
 
     def test_quoted_secret_pass_keeps_ordinary_values_and_json_quotes(self):
-        text = '{"client_secret": "s3cr3t-valor", "title": "Palco"} e {\'sig\': b\'xyz987\'}'
+        text = '{"client_secret": "s3cr3t-value", "title": "Stage"} and {\'sig\': b\'xyz987\'}'
         hidden = runtime.redact_diagnostic(text)
-        self.assertNotIn("s3cr3t-valor", hidden)
+        self.assertNotIn("s3cr3t-value", hidden)
         self.assertNotIn("xyz987", hidden)
-        self.assertIn('"title": "Palco"', hidden)
+        self.assertIn('"title": "Stage"', hidden)
         self.assertIn('"client_secret": "[REDACTED]"', hidden)
         self.assertEqual(hidden, runtime.redact_diagnostic(hidden))
         started = time.perf_counter()

@@ -1,19 +1,19 @@
-"""Guarda do registro de schemas: todo JSON persistido tem schema e a versão vem dele.
+"""Guard of the schema registry: every persisted JSON has a schema and its version comes from it.
 
-O que o teste confere sobre o código de `scripts/getbrolls`:
+What the test checks about the code of `scripts/getbrolls`:
 
-1. Todo *produtor* de JSON (função com `json.dump(s)`, chamada `stamp*` ou dicionário com chave de
-   versão) está em `WRITERS` (com o schema) ou em `EXCLUDED` (com o motivo), nos dois sentidos: chave
-   que não existe mais no código também falha.
-2. Nenhum literal numérico de versão no código (`SCHEMA_VERSION = 1`, `"schema_version": 1`,
-   `stamp(dados)` sem versão, `getbrolls.x/1`...) fora das listas permitidas. Os literais de hoje ficam
-   em `tests/_schema_pending_<dono>.py`, um módulo por família dona; quem troca o literal por
-   `schemas.version(...)` apaga a entrada, e quem apaga a entrada sem trocar o literal falha com o
-   arquivo, o símbolo e o dono.
-3. O valor que cada literal pendente grava é igual ao que o schema declara (os esqueletos novos têm os
-   valores de hoje, então um valor errado falha aqui).
-4. Os literais de inicialização (`BOOTSTRAP_LITERALS`) são iguais aos do schema.
-5. Todo schema passa em `jsonschema.check_schema`.
+1. Every JSON *producer* (a function with `json.dump(s)`, a `stamp*` call or a dictionary with a version
+   key) is in `WRITERS` (with the schema) or in `EXCLUDED` (with the reason), in both directions: a key
+   that no longer exists in the code fails too.
+2. No numeric version literal in the code (`SCHEMA_VERSION = 1`, `"schema_version": 1`,
+   `stamp(data)` without a version, `getbrolls.x/1`...) outside the allowed lists. Today's literals stay
+   in `tests/_schema_pending_<owner>.py`, one module per owner family. Whoever replaces the literal with
+   `schemas.version(...)` deletes the entry, and whoever deletes the entry without replacing the literal
+   fails with the file, the symbol and the owner.
+3. The value that each pending literal writes is equal to the one that the schema declares (the new
+   skeletons have today's values, so a wrong value fails here).
+4. The startup literals (`BOOTSTRAP_LITERALS`) are equal to the ones in the schema.
+5. Every schema passes `jsonschema.check_schema`.
 """
 
 import ast
@@ -25,7 +25,7 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import TypeGuard
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 import _schema_latency
 from _paths import ROOT
 
@@ -35,7 +35,7 @@ from getbrolls.sdk import contracts, jsonschema, schemas
 
 PACKAGE = ROOT / "scripts" / "getbrolls"
 
-# Dono de cada módulo: a família de módulos que troca o literal pela leitura do schema.
+# Owner of each module: the module family that replaces the literal with a read of the schema.
 OWNER_BY_MODULE = {
     **dict.fromkeys(("ledger", "models", "memory", "roteiro_ids", "queue", "library", "acquisition"), "collection"),
     **dict.fromkeys(
@@ -77,17 +77,17 @@ OWNER_BY_MODULE = {
         "home",
     ),
 }
-# Exceção por símbolo: o módulo `commands` tem um ponto de cada lado (BRIEF e RULES).
+# Exception by symbol: the `commands` module has one point on each side (BRIEF and RULES).
 OWNER_BY_KEY = {"commands:rules_from_flags": "home"}
 OWNERS = ("collection", "delivery", "home")
 
-# Chaves que marcam um dicionário como documento versionado (produtor) e as que, com inteiro, são literal.
+# Keys that mark a dictionary as a versioned document (producer), and the ones that, with an integer, are a literal.
 PRODUCER_KEYS = frozenset({"schema_version", "schema", "export_version", "plan_version", "templateVersion", "sdk_api"})
 LITERAL_KEYS = PRODUCER_KEYS | {"version", "layout"}
-FROMKEYS_ARGS = 2  # dict.fromkeys(chaves, valor)
+FROMKEYS_ARGS = 2  # dict.fromkeys(keys, value)
 VERSION_NAME = re.compile(r"(^|_)(VERSION|SUPPORTED)$|^SDK_API$")
 FAMILY_STRING = re.compile(r"getbrolls\.[a-z][a-z0-9_]*/[1-9][0-9]*")
-# Ajudantes de `versioning`: (nome do parâmetro de versão, posição) de cada um.
+# Helpers of `versioning`: (name of the version parameter, position) of each one.
 HELPERS = {
     "read_version": ("supported", 2),
     "read_schema": ("supported", 2),
@@ -96,7 +96,7 @@ HELPERS = {
     "schema_name": ("version", 1),
 }
 
-# --- Produtores: cada função que produz JSON está aqui ou em EXCLUDED, nunca nos dois -------------------
+# --- Producers: each function that produces JSON is here or in EXCLUDED, never in both -------------------
 
 WRITERS: dict[str, str | tuple[str, ...]] = {
     "runtime_parts:write_marker": "runtime_marker",
@@ -164,23 +164,23 @@ WRITERS: dict[str, str | tuple[str, ...]] = {
     "serve:save_review": "review_decisions",
 }
 
-_ENVELOPE = "saída de erro ou de comando em stdout/stderr: o contrato está em CLI_CONTRACT.md, não é arquivo"
-_HASH = "domínio de hash ou chave de comparação: o JSON nunca é gravado"
-_LOG = "log de linhas JSONL, sem versão por linha (documentado em SCHEMAS.md)"
-_HTTP = "resposta ou corpo HTTP, não é persistido"
+_ENVELOPE = "error or command output on stdout/stderr: the contract is in CLI_CONTRACT.md, it is not a file"
+_HASH = "hash domain or comparison key: the JSON is never written"
+_LOG = "log of JSONL lines, with no version per line (documented in SCHEMAS.md)"
+_HTTP = "HTTP response or body, not persisted"
 EXCLUDED: dict[str, str] = {
-    "_paths:_forms": "escape de texto de caminho (aspas JSON), não é documento",
-    "analysis:_plain": "sonda de NaN de um documento que já tem família própria, não grava",
-    "analysis:_progress": "linha de progresso em stderr",
+    "_paths:_forms": "escaping of path text (JSON quotes), not a document",
+    "analysis:_plain": "NaN probe of a document that already has its own family, writes nothing",
+    "analysis:_progress": "progress line on stderr",
     "cli_parser:GbArgumentParser.error": _ENVELOPE,
     "cli:main": _ENVELOPE,
     "cli:_print_error": _ENVELOPE,
     "cli:entrypoint": _ENVELOPE,
-    "http:get_json": "corpo de resposta HTTP de terceiros",
+    "http:get_json": "third-party HTTP response body",
     "instagram_pairs:_main": _ENVELOPE,
     "library:asset_id": _HASH,
-    "logs:_format_value": "formatação de linha de log",
-    "media:drawtext_available": "cache de sonda sem contrato de dados",
+    "logs:_format_value": "formatting of a log line",
+    "media:drawtext_available": "probe cache with no data contract",
     "models:signature": _HASH,
     "previewing:prepare_preview": _HASH,
     "review:review_epoch": _HASH,
@@ -189,57 +189,57 @@ EXCLUDED: dict[str, str] = {
     "roteiro_review:record_review": _LOG,
     "diagnostics:diagnostic_line": _LOG,
     "runtime:_write_audit_log": _LOG,
-    "sdk.bridges:_json_copy": "cópia de conferência do que o plugin devolveu, não é persistida",
-    "sdk.bridges:check_readback": "limite de tamanho do que o plugin devolveu, não é persistido",
-    "sdk.bridges:_copied": "cópia de conferência do que o plugin devolveu, não é persistida",
-    "sdk.exporters:_json_copy": "cópia de conferência do que o exporter devolveu, não é persistida",
+    "sdk.bridges:_json_copy": "copy made to check what the plugin returned, not persisted",
+    "sdk.bridges:check_readback": "size limit on what the plugin returned, not persisted",
+    "sdk.bridges:_copied": "copy made to check what the plugin returned, not persisted",
+    "sdk.exporters:_json_copy": "copy made to check what the exporter returned, not persisted",
     "sdk.guard:_normalize": _HASH,
-    "sdk.jsonschema:_check_array": "chave de comparação de uniqueItems",
+    "sdk.jsonschema:_check_array": "comparison key of uniqueItems",
     "sdk.marketplace_index:_differences": _HASH,
     "sdk.marketplace_install:_permissions_token": _HASH,
-    "sdk.plugin_commands:_within_result_limits": "limite de tamanho do resultado de plugin, não é persistido",
+    "sdk.plugin_commands:_within_result_limits": "size limit on the plugin result, not persisted",
     "sdk.plugin_commands:run": _ENVELOPE,
     "serve:_NoCacheHandler._refuse": _HTTP,
     "serve:_NoCacheHandler._head_error": _HTTP,
     "serve:_NoCacheHandler._save_and_answer": _HTTP,
     "serve:_NoCacheHandler.send_head": _HTTP,
-    "serve:_inject_token": "injeta o token na página HTML, não grava JSON de dados",
+    "serve:_inject_token": "injects the token into the HTML page, writes no JSON data",
     "serve:run": _ENVELOPE,
-    "serve:start_background": ".serve.pid: estado do processo sem contrato de dados",
+    "serve:start_background": ".serve.pid: process state with no data contract",
 }
 
-# Schemas que o core não grava por conta própria (a pessoa ou o plugin produz o arquivo).
+# Schemas that the core does not write by itself (the person or the plugin produces the file).
 NO_CORE_WRITER = {
-    "draft": "o plugin produz; o core valida na volta",
-    "handoff": "o plugin produz; o core valida na volta",
-    "handoff_return": "o plugin produz; o core valida na volta",
-    "profile_toml": "a pessoa escreve o getbrolls.toml",
+    "draft": "the plugin produces it; the core validates it on return",
+    "handoff": "the plugin produces it; the core validates it on return",
+    "handoff_return": "the plugin produces it; the core validates it on return",
+    "profile_toml": "the person writes getbrolls.toml",
 }
 
-# --- Literais permitidos para sempre ------------------------------------------------------------------
+# --- Literals allowed for good ------------------------------------------------------------------------
 
-# Constantes que precisam existir antes de a pasta de dados resolver (marcador de runtime e a API pública
-# do SDK): cada uma tem um teste de igualdade com o schema.
+# Constants that must exist before the data folder resolves (the runtime marker and the public API of the
+# SDK): each one has a test that compares it with the schema.
 BOOTSTRAP_LITERALS: dict[str, tuple[str, int]] = {
     "_paths:<module>:const:MARKER_SCHEMA_VERSION=1": ("runtime_marker", core_paths.MARKER_SCHEMA_VERSION),
     "sdk.contracts:<module>:const:SDK_API=1": ("plugin_manifest", contracts.SDK_API),
 }
-# Domínios de hash e versões de hash: não são versão de arquivo.
+# Hash domains and hash versions: they are not a file version.
 HASH_DOMAINS = {
-    "roteiro_plan:<module>:const:HASH_VERSION=1": "versão do hash do plano, não do arquivo",
-    "sdk.marketplace_install:<module>:family:getbrolls.permissions_increase/1": "domínio do sha256 da prévia",
+    "roteiro_plan:<module>:const:HASH_VERSION=1": "version of the plan hash, not of the file",
+    "sdk.marketplace_install:<module>:family:getbrolls.permissions_increase/1": "domain of the preview sha256",
 }
-# Fora do registro por decisão: arquivo do usuário ou número que não é versão de formato.
+# Out of the registry by decision: a user file or a number that is not a format version.
 OUT_OF_REGISTRY = {
-    "assets:<module>:const:LICENSE_SUPPORTED=1": ".licenca.json é arquivo da pessoa, versão opcional",
-    "recipes:_draft:dictint:version=1": "número da versão da receita (pasta <N>), não o formato do arquivo",
+    "assets:<module>:const:LICENSE_SUPPORTED=1": ".licenca.json is the person's file, the version is optional",
+    "recipes:_draft:dictint:version=1": "number of the recipe version (folder <N>), not the file format",
     "versioning:<module>:const:FIRST_VERSION=1": (
-        "regra única de campo ausente (vale a primeira versão), não a versão de um formato"
+        "the one rule for an absent field (the first version counts), not the version of a format"
     ),
 }
 
 
-# --- Varredura ----------------------------------------------------------------------------------------
+# --- Scan ---------------------------------------------------------------------------------------------
 
 
 def _is_int(node: object) -> TypeGuard[ast.Constant]:
@@ -254,9 +254,9 @@ def _docstring(body: list[ast.stmt]) -> ast.Constant | None:
 
 
 class _Scan(ast.NodeVisitor):
-    """Produtores e literais de um módulo: chave `módulo:símbolo[:tipo:detalhe]`."""
+    """Producers and literals of a module: key `module:symbol[:kind:detail]`."""
 
-    # Os visit_<Nó> são o nome que o ast procura.
+    # visit_<Node> is the name that ast looks for.
     # pylint: disable=invalid-name
 
     def __init__(self, module: str):
@@ -395,18 +395,17 @@ def module_name(path: Path) -> str:
     return ".".join(path.relative_to(PACKAGE).with_suffix("").parts)
 
 
-# --- Overlay de movimentos: `tests/schema_registry_moves/*.txt` -----------------------------------------
-# Uma refatoração que move um produtor para outro módulo pode, antes de atualizar este arquivo, escrever uma
-# linha `novo_modulo:simbolo <- velho_modulo:simbolo` num arquivo do overlay. O scan mapeia as chaves do
-# código de volta para a chave antiga antes de comparar; `WRITERS`, `EXCLUDED`, `OWNER_BY_MODULE` e os
-# módulos pendentes continuam falando a chave antiga. Quando este arquivo passa a falar a chave nova, a
-# linha do overlay sai.
+# --- Moves overlay: `tests/schema_registry_moves/*.txt` --------------------------------------------------
+# A refactor that moves a producer to another module can, before it updates this file, write a line
+# `new_module:symbol <- old_module:symbol` in an overlay file. The scan maps the keys of the code back to
+# the old key before it compares; `WRITERS`, `EXCLUDED`, `OWNER_BY_MODULE` and the pending modules still
+# use the old key. When this file starts to use the new key, the overlay line goes away.
 
 MOVES_DIR = Path(__file__).resolve().parent / "schema_registry_moves"
 
 
 def parse_moves(name: str, text: str) -> dict[str, str]:
-    """`novo <- velho` por linha (comentário com `#`) -> `{novo: velho}`; linha mal formada falha."""
+    """`new <- old` per line (comments with `#`) -> `{new: old}`; a malformed line fails."""
     found: dict[str, str] = {}
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
@@ -414,21 +413,21 @@ def parse_moves(name: str, text: str) -> dict[str, str]:
             continue
         new, arrow, old = (part.strip() for part in line.partition("<-"))
         if not arrow or new.count(":") != 1 or old.count(":") != 1 or new == old:
-            raise AssertionError(f"{name}:{number}: esperado 'novo_modulo:simbolo <- velho_modulo:simbolo': {line!r}")
+            raise AssertionError(f"{name}:{number}: expected 'new_module:symbol <- old_module:symbol': {line!r}")
         if new in found:
-            raise AssertionError(f"{name}:{number}: {new} aparece duas vezes")
+            raise AssertionError(f"{name}:{number}: {new} appears twice")
         found[new] = old
     return found
 
 
 def merge_moves(files: dict[str, str]) -> tuple[dict[str, str], list[str]]:
-    """Junta os arquivos do overlay; devolve `{novo: velho}` e as duplicatas entre arquivos (novo ou velho)."""
+    """Merge the overlay files; return `{new: old}` and the duplicates across files (new or old)."""
     merged: dict[str, str] = {}
     duplicates: list[str] = []
     for name in sorted(files):
         for new, old in parse_moves(name, files[name]).items():
             if new in merged or old in merged.values():
-                duplicates.append(f"{name}: {new} <- {old} já aparece em outro arquivo do overlay")
+                duplicates.append(f"{name}: {new} <- {old} already appears in another overlay file")
             merged[new] = old
     return merged, duplicates
 
@@ -439,12 +438,12 @@ def load_moves() -> tuple[dict[str, str], list[str]]:
 
 
 def symbol_of(key: str) -> str:
-    """`módulo:símbolo` de uma chave de produtor (`módulo:símbolo`) ou de literal (`módulo:símbolo:tipo:...`)."""
+    """`module:symbol` of a producer key (`module:symbol`) or of a literal key (`module:symbol:kind:...`)."""
     return ":".join(key.split(":")[:2])
 
 
 def apply_moves(keys: AbstractSet[str], moves: dict[str, str]) -> frozenset[str]:
-    """Troca o `módulo:símbolo` novo pelo antigo em cada chave; as chaves sem movimento ficam como estão."""
+    """Replace the new `module:symbol` with the old one in each key; keys without a move stay as they are."""
     mapped = set()
     for key in keys:
         old = moves.get(symbol_of(key))
@@ -453,22 +452,22 @@ def apply_moves(keys: AbstractSet[str], moves: dict[str, str]) -> frozenset[str]
 
 
 def move_problems(moves: dict[str, str], raw_keys: AbstractSet[str], registry_symbols: AbstractSet[str]) -> list[str]:
-    """Linhas velhas do overlay: o código não produz a chave nova, o registro não tem a antiga ou ela ainda existe."""
+    """Stale overlay lines: the code lacks the new key, or the old one is not in the registry or still exists."""
     raw_symbols = {symbol_of(key) for key in raw_keys}
     problems = []
     for new, old in sorted(moves.items()):
         if new not in raw_symbols:
-            problems.append(f"{new} <- {old}: o código não produz {new}; apague a linha ou corrija o nome")
+            problems.append(f"{new} <- {old}: the code does not produce {new}; delete the line or fix the name")
         if old not in registry_symbols:
-            problems.append(f"{new} <- {old}: {old} não está no registro principal; apague a linha")
+            problems.append(f"{new} <- {old}: {old} is not in the main registry; delete the line")
         if old in raw_symbols:
-            problems.append(f"{new} <- {old}: {old} ainda existe no código; o movimento é ambíguo")
+            problems.append(f"{new} <- {old}: {old} still exists in the code; the move is ambiguous")
     return problems
 
 
 @functools.cache
 def scan_package_raw() -> tuple[frozenset[str], frozenset[str]]:
-    """Produtores e literais do código, com as chaves como estão hoje (antes do overlay)."""
+    """Producers and literals of the code, with the keys as they are today (before the overlay)."""
     producers: set[str] = set()
     literals: set[str] = set()
     for path in sorted(PACKAGE.rglob("*.py")):
@@ -479,26 +478,26 @@ def scan_package_raw() -> tuple[frozenset[str], frozenset[str]]:
 
 
 def scan_package() -> tuple[frozenset[str], frozenset[str]]:
-    """Produtores e literais do código com o overlay de movimentos aplicado (chaves antigas)."""
+    """Producers and literals of the code with the moves overlay applied (old keys)."""
     moves, _ = load_moves()
     producers, literals = scan_package_raw()
     return apply_moves(producers, moves), apply_moves(literals, moves)
 
 
 def registry_symbols() -> frozenset[str]:
-    """Todo `módulo:símbolo` que o registro principal conhece: escritores, exclusões, pendentes e permitidos."""
+    """Every `module:symbol` that the main registry knows: writers, exclusions, pending and allowed."""
     unmapped = {key for module in pending_modules().values() for key in module.UNMAPPED_WRITERS}
     keys = {*WRITERS, *EXCLUDED, *unmapped, *pending_literals(), *BOOTSTRAP_LITERALS, *HASH_DOMAINS, *OUT_OF_REGISTRY}
     return frozenset(symbol_of(key) for key in keys)
 
 
 def owner_of(key: str) -> str:
-    """Família dona da chave `módulo:símbolo[...]`; falha quando o módulo não tem dono."""
+    """Family that owns the key `module:symbol[...]`; it fails when the module has no owner."""
     module, scope = key.split(":")[:2]
     symbol = f"{module}:{scope}"
     owner = OWNER_BY_KEY.get(symbol) or OWNER_BY_MODULE.get(module)
     if owner is None:
-        raise AssertionError(f"{module}: módulo sem dono em OWNER_BY_MODULE (tests/test_schema_registry.py)")
+        raise AssertionError(f"{module}: module with no owner in OWNER_BY_MODULE (tests/test_schema_registry.py)")
     return owner
 
 
@@ -511,7 +510,7 @@ def pending_modules():
 
 
 def pending_literals() -> dict[str, tuple[str, str | tuple[str, ...]]]:
-    """Entradas de todos os módulos pendentes: chave -> (dono, schema alvo)."""
+    """Entries of all the pending modules: key -> (owner, target schema)."""
     found: dict = {}
     for owner, module in pending_modules().items():
         for key, target in module.LITERALS.items():
@@ -520,29 +519,29 @@ def pending_literals() -> dict[str, tuple[str, str | tuple[str, ...]]]:
 
 
 def split_target(target: str) -> tuple[str, str | None]:
-    """`schema` ou `schema.campo` -> (schema, campo ou None)."""
+    """`schema` or `schema.field` -> (schema, field or None)."""
     name, _, field = target.partition(".")
     return name, field or None
 
 
 def unlisted_messages(literals: AbstractSet[str], pending: AbstractSet[str]) -> list[str]:
-    """Uma frase por literal que não é pendente nem permitido: arquivo, símbolo, dono."""
+    """One sentence per literal that is neither pending nor allowed: file, symbol, owner."""
     allowed = {*BOOTSTRAP_LITERALS, *HASH_DOMAINS, *OUT_OF_REGISTRY}
     return [
-        f"{file_of(key)} {key.split(':')[1]} ({owner_of(key)}): literal de versão {key.split(':', 2)[2]}; "
-        "leia de getbrolls.sdk.schemas.version(...)"
+        f"{file_of(key)} {key.split(':')[1]} ({owner_of(key)}): version literal {key.split(':', 2)[2]}; "
+        "read it from getbrolls.sdk.schemas.version(...)"
         for key in sorted(literals - allowed - pending)
     ]
 
 
 def literal_parts(key: str) -> tuple[str, str]:
-    """(tipo, detalhe) de uma chave de literal `módulo:símbolo:tipo:detalhe`."""
+    """(kind, detail) of a literal key `module:symbol:kind:detail`."""
     _, _, kind, detail = key.split(":", 3)
     return kind, detail
 
 
 def literal_value(key: str) -> int:
-    """O número que o literal grava; 1 quando falta (o padrão de `versioning`)."""
+    """The number that the literal writes; 1 when it is missing (the default of `versioning`)."""
     kind, detail = literal_parts(key)
     if kind in ("dictint", "const", "default"):
         return int(detail.rsplit("=", 1)[1])
@@ -555,7 +554,7 @@ def literal_value(key: str) -> int:
 
 
 def literal_field(key: str) -> str | None:
-    """O campo de versão que a chave de literal nomeia (`schema_version=1`), quando nomeia."""
+    """The version field that the literal key names (`schema_version=1`), when it names one."""
     kind, detail = literal_parts(key)
     if kind == "dictint":
         return detail.split("=")[0]
@@ -564,7 +563,7 @@ def literal_field(key: str) -> str | None:
     return None
 
 
-# --- Testes do detector (a guarda não pode ser vazia) ---------------------------------------------------
+# --- Detector tests (the guard must really catch something) ----------------------------------------------
 
 
 class DetectorTests(unittest.TestCase):
@@ -660,7 +659,7 @@ class MovesOverlayTests(unittest.TestCase):
         for text in ("a:b", "a:b <- a:b", "a <- b:c", "a:b <- c:d\na:b <- e:f"):
             with self.subTest(text=text), self.assertRaises(AssertionError):
                 parse_moves("t.txt", text)
-        self.assertEqual({"n:s": "o:s"}, parse_moves("t.txt", "# nota\n\nn:s <- o:s\n"))
+        self.assertEqual({"n:s": "o:s"}, parse_moves("t.txt", "# note\n\nn:s <- o:s\n"))
 
     def test_the_same_move_in_two_files_is_a_duplicate(self):
         _, duplicates = merge_moves({"a.txt": "n:s <- o:s", "b.txt": "n:s <- o:s"})
@@ -671,9 +670,9 @@ class MovesOverlayTests(unittest.TestCase):
     def test_stale_lines_are_reported(self):
         moves = {"new:fn": "old:fn"}
         self.assertEqual([], move_problems(moves, {"new:fn"}, {"old:fn"}))
-        self.assertEqual(1, len(move_problems(moves, {"other:fn"}, {"old:fn"})))  # o código não produz o novo
-        self.assertEqual(1, len(move_problems(moves, {"new:fn"}, {"x:fn"})))  # a chave antiga não está no registro
-        self.assertEqual(1, len(move_problems(moves, {"new:fn", "old:fn"}, {"old:fn"})))  # a antiga ainda existe
+        self.assertEqual(1, len(move_problems(moves, {"other:fn"}, {"old:fn"})))  # the code does not produce the new
+        self.assertEqual(1, len(move_problems(moves, {"new:fn"}, {"x:fn"})))  # the old key is not in the registry
+        self.assertEqual(1, len(move_problems(moves, {"new:fn", "old:fn"}, {"old:fn"})))  # the old one still exists
 
     def test_the_overlay_files_on_disk_are_valid_and_not_stale(self):
         moves, duplicates = load_moves()
@@ -682,7 +681,7 @@ class MovesOverlayTests(unittest.TestCase):
         self.assertEqual([], move_problems(moves, producers | literals, registry_symbols()))
 
 
-# --- A guarda sobre o código -----------------------------------------------------------------------------
+# --- The guard over the code -----------------------------------------------------------------------------
 
 
 class ProducersMapToSchemas(unittest.TestCase):
@@ -694,10 +693,10 @@ class ProducersMapToSchemas(unittest.TestCase):
         stale = sorted(known - producers)
         self.assertEqual(
             [],
-            [f"{file_of(key)} {key.split(':')[1]} ({owner_of(key)}): produz JSON sem schema" for key in missing],
-            "mapeie em WRITERS (com o schema) ou em EXCLUDED (com o motivo)",
+            [f"{file_of(key)} {key.split(':')[1]} ({owner_of(key)}): produces JSON with no schema" for key in missing],
+            "map it in WRITERS (with the schema) or in EXCLUDED (with the reason)",
         )
-        self.assertEqual([], stale, "chave que não existe mais no código: apague de WRITERS/EXCLUDED/UNMAPPED_WRITERS")
+        self.assertEqual([], stale, "key no longer in the code: delete it from WRITERS/EXCLUDED/UNMAPPED_WRITERS")
 
     def test_a_producer_is_never_both_written_and_excluded(self):
         unmapped = {key for module in pending_modules().values() for key in module.UNMAPPED_WRITERS}
@@ -716,7 +715,7 @@ class ProducersMapToSchemas(unittest.TestCase):
 
     def test_every_schema_has_a_core_writer_or_a_reason_why_not(self):
         written = {name for target in WRITERS.values() for name in ((target,) if isinstance(target, str) else target)}
-        self.assertEqual(set(), set(NO_CORE_WRITER) & written, "tem escritor: tire de NO_CORE_WRITER")
+        self.assertEqual(set(), set(NO_CORE_WRITER) & written, "it has a writer: take it out of NO_CORE_WRITER")
         self.assertEqual([], sorted(set(schemas.names()) - written - set(NO_CORE_WRITER)))
         self.assertEqual([], sorted(set(NO_CORE_WRITER) - set(schemas.names())))
 
@@ -742,14 +741,14 @@ class NoNumericVersionInCode(unittest.TestCase):
     def test_every_owner_is_a_module_family_named_like_its_pending_module(self):
         for owner, module in pending_modules().items():
             with self.subTest(owner=owner):
-                self.assertRegex(owner, r"^[a-z]+$", "dono é o nome da família de módulos, em minúsculas")
+                self.assertRegex(owner, r"^[a-z]+$", "the owner is the name of the module family, in lowercase")
                 self.assertEqual(owner, module.OWNER)
                 self.assertEqual(f"_schema_pending_{owner}.py", Path(module.__file__ or "").name)
 
     def test_a_pending_entry_whose_literal_is_gone_is_removed(self):
         _, literals = scan_package()
         stale = sorted(key for key in pending_literals() if key not in literals)
-        self.assertEqual([], stale, "o literal já saiu do código: apague a entrada do módulo pendente")
+        self.assertEqual([], stale, "the literal already left the code: delete the entry of the pending module")
 
     def test_the_permanent_allowances_still_match_the_code(self):
         _, literals = scan_package()

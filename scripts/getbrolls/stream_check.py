@@ -1,24 +1,24 @@
-"""Confere um link aberto de vídeo (rota `open_web`: `direct_stream` e `embedded_player`) antes de entregá-lo ao yt-dlp.
+"""Check an open video link (`open_web` route: `direct_stream` and `embedded_player`) before yt-dlp receives it.
 
-O `resolve` confere só o primeiro host. Depois o yt-dlp busca por
-conta própria cada endereço da playlist: variantes, segmentos, chaves (`EXT-X-KEY`) e o init
-(`EXT-X-MAP`), seguindo redirecionamento. Uma playlist hostil num host público faria a
-máquina mandar GETs para a rede local. Aqui a playlist (e um nível de variantes) é lida pelo
-`web_text.get_text`, com IP conferido e redirecionamento revalidado, e todo endereço que ela cita
-precisa ser HTTPS público na 443. O `.mp4` é espiado (`web_text.peek`): só segue o que começa como
-MP4 de verdade, porque HTML, XML ou HLS atrás de um nome `.mp4` também seriam lidos pelo yt-dlp.
+`resolve` checks only the first host. After that, yt-dlp fetches on its
+own every address of the playlist: variants, segments, keys (`EXT-X-KEY`) and the init
+(`EXT-X-MAP`), following redirects. A hostile playlist on a public host would make the
+machine send GETs to the local network. Here the playlist (and one level of variants) is read by
+`web_text.get_text`, with the IP checked and each redirect validated again, and every address that it names
+must be public HTTPS on 443. The `.mp4` is peeked at (`web_text.peek`): only what starts as a real
+MP4 goes on, because HTML, XML or HLS behind an `.mp4` name would also be read by yt-dlp.
 
-A playlist é lida como o downloader nativo do yt-dlp a lê (o leitor de referência; o FFmpeg não lê nada
-remoto): pelos bytes, em UTF-8, sem o charset que a resposta declara, com linha só em `\r\n`/`\r`/`\n` (as
-outras quebras do `splitlines()` dele e o byte que não é UTF-8 recusam a playlist) e com os atributos
-achados por `[A-Z0-9-]+=` (`yt_dlp.utils.parse_m3u8_attributes`). A que ele leria diferente (controle,
-separador Unicode, `URI` repetido, aspas sem fechar, barra invertida entre aspas, nome de atributo fora de
-`[A-Z0-9-]`, como `X_URI`, `#EXT-X-KEY`/`#EXT-X-MAP` sem o `:` que ele não exige, ou endereço que só ele
-acharia) é recusada. Só o DRM de CDM na playlist (Widevine, FairPlay, PlayReady) para a rota, com
-`suggested_route`; AES-128 segue.
+The playlist is read the way yt-dlp's native downloader reads it (the reference reader; FFmpeg reads nothing
+remote): by its bytes, in UTF-8, without the charset that the response declares, with a line break only at
+`\r\n`/`\r`/`\n` (the other breaks of its `splitlines()` and a byte that is not UTF-8 refuse the playlist) and with
+the attributes found by `[A-Z0-9-]+=` (`yt_dlp.utils.parse_m3u8_attributes`). One that it would read differently
+(a control character, a Unicode separator, a repeated `URI`, an unclosed quote, a backslash inside quotes, an
+attribute name outside `[A-Z0-9-]`, such as `X_URI`, `#EXT-X-KEY`/`#EXT-X-MAP` without the `:` that it does not
+require, or an address that only it would find) is refused. Only CDM DRM in the playlist (Widevine, FairPlay,
+PlayReady) stops the route, with `suggested_route`; AES-128 goes on.
 
-O yt-dlp busca de novo o que foi conferido: a segunda busca passa pelo proxy de saída conferida
-(`egress_proxy`), que aplica a mesma regra de destino a cada conexão (docs/SECURITY.md).
+yt-dlp fetches again what was checked: the second fetch goes through the checked egress proxy
+(`egress_proxy`), which applies the same destination rule to each connection (docs/SECURITY.md).
 """
 
 import logging
@@ -32,35 +32,35 @@ from .page_video import DRM_REFUSAL
 _log = logs.get("stream_check")
 
 PLAYLIST_MAX_BYTES = 2 * 1024 * 1024
-# Uma master real traz poucas variantes e rendições; acima disto, a leitura não é feita.
+# A real master has few variants and renditions; above this, the read is not done.
 VARIANT_LIMIT = 16
-# Hosts diferentes citados no conjunto (cada um custa uma resolução de DNS).
+# Different hosts named in the whole set (each one costs a DNS lookup).
 HOST_LIMIT = 8
 PEEK_BYTES = 512
-# Caixas que abrem um arquivo MP4/MOV (ISO BMFF): `ftyp` na quase totalidade, as outras em arquivos antigos.
+# Boxes that open an MP4/MOV file (ISO BMFF): `ftyp` in almost all of them, the others in old files.
 MP4_BOXES = (b"ftyp", b"moov", b"mdat", b"free", b"wide", b"skip", b"styp")
 MP4_TYPES = ("video/", "application/mp4", "application/octet-stream", "binary/octet-stream")
 
-# O downloader nativo do yt-dlp (o leitor de referência) quebra a playlist com `str.splitlines()`. Aqui só
-# `\r\n`, `\r` e `\n` quebram linha, e as outras quebras do `splitlines()` (`\x0b`, `\x0c`, `\x1c`-`\x1e`,
-# `\x85`, `\u2028`, `\u2029`) recusam a playlist (`_CONTROL`): as duas leituras nunca dão linhas diferentes.
+# yt-dlp's native downloader (the reference reader) breaks the playlist with `str.splitlines()`. Here only
+# `\r\n`, `\r` and `\n` break a line, and the other breaks of `splitlines()` (`\x0b`, `\x0c`, `\x1c`-`\x1e`,
+# `\x85`, `\u2028`, `\u2029`) refuse the playlist (`_CONTROL`): the two readings never give different lines.
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
-# Controle C0 (menos tab e as quebras acima), DEL, controle C1, os separadores Unicode de linha e parágrafo e o
-# U+FFFD que o `web_text` põe no lugar de um byte que não é UTF-8: o yt-dlp lê os bytes com
-# `decode('utf-8', 'ignore')` e simplesmente descarta esse byte (`#\xffEXT-X-KEY:…` vira uma chave para ele).
+# C0 controls (except tab and the breaks above), DEL, C1 controls, the Unicode line and paragraph separators and the
+# U+FFFD that `web_text` puts in place of a byte that is not UTF-8: yt-dlp reads the bytes with
+# `decode('utf-8', 'ignore')` and simply drops that byte (`#\xffEXT-X-KEY:…` becomes a key for it).
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029\ufffd]")
-# Endereço é ASCII visível: espaço, Unicode ou controle num endereço é recusado em vez de interpretado.
+# An address is visible ASCII: a space, Unicode or a control character in it is refused instead of interpreted.
 _URI_TEXT = re.compile(r"[\x21-\x7e]+")
-# O atributo `URI` (não o `…-URI` de outro atributo), contado no texto cru da tag: dois na mesma tag são recusados.
+# The `URI` attribute (not the `…-URI` of another one), counted in the raw text of the tag: two in one tag are refused.
 _URI_NAME = re.compile(r"(?<![A-Za-z0-9-])URI\s*=", re.IGNORECASE | re.ASCII)
 _PLAYLIST_TAGS = ("#EXT-X-MEDIA:", "#EXT-X-I-FRAME-STREAM-INF:")
 _KEY_TAGS = ("#EXT-X-KEY:", "#EXT-X-SESSION-KEY:")
-# As tags que o downloader nativo do yt-dlp acha pelo prefixo (`line.startswith('#EXT-X-KEY')`) e lê de
-# `line[11:]`: o caractere 10 tem de ser o `:`.
+# The tags that yt-dlp's native downloader finds by the prefix (`line.startswith('#EXT-X-KEY')`) and reads from
+# `line[11:]`: character 10 has to be the `:`.
 _PREFIX_TAGS = ("#EXT-X-KEY", "#EXT-X-MAP")
 _PREFIX_LENGTH = 10
-# DRM de CDM: Widevine, FairPlay e PlayReady (o `KEYFORMAT` da tag de chave, ou o `skd://` do FairPlay). A
-# chave AES-128 comum (`identity`, ou sem `KEYFORMAT`) e outro formato qualquer seguem para o yt-dlp.
+# CDM DRM: Widevine, FairPlay and PlayReady (the `KEYFORMAT` of the key tag, or FairPlay's `skd://`). The
+# common AES-128 key (`identity`, or no `KEYFORMAT`) and any other format go on to yt-dlp.
 CDM_KEYFORMATS = frozenset(
     {
         "urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed",
@@ -83,15 +83,15 @@ MALFORMED = (
 
 
 class _MalformedPlaylistError(ProviderError):
-    """Playlist que o yt-dlp e o getbrolls leriam de jeitos diferentes (`MALFORMED`)."""
+    """A playlist that yt-dlp and getbrolls would read in different ways (`MALFORMED`)."""
 
 
 class _CdmDrmError(ProviderError):
-    """Chave de DRM de CDM na playlist (`DRM_REFUSAL`)."""
+    """A CDM DRM key in the playlist (`DRM_REFUSAL`)."""
 
 
 def _refuse(host, reason, message):
-    """Linha `stream_check` da recusa (só o host) e o erro pronto para levantar."""
+    """The `stream_check` line of the refusal (only the host) and the error ready to raise."""
     logs.event(_log, logging.WARNING, "stream_check", host=host, result="refused", reason=reason)
     return ProviderError(message)
 
@@ -101,27 +101,27 @@ def _host(url):
 
 
 def _port_443(url):
-    """A porta é a do HTTPS (`443` ou nenhuma); porta inválida conta como não."""
+    """The port is the HTTPS one (`443` or none); an invalid port counts as no."""
     try:
         return urlsplit(url).port in (None, 443)
     except ValueError:
         return False
 
 
-# O leitor de referência é o downloader nativo do yt-dlp (`yt_dlp.utils.parse_m3u8_attributes`): ele acha os
-# atributos com `re.findall` de `[A-Z0-9-]+=valor`, sem exigir que o nome comece depois de uma vírgula. Um nome
-# como `X_URI` vira `URI` para ele e continuaria sendo outro nome para uma leitura por vírgulas.
+# The reference reader is yt-dlp's native downloader (`yt_dlp.utils.parse_m3u8_attributes`): it finds the
+# attributes with `re.findall` of `[A-Z0-9-]+=value`, without requiring the name to start after a comma. A name
+# such as `X_URI` becomes `URI` for it and would still be another name for a reader that splits at commas.
 _NAME_ALPHABET = re.compile(r"[A-Za-z0-9-]+")
-# Cópia literal da regex de `parse_m3u8_attributes` do yt-dlp 2026.08.19 (`yt_dlp/utils/_utils.py`), com a
-# âncora `(?:,|$)` e o `[^",]+`. Não edite: ao subir o yt-dlp, confira a função de novo e atualize a versão
-# aqui (o teste diferencial compara com a cópia dela).
+# Literal copy of the regex of `parse_m3u8_attributes` from yt-dlp 2026.08.19 (`yt_dlp/utils/_utils.py`), with the
+# anchor `(?:,|$)` and the `[^",]+`. Do not edit it: when yt-dlp is upgraded, check the function again and update the
+# version here (the differential test compares with its copy).
 _NATIVE_ATTRIBUTE = re.compile(r'(?P<key>[A-Z0-9-]+)=(?P<val>"[^"]+"|[^",]+)(?:,|$)')
-# `URI=` dentro de um valor entre aspas: um leitor que errasse uma aspa veria ali um atributo.
+# `URI=` inside a quoted value: a reader that got a quote wrong would see an attribute there.
 _QUOTED_URI_NAME = re.compile(r"URI\s*=", re.IGNORECASE | re.ASCII)
 
 
 def _native_attributes(text):
-    """O dicionário que o yt-dlp monta da lista de atributos (`parse_m3u8_attributes`): o último nome repetido vale."""
+    """The dictionary yt-dlp builds from the attribute list (`parse_m3u8_attributes`): the last repeated name wins."""
     info = {}
     for key, val in _NATIVE_ATTRIBUTE.findall(text):
         info[key] = val[1:-1] if val.startswith('"') else val
@@ -133,11 +133,11 @@ def _is_uri_name(name):
 
 
 def _attributes(text):
-    """`[(NOME, valor)]` da lista de atributos de uma tag, lida como o yt-dlp lê (`NOME=valor` separados por `,`).
+    """`[(NAME, value)]` of the attribute list of a tag, read the way yt-dlp reads it (`NAME=value` split by `,`).
 
-    Valor entre aspas vai até a aspa seguinte; levantam `_MalformedPlaylistError` as aspas que não fecham,
-    texto depois da aspa que fecha sem uma vírgula, `URI=` dentro das aspas e a barra invertida entre aspas
-    (outro leitor de HLS a leria como escape de aspa ou de barra; recusar é mais simples que escolher um).
+    A quoted value runs to the next quote; these raise `_MalformedPlaylistError`: quotes that do not close,
+    text after the closing quote without a comma, `URI=` inside the quotes and a backslash inside quotes
+    (another HLS reader would read it as an escaped quote or backslash; refusing is simpler than choosing one).
     """
     found, i, size = [], 0, len(text)
     while i < size:
@@ -154,7 +154,7 @@ def _attributes(text):
             close = text.find('"', i + 1)
             if close < 0 or "\\" in text[i + 1 : close] or _QUOTED_URI_NAME.search(text, i + 1, close):
                 raise _MalformedPlaylistError(MALFORMED)
-            # Depois da aspa que fecha, só a vírgula ou o fim: `URI="a"x` o yt-dlp não lê como `URI`.
+            # After the closing quote, only a comma or the end: yt-dlp does not read `URI="a"x` as `URI`.
             if close + 1 < size and text[close + 1] != ",":
                 raise _MalformedPlaylistError(MALFORMED)
             found.append((name, text[i + 1 : close]))
@@ -168,7 +168,7 @@ def _attributes(text):
 
 
 def _is_cdm_key(attributes):
-    """Tag de chave com DRM de CDM: `KEYFORMAT` Widevine/FairPlay/PlayReady ou `URI` `skd://` (FairPlay)."""
+    """Key tag with CDM DRM: `KEYFORMAT` Widevine/FairPlay/PlayReady or `URI` `skd://` (FairPlay)."""
     for name, value in attributes:
         if name == "KEYFORMAT" and value.strip().lower() in CDM_KEYFORMATS:
             return True
@@ -178,19 +178,19 @@ def _is_cdm_key(attributes):
 
 
 def _uri(text):
-    """O endereço como o downloader nativo do yt-dlp o lê; fora do ASCII visível levanta `_MalformedPlaylistError`."""
+    """The address as yt-dlp's native downloader reads it; outside visible ASCII, raises `_MalformedPlaylistError`."""
     if not _URI_TEXT.fullmatch(text):
         raise _MalformedPlaylistError(MALFORMED)
     return text
 
 
 def _tag_uris(line, upper):
-    """Os endereços de uma tag `#EXT…`: os atributos `URI` e `…-URI`, com a chave de CDM recusada.
+    """The addresses of an `#EXT…` tag: the `URI` and `…-URI` attributes, with the CDM key refused.
 
-    O downloader nativo do yt-dlp acha `#EXT-X-KEY` e `#EXT-X-MAP` só pelo começo da linha, sem exigir o
-    `:`, e lê os atributos de `line[11:]`: `#EXT-X-KEYXURI=…` é uma chave para ele. Essas tags sem o `:` no
-    lugar são recusadas. Em toda linha `#EXT`, cada `URI=` do texto cru precisa ser um atributo `URI` achado
-    aqui; o que sobra (num `#EXTINF`, numa tag sem `:`) é recusado.
+    yt-dlp's native downloader finds `#EXT-X-KEY` and `#EXT-X-MAP` only by the start of the line, without
+    requiring the `:`, and reads the attributes from `line[11:]`: `#EXT-X-KEYXURI=…` is a key for it. Those tags
+    without the `:` in place are refused. In every `#EXT` line, each `URI=` of the raw text has to be a `URI`
+    attribute found here; what is left over (in an `#EXTINF`, in a tag without `:`) is refused.
     """
     raw_uris = len(_URI_NAME.findall(line))
     if raw_uris > 1 or (upper.startswith(_PREFIX_TAGS) and upper[_PREFIX_LENGTH : _PREFIX_LENGTH + 1] != ":"):
@@ -210,11 +210,11 @@ def _tag_uris(line, upper):
 
 
 def _require_native_agreement(text, attributes):
-    """Recusa a tag em que o yt-dlp acharia outros endereços que os conferidos.
+    """Refuse the tag where yt-dlp would find addresses other than the checked ones.
 
-    Os atributos `URI`/`…-URI` conferidos, comparados como dicionário (o último nome repetido vale, como no
-    yt-dlp), têm de ser exatamente os de `parse_m3u8_attributes`, nome e valor; um nome de endereço repetido
-    (`KEY-URI` duas vezes) também é recusado, porque cada leitor poderia ficar com um.
+    The checked `URI`/`…-URI` attributes, compared as a dictionary (the last repeated name wins, as in
+    yt-dlp), have to be exactly the ones of `parse_m3u8_attributes`, name and value; a repeated address name
+    (`KEY-URI` twice) is also refused, because each reader could keep a different one.
     """
     pairs = [(name, value) for name, value in attributes if _is_uri_name(name)]
     checked = dict(pairs)
@@ -224,12 +224,12 @@ def _require_native_agreement(text, attributes):
 
 
 def _entries(text):
-    """`(uri, é_playlist)` de cada endereço citado: linhas soltas e os atributos `URI` das tags `#EXT`.
+    """`(uri, is_playlist)` of each address named: bare lines and the `URI` attributes of the `#EXT` tags.
 
-    Linhas em `\r\n`/`\r`/`\n`, as mesmas do `splitlines()` do yt-dlp (as outras quebras dele são recusadas).
-    Levanta `_MalformedPlaylistError` na playlist com controle, separador Unicode, byte que não é UTF-8,
-    endereço fora do ASCII, `URI` repetido ou aspas sem fechar, e `_CdmDrmError` numa chave
-    de DRM de CDM. `é_playlist` marca variante e rendição, que o yt-dlp lê como outra playlist.
+    Lines break at `\r\n`/`\r`/`\n`, the same ones as yt-dlp's `splitlines()` (its other breaks are refused).
+    Raises `_MalformedPlaylistError` for a playlist with a control character, a Unicode separator, a byte that is
+    not UTF-8, an address outside ASCII, a repeated `URI` or an unclosed quote, and `_CdmDrmError` for a
+    CDM DRM key. `is_playlist` marks a variant and a rendition, which yt-dlp reads as another playlist.
     """
     if _CONTROL.search(text):
         raise _MalformedPlaylistError(MALFORMED)
@@ -254,7 +254,7 @@ def _entries(text):
 
 
 def _joined(base, uri):
-    """`uri` contra `base`; o endereço que nem se monta (`https://[::1/`) volta vazio e é recusado como não público."""
+    """`uri` against `base`; one that cannot be built (`https://[::1/`) comes back empty, refused as not public."""
     try:
         return urljoin(base, uri)
     except ValueError:
@@ -262,14 +262,14 @@ def _joined(base, uri):
 
 
 class _Check:
-    """Uma conferência: guarda os hosts já resolvidos para não repetir DNS."""
+    """One check: keeps the hosts already resolved so as not to repeat DNS."""
 
     def __init__(self, origin_host):
         self.origin_host = origin_host
         self.hosts = set()
 
     def address(self, url):
-        """Recusa o endereço que não é HTTPS público na 443 (inclusive pelo DNS)."""
+        """Refuse an address that is not public HTTPS on 443 (also through DNS)."""
         if not http.public_url(url, allow_signed=True) or not _port_443(url):
             raise _refuse(self.origin_host, "uri_not_public", NOT_PUBLIC)
         host = _host(url)
@@ -289,10 +289,10 @@ class _Check:
         self.hosts.add(host)
 
     def playlist(self, url, nested):
-        """Lê a playlist em `url`; devolve `(url_final, variantes)` depois de conferir cada endereço."""
+        """Read the playlist at `url`; return `(final_url, variants)` after checking each address."""
         try:
-            # Pelos bytes, em UTF-8, como o downloader nativo do yt-dlp: o charset declarado (`utf-16`,
-            # `cp037`…) mudaria o texto conferido.
+            # By its bytes, in UTF-8, like yt-dlp's native downloader: the declared charset (`utf-16`,
+            # `cp037`…) would change the text that is checked.
             final, text = web_text.get_text(url, PLAYLIST_MAX_BYTES, encoding="utf-8")
         except ProviderError as error:
             raise _refuse(
@@ -341,7 +341,7 @@ def _vet_hls(url):
 
 
 def _looks_like_mp4(content_type, head):
-    """Tipo de vídeo/binário e a primeira caixa ISO BMFF (bytes 4 a 8: tamanho de 4 bytes, depois o nome)."""
+    """Video/binary type and the first ISO BMFF box (bytes 4 to 8: a size of 4 bytes, then the name)."""
     return content_type.startswith(MP4_TYPES) and head[4:8] in MP4_BOXES
 
 
@@ -358,11 +358,11 @@ def _vet_mp4(url):
 
 
 def vet(url):
-    """A URL que o yt-dlp pode receber (a final, depois dos redirecionamentos conferidos).
+    """The URL that yt-dlp may receive (the final one, after the checked redirects).
 
-    `.m3u8`: a playlist e um nível de variantes são lidos e todo endereço citado precisa ser
-    HTTPS público na 443. Outro caminho (o `.mp4`): o começo do arquivo precisa ser MP4.
-    Levanta `ProviderError` com o próximo passo quando algo não passa.
+    `.m3u8`: the playlist and one level of variants are read, and every address named must be
+    public HTTPS on 443. Another path (the `.mp4`): the start of the file must be MP4.
+    Raises `ProviderError` with the next step when something does not pass.
     """
     if urlsplit(url).path.lower().endswith(".m3u8"):
         return _vet_hls(url)

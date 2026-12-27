@@ -1,6 +1,6 @@
-"""Bordas do servidor do Storyboard: recusas do `POST /__save` (corpo JSON), gravação das
-decisões (colisão de nome, falha no meio, erro do disco), allowlist de arquivos, ping de
-identidade, PID file e o log do servidor de fundo."""
+"""Edges of the Storyboard server: refusals of `POST /__save` (JSON body), writing of the
+decisions (name collision, failure midway, disk error), file allowlist, identity ping,
+PID file and the log of the background server."""
 
 import contextlib
 import errno
@@ -20,9 +20,9 @@ from http.server import SimpleHTTPRequestHandler
 from pathlib import Path, PurePosixPath
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _posix
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 
 from getbrolls import layout, serve
@@ -67,7 +67,7 @@ def _post_save(port, token, body, extra_headers=None):
 
 
 class PostRefusalTests(unittest.TestCase):
-    """Toda recusa do POST responde um JSON `{"error": ...}` e não grava nada."""
+    """Every refusal of the POST answers a JSON `{"error": ...}` and writes nothing."""
 
     def _assert_refusal(self, answer, status, fragment):
         code, raw = answer
@@ -87,12 +87,12 @@ class PostRefusalTests(unittest.TestCase):
                 )
                 self._assert_refusal(
                     _request(
-                        port, "POST", "/outro", body=b"{}", headers={serve.TOKEN_HEADER: token, "Content-Length": "2"}
+                        port, "POST", "/other", body=b"{}", headers={serve.TOKEN_HEADER: token, "Content-Length": "2"}
                     ),
                     404,
                     "Unknown address",
                 )
-                self._assert_refusal(_post_save(port, "errado", b"{}"), 403, "session token")
+                self._assert_refusal(_post_save(port, "wrong", b"{}"), 403, "session token")
                 self._assert_refusal(_post_save(port, "", b"{}"), 403, "session token")
             self.assertFalse((root / "brolls" / "reviews").exists())
 
@@ -163,7 +163,7 @@ class PostRefusalTests(unittest.TestCase):
                     connection.endheaders()
                     connection.send(b"x" * 10)
                     assert connection.sock is not None
-                    # EOF no meio do corpo: o servidor para de drenar e ainda responde.
+                    # EOF in the middle of the body: the server stops draining and still answers.
                     connection.sock.shutdown(socket.SHUT_WR)
                     response = connection.getresponse()
                     self._assert_refusal((response.status, response.read()), 413, "The body is too large")
@@ -178,7 +178,7 @@ class PostRefusalTests(unittest.TestCase):
                 token = server.save_token or ""
                 self._assert_refusal(_post_save(port, token, b"\xff\xfe"), 400, "JSON")
                 self._assert_refusal(_post_save(port, token, b"{nope"), 400, "JSON")
-                for body in (b"[1, 2]", b'"texto"', b"7", b"null"):
+                for body in (b"[1, 2]", b'"text"', b"7", b"null"):
                     with self.subTest(body=body):
                         self._assert_refusal(_post_save(port, token, body), 400, "JSON object")
             self.assertFalse((root / "brolls" / "reviews").exists())
@@ -211,7 +211,7 @@ class PostRefusalTests(unittest.TestCase):
                 self.assertEqual([], list(elsewhere.iterdir()))
                 (root / "brolls" / "reviews").unlink()
                 with patch.object(serve.os, "fdopen", side_effect=OSError(errno.ENOSPC, "No space left on device")):
-                    # o `handle` aberto fica pendurado pelo erro simulado: o `save_review` apaga o arquivo
+                    # the open `handle` is left hanging by the simulated error: `save_review` deletes the file
                     self._assert_refusal(_post_save(port, token, b"{}"), 500, "No space left on device")
             self.assertEqual([], list((root / "brolls" / "reviews").iterdir()))
 
@@ -252,14 +252,14 @@ class AllowlistEdgeTests(unittest.TestCase):
 
 
 class ClientGoneTests(unittest.TestCase):
-    """Cliente que some no meio da resposta (aba fechada, `urlopen` sem ler o corpo) não é falha do servidor."""
+    """A client that goes away mid-answer (closed tab, `urlopen` that never reads the body) is not a server failure."""
 
     LOGGER = "getbrolls.serve"
     CLIENTS = 3
 
     @staticmethod
     def wait_for(condition, seconds=10.0):
-        """Espera `condition()` valer por até `seconds` segundos; devolve o último valor."""
+        """Waits up to `seconds` seconds for `condition()` to hold; returns the last value."""
         deadline = time.monotonic() + seconds
         while not condition() and time.monotonic() < deadline:
             time.sleep(0.02)
@@ -282,9 +282,9 @@ class ClientGoneTests(unittest.TestCase):
                         request = f"GET /previews/big.gif HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
                         sock.sendall(request.encode())
                         sock.recv(64)
-                        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # RST ao fechar
-                # Cada cliente que sumiu deixa uma linha DEBUG: é a condição de espera (e a prova de que o
-                # servidor passou por `handle_error`), sem um tempo fixo.
+                        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # RST on close
+                # Each client that went away leaves one DEBUG line: it is the condition to wait for (and the proof
+                # that the server went through `handle_error`), without a fixed time.
                 self.wait_for(lambda: len(seen.records) >= self.CLIENTS)
                 self.assertEqual((200, b"small"), _request(port, "GET", "/previews/small.gif"))
             self.assertEqual("", err.getvalue())
@@ -302,11 +302,11 @@ class ClientGoneTests(unittest.TestCase):
                     self.assertLogs(self.LOGGER, "DEBUG") as seen,
                 ):
                     try:
-                        raise gone("mensagem que não pode ir para o log")
+                        raise gone("a message that must not go to the log")
                     except gone:
                         server.handle_error(MagicMock(), ("127.0.0.1", 1))
                 self.assertEqual("", err.getvalue())
-                # Uma linha, só com a classe do erro (nunca o texto dele).
+                # One line, only with the class of the error (never its text).
                 self.assertEqual([f"event=client_gone error={gone.__name__}"], [r.getMessage() for r in seen.records])
                 self.assertEqual(["DEBUG"], [r.levelname for r in seen.records])
             err = io.StringIO()
@@ -318,7 +318,7 @@ class ClientGoneTests(unittest.TestCase):
             self.assertIn("ValueError: a real failure", err.getvalue())
 
     def test_the_line_is_debug_only(self):
-        # Sem DEBUG (o padrão do log é INFO) a linha não existe: nada em INFO ou acima, e nenhum traceback.
+        # Without DEBUG (the log default is INFO) the line does not exist: nothing at INFO or above, and no traceback.
         with tempfile.TemporaryDirectory() as tmp, _serving(_project(tmp)) as (server, _port):
             err = io.StringIO()
             with contextlib.redirect_stderr(err), self.assertNoLogs(self.LOGGER, "INFO"):
@@ -368,7 +368,7 @@ class TargetResolutionTests(unittest.TestCase):
             handler.clip_roots = ()
             with patch.object(SimpleHTTPRequestHandler, "translate_path", return_value="/elsewhere/x.mp4"):
                 self.assertIsNone(handler._logical_parts("/clips/x.mp4"))
-                # camada de layout 1: sem partes lógicas, vale a tradução da stdlib
+                # layout 1 layer: without logical parts, the stdlib translation applies
                 self.assertEqual("/elsewhere/x.mp4", handler.translate_path("/clips/x.mp4"))
 
     def test_a_non_clips_path_keeps_the_stock_translation_in_layout_one(self):
@@ -417,7 +417,7 @@ class SaveReviewEdgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             brolls = self._brolls(tmp)
             victim = Path(tmp) / "victim.txt"
-            victim.write_text("nao mexer", encoding="utf-8")
+            victim.write_text("do not touch", encoding="utf-8")
             real_open = os.open
 
             def racing_open(path, flags, mode=0o777):
@@ -431,7 +431,7 @@ class SaveReviewEdgeTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "is a symbolic link"),
             ):
                 serve.save_review(brolls, {"n": 1})
-            self.assertEqual("nao mexer", victim.read_text(encoding="utf-8"))
+            self.assertEqual("do not touch", victim.read_text(encoding="utf-8"))
 
     def test_an_os_error_on_open_becomes_a_value_error_with_the_reason(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -485,7 +485,7 @@ class SaveReviewEdgeTests(unittest.TestCase):
                 serve.save_review(brolls, {"n": 1})
             self.assertEqual(errno.ENOSPC, ctx.exception.errno)
             self.assertEqual(1, closed.call_count)
-            with self.assertRaises(OSError):  # o descritor devolvido ao SO não é mais válido
+            with self.assertRaises(OSError):  # the descriptor given back to the OS is no longer valid
                 os.fstat(closed.call_args.args[0])
             self.assertEqual([], list((brolls / "reviews").iterdir()))
 
@@ -494,7 +494,7 @@ class SaveReviewEdgeTests(unittest.TestCase):
             brolls = self._brolls(tmp)
             with (
                 patch.object(serve.os, "fdopen", side_effect=OSError(errno.ENOSPC, "No space left on device")),
-                patch.object(serve.effects, "unlink", side_effect=PermissionError(errno.EACCES, "em uso")),
+                patch.object(serve.effects, "unlink", side_effect=PermissionError(errno.EACCES, "in use")),
                 self.assertRaises(OSError) as ctx,
             ):
                 serve.save_review(brolls, {"n": 1})
@@ -523,7 +523,7 @@ class SaveReviewEdgeTests(unittest.TestCase):
                 patch.object(serve.os, "close", wraps=os.close) as closed,
                 self.assertRaises(OSError) as ctx,
             ):
-                serve._write_private_text(target, "texto")
+                serve._write_private_text(target, "text")
             self.assertEqual(errno.ENOSPC, ctx.exception.errno)
             self.assertEqual(1, closed.call_count)
             with self.assertRaises(OSError):
@@ -537,9 +537,9 @@ class SaveReviewEdgeTests(unittest.TestCase):
                 patch.object(serve.os, "close", wraps=os.close) as closed,
                 self.assertRaises(PermissionError),
             ):
-                serve._write_private_text(target, "texto")
+                serve._write_private_text(target, "text")
             self.assertEqual(1, closed.call_count)
-            with self.assertRaises(OSError):  # o descritor devolvido ao SO não é mais válido
+            with self.assertRaises(OSError):  # the descriptor given back to the OS is no longer valid
                 os.fstat(closed.call_args.args[0])
 
 
@@ -552,8 +552,8 @@ def _ping_answer(payload):
 class PingTests(unittest.TestCase):
     def test_missing_port_or_session_never_opens_a_socket(self):
         with patch.object(serve, "_open_ping") as opened:
-            self.assertFalse(serve._ping(None, "sessao"))
-            self.assertFalse(serve._ping(0, "sessao"))
+            self.assertFalse(serve._ping(None, "my-session"))
+            self.assertFalse(serve._ping(0, "my-session"))
             self.assertFalse(serve._ping(8767, ""))
             self.assertFalse(serve._ping(8767, None))
             self.assertFalse(serve._ping(8767, 12345))
@@ -564,7 +564,7 @@ class PingTests(unittest.TestCase):
             patch.object(serve, "_valid_ping_target", return_value=False),
             patch.object(serve, "_open_ping") as opened,
         ):
-            self.assertFalse(serve._ping(8767, "sessao"))
+            self.assertFalse(serve._ping(8767, "my-session"))
         opened.assert_not_called()
 
     def test_valid_ping_target_pins_scheme_and_host(self):
@@ -576,22 +576,22 @@ class PingTests(unittest.TestCase):
 
     def test_only_a_matching_string_session_counts(self):
         cases = [
-            (json.dumps({"session": "sessao"}).encode(), True),
-            (json.dumps({"session": "outra"}).encode(), False),
+            (json.dumps({"session": "my-session"}).encode(), True),
+            (json.dumps({"session": "other"}).encode(), False),
             (json.dumps({"session": 7}).encode(), False),
             (json.dumps({"port": 1}).encode(), False),
-            (json.dumps(["sessao"]).encode(), False),
-            (b"isto nao e json", False),
+            (json.dumps(["my-session"]).encode(), False),
+            (b"this is not json", False),
             (b"\xff\xfe", False),
         ]
         for payload, expected in cases:
             with self.subTest(payload=payload), patch.object(serve, "_open_ping", _ping_answer(payload)):
-                self.assertIs(expected, serve._ping(8767, "sessao"))
+                self.assertIs(expected, serve._ping(8767, "my-session"))
 
     def test_network_errors_are_not_the_server(self):
-        for error in (urllib.error.URLError("recusado"), ConnectionRefusedError(), TimeoutError()):
+        for error in (urllib.error.URLError("refused"), ConnectionRefusedError(), TimeoutError()):
             with self.subTest(error=type(error).__name__), patch.object(serve, "_open_ping", side_effect=error):
-                self.assertFalse(serve._ping(8767, "sessao"))
+                self.assertFalse(serve._ping(8767, "my-session"))
 
     def test_the_url_and_timeout_come_from_the_arguments(self):
         opener = _ping_answer(json.dumps({"session": "s"}).encode())
@@ -693,7 +693,7 @@ class PidFileTests(unittest.TestCase):
             root = _project(tmp)
             pid_file = root / "brolls" / serve.PID_FILE
             self.assertIsNone(serve.read_pid(root))
-            for text in ("não é json", "[1, 2]", '"texto"', "7", ""):
+            for text in ("not json", "[1, 2]", '"text"', "7", ""):
                 with self.subTest(text=text):
                     pid_file.write_text(text, encoding="utf-8")
                     self.assertIsNone(serve.read_pid(root))
@@ -721,7 +721,7 @@ class PidFileTests(unittest.TestCase):
             try:
                 link.symlink_to(real, target_is_directory=True)
             except (OSError, NotImplementedError):
-                self.skipTest("sem permissão para criar link simbólico")
+                self.skipTest("no permission to create a symbolic link")
             (real / "brolls" / serve.PID_FILE).write_text(json.dumps({"pid": 4, "port": 9}), encoding="utf-8")
             with patch.object(serve, "_ours", return_value=True):
                 through_link, direct = serve.state(link), serve.state(real)
@@ -734,18 +734,18 @@ class LogHelpersTests(unittest.TestCase):
         self.assertFalse(serve._payload_in(""))
         self.assertFalse(serve._payload_in("Traceback (most recent call last):\n  boom\n"))
         self.assertFalse(serve._payload_in('[1, 2]\n{"x": 1}\n{"port": 0}\n7\n'))
-        self.assertTrue(serve._payload_in('ruído\n{"x": 1}\n{"port": 8767, "session": "s"}\n'))
+        self.assertTrue(serve._payload_in('noise\n{"x": 1}\n{"port": 8767, "session": "s"}\n'))
 
     def test_tail_keeps_only_the_last_lines_and_nothing_when_empty(self):
         self.assertEqual("", serve._tail(""))
         self.assertEqual("", serve._tail("  \n \n"))
-        text = "\n".join(f"linha {i}" for i in range(30))
+        text = "\n".join(f"line {i}" for i in range(30))
         tail = serve._tail(text)
         self.assertTrue(tail.startswith("\n\nLast lines of the log:\n"))
-        self.assertIn("linha 29", tail)
-        self.assertIn("linha 10", tail)
-        self.assertNotIn("linha 9\n", tail)
-        self.assertEqual("\n\nLast lines of the log:\nlinha 2", serve._tail("linha 1\nlinha 2", lines=1))
+        self.assertIn("line 29", tail)
+        self.assertIn("line 10", tail)
+        self.assertNotIn("line 9\n", tail)
+        self.assertEqual("\n\nLast lines of the log:\nline 2", serve._tail("line 1\nline 2", lines=1))
 
     def test_rotation_keeps_exactly_the_last_megabyte(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -759,10 +759,10 @@ class LogHelpersTests(unittest.TestCase):
     def test_rotation_failure_never_raises_and_keeps_the_log(self):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / serve.LOG_FILE
-            log.write_text("saída anterior\n", encoding="utf-8")
-            with patch.object(serve.os, "open", side_effect=OSError(errno.ENOSPC, "cheio")):
+            log.write_text("previous output\n", encoding="utf-8")
+            with patch.object(serve.os, "open", side_effect=OSError(errno.ENOSPC, "full")):
                 self.assertIsNone(serve._rotate_log(log))
-            self.assertEqual("saída anterior\n", log.read_text(encoding="utf-8"))
+            self.assertEqual("previous output\n", log.read_text(encoding="utf-8"))
             self.assertFalse((Path(tmp) / serve.LOG_ROTATE_FILE).exists())
 
 
@@ -796,12 +796,12 @@ class StartBackgroundFailureTests(unittest.TestCase):
     def test_a_child_that_died_reports_the_log_tail_and_writes_no_pid_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project(tmp)
-            log = "Traceback (most recent call last):\nOSError: porta tomada\n"
+            log = "Traceback (most recent call last):\nOSError: port taken\n"
             with self._popen(root / "brolls", log, poll=1), self.assertRaises(ValueError) as ctx:
                 serve.start_background(root, port=0)
             msg = str(ctx.exception)
             self.assertIn("did not start", msg)
-            self.assertIn("OSError: porta tomada", msg)
+            self.assertIn("OSError: port taken", msg)
             self.assertIn(f"/brolls/{serve.LOG_FILE}", msg)
             self.assertNotIn(str(root / "brolls"), msg)
             self.assertFalse((root / "brolls" / serve.PID_FILE).exists())
@@ -812,19 +812,19 @@ class StartBackgroundFailureTests(unittest.TestCase):
             root = _project(tmp)
             with (
                 patch.object(serve, "BACKGROUND_TIMEOUT", 0.0),
-                self._popen(root / "brolls", "iniciando...\n", poll=None),
+                self._popen(root / "brolls", "starting...\n", poll=None),
                 self.assertRaises(ValueError) as ctx,
             ):
                 serve.start_background(root, port=0)
             self.seen["process"].terminate.assert_called_once_with()
             self.assertIn("did not answer in time", str(ctx.exception))
-            self.assertIn("iniciando...", str(ctx.exception))
+            self.assertIn("starting...", str(ctx.exception))
             self.assertFalse((root / "brolls" / serve.PID_FILE).exists())
 
     def test_log_noise_before_the_payload_is_skipped_and_urls_default_from_the_port(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = _project(tmp)
-            log = 'aviso qualquer\n{"sem": "porta"}\n[1]\n{"port": 4321, "session": "sess"}\n'
+            log = 'some warning\n{"no": "port"}\n[1]\n{"port": 4321, "session": "sess"}\n'
             with self._popen(root / "brolls", log, poll=None):
                 result = serve.start_background(root, port=0)
             self.assertEqual(4321, result["port"])
@@ -833,7 +833,7 @@ class StartBackgroundFailureTests(unittest.TestCase):
             self.assertEqual(4242, result["pid"])
             self.assertFalse(result["already_running"])
             self.assertEqual(result["pid"], json.loads((root / "brolls" / serve.PID_FILE).read_text())["pid"])
-            if os.name == "nt":  # o Windows destaca o filho com `creationflags` e não conhece `start_new_session`
+            if os.name == "nt":  # Windows detaches the child with `creationflags` and does not know `start_new_session`
                 self.assertEqual(0x00000008 | 0x00000200, self.seen["kwargs"]["creationflags"])
                 self.assertNotIn("start_new_session", self.seen["kwargs"])
             else:
@@ -877,14 +877,14 @@ class ChildEnvironmentTests(unittest.TestCase):
             {"PATH": "/bin", "HOME": "/h", "PYTHONIOENCODING": "utf-8", serve.CHILD_ENV: serve.SERVE_CHILD_TOKEN},
             environment,
         )
-        self.assertIn("PEXELS_API_KEY", source)  # a cópia não toca o original
+        self.assertIn("PEXELS_API_KEY", source)  # the copy does not touch the original
 
     def test_a_checkout_prepends_its_scripts_and_an_installed_package_drops_pythonpath(self):
-        scripts = PurePosixPath("/repo/scripts")  # o texto é o que importa: `Path` viraria `\\repo\\scripts` no Windows
-        with_scripts = serve._child_environment({"PYTHONPATH": "/outro"}, scripts)
-        self.assertEqual("/repo/scripts" + os.pathsep + "/outro", with_scripts["PYTHONPATH"])
+        scripts = PurePosixPath("/repo/scripts")  # the text matters: `Path` would give `\\repo\\scripts` on Windows
+        with_scripts = serve._child_environment({"PYTHONPATH": "/other"}, scripts)
+        self.assertEqual("/repo/scripts" + os.pathsep + "/other", with_scripts["PYTHONPATH"])
         self.assertEqual("/repo/scripts", serve._child_environment({}, scripts)["PYTHONPATH"])
-        self.assertNotIn("PYTHONPATH", serve._child_environment({"PYTHONPATH": "/outro"}, None))
+        self.assertNotIn("PYTHONPATH", serve._child_environment({"PYTHONPATH": "/other"}, None))
 
 
 class RunTests(unittest.TestCase):

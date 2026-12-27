@@ -1,8 +1,8 @@
-"""A redação de log e de diagnóstico tem custo linear e saída de tamanho limitado, com qualquer entrada.
+"""The redaction of the log and of the diagnostics has linear cost and output of limited size, with any input.
 
-Cada linha do `getbrolls.log` e do `diagnostics.jsonl` passa por `labels.text` e `labels.outside`. Uma entrada
-hostil (uma linha de 1 MB, mil quase-acertos de uma pasta, uma corrida de `%2F` ou de escapes, um caminho
-de 200 mil níveis, `/,/,/,…`) não pode travar o comando nem gerar uma linha maior que o teto.
+Each line of `getbrolls.log` and of `diagnostics.jsonl` goes through `labels.text` and `labels.outside`. A hostile
+input (a line of 1 MB, a thousand near misses of a folder, a run of `%2F` or of escapes, a path 200 thousand
+levels deep, `/,/,/,…`) must not hang the command or produce a line over the limit.
 """
 
 import json
@@ -15,16 +15,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _timing import best_of as best_sample
 
 from getbrolls import labels, logs, runtime
 
 
 def tracing() -> bool:
-    """A execução está sob um rastreador (cobertura: `sys.settrace` ou `sys.monitoring`), que deixa o código
-    de três a dez vezes mais lento."""
+    """The run is under a tracer (coverage: `sys.settrace` or `sys.monitoring`), which makes the code three to ten
+    times slower."""
     if sys.gettrace() is not None:
         return True
     monitoring = getattr(sys, "monitoring", None)
@@ -32,11 +32,11 @@ def tracing() -> bool:
 
 
 def scaled(seconds: float) -> float:
-    """O teto absoluto `seconds`, ampliado seis vezes sob rastreio."""
+    """The absolute limit `seconds`, six times larger under tracing."""
     return seconds * (6 if tracing() else 1)
 
 
-# 0,2 s nesta máquina; o teto do teste dá folga para uma máquina de CI lenta.
+# 0.2 s on this machine; the limit of the test leaves room for a slow CI machine.
 BUDGET_S = 1.0
 
 
@@ -52,24 +52,24 @@ class RedactionCostTests(unittest.TestCase):
 
     def hostile(self):
         gb = str(self.gbhome)
-        under = labels.INPUT_MAX - 64  # o maior texto que ainda é redigido
+        under = labels.INPUT_MAX - 64  # the longest text that is still redacted
         near = {
-            "quase-acertos (no teto)": ((gb + "x/") * (under // (len(gb) + 2)))[:under],
-            "acertos (no teto)": ((gb + "/a ") * (under // (len(gb) + 3)))[:under],
-            "barra e vírgula (no teto)": ("/," * (under // 2))[:under],
-            "%2F (no teto)": ("%2F" * (under // 3))[:under],
+            "near misses (at the limit)": ((gb + "x/") * (under // (len(gb) + 2)))[:under],
+            "hits (at the limit)": ((gb + "/a ") * (under // (len(gb) + 3)))[:under],
+            "slash and comma (at the limit)": ("/," * (under // 2))[:under],
+            "%2F (at the limit)": ("%2F" * (under // 3))[:under],
         }
         return {
             **near,
-            "1 MB sem espaço": "x" * 1_000_000,
-            "1 MB de palavras": "palavra " * 125_000,
-            "quase-acertos": (gb + "x/") * 20_000,
-            "acertos": (gb + "/a ") * 20_000,
+            "1 MB without a space": "x" * 1_000_000,
+            "1 MB of words": "wording " * 125_000,
+            "near misses": (gb + "x/") * 20_000,
+            "hits": (gb + "/a ") * 20_000,
             "%2F": "%2F" * 300_000,
             "escapes": "\\\\/" * 400_000,
-            "caminho fundo": "/" + "/".join(["d"] * 200_000),
-            "barra e vírgula": "/," * 400_000,
-            "barra e parêntese": "/(" * 400_000,
+            "deep path": "/" + "/".join(["d"] * 200_000),
+            "slash and comma": "/," * 400_000,
+            "slash and parenthesis": "/(" * 400_000,
         }
 
     def timed(self, call, text):
@@ -80,7 +80,7 @@ class RedactionCostTests(unittest.TestCase):
             with self.subTest(name=name):
                 spent, out = self.timed(logs._format_value, text)
                 self.assertLess(spent, scaled(BUDGET_S))
-                # O teto vale para o texto; as aspas e os escapes do JSON vêm por cima.
+                # The limit applies to the text; the quotes and the escapes of the JSON come on top.
                 shown = json.loads(out) if out.startswith('"') else out
                 self.assertLessEqual(len(shown), logs._MAX_VALUE_CHARS)
 
@@ -112,19 +112,19 @@ class EveryRegexCostTests(unittest.TestCase):
     """Each pattern of the credential and path redaction, with the input that is worst for it, at the cap of the
     redaction itself (65,536 characters): through `runtime.redact`, `labels.message_of` and `labels.for_log`."""
 
-    # A garantia é o crescimento, não o relógio: um custo linear quadruplica quando o texto quadruplica, um
-    # quadrático multiplica por dezesseis (seis fica entre os dois, longe do ruído de um e do outro). O tempo é
-    # o de CPU do processo (`time.process_time`), não o de parede: outra suíte na mesma máquina (o gate de outra
-    # tarefa, a cobertura) rouba tempo de parede de qualquer amostra, mas não muda quanto trabalho a redação
-    # faz. Cada rodada mede o quarto e o inteiro lado a lado e a razão é a menor de `ROUNDS` rodadas, nunca a
-    # de dois mínimos tirados em momentos diferentes. O teto absoluto fica generoso: o rastreio da cobertura
-    # deixa o mesmo código linear mais lento sem que isso seja um defeito.
+    # The guarantee is the growth, not the clock: a linear cost is four times as large when the text is four times as
+    # long, a quadratic one is sixteen times (six sits between the two, far from the noise of both). The time is
+    # the CPU time of the process (`time.process_time`), not the wall clock: another suite on the same machine (the
+    # gate of another task, the coverage) steals wall-clock time from any sample, but does not change how much work the
+    # redaction does. Each round measures the quarter and the whole side by side and the ratio is the smallest of
+    # `ROUNDS` rounds, never that of two minimums taken at different moments. The absolute limit stays generous: the
+    # tracing of the coverage makes the same linear code slower without that being a defect.
     LIMIT_S = 1.0
-    FAST_S = 0.1  # abaixo disto no tamanho cheio não há o que medir: o ruído do relógio vale mais que o custo
+    FAST_S = 0.1  # below this at full size there is nothing to measure: the clock noise is larger than the cost
     GROWTH_MAX = 6.0
     SMALL_DIVISOR = 4
-    SMALL_FLOOR_S = 0.025  # o quarto do texto roda em ~20 ms: abaixo disto o ruído do relógio infla a razão
-    ROUNDS = 5  # rodadas de (quarto, inteiro); a menor razão e o menor inteiro contam
+    SMALL_FLOOR_S = 0.025  # the quarter of the text runs in ~20 ms: below this the clock noise inflates the ratio
+    ROUNDS = 5  # rounds of (quarter, whole); the smallest ratio and the smallest whole count
 
     def setUp(self):
         tmp = Path(tempfile.mkdtemp(prefix="gb-cost-"))
@@ -213,8 +213,9 @@ class EveryRegexCostTests(unittest.TestCase):
         return time.process_time() - started
 
     def assert_cheap(self, name, call, text):
-        """`call(text)` cabe no teto absoluto e cresce em linha reta: o tempo do texto cheio, dividido pelo do mesmo
-        texto com um quarto do tamanho (`hostile`), fica abaixo de `GROWTH_MAX`. Abaixo de `FAST_S` não se mede."""
+        """`call(text)` stays under the absolute limit and grows linearly: the time of the full text, divided by that
+        of the same text at a quarter of the size (`hostile`), stays below `GROWTH_MAX`. Below `FAST_S`, the growth is
+        not measured."""
         full = self.cpu_time(call, text)
         if full < scaled(self.FAST_S):
             return
@@ -226,11 +227,13 @@ class EveryRegexCostTests(unittest.TestCase):
             full = min(full, now)
             growth = min(growth, now / max(small, self.SMALL_FLOOR_S))
         self.assertLess(full, scaled(self.LIMIT_S), f"{name}: {full:.2f} s")
-        self.assertLess(growth, self.GROWTH_MAX, f"{name}: x{growth:.1f} ao quadruplicar o texto ({full:.2f} s)")
+        self.assertLess(
+            growth, self.GROWTH_MAX, f"{name}: x{growth:.1f} with the text four times as long ({full:.2f} s)"
+        )
 
     def test_the_check_catches_a_quadratic_cost_and_passes_a_linear_one(self):
-        # A conferência da própria conferência, com um relógio de mentira: 0,8 s no texto cheio; o quadrático
-        # gasta um dezesseis avos disso no quarto, o linear um quarto.
+        # The check of the check itself, with a fake clock: 0.8 s for the full text; the quadratic cost spends one
+        # sixteenth of that on the quarter, the linear one a quarter.
         clock = [0.0]
 
         def costing(power):
@@ -242,7 +245,7 @@ class EveryRegexCostTests(unittest.TestCase):
         name = "name prefix: letters"
         with patch.object(time, "process_time", side_effect=lambda: clock[0]):
             self.assert_cheap(name, costing(1), self.hostile()[name])
-            with self.assertRaisesRegex(AssertionError, "ao quadruplicar"):
+            with self.assertRaisesRegex(AssertionError, "four times as long"):
                 self.assert_cheap(name, costing(2), self.hostile()[name])
 
     def test_redact_is_cheap_with_every_hostile_input(self):
@@ -268,7 +271,7 @@ class EveryRegexCostTests(unittest.TestCase):
 
 
 class SiblingProbeTests(unittest.TestCase):
-    """The sibling check (`Projeto 2` next to `Projeto`) asks the disk at most a few times per text: a slow disk
+    """The sibling check (`Project 2` next to `Project`) asks the disk at most a few times per text: a slow disk
     (a network `$GB_HOME`) never makes a log line slow."""
 
     def test_a_slow_disk_is_asked_a_bounded_number_of_times(self):
@@ -291,7 +294,7 @@ class SiblingProbeTests(unittest.TestCase):
             shown = labels.text(unit * 200)
         self.assertEqual(200, shown.count("$GB_HOME a b c"))
         self.assertGreater(len(calls), 0)
-        self.assertLessEqual(len(calls), 16, f"{len(calls)} consultas ao disco")
+        self.assertLessEqual(len(calls), 16, f"{len(calls)} disk queries")
 
     def test_many_different_names_after_the_folder_cost_the_same_cap(self):
         tmp = Path(tempfile.mkdtemp(prefix="gb-sib-"))
@@ -304,11 +307,11 @@ class SiblingProbeTests(unittest.TestCase):
             calls.append(path)
             return False
 
-        text = "".join(f"{root} nome{index} e mais\n" for index in range(300))
+        text = "".join(f"{root} name{index} and more\n" for index in range(300))
         with patch.dict(os.environ, {"GB_HOME": str(root)}), patch("os.path.lexists", side_effect=slow):
             shown = labels.text(text)
-        self.assertEqual(300, shown.count("$GB_HOME nome"))
-        self.assertLessEqual(len(calls), 16, f"{len(calls)} consultas ao disco")
+        self.assertEqual(300, shown.count("$GB_HOME name"))
+        self.assertLessEqual(len(calls), 16, f"{len(calls)} disk queries")
 
     def test_the_same_name_is_asked_once_per_text(self):
         tmp = Path(tempfile.mkdtemp(prefix="gb-sib-"))
@@ -322,8 +325,8 @@ class SiblingProbeTests(unittest.TestCase):
             return False
 
         with patch.dict(os.environ, {"GB_HOME": str(root)}), patch("os.path.lexists", side_effect=slow):
-            shown = labels.text(f"{root} a, fim\n" * 200)
-        self.assertEqual(200, shown.count("$GB_HOME a, fim"))
+            shown = labels.text(f"{root} a, end\n" * 200)
+        self.assertEqual(200, shown.count("$GB_HOME a, end"))
         # Two names can follow it (`a` and `a,`), each asked once for the 200 lines.
         self.assertEqual([f"{root} a", f"{root} a,"], calls)
 
@@ -334,9 +337,9 @@ class SiblingProbeTests(unittest.TestCase):
         root.mkdir()
         Path(f"{root} 2").mkdir()
         with patch.dict(os.environ, {"GB_HOME": str(root)}):
-            shown = labels.text(f"em {root} 2 e em {root} a b c d e f g h i j, fim")
+            shown = labels.text(f"in {root} 2 and in {root} a b c d e f g h i j, end")
         self.assertNotIn("$GB_HOME 2", shown)
-        self.assertIn("e em $GB_HOME a b c", shown)
+        self.assertIn("and in $GB_HOME a b c", shown)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
-"""Plano de cena: o roteiro lido contra as pastas do projeto.
+"""Scene plan: the script read against the folders of the project.
 
-Por cena, diz que componentes ela pede (e se existem), que beats ela gera, onde
-cada camada entra na fala (âncora) e uma impressão digital estável do conteúdo.
-É a única leitura que o `sync` e os exporters (subprojeto C) usam: plugin nenhum
-varre pasta sozinho. Nada aqui levanta por causa de um nome de componente: a
-linha vira `invalid` e o problema vai para `problems`.
+For each scene, it gives the components that the scene asks for (and whether they exist), the beats
+that the scene creates, where each layer enters the line (anchor) and a stable fingerprint of the content.
+It is the only reading that `sync` and the exporters use: no plugin
+scans a folder on its own. Nothing here raises because of a component name: the
+row becomes `invalid` and the problem goes to `problems`.
 """
 
 import hashlib
@@ -15,39 +15,39 @@ from .roteiro import ASPECT_TO_FORMAT, canonical, fold, spoken_words, take_probl
 from .sdk import schemas
 
 BRAND_WORDS = ("logo", "marca", "cta")
-# Lado esquerdo do SPLIT é sempre `-a`, o direito sempre `-b`: o id não muda quando
-# um lado vira apresentador ou volta a ser b-roll.
+# The left side of SPLIT is always `-a`, the right one always `-b`: the id does not change when
+# a side becomes the presenter or goes back to B-roll.
 SIDES = ("a", "b")
 _LAYER_KIND = {"SFX": "sfx", "MUSICA": "musica", "COMP": "composicao"}
-# Versão da forma do plano (exporters) e da entrada dos hashes: mudar a forma sobe o número.
-# A forma 2 acrescenta `words`, `layout.full_role` e `layout.slots`; a 3 troca `meta.direcao` por
-# `meta.estilo`. O hash não muda.
+# Version of the plan's shape (exporters) and of the input of the hashes: changing the shape raises the number.
+# Shape 2 adds `words`, `layout.full_role` and `layout.slots`; shape 3 replaces `meta.direcao` with
+# `meta.estilo`. The hash does not change.
 HASH_VERSION = 1
 
 
 def plan_version():
-    """A versão corrente da forma do plano, lida do schema do plano de export.
+    """The current version of the plan's shape, read from the schema of the export plan.
 
-    Vem de `plan_version.default`; na falta dele, o piso."""
+    It comes from `plan_version.default`; without it, the minimum."""
     return schemas.version("export_plan", "plan_version")
 
 
 META_KEYS = ("aspecto", "legenda", "duracao_alvo_s", "genero", "tema", "cliente", "estilo")
-# Papel da vaga única de `[FULL: x]` por `full_role`.
+# Role of the single slot of `[FULL: x]` by `full_role`.
 _FULL_SLOT = {"beat": "broll", "marca": "brand", "cartela": "card"}
 
 
 def digest(value):
-    """sha256 de um JSON canônico (chaves ordenadas, sem espaço): o mesmo em qualquer máquina."""
+    """sha256 of a canonical JSON (sorted keys, no spaces): the same on any machine."""
     raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def scene_fingerprint(scene, project):
-    """O que a pessoa revisou numa cena, sem id nem formatação: título, diretivas, fala e notas.
+    """What the person reviewed in a scene, without the id or the formatting: title, directives, line and notes.
 
-    Entra também o papel do `[FULL: x]` (`full_role`): ele depende de `assets/marca`,
-    fora do texto, e trocar beat por marca aposenta um beat — a revisão tem que cair.
+    The role of `[FULL: x]` (`full_role`) goes in too: it depends on `assets/marca`,
+    outside the text, and replacing a beat with a brand retires a beat, so the review has to lapse.
     """
     return {
         "v": HASH_VERSION,
@@ -67,9 +67,9 @@ def scene_fingerprint(scene, project):
 
 
 def _presenter(side):
-    """(é apresentador, take, descrição, erro do take) de um lado de SPLIT: `A-ROLL[: take]` ou `UGC: descrição`.
+    """(is presenter, take, description, take error) of one side of SPLIT: `A-ROLL[: take]` or `UGC: description`.
 
-    O take do lado passa pela mesma gramática do take do layout (`roteiro.take_problem`).
+    The take of the side goes through the same grammar as the take of the layout (`roteiro.take_problem`).
     """
     head, _, rest = side.partition(":")
     kind = canonical(head)
@@ -82,20 +82,20 @@ def _presenter(side):
 
 
 def _is_brand(project, target):
-    """FULL é componente de marca (sem beat) quando é palavra de marca ou arquivo de `assets/marca`."""
+    """FULL is a brand component (no beat) when it is a brand word or a file in `assets/marca`."""
     if fold(target) in BRAND_WORDS:
         return True
     if not assets.valid_name(target):
-        return False  # "cidade à noite, 1998" não é nome de arquivo: é alvo de b-roll
+        return False  # "city at night, 1998" is not a file name: it is a B-roll target
     try:
         return assets.resolve(project, "marca", target)["status"] == "found"
     except ValueError:
-        return True  # existe arquivo de marca com esse nome, ambíguo ou fora da pasta: a linha do componente explica
+        return True  # a brand file with this name exists, ambiguous or outside the folder: the component row explains
 
 
 def full_role(project, layout):
-    """Papel de `[FULL: x]`: "cartela" (texto entre aspas), "marca" (componente, sem beat) ou "beat";
-    None fora de FULL."""
+    """Role of `[FULL: x]`: "cartela" (text in quotes), "marca" (component, no beat) or "beat";
+    None outside FULL."""
     if layout.kind != "FULL":
         return None
     if layout.quoted[0]:
@@ -104,10 +104,10 @@ def full_role(project, layout):
 
 
 def _aroll_name(scene_id, take, side=None):
-    """`aroll/cNN[-lado][-take].<ext>`; sem id ainda, sem nome (o sync dá o id).
+    """`aroll/cNN[-side][-take].<ext>`; without an id yet, no name (sync gives the id).
 
-    O lado só entra quando os dois lados do SPLIT são apresentador: senão os dois
-    cairiam no mesmo arquivo.
+    The side goes in only when both sides of the SPLIT are presenters: without it, both
+    would land on the same file.
     """
     if not scene_id:
         return None
@@ -117,7 +117,7 @@ def _aroll_name(scene_id, take, side=None):
 def _component(  # noqa: PLR0913 - one keyword per row field the caller knows
     project, directive, kind, name, *, prompt=None, side=None, take=None, error=None
 ):  # pylint: disable=too-many-arguments,too-many-positional-arguments  # one keyword per row field the caller knows
-    """Linha de componente; `side` ("a"/"b") só em apresentador de SPLIT e `take` só em A-ROLL; None no resto."""
+    """Component row; `side` ("a"/"b") only for a SPLIT presenter and `take` only for A-ROLL; None otherwise."""
     row = {
         "directive": directive.kind, "kind": kind, "name": name, "line": directive.line, "prompt": prompt,
         "side": side, "take": take, "status": "pending", "path": None, "origin": None, "license": None,
@@ -179,13 +179,13 @@ def _components(project, scene):
 
 
 def _beat_targets(project, scene):
-    """[(id do beat, alvo)] da cena; id None enquanto a cena não tem id."""
+    """[(beat id, target)] of the scene; the id is None while the scene has no id."""
     layout, scene_id = scene.layout, scene.scene_id
     if layout.kind == "BROLL":
         return [(scene_id, layout.args[0])]
     if layout.kind == "FULL":
         if full_role(project, layout) != "beat":
-            return []  # cartela de texto ou marca: componente, não busca
+            return []  # a text title card or a brand: a component, not a search
         return [(scene_id, layout.args[0])]
     if layout.kind == "SPLIT":
         return [
@@ -197,13 +197,13 @@ def _beat_targets(project, scene):
 
 
 def _slot(slot, role, text, **extra):
-    """Uma vaga do layout: onde a mídia entra, e o que a preenche (beat, apresentador ou componente)."""
+    """One slot of the layout: where the media goes in, and what fills it (beat, presenter or component)."""
     row = {"slot": slot, "role": role, "text": text, "beat_id": None, "take": None, "prompt": None, "component": None}
     return {**row, **extra}
 
 
 def _presenter_slot(slot, text, rows):
-    """Vaga de apresentador; `component` = índice da linha `aroll` do mesmo lado em `components`."""
+    """Presenter slot; `component` = index of the `aroll` row of the same side in `components`."""
     _, take, prompt, _ = _presenter(text)
     side = slot if slot in SIDES else None
     index = next((i for i, r in enumerate(rows) if r["kind"] == "aroll" and r["side"] == side), None)
@@ -211,11 +211,11 @@ def _presenter_slot(slot, text, rows):
 
 
 def slots(project, scene, components):
-    """Vagas de mídia do layout: `a`/`b` no SPLIT (esquerda/topo, direita/baixo), `main` no resto.
+    """Media slots of the layout: `a`/`b` in SPLIT (left/top, right/bottom), `main` otherwise.
 
-    Mesma regra de `_beat_targets`: lado entre aspas é cartela, apresentador é
-    `presenter`, o resto é b-roll com o beat `cNN-a|b`. `component` aponta a linha de
-    `components` que preenche a vaga (apresentador ou marca); None no resto.
+    Same rule as `_beat_targets`: a side in quotes is a title card, a presenter is
+    `presenter`, the rest is B-roll with the beat `cNN-a|b`. `component` points to the row of
+    `components` that fills the slot (presenter or brand); None otherwise.
     """
     layout, scene_id = scene.layout, scene.scene_id
     kind = layout.kind
@@ -236,7 +236,7 @@ def slots(project, scene, components):
         return [_slot("main", "presenter", f"UGC: {layout.args[0]}", prompt=layout.args[0], component=0)]
     if kind == "BROLL":
         return [_slot("main", "broll", layout.args[0], beat_id=scene_id)]
-    role = _FULL_SLOT[full_role(project, layout) or "beat"]  # só FULL chega aqui: o papel nunca é None
+    role = _FULL_SLOT[full_role(project, layout) or "beat"]  # only FULL gets here: the role is never None
     extra = {"beat_id": scene_id} if role == "broll" else {"component": 0} if role == "brand" else {}
     return [_slot("main", role, layout.args[0], **extra)]
 
@@ -284,7 +284,7 @@ def _scene_row(project, scene, components, beat_ids):
 
 
 def scene_plan(project, doc):
-    """Plano completo: versão, meta, cenas, beats (na ordem das cenas), duração total, avisos e problemas."""
+    """Complete plan: version, meta, scenes, beats (in scene order), total duration, warnings and problems."""
     scenes, beats, problems, warnings = [], [], [], list(doc.warnings)
     for scene in doc.scenes:
         label = scene.scene_id or f"line {scene.line}"
@@ -312,16 +312,16 @@ def scene_plan(project, doc):
 
 
 def _format_label(value):
-    """`em "reels"`; sem valor, `com o formato não definido` (nunca "None" na mensagem)."""
+    """`"reels"` in quotes; without a value, `not set` (never "None" in the message)."""
     return f'"{value}"' if value else "not set"
 
 
 def brief_delivery_format(brief_data):
-    """`video.delivery.format` do BRIEF.md; `ValueError` (INVALID_DATA) quando um nível do caminho não é objeto."""
+    """`video.delivery.format` of BRIEF.md; `ValueError` (INVALID_DATA) when a level of the path is not an object."""
     node = brief_data
     for label, key in (("the json block", "video"), ('"video"', "delivery"), ('"video.delivery"', "format")):
         if not isinstance(node, dict):
-            raise ValueError(  # noqa: TRY004 - dado inválido é ValueError (INVALID_DATA)
+            raise ValueError(  # noqa: TRY004 - invalid data is a ValueError (INVALID_DATA)
                 f"BRIEF.md could not be read to check the aspect ratio: {label} is not an object."
             )
         node = node.get(key)
@@ -331,10 +331,10 @@ def brief_delivery_format(brief_data):
 
 
 def format_problems(project, doc, rules, brief_data=None):
-    """Problemas de formato do roteiro, os mesmos no `check`, no `sync` e no `export`.
+    """Format problems of the script, the same in `check`, `sync` and `export`.
 
-    Sem RULES.md no projeto e com o `video_format` do modelo da skill, ninguém escolheu
-    formato: vale o `aspecto` do roteiro, e só o BRIEF.md ainda pode divergir dele.
+    Without RULES.md in the project and with the `video_format` of the skill's template, nobody chose
+    a format: the `aspecto` of the script counts, and only BRIEF.md can still differ from it.
     """
     from .rules import video_format_unchosen
 
@@ -344,7 +344,7 @@ def format_problems(project, doc, rules, brief_data=None):
 
 
 def aspect_problems(meta, rules, brief_data=None):
-    """Divergências do `aspecto` contra o `video_format` efetivo (todas as camadas) e o BRIEF.md."""
+    """Differences between `aspecto` and the `video_format` in effect (all the layers) and BRIEF.md."""
     expected = ASPECT_TO_FORMAT[meta["aspecto"]]
     problems = []
     video_format = (rules or {}).get("video_format")

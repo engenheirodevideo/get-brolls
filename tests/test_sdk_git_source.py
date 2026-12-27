@@ -1,4 +1,4 @@
-"""`GitSource`/`FolderSource`: forma de `--source`, `--commit` e `--ref`, sem rodar git."""
+"""`GitSource`/`FolderSource`: the shape of `--source`, `--commit` and `--ref`, without running git."""
 
 import os
 import subprocess
@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_sdk_install import HAS_GIT, _git_test_env, git, head
 
 from getbrolls import runtime
@@ -80,7 +80,7 @@ class ParseSourceTests(unittest.TestCase):
             "https://user:secret@example.com/demo.git",
             "https://example.com/demo.git?token=x",
             "git@example.com:demo.git#ref",
-            "/nao/existe/demo",
+            "/does/not/exist/demo",
         ):
             with self.subTest(source=bad), self.assertRaises(ValueError) as ctx:
                 parse_source(bad)
@@ -121,13 +121,13 @@ class ParseSourceTests(unittest.TestCase):
         self.assertIn(".git", str(ctx.exception))
 
     def test_ssh_host_starting_with_dash_is_refused_like_the_index(self):
-        for bad in ("git@-oProxyCommand=x:repo.git", "git@-x:org/repo.git", "https:///sem-host.git"):
+        for bad in ("git@-oProxyCommand=x:repo.git", "git@-x:org/repo.git", "https:///no-host.git"):
             with self.subTest(source=bad), self.assertRaises(ValueError):
                 git_source.validate_url(bad)
             with self.subTest(source=bad), self.assertRaises(ValueError):
                 parse_source(bad)
 
-    @unittest.skipIf(os.name == "nt", "':' não vale em nome de pasta no Windows")
+    @unittest.skipIf(os.name == "nt", "':' is not valid in a folder name on Windows")
     def test_a_local_folder_named_like_a_url_never_shadows_the_url(self):
         url = "https://example.com/demo.git"
         shadow = self.work / "https:" / "example.com" / "demo.git"
@@ -136,19 +136,19 @@ class ParseSourceTests(unittest.TestCase):
         previous = Path.cwd()
         os.chdir(self.work)
         self.addCleanup(os.chdir, previous)
-        self.assertTrue(Path(url).is_dir(), "a pasta existe com o mesmo texto da URL")
+        self.assertTrue(Path(url).is_dir(), "the folder exists with the same text as the URL")
         self.assertEqual(GitSource(url), parse_source(url))
 
 
 @unittest.skipUnless(HAS_GIT, "git required")
 class DescendsFromTests(unittest.TestCase):
-    """O commit novo que só uma tag alcança não pode virar "volta atrás" porque o
-    clone da história o buscou raso (`--depth 1`) e perdeu o pai dele."""
+    """A new commit that only a tag reaches must not become a "rollback" because the
+    history clone fetched it shallow (`--depth 1`) and lost its parent."""
 
     def setUp(self):
         self.work = Path(tempfile.mkdtemp(prefix="gb-history-test-"))
         self.addCleanup(runtime.force_rmtree, self.work)
-        self.repo = self.work / "origem"
+        self.repo = self.work / "source"
         self.repo.mkdir()
         git(self.repo, "init", "--quiet", "--initial-branch", "main")
         self.commit("a.txt", "A")
@@ -160,26 +160,26 @@ class DescendsFromTests(unittest.TestCase):
         git(self.repo, "commit", "--quiet", "-m", text)
 
     def test_child_reachable_only_from_a_tag_is_not_a_rollback(self):
-        git(self.repo, "checkout", "--quiet", "-b", "lado")
+        git(self.repo, "checkout", "--quiet", "-b", "side")
         self.commit("b.txt", "B")
         child = head(self.repo)
         git(self.repo, "tag", "v2")
         git(self.repo, "checkout", "--quiet", "main")
-        git(self.repo, "branch", "--quiet", "-D", "lado")
+        git(self.repo, "branch", "--quiet", "-D", "side")
         spec = GitSource(str(self.repo.resolve()))
         self.assertTrue(git_source.descends_from(spec, self.first, child))
 
     def test_the_tag_only_commit_comes_through_the_clone_remote(self):
-        """O fetch da história pede o commit ao remote `origin` do clone parcial, não à URI crua:
-        com a URI, o git novo grava um segundo promisor remote no clone, e o git 2.20 a 2.23 morre
-        com "--filter can only be used with the remote configured in extensions.partialclone"."""
-        git(self.repo, "config", "uploadpack.allowFilter", "true")  # o filtro vale de verdade
-        git(self.repo, "checkout", "--quiet", "-b", "lado")
+        """The history fetch asks the `origin` remote of the partial clone for the commit, not the raw URI:
+        with the URI, a recent git writes a second promisor remote in the clone, and git 2.20 to 2.23 dies
+        with "--filter can only be used with the remote configured in extensions.partialclone"."""
+        git(self.repo, "config", "uploadpack.allowFilter", "true")  # the filter really applies
+        git(self.repo, "checkout", "--quiet", "-b", "side")
         self.commit("b.txt", "B")
         child = head(self.repo)
         git(self.repo, "tag", "v2")
         git(self.repo, "checkout", "--quiet", "main")
-        git(self.repo, "branch", "--quiet", "-D", "lado")
+        git(self.repo, "branch", "--quiet", "-D", "side")
         kept = []
         with patch.object(git_source, "force_rmtree", kept.append):
             self.assertTrue(git_source.descends_from(GitSource(str(self.repo.resolve())), self.first, child))
@@ -196,25 +196,25 @@ class DescendsFromTests(unittest.TestCase):
         self.assertEqual(["remote.origin.promisor", "true"], promisors)
 
     def test_a_commit_outside_the_history_is_still_a_rollback(self):
-        git(self.repo, "checkout", "--quiet", "--orphan", "reescrita")
+        git(self.repo, "checkout", "--quiet", "--orphan", "rewrite")
         self.commit("c.txt", "C")
         rewritten = head(self.repo)
-        git(self.repo, "tag", "reescrita-v1")
+        git(self.repo, "tag", "rewrite-v1")
         git(self.repo, "checkout", "--quiet", "main")
-        git(self.repo, "branch", "--quiet", "-D", "reescrita")
+        git(self.repo, "branch", "--quiet", "-D", "rewrite")
         spec = GitSource(str(self.repo.resolve()))
         self.assertFalse(git_source.descends_from(spec, self.first, rewritten))
 
 
 @unittest.skipUnless(HAS_GIT, "git required")
 class OutsideTheCurrentRepoTests(unittest.TestCase):
-    """O git que roda antes de existir um clone (`ls-remote`, `init`, `clone --bare`) não lê a configuração
-    do repositório em que a pessoa está: um `url.<x>.insteadOf` dali redirecionaria a busca."""
+    """The git that runs before a clone exists (`ls-remote`, `init`, `clone --bare`) does not read the config
+    of the repository the person is in: a `url.<x>.insteadOf` from there would redirect the fetch."""
 
     def setUp(self):
         self.work = Path(tempfile.mkdtemp(prefix="gb-cwd-test-")).resolve()
         self.addCleanup(runtime.force_rmtree, self.work)
-        self.repo = self.work / "origem"
+        self.repo = self.work / "source"
         self.repo.mkdir()
         git(self.repo, "init", "--quiet", "--initial-branch", "main")
         (self.repo / "a.txt").write_text("A", encoding="utf-8")
@@ -225,10 +225,10 @@ class OutsideTheCurrentRepoTests(unittest.TestCase):
         git(self.repo, "add", ".")
         git(self.repo, "commit", "--quiet", "-m", "B")
         self.second = head(self.repo)
-        hostile = self.work / "hostil"
+        hostile = self.work / "hostile"
         hostile.mkdir()
         git(hostile, "init", "--quiet")
-        git(hostile, "config", f"url.{(self.work / 'sumiu').as_uri()}/.insteadOf", "file:///")
+        git(hostile, "config", f"url.{(self.work / 'gone').as_uri()}/.insteadOf", "file:///")
         previous = Path.cwd()
         os.chdir(hostile)
         self.addCleanup(os.chdir, previous)
@@ -260,7 +260,7 @@ class OutsideTheCurrentRepoTests(unittest.TestCase):
     def test_the_ssh_command_probe_still_reads_the_global_config(self):
         home = self.work / "home"
         home.mkdir()
-        (home / ".gitconfig").write_text("[core]\n\tsshCommand = ssh -i chave\n", encoding="utf-8")
+        (home / ".gitconfig").write_text("[core]\n\tsshCommand = ssh -i key\n", encoding="utf-8")
         found, _calls, _env = self._probe(home)
         self.assertTrue(found)
 

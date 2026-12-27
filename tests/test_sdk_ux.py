@@ -1,4 +1,4 @@
-"""UX do SDK: o que a pessoa e o agente leem aponta o comando que funciona; nomes de segredo residuais."""
+"""SDK UX: what the person and the agent read names the command that works; leftover secret names."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _media import skip_unless_ffmpeg
 from _paths import ROOT
@@ -37,7 +37,7 @@ def _state(home):
 
 
 class PinFileMapTests(LoaderTestCase):
-    """O pin guarda um mapa por arquivo para o re-enable mostrar o que mudou."""
+    """The pin keeps a per-file map so that the re-enable shows what changed."""
 
     def test_enable_stores_a_per_file_sha_map_next_to_the_pin(self):
         folder = self.install()
@@ -64,12 +64,12 @@ class PinFileMapTests(LoaderTestCase):
 
 
 class ReenableSuspendedTests(LoaderTestCase):
-    """Re-enable de plugin suspenso mostra o diff e exige --expect, como install/update."""
+    """The re-enable of a suspended plugin shows the diff and requires --expect, like install/update."""
 
     def _suspend(self):
         folder = self.install()
         loader.enable("demo", confirm=True)
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
         (folder / "extra.py").write_text("X = 1\n", encoding="utf-8")
         reset_registry()
         self.assertEqual("suspended", loader.inventory()[0]["status"])
@@ -146,10 +146,10 @@ class ReenableSuspendedTests(LoaderTestCase):
 
 
 class NoteTests(LoaderTestCase):
-    """A prévia manda o comando que funciona; o sucesso não manda rodar de novo."""
+    """The preview gives the command that works; the success does not say to run it again."""
 
     def _source(self):
-        source = self.home / "fonte" / "demo"
+        source = self.home / "source" / "demo"
         source.mkdir(parents=True)
         (source / "getbrolls-plugin.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
         (source / "plugin.py").write_text(PLUGIN_CODE, encoding="utf-8")
@@ -181,12 +181,12 @@ class NoteTests(LoaderTestCase):
 
 
 class GbPluginsSelectionTests(LoaderTestCase):
-    """Plugin fora de GB_PLUGINS diz o porquê; a busca aponta GB_PLUGINS, não enable."""
+    """A plugin outside GB_PLUGINS says why; the search points to GB_PLUGINS, not to enable."""
 
     def test_list_row_names_gb_plugins_as_the_reason(self):
         self.install()
         loader.enable("demo", confirm=True)
-        for val in ("off", "outro"):
+        for val in ("off", "other"):
             with self.subTest(GB_PLUGINS=val), patch.dict(os.environ, {"GB_PLUGINS": val}):
                 row = loader.inventory()[0]
                 self.assertEqual("disabled", row["status"])
@@ -199,14 +199,14 @@ class GbPluginsSelectionTests(LoaderTestCase):
         with patch.dict(os.environ, {"GB_PLUGINS": "off"}):
             reset_registry()
             with self.assertRaises(ProviderError) as caught:
-                providers.search("demo", "mar", 1)
+                providers.search("demo", "sea", 1)
         message = str(caught.exception)
         self.assertIn("GB_PLUGINS", message)
         self.assertNotIn("--action enable", message)
 
     def test_cli_list_under_gb_plugins_off(self):
         self.install()
-        loader.enable("demo", confirm=True)  # GB_PLUGINS só filtra plugins habilitados
+        loader.enable("demo", confirm=True)  # GB_PLUGINS only filters enabled plugins
         out = run_cli("plugins", "--action", "list", env={"GB_HOME": str(self.home), "GB_PLUGINS": "off"})
         self.assertIn("turned off by GB_PLUGINS", out["plugins"][0]["reason"])
 
@@ -214,7 +214,7 @@ class GbPluginsSelectionTests(LoaderTestCase):
 FAILS_WITH_PLUGIN_ERROR = PLUGIN_CODE.replace(
     "def register(api):\n",
     "def register(api):\n    from getbrolls.sdk import PluginError\n\n"
-    "    raise PluginError('Configure DEMO_DIR com a pasta.')\n",
+    "    raise PluginError('Configure DEMO_DIR with the folder.')\n",
 )
 assert FAILS_WITH_PLUGIN_ERROR != PLUGIN_CODE
 FAILS_WITH_RUNTIME_ERROR = PLUGIN_CODE.replace(
@@ -243,22 +243,20 @@ RULES_DATA = {
 
 
 class UnavailableSourceMessageTests(LoaderTestCase):
-    """Sem ".." nem "Plugin X: Plugin X:" nas mensagens de fonte indisponível
-    (busca, BRIEF.md e RULES.md usam a mesma frase de status)."""
+    """No ".." and no "Plugin X: Plugin X:" in the messages of an unavailable source
+    (the search, BRIEF.md and RULES.md use the same status sentence)."""
 
     def _messages(self):
 
         reset_registry()
-        get_registry()  # o registro montado é o que diz "failed" (register() estourou)
+        get_registry()  # the built registry is what says "failed" (register() raised)
         with self.assertRaises(ProviderError) as searched:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         with self.assertRaises(ValueError) as briefed:
             _sources(["youtube", "demo"], "defaults.allowed_sources")
-        project = self.home / "projeto"
+        project = self.home / "project"
         project.mkdir(exist_ok=True)
-        (project / "RULES.md").write_text(
-            "# Regras\n\n```json\n" + json.dumps(RULES_DATA) + "\n```\n", encoding="utf-8"
-        )
+        (project / "RULES.md").write_text("# Rules\n\n```json\n" + json.dumps(RULES_DATA) + "\n```\n", encoding="utf-8")
         warned = [w for w in rules.load_rules(project)["rules_warnings"] if "demo" in w]
         self.assertEqual(1, len(warned))
         return [str(searched.exception), str(briefed.exception), warned[0]]
@@ -273,7 +271,7 @@ class UnavailableSourceMessageTests(LoaderTestCase):
     def test_suspended_plugin(self):
         folder = self.install()
         loader.enable("demo", confirm=True)
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
         messages = self._messages()
         self.assertIn("suspended", messages[0])
         self._assert_clean(messages)
@@ -296,13 +294,13 @@ class UnavailableSourceMessageTests(LoaderTestCase):
 
 SEARCH_RAISES_PLUGIN_ERROR = PLUGIN_CODE.replace(
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]',
-    "        from getbrolls.sdk import PluginError\n\n        raise PluginError('Configure DEMO_DIR com a pasta.')",
+    "        from getbrolls.sdk import PluginError\n\n        raise PluginError('Configure DEMO_DIR with the folder.')",
 )
 assert SEARCH_RAISES_PLUGIN_ERROR != PLUGIN_CODE
 
 
 class SearchPluginErrorTests(LoaderTestCase):
-    """`search` não repete o nome da fonte na frente de "Plugin <fonte>: …"."""
+    """`search` does not repeat the source name in front of "Plugin <source>: …"."""
 
     def test_search_error_and_warning_have_a_single_prefix(self):
 
@@ -311,8 +309,8 @@ class SearchPluginErrorTests(LoaderTestCase):
         project = tempfile.mkdtemp(prefix="gb-project-", dir=self.home)
         env = {"GB_HOME": str(self.home)}
         run_cli("init-rules", "--project", project, env=env)
-        err = run_cli("search", "--provider", "demo", "--query", "mar", "--project", project, expect=1, env=env)
-        self.assertIn("Plugin demo: Configure DEMO_DIR com a pasta.", err["error"])
+        err = run_cli("search", "--provider", "demo", "--query", "sea", "--project", project, expect=1, env=env)
+        self.assertIn("Plugin demo: Configure DEMO_DIR with the folder.", err["error"])
         self.assertNotIn("demo: Plugin demo:", err["error"])
         self.assertNotIn("demo: Plugin demo:", json.dumps(err["warnings"], ensure_ascii=False))
 
@@ -324,7 +322,7 @@ def _unavailable(name):
 
 
 class PluginErrorHintTests(LoaderTestCase):
-    """Erro de plugin não leva o "Check docs/RULES.md." genérico; built-in igual."""
+    """A plugin error does not get the generic "Check docs/RULES.md."; a built-in one keeps it, as before."""
 
     def _message(self, error):
 
@@ -345,7 +343,7 @@ class PluginErrorHintTests(LoaderTestCase):
 
     def test_plugin_error_already_ending_with_a_period(self):
 
-        message = self._message(ProviderError("Plugin demo: Configure DEMO_DIR com a pasta."))
+        message = self._message(ProviderError("Plugin demo: Configure DEMO_DIR with the folder."))
         self.assertNotIn("RULES.md", message)
         self.assertNotIn("..", message)
 
@@ -379,8 +377,8 @@ assert WITH_MEDIA_URL != PLUGIN_CODE
 
 
 class LivePluginChecksTests(LoaderTestCase):
-    """`doctor --live` não marca "failed" uma fonte de plugin só-metadados ou
-    com rota, e mostra a mensagem (saneada) do PluginError em vez de uma genérica."""
+    """`doctor --live` does not mark as "failed" a plugin source that is metadata-only or
+    has a route, and shows the (sanitized) message of the PluginError instead of a generic one."""
 
     def _live(self):
 
@@ -418,18 +416,18 @@ class LivePluginChecksTests(LoaderTestCase):
 
     def test_plugin_error_text_reaches_the_detail_sanitized(self):
         self.install(
-            code=SEARCH_RAISES_PLUGIN_ERROR.replace("Configure DEMO_DIR", "Configure DEMO_DIR (token=SEGREDO123)")
+            code=SEARCH_RAISES_PLUGIN_ERROR.replace("Configure DEMO_DIR", "Configure DEMO_DIR (token=SECRET123)")
         )
         loader.enable("demo", confirm=True)
         row = self._live()["demo"]
         self.assertEqual("failed", row["status"])
         self.assertIn("Configure DEMO_DIR", row["detail"])
-        self.assertNotIn("SEGREDO123", row["detail"])
+        self.assertNotIn("SECRET123", row["detail"])
         self.assertNotIn("Check the configuration", row["detail"])
 
 
 class DoctorSummaryPluginsTests(LoaderTestCase):
-    """O `summary` do doctor cita plugin failed/suspended/invalid."""
+    """The `summary` of doctor names a failed/suspended/invalid plugin."""
 
     def env(self):
         return {"GB_HOME": str(self.home)}
@@ -437,19 +435,19 @@ class DoctorSummaryPluginsTests(LoaderTestCase):
     def test_failed_and_suspended_plugins_show_in_the_summary(self):
         self.install(code=FAILS_WITH_RUNTIME_ERROR)
         loader.enable("demo", confirm=True)
-        other = self.install({**MANIFEST, "id": "outro", "contributes": {"providers": ["outro"]}}, code="X = 1\n")
-        loader.enable("outro", confirm=True)
+        other = self.install({**MANIFEST, "id": "other", "contributes": {"providers": ["other"]}}, code="X = 1\n")
+        loader.enable("other", confirm=True)
         (other / "plugin.py").write_text("X = 2\n", encoding="utf-8")
         doctor = run_cli("doctor", env=self.env())
         line = doctor["summary"]["plugins"]
         self.assertIn("2", line)
         self.assertIn("demo (failed)", line)
-        self.assertIn("outro (suspended)", line)
+        self.assertIn("other (suspended)", line)
 
     def test_invalid_plugin_shows_in_the_summary(self):
-        (self.home / "plugins" / "quebrado").mkdir(parents=True)
+        (self.home / "plugins" / "broken").mkdir(parents=True)
         doctor = run_cli("doctor", env=self.env())
-        self.assertIn("quebrado (invalid)", doctor["summary"]["plugins"])
+        self.assertIn("broken (invalid)", doctor["summary"]["plugins"])
 
     def test_no_summary_line_without_plugins_or_when_all_are_fine(self):
         self.assertNotIn("plugins", run_cli("doctor", env=self.env())["summary"])
@@ -459,7 +457,7 @@ class DoctorSummaryPluginsTests(LoaderTestCase):
 
 
 class InspectLocalCopyTests(LoaderTestCase):
-    """`inspect` de fonte que veio por rota não diz "baixar o arquivo inteiro (0.0 MB)"."""
+    """`inspect` of a source that came through a route does not say "download the whole file (0.0 MB)"."""
 
     def test_route_copy_is_named_and_small_sizes_use_kb(self):
 
@@ -478,7 +476,7 @@ class InspectLocalCopyTests(LoaderTestCase):
 
     def test_probe_direct_marks_the_route_copy(self):
 
-        item = candidate("demo", "1", "Praia")
+        item = candidate("demo", "1", "Beach")
         item["acquisition"] = {"status": "available", "method": "plugin:pasta_local", "evidence": []}
         target = self.home / "v.mp4"
         target.write_bytes(b"x" * 2048)
@@ -498,7 +496,7 @@ class InspectLocalCopyTests(LoaderTestCase):
 
 def _plugin_fetched():
 
-    c = fetched("a", "praia_por_do_sol")
+    c = fetched("a", "sunset_on_the_beach")
     c["provider"] = "demo"
     c["id"] = "demo:a"
     c["source_url"] = None
@@ -508,7 +506,7 @@ def _plugin_fetched():
 
 
 class PluginProvenanceTests(LoaderTestCase):
-    """ORIGEM.md/credits.md de candidato de plugin nomeiam o plugin e o arquivo."""
+    """ORIGEM.md/credits.md of a plugin candidate name the plugin and the file."""
 
     def test_origin_names_the_plugin_and_local_file(self):
 
@@ -516,15 +514,15 @@ class PluginProvenanceTests(LoaderTestCase):
         loader.enable("demo", confirm=True)
         lines = delivery.render_origin(_plugin_fetched(), "00-sem-beat.mp4").splitlines()
         self.assertIn("- Source: plugin demo (local file)", lines)
-        # Texto de plugin sai com Markdown escapado (o `_` vira `\_`, e renderiza igual).
-        self.assertIn("- Title at the source: praia\\_por\\_do\\_sol", lines)
+        # Plugin text comes out with its Markdown escaped (the `_` becomes `\_`, and renders the same).
+        self.assertIn("- Title at the source: sunset\\_on\\_the\\_beach", lines)
 
     def test_origin_with_a_public_url_keeps_it_next_to_the_plugin(self):
 
         self.install()
         c = _plugin_fetched()
         c["source_url"] = "https://demo.example/v/1"
-        # URL de plugin sai com o gatilho do autolink quebrado (`https\\://`), e renderiza igual.
+        # A plugin URL comes out with the autolink trigger broken (`https\\://`), and renders the same.
         self.assertIn(
             "- Source: plugin demo (https\\://demo.example/v/1)",
             delivery.render_origin(c, "a.mp4").splitlines(),
@@ -538,12 +536,12 @@ class PluginProvenanceTests(LoaderTestCase):
             render(ledger)
             lines = (ledger.root / "credits.md").read_text(encoding="utf-8").splitlines()
         self.assertIn("- Source: plugin demo (local file)", lines)
-        # Texto de plugin sai com Markdown escapado (o `_` vira `\_`, e renderiza igual).
-        self.assertIn("- Title at the source: praia\\_por\\_do\\_sol", lines)
+        # Plugin text comes out with its Markdown escaped (the `_` becomes `\_`, and renders the same).
+        self.assertIn("- Title at the source: sunset\\_on\\_the\\_beach", lines)
 
     def test_builtin_lines_are_unchanged(self):
 
-        c = fetched("a", "Palco")
+        c = fetched("a", "Stage")
         c["source_url"] = None
         self.assertIn("- Source: local original", delivery.render_origin(c, "a.mp4").splitlines())
         with tempfile.TemporaryDirectory() as tmp:
@@ -555,7 +553,7 @@ class PluginProvenanceTests(LoaderTestCase):
 
 
 class SearchHelpTests(LoaderTestCase):
-    """`search --help` cita fontes de plugin e manda rodar `providers`."""
+    """`search --help` names plugin sources and says to run `providers`."""
 
     def test_provider_help_mentions_plugins_and_providers(self):
 
@@ -568,13 +566,13 @@ class SearchHelpTests(LoaderTestCase):
 
 @skip_unless_ffmpeg
 class StatusNextAgreesWithDoTests(FetchRouteCase):
-    """Com candidato de rota `fetch`, `summary.next` não contradiz `summary.do`."""
+    """With a candidate of a `fetch` route, `summary.next` does not contradict `summary.do`."""
 
     def test_next_says_reference_only_when_do_does(self):
 
         self.enable(duration="0")
         with_brief(str(self.project))
-        # `search --shot` só consulta as fontes do beat: a fonte do plugin entra na lista.
+        # `search --shot` only queries the sources of the beat: the plugin source goes into the list.
         brief = self.project / "BRIEF.md"
         brief.write_text(
             brief.read_text(encoding="utf-8").replace(
@@ -582,7 +580,7 @@ class StatusNextAgreesWithDoTests(FetchRouteCase):
             ),
             encoding="utf-8",
         )
-        self.gb("search", "--provider", "demo", "--query", "mar", "--shot", "opening")
+        self.gb("search", "--provider", "demo", "--query", "sea", "--shot", "opening")
         summary = run_cli("status", project=self.project, env=self.env)["summary"]
         self.assertEqual("preview", summary["do"]["step"])
         self.assertIn("--reference-only", summary["do"]["command"])
@@ -591,8 +589,8 @@ class StatusNextAgreesWithDoTests(FetchRouteCase):
 
 
 class StrictScrubResidualNamesTests(LoaderTestCase):
-    """`api_token`/`apiToken`, `pwd`, `hmac`, `signing_key` e `encryption_key` também caem
-    no scrub estrito; chaves de paginação sobrevivem."""
+    """`api_token`/`apiToken`, `pwd`, `hmac`, `signing_key` and `encryption_key` are
+    dropped by the strict scrub too; pagination keys survive."""
 
     def test_residual_credential_names_drop(self):
 
@@ -610,7 +608,7 @@ class StrictScrubResidualNamesTests(LoaderTestCase):
                 "encryption_key",
                 "encryptionKey",
             ),
-            "SEGREDO",
+            "SECRET",
         )
         self.assertEqual({}, _scrub(payload, strict=True))
 
@@ -640,11 +638,11 @@ class StrictScrubResidualNamesTests(LoaderTestCase):
 
 
 class PluginsEnvelopeTests(LoaderTestCase):
-    """Erro em `plugins`/`x` sai sem a dica de recovery_pending; nenhum comando mostra traceback."""
+    """An error in `plugins`/`x` comes out without the recovery_pending hint; no command shows a traceback."""
 
     def test_plugins_and_x_user_errors_have_no_traceback_or_recovery_hint(self):
         env = {"GB_HOME": str(self.home)}
-        for args, code in ((("plugins", "--action", "enable"), 2), (("x", "nao_existe", "cmd"), 1)):
+        for args, code in ((("plugins", "--action", "enable"), 2), (("x", "does_not_exist", "cmd"), 1)):
             with self.subTest(args=args):
                 err = run_cli(*args, expect=code, env=env)
                 self.assertNotIn("traceback", err)
@@ -654,7 +652,7 @@ class PluginsEnvelopeTests(LoaderTestCase):
     def test_other_commands_never_show_the_traceback(self):
         project = tempfile.mkdtemp(prefix="gb-project-", dir=self.home)
         err = run_cli("inspect", "--url", " ", project=project, expect=1, env={"GB_HOME": str(self.home)})
-        # Nada pendente: sem a dica de recovery (ela só vem com recovery_pending=true).
+        # Nothing pending: no recovery hint (it only comes with recovery_pending=true).
         self.assertNotIn("hint", err)
         self.assertNotIn("traceback", err)
         self.assertNotIn("repr", err)
@@ -664,7 +662,7 @@ class PluginsEnvelopeTests(LoaderTestCase):
 
 
 class DocsGapsTests(LoaderTestCase):
-    """O que o agente lê primeiro diz o comando que funciona."""
+    """What the agent reads first names the command that works."""
 
     @staticmethod
     def read(relative):
@@ -703,7 +701,7 @@ class DocsGapsTests(LoaderTestCase):
 
 
 class MessageFollowUpTests(LoaderTestCase):
-    """Ajustes pequenos de texto e fluxo nas mensagens do SDK."""
+    """Small text and flow changes in the SDK messages."""
 
     def env(self):
         return {"GB_HOME": str(self.home)}
@@ -718,7 +716,7 @@ class MessageFollowUpTests(LoaderTestCase):
             self.assertNotIn("files", pin)
             self.assertTrue(pin["files_omitted"])
             self.assertEqual(loader.folder_digest(folder), pin["sha256"])
-            (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+            (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
             preview = loader.enable("demo", confirm=False)
         self.assertIsNone(preview["diff"]["files"])
         self.assertIn("many files, diff omitted", preview["diff"]["note"])
@@ -743,7 +741,7 @@ class MessageFollowUpTests(LoaderTestCase):
         self.assertNotIn("demo", state["enabled"])
         self.assertEqual(pinned, state["last_pins"]["demo"])
         self.assertEqual("disabled", loader.inventory()[0]["status"])
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
         preview = loader.enable("demo", confirm=False)
         self.assertEqual(["plugin.py"], preview["diff"]["files"]["changed"])
         self.assertIn("--expect", preview["note"])
@@ -774,7 +772,7 @@ class MessageFollowUpTests(LoaderTestCase):
 
     def test_update_of_a_disabled_plugin_refreshes_its_last_pin(self):
 
-        source = self.home / "fonte" / "demo"
+        source = self.home / "source" / "demo"
         source.mkdir(parents=True)
         (source / "getbrolls-plugin.json").write_text(json.dumps(MANIFEST), encoding="utf-8")
         (source / "plugin.py").write_text(PLUGIN_CODE, encoding="utf-8")
@@ -784,17 +782,17 @@ class MessageFollowUpTests(LoaderTestCase):
         loader.disable("demo")
         (source / "plugin.py").write_text(PLUGIN_CODE + "\n# v2\n", encoding="utf-8")
         install.update("demo", confirm=True, expect=install.update("demo", confirm=False)["plugin"]["sha256"])
-        # A pessoa já aprovou este conteúdo no update (--expect): religar é só --yes.
+        # The person already approved this content in the update (--expect): turning it back on takes only --yes.
         self.assertNotIn("diff", loader.enable("demo", confirm=False))
 
     def test_search_does_not_prefix_the_source_name_to_an_unavailable_plugin_message(self):
 
         for text in (
-            "Source pasta_local belongs to the plugin pasta_local, que está suspended. Rode plugins --action list.",
+            "Source pasta_local belongs to the plugin pasta_local, which is suspended. Run plugins --action list.",
             str(_unavailable("pasta_local")),
         ):
             self.assertEqual(text, provider_error_text("pasta_local", text))
-        self.assertEqual("youtube: falhou", provider_error_text("youtube", "falhou"))
+        self.assertEqual("youtube: failed", provider_error_text("youtube", "failed"))
 
     def test_expect_help_mentions_the_suspended_enable(self):
 
@@ -808,7 +806,7 @@ class MessageFollowUpTests(LoaderTestCase):
         self.assertNotIn("cp -r", text)
         block = next(b for b in re.findall(r"```sh\n(.*?)```", text, re.DOTALL) if "--action install" in b)
         preview_line, confirm_line = block.strip().splitlines()
-        fresh = self.home / "novo-home"
+        fresh = self.home / "new-home"
         env = {"GB_HOME": str(fresh)}
 
         def argv(line):

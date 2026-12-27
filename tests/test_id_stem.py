@@ -1,14 +1,14 @@
-"""Caracterização de `id_stem`: fixa o helper contra digestos literais
-computados a partir da expressão inline atual (`hashlib.sha256(candidate_id
-.encode()).hexdigest()[:16]`), para que a extração do helper nunca faça o
-stem derivar. O stem vira nome de arquivo em disco de usuário; qualquer
-mudança aqui invalida cache existente.
+"""Characterization of `id_stem`: pins the helper against literal digests
+computed from the current inline expression (`hashlib.sha256(candidate_id
+.encode()).hexdigest()[:16]`), so that extracting the helper never makes the
+stem drift. The stem becomes a file name on the user's disk; any
+change here invalidates an existing cache.
 """
 
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.models import id_stem
 

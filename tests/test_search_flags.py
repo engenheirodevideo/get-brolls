@@ -1,7 +1,7 @@
-"""`search --shot` e `search --dry-run`: ligar ao beat, e diagnosticar sem sujar o projeto.
+"""`search --shot` and `search --dry-run`: link to the beat, and diagnose without dirtying the project.
 
-`search --shot` era recusado embora SKILL.md, `references/` e `brief --beat` prometessem
-a flag, e buscas que eram só diagnóstico poluíam as contagens de `status`.
+`search --shot` was refused although SKILL.md, `references/` and `brief --beat` promised
+the flag, and searches meant only to diagnose polluted the `status` counts.
 """
 
 import json
@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import library, providers, social
 from getbrolls.brief import beat_commands, search_query
@@ -27,7 +27,7 @@ from getbrolls.runtime import OperationError, audited
 
 def found(n=2):
     return [
-        candidate("youtube", f"id{i}", f"Vídeo {i}", f"https://www.youtube.com/watch?v=aaaaaaaaaa{i}") for i in range(n)
+        candidate("youtube", f"id{i}", f"Video {i}", f"https://www.youtube.com/watch?v=aaaaaaaaaa{i}") for i in range(n)
     ]
 
 
@@ -38,7 +38,7 @@ def args(project, **extra):
         "env_file": None,
         "confirm_format_change": False,
         "provider": "youtube",
-        "query": "foguete SLS decolando",
+        "query": "SLS rocket lifting off",
         "limit": 5,
         "intent": "literal",
         "shot": None,
@@ -49,7 +49,7 @@ def args(project, **extra):
 
 
 def manifest(project):
-    """Manifesto como está no disco; `{"items": []}` quando o projeto nem foi criado."""
+    """Manifest as it is on disk; `{"items": []}` when the project was not even created."""
     path = Path(project) / "brolls" / "manifest.json"
     if not path.is_file():
         return {"items": []}
@@ -60,12 +60,12 @@ class ShotFlag(unittest.TestCase):
     def test_shot_suffixes_the_id_and_records_the_beat_like_resolve_does(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(providers, "search", return_value=found()):
-                result = audited(args(tmp, shot="abertura"), execute)
+                result = audited(args(tmp, shot="opening"), execute)
             for item in result["items"]:
-                self.assertTrue(item["id"].endswith(":shot:abertura"), item["id"])
-                self.assertEqual("abertura", item["shot"])
+                self.assertTrue(item["id"].endswith(":shot:opening"), item["id"])
+                self.assertEqual("opening", item["shot"])
             saved = manifest(tmp)["items"]
-            self.assertEqual({"abertura"}, {c["shot"] for c in saved})
+            self.assertEqual({"opening"}, {c["shot"] for c in saved})
 
     def test_without_shot_nothing_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -76,12 +76,12 @@ class ShotFlag(unittest.TestCase):
 
     def test_a_shot_with_a_path_separator_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for bad in ("../fuga", "com espaço", "a/b", ""):
+            for bad in ("../escape", "with space", "a/b", ""):
                 with self.subTest(bad=bad):
                     with patch.object(providers, "search", return_value=found(1)):
                         if bad == "":
-                            # Vazio é "não informado", não erro: o comportamento antigo.
-                            audited(args(tmp + "/vazio", shot=bad), execute)
+                            # Empty means "not given", not an error: the old behavior.
+                            audited(args(tmp + "/empty", shot=bad), execute)
                             continue
                         with self.assertRaises(Exception) as caught:
                             audited(args(tmp, shot=bad), execute)
@@ -100,7 +100,7 @@ class DryRun(unittest.TestCase):
             self.assertTrue(result["dry_run"])
             self.assertEqual(3, len(result["items"]))
             self.assertIn("nothing was recorded", result["note"])
-            # Byte por byte: a busca de diagnóstico não pode mexer no projeto.
+            # Byte for byte: a diagnostic search must not touch the project.
             self.assertEqual(before, manifest(tmp))
             self.assertEqual(len(first["items"]), len(before["items"]))
 
@@ -114,14 +114,14 @@ class DryRun(unittest.TestCase):
     def test_dry_run_still_carries_the_shot_in_the_listing(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(providers, "search", return_value=found(1)):
-                result = audited(args(tmp, dry_run=True, shot="abertura"), execute)
-            self.assertEqual("abertura", result["items"][0]["shot"])
+                result = audited(args(tmp, dry_run=True, shot="opening"), execute)
+            self.assertEqual("opening", result["items"][0]["shot"])
             self.assertEqual([], manifest(tmp)["items"])
 
     def test_dry_run_does_not_learn_the_automatic_miss(self):
-        """Diagnóstico não vira memória editorial: a fonte que falhou no teste não fica marcada."""
-        boom = providers.ProviderError("chave ausente")
-        query = "consulta exclusiva do teste de dry-run"
+        """A diagnostic run does not become editorial memory: the source that failed in the trial is not marked."""
+        boom = providers.ProviderError("missing key")
+        query = "query only for the dry-run test"
 
         def learned():
             return [q for q in library.load_index()["queries"] if q.get("query") == query]
@@ -130,7 +130,7 @@ class DryRun(unittest.TestCase):
             with patch.object(providers, "search", side_effect=boom), self.assertRaises(OperationError):
                 audited(args(tmp, dry_run=True, query=query), execute)
             self.assertEqual([], learned())
-            # Sem `--dry-run`, a mesma falha continua sendo aprendida.
+            # Without `--dry-run`, the same failure is still learned.
             with patch.object(providers, "search", side_effect=boom), self.assertRaises(OperationError):
                 audited(args(tmp, query=query), execute)
             rows = learned()
@@ -139,7 +139,7 @@ class DryRun(unittest.TestCase):
             self.assertEqual("miss", rows[0]["outcome"])
 
     def test_search_dry_run_never_rewrites_the_manifest(self):
-        """Nem o portão de formato nem a recuperação gravam numa busca de diagnóstico."""
+        """Neither the format gate nor the recovery writes during a diagnostic search."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             c = candidate("local", "seen", "Synthetic", "https://example.org/a")
@@ -158,7 +158,7 @@ class DryRun(unittest.TestCase):
             logs = ("getbrolls.log", "diagnostics.jsonl")
 
             def snapshot():
-                # Os logs mudam a cada comando; o resto de `brolls/` não pode mudar.
+                # The logs change with every command; the rest of `brolls/` must not change.
                 return {
                     str(path.relative_to(brolls)): None if path.is_dir() or path.name in logs else path.read_bytes()
                     for path in brolls.rglob("*")
@@ -179,11 +179,12 @@ class DryRun(unittest.TestCase):
             self.assertNotIn("nothing was recorded", result.get("note") or "")
 
 
+# One accented title on purpose: it has to reach the summary line unchanged.
 YTDLP_FLAT = {
     "entries": [
         {
             "id": "AV8Rv74TPGE",
-            "title": "Decolagem do SLS",
+            "title": "SLS liftoff",
             "channel": "NASA",
             "duration": 95,
             "thumbnails": [{"url": "https://i.ytimg.com/vi/AV8Rv74TPGE/hq.jpg"}],
@@ -191,18 +192,18 @@ YTDLP_FLAT = {
         {
             "id": "BV8Rv74TPGF",
             "title": "Separação dos boosters",
-            "uploader": "Canal do Espaço",
+            "uploader": "Space Channel",
             "duration": 42,
             "thumbnails": [],
         },
-        {"id": "CV8Rv74TPGH", "title": "Vista da órbita", "duration": 12, "thumbnails": []},
-        {"id": "DV8Rv74TPGI", "title": "Retorno da cápsula", "duration": 8, "thumbnails": []},
+        {"id": "CV8Rv74TPGH", "title": "View from orbit", "duration": 12, "thumbnails": []},
+        {"id": "DV8Rv74TPGI", "title": "Capsule return", "duration": 8, "thumbnails": []},
     ]
 }
 
 
 class ProviderFactsInTheListing(unittest.TestCase):
-    """O que o YouTube já responde na busca: canal e duração, sem outra chamada."""
+    """What YouTube already answers in the search: channel and duration, without another call."""
 
     def stub(self, tmp, **extra):
 
@@ -217,12 +218,12 @@ class ProviderFactsInTheListing(unittest.TestCase):
             self.assertEqual("NASA", first["channel"])
             self.assertEqual("NASA", first["uploader"])
             self.assertEqual(95, first["duration_s"])
-            # `uploader` vale quando a fonte não manda `channel`.
-            self.assertEqual("Canal do Espaço", rows["youtube:BV8Rv74TPGF"]["channel"])
-            # Sem canal nenhum, a chave não é inventada.
+            # `uploader` counts when the source does not send `channel`.
+            self.assertEqual("Space Channel", rows["youtube:BV8Rv74TPGF"]["channel"])
+            # With no channel at all, the key is not made up.
             self.assertNotIn("channel", rows["youtube:CV8Rv74TPGH"])
 
-    def test_the_atalhos_do_not_leak_into_the_manifest(self):
+    def test_the_shortcuts_do_not_leak_into_the_manifest(self):
         expected = {"youtube:" + row["id"]: row["duration"] for row in YTDLP_FLAT["entries"]}
         with tempfile.TemporaryDirectory() as tmp:
             self.stub(tmp)
@@ -232,18 +233,18 @@ class ProviderFactsInTheListing(unittest.TestCase):
                 self.assertNotIn("channel", item)
                 self.assertNotIn("uploader", item)
                 self.assertNotIn("duration_s", item)
-                # A duração continua no lugar de sempre, com o valor literal do stub.
+                # The duration stays in its usual place, with the literal value of the stub.
                 self.assertEqual(expected[item["id"]], item["media"]["duration_s"])
 
     def test_summary_line_counts_and_names_the_first_three(self):
         with tempfile.TemporaryDirectory() as tmp:
             line = self.stub(tmp)["summary"]["line"]
             self.assertIn("4 candidates", line)
-            self.assertIn("Decolagem do SLS", line)
+            self.assertIn("SLS liftoff", line)
             self.assertIn("Separação dos boosters", line)
-            self.assertIn("Vista da órbita", line)
-            # O quarto vira contagem, não título.
-            self.assertNotIn("Retorno da cápsula", line)
+            self.assertIn("View from orbit", line)
+            # The fourth becomes a count, not a title.
+            self.assertNotIn("Capsule return", line)
             self.assertIn("+1", line)
 
     def test_summary_line_says_when_nothing_came_and_flags_the_dry_run(self):
@@ -258,10 +259,10 @@ class ProviderFactsInTheListing(unittest.TestCase):
 
 
 class RerunTests(unittest.TestCase):
-    """A mesma busca de novo: o que já está no manifesto fica como foi registrado."""
+    """The same search again: what is already in the manifest stays as it was recorded."""
 
     def test_rerun_after_the_source_edited_a_title_reuses_the_candidate(self):
-        titles = {"v1": "Primeiro vídeo", "v2": "Segundo vídeo"}
+        titles = {"v1": "First video", "v2": "Second video"}
 
         def fake(name, query, limit, media="any"):
             return [
@@ -270,21 +271,22 @@ class RerunTests(unittest.TestCase):
             ]
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", side_effect=fake):
-            audited(args(tmp, provider="commons", query="teste"), execute)
-            titles["v2"] = "Segundo vídeo (versão oficial)"
-            titles["v3"] = "Terceiro vídeo"
-            result = audited(args(tmp, provider="commons", query="teste"), execute)
+            audited(args(tmp, provider="commons", query="test"), execute)
+            titles["v2"] = "Second video (official version)"
+            titles["v3"] = "Third video"
+            result = audited(args(tmp, provider="commons", query="test"), execute)
             self.assertEqual(["commons:v1", "commons:v2", "commons:v3"], sorted(item["id"] for item in result["items"]))
             saved = {c["id"]: c for c in manifest(tmp)["items"]}
             self.assertEqual(["commons:v1", "commons:v2", "commons:v3"], sorted(saved))
-            self.assertEqual("Segundo vídeo", saved["commons:v2"]["title"])
+            self.assertEqual("Second video", saved["commons:v2"]["title"])
             rows = {item["id"]: item for item in result["items"]}
-            self.assertEqual("Segundo vídeo", rows["commons:v2"]["title"])
+            self.assertEqual("Second video", rows["commons:v2"]["title"])
 
 
 class LongQueryRetry(unittest.TestCase):
-    """Frase inteira volta vazia; a busca encurta uma vez e conta que encurtou."""
+    """A whole sentence comes back empty; the search shortens it once and says that it did."""
 
+    # In Portuguese on purpose: shortening drops the Portuguese stopwords.
     LONG = "print da página de preços do concorrente com o valor em destaque"
 
     def test_zero_items_with_a_long_query_retries_once_with_six_tokens(self):
@@ -292,7 +294,7 @@ class LongQueryRetry(unittest.TestCase):
 
         def fake(name, query, limit, media="any"):
             seen.append(query)
-            # SEARCH_QUERY_TOKENS (6) em search_commands.py
+            # The 6 is SEARCH_QUERY_TOKENS, from search_commands.py.
             return found(2) if len(query.split()) <= 6 else []  # noqa: PLR2004
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", side_effect=fake):
@@ -305,17 +307,17 @@ class LongQueryRetry(unittest.TestCase):
         self.assertIn("it was repeated once", result["summary"]["line"])
 
     def test_shortened_retry_keeps_the_excluded_count(self):
-        """O que as regras barraram na frase inteira continua contado depois do retry."""
+        """What the rules blocked for the whole sentence is still counted after the retry."""
         seen = []
 
         def fake(name, query, limit, media="any"):
             seen.append(query)
             if len(seen) > 1:
                 return []
-            return [candidate("youtube", f"id{i}", f"Vídeo {i}", f"https://bloqueado.example/v{i}") for i in range(5)]
+            return [candidate("youtube", f"id{i}", f"Video {i}", f"https://blocked.example/v{i}") for i in range(5)]
 
         with tempfile.TemporaryDirectory() as tmp:
-            rules = {**load_rules(tmp), "blocked_domains": ["bloqueado.example"]}
+            rules = {**load_rules(tmp), "blocked_domains": ["blocked.example"]}
             Path(tmp, "RULES.md").write_text("```json\n" + json.dumps(rules) + "\n```\n", encoding="utf-8")
             with patch.object(providers, "search", side_effect=fake):
                 result = audited(args(tmp, query=self.LONG), execute)
@@ -325,22 +327,22 @@ class LongQueryRetry(unittest.TestCase):
         self.assertIn("5 left out by the rules", result["summary"]["line"])
 
     def test_shortened_retry_counts_each_excluded_video_once(self):
-        """A query curta é mais ampla e devolve os mesmos barrados: cada vídeo conta uma vez."""
+        """The short query is broader and returns the same blocked ones: each video counts once."""
         seen = []
 
         def fake(name, query, limit, media="any"):
             seen.append(query)
-            return [candidate("youtube", f"id{i}", f"Vídeo {i}", f"https://bloqueado.example/v{i}") for i in range(5)]
+            return [candidate("youtube", f"id{i}", f"Video {i}", f"https://blocked.example/v{i}") for i in range(5)]
 
         with tempfile.TemporaryDirectory() as tmp:
-            rules = {**load_rules(tmp), "blocked_domains": ["bloqueado.example"]}
+            rules = {**load_rules(tmp), "blocked_domains": ["blocked.example"]}
             Path(tmp, "RULES.md").write_text("```json\n" + json.dumps(rules) + "\n```\n", encoding="utf-8")
             with patch.object(providers, "search", side_effect=fake):
                 result = audited(args(tmp, query=self.LONG), execute)
         self.assertEqual(2, len(seen))
         self.assertEqual(5, result["excluded_by_rules"])
         self.assertIn("5 left out by the rules", result["summary"]["line"])
-        # Vieram resultados, todos barrados: a nota não diz que a busca "não trouxe nada".
+        # Results came back, all blocked: the note does not say that the search "returned nothing".
         self.assertNotIn("returned nothing", result["retry"]["note"])
         self.assertIn("blocked by the rules", result["retry"]["note"])
 
@@ -352,17 +354,17 @@ class LongQueryRetry(unittest.TestCase):
             return []
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", side_effect=fake):
-            result = audited(args(tmp, query="foguete SLS decolando"), execute)
-        self.assertEqual(["foguete SLS decolando"], seen)
+            result = audited(args(tmp, query="SLS rocket lifting off"), execute)
+        self.assertEqual(["SLS rocket lifting off"], seen)
         self.assertNotIn("retry", result)
 
     def test_the_zero_is_never_silent(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", return_value=[]):
-            result = audited(args(tmp, query="foguete SLS decolando"), execute)
+            result = audited(args(tmp, query="SLS rocket lifting off"), execute)
         line = result["summary"]["line"]
         self.assertEqual([], result["items"])
         self.assertIn("returned no candidates", line)
-        self.assertIn("foguete SLS decolando", line)
+        self.assertIn("SLS rocket lifting off", line)
         self.assertIn("resolve --url", line)
 
     def test_a_retry_that_also_comes_back_empty_still_explains_itself(self):
@@ -374,11 +376,11 @@ class LongQueryRetry(unittest.TestCase):
 
 
 class BeatQueryIsEntityAndAction(unittest.TestCase):
-    """`brief --beat` manda entidade + ação, não a frase de leitura humana."""
+    """`brief --beat` sends entity + action, not the sentence written for people."""
 
     def beat(self, target, queries=None):
         return {
-            "id": "abertura",
+            "id": "opening",
             "target": target,
             "queries": queries or [],
             "intent": "literal",
@@ -392,13 +394,13 @@ class BeatQueryIsEntityAndAction(unittest.TestCase):
         beat = self.beat("print da página de preços do concorrente com o valor em destaque")
         self.assertEqual("print página preços concorrente valor destaque", search_query(beat))
         self.assertLessEqual(len(search_query(beat).split()), 6)
-        command = beat_commands("/tmp/projeto", beat)["search"]
+        command = beat_commands("/tmp/project", beat)["search"]
         self.assertIn("print página preços concorrente valor destaque", command)
         self.assertNotIn("da página", command)
 
     def test_an_explicit_query_from_the_person_goes_through_untouched(self):
 
-        beat = self.beat("qualquer coisa", queries=["exatamente o que eu quero buscar aqui agora"])
+        beat = self.beat("anything", queries=["exatamente o que eu quero buscar aqui agora"])
         self.assertEqual("exatamente o que eu quero buscar aqui agora", search_query(beat))
 
 

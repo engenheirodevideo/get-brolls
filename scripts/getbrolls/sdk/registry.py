@@ -1,4 +1,4 @@
-"""Registro tipado das extensões: o core se registra primeiro e sempre vence."""
+"""Typed registry of the extensions: the core registers itself first and always wins."""
 
 import dataclasses
 import logging
@@ -31,8 +31,8 @@ PRESET_ENDINGS = ("check the source page", "verifique a página da fonte")
 
 
 def _check_name(kind: str, name: object) -> None:
-    # `type(...) is str`, nunca `isinstance`: uma subclasse de str do plugin guardada
-    # como chave de dicionário rodaria `__eq__`/`__hash__` dela em cada consulta do core.
+    # `type(...) is str`, never `isinstance`: a str subclass from the plugin kept as a
+    # dictionary key would run its own `__eq__`/`__hash__` in every lookup of the core.
     if type(name) is not str or not NAME_RE.fullmatch(name):
         raise RegistryError(
             f"The {kind} name is not valid: {name!r}; use 2–32 characters a-z, 0-9 and _, starting with a letter."
@@ -56,11 +56,11 @@ def _texts(value: object) -> tuple[str, ...] | None:
 
 
 def _plain_capabilities(name: str, caps: ProviderCapabilities) -> ProviderCapabilities:
-    """Cópia só com tipos do core, conferida campo a campo.
+    """Copy with core types only, checked field by field.
 
-    Lida uma única vez, dentro do isolamento do `register()`: depois disso o core
-    só lê esta cópia, nunca mais o objeto do plugin (que pode ter property que muda,
-    levanta ou devolve `bytes`/`NaN`/int onde se espera texto ou bool)."""
+    Read a single time, inside the isolation of `register()`: after that the core only
+    reads this copy, never again the object of the plugin (which can have a property that
+    changes, raises or returns `bytes`/`NaN`/int where text or a bool is expected)."""
     values: dict[str, object] = {}
     for field in dataclasses.fields(ProviderCapabilities):
         # lenient: dynamic getattr over dataclass field names, not an existence check on a path
@@ -89,13 +89,13 @@ def _plain_capabilities(name: str, caps: ProviderCapabilities) -> ProviderCapabi
             "(bool for search/resolve_url/download, text for the others, a tuple of texts for "
             "media_kinds/url_hosts, None or text for env_key/route)."
         )
-    return ProviderCapabilities(**values)  # type: ignore[arg-type] - tipos conferidos acima
+    return ProviderCapabilities(**values)  # type: ignore[arg-type] - types checked above
 
 
 class PluginProvider:
-    """O que o core guarda de um provider de plugin: nome e capabilities copiados no
-    registro, e os métodos já ligados. Chamar `search`/`resolve`/`refresh` ainda roda
-    código do plugin — por isso quem chama sempre passa por `guard.call`/`guard.rows`."""
+    """What the core keeps of a plugin provider: the name and capabilities copied at
+    registration, and the methods already bound. Calling `search`/`resolve`/`refresh` still
+    runs plugin code, so the caller always goes through `guard.call`/`guard.rows`."""
 
     __slots__ = ("_refresh", "_resolve", "_search", "capabilities", "name")
 
@@ -107,39 +107,39 @@ class PluginProvider:
         self._refresh = getattr(provider, "refresh", None)
 
     def search(self, query: str, limit: int, media: str) -> list[dict]:
-        """Repassa a busca ao método `search` do plugin."""
-        return self._search(query, limit, media)  # type: ignore[misc] - chamado só dentro do guard
+        """Pass the search on to the `search` method of the plugin."""
+        return self._search(query, limit, media)  # type: ignore[misc] - only called inside the guard
 
     def resolve(self, url: str) -> dict | None:
-        """Repassa a URL ao método `resolve` do plugin."""
-        return self._resolve(url)  # type: ignore[misc] - chamado só dentro do guard
+        """Pass the URL on to the `resolve` method of the plugin."""
+        return self._resolve(url)  # type: ignore[misc] - only called inside the guard
 
     def refresh(self, item: dict) -> dict:
-        """Repassa o candidato ao método `refresh` do plugin."""
-        return self._refresh(item)  # type: ignore[misc] - chamado só dentro do guard
+        """Pass the candidate on to the `refresh` method of the plugin."""
+        return self._refresh(item)  # type: ignore[misc] - only called inside the guard
 
     def bound(self, method: str) -> object:
-        """O método do plugin capturado no registro (`None` se faltava) — para o `check`."""
+        """The method of the plugin captured at registration (`None` if it was missing), for `check`."""
         return {"search": self._search, "resolve": self._resolve, "refresh": self._refresh}.get(method)
 
 
-class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/consultar por tipo de extensão
-    """Fontes, presets, rotas, comandos, exportadores e resolvedores registrados, com o dono de cada um.
+class Registry:  # pylint: disable=too-many-public-methods  # one register/look-up pair per extension type
+    """Registered sources, presets, routes, commands, exporters and resolvers, with the owner of each one.
 
-    O core registra primeiro; um nome (ou host) já tomado recusa o registro seguinte."""
+    The core registers first; a name (or host) already taken refuses the next registration."""
 
     def __init__(self) -> None:
         self._items: dict[str, dict[str, object]] = {kind: {} for kind in KINDS}
         self._owners: dict[str, dict[str, str]] = {kind: {} for kind in KINDS}
         self._hosts: dict[str, str] = {}
-        # Estágio lido uma vez no registro: o core decide pelo que foi registrado,
-        # sem voltar a ler atributo de objeto de plugin fora do guarda-corpo.
+        # Stage read once at registration: the core decides by what was registered, without
+        # reading an attribute of a plugin object again outside the guard.
         self._stages: dict[str, str] = {}
-        # Raízes de `permissions.paths` do dono de cada resolvedor, resolvidas no registro.
+        # Roots of `permissions.paths` of the owner of each resolver, resolved at registration.
         self._roots: dict[str, tuple[str, ...]] = {}
-        # Resolvedores cujo dono teve raiz ignorada por não conferir com o pin do enable.
+        # Resolvers whose owner had a root ignored because it did not match the pin recorded by `enable`.
         self._roots_changed: set[str] = set()
-        # id do plugin → linha de inventário (status, motivo); preenchido pelo loader.
+        # plugin id → inventory row (status, reason); filled in by the loader.
         self.plugins: dict[str, dict] = {}
 
     def _claim(self, kind: str, name: str, owner: str) -> None:
@@ -150,7 +150,7 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
             )
 
     def add_provider(self, provider: Provider, owner: str = CORE) -> None:
-        """Registra uma fonte e os hosts dela; a de plugin vira um `PluginProvider` com capabilities conferidas."""
+        """Register a source and its hosts; one from a plugin becomes a `PluginProvider` with checked capabilities."""
         name = getattr(provider, "name", None)
         _check_name("provider", name)
         name = cast("str", name)
@@ -174,20 +174,20 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
             self._hosts[host] = name
 
     def provider(self, name: str) -> Provider | None:
-        """A fonte `name`, ou `None`."""
+        """The source `name`, or `None`."""
         return self._items["provider"].get(name)  # type: ignore[return-value]
 
     def provider_names(self) -> tuple[str, ...]:
-        """Nomes das fontes, na ordem de registro."""
+        """Names of the sources, in registration order."""
         return tuple(self._items["provider"])
 
     def provider_for_host(self, host: str) -> Provider | None:
-        """A fonte dona de `host` (de `url_hosts`), ou `None`."""
+        """The source that owns `host` (from `url_hosts`), or `None`."""
         name = self._hosts.get(host)
         return self.provider(name) if name else None
 
     def add_preset(self, name: str, url: str, text: str, owner: str = CORE) -> None:
-        """Registra um preset de condições; o texto tem que terminar apontando a página da fonte."""
+        """Register a preset of conditions; the text must end by pointing to the source page."""
         _check_name("preset", name)
         if type(url) is not str:
             raise RegistryError(f"Preset {name!r}: url must be text.")
@@ -198,15 +198,15 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         self._owners["preset"][name] = owner
 
     def preset(self, name: str) -> Preset | None:
-        """O preset `name`, ou `None`."""
+        """The preset `name`, or `None`."""
         return self._items["preset"].get(name)  # type: ignore[return-value]
 
     def preset_names(self) -> tuple[str, ...]:
-        """Nomes dos presets, na ordem de registro."""
+        """Names of the presets, in registration order."""
         return tuple(self._items["preset"])
 
     def add_route(self, route: Route, owner: str = CORE) -> None:
-        """Registra uma rota; o estágio (`preview` ou `fetch`) é lido uma vez, aqui."""
+        """Register a route; the stage (`preview` or `fetch`) is read once, here."""
         name = getattr(route, "name", None)
         _check_name("route", name)
         name = cast("str", name)
@@ -221,19 +221,19 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         self._stages[name] = cast("str", stage)
 
     def route(self, name: str) -> Route | None:
-        """A rota `name`, ou `None`."""
+        """The route `name`, or `None`."""
         return self._items["route"].get(name)  # type: ignore[return-value]
 
     def route_stage(self, name: str) -> str | None:
-        """O estágio registrado da rota `name`, ou `None`."""
+        """The registered stage of the route `name`, or `None`."""
         return self._stages.get(name)
 
     def route_names(self) -> tuple[str, ...]:
-        """Nomes das rotas, na ordem de registro."""
+        """Names of the routes, in registration order."""
         return tuple(self._items["route"])
 
     def add_command(self, spec: CommandSpec, owner: str) -> None:
-        """Registra um comando no espaço do plugin dono (`getbrolls x <plugin> <comando>`)."""
+        """Register a command in the space of the plugin that owns it (`getbrolls x <plugin> <command>`)."""
         if not isinstance(spec, CommandSpec):
             raise RegistryError("The command must be a CommandSpec.")
         name, help_text, handler = spec.name, spec.help, spec.handler
@@ -242,25 +242,25 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
             raise RegistryError(f"Command {name!r}: help is required, with up to {HELP_MAX_CHARS} characters.")
         if not callable(handler):
             raise RegistryError(f"Command {name!r}: handler must be callable.")
-        # Cópia simples: o core nunca mais lê atributo de um CommandSpec (ou subclasse) do plugin.
+        # Plain copy: the core never again reads an attribute of a CommandSpec (or subclass) of the plugin.
         spec = CommandSpec(name, help_text, handler)
-        # Comandos vivem no espaço do plugin (`getbrolls x <plugin> <comando>`): a chave
-        # carrega o dono, então dois plugins podem ter um comando "sync" cada.
+        # Commands live in the space of the plugin (`getbrolls x <plugin> <command>`): the key
+        # carries the owner, so two plugins can have a "sync" command each.
         key = f"{owner}:{spec.name}"
         self._claim("command", key, owner)
         self._items["command"][key] = spec
         self._owners["command"][key] = owner
 
     def command(self, plugin_id: str, name: str) -> CommandSpec | None:
-        """O comando `name` do plugin `plugin_id`, ou `None`."""
+        """The command `name` of the plugin `plugin_id`, or `None`."""
         return self._items["command"].get(f"{plugin_id}:{name}")  # type: ignore[return-value]
 
     def command_keys(self) -> tuple[tuple[str, str], ...]:
-        """`(plugin, comando)` de cada comando registrado."""
+        """`(plugin, command)` of each registered command."""
         return tuple(tuple(key.split(":", 1)) for key in self._items["command"])  # type: ignore[return-value]
 
     def add_exporter(self, spec: ExporterSpec, owner: str) -> None:
-        """Registra um exportador."""
+        """Register an exporter."""
         if not isinstance(spec, ExporterSpec):
             raise RegistryError("The exporter must be an ExporterSpec.")
         name, description, export = spec.name, spec.description, spec.export
@@ -269,14 +269,14 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
             raise RegistryError(f"Exporter {name!r}: description is required, with up to {HELP_MAX_CHARS} characters.")
         if not callable(export):
             raise RegistryError(f"Exporter {name!r}: export must be callable.")
-        # Cópia simples: o core nunca mais lê atributo do objeto que o plugin entregou.
+        # Plain copy: the core never again reads an attribute of the object that the plugin delivered.
         spec = ExporterSpec(name, description, export)
         self._claim("exporter", name, owner)
         self._items["exporter"][name] = spec
         self._owners["exporter"][name] = owner
 
     def add_environment(self, spec: EnvironmentSpec, owner: str) -> None:
-        """Registra uma ponte de ambiente."""
+        """Register an environment bridge."""
         if not isinstance(spec, EnvironmentSpec):
             raise RegistryError("The bridge must be an EnvironmentSpec.")
         name, description = spec.name, spec.description
@@ -285,35 +285,35 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
             raise RegistryError(f"Bridge {name!r}: description is required, with up to {HELP_MAX_CHARS} characters.")
         if not callable(spec.package) or not callable(spec.readback):
             raise RegistryError(f"Bridge {name!r}: package and readback must be callable.")
-        # Cópia simples: o core nunca mais lê atributo do objeto que o plugin entregou.
+        # Plain copy: the core never again reads an attribute of the object that the plugin delivered.
         spec = EnvironmentSpec(name, description, spec.package, spec.readback)
         self._claim("environment", name, owner)
         self._items["environment"][name] = spec
         self._owners["environment"][name] = owner
 
     def environment(self, name: str) -> EnvironmentSpec | None:
-        """A ponte `name`, ou `None`."""
+        """The bridge `name`, or `None`."""
         return self._items["environment"].get(name)  # type: ignore[return-value]
 
     def environment_names(self) -> tuple[str, ...]:
-        """Nomes das pontes registradas, na ordem de registro."""
+        """Names of the registered bridges, in registration order."""
         return tuple(self._items["environment"])
 
     def exporter(self, name: str) -> ExporterSpec | None:
-        """O exportador `name`, ou `None`."""
+        """The exporter `name`, or `None`."""
         return self._items["exporter"].get(name)  # type: ignore[return-value]
 
     def exporter_names(self) -> tuple[str, ...]:
-        """Nomes dos exportadores, na ordem de registro."""
+        """Names of the exporters, in registration order."""
         return tuple(self._items["exporter"])
 
     def add_resolver(
         self, spec: ResolverSpec, owner: str, roots: tuple[str, ...], *, roots_changed: bool = False
     ) -> None:
-        """Registra um resolvedor com as raízes de `permissions.paths` do dono.
+        """Register a resolver with the roots of `permissions.paths` of its owner.
 
-        `roots_changed`: alguma raiz do dono ficou de fora por não conferir com o pin do
-        enable (a recusa do resolvedor sem raiz diz isso, não "nenhuma pasta vale")."""
+        `roots_changed`: some root of the owner was left out because it did not match the pin
+        recorded by `enable` (the refusal of a resolver with no root says this, not "no folder is valid")."""
         if not isinstance(spec, ResolverSpec):
             raise RegistryError("The resolver must be a ResolverSpec.")
         name, kinds, resolve = spec.name, spec.kinds, spec.resolve
@@ -337,20 +337,20 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
             self._roots_changed.add(name)
 
     def resolver(self, name: str) -> ResolverSpec | None:
-        """O resolvedor `name`, ou `None`."""
+        """The resolver `name`, or `None`."""
         return self._items["resolver"].get(name)  # type: ignore[return-value]
 
     def resolver_roots(self, name: str) -> tuple[str, ...]:
-        """Raízes guardadas com o resolvedor `name` (vazio se não há)."""
+        """Roots kept with the resolver `name` (empty if there are none)."""
         return self._roots.get(name, ())
 
     def resolver_roots_changed(self, name: str) -> bool:
-        """Alguma raiz do dono do resolvedor `name` ficou de fora por não conferir com o pin?"""
+        """Was any root of the owner of the resolver `name` left out because it did not match the pin?"""
         return name in self._roots_changed
 
     def resolvers_for(self, kind: str) -> list[tuple[str, ResolverSpec]]:
-        """`(dono, spec)` dos resolvedores de `kind`: por id do dono e, dentro dele, na
-        ordem de registro (`sorted` é estável) — a mesma ordem em toda execução."""
+        """`(owner, spec)` of the resolvers of `kind`: by owner id and, within one owner, in
+        registration order (`sorted` is stable), so the order is the same in every run."""
         found = [
             (self._owners["resolver"][name], cast("ResolverSpec", spec))
             for name, spec in self._items["resolver"].items()
@@ -359,15 +359,15 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         return sorted(found, key=lambda pair: pair[0])
 
     def owned_by(self, owner: str) -> dict[str, list[str]]:
-        """Nomes (chaves, no caso de comando) registrados por `owner`, por tipo."""
+        """Names (keys, for commands) registered by `owner`, by kind."""
         return {kind: [name for name, who in self._owners[kind].items() if who == owner] for kind in KINDS}
 
     def owner(self, kind: str, name: str) -> str | None:
-        """Dono (`core` ou id do plugin) de `name` em `kind`, ou `None`."""
+        """Owner (`core` or the plugin id) of `name` in `kind`, or `None`."""
         return self._owners[kind].get(name)
 
     def remove_owner(self, owner: str) -> None:
-        """Tira do registro tudo o que `owner` registrou (plugin que falhou ao carregar)."""
+        """Remove from the registry everything that `owner` registered (a plugin that failed to load)."""
         for kind in KINDS:
             for name in [n for n, o in self._owners[kind].items() if o == owner]:
                 del self._owners[kind][name]
@@ -379,23 +379,23 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
 
 
 def get_registry() -> Registry:
-    """Registro do processo; montado na primeira consulta (start-up da CLI continua rápido).
+    """Registry of the process; built on the first lookup (the start-up of the CLI stays fast).
 
-    Um plugin habilitado que falha ao carregar fica de fora (e aparece no `doctor`);
-    os built-ins sempre entram.
+    An enabled plugin that fails to load is left out (and shows up in `doctor`);
+    the built-ins always go in.
 
     Returns:
-        O registro com os built-ins e os plugins habilitados.
+        The registry with the built-ins and the enabled plugins.
     """
     registry = registry_state.current()
     if registry is None:
         from . import loader
 
         registry = _builtins_only()
-        # Montar o registro de plugins nunca derruba os built-ins (providers/doctor/rules/search).
+        # Building the plugin registry never takes down the built-ins (providers/doctor/rules/search).
         try:
             loader.load_enabled(registry)
-        except BaseException as exc:  # pylint: disable=broad-exception-caught  # isolamento deliberado de plugins
+        except BaseException as exc:  # pylint: disable=broad-exception-caught  # deliberate isolation of plugins
             if type(exc) is KeyboardInterrupt:
                 raise
             from .. import logs
@@ -417,23 +417,23 @@ def _builtins_only() -> Registry:
 
 
 def reset_registry() -> None:
-    """Descarta o registro montado: `plugins enable/disable` e testes recomeçam do zero."""
+    """Discard the registry already built: `plugins enable/disable` and tests start again from zero."""
     registry_state.forget()
 
 
 def built_registry() -> Registry | None:
-    """O registro do processo se ele já foi montado, sem montá-lo como efeito
-    colateral (`get_registry()` monta e roda plugins habilitados na primeira
-    consulta). Usado por quem só quer aproveitar um registro que outra parte do
-    comando já construiu, sem forçar carregamento de código de plugin."""
+    """The registry of the process if it was already built, without building it as a side
+    effect (`get_registry()` builds it and runs the enabled plugins on the first lookup).
+    Used by callers that only want to reuse a registry that another part of the command
+    already built, without forcing plugin code to load."""
     return registry_state.current()
 
 
 def _build() -> Registry:
-    """`get_registry()` lido na hora da chamada (um teste que troca `get_registry` vale aqui também)."""
+    """`get_registry()` read at the time of the call (a test that replaces `get_registry` takes effect here too)."""
     return get_registry()
 
 
-# `registry_state.get()` monta o registro por aqui: quem este módulo importa para os
-# built-ins (`presets`) pede o registro sem importar `registry` de volta.
+# `registry_state.get()` builds the registry through here: the modules that this one imports for
+# the built-ins (`presets`) ask for the registry without importing `registry` back.
 registry_state.set_builder(_build)

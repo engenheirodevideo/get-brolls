@@ -1,4 +1,4 @@
-"""Bordas de `deliver`: registro de entrega varrido, symlink da pessoa, ensaio que vê a pasta vazia, thaw em link."""
+"""Edges of `deliver`: swept record, the person's symlink, a dry run that sees the emptied folder, thaw on a link."""
 
 import os
 import shutil
@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _portable import unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_safety import fetched, project
@@ -19,7 +19,7 @@ from getbrolls.ledger import Ledger
 
 
 def media_of(tmp):
-    """O arquivo de mídia do único beat entregue."""
+    """The media file of the only delivered beat."""
     return next(p for p in (Path(tmp) / delivery.DELIVERY_DIR).rglob("*.mp4"))
 
 
@@ -31,36 +31,36 @@ class TempCase(unittest.TestCase):
 
 class SweptItemForgetsItsRecordTests(TempCase):
     def test_item_that_stops_being_deliverable_loses_its_record_with_its_files(self):
-        ledger = project(self.tmp, [fetched("a", "Palco", shot="abertura"), fetched("b", "Mesa", shot="fecho")])
+        ledger = project(self.tmp, [fetched("a", "Stage", shot="opening"), fetched("b", "Table", shot="closing")])
         delivery.build_delivery(self.tmp, ledger=ledger)
         self.assertTrue(all("delivery" in c for c in Ledger(self.tmp).data["items"]))
         gone = Ledger(self.tmp)
-        victim = next(c for c in gone.data["items"] if c["shot"] == "abertura")
+        victim = next(c for c in gone.data["items"] if c["shot"] == "opening")
         victim["output"]["verified"] = False
         gone.save_many("test", [victim])
         report = delivery.build_delivery(self.tmp)
-        self.assertTrue(any("abertura" in rel for rel in report["removed"]))
+        self.assertTrue(any("opening" in rel for rel in report["removed"]))
         items = {c["shot"]: c for c in Ledger(self.tmp).data["items"]}
-        self.assertNotIn("delivery", items["abertura"])
-        self.assertIn("delivery", items["fecho"])
+        self.assertNotIn("delivery", items["opening"])
+        self.assertIn("delivery", items["closing"])
 
     def test_item_whose_edited_file_is_kept_keeps_its_record(self):
-        ledger = project(self.tmp, [fetched("a", "Palco", shot="abertura")])
+        ledger = project(self.tmp, [fetched("a", "Stage", shot="opening")])
         delivery.build_delivery(self.tmp, ledger=ledger)
         media = media_of(self.tmp)
         unlink_frozen(media)
-        media.write_bytes(b"edicao da pessoa")
+        media.write_bytes(b"edit by the person")
         again = Ledger(self.tmp)
         item = again.data["items"][0]
         item["output"]["verified"] = False
         again.save_many("test", [item])
         with self.assertRaises(ValueError):
             delivery.build_delivery(self.tmp)
-        self.assertEqual(b"edicao da pessoa", media.read_bytes())
+        self.assertEqual(b"edit by the person", media.read_bytes())
         self.assertIn("delivery", Ledger(self.tmp).data["items"][0])
 
     def test_dry_run_never_touches_the_record(self):
-        ledger = project(self.tmp, [fetched("a", "Palco", shot="abertura")])
+        ledger = project(self.tmp, [fetched("a", "Stage", shot="opening")])
         delivery.build_delivery(self.tmp, ledger=ledger)
         again = Ledger(self.tmp)
         item = again.data["items"][0]
@@ -73,24 +73,24 @@ class SweptItemForgetsItsRecordTests(TempCase):
 class DryRunSeesTheEmptiedFolderTests(TempCase):
     def unverify_first(self):
         again = Ledger(self.tmp)
-        item = next(c for c in again.data["items"] if c["shot"] == "abertura")
+        item = next(c for c in again.data["items"] if c["shot"] == "opening")
         item["output"]["verified"] = False
         again.save_many("test", [item])
 
     def test_dry_run_removed_equals_the_real_run_removed(self):
-        ledger = project(self.tmp, [fetched("a", "Palco", shot="abertura"), fetched("b", "Mesa", shot="fecho")])
+        ledger = project(self.tmp, [fetched("a", "Stage", shot="opening"), fetched("b", "Table", shot="closing")])
         delivery.build_delivery(self.tmp, ledger=ledger)
         self.unverify_first()
         planned = delivery.build_delivery(self.tmp, dry_run=True)
         real = delivery.build_delivery(self.tmp)
         self.assertEqual(sorted(real["removed"]), sorted(planned["removed"]))
-        self.assertTrue(any("/" not in rel and "abertura" in rel for rel in real["removed"]), real["removed"])
+        self.assertTrue(any("/" not in rel and "opening" in rel for rel in real["removed"]), real["removed"])
 
     def test_dry_run_keeps_a_folder_that_still_holds_the_persons_file(self):
-        ledger = project(self.tmp, [fetched("a", "Palco", shot="abertura")])
+        ledger = project(self.tmp, [fetched("a", "Stage", shot="opening")])
         delivery.build_delivery(self.tmp, ledger=ledger)
         folder = media_of(self.tmp).parent
-        (folder / "anotacao.txt").write_text("minha", encoding="utf-8")
+        (folder / "note.txt").write_text("mine", encoding="utf-8")
         self.unverify_first()
         planned = delivery.build_delivery(self.tmp, dry_run=True)
         real = delivery.build_delivery(self.tmp)
@@ -101,11 +101,11 @@ class DryRunSeesTheEmptiedFolderTests(TempCase):
 @needs_symlink
 class UserSymlinkInAPlannedSlotTests(TempCase):
     def user_link(self):
-        ledger = project(self.tmp, [fetched("a", "Palco", shot="abertura")])
+        ledger = project(self.tmp, [fetched("a", "Stage", shot="opening")])
         delivery.build_delivery(self.tmp, ledger=ledger)
         media = media_of(self.tmp)
-        mine = Path(self.tmp) / "minha-edicao.mp4"
-        mine.write_bytes(b"minha edicao")
+        mine = Path(self.tmp) / "my-edit.mp4"
+        mine.write_bytes(b"my edit")
         unlink_frozen(media)
         media.symlink_to(mine)
         return media, mine, ledger
@@ -117,7 +117,7 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
         self.assertIn("it looks like your edit", str(caught.exception))
         self.assertTrue(media.is_symlink())
         self.assertEqual(mine.resolve(), media.resolve())
-        self.assertEqual(b"minha edicao", mine.read_bytes())
+        self.assertEqual(b"my edit", mine.read_bytes())
 
     def test_dry_run_reports_the_same_conflict_without_touching_the_link(self):
         media, _, _ = self.user_link()
@@ -127,30 +127,30 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
 
     def test_a_link_to_an_older_clip_inside_brolls_is_still_replaced(self):
         media, _, ledger = self.user_link()
-        older = ledger.root / "clips" / "antigo.mp4"
-        older.write_bytes(b"revisao antiga")
+        older = ledger.root / "clips" / "old.mp4"
+        older.write_bytes(b"old revision")
         media.unlink()
         media.symlink_to(older)
         delivery.build_delivery(self.tmp)
-        self.assertEqual(b"conteudo de clips/x.mp4", media.read_bytes())
-        self.assertEqual(b"revisao antiga", older.read_bytes())
+        self.assertEqual(b"content of clips/x.mp4", media.read_bytes())
+        self.assertEqual(b"old revision", older.read_bytes())
 
     def test_a_dangling_link_is_replaced(self):
         media, _, _ = self.user_link()
         media.unlink()
-        media.symlink_to(Path(self.tmp) / "nao-existe.mp4")
+        media.symlink_to(Path(self.tmp) / "missing.mp4")
         delivery.build_delivery(self.tmp)
-        self.assertEqual(b"conteudo de clips/x.mp4", media.read_bytes())
+        self.assertEqual(b"content of clips/x.mp4", media.read_bytes())
 
 
 @needs_symlink
-@unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "precisa de pasta sem escrita")
+@unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder it cannot write to")
 class ThawUnlinkNeverFollowsALinkTests(TempCase):
     def test_a_failed_unlink_of_a_link_leaves_the_clip_mode_alone(self):
         clip = Path(self.tmp) / "clip.mp4"
-        clip.write_bytes(b"clipe")
+        clip.write_bytes(b"clip")
         clip.chmod(0o444)
-        folder = Path(self.tmp) / "pasta"
+        folder = Path(self.tmp) / "folder"
         folder.mkdir()
         link = folder / "link.mp4"
         link.symlink_to(clip)
@@ -163,14 +163,15 @@ class ThawUnlinkNeverFollowsALinkTests(TempCase):
 
 
 @needs_symlink
-@unittest.skipUnless(os.chmod in os.supports_follow_symlinks, "precisa mudar o modo do próprio link (lchmod)")
+@unittest.skipUnless(os.chmod in os.supports_follow_symlinks, "needs to change the mode of the link itself (lchmod)")
 class ThawUnlinkOfAReadOnlyLinkTests(TempCase):
-    """No Windows o link tem atributo somente-leitura próprio (o `chmod` antes da 3.13 o põe nele) e ele barra o
-    `unlink`. Simulado com o modo do próprio link (`lstat`) e um `unlink` que recusa enquanto ele não tem escrita."""
+    """On Windows the link has a read-only attribute of its own (the `chmod` before 3.13 sets it there), and it blocks
+    the `unlink`. Simulated with the mode of the link itself (`lstat`) and an `unlink` that refuses while the link is
+    not writable."""
 
     def test_a_read_only_link_is_thawed_on_itself_and_removed_and_the_clip_stays_frozen(self):
         clip = Path(self.tmp) / "clip.mp4"
-        clip.write_bytes(b"clipe")
+        clip.write_bytes(b"clip")
         clip.chmod(0o444)
         self.addCleanup(clip.chmod, 0o644)
         link = Path(self.tmp) / "link.mp4"

@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import providers, runtime, social
@@ -70,7 +70,7 @@ if __name__ == "__main__":
 class RemotePreviewTests(unittest.TestCase):
     def test_local_ytdlp_accepts_windows_and_posix_virtualenv_layouts(self):
 
-        # A suíte fixa `GB_YTDLP_PATH` num yt-dlp de mentira (`_isolation`); aqui é a descoberta pela venv que se testa.
+        # The suite sets `GB_YTDLP_PATH` to a fake yt-dlp (`_isolation`); this test is about finding it in the venv.
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ):
             os.environ.pop("GB_YTDLP_PATH", None)
             root = Path(tmp)
@@ -159,7 +159,7 @@ class RemotePreviewTests(unittest.TestCase):
                     "--by",
                     "Synthetic test fixture",
                     "--statement",
-                    "Aprovo este trecho sintético.",
+                    "I approve this synthetic shot.",
                 ]
             )
             main(["permit", *base, "--evidence", "Locally generated synthetic test media"])
@@ -168,7 +168,7 @@ class RemotePreviewTests(unittest.TestCase):
             self.assertEqual(main(["verify", "--project", str(root)])["count"], 1)
 
     def test_scan_accepts_a_short_ytdlp_download_when_tolerant(self):
-        """A varredura pede 0–6 s e o yt-dlp entrega 5,5 s: com `tolerant`, isso passa."""
+        """The scan asks for 0–6 s and yt-dlp delivers 5.5 s: with `tolerant`, that passes."""
         if not shutil.which("ffmpeg"):
             self.skipTest("FFmpeg required")
         for tolerant in (True, False):
@@ -184,8 +184,8 @@ class RemotePreviewTests(unittest.TestCase):
                             prepare_source(ledger, c, 0, 6, tolerant=False, stage="scan")
 
     def test_a_ytdlp_segment_longer_than_asked_is_refused(self):
-        """Pedido 2–4 s e o yt-dlp entrega 10 s: ele pode ter começado antes de 2 s, e a timeline
-        ficaria deslocada. A varredura (`tolerant`) começa em 0, então ali o arquivo mais longo passa."""
+        """Asked for 2–4 s, yt-dlp delivers 10 s: it may have started before 2 s, and the timeline
+        would be shifted. The scan (`tolerant`) starts at 0, so there the longer file passes."""
         if not shutil.which("ffmpeg"):
             self.skipTest("FFmpeg required")
         with tempfile.TemporaryDirectory() as tmp:
@@ -200,7 +200,7 @@ class RemotePreviewTests(unittest.TestCase):
 
 
 def ytdlp_delivering(duration):
-    """`social.run` falso: o "yt-dlp" grava um vídeo de `duration` s, seja qual for o trecho pedido."""
+    """Fake `social.run`: "yt-dlp" writes a video of `duration` s, whatever range was asked for."""
 
     def download(args, op=None, **_kwargs):
         del op
@@ -228,7 +228,7 @@ def ytdlp_delivering(duration):
 
 
 class HelperRuntimeTests(unittest.TestCase):
-    @unittest.skipIf(os.name == "nt", "Helpers Bash são opcionais no Windows nativo.")
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_original_helper_enables_node_without_deno(self):
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -253,7 +253,7 @@ class HelperRuntimeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--js-runtimes\nnode\n", result.stdout)
 
-    @unittest.skipIf(os.name == "nt", "Helpers Bash são opcionais no Windows nativo.")
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_contact_helper_uses_portable_mktemp_and_linux_font(self):
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -305,7 +305,7 @@ class HelperRuntimeTests(unittest.TestCase):
 
 
 class InstallerTests(unittest.TestCase):
-    @unittest.skipIf(os.name == "nt", "O Windows usa scripts/install.ps1.")
+    @unittest.skipIf(os.name == "nt", "Windows uses scripts/install.ps1.")
     def test_rejects_old_node_before_installing_dependencies(self):
 
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,18 +1,18 @@
-"""Confiança no marketplace: tier declarado, confirmação de permissões e commit fora da ponta.
+"""Trust in the marketplace: declared tier, confirmation of permissions and a commit that is not the tip.
 
-- `tier` é o que o índice declara; `tier_verified` só é verdadeiro para o índice oficial
-  (nome `getbrolls-plugins` E origem fixada num dos repositórios oficiais, que nesta linha
-  não existem: os testes que o verificam trocam a tupla por um repositório local). Fora dele, a
-  saída diz "declarado pelo marketplace, não verificado" e o tier nunca muda regra;
-- instalar pelo marketplace um plugin que pede QUALQUER permissão exige o mesmo valor
-  derivado do update que acrescenta permissão: o sha256 do índice sozinho não instala;
-- `ref` dada com um commit que não é a ponta dela vira aviso na prévia.
+- `tier` is what the index declares; `tier_verified` is true only for the official index
+  (the name `getbrolls-plugins` AND an origin pinned to one of the official repositories, which do
+  not exist in this line: the tests that check it replace the tuple with a local repository). Outside
+  it, the output says "declared by the marketplace, not verified" and the tier never changes a rule;
+- installing from the marketplace a plugin that asks for ANY permission requires the same derived
+  value as an update that adds a permission: the sha256 of the index alone does not install;
+- a `ref` given with a commit that is not its tip becomes a warning in the preview.
 """
 
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_sdk_install import git, head, write_plugin
 from test_sdk_install_commit import rev
@@ -29,14 +29,14 @@ NOT_VERIFIED = "declared by the marketplace, not verified"
 
 class TierTests(MarketInstallCase):
     def official_named(self, tier="official"):
-        """Marketplace local que se chama `getbrolls-plugins` e declara `tier`."""
-        repo = self.index_repo(name=marketplace.OFFICIAL_INDEX_NAME, folder="oficial")
+        """A local marketplace that is called `getbrolls-plugins` and declares `tier`."""
+        repo = self.index_repo(name=marketplace.OFFICIAL_INDEX_NAME, folder="official")
         entry = build_entry(repo, head(repo), tier=tier)
         self.commit_index(repo, marketplace.OFFICIAL_INDEX_NAME, [entry])
         return repo
 
     def test_official_repo_constants(self):
-        # A linha 2.6 não tem índice oficial remoto: nenhuma origem é verificada.
+        # The 2.6 line has no remote official index: no origin is verified.
         self.assertEqual("getbrolls-plugins", marketplace.OFFICIAL_INDEX_NAME)
         self.assertEqual((), marketplace.OFFICIAL_INDEX_REPOS)
         for url in (
@@ -55,7 +55,7 @@ class TierTests(MarketInstallCase):
         preview = mki.install(f"demo@{marketplace.OFFICIAL_INDEX_NAME}", confirm=False, expect=None)
         block = preview["marketplace"]
         self.assertEqual(("official", False, NOT_VERIFIED), (block["tier"], block["tier_verified"], block["tier_note"]))
-        # O campo que um resumo humano mostra nunca diz "official" sem a ressalva.
+        # The field that a human summary shows never says "official" without the caveat.
         self.assertEqual("official (declared, not verified)", row["tier_label"])
         self.assertEqual("official (declared, not verified)", block["tier_label"])
         self.assertFalse(marketplace.summary()[0]["official"])
@@ -74,12 +74,12 @@ class TierTests(MarketInstallCase):
             mki.install(f"demo@{marketplace.OFFICIAL_INDEX_NAME}", confirm=True, expect=preview["expect"])
             origin = run_cli("plugins", "--action", "list", env=self.env())["plugins"][0]["origin"]
         self.assertEqual("official", origin["tier"])
-        self.assertFalse(origin["tier_verified"], "fora do patch o repositório local não é o oficial")
+        self.assertFalse(origin["tier_verified"], "outside the patch the local repository is not the official one")
         self.assertEqual(NOT_VERIFIED, origin["tier_note"])
 
     def test_same_name_from_another_source_is_not_verified(self):
         repo = self.official_named()
-        with patch.object(marketplace, "OFFICIAL_INDEX_REPOS", ("https://example.com/outro.git",)):
+        with patch.object(marketplace, "OFFICIAL_INDEX_REPOS", ("https://example.com/other.git",)):
             marketplace.add(str(repo))
             self.assertFalse(marketplace.search("demo")["results"][0]["tier_verified"])
 
@@ -129,7 +129,7 @@ class PermissionConfirmationTests(MarketInstallCase):
         self.assertTrue(done["installed"])
 
     def test_install_without_permissions_keeps_the_index_sha(self):
-        repo = self.work / "sem_permissoes"
+        repo = self.work / "no_permissions"
         write_plugin(repo / "plugins" / "demo", {**MANIFEST, "permissions": {}})
         git(repo, "init", "--quiet")
         git(repo, "add", ".")
@@ -144,13 +144,13 @@ class PermissionConfirmationTests(MarketInstallCase):
 
 class TipWarningTests(MarketInstallCase):
     def test_ref_whose_tip_is_another_commit_warns_in_the_preview(self):
-        repo = self.index_repo(folder="ponta")
-        git(repo, "branch", "estavel")  # ponta de estavel = commit do índice, não o do plugin
+        repo = self.index_repo(folder="tip")
+        git(repo, "branch", "stable")  # tip of stable = the commit of the index, not that of the plugin
         entry = build_entry(repo, rev(repo, "HEAD~1"))
-        self.commit_index(repo, "exemplo", [{**entry, "source": {**entry["source"], "ref": "estavel"}}])
+        self.commit_index(repo, "exemplo", [{**entry, "source": {**entry["source"], "ref": "stable"}}])
         marketplace.add(str(repo))
         preview = mki.install(REF, confirm=False, expect=None)
-        self.assertTrue(any("is not the tip of estavel" in w for w in preview["plugin"]["warnings"]))
+        self.assertTrue(any("is not the tip of stable" in w for w in preview["plugin"]["warnings"]))
 
     def test_install_source_ref_tip_check(self):
         repo = write_plugin(self.work / "repo")
@@ -160,10 +160,10 @@ class TipWarningTests(MarketInstallCase):
         first = head(repo)
         write_plugin(repo, {**MANIFEST, "version": "0.2.0"})
         git(repo, "commit", "--quiet", "-am", "0.2.0")
-        git(repo, "branch", "estavel")
-        old = install_mod.install(str(repo), confirm=False, commit=first, ref="estavel")
-        self.assertTrue(any("is not the tip of estavel" in w for w in old["plugin"]["warnings"]))
-        tip = install_mod.install(str(repo), confirm=False, commit=head(repo), ref="estavel")
+        git(repo, "branch", "stable")
+        old = install_mod.install(str(repo), confirm=False, commit=first, ref="stable")
+        self.assertTrue(any("is not the tip of stable" in w for w in old["plugin"]["warnings"]))
+        tip = install_mod.install(str(repo), confirm=False, commit=head(repo), ref="stable")
         self.assertFalse(any("the tip of" in w for w in tip["plugin"].get("warnings", [])))
 
 

@@ -1,8 +1,8 @@
-"""Subcomandos `roteiro` e `assets`: organização do conteúdo, fora do portão de formato.
+"""Subcommands `roteiro` and `assets`: organization of the content, outside the format gate.
 
-`roteiro --action check|plan` e `assets` só leem (entram em `READ_ONLY_ACTIONS`);
-`new`, `review` e `sync` gravam com a trava exclusiva de sempre. ROTEIRO.md pode ser
-link (nota do Obsidian): quem grava escreve no arquivo de verdade e o link continua link.
+`roteiro --action check|plan` and `assets` only read (they are in `READ_ONLY_ACTIONS`);
+`new`, `review` and `sync` write with the usual exclusive lock. ROTEIRO.md can be a
+link (an Obsidian note): a write goes to the real file and the link stays a link.
 """
 
 import logging
@@ -23,15 +23,15 @@ BACKUP_SUFFIX = ".bak"
 
 
 def _refused(action, reason, exc, **fields):
-    """Registra a recusa (`roteiro_refused`: ação, motivo e `error_code`) e devolve `exc` para levantar.
+    """Log the refusal (`roteiro_refused`: action, reason and `error_code`) and return `exc` to be raised.
 
-    Nunca o tema, o caminho nem o texto do roteiro: só o motivo e contagens.
+    Never the topic, the path or the text of the script: only the reason and counts.
     """
     return logs.refusal(log, "roteiro_refused", exc, action=action, reason=reason, **fields)
 
 
 def skeleton(genero, tema):
-    """Esqueleto do gênero: frontmatter + uma cena por etapa, com `{placeholders}` que o `check` aponta."""
+    """Skeleton of the genre: frontmatter + one scene per step, with `{placeholders}` that `check` points out."""
     if genero not in roteiro.GENRES:
         raise _refused(
             "new",
@@ -53,7 +53,7 @@ def skeleton(genero, tema):
 
 
 def _backup_path(path):
-    """`ROTEIRO.md.bak`; se ele já existe, `ROTEIRO.md.<AAAAmmdd-HHMMSS>.bak` — nunca sobrescreve cópia."""
+    """`ROTEIRO.md.bak`; if it already exists, `ROTEIRO.md.<YYYYmmdd-HHMMSS>.bak`: a copy is never overwritten."""
     first = path.with_name(path.name + BACKUP_SUFFIX)
     if not strict_lexists(first):
         return first
@@ -70,7 +70,7 @@ def _new(args):
     path = roteiro.roteiro_path(args.project)
     problem = roteiro.path_problem(path)
     if problem:
-        # Link quebrado ou pasta: nem com --force (não há o que copiar para o .bak).
+        # Broken link or folder: not even with --force (there is nothing to copy to the .bak).
         raise _refused("new", "path_problem", ValueError(problem))
     if strict_exists(path) and not args.force:
         raise _refused(
@@ -116,7 +116,7 @@ def _new(args):
 
 
 def _brief_for_check(project):
-    """(dados do BRIEF.md, aviso) só para conferir o aspecto; o check nunca cai por causa do brief."""
+    """(data of BRIEF.md, warning) only to check the aspect ratio; the check never fails because of the brief."""
     if not strict_is_file(brief_path(project)):
         return None, None
     try:
@@ -137,8 +137,8 @@ def _check(args):
     doc = roteiro.parse(roteiro.load_text(args.project))
     plan = roteiro_plan.scene_plan(args.project, doc)
     brief_data, brief_warning = _brief_for_check(args.project)
-    # Ninguém escolheu formato (sem RULES.md no projeto): vale o aspecto do roteiro —
-    # a mesma regra do `sync` e do `export`.
+    # Nobody chose a format (no RULES.md in the project): the aspect ratio of the script counts,
+    # the same rule as in `sync` and `export`.
     problems = plan["problems"] + roteiro_plan.format_problems(args.project, doc, load_rules(args.project), brief_data)
     if problems:
         raise _refused(
@@ -150,7 +150,7 @@ def _check(args):
     warnings = plan["warnings"] + ([brief_warning] if brief_warning else [])
     left = roteiro.skeleton_scenes(doc)
     if left:
-        # Aviso, não erro: a pessoa pode salvar rascunho; review e sync é que recusam.
+        # A warning, not an error: the person can save a draft; review and sync are the ones that refuse.
         warnings.append(f"{SKELETON_CODE}: {roteiro.skeleton_refusal(doc)}")
     review = roteiro_review.review_state(args.project, doc)
     logs.event(
@@ -185,7 +185,7 @@ def _review(args):
     if not expect:
         raise _refused("review", "expect_missing", ValueError(EXPECT_MISSING))
     path = roteiro.roteiro_path(args.project)
-    # `load_text` tira BOM e CRLF: `set_status` e o hash da revisão usam o mesmo texto; a gravação os devolve.
+    # `load_text` removes the BOM and CRLF: `set_status` and the review hash use the same text; the write restores them.
     text = roteiro.load_text(args.project)
     doc = roteiro.parse(text)
     refusal = roteiro.skeleton_refusal(doc)
@@ -195,12 +195,12 @@ def _review(args):
     if roteiro_review.review_hash(doc, args.project) != expect:
         raise _refused("review", "review_changed", ValueError(REVIEW_CHANGED))
     marked = roteiro_review.set_status(text, "revisado")
-    # Compare-and-swap sob a trava do projeto: o Obsidian ou um sync de nuvem podem gravar no meio.
+    # Compare-and-swap under the project lock: Obsidian or a cloud sync can write in the middle.
     if roteiro.load_text(args.project) != text:
         raise _refused("review", "changed_during_review", ValueError(REVIEW_CHANGED))
     if marked != text:
-        # Link (nota do Obsidian) continua link: grava no arquivo de verdade, como o sync.
-        # Quem edita em CRLF (ou com BOM) continua com o arquivo do jeito que o editor o deixou.
+        # A link (an Obsidian note) stays a link: the write goes to the real file, as in sync.
+        # Whoever edits in CRLF (or with a BOM) keeps the file the way the editor left it.
         atomic_write(path.resolve(), roteiro_review.in_form(marked, roteiro_review.file_form(path)))
     entry = roteiro_review.record_review(args.project, doc, args.by, args.channel, args.statement)
     return {
@@ -209,7 +209,7 @@ def _review(args):
     }
 
 
-# O plano roda sem revisão; o sync não: o resumo avisa antes de alguém tentar.
+# The plan runs without a review; sync does not: the summary warns before anyone tries.
 UNREVIEWED = (
     " Without a valid review, sync will refuse: the person's review is missing (or the script changed after it)."
 )
@@ -219,7 +219,7 @@ def _sync(args, write):
     result = roteiro_sync.run(args.project, write=write, confirm=getattr(args, "confirm_target_change", False))
     unreviewed = "" if result["reviewed"] else UNREVIEWED
     if result["refusal"]:
-        # Só o plano chega aqui (o sync levanta): recusado não comparou beats, nunca "0 beats".
+        # Only the plan gets here (sync raises): a refused plan compared no beats, so never "0 beats".
         return {**result, "summary": {"line": f"Plan refused: {result['refusal']}{unreviewed}"}}
     counts = (
         f"{len(result['new'])} new beat(s), {len(result['target_changed'])} with a new target, "
@@ -241,7 +241,7 @@ def _sync(args, write):
     if write:
         line = f"Synced: {counts}."
         if result["invalidated"]:
-            # O --confirm-target-change é um sim só; a lista mostra exatamente o que ele derrubou.
+            # --confirm-target-change is a single yes; the list shows exactly what it dropped.
             invalidated = ", ".join(result["invalidated"])
             line += f" Approvals that went back to pending (--confirm-target-change): {invalidated}."
         return {**result, "summary": {"line": line}}
@@ -265,7 +265,7 @@ def _assets(args):
 
 
 def _os_error(exc, project):
-    """Erro do sistema de arquivos em pt-BR: o que falhou, onde e o motivo, sem `[Errno N]`."""
+    """File system error in plain words: what failed, where and the reason, without `[Errno N]`."""
     reason = labels.OS_REASONS.get(exc.errno) or (f"system error: {exc.strerror}" if exc.strerror else str(exc))
     where = "a project file"
     if exc.filename:
@@ -278,7 +278,7 @@ def _os_error(exc, project):
 
 
 def run(args):
-    """Despacha `roteiro`/`assets` para a ação certa, conforme `args.action`."""
+    """Dispatch `roteiro`/`assets` to the right action, according to `args.action`."""
     actions = {
         "new": _new,
         "check": _check,

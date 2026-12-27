@@ -1,8 +1,8 @@
-"""`setup` de verdade, com rede: só roda com `GB_REAL_SETUP_TESTS=1`.
+"""The real `setup`, with network: it only runs with `GB_REAL_SETUP_TESTS=1`.
 
-Instala a venv do yt-dlp e o Playwright CLI (quando há npm) num `GB_HOME` temporário,
-confere que os dois respondem, que a segunda rodada não refaz nada, que `--where` aponta
-para o runtime e que `--upgrade ytdlp` registra a versão no marcador.
+Installs the yt-dlp venv and the Playwright CLI (when there is npm) in a temporary `GB_HOME`,
+checks that both answer, that the second run redoes nothing, that `--where` points
+to the runtime and that `--upgrade ytdlp` records the version in the marker.
 """
 
 import json
@@ -14,7 +14,7 @@ import time
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import cli
 
 ENABLED = os.environ.get("GB_REAL_SETUP_TESTS") == "1"
@@ -29,10 +29,10 @@ def _setup(home, *args):
     )
 
 
-@unittest.skipUnless(ENABLED, "rede: defina GB_REAL_SETUP_TESTS=1 para rodar")
+@unittest.skipUnless(ENABLED, "network: set GB_REAL_SETUP_TESTS=1 to run")
 class RealSetupTests(unittest.TestCase):
     def check_tools(self, payload):
-        """O Playwright CLI instalado responde; sem npm (ou Node < 22) a parte fica de fora."""
+        """The installed Playwright CLI answers; without npm (or with Node < 22) this part is left out."""
         tools = next(e for e in payload["installed"] if e["part"] == "tools")
         if shutil.which("npm"):
             self.assertIn(tools["status"], ("installed", "skipped"), tools)
@@ -73,11 +73,11 @@ class RealSetupTests(unittest.TestCase):
             self.check_upgrade(home, folder)
 
     def check_upgrade(self, home, folder):
-        """`--upgrade ytdlp` de verdade: `upgraded`, ou `unchanged` quando a fixada já é a mais nova."""
+        """The real `--upgrade ytdlp`: `upgraded`, or `unchanged` when the pinned version is already the newest."""
         upgraded = _setup(home, "--upgrade", "ytdlp")
         self.assertIn(upgraded.returncode, (0, 4), upgraded.stderr)
         upgrade = json.loads(upgraded.stdout)["upgrade"]
-        # Sem versão mais nova que a fixada no índice, o honesto é `unchanged` (com aviso).
+        # With no version in the index newer than the pinned one, the honest answer is `unchanged` (with a warning).
         self.assertIn(upgrade["status"], ("upgraded", "unchanged"), upgrade)
         marker = json.loads((folder.parent / ".getbrolls-runtime-venv.json").read_text(encoding="utf-8"))
         self.assertEqual("ready", marker["status"])

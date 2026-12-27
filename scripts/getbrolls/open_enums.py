@@ -1,10 +1,10 @@
-"""Enums abertos: valor que esta versão não conhece vira o aviso `ENUM_UNKNOWN`, nunca erro.
+"""Open enums: a value that this version does not know becomes the warning `ENUM_UNKNOWN`, never an error.
 
-Abertos (contrato de formatos, §5): tipo de componente, nível, ambiente, `origin.class`, papel
-de cena, transição, análise, `stages`, `needs_human.kind` e `reason_code`. Fechados: `exec`,
-canal de revisão, `licence`, `rights_basis` e `media.role`. Cada campo aberto entra
-em `OPEN_FIELDS` quando o código passa a lê-lo; o aviso sai uma vez por processo, campo e valor,
-e quem chama pula o item.
+Open (format contract, §5): component type, level, bridge, `origin.class`, scene
+role, transition, analysis, `stages`, `needs_human.kind` and `reason_code`. Closed: `exec`,
+review channel, `licence`, `rights_basis` and `media.role`. Each open field goes into
+`OPEN_FIELDS` when the code starts to read it; the warning comes out once per process, field and value,
+and the caller skips the item.
 """
 
 import logging
@@ -13,18 +13,18 @@ from . import logs
 
 _log = logs.get("open_enums")
 
-# Campo → como a mensagem o chama.
+# Field → what the message calls it.
 OPEN_FIELDS = {"component_kind": "component type", "tier": "level"}
 _SEEN: set[tuple[str, str]] = set()
 
 
 def known(field: str, value: str, allowed) -> bool:
-    """`value` está em `allowed`? Senão, `ENUM_UNKNOWN` (uma vez) e `False`: quem chama pula o item."""
+    """Is `value` in `allowed`? If not, `ENUM_UNKNOWN` (once) and `False`: the caller skips the item."""
     if value in allowed:
         return True
     if (field, value) not in _SEEN:
         _SEEN.add((field, value))
-        from . import runtime  # tardio: o runtime traz logs e http
+        from . import runtime  # late import: the runtime brings in logs and http
 
         label = OPEN_FIELDS.get(field, field)
         runtime.record_warning(
@@ -36,5 +36,5 @@ def known(field: str, value: str, allowed) -> bool:
 
 
 def reset() -> None:
-    """Esquece os avisos já dados (testes no mesmo processo)."""
+    """Forget the warnings already given (tests in the same process)."""
     _SEEN.clear()

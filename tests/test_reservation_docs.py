@@ -1,8 +1,8 @@
-"""A doc diz o que esta versão só nomeia: ids, campos, diretivas e contribuições reservadas."""
+"""The docs say what this version only names: reserved ids, fields, directives and contributions."""
 
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls.roteiro import RESERVED_DIRECTIVES
@@ -25,7 +25,7 @@ class ReservationDocsTests(unittest.TestCase):
         self.assertIn("getbrolls-plan.json", ROTEIRO)
 
     def test_sdk_lists_reserved_contributions_ids_and_plan_fields(self):
-        from getbrolls.sdk import manifest  # pylint: disable=import-outside-toplevel  # só este teste
+        from getbrolls.sdk import manifest  # pylint: disable=import-outside-toplevel  # only this test
 
         for kind in (*manifest.CONTRIBUTION_KINDS, *manifest.RETIRED_KINDS):
             self.assertIn(f"`{kind}`", SDK)

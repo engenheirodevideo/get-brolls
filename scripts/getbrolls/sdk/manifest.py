@@ -1,7 +1,7 @@
-"""Leitura e validação do `getbrolls-plugin.json`.
+"""Reading and validation of `getbrolls-plugin.json`.
 
-O manifesto é a verdade que `plugins list`, `plugins check` e a CLI leem SEM
-executar código do plugin: tudo o que ele contribui precisa estar declarado aqui.
+The manifest is the source of truth that `plugins list`, `plugins check` and the CLI read WITHOUT
+running plugin code: everything that the plugin contributes must be declared here.
 """
 
 import json
@@ -19,9 +19,9 @@ from .contracts import CORE, NAME_RE, OFFICIAL_IDS, RESERVED_IDS, SDK_API, offic
 from .kinds import OFFICIAL_ONLY_SINGULAR, SUPPORTED_PLURAL, plural
 
 MANIFEST_NAME = "getbrolls-plugin.json"
-# Tipos de `contributes`. Os sete primeiros esta versão carrega (`environments` só de plugin oficial);
-# os outros são nomes guardados: `analyzers` (analisador), `templates` (modelos de etapa), `styles`
-# (estilos), e `recipes`, `rules`, `hooks`, `catalogs` e `eval_rubrics`.
+# Kinds of `contributes`. This version loads the first seven (`environments` only from an official plugin);
+# the others are reserved names: `analyzers`, `templates` (step templates), `styles`, and `recipes`, `rules`,
+# `hooks`, `catalogs` and `eval_rubrics`.
 CONTRIBUTION_KINDS = (
     "providers",
     "presets",
@@ -39,7 +39,7 @@ CONTRIBUTION_KINDS = (
     "catalogs",
     "eval_rubrics",
 )
-# Tipos antigos que saíram: cada um recusa com o nome novo (sem alias).
+# Old kinds that were removed: each one refuses with the new name (no alias).
 RETIRED_KINDS = {
     "engines": "contributes.environments",
     "brief_templates": "contributes.templates",
@@ -47,12 +47,12 @@ RETIRED_KINDS = {
     "themes": "contributes.styles",
     "capturers": "contributes.environments (the capture now belongs to the bridge plugin)",
 }
-# Tipos que esta versão do SDK sabe carregar; os outros ficam para versões futuras.
+# Kinds that this version of the SDK can load; the others are left for future versions.
 SUPPORTED_KINDS = SUPPORTED_PLURAL
 OFFICIAL_ONLY_KINDS = tuple(plural(kind) for kind in OFFICIAL_ONLY_SINGULAR)
 RESERVED_KIND = "contributes.{kind} is reserved for official plugins in this version."
-# Campos de topo do `sdk_api` 1, congelados: campo novo só dentro de `metadata` ou
-# com um `sdk_api` novo. Um campo fora desta lista continua sendo erro.
+# Top-level fields of `sdk_api` 1, frozen: a new field only inside `metadata` or
+# with a new `sdk_api`. A field outside this list is still an error.
 TOP_LEVEL = frozenset(
     {
         "id",
@@ -76,16 +76,16 @@ TOP_LEVEL = frozenset(
         "metadata",
     }
 )
-# Campos de topo reservados para versões futuras: ausentes ou `{}`, nunca com conteúdo.
+# Top-level fields reserved for future versions: missing or `{}`, never with content.
 FUTURE_FIELDS = ("schema", "signed_fields")
-# Chaves de `permissions`, também congeladas no `sdk_api` 1.
+# Keys of `permissions`, also frozen in `sdk_api` 1.
 PERMISSION_KEYS = ("network", "env", "paths", "project_write")
-# Chaves de `permissions` que saíram nesta versão: recusam com o motivo, mesmo vazias (sem alias).
+# Keys of `permissions` that were removed in this version: they refuse with the reason, even when empty (no alias).
 RETIRED_PERMISSIONS = {
     "host_paths": "a plugin cannot ask for folders of the computer in this version; remove the key `host_paths`.",
     "run": "the core does not run programs for a plugin in this version; remove the key `run`.",
 }
-# Áreas do projeto em que um plugin pode pedir para gravar (`permissions.project_write`).
+# Areas of the project that a plugin can ask to write to (`permissions.project_write`).
 PROJECT_WRITE_AREAS = ("analysis",)
 PLATFORMS = ("darwin", "linux", "windows")
 HOMEPAGE_MAX_CHARS = 2048
@@ -101,12 +101,12 @@ BINARY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
 SERVICE_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 RUNTIME_RE = SERVICE_RE
 _DIST_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
-# Cada número de versão tem no máximo 9 dígitos: o `int()` de um número enorme (mais de 4300 dígitos) é
-# `ValueError` do Python, não `ManifestError`, e um manifesto não pode derrubar a carga dos outros.
+# Each version number has at most 9 digits: the `int()` of a huge number (more than 4300 digits) is a
+# Python `ValueError`, not a `ManifestError`, and one manifest must not bring down the loading of the others.
 _VERSION_NUMBER = r"\d{1,9}"
 _VERSION_CLAUSE = rf"(?:>=|<=|==|>|<){_VERSION_NUMBER}(?:\.{_VERSION_NUMBER}){{0,2}}"
-# Requisito Python: nome da distribuição, extras opcionais e cláusulas na mesma
-# gramática de `requires_getbrolls` (sem marcadores, URLs nem caminhos).
+# Python requirement: the distribution name, optional extras and clauses in the same
+# grammar as `requires_getbrolls` (without markers, URLs or paths).
 REQUIREMENT_RE = re.compile(
     rf"(?P<name>{_DIST_NAME})(?P<extras>\[{_DIST_NAME}(?:,{_DIST_NAME})*\])?"
     rf"(?P<spec>{_VERSION_CLAUSE}(?:,{_VERSION_CLAUSE})*)?"
@@ -122,16 +122,16 @@ NAME_MAX_CHARS = 80
 DESCRIPTION_MAX_CHARS = 500
 CLAUSE_RE = re.compile(rf"\s*(>=|<=|==|>|<)\s*({_VERSION_NUMBER}(?:\.{_VERSION_NUMBER}){{0,2}})\s*")
 _MAJOR, _MINOR = (int(part) for part in __version__.split(".")[:2])
-# Teto da linha desta versão: o próximo minor (`2.6.x` -> `"2.7"`). Um plugin só é compatível se a faixa de
-# `requires_getbrolls` tem limite superior que fecha até aqui; `>=2.6,<3` aceitaria a 2.7 e as seguintes,
-# feitas para outro SDK, e é recusado (`line_problem`).
+# Limit of the release line of this version: the next minor (`2.6.x` -> `"2.7"`). A plugin is only compatible if
+# the range in `requires_getbrolls` has an upper bound that closes at or before it; `>=2.6,<3` would accept 2.7
+# and later, made for another SDK, and is refused (`line_problem`).
 LINE_CEILING = f"{_MAJOR}.{_MINOR + 1}"
-# A faixa que `plugins --action new` grava e que as mensagens dão de exemplo.
+# The range that `plugins --action new` writes and that the messages give as an example.
 RANGE_EXAMPLE = f">={_MAJOR}.{_MINOR},<{LINE_CEILING}"
 
 
 class ManifestError(ValueError):
-    """Manifesto ausente, ilegível ou fora do formato; a mensagem diz o que corrigir."""
+    """A manifest that is missing, unreadable or out of format; the message says what to fix."""
 
 
 def _fail(folder_name, message) -> NoReturn:
@@ -174,14 +174,14 @@ def _is_home(raw):
 
 
 def _root_ok(raw):
-    """Raiz de `permissions.paths`: uma PASTA específica — absoluta (POSIX `/...` ou
-    Windows `C:\\...`, conferida sem depender do sistema em que o manifesto é lido)
-    ou `~/...`; nunca com `..`.
+    """A root of `permissions.paths`: a specific FOLDER, absolute (POSIX `/...` or
+    Windows `C:\\...`, checked without depending on the system where the manifest is read)
+    or `~/...`; never with `..`.
 
-    Recusa raiz ampla demais, que tornaria a declaração sem sentido: a raiz do
-    sistema (`/`, `\\`), uma raiz de unidade (`C:\\`, `C:/`, `C:`), `~` sozinho
-    (`~`, `~/`, `~/.`) e a própria pasta pessoal escrita por extenso — `~` inteiro
-    cobre `~/.ssh` e `~/.getbrolls/plugin-data/<outro plugin>`.
+    Refuses a root that is too broad, which would make the declaration meaningless: the root
+    of the system (`/`, `\\`), the root of a drive (`C:\\`, `C:/`, `C:`), `~` alone
+    (`~`, `~/`, `~/.`) and the home folder itself written in full, because the whole `~`
+    covers `~/.ssh` and `~/.getbrolls/plugin-data/<other plugin>`.
     """
     if not isinstance(raw, str) or not raw.strip() or "\0" in raw or len(raw) > PATH_MAX_CHARS:
         return False
@@ -191,34 +191,34 @@ def _root_ok(raw):
 
 
 def _home_root_ok(raw):
-    """`~/pasta`: nunca `~` sozinho, `~/`, `~/.`, `~outro` nem com `..`."""
+    """`~/folder`: never `~` alone, `~/`, `~/.`, `~other` or a path with `..`."""
     if not raw.startswith(("~/", "~\\")):
-        return False  # `~` sozinho ou `~outro`
+        return False  # `~` alone or `~other`
     parts = [part for part in _SEPARATORS_RE.split(raw[2:]) if part not in ("", ".")]
     return bool(parts) and ".." not in parts
 
 
 def _absolute_root_ok(raw):
-    """Pasta absoluta (POSIX ou Windows) que não é a raiz do sistema ou da unidade,
-    não tem `..` e não é a própria pasta pessoal."""
+    """An absolute folder (POSIX or Windows) that is not the root of the system or of a drive,
+    has no `..` and is not the home folder itself."""
     posix, windows = PurePosixPath(raw), PureWindowsPath(raw)
     if windows.drive and not windows.root:
-        return False  # `C:` / `C:pasta`: relativo à pasta corrente da unidade
+        return False  # `C:` / `C:folder`: relative to the current folder of the drive
     if not (posix.is_absolute() or windows.is_absolute()):
         return False
     if ".." in posix.parts or ".." in windows.parts:
         return False
-    # Raiz do sistema ou da unidade: só a âncora, nenhuma pasta dentro dela.
+    # Root of the system or of a drive: only the anchor, no folder inside it.
     if not [part for part in _SEPARATORS_RE.split(raw[len(windows.anchor) :]) if part not in ("", ".")]:
         return False
     return not _is_home(raw)
 
 
 def validate_permissions(where: str, raw: object) -> dict:
-    """`permissions` validado e normalizado, com as quatro chaves sempre presentes.
+    """`permissions` validated and normalized, with the four keys always present.
 
-    `where` entra no começo da mensagem (`Plugin <where>: ...`); o índice de um
-    marketplace usa a mesma regra para a entrada de cada plugin."""
+    `where` goes at the start of the message (`Plugin <where>: ...`); the index of a
+    marketplace uses the same rule for the entry of each plugin."""
     if isinstance(raw, dict):
         for old in sorted(set(raw) & set(RETIRED_PERMISSIONS)):
             _fail(where, f"permissions.{old} was removed in this version: {RETIRED_PERMISSIONS[old]}")
@@ -257,7 +257,7 @@ def validate_permissions(where: str, raw: object) -> dict:
 
 
 class _ListRule(NamedTuple):
-    """Regra de uma lista de textos do manifesto: formato de cada item, teto e a dica do erro."""
+    """The rule of a list of texts in the manifest: the format of each item, the limit and the hint of the error."""
 
     pattern: re.Pattern[str]
     limit: int
@@ -265,7 +265,7 @@ class _ListRule(NamedTuple):
 
 
 def _unique_strings(where, field, raw, rule):
-    """Lista de textos únicos que casam com `rule.pattern`, com no máximo `rule.limit` itens."""
+    """A list of unique texts that match `rule.pattern`, with at most `rule.limit` items."""
     if not isinstance(raw, list) or len(raw) > rule.limit:
         _fail(where, f"{field} must be a list of up to {rule.limit} items.")
     if any(not isinstance(item, str) or not rule.pattern.fullmatch(item) for item in raw):
@@ -284,11 +284,11 @@ def _version_spec_ok(spec):
 
 
 def validate_requires(where: str, raw: object) -> dict:
-    """`requires` validado: `{"python": [], "binaries": [], "runtimes": {}, "services": []}`.
+    """`requires` validated: `{"python": [], "binaries": [], "runtimes": {}, "services": []}`.
 
-    Chave desconhecida é erro. `python` são requisitos de distribuição (`nome[extras]>=X.Y`),
-    `binaries` nomes de executável (nunca caminho), `runtimes` `{nome: faixa de versão}` e
-    `services` nomes informativos (`postgres`)."""
+    An unknown key is an error. `python` has distribution requirements (`name[extras]>=X.Y`),
+    `binaries` has names of executables (never a path), `runtimes` is `{name: version range}` and
+    `services` has names for information only (`postgres`)."""
     if not isinstance(raw, dict) or set(raw) - set(REQUIRES_KEYS):
         _fail(where, f"requires only accepts {', '.join(REQUIRES_KEYS)}.")
     python = raw.get("python", [])
@@ -335,12 +335,12 @@ def validate_requires(where: str, raw: object) -> dict:
 
 
 def requirement_name(req: str) -> str:
-    """Nome da distribuição de um requisito já validado: `"psycopg[binary]>=3.1"` → `"psycopg"`."""
+    """Distribution name of an already validated requirement: `"psycopg[binary]>=3.1"` → `"psycopg"`."""
     return requirement_parts(req)[0]
 
 
 def requirement_parts(req: str) -> tuple[str, str | None]:
-    """`(nome, faixa ou None)` de um requisito já validado: `"psycopg[binary]>=3.1"` → `("psycopg", ">=3.1")`."""
+    """`(name, range or None)` of a requirement already validated: `"psycopg[binary]>=3.1"` → `("psycopg", ">=3.1")`."""
     match = REQUIREMENT_RE.fullmatch(req)
     if match is None:
         raise ManifestError(f"the requirement {req!r} is not valid.")
@@ -348,7 +348,7 @@ def requirement_parts(req: str) -> tuple[str, str | None]:
 
 
 def validate_platforms(where: str, raw: object) -> list[str]:
-    """`platforms` validado, na ordem canônica (`darwin`, `linux`, `windows`)."""
+    """`platforms` validated, in the canonical order (`darwin`, `linux`, `windows`)."""
     if (
         not isinstance(raw, list)
         or not raw
@@ -360,8 +360,8 @@ def validate_platforms(where: str, raw: object) -> list[str]:
 
 
 def current_platform() -> str:
-    """Nome da plataforma no vocabulário de `platforms`: `darwin`, `linux`, `windows`
-    (ou o `sys.platform` cru, num sistema fora dos três)."""
+    """Name of the platform in the vocabulary of `platforms`: `darwin`, `linux`, `windows`
+    (or the raw `sys.platform`, on a system outside these three)."""
     if sys.platform.startswith(("win", "cygwin", "msys")):
         return "windows"
     if sys.platform.startswith("linux"):
@@ -385,7 +385,7 @@ def _homepage(where, raw):
 
 
 def validate_license(where: str, raw: object) -> str | None:
-    """`license` (identificador ou expressão SPDX curta, como `Apache-2.0 OR BSD-3-Clause`) ou `None`."""
+    """`license` (an SPDX identifier or a short expression, such as `Apache-2.0 OR BSD-3-Clause`) or `None`."""
     if raw is None:
         return None
     if not isinstance(raw, str) or not LICENSE_RE.fullmatch(raw) or not raw.strip():
@@ -402,7 +402,7 @@ def _author(where, raw):
 
 
 def _optional_fields(where, raw):
-    """Campos opcionais do topo, normalizados; `metadata` é conferido e descartado."""
+    """Optional top-level fields, normalized; `metadata` is checked and discarded."""
     if "metadata" in raw and not isinstance(raw["metadata"], dict):
         _fail(where, "metadata must be a JSON object (the core does not read its content).")
     if raw.get("engines", {}) != {}:
@@ -438,7 +438,7 @@ def _identity(folder, raw, official):
 
 
 def reserved_id_message(ident):
-    """Frase que recusa um id reservado do getbrolls ou de plugin oficial, listando os reservados."""
+    """The sentence that refuses an id reserved for getbrolls or an official plugin, with the list of reserved ids."""
     if ident in OFFICIAL_IDS:
         return (
             f'id "{ident}" is reserved for official getbrolls plugins ({", ".join(OFFICIAL_IDS)}): choose another one.'
@@ -480,14 +480,14 @@ def _description(ident, raw):
     return value
 
 
-# Teto do manifesto: ele é relido a cada comando, para todo plugin da pasta.
-# Um arquivo gigante ou com aninhamento absurdo vira `invalid` naquela linha — nunca
-# um INTERNAL_ERROR de `plugins list`/`doctor`/`x --list`.
+# Limit of the manifest: it is read again at every command, for every plugin in the folder.
+# A huge file, or one with absurd nesting, becomes `invalid` in that row, never
+# an INTERNAL_ERROR of `plugins list`/`doctor`/`x --list`.
 MANIFEST_MAX_BYTES = 64 * 1024
 
 
 class _RepeatedKeyError(ValueError):
-    """Chave repetida num objeto do manifesto (o `json` guardaria só a última)."""
+    """A repeated key in an object of the manifest (`json` would keep only the last one)."""
 
 
 def _no_duplicates(pairs):
@@ -500,7 +500,7 @@ def _no_duplicates(pairs):
 
 
 class _ConstantError(ValueError):
-    """`NaN`, `Infinity` ou `-Infinity` no manifesto: o `json` do Python aceita, o JSON não."""
+    """`NaN`, `Infinity` or `-Infinity` in the manifest: Python's `json` accepts them, JSON does not."""
 
 
 def _no_constant(name):
@@ -526,12 +526,12 @@ def _load_json(folder_name, path):
 
 
 def read_manifest(folder: Path, require_folder_match: bool = True, *, official: bool = False) -> dict:
-    """Lê e valida `getbrolls-plugin.json` de `folder`; devolve o manifesto normalizado.
+    """Read and validate the `getbrolls-plugin.json` of `folder`; return the normalized manifest.
 
-    Com `require_folder_match`, o `id` tem que ser o nome da pasta (plugin instalado);
-    o `plugins check` passa `False` para conferir uma pasta qualquer. `official=True` é a
-    porta única da origem oficial (só `sdk/official.py` passa): ela aceita um id oficial e
-    `contributes.environments`, que toda outra origem recusa."""
+    With `require_folder_match`, the `id` must be the name of the folder (an installed plugin);
+    `plugins check` passes `False` to check any folder. `official=True` is the only way in for the
+    official origin (only `sdk/official.py` passes it): it accepts an official id and
+    `contributes.environments`, which every other origin refuses."""
     path = folder / MANIFEST_NAME
     if not _paths.strict_is_file(path):
         _fail(folder.name, f"{MANIFEST_NAME} not found.")
@@ -569,11 +569,11 @@ def read_manifest(folder: Path, require_folder_match: bool = True, *, official: 
 
 
 def _check_schema(ident, raw):
-    """Confere o manifesto do `sdk_api` desta versão contra `schemas/plugin_manifest.schema.json`.
+    """Check the manifest of this version's `sdk_api` against `schemas/plugin_manifest.schema.json`.
 
-    Roda depois das conferências do código, que dão as mensagens. Um manifesto de outro `sdk_api` não
-    passa por aqui: ele é lido e fica incompatível (`compatibility_problem`), a recusa de sempre. Sem a
-    pasta de dados, o plugin fica inválido com o motivo, nunca roda sem a conferência."""
+    It runs after the checks in the code, which give the messages. A manifest of another `sdk_api` does
+    not go through here: it is read and becomes incompatible (`compatibility_problem`), the usual refusal.
+    Without the data folder, the plugin is invalid with the reason; it never runs without the check."""
     if raw["sdk_api"] != SDK_API:
         return
     try:
@@ -590,7 +590,7 @@ def _as_tuple(text):
 
 
 def _clauses(spec):
-    """`[(operador, versão em tupla)]` de `spec`; spec inválida vira `ManifestError`."""
+    """`[(operator, version as a tuple)]` of `spec`; an invalid spec becomes a `ManifestError`."""
     parsed = [CLAUSE_RE.fullmatch(clause) for clause in spec.split(",")]
     if any(m is None for m in parsed):
         raise ManifestError(f'requires_getbrolls is not valid: {spec!r}; use clauses such as "{RANGE_EXAMPLE}".')
@@ -598,7 +598,7 @@ def _clauses(spec):
 
 
 def satisfies(version: str, spec: str) -> bool:
-    """`version` atende a `spec` (cláusulas como `">=2.6,<2.7"`)? Spec inválida vira `ManifestError`."""
+    """Whether `version` satisfies `spec` (clauses such as `">=2.6,<2.7"`); an invalid spec is a `ManifestError`."""
     clauses = _clauses(spec)
     current = _as_tuple(version.split("+", maxsplit=1)[0].split("-", maxsplit=1)[0])
     checks = {
@@ -612,10 +612,10 @@ def satisfies(version: str, spec: str) -> bool:
 
 
 def line_problem(spec: str) -> str | None:
-    """Por que a faixa `spec` passa da linha desta versão (sem limite superior até `LINE_CEILING`), ou `None`.
+    """Why the range `spec` goes past the line of this version (no upper bound up to `LINE_CEILING`), or `None`.
 
-    Serve `<2.7`, `<=2.6.9` e `==2.6.3`; não servem `<3`, `<=2.7`, `<2.7.1` nem faixa sem limite superior.
-    Spec inválida vira `ManifestError`."""
+    `<2.7`, `<=2.6.9` and `==2.6.3` are valid; `<3`, `<=2.7`, `<2.7.1` and a range without an upper bound are not.
+    An invalid spec becomes a `ManifestError`."""
     ceiling = _as_tuple(LINE_CEILING)
     closed = any(
         (op == "<" and bound <= ceiling) or (op in ("<=", "==") and bound < ceiling) for op, bound in _clauses(spec)
@@ -629,9 +629,9 @@ def line_problem(spec: str) -> str | None:
 
 
 def compatibility_problem(manifest: dict, version: str = __version__) -> str | None:
-    """Por que o plugin não roda aqui (`sdk_api`, linha, `requires_getbrolls` ou `platforms`), ou `None`.
+    """Why the plugin does not run here (`sdk_api`, line, `requires_getbrolls` or `platforms`), or `None`.
 
-    A linha (`line_problem`) vale para a versão instalada, não para `version`."""
+    The line (`line_problem`) is checked for the installed version, not for `version`."""
     if manifest["sdk_api"] != SDK_API:
         return (
             f"sdk_api {manifest['sdk_api']} is not supported; this version of getbrolls works with sdk_api {SDK_API}."

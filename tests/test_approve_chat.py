@@ -1,4 +1,4 @@
-"""Aprovação humana pelo chat: canal, frase literal, lote e compatibilidade do board."""
+"""Human approval in the chat: channel, exact words, batch and board compatibility."""
 
 import json
 import subprocess
@@ -6,11 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 
-# efeito de import: insere scripts/ em sys.path
+# import side effect: puts scripts/ on sys.path
 from _paths import CLI, CLI_ARGV, ROOT  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls.ledger import Ledger
@@ -24,17 +24,17 @@ from getbrolls.review import (
 
 
 def fixture(root):
-    """Dois candidatos com prévia, um sem prévia e um já aprovado e válido."""
+    """Two candidates with a preview, one without a preview and one already approved and valid."""
     ledger = Ledger(root)
-    ready_one = candidate("local", "a", "Com prévia 1")
+    ready_one = candidate("local", "a", "With preview 1")
     set_segment(ready_one, 0, 1)
     ready_one["preview"]["gif_path"] = "previews/a.gif"
 
-    ready_two = candidate("local", "b", "Com prévia 2")
+    ready_two = candidate("local", "b", "With preview 2")
     set_segment(ready_two, 0, 2)
     ready_two["preview"]["contact_sheet_path"] = "previews/b.png"
 
-    no_preview = candidate("local", "c", "Sem prévia")
+    no_preview = candidate("local", "c", "Without a preview")
     set_segment(no_preview, 0, 3)
 
     for item in (ready_one, ready_two, no_preview):
@@ -45,10 +45,10 @@ def fixture(root):
 
 class ApproveChatTests(unittest.TestCase):
     def test_candidate_repeats_and_approves_exactly_those_ids(self):
-        """Regressão: `--all` aprovou um descarte que ainda tinha prévia."""
+        """Regression: `--all` approved a dropped shot that still had a preview."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = fixture(tmp)
-            discarded = candidate("local", "d", "Descartado, mas com prévia em disco")
+            discarded = candidate("local", "d", "Dropped, but with a preview on disk")
             set_segment(discarded, 0, 4)
             discarded["preview"]["gif_path"] = "previews/d.gif"
             ledger.add(discarded)
@@ -62,7 +62,7 @@ class ApproveChatTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo esses dois que você me mostrou.",
+                "I approve these two that you showed me.",
                 "--project",
                 tmp,
             )
@@ -71,7 +71,7 @@ class ApproveChatTests(unittest.TestCase):
             fresh = Ledger(tmp)
             self.assertEqual("approved", fresh.get("local:a")["approval"]["status"])
             self.assertEqual("approved", fresh.get("local:b")["approval"]["status"])
-            # O que o agente não citou continua sem decisão, mesmo tendo prévia.
+            # What the agent did not name stays undecided, even with a preview.
             self.assertEqual("pending", fresh.get("local:d")["approval"]["status"])
 
     def test_a_single_candidate_keeps_the_item_response(self):
@@ -84,21 +84,21 @@ class ApproveChatTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo o primeiro.",
+                "I approve the first one.",
                 "--project",
                 tmp,
             )
-            # Sem `--start/--end`: aprovar confirma o intervalo que a pessoa viu.
+            # Without `--start/--end`: approving confirms the range that the person saw.
             self.assertEqual("local:a", result["id"])
             self.assertEqual("approved", result["approval"]["status"])
             self.assertEqual(1, result["segment"]["revision"])
 
     def test_single_approve_refuses_a_candidate_without_preview(self):
-        """Um ID só passa pelo mesmo portão do lote; sem prévia, ninguém viu o trecho."""
+        """A single ID goes through the same gate as the batch; without a preview, nobody saw the shot."""
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
             failed = run_cli(
-                "approve", "--candidate", "local:c", "--by", "reviewer", "--statement", "Aprovo.", project=tmp, expect=1
+                "approve", "--candidate", "local:c", "--by", "reviewer", "--statement", "Use it.", project=tmp, expect=1
             )
             self.assertEqual("INVALID_DATA", failed["error_code"])
             self.assertIn("local:c", failed["message"])
@@ -110,7 +110,7 @@ class ApproveChatTests(unittest.TestCase):
         self.assertIn("`approve` refuses a candidate with no generated preview", guide)
 
     def test_single_approve_with_a_new_interval_needs_a_new_preview(self):
-        """Mudar o intervalo no `approve` derruba a prévia: o trecho novo ninguém viu."""
+        """Changing the range in `approve` drops the preview: nobody saw the new range."""
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
             failed = run_cli(
@@ -124,7 +124,7 @@ class ApproveChatTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo.",
+                "Approved.",
                 project=tmp,
                 expect=1,
             )
@@ -141,19 +141,19 @@ class ApproveChatTests(unittest.TestCase):
                 "--candidate",
                 "local:a",
                 "--candidate",
-                "local:inexistente",
+                "local:missing",
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo os dois.",
+                "I approve both.",
                 "--project",
                 tmp,
                 expect=1,
             )
-            self.assertIn("local:inexistente", json.dumps(failed, ensure_ascii=False))
+            self.assertIn("local:missing", json.dumps(failed, ensure_ascii=False))
             self.assertEqual("pending", Ledger(tmp).get("local:a")["approval"]["status"])
 
-    def test_approve_all_warns_in_portuguese_naming_what_it_approved(self):
+    def test_approve_all_warns_naming_what_it_approved(self):
         with tempfile.TemporaryDirectory() as tmp:
             fixture(tmp)
             result = run_cli(
@@ -162,7 +162,7 @@ class ApproveChatTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovei todos.",
+                "I approved all of them.",
                 "--project",
                 tmp,
             )
@@ -183,7 +183,7 @@ class ApproveChatTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo os dois primeiros trechos.",
+                "I approve the first two shots.",
                 "--project",
                 tmp,
             )
@@ -196,17 +196,17 @@ class ApproveChatTests(unittest.TestCase):
             approval = ledger.get("local:a")["approval"]
             self.assertEqual("approved", approval["status"])
             self.assertEqual("chat", approval["channel"])
-            self.assertEqual("Aprovo os dois primeiros trechos.", approval["statement"])
+            self.assertEqual("I approve the first two shots.", approval["statement"])
             self.assertEqual("pending", ledger.get("local:c")["approval"]["status"])
 
-            # Rodar de novo não reaprova o que já tem aprovação válida.
+            # Running it again does not approve again what already has a valid approval.
             again = run_cli(
                 "approve",
                 "--all",
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo os dois primeiros trechos.",
+                "I approve the first two shots.",
                 "--project",
                 tmp,
             )
@@ -232,7 +232,7 @@ class ApproveChatTests(unittest.TestCase):
                 "--channel",
                 "chat",
                 "--statement",
-                "Pode aprovar o trecho a.",
+                "You can approve shot a.",
                 "--project",
                 tmp,
             )
@@ -274,18 +274,18 @@ class ApproveChatTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo.",
+                "Approved.",
                 "--project",
                 tmp,
                 expect=1,
             )
             self.assertIn("--all", error["error"])
-            missing = run_cli("approve", "--by", "reviewer", "--statement", "Aprovo.", "--project", tmp, expect=1)
+            missing = run_cli("approve", "--by", "reviewer", "--statement", "Approved.", "--project", tmp, expect=1)
             self.assertIn("--candidate", missing["error"])
 
 
 class RejectManyTests(unittest.TestCase):
-    """`reject` aceita a flag repetida: descartar 37 itens um a um era o atrito."""
+    """`reject` accepts the flag repeated: dropping 37 items one by one was the friction."""
 
     def test_candidate_repeats_and_rejects_every_id(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -305,7 +305,7 @@ class RejectManyTests(unittest.TestCase):
             for ident in ("local:a", "local:b"):
                 self.assertEqual("rejected", ledger.get(ident)["approval"]["status"])
                 self.assertEqual("rejected", ledger.get(ident)["state"])
-            # Quem não foi nomeado continua intacto.
+            # What was not named stays intact.
             self.assertNotEqual("rejected", ledger.get("local:c")["state"])
 
     def test_a_single_candidate_keeps_the_old_shape(self):
@@ -324,13 +324,13 @@ class RejectManyTests(unittest.TestCase):
                 "--candidate",
                 "local:a",
                 "--candidate",
-                "local:nao-existe",
+                "local:not-there",
                 "--project",
                 tmp,
                 expect=1,
             )
-            self.assertIn("local:nao-existe", error["error"])
-            # Validação antes da escrita: o item válido da mesma leva não mudou.
+            self.assertIn("local:not-there", error["error"])
+            # Validation before the write: the valid item of the same batch did not change.
             self.assertNotEqual("rejected", Ledger(tmp).get("local:a")["state"])
 
     def test_the_batch_is_one_transaction(self):
@@ -361,7 +361,7 @@ class RejectManyTests(unittest.TestCase):
 
 
 class ApprovedItemsCarryTheAuditTrailTests(unittest.TestCase):
-    """A saída precisa dizer o que foi aprovado, não só quantos itens."""
+    """The output has to say what was approved, not only how many items."""
 
     def test_approve_all_lists_contact_sheet_and_segment_per_item(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -372,6 +372,7 @@ class ApprovedItemsCarryTheAuditTrailTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
+                # In Portuguese on purpose: the exact words can have accents.
                 "Aprovo os dois que você mostrou.",
                 "--project",
                 tmp,
@@ -379,13 +380,13 @@ class ApprovedItemsCarryTheAuditTrailTests(unittest.TestCase):
             rows = {row["id"]: row for row in result["approved_items"]}
             self.assertEqual(sorted(result["approved"]), sorted(rows))
             self.assertEqual("previews/b.png", rows["local:b"]["contact_sheet"])
-            # Sem folha de contato o campo existe e diz `null`, nunca some.
+            # Without a contact sheet the field exists and says `null`; it never disappears.
             self.assertIsNone(rows["local:a"]["contact_sheet"])
             self.assertEqual(
                 {"start_s": 0, "end_s": 2, "revision": 1},
                 rows["local:b"]["segment"],
             )
-            self.assertEqual("Com prévia 2", rows["local:b"]["title"])
+            self.assertEqual("With preview 2", rows["local:b"]["title"])
 
     def test_candidate_list_carries_the_same_rows(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -399,7 +400,7 @@ class ApprovedItemsCarryTheAuditTrailTests(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo esses dois.",
+                "I approve these two.",
                 "--project",
                 tmp,
             )
@@ -429,7 +430,7 @@ class ChatStatementRequiredTests(unittest.TestCase):
             self.assertIn("--statement", single["error"])
             batch = run_cli("approve", "--all", "--by", "reviewer", "--project", tmp, expect=1)
             self.assertIn("--statement", batch["error"])
-            # Nada foi gravado: a recusa acontece antes de tocar no ledger.
+            # Nothing was written: the refusal happens before the ledger is touched.
             self.assertEqual("pending", Ledger(tmp).get("local:a")["approval"]["status"])
 
     def test_storyboard_channel_still_works_without_statement(self):
@@ -450,7 +451,7 @@ class ChatStatementRequiredTests(unittest.TestCase):
 
 class ReviewEpochCompatibilityTests(unittest.TestCase):
     def old_style(self):
-        c = candidate("local", "a", "Aprovado antes da 2.4")
+        c = candidate("local", "a", "Approved before 2.4")
         set_segment(c, 0, 1)
         c["preview"]["gif_path"] = "previews/a.gif"
         c["approval"] = {
@@ -467,7 +468,7 @@ class ReviewEpochCompatibilityTests(unittest.TestCase):
         c = self.old_style()
         before = review_epoch(c)
         c["approval"]["channel"] = "chat"
-        c["approval"]["statement"] = "Aprovo."
+        c["approval"]["statement"] = "Approved."
         self.assertEqual(before, review_epoch(c))
 
     def test_legacy_epoch_differs_from_the_new_one_for_an_approved_item(self):
@@ -488,8 +489,8 @@ class ReviewEpochCompatibilityTests(unittest.TestCase):
                     {
                         "id": c["id"],
                         "signature": signature(c),
-                        # Época no formato 2.3.x: o dicionário `approval` inteiro,
-                        # com a assinatura que a fórmula nova não considera mais.
+                        # Epoch in the 2.3.x format: the whole `approval` dictionary,
+                        # with the signature that the new formula no longer counts.
                         "reviewEpoch": legacy_review_epoch(c),
                         "state": "approved",
                         "comment": "",

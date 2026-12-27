@@ -1,15 +1,15 @@
-"""`plugins --action remove`: tirar um plugin instalado, em dois passos.
+"""`plugins --action remove`: remove an installed plugin, in two steps.
 
-Sem `--yes` só mostra o que sai: a pasta em `plugins/<id>` e o que o
-`plugins.json` guarda do plugin (pin em `enabled`, último pin em `last_pins`,
-origem em `sources`). Com `--yes`, apaga a pasta e essas três entradas. Não há
-`--expect`: remover não aprova conteúdo nenhum. `plugin-data/<id>` (estado e
-cache do plugin) fica, e a resposta diz onde está.
+Without `--yes` it only shows what goes: the folder in `plugins/<id>` and what
+`plugins.json` keeps about the plugin (pin in `enabled`, last pin in `last_pins`,
+origin in `sources`). With `--yes`, it deletes the folder and those three entries. There
+is no `--expect`: removing does not approve any content. `plugin-data/<id>` (state and
+cache of the plugin) stays, and the answer says where it is.
 
-Uma pasta que é link simbólico (ou junction) perde só o link; o alvo não é
-tocado. Uma pasta de verdade é trocada de lugar (`.removed-<epoch>-<uuid>`)
-antes de ser apagada, para `plugins/<id>` sumir de uma vez; um resto desses é
-apagado pela varredura do install, nunca devolvido ao lugar.
+A folder that is a symbolic link (or a junction) loses only the link; the target is not
+touched. A real folder is moved aside (`.removed-<epoch>-<uuid>`) before it is deleted,
+so that `plugins/<id>` disappears at once; a leftover of these is deleted by the sweep of
+install, never put back in place.
 """
 
 import logging
@@ -30,12 +30,12 @@ REMOVE_NOTE = "Show this preview (what will be removed) to the person. If they a
 
 
 def _refused(reason, exc, **fields):
-    """Registra a recusa (`plugin_remove_refused`, com `reason` e o `error_code` do erro) e devolve `exc`."""
+    """Record the refusal (`plugin_remove_refused`, with `reason` and the error's `error_code`) and return `exc`."""
     return logs.refusal(_log, "plugin_remove_refused", exc, reason=reason, **fields)
 
 
 def _plugin_row(plugin_id, folder):
-    """`{id, folder, version, status}` da pasta instalada (sem rodar código), ou `None` sem pasta."""
+    """`{id, folder, version, status}` of the installed folder (without running code), or `None` without a folder."""
     if not strict_lexists(folder):
         return None
     for row, entry_folder, _manifest in loader.entries():
@@ -45,7 +45,7 @@ def _plugin_row(plugin_id, folder):
 
 
 def _unlink(folder):
-    """Tira só o link `folder` (no Windows, uma junction sai com `rmdir`)."""
+    """Remove only the link `folder` (on Windows, a junction goes with `rmdir`)."""
     try:
         effects.unlink(folder)
     except (PermissionError, IsADirectoryError):
@@ -53,26 +53,26 @@ def _unlink(folder):
 
 
 def _delete_folder(folder):
-    """Tira `folder` de `plugins/`; devolve o nome do resto `.removed-*` que não saiu, ou `None`.
+    """Take `folder` out of `plugins/`; return the name of the `.removed-*` leftover that did not go, or `None`.
 
-    Só a troca de lugar pode falhar com `OSError` (aí nada mudou); depois dela a pasta já
-    não está em `plugins/<id>`, e o que `force_rmtree` não conseguir apagar fica para a
-    varredura do install."""
+    Only the move aside can fail with `OSError` (then nothing changed); after it the folder is no
+    longer in `plugins/<id>`, and what `force_rmtree` could not delete stays for the
+    sweep of install."""
     if is_link(folder):
         _unlink(folder)
         return None
     retired = folder.with_name(new_removed_staging_name())
     effects.replace(folder, retired)
-    force_rmtree(retired)  # nunca levanta: o que sobrar é relatado abaixo
+    force_rmtree(retired)  # never raises: what is left is reported below
     # lenient: report of what force_rmtree left behind (leftover)
     return retired.name if os.path.lexists(retired) else None
 
 
 def remove(plugin_id, confirm):
-    """Prévia (sem `confirm`) ou remoção do plugin `plugin_id`: pasta e estado em `plugins.json`."""
+    """Preview (without `confirm`) or removal of the plugin `plugin_id`: the folder and the state in `plugins.json`."""
     if not isinstance(plugin_id, str) or not NAME_RE.fullmatch(plugin_id):
         raise _refused("invalid_id", ValueError(f"The plugin id is not valid: {str(plugin_id)[:80]!r}."))
-    state = loader.read_state()  # plugins.json corrompido recusa antes de qualquer mutação.
+    state = loader.read_state()  # a corrupted plugins.json is refused before any change.
     folder = loader.plugins_root() / plugin_id
     plugin = _plugin_row(plugin_id, folder)
     in_state = {
@@ -122,7 +122,7 @@ def remove(plugin_id, confirm):
 
 
 def _remove_confirmed(plugin_id, folder, plugin, state):
-    """A remoção confirmada, dentro da linha `plugin.remove`: a pasta e o estado em `plugins.json`."""
+    """The confirmed removal, inside the `plugin.remove` line: the folder and the state in `plugins.json`."""
     leftover = None
     if plugin is not None:
         try:

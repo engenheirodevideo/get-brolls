@@ -1,4 +1,4 @@
-"""`plugins --action new` + `getbrolls.sdk.testing`: o plugin gerado passa no próprio teste e no check."""
+"""`plugins --action new` + `getbrolls.sdk.testing`: the generated plugin passes its own test and the check."""
 
 import copy
 import importlib.util
@@ -11,10 +11,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Any só aparece citado em cast("Any", ...); o pyright resolve a string, o pylint não.
+# Any appears only quoted in cast("Any", ...); pyright resolves the string, pylint does not.
 from typing import Any, cast  # pylint: disable=unused-import
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from test_sdk_loader import LoaderTestCase
@@ -24,7 +24,7 @@ from getbrolls.sdk.exporters import validate_export_result
 
 
 def _load_plugin(folder):
-    """Importa o `plugin.py` gerado sem registrar nada (só para chamar a função pura)."""
+    """Import the generated `plugin.py` without registering anything (only to call the pure function)."""
     spec = importlib.util.spec_from_file_location(f"gb_scaffold_{folder.name}", folder / "plugin.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -58,10 +58,10 @@ class ContractCheckTests(unittest.TestCase):
     def test_good_contributions_pass(self):
         testing.check_provider(_Provider())
         testing.check_route(_Route())
-        testing.check_command(CommandSpec("ola", "Diz olá", lambda args, ctx: {}))
+        testing.check_command(CommandSpec("hello", "Says hello", lambda args, ctx: {}))
 
     def test_each_break_has_a_clear_message(self):
-        class SemRefresh:
+        class WithoutRefresh:
             name = "demo"
             capabilities = ProviderCapabilities(search=True)
 
@@ -71,21 +71,21 @@ class ContractCheckTests(unittest.TestCase):
             def resolve(self, url):
                 return None
 
-        class EstagioErrado(_Route):
-            stage = "sempre"
+        class WrongStage(_Route):
+            stage = "always"
 
-        class PrepareCurto(_Route):
-            # Assinatura curta de propósito: é o próprio contrato quebrado que o
-            # teste espera que check_route detecte.
+        class ShortPrepare(_Route):
+            # A short signature on purpose: it is the broken contract itself that the
+            # test expects check_route to detect.
             def prepare(self, item):  # pylint: disable=arguments-differ
                 return None
 
         cases = (
-            (testing.check_provider, SemRefresh(), "refresh"),
-            (testing.check_route, EstagioErrado(), "stage"),
-            (testing.check_route, PrepareCurto(), "prepare(item, workdir)"),
-            (testing.check_command, CommandSpec("ola", "Diz olá", cast("Any", lambda args: {})), "(args, ctx)"),
-            (testing.check_command, CommandSpec("Ola Mundo", "x", lambda args, ctx: {}), "name"),
+            (testing.check_provider, WithoutRefresh(), "refresh"),
+            (testing.check_route, WrongStage(), "stage"),
+            (testing.check_route, ShortPrepare(), "prepare(item, workdir)"),
+            (testing.check_command, CommandSpec("hello", "Says hello", cast("Any", lambda args: {})), "(args, ctx)"),
+            (testing.check_command, CommandSpec("Hello World", "x", lambda args, ctx: {}), "name"),
             (testing.check_command, object(), "api.command"),
         )
         for check, val, fragment in cases:
@@ -109,7 +109,7 @@ class ScaffoldTests(LoaderTestCase):
             "GB_HOME": str(self.home),
             "PYTHONPATH": str(ROOT / "scripts"),
             "PYTHONDONTWRITEBYTECODE": "1",
-            # A saída é lida como UTF-8: no Windows, sem isto o filho escreve em cp1252.
+            # The output is read as UTF-8: on Windows, without this the child writes in cp1252.
             "PYTHONIOENCODING": "utf-8",
         }
         return subprocess.run(
@@ -178,16 +178,16 @@ class ScaffoldTests(LoaderTestCase):
         out = scaffold.new("my_html", "exporter", self.parent)
         module = _load_plugin(Path(out["created"]))
         plan = copy.deepcopy(exporters.sample_plan())
-        plan["meta"]["tema"] = 'Tema <script>alert("x")</script> & cia'
-        plan["scenes"][0]["title"] = "<b>Cena</b>"
+        plan["meta"]["tema"] = 'Topic <script>alert("x")</script> & co'
+        plan["scenes"][0]["title"] = "<b>Scene</b>"
         first = module.export_plan(copy.deepcopy(plan), {"args": {}})
         second = module.export_plan(copy.deepcopy(plan), {"args": {}})
         self.assertEqual(first, second)
         html = first.files["index.html"]
         self.assertNotIn("<script>", html)
-        self.assertNotIn("<b>Cena</b>", html)
+        self.assertNotIn("<b>Scene</b>", html)
         self.assertIn("&lt;script&gt;", html)
-        self.assertIn("&amp; cia", html)
+        self.assertIn("&amp; co", html)
         self.assertEqual([], list(first.media))
         validate_export_result(first)
         with self.assertRaises(PluginError) as caught:
@@ -222,9 +222,9 @@ class ScaffoldTests(LoaderTestCase):
         self.assertEqual({"plugin": "my_cmd", "candidates": 0, "args": {}}, result["result"])
 
     def test_bad_input_and_existing_folder_are_refused(self):
-        run_cli("plugins", "--action", "new", "--id", "Ruim", "--kind", "provider", expect=2, env=self.env())
+        run_cli("plugins", "--action", "new", "--id", "Bad", "--kind", "provider", expect=2, env=self.env())
         run_cli("plugins", "--action", "new", "--id", "core", "--kind", "provider", expect=1, env=self.env())
-        run_cli("plugins", "--action", "new", "--id", "sem_tipo", expect=2, env=self.env())
+        run_cli("plugins", "--action", "new", "--id", "no_kind", expect=2, env=self.env())
         run_cli("plugins", "--action", "new", "--id", "dup", "--kind", "command", "--path", self.parent, env=self.env())
         err = run_cli(
             "plugins",

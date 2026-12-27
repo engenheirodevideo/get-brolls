@@ -1,13 +1,13 @@
-"""Candidato de plugin sem nada que a pessoa possa ter visto (sem prévia local,
-sem poster_url, sem embed_url) não é aprovado; `preview --reference-only` diz que
-ficou sem imagem. Fonte embutida não muda."""
+"""A plugin candidate with nothing that the person could have seen (no local preview,
+no poster_url, no embed_url) is not approved; `preview --reference-only` says that
+there is no image. A built-in source does not change."""
 
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
@@ -21,7 +21,7 @@ from getbrolls.sdk.contracts import ProviderCapabilities
 EMBED = None
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True)
 
@@ -44,7 +44,7 @@ class Fonte:
 
 
 def register(api):
-    api.provider(Fonte(api))
+    api.provider(Source(api))
 """
 
 
@@ -60,7 +60,7 @@ class BlindApprovalTests(LoaderTestCase):
     def found(self, code=BLIND_PLUGIN):
         self.install({**MANIFEST, "contributes": {"providers": ["demo"]}}, code)
         pin_plugins("demo")
-        ident = self.gb("search", "--provider", "demo", "--query", "mar")["items"][0]["id"]
+        ident = self.gb("search", "--provider", "demo", "--query", "sea")["items"][0]["id"]
         return ident, self.gb("preview", "--candidate", ident, "--reference-only")
 
     def test_nothing_to_show_is_said_and_approval_is_refused(self):

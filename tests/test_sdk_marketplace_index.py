@@ -1,10 +1,10 @@
-"""Índice de marketplace (`getbrolls-marketplace.json`): formato estrito e validador do core."""
+"""Marketplace index (`getbrolls-marketplace.json`): strict format and the core validator."""
 
 import copy
 import json
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import _paths as gb_paths
@@ -22,7 +22,7 @@ def entry(**changes):
     base = {
         "id": "demo",
         "version": "0.1.0",
-        "description": "Fonte de demonstração",
+        "description": "Demo source, café",
         "tier": "community",
         "source": {
             "type": "git",
@@ -56,8 +56,8 @@ def entry(**changes):
 def index(*entries, **changes):
     base = {
         "schema": "getbrolls.marketplace_index/1",
-        "name": "exemplo",
-        "description": "Índice de teste",
+        "name": "example",
+        "description": "Test index",
         "plugins": list(entries) or [entry()],
         "renames": {},
     }
@@ -70,7 +70,7 @@ def published():
 
 
 def rejected(raw):
-    """O índice inteiro é recusado, ou a única entrada fica de fora como incompatível."""
+    """The whole index is refused, or the only entry is left out as incompatible."""
     try:
         parsed = mi.validate_index(raw)
     except mi.MarketplaceIndexError:
@@ -81,7 +81,7 @@ def rejected(raw):
 MANIFEST = {
     "id": "demo",
     "name": "Demo",
-    "description": "Fonte de demonstração",
+    "description": "Demo source",
     "version": "0.1.0",
     "sdk_api": 1,
     "requires_getbrolls": ">=2.6,<2.7",
@@ -109,7 +109,7 @@ class IndexFormatTests(unittest.TestCase):
         raw = index()
         parsed = mi.parse_index(json.dumps(raw).encode("utf-8"))
         self.assertEqual(raw["plugins"], parsed["plugins"])
-        self.assertEqual("exemplo", parsed["name"])
+        self.assertEqual("example", parsed["name"])
         self.assertEqual(parsed, mi.validate_index(json.loads(json.dumps(parsed))))
 
     def test_unknown_top_level_key_is_ignored_and_an_odd_entry_is_set_aside(self):
@@ -183,7 +183,7 @@ class IndexFormatTests(unittest.TestCase):
         self.assertTrue(rejected(index(entry(id="projeto"))))
         self.assertTrue(rejected(index(entry(version="1.0"))))
         self.assertTrue(rejected(index(entry(sdk_api=True))))
-        self.assertTrue(rejected(index(entry(requires_getbrolls="qualquer"))))
+        self.assertTrue(rejected(index(entry(requires_getbrolls="anything"))))
         self.assertTrue(rejected(index(entry(permissions={"shell": True}))))
         self.assertTrue(rejected(index(entry(platforms=[]))))
         self.assertTrue(rejected(index(entry(license="MIT; rm"))))
@@ -196,7 +196,7 @@ class IndexFormatTests(unittest.TestCase):
         )
 
     def test_deprecated_shape(self):
-        self.assertFalse(rejected(index(entry(deprecated={"reason": "use outro", "replacement": None}))))
+        self.assertFalse(rejected(index(entry(deprecated={"reason": "use another one", "replacement": None}))))
         self.assertTrue(rejected(index(entry(deprecated={"reason": "x"}))))
         self.assertTrue(rejected(index(entry(deprecated=True))))
 
@@ -204,23 +204,23 @@ class IndexFormatTests(unittest.TestCase):
         self.assertTrue(rejected(index(entry(), entry(version="0.2.0"))))
 
     def test_renames_must_point_to_existing_and_not_cycle(self):
-        other = entry(id="novo")
-        self.assertFalse(rejected(index(entry(), other, renames={"velho": "novo"})))
-        self.assertFalse(rejected(index(entry(), other, renames={"antigo": "velho", "velho": "novo"})))
-        self.assertTrue(rejected(index(entry(), renames={"velho": "sumido"})))
+        other = entry(id="newer")
+        self.assertFalse(rejected(index(entry(), other, renames={"older": "newer"})))
+        self.assertFalse(rejected(index(entry(), other, renames={"oldest": "older", "older": "newer"})))
+        self.assertTrue(rejected(index(entry(), renames={"older": "vanished"})))
         self.assertTrue(rejected(index(entry(), renames={"a1": "b1", "b1": "a1"})))
-        self.assertTrue(rejected(index(entry(), other, renames={"demo": "novo"})))
-        self.assertTrue(rejected(index(entry(), renames={"Velho": "demo"})))
+        self.assertTrue(rejected(index(entry(), other, renames={"demo": "newer"})))
+        self.assertTrue(rejected(index(entry(), renames={"Older": "demo"})))
 
     def test_resolve_rename(self):
-        raw = mi.validate_index(index(entry(), entry(id="novo"), renames={"antigo": "velho", "velho": "novo"}))
-        self.assertEqual("novo", mi.resolve_rename(raw, "antigo"))
-        self.assertEqual("novo", mi.resolve_rename(raw, "velho"))
+        raw = mi.validate_index(index(entry(), entry(id="newer"), renames={"oldest": "older", "older": "newer"}))
+        self.assertEqual("newer", mi.resolve_rename(raw, "oldest"))
+        self.assertEqual("newer", mi.resolve_rename(raw, "older"))
         self.assertIsNone(mi.resolve_rename(raw, "demo"))
 
     def test_reserved_marketplace_name_refused(self):
         self.assertTrue(rejected(index(name="engenheirodevideo")))
-        for name in ("-x", "x-", "UPPER", "a" * 65, "com espaço", ""):
+        for name in ("-x", "x-", "UPPER", "a" * 65, "with space", ""):
             with self.subTest(name=name):
                 self.assertTrue(rejected(index(name=name)))
         self.assertFalse(rejected(index(name="a")))
@@ -286,14 +286,14 @@ class EntryFromManifestTests(unittest.TestCase):
         made = mi.entry_from_manifest(
             MANIFEST, source=self.source(), content_sha256=SHA, tier="community", maintainers=[]
         )
-        changed = {**MANIFEST, "description": "Outra descrição"}
+        changed = {**MANIFEST, "description": "Another description"}
         self.assertEqual([], mi.manifest_mismatches(made, changed))
         self.assertEqual(1, len(mi.manifest_warnings(made, changed)))
         self.assertTrue(mi.manifest_warnings(made, changed)[0].startswith("description"))
 
     def test_parse_plugin_ref(self):
-        self.assertEqual(("demo", "exemplo"), mi.parse_plugin_ref("demo@exemplo"))
-        for text in ("demo", "@exemplo", "demo@", "demo@a@b", "Demo@exemplo", "demo@EX", "demo@engenheirodevideo"):
+        self.assertEqual(("demo", "example"), mi.parse_plugin_ref("demo@example"))
+        for text in ("demo", "@example", "demo@", "demo@a@b", "Demo@example", "demo@EX", "demo@engenheirodevideo"):
             with self.subTest(text=text), self.assertRaises(UsageError):
                 mi.parse_plugin_ref(text)
 
@@ -316,10 +316,10 @@ class PublishedSchemaTests(unittest.TestCase):
             index(entry(tier="official", license="MIT", platforms=["darwin"]), description=None),
             index(entry(source={**entry()["source"], "repo": ".", "ref": None, "subdir": "plugins/demo"})),
             index(
-                entry(deprecated={"reason": "velho", "replacement": "novo"}),
-                entry(id="novo"),
-                renames={"velho2": "novo"},
-                metadata={"livre": True},
+                entry(deprecated={"reason": "old", "replacement": "newer"}),
+                entry(id="newer"),
+                renames={"older2": "newer"},
+                metadata={"free": True},
             ),
         ]
         bad = [
@@ -335,7 +335,7 @@ class PublishedSchemaTests(unittest.TestCase):
             index(entry(contributes=["providers"])),
             index(entry(yanked=None)),
             index(schema="getbrolls.other/1"),
-            index(name="Maiúscula"),
+            index(name="Café"),
             {k: v for k, v in index().items() if k != "plugins"},
         ]
         for raw in good:
@@ -350,16 +350,16 @@ class PublishedSchemaTests(unittest.TestCase):
         tolerated = [index(extra=1)]
         for raw in tolerated:
             with self.subTest(tolerated=raw):
-                self.assertNotEqual([], errors(raw, schema))  # quem monta o índice não grava chave a mais
-                self.assertFalse(rejected(raw))  # quem lê ignora
+                self.assertNotEqual([], errors(raw, schema))  # whoever builds the index writes no extra key
+                self.assertFalse(rejected(raw))  # whoever reads it ignores the key
 
 
 class RetiredPermissionEntryTests(unittest.TestCase):
     def test_a_dev_index_entry_with_a_retired_permission_is_incompatible_and_the_rest_stays(self):
-        # O índice na forma antiga trazia as seis chaves, com host_paths e run vazios.
+        # The index in the old shape had the six keys, with host_paths and run empty.
         for key in ("host_paths", "run"):
             with self.subTest(key=key):
-                old = entry(id="antigo", permissions={**entry()["permissions"], key: []})
+                old = entry(id="older", permissions={**entry()["permissions"], key: []})
                 parsed = mi.validate_index(index(entry(), old))
                 self.assertEqual([entry()["id"]], [row["id"] for row in parsed["plugins"]])
                 self.assertIn(f"permissions.{key} was removed in this version", parsed["incompatible"][0]["reason"])
@@ -367,14 +367,14 @@ class RetiredPermissionEntryTests(unittest.TestCase):
 
 class ToleranceTests(unittest.TestCase):
     def test_newer_entry_does_not_sink_the_index(self):
-        newer = entry(id="futuro", contributes=["environment"], campo_novo={"x": 1})
+        newer = entry(id="future", contributes=["environment"], new_field={"x": 1})
         parsed = mi.validate_index(index(entry(), newer))
         self.assertEqual(["demo"], [row["id"] for row in parsed["plugins"]])
-        self.assertEqual([("futuro", 1)], [(row["id"], row["position"]) for row in parsed["incompatible"]])
-        self.assertIn("campo_novo", parsed["incompatible"][0]["reason"])
+        self.assertEqual([("future", 1)], [(row["id"], row["position"]) for row in parsed["incompatible"]])
+        self.assertIn("new_field", parsed["incompatible"][0]["reason"])
 
     def test_an_id_listed_once_valid_and_once_incompatible_is_a_duplicate(self):
-        newer = entry(contributes=["environment"], campo_novo={"x": 1})
+        newer = entry(contributes=["environment"], new_field={"x": 1})
         for plugins in ((entry(), newer), (newer, entry()), (newer, dict(newer))):
             with (
                 self.subTest(first=plugins[0] is newer),
@@ -383,19 +383,19 @@ class ToleranceTests(unittest.TestCase):
                 mi.validate_index(index(*plugins))
 
     def test_an_entry_without_a_readable_id_is_set_aside_by_position(self):
-        parsed = mi.validate_index(index(entry(), {"id": "Inválido"}, "não é objeto"))
+        parsed = mi.validate_index(index(entry(), {"id": "Café"}, "not an object"))
         self.assertEqual([(None, 1), (None, 2)], [(row["id"], row["position"]) for row in parsed["incompatible"]])
 
     def test_renames_may_point_to_an_incompatible_entry(self):
-        parsed = mi.validate_index(index(entry(), entry(id="novo", extra=1), renames={"velho": "novo"}))
-        self.assertEqual({"velho": "novo"}, parsed["renames"])
+        parsed = mi.validate_index(index(entry(), entry(id="newer", extra=1), renames={"older": "newer"}))
+        self.assertEqual({"older": "newer"}, parsed["renames"])
 
     def test_the_reason_is_one_clean_line_without_the_location_prefix(self):
-        odd = entry(**{"\x1b[31mvermelho\x07": 1})
+        odd = entry(**{"\x1b[31mcrimson\x07": 1})
         reason = mi.validate_index(index(odd))["incompatible"][0]["reason"]
         self.assertNotIn("\x1b", reason)
         self.assertNotIn("\x07", reason)
-        self.assertIn("vermelho", reason)
+        self.assertIn("crimson", reason)
         self.assertNotIn("Index", reason)
         self.assertNotIn("plugins[", reason)
 
@@ -414,7 +414,7 @@ class ToleranceTests(unittest.TestCase):
         self.assertEqual([(None, 1)], [(row["id"], row["position"]) for row in parsed["incompatible"]])
 
     def test_an_official_id_is_refused_in_every_tier_with_the_reason(self):
-        # Plugin oficial só vem da instalação do getbrolls: nenhum índice o anuncia, nem o do tier official.
+        # An official plugin only comes with the getbrolls installation: no index lists it, not even in tier official.
         for ident in OFFICIAL_IDS:
             for tier in ("official", "verified", "community"):
                 with self.subTest(ident=ident, tier=tier):
@@ -424,7 +424,7 @@ class ToleranceTests(unittest.TestCase):
                     self.assertEqual(ident, row["id"])
                     self.assertIn("reserved for official getbrolls plugins", row["reason"])
                     with self.assertRaisesRegex(mi.MarketplaceIndexError, "reserved for official getbrolls plugins"):
-                        mi.validate_entry(entry(id=ident, tier=tier), "exemplo/plugins[0]")
+                        mi.validate_entry(entry(id=ident, tier=tier), "example/plugins[0]")
 
     def test_an_official_prefix_is_refused_and_a_lookalike_is_not(self):
         for ident in ("hyperframes_x", "analysis_vision_x"):
@@ -435,8 +435,9 @@ class ToleranceTests(unittest.TestCase):
         self.assertEqual(["demo", "davinci2", "hyper_frames"], [row["id"] for row in parsed["plugins"]])
 
     def test_renames_refuse_an_official_id_on_either_side(self):
-        # `search` mostraria `renamed_to` e `install --id hyperframes@x` apontaria o impostor: o índice todo cai.
-        for renames in ({"hyperframes": "demo"}, {"antigo": "hyperframes"}, {"antigo": "hyperframes_x"}):
+        # `search` would show `renamed_to` and `install --id hyperframes@x` would point to the impostor:
+        # the whole index fails.
+        for renames in ({"hyperframes": "demo"}, {"older": "hyperframes"}, {"older": "hyperframes_x"}):
             with (
                 self.subTest(renames=renames),
                 self.assertRaisesRegex(mi.MarketplaceIndexError, "reserved for official"),

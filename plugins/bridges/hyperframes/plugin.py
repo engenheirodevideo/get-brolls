@@ -1,8 +1,9 @@
-"""Ponte oficial do getbrolls para o HyperFrames.
+"""Official getbrolls bridge to HyperFrames.
 
-Duas funções puras: `package` escreve o pedido que vai no pacote (quem grava é o core) e `readback` diz em
-que pé está a pasta do projeto pelos arquivos que o leitor do core listou. Nada aqui toca disco, rede ou
-processo (`tests/test_official_plugins_purity.py`). Nesta versão o pedido é só o LEIA-ME.
+Two pure functions: `package` writes the request that goes into the package (the core is the one that writes the
+file) and `readback` says what state the project folder is in, from the files that the core's reader listed. Nothing
+here touches the disk, the network or a process (`tests/test_official_plugins_purity.py`). In this version the
+request is only the LEIA-ME.
 """
 
 LEIA_ME = """# Package for HyperFrames
@@ -13,12 +14,12 @@ reviewed lines as they are, and do not publish or render without their approval.
 
 
 def package(_handoff):
-    """O pedido à skill do HyperFrames, em `hyperframes/LEIA-ME.md`."""
+    """The request to the HyperFrames skill, in `hyperframes/LEIA-ME.md`."""
     return {"files": {"hyperframes/LEIA-ME.md": LEIA_ME}, "notes": []}
 
 
 def readback(view):
-    """`waiting` sem arquivo na pasta do projeto, `project` com `hyperframes.json` e `index.html`, senão `broken`."""
+    """No file in the project folder: `waiting`; `hyperframes.json` and `index.html`: `project`; otherwise: `broken`."""
     names = {entry["rel"] for entry in view.get("entries", []) if entry.get("kind") == "file"}
     if not names:
         state, problems = "waiting", []
@@ -37,7 +38,7 @@ def readback(view):
 
 
 def register(api):
-    """Registra a ponte `hyperframes`."""
+    """Register the bridge `hyperframes`."""
     api.environment(
         "hyperframes",
         package,

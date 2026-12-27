@@ -1,10 +1,10 @@
-"""Hash da pasta de um plugin, o pin e o que o `enable`/`install` mostram dele.
+"""Hash of a plugin folder, the pin and what `enable`/`install` show about it.
 
-O `folder_digest` amarra o conteúdo que roda ao conteúdo que a pessoa revisou: o bytecode e o
-link simbólico (conteúdo fora do hash) tornam a pasta inválida, os tetos de tamanho param o hash antes
-de ele custar memória, e o pin guarda o sha256, o mapa por arquivo e as raízes de `permissions.paths`
-resolvidas. Nada aqui lê ou grava o `plugins.json` (isso é de `plugin_state`) nem carrega plugin.
-`loader` reexporta os nomes públicos, então `loader.folder_digest` e companhia seguem valendo.
+`folder_digest` ties the content that runs to the content that the person reviewed: bytecode and a
+symbolic link (content outside the hash) make the folder invalid, the size limits stop the hash before
+it costs memory, and the pin keeps the sha256, the per-file map and the resolved roots of
+`permissions.paths`. Nothing here reads or writes `plugins.json` (that belongs to `plugin_state`) or loads a plugin.
+`loader` reexports the public names, so `loader.folder_digest` and the others still work.
 """
 
 import hashlib
@@ -16,24 +16,24 @@ from typing import NamedTuple
 from .. import _paths
 from ..errors import UsageError
 from .files import TOP_LEVEL_VCS, counted_files, resolved_roots
-from .files import is_link as _is_link  # `export_folder`/`export_plan` leem `loader._is_link`
+from .files import is_link as _is_link  # `export_folder`/`export_plan` read `loader._is_link`
 from .manifest import PERMISSION_KEYS
 
-# Bytecode ao lado da fonte: o `import` de um módulo irmão lê um `.pyc` de
-# `__pycache__` (um `.pyc` com hash não conferido nem olha a fonte), então o código
-# que roda deixaria de ser o que a pessoa revisou. Pasta com bytecode, ou com
-# link simbólico (conteúdo fora do hash), fica `invalid` e nunca carrega.
+# Bytecode next to the source: the `import` of a sibling module reads a `.pyc` from
+# `__pycache__` (a `.pyc` with an unchecked hash does not even look at the source), so the code
+# that runs would no longer be what the person reviewed. A folder with bytecode, or with a
+# symbolic link (content outside the hash), is `invalid` and never loads.
 BYTECODE_DIRNAME = "__pycache__"
 BYTECODE_SUFFIXES = (".pyc", ".pyo")
-# Pastas de VCS. Só o `.git` DE TOPO (`files.TOP_LEVEL_VCS`) fica fora do hash.
-# Qualquer pasta de VCS em outro lugar (`vendor/.hg`, `.svn` aninhado, `.git` dentro
-# de subpasta) torna o plugin inválido (`nested_vcs`), e `.hg`/`.svn` de topo contam
-# no hash como qualquer arquivo.
+# VCS folders. Only the TOP-LEVEL `.git` (`files.TOP_LEVEL_VCS`) stays out of the hash.
+# Any VCS folder in another place (`vendor/.hg`, a nested `.svn`, a `.git` inside
+# a subfolder) makes the plugin invalid (`nested_vcs`), and a top-level `.hg`/`.svn` counts
+# in the hash like any file.
 VCS_DIRNAMES = frozenset({".git", ".hg", ".svn"})
 
 
 def nested_vcs(folder):
-    """Caminho relativo (texto) da primeira pasta de VCS fora do `.git` de topo, ou `None`."""
+    """Relative path (text) of the first VCS folder other than the top-level `.git`, or `None`."""
     for current, dirs, _files in os.walk(folder):
         rel = Path(current).relative_to(folder)
         for name in sorted(dirs):
@@ -45,22 +45,23 @@ def nested_vcs(folder):
 
 
 def is_bytecode_name(name, is_dir):
-    """`__pycache__` (pasta) ou `.pyc`/`.pyo` (arquivo), sem diferenciar maiúsculas."""
+    """`__pycache__` (folder) or `.pyc`/`.pyo` (file), case-insensitive."""
     folded = name.casefold()
     return folded == BYTECODE_DIRNAME if is_dir else folded.endswith(BYTECODE_SUFFIXES)
 
 
-# O bytecode que o instalador compila (`pip install`, `uv pip install --compile-bytecode`): um `__pycache__/`
-# de topo só com `<nome>.<tag>[.opt-N].pyc` de um `<nome>.py` da própria pasta. Só ele é tolerado, e só nos
-# plugins que vêm no pacote (os oficiais e os exemplos): fica fora do hash e nada o lê, porque `_import`
-# compila a fonte e roda com `exec` (nunca `importlib`) e um plugin oficial não importa módulo irmão.
+# The bytecode that the installer compiles (`pip install`, `uv pip install --compile-bytecode`): a top-level
+# `__pycache__/` with only `<name>.<tag>[.opt-N].pyc` of a `<name>.py` in the same folder. Only that is tolerated, and
+# only in the plugins that ship in the package (the official ones and the examples): it stays out of the hash and
+# nothing reads it, because `_import` compiles the source and runs it with `exec` (never `importlib`) and an official
+# plugin does not import a sibling module.
 INSTALLER_PYC_RE = re.compile(r"(?P<stem>[A-Za-z0-9_]+)\.[a-z]+-?[0-9]+(?:\.opt-[12])?\.pyc")
 
 
 def installer_bytecode(folder):
-    """Caminhos relativos (POSIX) do `__pycache__` de topo que o instalador deixou: `frozenset()` sem
-    ele; `None` quando ele não segue o padrão (link, subpasta, outro nome, `.pyc` sem a fonte) — aí
-    `content_problem` o acusa como sempre."""
+    """Relative paths (POSIX) of the top-level `__pycache__` that the installer left: `frozenset()` without
+    it; `None` when it does not follow the pattern (a link, a subfolder, another name, a `.pyc` without its
+    source): then `content_problem` reports it as always."""
     cache = Path(folder) / BYTECODE_DIRNAME
     if not _paths.strict_lexists(cache):
         return frozenset()
@@ -80,10 +81,10 @@ def installer_bytecode(folder):
 
 
 def content_problem(folder, tolerated=frozenset()):
-    """`("link" | "bytecode", caminho relativo)` do primeiro item que torna a pasta
-    inválida, ou `None`. O `.git` de topo não é percorrido (é metadado de VCS, fora
-    do hash); um link com esse nome ainda conta como link. `tolerated` (de
-    `installer_bytecode`) são os caminhos de bytecode do instalador que não contam."""
+    """`("link" | "bytecode", relative path)` of the first item that makes the folder
+    invalid, or `None`. The top-level `.git` is not walked (it is VCS metadata, outside
+    the hash); a link with that name still counts as a link. `tolerated` (from
+    `installer_bytecode`) is the installer bytecode paths that do not count."""
     for current, dirs, files in os.walk(folder):
         here = Path(current)
         rel = here.relative_to(folder)
@@ -99,7 +100,7 @@ def content_problem(folder, tolerated=frozenset()):
 
 
 def content_reason(problem, fix):
-    """Motivo legível de `content_problem`; `fix` diz o que fazer depois de limpar a pasta."""
+    """Readable reason of `content_problem`; `fix` says what to do after cleaning the folder."""
     kind, rel = problem
     if kind == "link":
         return (
@@ -112,18 +113,18 @@ def content_reason(problem, fix):
     )
 
 
-# Tetos do hash da pasta: o `folder_digest` roda a cada comando, para cada
-# plugin habilitado. Um arquivo enorme largado na pasta (um plugin que faz cache ao
-# lado do `__file__`) não pode custar a memória/tempo dele a cada comando: passou do
-# teto, o plugin fica suspenso com o motivo — nunca um MemoryError derrubando a CLI.
-# O `install` já recusa mais de 200 MB; o total aqui dá folga para o que cresce depois.
+# Limits of the folder hash: `folder_digest` runs on every command, for each
+# enabled plugin. A huge file left in the folder (a plugin that caches next
+# to its `__file__`) must not cost its memory/time on every command: past the
+# limit, the plugin is suspended with the reason, never a MemoryError that brings the CLI down.
+# `install` already refuses more than 200 MB; the total here leaves room for what grows later.
 DIGEST_MAX_FILE_BYTES = 200 * 1024 * 1024
 DIGEST_MAX_TOTAL_BYTES = 400 * 1024 * 1024
 _DIGEST_CHUNK = 1024 * 1024
 
 
 class DigestLimitError(ValueError):
-    """A pasta do plugin passou de um teto do hash; a mensagem diz qual."""
+    """The plugin folder went past a limit of the hash; the message says which one."""
 
 
 def _size_label(limit):
@@ -131,8 +132,8 @@ def _size_label(limit):
 
 
 def _hash_file(path, budget, *into):
-    """Soma `path` em cada hash de `into` (e devolve os bytes lidos), em pedaços de
-    1 MB, sem passar de `DIGEST_MAX_FILE_BYTES` nem do `budget` que resta do total."""
+    """Add `path` to each hash of `into` (and return the bytes read), in chunks of
+    1 MB, without going past `DIGEST_MAX_FILE_BYTES` or the `budget` that is left of the total."""
     limit = DIGEST_MAX_FILE_BYTES
     total = 0
     with path.open("rb") as stream:
@@ -153,9 +154,9 @@ def _hash_file(path, budget, *into):
     return total
 
 
-# Formato do hash da pasta, gravado ao lado do sha256 em cada pin (`digest`). O 2 é o mapa por arquivo
-# enquadrado (`_tree_digest`); um pin sem a chave é do formato antigo (`caminho\0conteúdo\0` por arquivo,
-# sem tamanho, em que duas árvores diferentes davam o mesmo hash) e deixa o plugin `suspended`.
+# Format of the folder hash, stored next to the sha256 in each pin (`digest`). 2 is the framed per-file
+# map (`_tree_digest`); a pin without the key is in the old format (`path\0content\0` per file,
+# without a size, in which two different trees gave the same hash) and leaves the plugin `suspended`.
 DIGEST_FORMAT = 2
 DIGEST_FIELD = "digest"
 _DIGEST_DOMAIN = b"getbrolls.plugin_folder/2\0"
@@ -163,11 +164,11 @@ _NAME_LENGTH_BYTES = 8
 
 
 def _tree_digest(files):
-    """sha256 do mapa `{caminho relativo POSIX: sha256 do arquivo}`, na ordem dada (a de `counted_files`).
+    """sha256 of the map `{relative POSIX path: sha256 of the file}`, in the given order (that of `counted_files`).
 
-    Uma etiqueta de domínio e, por arquivo, o tamanho do caminho em 8 bytes, o caminho em UTF-8 e os 32
-    bytes do sha256 dele: cada campo tem fronteira fixa, então duas árvores diferentes nunca dão a mesma
-    sequência."""
+    A domain label and, per file, the size of the path in 8 bytes, the path in UTF-8 and the 32
+    bytes of its sha256: each field has a fixed boundary, so two different trees never give the same
+    sequence."""
     whole = hashlib.sha256(_DIGEST_DOMAIN)
     for rel, sha in files.items():
         name = rel.encode()
@@ -178,8 +179,8 @@ def _tree_digest(files):
 
 
 def _digests(folder, skip=frozenset()):
-    """`(hash da pasta, {caminho: sha256})` numa leitura só: a única conta de `folder_digest`,
-    `file_digests` e `pin_digests`, que assim nunca divergem."""
+    """`(hash of the folder, {path: sha256})` in a single read: the one calculation behind `folder_digest`,
+    `file_digests` and `pin_digests`, which therefore never diverge."""
     files = {}
     budget = DIGEST_MAX_TOTAL_BYTES
     for rel, path in counted_files(folder):
@@ -193,30 +194,30 @@ def _digests(folder, skip=frozenset()):
 
 
 def folder_digest(folder, skip=frozenset()):
-    """Hash de todo arquivo da pasta, exceto lixo de SO (`files.JUNK_FILENAMES`), o
-    `.git` de topo e os caminhos de `skip` — o resto conta sem exceção. Link simbólico e
-    bytecode nem chegam aqui: tornam o plugin `invalid` antes (`content_problem`).
+    """Hash of every file in the folder, except OS junk (`files.JUNK_FILENAMES`), the
+    top-level `.git` and the paths in `skip`; the rest counts without exception. A symbolic link and
+    bytecode do not even get here: they make the plugin `invalid` before (`content_problem`).
 
-    É o sha256 do mapa por arquivo enquadrado (`_tree_digest`, formato `DIGEST_FORMAT`).
-    Lê em pedaços, com teto por arquivo e total (`DigestLimitError`, um
-    `ValueError`, quando passa): nunca carrega um arquivo inteiro na memória."""
+    It is the sha256 of the framed per-file map (`_tree_digest`, format `DIGEST_FORMAT`).
+    It reads in chunks, with a limit per file and in total (`DigestLimitError`, a
+    `ValueError`, when it goes past): it never loads a whole file into memory."""
     return _digests(folder, skip)[0]
 
 
-# Plugins oficiais: as pontes para ferramentas externas (`plugins/bridges/<id>/`) e os plugins feitos para o
-# getbrolls (`plugins/getbrolls/<id>/`); no wheel, o mesmo caminho relativo sob `getbrolls/_data/`. As duas
-# pastas são a mesma origem oficial: a confiança é o `folder_digest` em `official_pins.PINS`.
+# Official plugins: the bridges to external tools (`plugins/bridges/<id>/`) and the plugins made for
+# getbrolls (`plugins/getbrolls/<id>/`); in the wheel, the same relative path under `getbrolls/_data/`. The two
+# folders are the same official origin: trust comes from the `folder_digest` in `official_pins.PINS`.
 OFFICIAL_DIRS = ("plugins/bridges", "plugins/getbrolls")
 
 
 def official_digest(folder):
-    """O número que `official_pins.PINS` guarda: `folder_digest` sem o bytecode do instalador."""
+    """The number that `official_pins.PINS` keeps: `folder_digest` without the installer bytecode."""
     return folder_digest(folder, skip=installer_bytecode(folder) or frozenset())
 
 
 def shipped_bytecode(folder):
-    """O bytecode do instalador tolerado em `folder` quando ela é dado do próprio pacote (um exemplo em
-    `plugins/examples/`); em qualquer outra pasta, nada é tolerado."""
+    """The installer bytecode tolerated in `folder` when it is data of the package itself (an example in
+    `plugins/examples/`); in any other folder, nothing is tolerated."""
     try:
         inside = Path(folder).resolve().is_relative_to(_paths.data_root().resolve())
     except (OSError, ValueError):
@@ -225,24 +226,24 @@ def shipped_bytecode(folder):
 
 
 def file_digests(folder):
-    """sha256 por arquivo, com o mesmo recorte e os mesmos tetos de `folder_digest` — base do diff do `update`."""
+    """sha256 per file, with the same selection and limits as `folder_digest`: the basis of the `update` diff."""
     return _digests(folder)[1]
 
 
 def pin_digests(folder):
-    """`(folder_digest, file_digests)` numa leitura só — o que o pin grava.
+    """`(folder_digest, file_digests)` in a single read: what the pin stores.
 
-    O mapa por arquivo (caminho relativo POSIX → sha256) fica ao lado do pin em
-    plugins.json: é o que deixa o `enable` de um plugin suspenso mostrar o que
-    mudou. Mesma conta (`_digests`) das duas funções acima."""
+    The per-file map (relative POSIX path → sha256) stays next to the pin in
+    plugins.json: it is what lets the `enable` of a suspended plugin show what
+    changed. Same calculation (`_digests`) as the two functions above."""
     return _digests(folder)
 
 
-# Teto do mapa por arquivo do pin: o mesmo do `install` (`materialize.MAX_FILES`). Uma
-# pasta copiada à mão não passa por esse teto; acima dele o pin guarda só o sha256
-# total (`files_omitted`), senão o plugins.json — relido a cada comando — incharia.
+# Limit of the per-file map in the pin: the same as `install` (`materialize.MAX_FILES`). A
+# folder copied by hand does not go through that limit; above it the pin keeps only the total
+# sha256 (`files_omitted`), otherwise plugins.json, read again on every command, would bloat.
 PIN_MAP_MAX_FILES = 2000
-# Quantos nomes de arquivo a prévia do `enable` lista (o total vem sempre), como no install.
+# How many file names the `enable` preview lists (the total always comes), as in install.
 PREVIEW_FILES_MAX = 50
 MAP_OMITTED_NOTE = (
     "Plugin with many files, diff omitted (more than {limit}); check the plugin folder before you confirm."
@@ -250,17 +251,17 @@ MAP_OMITTED_NOTE = (
 
 
 def permissions_diff(before, after):
-    """Bloco `{from, to}` das permissões (todas as chaves de `PERMISSION_KEYS`) — o mesmo do diff do
-    `update` e do `enable` de conteúdo mudado. `before` é `None` quando não se sabe."""
+    """`{from, to}` block of the permissions (all the keys of `PERMISSION_KEYS`): the same as in the diff of
+    `update` and of the `enable` of changed content. `before` is `None` when it is not known."""
     return {"from": before, "to": after}
 
 
 def permissions_added(before, after):
-    """`{chave de permissions: itens de `after` que não estavam em `before`}`, para
-    TODAS as chaves de `PERMISSION_KEYS`. Uma pasta nova em
-    `paths` conta mesmo quando só alarga uma que já existia (`~/Midia` no lugar de
-    `~/Midia/sfx`): o que o plugin passa a alcançar mudou. `before` `None`
-    (desconhecido) conta tudo de `after` como novo."""
+    """`{permissions key: items of `after` that were not in `before`}`, for
+    ALL the keys of `PERMISSION_KEYS`. A new folder in
+    `paths` counts even when it only widens one that already existed (`~/Media` in place of
+    `~/Media/sfx`): what the plugin can now reach changed. A `before` of `None`
+    (unknown) counts everything in `after` as new."""
     before = before or {}
     return {key: [item for item in after.get(key, []) if item not in before.get(key, [])] for key in PERMISSION_KEYS}
 
@@ -269,8 +270,8 @@ ROOTS_FIELD = "roots_resolved"
 
 
 class PinContent(NamedTuple):
-    """O que o pin grava do conteúdo confirmado: sha256 da pasta, mapa por arquivo e
-    as raízes de `permissions.paths` resolvidas (`pinned_roots`)."""
+    """What the pin stores of the confirmed content: sha256 of the folder, per-file map and
+    the resolved roots of `permissions.paths` (`pinned_roots`)."""
 
     sha: str
     files: dict
@@ -278,12 +279,12 @@ class PinContent(NamedTuple):
 
 
 def pinned_roots(manifest):
-    """`{entrada de permissions.paths como escrita: caminho resolvido}` das raízes que valem agora.
+    """`{permissions.paths entry as written: resolved path}` of the roots that are valid now.
 
-    Vai para o pin (`roots_resolved`), fora do sha256 do conteúdo: na carga, uma raiz
-    que passou a resolver para outro lugar fica ignorada. Uma entrada que não resolve,
-    ou cujo caminho não cabe em UTF-8, fica de fora (e fica ignorada na carga). Quem
-    instala ou atualiza calcula isto antes de mexer em qualquer pasta."""
+    It goes into the pin (`roots_resolved`), outside the sha256 of the content: at load time, a root
+    that now resolves to another place is ignored. An entry that does not resolve,
+    or whose path does not fit in UTF-8, is left out (and is ignored at load time). Whoever
+    installs or updates calculates this before touching any folder."""
     try:
         pairs, _ignored = resolved_roots(manifest["permissions"].get("paths", []))
     except (OSError, RuntimeError, ValueError):
@@ -292,8 +293,8 @@ def pinned_roots(manifest):
 
 
 def _utf8_text(text):
-    """`text` cabe em UTF-8? Um caminho com bytes fora de UTF-8 (Linux) vira `str` com
-    substitutos que o `plugins.json` não grava: fica fora do pin (e ignorado na carga)."""
+    """Does `text` fit in UTF-8? A path with bytes outside UTF-8 (Linux) becomes a `str` with
+    surrogates that `plugins.json` cannot store: it stays out of the pin (and is ignored at load time)."""
     try:
         text.encode("utf-8")
     except UnicodeEncodeError:
@@ -302,10 +303,10 @@ def _utf8_text(text):
 
 
 def pin_entry(manifest, sha, files, roots=None):
-    """Entrada de `enabled`/`last_pins`: versão, sha256 (e o formato dele, `digest`), permissões aprovadas, as raízes
-    resolvidas de `permissions.paths` (`roots`, ou calculadas agora) e o mapa por
-    arquivo (se cabe no teto). As permissões guardadas deixam o `enable` de um conteúdo
-    mudado mostrar o que elas eram antes."""
+    """Entry of `enabled`/`last_pins`: version, sha256 (and its format, `digest`), approved permissions, the resolved
+    roots of `permissions.paths` (`roots`, or calculated now) and the per-file
+    map (if it fits the limit). The stored permissions let the `enable` of changed
+    content show what they were before."""
     entry = {
         "version": manifest["version"],
         "sha256": sha,
@@ -321,12 +322,12 @@ def pin_entry(manifest, sha, files, roots=None):
 
 
 def current_format(entry):
-    """O pin foi gravado com o hash de hoje (`digest` igual a `DIGEST_FORMAT`)? Sem a chave, é o formato antigo."""
+    """Was the pin written with today's hash (`digest` equal to `DIGEST_FORMAT`)? Without the key, it is the old one."""
     return entry.get(DIGEST_FIELD) == DIGEST_FORMAT
 
 
 def _pinned_files(entry):
-    """Mapa por arquivo guardado no pin, ou `None` num pin antigo (ou malformado)."""
+    """Per-file map stored in the pin, or `None` in an old (or malformed) pin."""
     files = entry.get("files")
     if isinstance(files, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
         return files
@@ -334,7 +335,7 @@ def _pinned_files(entry):
 
 
 def files_diff(before, after):
-    """`{added, removed, changed}` entre dois mapas caminho → sha256."""
+    """`{added, removed, changed}` between two path → sha256 maps."""
     return {
         "added": sorted(set(after) - set(before)),
         "removed": sorted(set(before) - set(after)),
@@ -343,9 +344,9 @@ def files_diff(before, after):
 
 
 def check_expect(expect, sha):
-    """`--yes` sozinho não basta — o sha256 mostrado na prévia (do conteúdo
-    já materializado, não de um manifesto solto) tem que ser reapresentado, ou
-    a pessoa pode estar confirmando um conteúdo diferente do que viu."""
+    """`--yes` alone is not enough: the sha256 shown in the preview (of the content
+    already materialized, not of a loose manifest) must be given again, or
+    the person may be confirming content other than what they saw."""
     if not expect:
         raise UsageError("--yes needs --expect SHA256. Run the preview (without --yes) again and check the value.")
     if expect != sha:

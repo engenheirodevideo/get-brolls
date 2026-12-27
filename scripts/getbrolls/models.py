@@ -1,6 +1,6 @@
 # pylint: disable=missing-module-docstring,missing-function-docstring
-# Legado: ocorrências pré-existentes em `now`, `candidate`, `signature` e
-# `id_stem` (corpo idêntico ao código anterior à 2.6.0); módulo já não tinha docstring.
+# Legacy: occurrences that already existed in `now`, `candidate`, `signature` and
+# `id_stem` (body identical to the code before 2.6.0); the module already had no docstring.
 
 import hashlib
 import json
@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from . import vocab
 from .sdk import schemas
 
-# Reexport: os estados do candidato moram no vocabulário compartilhado.
+# Re-export: the candidate states live in the shared vocabulary.
 CANDIDATE_STATES = vocab.CANDIDATE_STATES
 
 
@@ -19,7 +19,7 @@ def now():
 
 
 def pending_approval():
-    """Devolve o bloco `approval` zerado, à espera de decisão humana."""
+    """Return the blank `approval` block, waiting for a human decision."""
     return {"status": "pending", "by": None, "at": None, "revision": None}
 
 
@@ -96,16 +96,16 @@ def empty_output():
 
 
 def invalidate_approval(c, bump_revision=False):
-    """Núcleo comum de invalidação: aprovação volta a pendente, review sai,
-    output zera e o estado vira awaiting_approval. `bump_revision=True`
-    incrementa `segment.revision` in place, sem tocar em start_s/end_s nem em
-    `preview` — é o que `sync_formats` (rules.py) precisa. `set_segment`
-    (abaixo) reconstrói `preview` e reescreve `segment` inteiro por conta
-    própria, então chama isto com `bump_revision=False`.
+    """Shared core of invalidation: the approval goes back to pending, the review is removed,
+    the output is cleared and the state becomes awaiting_approval. `bump_revision=True`
+    increments `segment.revision` in place, without touching start_s/end_s or
+    `preview`: that is what `sync_formats` (rules.py) needs. `set_segment`
+    (below) rebuilds `preview` and rewrites the whole `segment` on its
+    own, so it calls this with `bump_revision=False`.
     """
     c["approval"] = {"status": "pending", "by": None, "at": None, "revision": None}
     c.pop("review", None)
-    # `rejection` existe se e somente se a aprovação foi rejeitada: voltar a pendente a desfaz.
+    # `rejection` exists if and only if the approval was rejected: going back to pending undoes it.
     c.pop("rejection", None)
     c["output"] = empty_output()
     c["state"] = "awaiting_approval"
@@ -115,14 +115,14 @@ def invalidate_approval(c, bump_revision=False):
 
 
 def set_segment(c, start, end):
-    """Grava o intervalo escolhido no candidato, invalidando a aprovação se ele mudou."""
+    """Write the chosen range to the candidate, invalidating the approval if the range changed."""
     if not all(math.isfinite(x) for x in (start, end)) or start < 0 or end <= start:
         raise ValueError("The range is not valid: use finite seconds, 0 <= start < end.")
     duration = c["media"].get("duration_s")
     if duration and end > duration + 0.1:
         raise ValueError("The range goes past the end of the video.")
     if (start, end) != (c["segment"]["start_s"], c["segment"]["end_s"]):
-        # `route_stage` (só em candidato de rota de plugin) é fato da fonte, não da prévia.
+        # `route_stage` (only in a candidate from a plugin route) is a fact of the source, not of the preview.
         c["preview"] = {
             k: v for k, v in c["preview"].items() if k in ("poster_url", "embed_url", "seek_mode", "route_stage")
         }
@@ -136,7 +136,7 @@ def set_segment(c, start, end):
 
 
 def approve(c, by, channel="storyboard", statement=None):
-    """Registra a decisão humana já recebida, dizendo por onde ela chegou."""
+    """Record the human decision already received, saying which channel it came through."""
     if c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image":
         raise ValueError("Show and select a range before you approve.")
     if not by.strip():
@@ -164,7 +164,7 @@ def approve(c, by, channel="storyboard", statement=None):
 
 
 def require_fetch(c):
-    """Recusa `fetch` sem aprovação humana válida ou sem condições de uso registradas."""
+    """Refuse `fetch` without a valid human approval or without recorded conditions of use."""
     if c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c):
         raise ValueError("There is no valid human approval for this source and range.")
     if c["rights"]["status"] != "permitted" or not c["rights"]["evidence"]:

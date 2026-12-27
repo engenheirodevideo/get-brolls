@@ -1,4 +1,4 @@
-"""`requires` do manifesto: o que falta aparece no `check` e no `doctor`, com a dica certa, sem instalar nada."""
+"""`requires` of the manifest: `check` and `doctor` show what is missing, with the right hint, and install nothing."""
 
 import json
 import platform
@@ -9,7 +9,7 @@ from importlib import metadata
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
@@ -17,7 +17,7 @@ from getbrolls import _paths
 from getbrolls.sdk import requirements
 
 EMPTY = {"python": [], "binaries": [], "runtimes": {}, "services": []}
-MISSING_DIST = "gbtest-distribuicao-que-nao-existe"
+MISSING_DIST = "gbtest-distribution-that-does-not-exist"
 
 
 def _manifest(**requires):
@@ -36,16 +36,16 @@ class PythonRequirementTests(unittest.TestCase):
         self.assertIsNone(report["hint"])
 
     def test_real_distribution_lookup(self):
-        # Uma distribuição própria numa pasta do `sys.path`: o teste não depende do que este Python tem instalado
-        # (uma venv sem pip não tem distribuição nenhuma).
+        # The test makes its own distribution in a folder on `sys.path`: it does not depend on what this Python has
+        # installed (a venv without pip has no distribution at all).
         with tempfile.TemporaryDirectory() as tmp:
-            dist = Path(tmp) / "gbtest_distribuicao_local-1.2.3.dist-info"
+            dist = Path(tmp) / "gbtest_local_distribution-1.2.3.dist-info"
             dist.mkdir()
             (dist / "METADATA").write_text(
-                "Metadata-Version: 2.1\nName: gbtest-distribuicao-local\nVersion: 1.2.3\n", encoding="utf-8"
+                "Metadata-Version: 2.1\nName: gbtest-local-distribution\nVersion: 1.2.3\n", encoding="utf-8"
             )
             with patch.object(sys, "path", [tmp, *sys.path]):
-                report = requirements.report(_manifest(python=["gbtest-distribuicao-local>=1.2", MISSING_DIST]))
+                report = requirements.report(_manifest(python=["gbtest-local-distribution>=1.2", MISSING_DIST]))
         self.assertEqual(["1.2.3", None], [row["installed"] for row in report["python"]])
         self.assertEqual([True, False], [row["ok"] for row in report["python"]])
         self.assertFalse(report["ok"])
@@ -92,12 +92,12 @@ class BinaryAndRuntimeTests(unittest.TestCase):
 
         with (
             patch("shutil.which", side_effect=found) as which,
-            patch("subprocess.run", side_effect=AssertionError("nunca executa")),
-            patch("subprocess.Popen", side_effect=AssertionError("nunca executa")),
+            patch("subprocess.run", side_effect=AssertionError("it must never run")),
+            patch("subprocess.Popen", side_effect=AssertionError("it must never run")),
         ):
-            report = requirements.report(_manifest(binaries=["node", "gbtest-sem-binario"]))
+            report = requirements.report(_manifest(binaries=["node", "gbtest-no-binary"]))
         self.assertEqual(
-            [{"name": "node", "found": True}, {"name": "gbtest-sem-binario", "found": False}], report["binaries"]
+            [{"name": "node", "found": True}, {"name": "gbtest-no-binary", "found": False}], report["binaries"]
         )
         self.assertEqual(2, which.call_count)
         self.assertFalse(report["ok"])
@@ -127,7 +127,7 @@ class CheckAndDoctorTests(LoaderTestCase):
         return {"GB_HOME": str(self.home)}
 
     def test_check_plugin_includes_requires_report(self):
-        folder = self.install({**MANIFEST, "requires": {"python": [MISSING_DIST], "binaries": ["gbtest-sem-binario"]}})
+        folder = self.install({**MANIFEST, "requires": {"python": [MISSING_DIST], "binaries": ["gbtest-no-binary"]}})
         out = run_cli("plugins", "--action", "check", "--path", folder, env=self.env())
         self.assertTrue(out["ok"])
         self.assertIs(False, out["requires"]["ok"])

@@ -1,6 +1,6 @@
 # pylint: disable=missing-module-docstring,missing-function-docstring,too-many-arguments
 # pylint: disable=too-many-positional-arguments,too-many-locals
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import hashlib
 import json
@@ -51,7 +51,7 @@ def run(args, *, op=None):
             status="error",
             exit=None,
         )
-        # Executável ausente é outro problema que arquivo ou intervalo inválido.
+        # A missing executable is a different problem from an invalid file or range.
         raise PrerequisiteError(
             f"{name} not found: install FFmpeg/ffprobe or set GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
             f"check with {_paths.cli_hint('doctor')}."
@@ -118,7 +118,7 @@ def _drawtext_cache_path(ffmpeg_path):
     return _cache_dir() / f"drawtext-{key}.json"
 
 
-# Fontes TrueType habituais por sistema; GB_FONT_FILE sempre vence.
+# Usual TrueType fonts per system; GB_FONT_FILE always wins.
 DEFAULT_FONTS = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
@@ -140,7 +140,7 @@ def drawtext_available():
     try:
         name = tool_path("ffmpeg")
     except ValueError:
-        # Pin inválido é reportado pelo doctor como item faltante, não aqui.
+        # An invalid pin is reported by doctor as a missing item, not here.
         return False
     if name in _DRAWTEXT:
         return _DRAWTEXT[name]
@@ -158,7 +158,7 @@ def drawtext_available():
         listing = run(["ffmpeg", "-hide_banner", "-filters"], op="drawtext_probe")
     except ValueError:
         # The probe itself failed (missing/broken ffmpeg) — different from a working ffmpeg
-        # that simply lacks the filter; the caller should know sondagem failed. This
+        # that simply lacks the filter; the caller should know the probe failed. This
         # process-level False is NOT persisted to disk: a real determination (probe ran and
         # found no filter) must not be confused with "we couldn't even ask". record_warning
         # already mirrors a WARNING line into getbrolls.log, so no separate event here.
@@ -222,18 +222,18 @@ def _filter_path(path, platform=None):
     return "'" + option.replace("'", "'\\''") + "'"
 
 
-# Caracteres de controle nunca chegam ao banner: um `\n` no título quebraria a linha
-# do id e do corte, e um NUL trunca o arquivo que o ffmpeg lê.
+# Control characters never reach the banner: a `\n` in the title would break the line
+# of the id and of the cut, and a NUL truncates the file that ffmpeg reads.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _banner_text(value):
-    """Texto de uma linha do banner do contact sheet, sem controles.
+    """Text of one line of the contact sheet banner, without control characters.
 
-    `:`, `'` e `%` ficam como estão de propósito: o texto vai por `textfile=` e o
-    banner é desenhado com `expansion=none`, então o ffmpeg trata tudo como literal.
-    Era exatamente aí que o cabeçalho sumia — um título com `%` fazia o drawtext
-    tentar expandir `%{...}` e desistir do filtro inteiro.
+    `:`, `'` and `%` stay as they are on purpose: the text goes through `textfile=` and the
+    banner is drawn with `expansion=none`, so ffmpeg treats everything as literal.
+    That was exactly where the header disappeared: a title with `%` made drawtext
+    try to expand `%{...}` and give up on the whole filter.
     """
     return _CONTROL.sub(" ", str(value or "")).strip()
 
@@ -366,7 +366,8 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
     directory = Path(directory)
     if end - start > config["max_seconds"] + CAP_EPSILON:
         raise ValueError(
-            "The range is over the preview limit (GB_PREVIEW_MAX_SECONDS); choose a shorter insert or change the setting."
+            "The range is over the preview limit (GB_PREVIEW_MAX_SECONDS); "
+            "choose a shorter insert or change the setting."
         )
     # Stage every output before replacing any prior preview.
     with effects.temp_dir(folder=directory) as stage_dir:
@@ -426,9 +427,9 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             banner = (
                 f",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile={font_opt}:"
                 f"textfile={_filter_path(title_file)}:x=16:y=12:fontsize=26:"
-                # `expansion=none`: sem isso, um título com `%` (ou com `\`) faz o
-                # drawtext tentar expandir `%{...}`, falhar a análise e derrubar o
-                # banner inteiro — o cabeçalho sumia e o resto da folha saía normal.
+                # `expansion=none`: without it, a title with `%` (or with `\`) makes
+                # drawtext try to expand `%{...}`, fail to parse it and take down the
+                # whole banner: the header disappeared and the rest of the sheet came out normal.
                 "fontcolor=white:line_spacing=8:expansion=none"
             )
         # Sample one frame per bin start across the whole interval, never only its head.
@@ -484,14 +485,14 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
 def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input the full-video contact sheet needs
     src, directory, stem, start, span, frames=12, source_offset=0
 ):
-    """Varredura do vídeo inteiro: um quadro a cada span/frames segundos, baixa resolução.
+    """Scan of the whole video: one frame every span/frames seconds, in low resolution.
 
-    Não é a prévia do trecho (essa é `review_preview`, presa a GB_PREVIEW_MAX_SECONDS):
-    é o mapa do vídeo para escolher onde olhar. Não define intervalo nenhum.
+    It is not the preview of the shot (that is `review_preview`, bound to GB_PREVIEW_MAX_SECONDS):
+    it is the map of the video, to choose where to look. It does not set any range.
 
-    `start` é tempo do arquivo de trabalho; `source_offset` é onde esse arquivo começa
-    dentro da fonte. `frame_times_s` sai em tempo da fonte, como em `review_preview`:
-    é com esse número que a pessoa monta o `--start/--end` do `preview`.
+    `start` is time in the working file; `source_offset` is where that file starts
+    inside the source. `frame_times_s` comes out in source time, as in `review_preview`:
+    that is the number the person uses to build the `--start/--end` of `preview`.
     """
     directory = Path(directory)
     effects.mkdir(directory, parents=True, exist_ok=True)
@@ -539,12 +540,12 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
     }
 
 
-# Extensões que já dizem que o arquivo é uma imagem estática.
+# Extensions that already say that the file is a still image.
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif")
 
-# Assinaturas dos formatos que as fontes publicam, lidas do começo do arquivo. O
-# arquivo baixado chega sem extensão útil (`source.bin`, `download-….part`), e a
-# URL nem sempre diz o que o servidor entregou.
+# Signatures of the formats that the sources publish, read from the start of the file. The
+# downloaded file arrives without a useful extension (`source.bin`, `download-….part`), and
+# the URL does not always say what the server delivered.
 _SIGNATURES = (
     (0, b"\xff\xd8\xff", ".jpg"),
     (0, b"\x89PNG\r\n\x1a\n", ".png"),
@@ -560,7 +561,7 @@ _SIGNATURES = (
 
 
 def sniff_suffix(path, default):
-    """Extensão pelo conteúdo real do arquivo; `default` quando nenhuma assinatura bate."""
+    """Extension from the real content of the file; `default` when no signature matches."""
     try:
         with Path(path).open("rb") as stream:
             head = stream.read(16)
@@ -574,15 +575,15 @@ def sniff_suffix(path, default):
     return default
 
 
-# Fotos que eu reconheço pela assinatura: só estas ganham extensão em `clips/`.
+# Photos recognized by their signature: only these get an extension in `clips/`.
 SNIFFED_IMAGE_SUFFIXES = (".jpg", ".png", ".webp", ".gif", ".tif", ".bmp")
 
 
 def image_suffix(path):
-    """Extensão da foto pelo conteúdo, só de formato conhecido; o resto é recusado.
+    """Extension of the photo from its content, only for a known format; the rest is refused.
 
-    A extensão da URL não entra: um PPM servido como `.jpg`, ou um AVIF/HEIC (que
-    começa com `ftyp`, como o MP4), sairia com um nome que mente sobre o arquivo.
+    The extension of the URL does not count: a PPM served as `.jpg`, or an AVIF/HEIC (which
+    starts with `ftyp`, like MP4), would come out with a name that lies about the file.
     """
     found = sniff_suffix(path, None)
     if found not in SNIFFED_IMAGE_SUFFIXES:

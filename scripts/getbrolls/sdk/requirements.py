@@ -1,10 +1,10 @@
-"""Confere o `requires` do manifesto contra esta instalação, sem instalar nem executar nada.
+"""Check the `requires` of the manifest against this installation, without installing or running anything.
 
-Pacotes Python são lidos dos metadados de distribuição (`importlib.metadata`), os
-executáveis só procurados no `PATH` (`shutil.which`, nunca rodados) e o runtime
-`python` comparado com o interpretador atual. Outros runtimes e os serviços ficam
-como declarados. Faltar algo nunca impede o plugin de carregar: `doctor` e
-`plugins --action check` mostram o que falta, com o comando para instalar.
+Python packages are read from the distribution metadata (`importlib.metadata`), the
+executables are only looked up in the `PATH` (`shutil.which`, never run) and the runtime
+`python` is compared with the current interpreter. Other runtimes and the services stay
+as declared. Something missing never stops the plugin from loading: `doctor` and
+`plugins --action check` show what is missing, with the command to install it.
 """
 
 import platform
@@ -20,16 +20,16 @@ _LEADING_VERSION_RE = re.compile(r"\d+(?:\.\d+){0,2}")
 
 
 def leading_version(text: str) -> str:
-    """Parte numérica inicial de uma versão (`"3.2.0rc1"` → `"3.2.0"`), para `satisfies`.
+    """Leading numeric part of a version (`"3.2.0rc1"` → `"3.2.0"`), for `satisfies`.
 
-    Pré-release e sufixos locais não pesam: `3.2.0rc1` atende `>=3.1`. Sem dígito
-    no começo, vale `"0"`."""
+    A pre-release and local suffixes are ignored: `3.2.0rc1` meets `>=3.1`. Without a digit
+    at the start, it is `"0"`."""
     match = _LEADING_VERSION_RE.match(text)
     return match[0] if match else "0"
 
 
 def installed_version(dist: str) -> str | None:
-    """Versão instalada da distribuição `dist` neste Python, ou `None`."""
+    """Installed version of the distribution `dist` in this Python, or `None`."""
     try:
         return metadata.version(dist)
     except (metadata.PackageNotFoundError, OSError, ValueError):
@@ -41,10 +41,10 @@ def _in_range(version: str, spec: str | None) -> bool:
 
 
 def install_hint(reqs: list[str]) -> str:
-    """Comando para instalar `reqs` no Python desta instalação.
+    """Command to install `reqs` in the Python of this installation.
 
-    Pacote (`uv tool`/`pipx`): acrescenta ao ambiente da ferramenta. Checkout: o
-    `pip` do próprio interpretador que roda o getbrolls."""
+    Package (`uv tool`/`pipx`): it adds to the environment of the tool. Checkout: the
+    `pip` of the same interpreter that runs getbrolls."""
     quoted = " ".join(f'"{req}"' for req in reqs)
     if _paths.origin() == "wheel":
         with_flags = " ".join(f'--with "{req}"' for req in reqs)
@@ -53,11 +53,11 @@ def install_hint(reqs: list[str]) -> str:
 
 
 def report(manifest: dict) -> dict:
-    """O que o `requires` de `manifest` pede e o que esta instalação tem.
+    """What the `requires` of `manifest` asks for and what this installation has.
 
-    `ok` é falso quando falta um pacote Python (ou a versão não atende), um executável
-    ou o runtime `python` não atende; runtimes não verificados (`ok: None`) e
-    serviços não pesam. `hint` traz o comando para os pacotes Python que faltam."""
+    `ok` is false when a Python package is missing (or its version does not match), an executable
+    is missing or the runtime `python` does not match; runtimes not checked (`ok: None`) and
+    services do not count. `hint` has the command for the missing Python packages."""
     requires = manifest.get("requires") or {}
     python_rows = []
     for req in requires.get("python", []):
@@ -92,7 +92,7 @@ def report(manifest: dict) -> dict:
 
 
 def missing_summary(rows: list[dict]) -> str | None:
-    """Uma frase para o `summary` do `doctor` quando algum plugin tem requisito faltando, ou `None`."""
+    """One sentence for the `summary` of `doctor` when some plugin has a missing requirement, or `None`."""
     lacking = [row for row in rows if isinstance(row.get("requires"), dict) and row["requires"].get("ok") is False]
     if not lacking:
         return None

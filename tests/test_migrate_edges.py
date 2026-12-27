@@ -1,4 +1,4 @@
-"""migrate: leituras que falham no meio do plano, notas de cliente e aviso no apply."""
+"""migrate: reads that fail in the middle of the plan, client notes and the warning in apply."""
 
 import json
 import shutil
@@ -9,9 +9,9 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import clients, layout, migrate, roteiro_frontmatter
 
@@ -38,7 +38,7 @@ class MigrateEdgeTests(unittest.TestCase):
             self.assertIsNone(migrate._roteiro_client(self.project))
 
     def test_an_unreadable_manifest_means_the_project_id_will_be_generated(self):
-        self.write_manifest("{ nao e json")
+        self.write_manifest("{ not json")
         known, notes, source = migrate._manifest_id(self.project)
         self.assertIsNone(known)
         self.assertEqual("generated", source)
@@ -59,7 +59,7 @@ class MigrateEdgeTests(unittest.TestCase):
 
     def test_a_clip_folder_that_cannot_be_listed_adds_no_note(self):
         self.user_folder.joinpath("a.mp4").write_bytes(b"clip")
-        with patch.object(Path, "iterdir", side_effect=PermissionError("sem acesso")):
+        with patch.object(Path, "iterdir", side_effect=PermissionError("no access")):
             self.assertEqual([], migrate._broll_notes(self.project))
 
     def test_no_client_gives_no_note(self):
@@ -70,11 +70,11 @@ class MigrateEdgeTests(unittest.TestCase):
             self.assertEqual([], migrate._client_notes("acme-corp"))
 
     def test_a_client_registry_that_cannot_be_checked_is_reported_in_the_note(self):
-        with patch.object(clients, "client_root", side_effect=ValueError("clients.json ilegível")):
+        with patch.object(clients, "client_root", side_effect=ValueError("clients.json: unreadable")):
             notes = migrate._client_notes("acme-corp")
         self.assertEqual(1, len(notes))
         self.assertIn("acme-corp", notes[0])
-        self.assertIn("clients.json ilegível", notes[0])
+        self.assertIn("clients.json: unreadable", notes[0])
 
     def test_apply_with_an_unregistered_client_warns_and_still_writes_the_client(self):
         result = run_cli("migrate", "--action", "apply", "--client", "ghost-co", project=self.project)
@@ -86,7 +86,7 @@ class MigrateEdgeTests(unittest.TestCase):
     def client_warnings(self):
         """The messages `apply` records as `CLIENT_NOT_REGISTERED`, in a project where every kind of note comes up."""
         self.user_folder.joinpath("a.mp4").write_bytes(b"clip")
-        self.write_manifest(json.dumps({"schema_version": 1, "project_id": "video-antigo", "items": []}))
+        self.write_manifest(json.dumps({"schema_version": 1, "project_id": "old-video", "items": []}))
         args = Namespace(command="migrate", action="apply", project=str(self.project), client="ghost-co")
         with patch.object(migrate, "record_warning") as recorded:
             notes = migrate.run(args)["notes"]

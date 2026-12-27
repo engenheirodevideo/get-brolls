@@ -1,4 +1,4 @@
-"""`init`: cria um projeto de layout 1 (`project.json`, `aroll/`, `assets/*`, `broll/`, `analysis/`)."""
+"""`init`: creates a layout 1 project (`project.json`, `aroll/`, `assets/*`, `broll/`, `analysis/`)."""
 
 import json
 import os
@@ -9,10 +9,10 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _listing import visible_names
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 
 from getbrolls import clients, layout
@@ -41,10 +41,10 @@ class InitCommandTests(unittest.TestCase):
 
     @needs_symlink
     def test_a_linked_project_path_is_refused_live_and_dangling_with_the_typed_path(self):
-        elsewhere = self.base / "fora"
+        elsewhere = self.base / "outside"
         elsewhere.mkdir()
-        link = self.base / "ligado"
-        for live, target in ((True, elsewhere), (False, self.base / "nao-existe")):
+        link = self.base / "linked"
+        for live, target in ((True, elsewhere), (False, self.base / "does-not-exist")):
             link.unlink(missing_ok=True)
             link.symlink_to(target, target_is_directory=True)
             with self.subTest(live=live):
@@ -53,7 +53,7 @@ class InitCommandTests(unittest.TestCase):
                     f"{link} is a link; getbrolls does not create projects through links.", refused["error"]
                 )
                 self.assertEqual([], list(elsewhere.iterdir()))
-                self.assertFalse((self.base / "nao-existe").exists())
+                self.assertFalse((self.base / "does-not-exist").exists())
 
     def test_fresh_directory_gets_the_tree_and_a_valid_project_json(self):
         result = run_cli("init", project=self.project)
@@ -76,14 +76,14 @@ class InitCommandTests(unittest.TestCase):
         brolls = self.project / "brolls"
         for name in ("manifest.json", "candidates", "clips", "previews", "events.jsonl"):
             self.assertFalse((brolls / name).exists(), name)
-        # A trava e o log do comando são esperados; nada mais sob brolls/.
+        # The lock and the log of the command are expected; nothing else under brolls/.
         if brolls.exists():
             allowed = {".command.lock", "getbrolls.log", "diagnostics.jsonl"}
             self.assertLessEqual(set(visible_names(brolls)), allowed)
 
     def test_client_canvas_and_fps_are_recorded(self):
-        (self.base / "Clientes").mkdir()
-        clients.add("acme", str(self.base / "Clientes"))
+        (self.base / "Clients").mkdir()
+        clients.add("acme", str(self.base / "Clients"))
         self.addCleanup(clients.remove, "acme")
         run_cli("init", "--client", "acme", "--canvas", "1080x1920", "--fps", "30000/1001", project=self.project)
         doc = layout.load_project(self.project)
@@ -124,19 +124,19 @@ class InitCommandTests(unittest.TestCase):
                 self.assertFalse((self.project / "project.json").exists())
 
     def test_refused_init_leaves_no_folder_behind(self):
-        """Cliente desconhecido, flag de uso errada: nada nasce, nem a pasta nem brolls/."""
+        """An unknown client or a flag used the wrong way: nothing is created, neither the folder nor brolls/."""
         run_cli("init", "--client", "ghost", project=self.project, expect=1)
         run_cli("init", "--tema", "x", project=self.project, expect=2)
         self.assertFalse(self.project.exists())
 
     def test_refused_init_in_an_existing_folder_does_not_create_brolls(self):
         self.project.mkdir()
-        (self.project / "notas.txt").write_text("meu", encoding="utf-8")
+        (self.project / "notes.txt").write_text("mine", encoding="utf-8")
         run_cli("init", "--client", "ghost", project=self.project, expect=1)
-        self.assertEqual(["notas.txt"], sorted(p.name for p in self.project.iterdir()))
+        self.assertEqual(["notes.txt"], sorted(p.name for p in self.project.iterdir()))
 
     def test_linked_broll_or_analysis_is_refused_before_anything_is_created(self):
-        outside = self.base / "fora"
+        outside = self.base / "outside"
         outside.mkdir()
         for name in ("broll", "analysis"):
             with self.subTest(name=name):
@@ -145,7 +145,7 @@ class InitCommandTests(unittest.TestCase):
                 try:
                     (self.project / name).symlink_to(outside, target_is_directory=True)
                 except OSError:
-                    self.skipTest("este sistema não cria symlink")
+                    self.skipTest("this system does not create symlinks")
                 refused = run_cli("init", project=self.project, expect=1)
                 self.assertIn("link", refused["error"])
                 self.assertEqual([name], sorted(p.name for p in self.project.iterdir()))
@@ -163,53 +163,51 @@ class InitBySlugTests(unittest.TestCase):
         env = patch.dict(os.environ, {"GB_HOME": str(self.base / "gb-home")})
         env.start()
         self.addCleanup(env.stop)
-        (self.base / "Clientes").mkdir()
-        clients.add("cliente-exemplo", str(self.base / "Clientes"))
-        self.client = self.base / "Clientes" / "cliente-exemplo"
+        (self.base / "Clients").mkdir()
+        clients.add("acme", str(self.base / "Clients"))
+        self.client = self.base / "Clients" / "acme"
 
     def test_client_and_slug_create_the_project_in_projetos(self):
-        out = run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01")
+        out = run_cli("init", "--client", "acme", "--slug", "video-01")
         target = self.client / "projetos" / "video-01"
         self.assertEqual(str(target), out["project"])
         doc = layout.load_project(target)
         assert doc is not None
-        self.assertEqual("cliente-exemplo", doc["client"])
+        self.assertEqual("acme", doc["client"])
         for folder in FOLDERS:
             self.assertTrue((target / folder).is_dir(), folder)
 
     def test_project_or_the_pair_is_required_and_never_both(self):
-        for args in (("init",), ("init", "--slug", "video-01"), ("init", "--client", "cliente-exemplo")):
+        for args in (("init",), ("init", "--slug", "video-01"), ("init", "--client", "acme")):
             with self.subTest(args=args):
                 refused = run_cli(*args, expect=2)
                 self.assertIn("--project (or --client and --slug)", refused["error"])
                 self.assertEqual("--project", refused["suggestion"])
-        refused = run_cli(
-            "init", "--client", "cliente-exemplo", "--slug", "video-01", project=self.base / "p", expect=2
-        )
+        refused = run_cli("init", "--client", "acme", "--slug", "video-01", project=self.base / "p", expect=2)
         self.assertIn("--slug", refused["error"])
         self.assertFalse((self.client / "projetos" / "video-01").exists())
         self.assertFalse((self.base / "p").exists())
 
     def test_bad_slug_or_unregistered_client(self):
-        refused = run_cli("init", "--client", "cliente-exemplo", "--slug", "Video 01", expect=2)
+        refused = run_cli("init", "--client", "acme", "--slug", "Video 01", expect=2)
         self.assertEqual("USAGE_ERROR", refused["error_code"])
         refused = run_cli("init", "--client", "ghost", "--slug", "video-01", expect=1)
         self.assertIn("ghost", refused["error"])
 
     @needs_symlink
     def test_a_linked_projetos_folder_is_refused(self):
-        elsewhere = self.base / "fora"
+        elsewhere = self.base / "outside"
         elsewhere.mkdir()
         (self.client / "projetos").rmdir()
         (self.client / "projetos").symlink_to(elsewhere, target_is_directory=True)
-        refused = run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01", expect=1)
+        refused = run_cli("init", "--client", "acme", "--slug", "video-01", expect=1)
         self.assertTrue(refused["error"].startswith("<client>/projetos is a link"), refused["error"])
         self.assertNotIn(str(self.base), refused["error"])
         self.assertEqual([], list(elsewhere.iterdir()))
 
     def test_an_existing_project_by_slug_is_named_under_the_client(self):
-        run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01")
-        refused = run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01", expect=1)
+        run_cli("init", "--client", "acme", "--slug", "video-01")
+        refused = run_cli("init", "--client", "acme", "--slug", "video-01", expect=1)
         self.assertEqual(
             "project.json already exists in <client>/projetos/video-01; this project was already created.",
             refused["error"],
@@ -225,11 +223,11 @@ class InitBySlugTests(unittest.TestCase):
         self.assertFalse(init_project["required"])
 
     def _init(self, *extra, expect=1):
-        return run_cli("init", "--client", "cliente-exemplo", "--slug", "s2", *extra, expect=expect)
+        return run_cli("init", "--client", "acme", "--slug", "s2", *extra, expect=expect)
 
     @needs_symlink
     def test_a_linked_project_folder_is_refused_live_and_dangling(self):
-        elsewhere = self.base / "fora"
+        elsewhere = self.base / "outside"
         elsewhere.mkdir()
         projetos = self.client / "projetos"
         projetos.mkdir(exist_ok=True)
@@ -244,7 +242,7 @@ class InitBySlugTests(unittest.TestCase):
                 )
                 self.assertEqual([], list(elsewhere.iterdir()))
         link.unlink()
-        gone = self.base / "nao-existe"
+        gone = self.base / "does-not-exist"
         link.symlink_to(gone, target_is_directory=True)
         for extra in ((),):
             with self.subTest(live=False, extra=extra):
@@ -261,12 +259,12 @@ class InitBySlugTests(unittest.TestCase):
                 self.assertEqual("<client>/projetos exists and is not a folder.", refused["error"])
                 self.assertEqual("x", (self.client / "projetos").read_text(encoding="utf-8"))
 
-    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")
+    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "POSIX permissions, not root")
     def test_a_read_only_projetos_or_client_folder_is_a_labelled_io_error(self):
         projetos = self.client / "projetos"
         for locked in (projetos, self.client):
             if locked is self.client:
-                projetos.rmdir()  # sem `projetos/`, é a pasta do cliente que tem de aceitar a criação
+                projetos.rmdir()  # without `projetos/`, the client folder is the one that has to accept the creation
             locked.chmod(0o500)
             self.addCleanup(lambda path=locked: path.exists() and path.chmod(0o700))
             for extra in ((),):
@@ -279,7 +277,7 @@ class InitBySlugTests(unittest.TestCase):
             locked.chmod(0o700)
 
     def test_an_empty_project_is_a_usage_error(self):
-        for args in (("--client", "cliente-exemplo"), ()):
+        for args in (("--client", "acme"), ()):
             with self.subTest(args=args):
                 refused = run_cli("init", *args, "--project", "", expect=2)
                 self.assertEqual("USAGE_ERROR", refused["error_code"])

@@ -39,8 +39,8 @@ from getbrolls.ledger import Ledger
 from getbrolls.models import approve, candidate, id_stem, set_segment
 from getbrolls.runtime import OperationError, exit_code_for
 
-EVIDENCE = "Material próprio de teste sintético."
-APPROVAL_STATEMENT = "Aprovo este trecho para o vídeo."
+EVIDENCE = "Own synthetic test material."
+APPROVAL_STATEMENT = "I approve this shot for the video."
 
 
 def _project(tmp, duration=3):
@@ -137,14 +137,14 @@ class VerifyTamperTests(unittest.TestCase):
             self.assertEqual(result["verified"], [])
 
     def test_verify_without_ffprobe_keeps_every_clip_verified(self):
-        """Faltar a ferramenta não é defeito do clipe; nada do manifesto muda."""
+        """A missing tool is not a defect of the clip; nothing in the manifest changes."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             cid, _base, out = _collected_candidate(root, src)
             self.assertTrue(out["output"]["verified"])
             events = (root / "brolls" / "events.jsonl").read_bytes()
             with (
-                patch.object(fetch_commands, "probe", side_effect=PrerequisiteError("ffprobe não encontrado.")),
+                patch.object(fetch_commands, "probe", side_effect=PrerequisiteError("ffprobe not found.")),
                 self.assertRaises(OperationError) as ctx,
             ):
                 cli.main(["verify", "--project", str(root)])
@@ -284,7 +284,7 @@ class FetchSizeCapTests(unittest.TestCase):
 
 
 class _BytesResponse:
-    """Resposta HTTP falsa que entrega `data` inteiro, com Content-Length certo."""
+    """Fake HTTP response that returns the whole `data`, with the right Content-Length."""
 
     def __init__(self, data):
         self.headers = {"Content-Length": str(len(data))}
@@ -311,7 +311,7 @@ class _BytesOpener:
 
 
 def _remote_approved(root, duration=3.0):
-    """Candidato remoto (`https`) aprovado e liberado, pronto para `fetch`."""
+    """Remote candidate (`https`), approved and permitted, ready for `fetch`."""
     ledger = Ledger(root)
     c = candidate("commons", "12345", "Synthetic remote", "https://commons.wikimedia.org/wiki/File:x.mp4")
     c["media_url"] = "https://commons.wikimedia.org/x.mp4"
@@ -328,7 +328,7 @@ def _remote_approved(root, duration=3.0):
 
 @contextlib.contextmanager
 def _fail_after_fetch_journal(failure):
-    """Levanta `failure` no meio dos snapshots do save do `fetch`, com o journal já no disco."""
+    """Raise `failure` in the middle of the snapshots of the `fetch` save, with the journal already on disk."""
     real_save_many, real_finish = Ledger.save_many, Ledger._finish_transaction
     armed = []
 
@@ -347,15 +347,15 @@ def _fail_after_fetch_journal(failure):
 
 @skip_unless_ffmpeg
 class FetchDownloadLeftoverTests(unittest.TestCase):
-    """O que um `fetch` morto no meio deixa para trás não pode travar o seguinte."""
+    """What a `fetch` killed halfway leaves behind must not block the next one."""
 
     def test_fetch_ignores_a_stale_part_from_a_killed_download(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             c = _remote_approved(root)
-            # SIGTERM no meio do download: o `.part` fica em previews/.
+            # SIGTERM in the middle of the download: the `.part` stays in previews/.
             stale = root / "brolls" / "previews" / ("download-" + id_stem(c["id"]) + ".part")
-            stale.write_bytes(b"metade de um download")
+            stale.write_bytes(b"half of a download")
             with (
                 patch.object(providers, "refresh", return_value={**c, "media_url": c["media_url"]}),
                 patch.object(http, "_opener", return_value=_BytesOpener(src.read_bytes())),
@@ -367,7 +367,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
             self.assertFalse(stale.exists())
 
     def test_interrupted_fetch_leaves_no_orphan_clip(self):
-        """Ctrl+C entre o corte e o journal não deixa clipe que o manifesto não conhece."""
+        """Ctrl+C between the cut and the journal leaves no clip that the manifest does not know."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp, duration=4)
             cid = run_cli("resolve", "--file", src, project=root)["id"]
@@ -396,7 +396,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
     def test_interrupted_image_fetch_leaves_no_orphan_clip(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            src = root / "imagem.png"
+            src = root / "image.png"
             synth_image(src)
             cid = run_cli("resolve", "--file", src, project=root)["id"]
             base = ["--candidate", cid, "--project", str(root)]
@@ -419,7 +419,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
             self.assertEqual([Path(out["output"]["path"]).name], sorted(path.name for path in clips.iterdir()))
 
     def test_fetch_interrupted_after_the_journal_keeps_the_clip(self):
-        """Journal já no disco: a recuperação registra o corte, então o corte fica com o nome final."""
+        """Journal already on disk: the recovery records the cut, so the cut keeps its final name."""
         failures = {
             "ctrl_c": KeyboardInterrupt,
             "disk_full": OSError(errno.ENOSPC, "No space left on device"),
@@ -434,7 +434,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
                 with _fail_after_fetch_journal(failure), self.assertRaises(OperationError):
                     cli.main(["fetch", *base])
                 self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
-                Ledger(root)  # o próximo comando que grava conclui o journal
+                Ledger(root)  # the next command that writes completes the journal
                 item = _item(root, cid)
                 self.assertTrue(item["output"]["verified"])
                 self.assertTrue((root / "brolls" / item["output"]["path"]).is_file())
@@ -445,7 +445,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
                 self.assertEqual(1, run_cli("verify", project=root)["count"])
 
     def test_fetch_drops_the_staged_leftover_of_a_killed_fetch(self):
-        """SIGKILL entre o corte e o journal: o provisório fica, e o `fetch` seguinte o descarta."""
+        """SIGKILL between the cut and the journal: the staged file stays, and the next `fetch` drops it."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             cid = run_cli("resolve", "--file", src, project=root)["id"]
@@ -455,7 +455,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
             c = _item(root, cid)
             clips = root / "brolls" / "clips"
             leftover = clips / f"{id_stem(cid)}-r{c['segment']['revision']}.staged.mp4"
-            leftover.write_bytes(b"corte pela metade")
+            leftover.write_bytes(b"half of a cut")
             out = run_cli("fetch", *base)
             self.assertEqual([Path(out["output"]["path"]).name], sorted(path.name for path in clips.iterdir()))
             self.assertEqual(1, run_cli("verify", project=root)["count"])

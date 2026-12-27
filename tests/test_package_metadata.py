@@ -1,10 +1,10 @@
-"""Os metadados do pacote no PyPI: descrição longa própria, links absolutos, URLs e palavras-chave."""
+"""The metadata of the package on PyPI: its own long description, absolute links, URLs and keywords."""
 
 import re
 import tomllib
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import __version__
@@ -127,7 +127,7 @@ class InstallDocsTests(unittest.TestCase):
             self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n`]*getbrolls==", relative)
 
     def test_every_pinned_release_reference_in_the_docs_is_the_current_version(self):
-        """Plugin, clone e exemplos citam a versão em uso: o `bump_version.py` as reescreve; aqui se confere."""
+        """Plugin, clone and examples name the version in use: `bump_version.py` rewrites them; this checks them."""
         pattern = re.compile(r"#v(\d+\.\d+\.\d+)|--branch v(\d+\.\d+\.\d+)|getbrolls==(\d+\.\d+\.\d+)")
         for relative in (*self.DOCS, "AGENTS.md"):
             found = [next(part for part in match.groups() if part) for match in pattern.finditer(self.read(relative))]

@@ -1,10 +1,10 @@
-"""Mensagens, avisos e linhas de log dizem a pasta pela marca, módulo por módulo.
+"""Messages, warnings and log lines name a folder by its label, module by module.
 
-Regra (`docs/CLI_CONTRACT.md`, "Sem caminho da máquina"): toda pasta desta máquina num texto para
-a pessoa vira `<project>/…`, `<client>/…`, `$GB_HOME/…`, `~/…` ou `<folder outside the project>/…`; só
-o caminho que a pessoa digitou volta como ela o digitou. Cada teste provoca a falha de verdade
-(um `chmod` negado, uma trava ocupada, um arquivo ilegível) com o projeto, o `$GB_HOME` e a pasta
-pessoal em pastas irmãs, e confere que o texto não leva nenhuma grafia da pasta da rodada.
+Rule (`docs/CLI_CONTRACT.md`, "No machine paths"): every folder of this machine in a text for
+the person becomes `<project>/…`, `<client>/…`, `$GB_HOME/…`, `~/…` or `<folder outside the project>/…`; only
+the path that the person typed comes back as it was typed. Each test causes the real failure
+(a denied `chmod`, a held lock, an unreadable file) with the project, `$GB_HOME` and the personal
+folder in sibling folders, and checks that the text carries no spelling of the folder of the run.
 """
 
 import argparse
@@ -20,9 +20,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import (
     brief_source,
@@ -63,7 +63,7 @@ def denied(path):
 
 
 class LabelCase(unittest.TestCase):
-    """O projeto, o `$GB_HOME` e a pasta pessoal são irmãos; o projeto é o do comando em curso."""
+    """The project, `$GB_HOME` and the personal folder are siblings; the project is the one of the running command."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-msg-"))
@@ -72,7 +72,7 @@ class LabelCase(unittest.TestCase):
         (self.project / "brolls").mkdir(parents=True)
         self.gbhome = self.tmp / "gbhome"
         self.gbhome.mkdir()
-        person = self.tmp / "pessoa"
+        person = self.tmp / "person"
         person.mkdir()
         env = patch.dict(os.environ, {"GB_HOME": str(self.gbhome), "HOME": str(person), "USERPROFILE": str(person)})
         env.start()
@@ -110,15 +110,15 @@ class ClientFolderTests(LabelCase):
         self.addCleanup(patched.stop)
         base = self.tmp / "bases"
         base.mkdir()
-        other = self.tmp / "outro"
+        other = self.tmp / "other"
         other.mkdir()
-        (base / "arquivo").write_text("x", encoding="utf-8")
-        (base / "ligada").symlink_to(other, target_is_directory=True)
+        (base / "file").write_text("x", encoding="utf-8")
+        (base / "linked").symlink_to(other, target_is_directory=True)
         (base / "sub").mkdir()
         (base / "sub" / "assets").symlink_to(other, target_is_directory=True)
         for slug, tail in (
-            ("arquivo", " exists and is not a folder."),
-            ("ligada", " is a link; getbrolls does not create anything through links."),
+            ("file", " exists and is not a folder."),
+            ("linked", " is a link; getbrolls does not create anything through links."),
             ("sub", " is a link; getbrolls does not create anything through links."),
         ):
             with self.subTest(slug=slug):
@@ -135,20 +135,20 @@ class DeliveryTests(LabelCase):
         return [args[1] for args, _ in warn.call_args_list]
 
     def test_a_delivered_file_that_cannot_be_frozen_is_named_under_the_project(self):
-        path = self.file("entrega/01_abertura/clip.mp4")
+        path = self.file("entrega/01_opening/clip.mp4")
         with patch.object(Path, "chmod", side_effect=denied(path)):
             warnings = self.warnings_of(delivery_files, lambda: delivery_files._freeze(path, "hardlink"))
         self.assertEqual(1, len(warnings), warnings)
         self.assertTrue(
             warnings[0].startswith(
-                "Could not make <project>/entrega/01_abertura/clip.mp4 read-only (Permission denied)"
+                "Could not make <project>/entrega/01_opening/clip.mp4 read-only (Permission denied)"
             ),
             warnings,
         )
         self.assert_no_machine_path(warnings[0])
 
     def test_a_copy_that_cannot_be_made_editable_is_named_under_the_project(self):
-        path = self.file("entrega/01_abertura/clip.mp4.part")
+        path = self.file("entrega/01_opening/clip.mp4.part")
         path.chmod(0o444)
         self.addCleanup(path.chmod, 0o644)
         final = path.with_name("clip.mp4")
@@ -156,14 +156,14 @@ class DeliveryTests(LabelCase):
             warnings = self.warnings_of(delivery_files, lambda: delivery_files._writable(path, shown=final))
         self.assertTrue(
             warnings[0].startswith(
-                "Could not make the copy <project>/entrega/01_abertura/clip.mp4 editable (Permission denied)"
+                "Could not make the copy <project>/entrega/01_opening/clip.mp4 editable (Permission denied)"
             ),
             warnings,
         )
         self.assert_no_machine_path(warnings[0])
 
     def test_refusals_that_name_a_delivered_file_use_the_label_and_the_system_reason(self):
-        dest = self.file("entrega/01_abertura/clip.mp4")
+        dest = self.file("entrega/01_opening/clip.mp4")
         src = self.file("brolls/clips/clip.mp4", b"y")
         cases = {
             "compare": lambda: delivery_files._compared(
@@ -178,13 +178,13 @@ class DeliveryTests(LabelCase):
             for name, call in cases.items():
                 with self.subTest(name=name), self.assertRaises((ValueError, OSError)) as ctx:
                     call()
-                self.assertIn("<project>/entrega/01_abertura/clip.mp4", str(ctx.exception))
+                self.assertIn("<project>/entrega/01_opening/clip.mp4", str(ctx.exception))
                 self.assert_no_machine_path(str(ctx.exception))
 
     def test_a_comparison_that_fails_to_read_keeps_only_the_system_reason(self):
-        missing = self.project / "entrega" / "sumiu.mp4"
-        # A frase é a do sistema, da mesma chamada que o código sob teste faz (`stat`): "No such file..." no POSIX;
-        # no Windows `open` e `stat` dão frases diferentes para uma pasta que falta.
+        missing = self.project / "entrega" / "gone.mp4"
+        # The words are the system's, from the same call that the code under test makes (`stat`): "No such file..." on
+        # POSIX; on Windows `open` and `stat` give different words for a missing folder.
         with self.assertRaises(OSError) as system:
             missing.stat()
         with self.assertRaises(delivery_files._CompareError) as ctx:
@@ -194,7 +194,7 @@ class DeliveryTests(LabelCase):
 
     def test_link_or_copy_that_fails_both_ways_is_named_under_the_project(self):
         src = self.file("brolls/clips/clip.mp4")
-        dest = self.project / "entrega" / "01_abertura" / "clip.mp4"
+        dest = self.project / "entrega" / "01_opening" / "clip.mp4"
         dest.parent.mkdir(parents=True)
         with (
             patch.object(delivery.effects, "link", side_effect=OSError(errno.EXDEV, "cross-device")),
@@ -202,7 +202,7 @@ class DeliveryTests(LabelCase):
             self.assertRaises(OSError) as ctx,
         ):
             delivery.link_or_copy(src, dest)
-        self.assertIn("<project>/brolls/clips/clip.mp4 to <project>/entrega/01_abertura/clip.mp4", str(ctx.exception))
+        self.assertIn("<project>/brolls/clips/clip.mp4 to <project>/entrega/01_opening/clip.mp4", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
     def test_sweep_warnings_are_named_under_the_project(self):
@@ -243,7 +243,7 @@ class CommandsTests(LabelCase):
         ctx = SimpleNamespace(dry_run=False, args=SimpleNamespace(project=None))
         with patch("getbrolls.library.learn_query", side_effect=denied(self.gbhome / "library" / "index.json")):
             warnings = self.warnings_of(
-                lambda: search_commands._search_record_provider_failure(ctx, "youtube", "foguete", ValueError("x")),
+                lambda: search_commands._search_record_provider_failure(ctx, "youtube", "rocket", ValueError("x")),
                 search_commands,
             )
         self.assertEqual("Permission denied", warnings[-1])
@@ -264,7 +264,7 @@ class CommandsTests(LabelCase):
         self.assertEqual(["Could not make the still poster of this reference (Permission denied)."], warnings)
 
     def test_status_of_a_missing_project_echoes_the_folder_as_typed(self):
-        typed = str(self.tmp / "link-que-nao-existe" / "v3")
+        typed = str(self.tmp / "link-that-does-not-exist" / "v3")
         with self.assertRaises(ValueError) as ctx:
             commands._execute_status_or_queue("status", argparse.Namespace(project=typed))
         self.assertEqual(f"Project not found at {typed}; no file was created.", str(ctx.exception))
@@ -304,7 +304,7 @@ class LibraryTests(LabelCase):
     def test_hints_over_an_unreadable_index_warn_under_gb_home_with_the_reason_only(self):
         path = self.index("{")
         with patch("getbrolls.runtime.record_warning") as warn:
-            self.assertEqual([], library.hints("foguete"))
+            self.assertEqual([], library.hints("rocket"))
         message = warn.call_args.args[1]
         self.assertTrue(message.startswith("The learning library ($GB_HOME/library/index.json) could not"), message)
         self.assert_no_machine_path(message)
@@ -313,7 +313,7 @@ class LibraryTests(LabelCase):
 
 class ProjectFileTests(LabelCase):
     def test_a_global_rules_file_that_does_not_read_is_named_under_gb_home(self):
-        (self.gbhome / "RULES.md").write_text("sem bloco json", encoding="utf-8")
+        (self.gbhome / "RULES.md").write_text("no json block", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             rules.rules_layers(self.project)
         self.assertTrue(str(ctx.exception).startswith("The global RULES.md ($GB_HOME/RULES.md) could not be read"))
@@ -342,9 +342,9 @@ class ProjectFileTests(LabelCase):
         )
         path.rmdir()
         try:
-            path.symlink_to(self.tmp / "sumiu.md")
+            path.symlink_to(self.tmp / "gone.md")
         except (OSError, NotImplementedError):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         problem = roteiro.path_problem(path) or ""
         self.assertTrue(problem.startswith("<project>/ROTEIRO.md is a broken link: it points to "), problem)
         self.assert_no_machine_path(problem)
@@ -358,7 +358,7 @@ class ProjectFileTests(LabelCase):
         )
 
     def test_migrate_of_something_that_is_not_a_folder_echoes_it_as_typed(self):
-        typed = str(self.file("arquivo.txt"))
+        typed = str(self.file("file.txt"))
         with self.assertRaises(ValueError) as ctx:
             migrate.run(argparse.Namespace(project=typed, action="plan", client=None))
         self.assertEqual(f"{typed} is not a folder. Point --project to the project folder.", str(ctx.exception))
@@ -373,18 +373,18 @@ class InstallationTests(LabelCase):
         marketplace.state_path().unlink()
         self.assertEqual("$GB_HOME/marketplaces.json", marketplace.listing()["state"])
         (self.gbhome / "marketplaces").mkdir()
-        (self.gbhome / "marketplaces" / "fora").symlink_to(self.tmp, target_is_directory=True)
+        (self.gbhome / "marketplaces" / "elsewhere").symlink_to(self.tmp, target_is_directory=True)
         with self.assertRaises(ValueError) as ctx:
-            marketplace._write_cache("fora", b"{}")
-        self.assertTrue(str(ctx.exception).startswith("$GB_HOME/marketplaces/fora is a link"), ctx.exception)
+            marketplace._write_cache("elsewhere", b"{}")
+        self.assertTrue(str(ctx.exception).startswith("$GB_HOME/marketplaces/elsewhere is a link"), ctx.exception)
 
     def test_a_plugin_that_is_not_there_is_looked_for_under_gb_home(self):
         with self.assertRaises(ValueError) as ctx:
-            loader.find("sumido")
-        self.assertEqual("Plugin sumido not found in $GB_HOME/plugins. Check the folder name.", str(ctx.exception))
+            loader.find("absent")
+        self.assertEqual("Plugin absent not found in $GB_HOME/plugins. Check the folder name.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            plugin_remove.remove("sumido", confirm=False)
-        self.assertEqual("Plugin sumido not found in $GB_HOME/plugins or in plugins.json.", str(ctx.exception))
+            plugin_remove.remove("absent", confirm=False)
+        self.assertEqual("Plugin absent not found in $GB_HOME/plugins or in plugins.json.", str(ctx.exception))
 
     def test_a_swap_that_cannot_roll_back_names_both_folders_under_gb_home(self):
         folder = self.gbhome / "plugins" / "demo"
@@ -396,7 +396,7 @@ class InstallationTests(LabelCase):
         def replace(source, target):
             calls.append((source, target))
             if len(calls) > 1:
-                raise OSError(errno.EIO, "disco")
+                raise OSError(errno.EIO, "disk")
 
         with patch.object(install.effects, "replace", side_effect=replace), self.assertRaises(ValueError) as ctx:
             install._swap_in("demo", folder, staging)
@@ -407,8 +407,8 @@ class InstallationTests(LabelCase):
 
     def test_a_lock_file_that_is_a_link_is_named_under_gb_home(self):
         lock = self.gbhome / ".clients.lock"
-        lock.symlink_to(self.tmp / "alvo")
-        with self.assertRaises(ValueError) as ctx, runtime.exclusive_lock(lock, "ocupado"):
+        lock.symlink_to(self.tmp / "target")
+        with self.assertRaises(ValueError) as ctx, runtime.exclusive_lock(lock, "busy"):
             pass
         self.assertEqual(
             ".clients.lock in $GB_HOME is a link. Delete the link and run the command again.", str(ctx.exception)
@@ -419,7 +419,7 @@ class InstallationTests(LabelCase):
         env.write_text("", encoding="utf-8")
         choice = SimpleNamespace(path=env, source="gb_home", ignored=False)
         with patch.object(env_loader, "_home_from_profile", return_value=True):
-            env_loader._note_home_ignored([(1, "GB_HOME", "/outra")], env)  # o .env do $GB_HOME: a marca
+            env_loader._note_home_ignored([(1, "GB_HOME", "/other")], env)  # the .env of $GB_HOME: the label
         self.addCleanup(env_loader._HOME_IGNORED.clear)
         with (
             patch.object(env_loader, "load_env", return_value=set()),
@@ -446,7 +446,7 @@ class InitTests(LabelCase):
     def test_init_recipe_over_an_existing_project_names_it_by_label(self):
         (self.project / "ROTEIRO.md").write_text("x", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
-            recipe_init.plan_instance(self.project, "reels@1", "acme", "Tema")
+            recipe_init.plan_instance(self.project, "reels@1", "acme", "Topic")
         self.assertEqual(
             "ROTEIRO.md already exists in <project>; init --recipe does not overwrite anything.", str(ctx.exception)
         )
@@ -469,12 +469,12 @@ class CliAndServerTests(LabelCase):
     def test_an_io_error_in_or_above_the_typed_project_comes_back_as_typed(self):
         # The person sees which folder is locked, in their own words: the typed `--project` plus the rest
         # (or minus the folders above it), never a hash nor the machine path.
-        labels.note_typed_project("travada/proj", self.tmp / "travada" / "proj")
+        labels.note_typed_project("locked/proj", self.tmp / "locked" / "proj")
         self.addCleanup(labels.forget_typed_project)
         for filename, shown in (
-            (self.tmp / "travada" / "proj", "travada/proj"),
-            (self.tmp / "travada" / "proj" / "brolls" / "x.json", str(Path("travada/proj", "brolls", "x.json"))),
-            (self.tmp / "travada", "travada"),
+            (self.tmp / "locked" / "proj", "locked/proj"),
+            (self.tmp / "locked" / "proj" / "brolls" / "x.json", str(Path("locked/proj", "brolls", "x.json"))),
+            (self.tmp / "locked", "locked"),
         ):
             with self.subTest(shown=shown):
                 self.assertEqual(
@@ -483,12 +483,12 @@ class CliAndServerTests(LabelCase):
                 )
         # Above what the person typed, or outside it: the label, as for any other file.
         self.assertIn("$TMPDIR/", cli.io_error_message(denied(self.tmp)))
-        self.assertIn("<folder outside the project>/#", cli.io_error_message(denied("/Volumes/Externo/travada")))
+        self.assertIn("<folder outside the project>/#", cli.io_error_message(denied("/Volumes/External/locked")))
         self.assertIn("$GB_HOME/x", cli.io_error_message(denied(self.gbhome / "x")))
         # The same in the error of a command (`audited`): the same message, never the raw `[Errno N]`.
         event = {}
-        runtime._classify_audited_error(event, denied(self.tmp / "travada" / "proj" / "brolls"), None)
-        shown = Path("travada/proj", "brolls")
+        runtime._classify_audited_error(event, denied(self.tmp / "locked" / "proj" / "brolls"), None)
+        shown = Path("locked/proj", "brolls")
         self.assertEqual(
             f"Could not access {shown} (permission denied). Check the permissions and try again.", event["message"]
         )
@@ -511,7 +511,7 @@ class CliAndServerTests(LabelCase):
         self.assertEqual(labels.os_message(PermissionError(errno.EACCES, "Permission denied")), plain["message"])
 
     def test_a_refusal_that_repeats_the_typed_project_keeps_it_as_typed(self):
-        typed = str(self.tmp / "sem-projeto")
+        typed = str(self.tmp / "no-project")
         labels.note_typed_project(typed, typed)
         self.addCleanup(labels.forget_typed_project)
         event = {}
@@ -521,48 +521,48 @@ class CliAndServerTests(LabelCase):
         for other in (typed + "2/x", typed + "/brolls/x.json"):
             with self.subTest(other=other):
                 event = {}
-                runtime._classify_audited_error(event, ValueError(f"falhou em {other}"), None)
+                runtime._classify_audited_error(event, ValueError(f"failed in {other}"), None)
                 self.assert_no_machine_path(event["message"])
 
-    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "chmod 000 POSIX, sem root")
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "POSIX chmod 000, not as root")
     def test_a_locked_folder_above_the_project_is_named_as_typed_and_writes_nothing(self):
-        person = self.tmp / "pessoa"
+        person = self.tmp / "person"
         env = {"HOME": str(person), "USERPROFILE": str(person), "GB_HOME": str(self.gbhome)}
-        locked = person / "travada"
+        locked = person / "locked"
         (locked / "proj").mkdir(parents=True)
         locked.chmod(0)
         self.addCleanup(locked.chmod, 0o700)
         for argv in (("status",), ("rules",)):
             with self.subTest(argv=argv):
-                error = run_cli(*argv, "--project", "~/travada/proj", expect=1, env=env)
+                error = run_cli(*argv, "--project", "~/locked/proj", expect=1, env=env)
                 # Before the command (`.env`, profile) or inside it (`audited`): either way, as typed.
-                as_typed = r"(^Could not access |Permission denied: ')~/travada(/proj\S*)?[ ']"
+                as_typed = r"(^Could not access |Permission denied: ')~/locked(/proj\S*)?[ ']"
                 self.assertRegex(error["error"], as_typed)
                 self.assert_no_machine_path(error["error"])
         # The error goes to `$GB_HOME/diagnostics.jsonl`, as always; the key of the hashes is not created.
         self.assertNotIn(".log-salt", [path.name for path in self.gbhome.iterdir()])
 
     def test_a_project_typed_with_tilde_comes_back_with_tilde(self):
-        env = {"HOME": str(self.tmp / "pessoa"), "USERPROFILE": str(self.tmp / "pessoa"), "GB_HOME": str(self.gbhome)}
+        env = {"HOME": str(self.tmp / "person"), "USERPROFILE": str(self.tmp / "person"), "GB_HOME": str(self.gbhome)}
         cases = (
-            (("status", "--project", "~/sem-projeto-gb"), "Project not found at ~/sem-projeto-gb;"),
-            (("review", "--project", "~/sem-projeto-gb"), "Project not found at ~/sem-projeto-gb (the folder"),
-            (("migrate", "--action", "plan", "--project", "~/sem-projeto-gb"), "~/sem-projeto-gb is not a folder"),
+            (("status", "--project", "~/no-project-gb"), "Project not found at ~/no-project-gb;"),
+            (("review", "--project", "~/no-project-gb"), "Project not found at ~/no-project-gb (the folder"),
+            (("migrate", "--action", "plan", "--project", "~/no-project-gb"), "~/no-project-gb is not a folder"),
         )
         for argv, expected in cases:
             with self.subTest(argv=argv):
                 error = run_cli(*argv, expect=1, env=env)
                 self.assertIn(expected, error["error"])
                 self.assert_no_machine_path(error["error"])
-        (self.tmp / "pessoa" / "novo").mkdir(parents=True)
-        (self.tmp / "pessoa" / "novo" / "project.json").write_text("{}", encoding="utf-8")
-        error = run_cli("init", "--project", "~/novo", expect=1, env=env)
-        self.assertEqual("project.json already exists in ~/novo; this project was already created.", error["error"])
+        (self.tmp / "person" / "new").mkdir(parents=True)
+        (self.tmp / "person" / "new" / "project.json").write_text("{}", encoding="utf-8")
+        error = run_cli("init", "--project", "~/new", expect=1, env=env)
+        self.assertEqual("project.json already exists in ~/new; this project was already created.", error["error"])
 
-    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "chmod 000 POSIX, sem root")
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "POSIX chmod 000, not as root")
     def test_an_env_file_the_person_typed_comes_back_as_typed(self):
-        env = {"HOME": str(self.tmp / "pessoa"), "USERPROFILE": str(self.tmp / "pessoa"), "GB_HOME": str(self.gbhome)}
-        locked = self.tmp / "travado.env"
+        env = {"HOME": str(self.tmp / "person"), "USERPROFILE": str(self.tmp / "person"), "GB_HOME": str(self.gbhome)}
+        locked = self.tmp / "locked.env"
         locked.write_text("GB_LOG_LEVEL=INFO\n", encoding="utf-8")
         locked.chmod(0)
         self.addCleanup(locked.chmod, 0o600)
@@ -582,7 +582,7 @@ class CliAndServerTests(LabelCase):
         self.assertEqual(f".env: {latin} is not in UTF-8. Save the file as UTF-8 and try again.", error["error"])
 
     def test_a_stage_on_a_missing_project_echoes_it_as_typed(self):
-        typed = str(self.tmp / "link-que-nao-existe" / "v3")
+        typed = str(self.tmp / "link-that-does-not-exist" / "v3")
         with self.assertRaises(ValueError) as ctx:
             runtime._refuse_missing_project(typed)
         self.assertTrue(str(ctx.exception).startswith(f"Project not found at {typed} (the folder does not exist)"))
@@ -610,7 +610,7 @@ class CliAndServerTests(LabelCase):
 
     def test_a_project_file_that_does_not_read_is_a_layout_problem_without_its_path(self):
         if os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0:
-            self.skipTest("chmod 000 POSIX, sem root")
+            self.skipTest("POSIX chmod 000, not as root")
         path = self.project / "project.json"
         path.write_text("{}", encoding="utf-8")
         path.chmod(0)
@@ -620,36 +620,36 @@ class CliAndServerTests(LabelCase):
 
 
 class HashKeyTests(LabelCase):
-    """O hash do nome de fora numa mensagem usa a chave da instalação quando ela já existe; sem ela, uma chave
-    só do processo, sem gravar nada (`docs/CLI_CONTRACT.md`)."""
+    """The hash of an outside name in a message uses the key of the installation when it already exists; without it,
+    a key of this process only, and nothing is written (`docs/CLI_CONTRACT.md`)."""
 
     def test_an_outside_name_in_a_message_never_creates_the_key(self):
-        first = labels.shown("/Volumes/Externo/Projetos/video.mp4")
+        first = labels.shown("/Volumes/External/Projects/video.mp4")
         self.assertRegex(first, r"^<folder outside the project>/#[0-9a-f]{8}\.mp4$")
-        self.assertEqual(first, labels.shown("/Volumes/Externo/Projetos/video.mp4"))
-        self.assertIn(first, labels.text("erro em /Volumes/Externo/Projetos/video.mp4"))
+        self.assertEqual(first, labels.shown("/Volumes/External/Projects/video.mp4"))
+        self.assertIn(first, labels.text("error in /Volumes/External/Projects/video.mp4"))
         self.assertFalse((self.gbhome / ".log-salt").exists())
 
     def test_an_existing_key_is_the_one_messages_use(self):
         (self.gbhome / ".log-salt").write_text("ab" * 32 + "\n", encoding="utf-8")
         (self.gbhome / ".log-salt").chmod(0o600)
         # The message first: it must read the key from the file, not find it cached by a log line.
-        shown = labels.shown("/Volumes/Externo/video.mp4")
+        shown = labels.shown("/Volumes/External/video.mp4")
         self.assertEqual("<folder outside the project>/" + effects._hashed("video.mp4"), shown)
 
 
 class ToolOutputTests(LabelCase):
-    """O stderr de uma ferramenta (ffmpeg, yt-dlp, git) e o corpo de um erro HTTP chegam à pessoa: redigidos,
-    com as pastas pela marca e só então cortados (`runtime.stderr_tail`)."""
+    """The stderr of a tool (ffmpeg, yt-dlp, git) and the body of an HTTP error reach the person: redacted,
+    with the folders by label and only then cut (`runtime.stderr_tail`)."""
 
     def test_a_tool_stderr_keeps_its_reason_after_a_file_outside_every_folder(self):
         tail = runtime.stderr_tail(
-            "ffmpeg version x\n/Volumes/Externo/Cliente Reservado/in.mp4: Invalid data found when processing input\n"
-            "yt-dlp: Unable to open /Volumes/pessoa/cookies.txt: Permission denied\n"
+            "ffmpeg version x\n/Volumes/External/Private Client/in.mp4: Invalid data found when processing input\n"
+            "yt-dlp: Unable to open /Volumes/person/cookies.txt: Permission denied\n"
         )
         self.assertIn(": Invalid data found when processing input", tail)
         self.assertIn(": Permission denied", tail)
-        for word in ("Externo", "Reservado", "pessoa", "cookies", "in.mp4"):
+        for word in ("External", "Private", "person", "cookies", "in.mp4"):
             self.assertNotIn(word, tail)
 
     def test_a_tool_stderr_names_the_project_file_by_label(self):
@@ -659,13 +659,13 @@ class ToolOutputTests(LabelCase):
         self.assert_no_machine_path(tail)
 
     def test_the_tail_cut_never_leaves_the_start_of_a_folder(self):
-        root = str(self.gbhome / "pasta com espaço")
+        root = str(self.gbhome / "folder with spaces")
         cap = runtime.STDERR_TAIL_MAX_CHARS
         for offset in range(cap - len(root) - 4, cap + 2):
-            tail = runtime.stderr_tail("x" * offset + " " + root + "/a.mp4: erro")
+            tail = runtime.stderr_tail("x" * offset + " " + root + "/a.mp4: error")
             for size in range(4, len(root) + 1):
                 if tail.endswith(root[:size]):
-                    self.fail(f"{root[:size]!r} sobrou no fim com o corte em {offset}")
+                    self.fail(f"{root[:size]!r} is left at the end with the cut at {offset}")
             self.assertNotIn(root[:12], tail)
 
     def test_a_failing_tool_names_the_file_by_label_in_the_error(self):
@@ -681,13 +681,13 @@ class ToolOutputTests(LabelCase):
         self.assert_no_machine_path(str(caught.exception))
 
     def test_a_yt_dlp_warning_names_the_folder_by_label(self):
-        stderr = f"WARNING: não consegui gravar {self.gbhome}/cache/x.json\n"
-        self.assertEqual(["WARNING: não consegui gravar $GB_HOME/cache/x.json"], social._extract_warnings(stderr))
+        stderr = f"WARNING: could not write {self.gbhome}/cache/x.json\n"
+        self.assertEqual(["WARNING: could not write $GB_HOME/cache/x.json"], social._extract_warnings(stderr))
 
     def test_a_plugin_source_error_in_health_names_the_folder_by_label(self):
-        error = http.ProviderError(f"Plugin demo: falhou em {self.gbhome}/plugins/demo")
+        error = http.ProviderError(f"Plugin demo: failed in {self.gbhome}/plugins/demo")
         self.assertEqual(
-            "[ProviderError] Plugin demo: falhou em $GB_HOME/plugins/demo", health._plugin_detail("demo", error)
+            "[ProviderError] Plugin demo: failed in $GB_HOME/plugins/demo", health._plugin_detail("demo", error)
         )
 
     def test_the_error_message_is_labelled_before_its_cut(self):
@@ -704,10 +704,10 @@ class ToolOutputTests(LabelCase):
                 texts = [event["message"], *(warning["message"] for warning in event.get("warnings", []))]
                 for text in texts:
                     if head in text:
-                        self.fail(f"{head!r} sobrou na mensagem ({error.__name__}) com o corte em {offset}")
+                        self.fail(f"{head!r} is left in the message ({error.__name__}) with the cut at {offset}")
             event = {}
-            runtime._classify_audited_error(event, ValueError(f"falhou em {root}/a"), None)
-            self.assertEqual("falhou em $GB_HOME/pasta com espaço/a", event["message"])
+            runtime._classify_audited_error(event, ValueError(f"failed in {root}/a"), None)
+            self.assertEqual("failed in $GB_HOME/pasta com espaço/a", event["message"])
 
 
 class LogAndDiagnosticsTests(LabelCase):
@@ -722,10 +722,10 @@ class LogAndDiagnosticsTests(LabelCase):
     def test_every_text_of_a_diagnostics_line_is_redacted(self):
         secrets = ("hunter2", "abc123", "Zq9xW2kL", "s3cr3tvalue")
         event = {
-            "message": "login falhou: password=hunter2 em ?api_key=Zq9xW2kL&x=1",
+            "message": "login failed: password=hunter2 at ?api_key=Zq9xW2kL&x=1",
             "warnings": [
-                {"code": "PROVIDER_FAILED", "message": "erro: Authorization: Bearer s3cr3tvalue"},
-                {"code": "YTDLP_WARNING", "message": "senha: abc123 e https://exemplo.test/a?token=Zq9xW2kL"},
+                {"code": "PROVIDER_FAILED", "message": "error: Authorization: Bearer s3cr3tvalue"},
+                {"code": "YTDLP_WARNING", "message": "senha: abc123 and https://example.test/a?token=Zq9xW2kL"},
             ],
             "repr": "ValueError('password=hunter2')",
             "nested": {"list": ["--password=hunter2"], "number": 3},
@@ -740,29 +740,29 @@ class LogAndDiagnosticsTests(LabelCase):
         self.assertEqual(line, runtime.diagnostic_line(loaded))  # idempotent
 
     def test_a_path_outside_every_known_folder_keeps_only_a_hash_in_logs(self):
-        outside = "/Volumes/Externo/Contrato-ClienteX/video.mp4"
+        outside = "/Volumes/External/Contract-ClientX/video.mp4"
         hashed = r"<folder outside the project>/#[0-9a-f]{8}\.mp4"
         line = runtime.diagnostic_line({"repr": f"FileNotFoundError(2, 'No such file', '{outside}')"})
         self.assertRegex(line, "'" + hashed + "'")
         self.assertRegex(logs._format_value(outside), hashed)
-        record = logs.logging.LogRecord("getbrolls", logs.logging.INFO, __file__, 1, "abri %s", (outside,), None)
+        record = logs.logging.LogRecord("getbrolls", logs.logging.INFO, __file__, 1, "opened %s", (outside,), None)
         logs.RedactingFilter().filter(record)
-        self.assertRegex(record.msg, "^abri " + hashed + "$")
+        self.assertRegex(record.msg, "^opened " + hashed + "$")
         for text in (line, logs._format_value(outside), record.msg):
             self.assertNotIn("Volumes", text)
-            self.assertNotIn("ClienteX", text)
+            self.assertNotIn("ClientX", text)
             self.assertNotIn("video", text)
         self.assertRegex(
-            labels.outside("em C:\\Dados\\Vídeo\\x.mp4."), r"^em <folder outside the project>/#[0-9a-f]{8}\.mp4\.$"
+            labels.outside("in C:\\Data\\Vídeo\\x.mp4."), r"^in <folder outside the project>/#[0-9a-f]{8}\.mp4\.$"
         )
         for kept in ("<project>/x", "$GB_HOME/x", "~/x", "https://host/a/b", "brolls/x.json", "1/2", "a / b"):
             with self.subTest(kept=kept):
-                self.assertEqual(f"em {kept}", labels.outside(f"em {kept}"))
+                self.assertEqual(f"in {kept}", labels.outside(f"in {kept}"))
 
     def test_the_cut_never_leaves_the_start_of_a_folder_or_a_token(self):
         # Redact (tokens, then folders), then cut: wherever the cut of a log value (500) or a log message
         # (4000) lands, nothing of the folder or of the token is left, not even its first characters.
-        root = str(self.gbhome / "pasta com espaço")
+        root = str(self.gbhome / "folder with spaces")
         tokens = ("ghp_" + "A1b2C3d4" * 5, "sk-" + "Z9y8X7w6" * 6, "github_pat_" + "Q1w2E3r4" * 4)
         for cap, run in (
             (logs._MAX_VALUE_CHARS, logs._format_value),
@@ -771,19 +771,19 @@ class LogAndDiagnosticsTests(LabelCase):
             for secret in (root, *tokens):
                 head = secret[: min(12, len(secret))]
                 for offset in range(cap - len(secret) - 2, cap + 2):
-                    text = "x" * offset + " " + secret + "/a fim"
+                    text = "x" * offset + " " + secret + "/a end"
                     out = run(text)
                     if head in out:
-                        self.fail(f"{head!r} sobrou com o corte em {offset}: {out[-60:]!r}")
+                        self.fail(f"{head!r} is left with the cut at {offset}: {out[-60:]!r}")
 
     def test_the_diagnostics_repr_is_labelled_before_its_cut(self):
-        root = str(self.gbhome / "pasta com espaço")
+        root = str(self.gbhome / "folder with spaces")
         head = root[:12]
         for offset in range(runtime.REDACT_LIMIT - len(root) - 20, runtime.REDACT_LIMIT + 2):
             event = {}
             runtime._classify_audited_error(event, ValueError("x" * offset + " " + root + "/a"), None)
             if head in event["repr"]:
-                self.fail(f"{head!r} sobrou no repr com o corte em {offset}: {event['repr'][-60:]!r}")
+                self.fail(f"{head!r} is left in the repr with the cut at {offset}: {event['repr'][-60:]!r}")
 
     def filtered(self, text):
         record = logs.logging.LogRecord("getbrolls", logs.logging.INFO, __file__, 1, text, (), None)
@@ -792,10 +792,10 @@ class LogAndDiagnosticsTests(LabelCase):
 
     def test_a_log_value_and_a_log_message_name_known_folders_by_label(self):
         self.assertEqual("<project>/brolls", logs._format_value(str(self.project / "brolls")))
-        record = logs.logging.LogRecord("getbrolls", logs.logging.INFO, __file__, 1, "em %s", (str(self.gbhome),), None)
+        record = logs.logging.LogRecord("getbrolls", logs.logging.INFO, __file__, 1, "in %s", (str(self.gbhome),), None)
         self.assertTrue(logs.RedactingFilter().filter(record))
-        self.assertEqual("em $GB_HOME", record.msg)
-        self.assertEqual("sem caminho", logs.labels.text("sem caminho"))
+        self.assertEqual("in $GB_HOME", record.msg)
+        self.assertEqual("no path", logs.labels.text("no path"))
 
 
 if __name__ == "__main__":

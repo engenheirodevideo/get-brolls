@@ -1,4 +1,4 @@
-"""`init-rules` preenche o bloco JSON pelo chat, sem exigir edição manual do arquivo."""
+"""`init-rules` fills in the JSON block through the chat, without asking anyone to edit the file by hand."""
 
 import errno
 import json
@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from test_brief import VALID
@@ -20,11 +20,12 @@ from getbrolls.brief import validate_brief
 from getbrolls.rules import load_rules
 from getbrolls.runtime import OperationError
 
-TEXT = "Sou responsável pelos materiais que escolhi para este vídeo."
+# The accent proves that the declaration comes back as it was typed.
+TEXT = "I am responsible for the material I chose for this São Paulo video."
 
 
 class VideoFormatFlagTests(unittest.TestCase):
-    """O conflito brief×rules mandava rodar `init-rules --force`, que não mudava o formato."""
+    """The brief×rules conflict told people to run `init-rules --force`, which did not change the format."""
 
     def test_format_sets_video_format_on_a_new_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -61,11 +62,12 @@ class VideoFormatFlagTests(unittest.TestCase):
             self.assertEqual(before["copyright"], after["copyright"])
             self.assertEqual(prose, Path(tmp, "RULES.md").read_text(encoding="utf-8").split("```json")[0])
 
-    def test_force_on_a_rules_file_not_in_utf8_is_refused_in_portuguese(self):
-        """RULES.md salvo em cp1252: recusa em português nomeando o arquivo, sem regravar nada."""
+    def test_force_on_a_rules_file_not_in_utf8_is_refused_naming_the_file(self):
+        """RULES.md saved in cp1252: a refusal in plain words that names the file, without writing it again."""
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "RULES.md"
-            text = (ROOT / "docs" / "RULES.md").read_text(encoding="utf-8")
+            # The accents are what makes the cp1252 bytes invalid UTF-8.
+            text = (ROOT / "docs" / "RULES.md").read_text(encoding="utf-8") + "\nObservação.\n"
             path.write_text(text, encoding="cp1252", errors="replace")
             before = path.read_bytes()
             failed = run_cli("init-rules", "--project", tmp, "--force", "--format", "reels", expect=1)
@@ -76,17 +78,17 @@ class VideoFormatFlagTests(unittest.TestCase):
             self.assertEqual(before, path.read_bytes())
 
     def test_force_writes_through_a_rules_link(self):
-        """RULES.md pode ser link para outra nota: a regravação vai no arquivo de verdade."""
+        """RULES.md can be a link to another note: the new text goes to the real file."""
         with tempfile.TemporaryDirectory() as tmp:
-            notes = Path(tmp) / "notas"
+            notes = Path(tmp) / "notes"
             notes.mkdir()
-            real = notes / "regras.md"
+            real = notes / "rules.md"
             shutil.copyfile(ROOT / "docs" / "RULES.md", real)
             link = Path(tmp) / "RULES.md"
             try:
                 link.symlink_to(real)
             except (OSError, NotImplementedError):
-                self.skipTest("este sistema não cria link simbólico")
+                self.skipTest("this system does not create symbolic links")
             run_cli("init-rules", "--project", tmp, "--format", "reels", "--force")
             self.assertTrue(link.is_symlink())
             self.assertIn('"video_format": "reels"', real.read_text(encoding="utf-8"))
@@ -151,12 +153,12 @@ class InitRulesFlagTests(unittest.TestCase):
             run_cli("init-rules", "--project", tmp)
             path = Path(tmp) / "RULES.md"
             path.write_text(
-                path.read_text(encoding="utf-8").replace('"blocked_domains": []', '"blocked_domains": ["exemplo.com"]'),
+                path.read_text(encoding="utf-8").replace('"blocked_domains": []', '"blocked_domains": ["example.com"]'),
                 encoding="utf-8",
             )
             error = run_cli("init-rules", "--force", "--project", tmp, expect=1)
             self.assertIn("--mode", error["error"])
-            self.assertEqual(["exemplo.com"], load_rules(tmp)["blocked_domains"])
+            self.assertEqual(["example.com"], load_rules(tmp)["blocked_domains"])
 
     def test_force_keeps_the_choices_the_user_already_made(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -164,8 +166,8 @@ class InitRulesFlagTests(unittest.TestCase):
             path = Path(tmp) / "RULES.md"
             path.write_text(
                 path.read_text(encoding="utf-8")
-                .replace('"blocked_domains": []', '"blocked_domains": ["exemplo.com"]')
-                .replace('"editorial_rules": []', '"editorial_rules": ["preservar manchete"]'),
+                .replace('"blocked_domains": []', '"blocked_domains": ["example.com"]')
+                .replace('"editorial_rules": []', '"editorial_rules": ["keep the headline"]'),
                 encoding="utf-8",
             )
             run_cli(
@@ -181,8 +183,8 @@ class InitRulesFlagTests(unittest.TestCase):
                 tmp,
             )
             rules = load_rules(tmp)
-            self.assertEqual(["exemplo.com"], rules["blocked_domains"])
-            self.assertEqual(["preservar manchete"], rules["editorial_rules"])
+            self.assertEqual(["example.com"], rules["blocked_domains"])
+            self.assertEqual(["keep the headline"], rules["editorial_rules"])
             self.assertEqual("reviewer", rules["copyright"]["responsible_person"])
 
     def test_force_rewrites_an_existing_file(self):
@@ -204,15 +206,15 @@ class InitRulesFlagTests(unittest.TestCase):
 
 
 class PartialRulesFileTests(unittest.TestCase):
-    """RULES.md de camada (só o que o projeto muda por cima do global) com `--force`.
+    """RULES.md as a layer (only what the project changes over the global one) with `--force`.
 
-    `copyright` nunca vem do global: um RULES.md de projeto sem ele não carrega.
+    `copyright` never comes from the global file: a project RULES.md without it does not load.
     """
 
-    PARTIAL = '# Regras\n\n```json\n{"video_format": "native"}\n```\n'
+    PARTIAL = '# Rules\n\n```json\n{"video_format": "native"}\n```\n'
 
     def setUp(self):
-        # O global completo é o que faz a camada parcial do projeto valer.
+        # The complete global file is what makes the partial layer of the project valid.
         home = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(home.cleanup)
         shutil.copyfile(ROOT / "docs" / "RULES.md", Path(home.name) / "RULES.md")
@@ -225,7 +227,7 @@ class PartialRulesFileTests(unittest.TestCase):
         return json.loads(path.read_text(encoding="utf-8").split("```json")[1].split("```")[0])
 
     def test_force_format_on_a_file_without_copyright_is_refused(self):
-        """`--format` sozinho não inventa `copyright`, nem diz sucesso deixando um arquivo que não carrega."""
+        """`--format` alone does not invent `copyright`, nor report success and leave a file that does not load."""
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "RULES.md"
             path.write_text(self.PARTIAL, encoding="utf-8")
@@ -236,7 +238,7 @@ class PartialRulesFileTests(unittest.TestCase):
             self.assertEqual(self.PARTIAL, path.read_text(encoding="utf-8"))
 
     def test_force_format_with_a_mode_on_a_partial_file_loads(self):
-        """O comando que a recusa sugere deixa um RULES.md que carrega, com a prosa preservada."""
+        """The command that the refusal suggests leaves a RULES.md that loads, with the prose preserved."""
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "RULES.md"
             path.write_text(self.PARTIAL, encoding="utf-8")
@@ -254,7 +256,7 @@ class PartialRulesFileTests(unittest.TestCase):
             self.assertEqual("reels", out["video_format"])
             self.assertEqual("per_item_evidence", out["copyright"]["mode"])
             self.assertEqual({"video_format", "copyright"}, set(self.block(path)))
-            self.assertTrue(path.read_text(encoding="utf-8").startswith("# Regras\n"))
+            self.assertTrue(path.read_text(encoding="utf-8").startswith("# Rules\n"))
             rules = load_rules(tmp)
             self.assertEqual("reels", rules["video_format"])
             self.assertEqual("per_item_evidence", rules["copyright"]["mode"])

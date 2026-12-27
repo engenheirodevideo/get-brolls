@@ -1,10 +1,11 @@
-"""Superfície pública congelada: o `__all__` do SDK e o contrato da CLI não mudam durante a reestruturação.
+"""Frozen public surface: the `__all__` of the SDK and the CLI contract do not change during the restructuring.
 
-Esta guarda existe para a divisão de módulos da 2.6.0: mover código é livre, mas o que plugins e
-scripts enxergam não muda. O SDK é conferido nome a nome (lista, ordem, identidade dos objetos). A CLI é
-conferida contra o retrato em `tests/sdk_surface/cli_surface.json`: os 41 comandos (11 de ferramenta e 30 de
-projeto), as opções de cada um (inclusive as legadas escondidas), os textos de `SUMMARIES` e os códigos de saída.
-Mudança intencional de contrato atualiza o retrato no mesmo commit, com a linha em `docs/CLI_CONTRACT.md`.
+This guard exists for the module split of 2.6.0: code can move freely, but what plugins and scripts see
+does not change. The SDK is checked name by name (list, order, identity of the objects). The CLI is checked
+against the snapshot in `tests/sdk_surface/cli_surface.json`: the 41 commands (11 toolchain and 30 project),
+the options of each one (hidden legacy ones included), the texts of `SUMMARIES` and the exit codes.
+An intentional change of the contract updates the snapshot in the same commit, with the line in
+`docs/CLI_CONTRACT.md`.
 """
 
 import argparse
@@ -14,7 +15,7 @@ import re
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import cli, runtime
@@ -60,7 +61,7 @@ def _subparsers(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentP
 
 
 def _parser_surface(parser: argparse.ArgumentParser) -> dict:
-    """Opções (ordenadas) e subcomandos de um parser, recursivamente."""
+    """Options (sorted) and subcommands of a parser, recursively."""
     options = sorted({flag for action in parser._actions for flag in action.option_strings})  # pylint: disable=protected-access
     children = _subparsers(parser)
     return {
@@ -70,7 +71,7 @@ def _parser_surface(parser: argparse.ArgumentParser) -> dict:
 
 
 def current_cli_surface() -> dict:
-    """O retrato da CLI de hoje, no mesmo formato do arquivo congelado."""
+    """The snapshot of the CLI today, in the same format as the frozen file."""
     commands = _subparsers(cli.build_parser())
     return {
         "commands": [{"name": name, **_parser_surface(parser)} for name, parser in commands.items()],
@@ -160,7 +161,7 @@ class CliContractSurfaceTests(unittest.TestCase):
         self.assertEqual(self.frozen["exit_codes"], self.current["exit_codes"])
         self.assertEqual(EXIT_FOR_OTHER_ERRORS, self.current["exit_for_other_errors"])
         self.assertEqual(
-            {0, 1, 2, 3, 4, 130}, {0, EXIT_FOR_OTHER_ERRORS, *EXIT_CODES.values()}, "o contrato lista 0/1/2/3/4/130"
+            {0, 1, 2, 3, 4, 130}, {0, EXIT_FOR_OTHER_ERRORS, *EXIT_CODES.values()}, "the contract lists 0/1/2/3/4/130"
         )
 
     def test_the_entry_points_are_unchanged(self):

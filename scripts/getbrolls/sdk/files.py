@@ -1,9 +1,9 @@
-"""Checagens de arquivo e de caminho que várias partes do SDK dividem.
+"""File and path checks that several parts of the SDK share.
 
-Módulo folha: só usa a biblioteca padrão. `loader`, `api`, `safe_copy`,
-`resolvers`, `install`, `exporters` e (fora do SDK) `export` importam daqui sem
-criar ciclo entre eles. Nada aqui é contrato público: `getbrolls.sdk` não
-exporta estes nomes.
+Leaf module: it only uses the standard library. `loader`, `api`, `safe_copy`,
+`resolvers`, `install`, `exporters` and (outside the SDK) `export` import from here without
+creating a cycle between them. Nothing here is a public contract: `getbrolls.sdk` does not
+export these names.
 """
 
 import errno
@@ -14,47 +14,47 @@ from pathlib import Path
 
 from .._paths import strict_is_file
 
-# Arquivo de lixo de SO que aparece sozinho (Finder/Explorer abriram a pasta): contá-lo
-# no hash suspenderia o plugin por um arquivo que ninguém escreveu de propósito. Fica
-# fora do hash — e por isso o `install` nunca o materializa: código do plugin
-# não pode ler nem executar esses nomes, nem o `.git` de topo (docs/SDK.md).
+# Operating system junk file that appears on its own (Finder/Explorer opened the folder): counting
+# it in the hash would suspend the plugin over a file that nobody wrote on purpose. It stays
+# outside the hash, and that is why `install` never materializes it: the code of the plugin
+# can neither read nor run these names, nor the top-level `.git` (docs/SDK.md).
 JUNK_FILENAMES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
-# Só o `.git` DE TOPO (o de um `git pull`/clone da própria pasta do plugin) fica fora
-# do hash: é metadado do controle de versão, não conteúdo que o loader executa.
+# Only the TOP-LEVEL `.git` (the one from a `git pull`/clone of the plugin folder itself) stays outside
+# the hash: it is version control metadata, not content that the loader runs.
 TOP_LEVEL_VCS = ".git"
 
 
-# Ponteiro do Git LFS: um arquivo de texto pequeno no lugar do conteúdo de verdade,
-# que só o `smudge` do LFS (nunca rodado pelo `install`) trocaria pelo binário. Um
-# plugin assim chegaria com o ponteiro, não com o arquivo — recusado no install.
+# Git LFS pointer: a small text file in place of the real content, which only the
+# `smudge` of LFS (never run by `install`) would replace with the binary. A plugin
+# like that would arrive with the pointer, not with the file: refused at install.
 LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1\n"
 LFS_POINTER_MAX_BYTES = 1024
 
 
 def is_lfs_pointer(head, size):
-    """`head` (os primeiros bytes de um arquivo de `size` bytes) é um ponteiro do Git LFS?"""
+    """Is `head` (the first bytes of a file of `size` bytes) a Git LFS pointer?"""
     return size <= LFS_POINTER_MAX_BYTES and head.startswith(LFS_POINTER_PREFIX)
 
 
 def counted_files(folder):
-    """(caminho relativo, caminho) de cada arquivo que entra no hash, em ordem estável.
+    """(relative path, path) of each file that goes into the hash, in a stable order.
 
-    Ordena por `rel.parts` (tupla de `str`, componente por componente), não pelo
-    `Path` em si: no `WindowsPath` real, `Path.__lt__` compara sem diferenciar
-    maiúsculas de minúsculas, o que mudaria a ordem (e portanto o hash) entre
-    Windows e POSIX para o mesmo conteúdo. `.parts` é texto puro em
-    qualquer SO, então a comparação de tupla já é por ponto de código — e dá a
-    MESMA ordem que o `sorted(Path...)` antigo já dava no POSIX (`sub/x.py`
-    antes de `sub.py`, porque a tupla compara `"sub"` com `"sub.py"` antes de
-    olhar o resto do caminho): nenhum pin de plugin no POSIX muda com este
-    fix. Ordenar pela string inteira (`rel.as_posix()`) foi tentado antes e
-    descartado — inverte esse par (`.` fica antes de `/` na comparação de string
-    inteira), o que mudaria pin no POSIX também, não só no Windows."""
+    It sorts by `rel.parts` (a tuple of `str`, component by component), not by the
+    `Path` itself: in the real `WindowsPath`, `Path.__lt__` compares without telling
+    uppercase from lowercase, which would change the order (and therefore the hash) between
+    Windows and POSIX for the same content. `.parts` is plain text on any operating
+    system, so the tuple comparison is already by code point, and it gives the
+    SAME order that the old `sorted(Path...)` already gave on POSIX (`sub/x.py`
+    before `sub.py`, because the tuple compares `"sub"` with `"sub.py"` before it
+    looks at the rest of the path): no plugin pin on POSIX changes with this
+    fix. Sorting by the whole string (`rel.as_posix()`) was tried before and
+    dropped: it inverts that pair (`.` comes before `/` in the comparison of the whole
+    string), which would change pins on POSIX too, not only on Windows."""
     candidates = []
     for path in folder.rglob("*"):
         rel = path.relative_to(folder)
-        # Filtro antes do `stat`: o que o hash descarta (lixo de SO, o `.git` do topo) nunca é
-        # conferido, e um arquivo dele que não abre não derruba a lista.
+        # Filter before the `stat`: what the hash drops (operating system junk, the top-level `.git`) is never
+        # checked, and a file of it that does not open does not bring down the list.
         if rel.name in JUNK_FILENAMES or rel.parts[0] == TOP_LEVEL_VCS:
             continue
         if not strict_is_file(path):
@@ -64,11 +64,11 @@ def counted_files(folder):
     yield from candidates
 
 
-# Reparse points que são "name surrogate" — apontam para outro caminho, como um
-# link: a junction (MOUNT_POINT) e o link simbólico do NTFS. Os outros reparse
-# points (arquivo sob demanda do OneDrive, deduplicação) guardam o próprio
-# conteúdo e não tiram nada do hash; tratá-los como link deixaria `invalid` todo
-# plugin numa pasta sincronizada. As constantes só existem no `stat` do Windows.
+# Reparse points that are a "name surrogate": they point to another path, like a
+# link: the junction (MOUNT_POINT) and the NTFS symbolic link. The other reparse
+# points (OneDrive on-demand file, deduplication) hold their own content and take
+# nothing out of the hash; treating them as a link would make every plugin in a
+# synced folder `invalid`. The constants only exist in the `stat` of Windows.
 _NAME_SURROGATE_TAGS = frozenset(
     {
         getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
@@ -78,12 +78,12 @@ _NAME_SURROGATE_TAGS = frozenset(
 
 
 def is_link(path, windows=None):
-    """Link simbólico, ou junction do NTFS (que não é `is_symlink()`).
+    """Symbolic link, or NTFS junction (which is not `is_symlink()`).
 
-    No Windows, além de `is_symlink()` e de `Path.is_junction()` (3.12+), confere o
-    `st_reparse_tag` do `lstat` — o que acha a junction também no 3.11. Só as tags
-    de "name surrogate" contam; o bit `FILE_ATTRIBUTE_REPARSE_POINT` sozinho não.
-    No POSIX, `is_symlink()` basta."""
+    On Windows, besides `is_symlink()` and `Path.is_junction()` (3.12+), it checks the
+    `st_reparse_tag` of the `lstat`, which finds the junction on 3.11 too. Only the
+    "name surrogate" tags count; the `FILE_ATTRIBUTE_REPARSE_POINT` bit alone does not.
+    On POSIX, `is_symlink()` is enough."""
     # lenient: shared link test; callers stat the path with the strict helpers next
     if path.is_symlink():
         return True
@@ -104,19 +104,19 @@ def is_link(path, windows=None):
 
 
 def refuse_link(path):
-    """`OSError(ELOOP)`, como o `O_NOFOLLOW` do POSIX, se `path` é um link: o Windows não tem essa flag."""
+    """`OSError(ELOOP)`, like the POSIX `O_NOFOLLOW`, if `path` is a link: Windows does not have that flag."""
     if is_link(Path(path)):
         raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path))
 
 
-# Nome de arquivo que a rota pode pedir dentro da pasta de trabalho: sem barra,
-# sem `..`, sem começar por ponto (nada de arquivo escondido nem caminho).
+# File name that the route can ask for inside the working folder: no slash,
+# no `..`, no dot at the start (no hidden file and no path).
 FILE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
-# Nomes reservados do Windows (case-insensitive): mesmo num projeto rodando em
-# Linux/macOS, o arquivo pode acabar sincronizado ou aberto numa máquina Windows,
-# onde "CON.mp4"/"con"/"LPT1.txt" não são arquivos normais. `stem` = parte antes
-# do primeiro ponto. Os dígitos sobrescritos (`COM¹`, `LPT³`) também são portas lá.
+# Names reserved by Windows (case-insensitive): even in a project that runs on
+# Linux/macOS, the file can end up synced to or opened on a Windows machine,
+# where "CON.mp4"/"con"/"LPT1.txt" are not normal files. `stem` = the part before
+# the first dot. The superscript digits (`COM¹`, `LPT³`) are ports there too.
 _PORT_DIGITS = (*"0123456789", "¹", "²", "³")
 RESERVED_STEMS = frozenset(
     {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
@@ -126,7 +126,7 @@ RESERVED_STEMS = frozenset(
 
 
 def bad_file_name(name):
-    """`True` quando `name` não serve como nome de arquivo dentro do workdir da rota."""
+    """`True` when `name` does not work as a file name inside the workdir of the route."""
     if not isinstance(name, str) or not FILE_NAME_RE.fullmatch(name) or ".." in name or name.endswith("."):
         return True
     stem = name.split(".", 1)[0]
@@ -141,10 +141,10 @@ def _same(a, b):
 
 
 def _too_broad(root):
-    """A raiz resolvida é a raiz de um disco (inclusive um ponto de montagem, como
-    `/Volumes/Backup`), a pasta pessoal ou uma pasta que a contém? Comparação pelo
-    arquivo de verdade (`samefile`), não pelo texto: vale para link, firmlink e disco
-    que não diferencia maiúsculas."""
+    """Is the resolved root the root of a disk (a mount point included, such as
+    `/Volumes/Backup`), the home folder or a folder that contains it? It compares the
+    real file (`samefile`), not the text: this covers a link, a firmlink and a disk
+    that is not case-sensitive."""
     # lenient: mount probe: a root it cannot stat is not taken for a mount; using it later raises
     if root == Path(root.anchor) or os.path.ismount(root):
         return True
@@ -157,14 +157,14 @@ def _too_broad(root):
 
 
 def walk_leaves(value, where, *, keys_of_any_type=False):
-    """Passeio em profundidade por `value` (dict/list/tuple), devolvendo (posição, folha) de
-    cada nó que não é container — dict e list/tuple só abrem caminho, nunca viram folha.
+    """Depth-first walk over `value` (dict/list/tuple), yielding (position, leaf) for
+    each node that is not a container: dict and list/tuple only open the way, they are never a leaf.
 
-    A chave de um dict também vira posição própria (`<key>`), para achar o problema no
-    nome do campo, não só no valor; por padrão só quando a chave é `str` (chave não textual
-    nunca é o que os chamadores procuram). `keys_of_any_type=True` remove essa guarda —
-    usado por quem já pegava toda chave antes desta função existir, para não mudar
-    comportamento. Ordem de pilha (LIFO): o chamador ordena o resultado se a ordem importar.
+    The key of a dict also gets a position of its own (`<key>`), to find a problem in the
+    name of the field, not only in the value; by default only when the key is a `str` (a key that is
+    not text is never what the callers look for). `keys_of_any_type=True` removes that guard: it is
+    used by whoever already took every key before this function existed, so as not to change
+    behavior. Stack order (LIFO): the caller sorts the result if the order matters.
     """
     stack = [(where, value)]
     while stack:
@@ -182,9 +182,9 @@ def walk_leaves(value, where, *, keys_of_any_type=False):
 
 
 def resolved_roots(paths):
-    """`([(entrada como escrita, raiz resolvida)...], entradas ignoradas por serem amplas demais)`.
+    """`([(entry as written, resolved root)...], entries ignored for being too broad)`.
 
-    Só entra a entrada absoluta NESTE sistema (depois de expandir `~`)."""
+    Only an entry that is absolute on THIS system goes in (after expanding `~`)."""
     pairs, ignored = [], []
     for raw in paths:
         path = Path(raw).expanduser()
@@ -199,6 +199,6 @@ def resolved_roots(paths):
 
 
 def checked_roots(paths):
-    """`(raízes resolvidas que valem, entradas ignoradas por serem amplas demais)`."""
+    """`(resolved roots that count, entries ignored for being too broad)`."""
     pairs, ignored = resolved_roots(paths)
     return [resolved for _raw, resolved in pairs], ignored

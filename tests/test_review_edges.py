@@ -1,5 +1,5 @@
-"""Bordas do `review.py`: escolha da decisão mais nova, recusas do arquivo de decisões,
-itens inválidos pulados, estados de ajuste e o log que nunca derruba a importação."""
+"""Edges of `review.py`: the choice of the newest decision, the refusals of the decisions file,
+invalid items skipped, the change states and the log that never breaks the import."""
 
 import json
 import os
@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _logs import Rows
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import layout, review
 from getbrolls.ledger import Ledger
@@ -24,7 +24,7 @@ from getbrolls.review import import_review, latest_review_file
 def _exported(ledger, state="approved"):
     page = Path(render(ledger)).read_text(encoding="utf-8")
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     payload = json.loads(match.group(1))
     for item in payload["items"]:
         item["state"] = state
@@ -51,8 +51,8 @@ def _save(ledger, payload, name="20260917-120000.json"):
 class LatestReviewFileTests(unittest.TestCase):
     def test_a_reviews_folder_without_files_has_no_latest(self):
         with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "reviews" / "pasta.json").mkdir(parents=True)  # diretório não conta
-            (Path(folder) / "reviews" / "nota.txt").write_text("x", encoding="utf-8")
+            (Path(folder) / "reviews" / "folder.json").mkdir(parents=True)  # a folder does not count
+            (Path(folder) / "reviews" / "note.txt").write_text("x", encoding="utf-8")
             self.assertIsNone(latest_review_file(folder))
 
     def test_a_same_second_tie_picks_the_numbered_suffix_not_the_bare_name(self):
@@ -135,7 +135,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
                 self.assertEqual(before, ledger.path.read_bytes())
 
     def test_an_item_without_a_string_id_is_refused_as_a_whole(self):
-        for bad in ("texto", 7, {"state": "approved"}, {"id": 3}):
+        for bad in ("text", 7, {"state": "approved"}, {"id": 3}):
             with self.subTest(bad=bad), tempfile.TemporaryDirectory() as folder:
                 ledger = _ledger(folder, "one")
                 payload = _exported(ledger)
@@ -178,8 +178,8 @@ class RefusedDecisionFileTests(unittest.TestCase):
 
     def test_a_file_from_another_collection_is_refused(self):
         mutations = {
-            "type": lambda p: p.update(type="outro"),
-            "project": lambda p: p.update(project="outro-projeto"),
+            "type": lambda p: p.update(type="other"),
+            "project": lambda p: p.update(project="other-project"),
             "version_bool": lambda p: p.update(templateVersion=True),
             "version_float": lambda p: p.update(templateVersion=2.0),
             "version_old": lambda p: p.update(templateVersion=1),
@@ -194,7 +194,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             ledger = _ledger(folder, "one")
             with self.assertRaisesRegex(ValueError, "another collection"):
-                import_review(ledger, _save(ledger, ["lista"]), "reviewer")
+                import_review(ledger, _save(ledger, ["list"]), "reviewer")
 
 
 class SkippedItemTests(unittest.TestCase):
@@ -282,7 +282,7 @@ class AdjustmentStateTests(unittest.TestCase):
             with self.subTest(state), tempfile.TemporaryDirectory() as folder:
                 ledger = _ledger(folder, "one")
                 payload = _exported(ledger, state)
-                payload["items"][0]["comment"] = "trocar o corte"
+                payload["items"][0]["comment"] = "change the cut"
                 with self.assertLogs("getbrolls.review", level="INFO") as capture:
                     result = import_review(ledger, _save(ledger, payload), "reviewer")
                 self.assertEqual(1, result["imported"])
@@ -290,7 +290,7 @@ class AdjustmentStateTests(unittest.TestCase):
                 self.assertEqual("awaiting_approval", item["state"])
                 self.assertEqual("pending", item["approval"]["status"])
                 self.assertEqual(state, item["review"]["state"])
-                self.assertEqual("trocar o corte", item["review"]["comment"])
+                self.assertEqual("change the cut", item["review"]["comment"])
                 rows = Rows(capture)
                 self.assertEqual("pending", rows.one("import_review_item", candidate=item["id"])["result"])
                 self.assertEqual("False", rows.one("import_review")["rejected_file"])
@@ -367,7 +367,7 @@ class ProjectIdTests(unittest.TestCase):
             declared = "11111111-2222-4333-8444-555555555555"
             layout.write_project(Path(folder), layout.new_project_doc(project_id=declared))
             ledger = _ledger(folder, "one")
-            ledger.data["project_id"] = "id-antigo-do-manifesto"
+            ledger.data["project_id"] = "old-id-of-the-manifest"
             ledger.save("fixture")
             before = ledger.path.read_bytes()
             self.assertEqual(declared, review.project_id(ledger))
@@ -380,7 +380,7 @@ class LoggingNeverBreaksImportTests(unittest.TestCase):
 
         def flaky(logger, level, event_name, **fields):
             if event_name == "import_review_item":
-                raise RuntimeError("log quebrado")
+                raise RuntimeError("broken log")
             real_event(logger, level, event_name, **fields)
 
         with tempfile.TemporaryDirectory() as folder:

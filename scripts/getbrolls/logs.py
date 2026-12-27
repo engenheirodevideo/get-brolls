@@ -25,10 +25,10 @@ logger with `logs.get(__name__.rsplit(".", 1)[-1])` and log through
 """
 
 # pylint: disable=broad-exception-caught,too-few-public-methods,no-else-raise,cyclic-import
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0). Os ciclos
-# (getbrolls.logs <-> getbrolls.labels, getbrolls.logs <-> getbrolls.file_locks) têm a volta dentro de
-# função (`labels` acha a pasta do log, `file_locks.lock_busy` escreve a linha `lock_busy`): quebram em
-# tempo de execução e ficam como pares aceitos em `tests/import_rules/`.
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0). The cycles
+# (getbrolls.logs <-> getbrolls.labels, getbrolls.logs <-> getbrolls.file_locks) import back inside a
+# function (`labels` finds the log folder, `file_locks.lock_busy` writes the `lock_busy` line): they break at
+# run time and stay as accepted pairs in `tests/import_rules/`.
 
 import contextlib
 import contextvars
@@ -71,9 +71,9 @@ _LEVELS = {
 # `cat`/`less -R` of the file would render them as terminal control codes.
 _UNQUOTED_SAFE = re.compile(r'[\s"\'=]|[\x00-\x1f\x7f]')
 _MAX_VALUE_CHARS = 500
-# Teto de uma mensagem livre do log (o `msg` de um registro). A ordem é sempre redigir (segredos, depois
-# pastas) e só então cortar: um corte antes deixaria o começo de um caminho ou de um token sem redigir.
-# Acima de `labels.INPUT_MAX` o texto nem é redigido: sai como `<texto omitido: N caracteres>`.
+# Limit of a free message of the log (the `msg` of a record). The order is always to redact (secrets, then
+# folders) and only then to cut: a cut before that would leave the start of a path or of a token unredacted.
+# Above `labels.INPUT_MAX` the text is not even redacted: it comes out as `<text omitted: N characters>`.
 MAX_MESSAGE_CHARS = 4000
 MAX_BYTES = 1_000_000
 BACKUP_COUNT = 3
@@ -453,8 +453,8 @@ def error_code(exc):
 
 
 def _with_override(exc, code):
-    """`code`, ou o que `refused_as` manda para um `ValueError`. O `Refusal` fica de fora do `USAGE_ERROR`:
-    `runtime.usage_errors` o deixa passar, e ele sai como `INVALID_DATA`, não como erro de uso."""
+    """`code`, or what `refused_as` says for a `ValueError`. `Refusal` is left out of `USAGE_ERROR`:
+    `runtime.usage_errors` lets it through, and it comes out as `INVALID_DATA`, not as a usage error."""
     override = _REFUSAL_CODE.get()
     if override is _KEEP or not isinstance(exc, ValueError):
         return code

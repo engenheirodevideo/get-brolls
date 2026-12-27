@@ -19,11 +19,11 @@ _HEADER_PATTERN = re.compile(
 # A Bearer or Basic credential with no header name in front of it: the whole value, whatever its characters,
 # up to a blank, a quote or the line end (base64 `+/=`, a JWT, `%`-encoded text).
 _BEARER_PATTERN = re.compile(r"(?i)\b(Bearer|Basic)\s+[^\s\"'<>]+")
-# Nome de parâmetro/chave com cara de segredo, casado com o nome INTEIRO
-# (`fullmatch`): a palavra secreta fecha o nome — `auth_token`, `client_secret`,
-# `X-Amz-Signature` casam; `oauth2_token_id`, `monkey`, `profile_id` não. Os nomes
-# soltos do fim cobrem assinaturas de CDN (Akamai `__token__`/`hdnts`/`hdnea`,
-# CloudFront `Key-Pair-Id`) e os prefixos de assinatura S3/GCS.
+# Name of a parameter/key that looks like a secret, matched against the WHOLE name
+# (`fullmatch`): the secret word ends the name. `auth_token`, `client_secret` and
+# `X-Amz-Signature` match; `oauth2_token_id`, `monkey` and `profile_id` do not. The loose
+# names at the end cover CDN signatures (Akamai `__token__`/`hdnts`/`hdnea`,
+# CloudFront `Key-Pair-Id`) and the S3/GCS signature prefixes.
 SECRET_NAME_RE = re.compile(
     r"(?i)(?:[a-z0-9_.-]{0,40}[_.-])?"
     r"(?:api_?key|apikey|access_?token|key|token|secret|signature|sig|password|passwd|pwd|senha|hmac|jwt"
@@ -33,19 +33,19 @@ SECRET_NAME_RE = re.compile(
 
 
 def secret_name(name):
-    """`True` quando `name` (chave de JSON ou de query string) parece guardar um segredo."""
+    """`True` when `name` (a JSON key or a query string key) seems to hold a secret."""
     return isinstance(name, str) and SECRET_NAME_RE.fullmatch(name) is not None
 
 
-# Quebra de linha ou caractere de controle: o que deixa um valor "fugir" da linha
-# dele num Markdown gerado (ORIGEM.md, credits.md) e forjar outra linha.
+# Line break or control character: what lets a value "escape" from its own line
+# in generated Markdown (ORIGEM.md, credits.md) and forge another line.
 _LINE_BREAKING = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")
 
 
 def one_line(value):
-    """`value` como texto de uma linha só: controle/quebra de linha viram espaço.
+    """`value` as text on a single line: control characters and line breaks become a space.
 
-    Texto normal (sem controle) volta idêntico — a saída dos built-ins não muda."""
+    Normal text (without control characters) comes back identical: the output of the built-ins does not change."""
     return _LINE_BREAKING.sub(" ", str(value))
 
 
@@ -58,7 +58,7 @@ def scrub_home(text):
     must open or pass back as an argument, and `~` inside quotes is not expanded by a
     shell nor understood by a file reader. Both the raw and the JSON-escaped form of
     the prefix are replaced, so it also works on an already serialized line on Windows —
-    escaped both ways: `ensure_ascii=True` (`Jo\\u00e3o`) and `ensure_ascii=False` (the way
+    escaped both ways: `ensure_ascii=True` (`caf\\u00e9`) and `ensure_ascii=False` (the way
     the diagnostics line is written: only the backslashes escaped).
     """
     value = str(text)
@@ -80,10 +80,10 @@ _HOST_CHAR = re.compile(r"[A-Za-z0-9]")
 
 
 def _omit_url(match):
-    """A URL de verdade vira "[URL omitted]"; a forma citada num texto nosso fica.
+    """A real URL becomes "[URL omitted]"; the form cited in a text of our own stays.
 
-    "https://…", "https://," ou "https://<host>" não têm host nenhum (sem letra nem
-    dígito antes da primeira `/`): é exemplo de ajuda, não dado de quem chamou."""
+    "https://…", "https://," or "https://<host>" have no host at all (no letter or
+    digit before the first `/`): they are examples in help text, not data from the caller."""
     url = match.group(0)
     host = url.split("://", 1)[1].split("/", 1)[0]
     return url if _HOST_CHAR.search(host) is None else "[URL omitted]"
@@ -112,9 +112,9 @@ def redact(text, limit: int | None = REDACT_LIMIT):
     return value if limit is None else value[:limit]
 
 
-# Par `'chave': 'valor'` (repr de dict) ou `"chave": "valor"` (JSON), com o valor entre aspas
-# simples ou duplas (e `b'…'` de bytes). Cada lado da alternância do valor exclui o que o
-# outro começa (barra invertida): sem retrocesso aninhado, linear em entrada hostil.
+# Pair `'key': 'value'` (dict repr) or `"key": "value"` (JSON), with the value in single or
+# double quotes (and `b'…'` for bytes). Each side of the value's alternation excludes what the
+# other one starts with (a backslash): no nested backtracking, linear on hostile input.
 _QUOTED_PAIR_PATTERN = re.compile(
     r"""(?P<key>(?P<kq>["'])(?P<name>[A-Za-z0-9_.-]{1,80})(?P=kq))(?P<sep>\s*:\s*)b?"""
     r"""(?P<value>'(?:[^'\\\r\n]|\\.)*'|"(?:[^"\\\r\n]|\\.)*")"""

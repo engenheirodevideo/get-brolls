@@ -1,9 +1,9 @@
 """Entry point of the command line: `main`, error rendering and exit codes."""
 
 # pylint: disable=missing-function-docstring,broad-exception-caught
-# Legado: ocorrências pré-existentes em `entrypoint` (corpo idêntico ao código anterior à 2.6.0).
-# O contrato (parser, resumos e códigos de saída) mora em `cli_parser`, `cli_project_args` e
-# `cli_summaries`; este módulo os reexporta, para quem lê a superfície em `getbrolls.cli`.
+# Legacy: occurrences that already existed in `entrypoint` (body identical to the code before 2.6.0).
+# The contract (parser, summaries and exit codes) lives in `cli_parser`, `cli_project_args` and
+# `cli_summaries`; this module reexports them, for whoever reads the surface in `getbrolls.cli`.
 
 import contextlib
 import contextvars
@@ -42,8 +42,8 @@ from .runtime import (
     writes_installation,
 )
 
-# Só estes comandos saem 4 com o resultado em stdout (`"ready": false`); nos outros, 4
-# é sempre um erro de pré-requisito em JSON no stderr.
+# Only these commands exit 4 with the result in stdout (`"ready": false`); in the others, 4
+# is always a prerequisite error as JSON in stderr.
 PREREQUISITE_COMMANDS = ("doctor", "setup")
 _RESULT_EXIT: contextvars.ContextVar[int] = contextvars.ContextVar("getbrolls_result_exit", default=EXIT_OK)
 
@@ -65,14 +65,14 @@ def _given_option_names(argv, args):
 
 
 def _log_early_refusal(args, error_code, reason):
-    """Registra `command_refused` quando o `.env` ou o perfil param o comando antes do log.
+    """Log `command_refused` when the `.env` or the profile stops the command before the log.
 
-    Esse erro sai antes do log, da trava e da auditoria: nenhum arquivo nasce, nem o log do app.
-    Só o espelho do stderr (`GB_LOG_STDERR=1`) mostra a linha, antes do JSON de erro. `reason` é
-    o motivo do perfil (`untrusted`, `changed`, `invalid` ou `requires`, ou o de um arquivo do
-    `GB_HOME` do perfil, como `link`) ou o do `.env` (`env_missing`, `env_process_only_key`,
-    `env_gb_home`, `env_unreadable`, `env_encoding`); um erro de uso sem motivo próprio sai como
-    `usage`, e um erro de E/S que não é o `.env` (pasta sem permissão no caminho), como `io`.
+    This error comes out before the log, the lock and the audit: no file is created, not even the app log.
+    Only the stderr mirror (`GB_LOG_STDERR=1`) shows the line, before the error JSON. `reason` is
+    the reason of the profile (`untrusted`, `changed`, `invalid` or `requires`, or the one of a file in the
+    `GB_HOME` of the profile, such as `link`) or the one of the `.env` (`env_missing`, `env_process_only_key`,
+    `env_gb_home`, `env_unreadable`, `env_encoding`); a usage error without a reason of its own comes out as
+    `usage`, and an I/O error that is not the `.env` (a folder without permission in the path), as `io`.
     """
     logs.configure(None, read_only=True)
     logs.event(
@@ -87,16 +87,16 @@ def _log_early_refusal(args, error_code, reason):
 
 
 def _load_env_early(args):
-    """Ativa o perfil e carrega o `.env` antes de configurar o log (GB_LOG_LEVEL pode morar nele).
+    """Activate the profile and load the `.env` before the log is configured (GB_LOG_LEVEL can live in it).
 
-    Erro de uso (`UsageError`: arquivo que falta, `GB_ENV_FILE` ou `GB_HOME` onde não
-    podem, `getbrolls.toml` inválido ou não confiável) vira `OperationError` aqui mesmo,
-    sem tocar no projeto; `requires` do perfil que não bate vira `PREREQUISITE_MISSING`, e um
-    `.env` que não abre (`EnvReadError`) ou outra falha de E/S (`OSError`: pasta sem
-    permissão no caminho do perfil ou do `$GB_HOME`), `IO_ERROR`.
-    Outro erro do `.env` (chave desconhecida) fica para `execute()`, que o levanta dentro
-    da auditoria; o carregamento repetido lá é inofensivo (`setdefault`, e a ativação do
-    perfil é reaproveitada).
+    A usage error (`UsageError`: a missing file, `GB_ENV_FILE` or `GB_HOME` where they are not
+    allowed, a `getbrolls.toml` that is invalid or not trusted) becomes an `OperationError` right here,
+    without touching the project; a `requires` of the profile that does not match becomes `PREREQUISITE_MISSING`,
+    and a `.env` that does not open (`EnvReadError`) or another I/O failure (`OSError`: a folder without
+    permission in the path of the profile or of `$GB_HOME`) becomes `IO_ERROR`.
+    Another error of the `.env` (an unknown key) is left to `execute()`, which raises it inside
+    the audit; loading it again there is harmless (`setdefault`, and the activation of the
+    profile is reused).
     """
     from .env_loader import load_environment
 
@@ -113,10 +113,10 @@ def _load_env_early(args):
             {"operation": args.command, "status": "error", "error_code": "PREREQUISITE_MISSING", "message": str(exc)}
         ) from None
     except ValueError:
-        pass  # `execute()` levanta de novo, dentro da auditoria
+        pass  # `execute()` raises it again, inside the audit
     except OSError as exc:
-        # Erro de E/S da pessoa (permissão), não bug: sai como os outros erros do `.env`, antes
-        # do log e sem tocar no projeto. `env_unreadable` só quando é o próprio `.env`.
+        # An I/O error that the person can fix (permission), not a bug: it comes out like the other errors of the
+        # `.env`, before the log and without touching the project. `env_unreadable` only when it is the `.env` itself.
         _log_early_refusal(args, "IO_ERROR", "env_unreadable" if isinstance(exc, EnvReadError) else "io")
         raise OperationError(
             {"operation": args.command, "status": "error", "error_code": "IO_ERROR", "message": io_error_message(exc)}
@@ -124,8 +124,8 @@ def _load_env_early(args):
 
 
 def io_error_message(exc):
-    """Mensagem em português de um `OSError` de antes do comando: o `.env` que não abre, ou o
-    caminho (arquivo ou pasta) que não deu para acessar."""
+    """Message for an `OSError` from before the command: the `.env` that does not open, or the
+    path (file or folder) that could not be accessed."""
     detail = exc.strerror or str(exc)
     if isinstance(exc, EnvReadError):
         shown = getattr(exc, "shown", None) or labels.shown(exc.filename)
@@ -134,14 +134,14 @@ def io_error_message(exc):
 
 
 def _expand_project(args):
-    """`--project '~/…'` com o `~` cru (entre aspas, `--project=~/…`, PowerShell) vale a pasta pessoal.
+    """`--project '~/…'` with a raw `~` (in quotes, `--project=~/…`, PowerShell) means the home folder.
 
-    Uma vez só, logo depois do parse: trava, manifesto, regras e log leem o mesmo caminho.
-    Sem isso, `status` e `brief` expandiam por conta própria e o resto gravava em `./~/…`."""
+    Only once, right after the parse: lock, manifest, rules and log read the same path.
+    Without this, `status` and `brief` expanded it on their own and the rest wrote to `./~/…`."""
     project = getattr(args, "project", None)
     labels.forget_typed_project()
     if project:
-        # As digitado (`~/x` inclusive): as recusas devolvem isto, nunca a pasta pessoal expandida.
+        # As typed (`~/x` included): the refusals give this back, never the expanded home folder.
         args.project_typed = project
         try:
             expanded = str(Path(project).expanduser())
@@ -151,8 +151,8 @@ def _expand_project(args):
             labels.note_typed_project(project, expanded)
             _refuse_link_loop(project, expanded)
         except RuntimeError:
-            # `~outro_usuario/…` de uma conta que não existe aqui (ou sem pasta pessoal): é o
-            # caminho digitado que não serve, não um bug, e nenhum comando deve rodar com ele.
+            # `~other_user/…` of an account that does not exist here (or has no home folder): the typed
+            # path is what does not work, it is not a bug, and no command may run with it.
             raise UsageError(
                 f"--project {project}: could not expand the `~` (unknown user, or a user without a home "
                 "folder). Use the full path of the project folder."
@@ -165,13 +165,13 @@ def _is_link_loop(exc):
 
 
 def _refuse_link_loop(typed, path):
-    """`--project` cujo caminho passa por um laço de links: erro de uso, igual no 3.11 (`RuntimeError` do
-    `resolve`) e no 3.14 (`ELOOP`). Qualquer outro erro do `stat` fica para o comando.
+    """A `--project` whose path goes through a link loop: a usage error, the same in 3.11 (`RuntimeError`
+    of `resolve`) and in 3.14 (`ELOOP`). Any other error of the `stat` is left to the command.
 
-    O Windows só diz "laço" quando o laço é o último nome; com o laço num componente do meio o
-    erro do caminho inteiro é outro (caminho não encontrado). Aí os pais são perguntados do mais
-    próximo ao mais longe, até o primeiro que responde sem erro: um laço em qualquer um deles
-    é o laço do caminho."""
+    Windows only says "loop" when the loop is the last name; with the loop in a component in the middle, the
+    error of the whole path is another one (path not found). Then the parents are checked from the nearest
+    to the farthest, up to the first one that answers without an error: a loop in any of them
+    is the loop of the path."""
     path = Path(path)
     try:
         path.stat()
@@ -184,7 +184,7 @@ def _refuse_link_loop(typed, path):
 
 
 def _parent_loops(path):
-    """Algum pai de `path`, antes do primeiro que responde ao `stat` sem erro, é um laço de links?"""
+    """Is any parent of `path`, before the first one that answers `stat` without an error, a link loop?"""
     for parent in path.parents:
         try:
             parent.stat()
@@ -198,11 +198,11 @@ def _parent_loops(path):
 
 
 def _unknown_tilde_user(project):
-    """`~nome/…` cuja pasta pessoal não existe nesta máquina?
+    """A `~name/…` whose home folder does not exist on this machine?
 
-    No POSIX um usuário desconhecido já faz o `expanduser` levantar; no Windows o `ntpath`
-    adivinha `C:\\Users\\nome` sem conferir, e o comando rodaria numa pasta que não é de ninguém.
-    `~` sozinho e `~nome` com pasta pessoal de verdade seguem expandidos como sempre."""
+    On POSIX an unknown user already makes `expanduser` raise; on Windows `ntpath`
+    guesses `C:\\Users\\name` without checking, and the command would run in a folder that belongs to nobody.
+    `~` alone and `~name` with a real home folder are still expanded as always."""
     if not project.startswith("~"):
         return False
     separators = "".join(sep for sep in (os.sep, os.altsep) if sep)
@@ -217,7 +217,7 @@ def _unknown_tilde_user(project):
 
 
 def _expanded(path):
-    """`path` com o `~` do começo expandido; sem pasta pessoal para resolver, como veio."""
+    """`path` with the leading `~` expanded; without a home folder to resolve it, as it came."""
     try:
         return str(Path(path).expanduser())
     except RuntimeError:
@@ -225,13 +225,13 @@ def _expanded(path):
 
 
 def _serve_writes(args):
-    """O `serve` vai gravar no projeto? Então as linhas `event=op` dele vão para o getbrolls.log.
+    """Will `serve` write to the project? Then its `event=op` lines go to getbrolls.log.
 
-    `serve` não toma a trava nem cria a árvore (é somente leitura para a trava), mas o
-    servidor grava `.serve.pid`, `.serve.log` e as decisões em `reviews/`, e o `--stop`
-    mata um processo: o log do projeto registra isso. Só com a árvore pronta (o Storyboard
-    já gerado; para o `--stop`, um `.serve.pid`), para nunca criar `brolls/` nem um log num
-    `--stop` que não tem o que parar. Nunca levanta.
+    `serve` does not take the lock or create the tree (it is read-only for the lock), but the
+    server writes `.serve.pid`, `.serve.log` and the decisions in `reviews/`, and `--stop`
+    kills a process: the project log records that. Only with the tree ready (the Storyboard
+    already generated; for `--stop`, a `.serve.pid`), so that it never creates `brolls/` or a log in a
+    `--stop` that has nothing to stop. It never raises.
     """
     project = getattr(args, "project", None)
     if args.command != "serve" or not project:
@@ -244,8 +244,8 @@ def _serve_writes(args):
 
 
 def _serve_error_payload(exc):
-    """O JSON de erro do `serve` em primeiro plano: `error`, `error_code` e, numa recusa com motivo, `reason_code`."""
-    # `OSError` (o `.env` que não abre, a porta que o sistema nega) é IO_ERROR, saída 1.
+    """The error JSON of a foreground `serve`: `error`, `error_code` and, in a refusal with a reason, `reason_code`."""
+    # `OSError` (the `.env` that does not open, the port that the system denies) is IO_ERROR, exit 1.
     message = io_error_message(exc) if isinstance(exc, OSError) else str(exc)
     payload = {"error": message, "error_code": error_code_for(exc)}
     if isinstance(exc, Refusal):
@@ -254,7 +254,7 @@ def _serve_error_payload(exc):
 
 
 def main(argv=None):
-    """Faz o parse, configura logging/trava e roda o comando com auditoria e log de início/fim."""
+    """Parse, configure the log and the lock, and run the command with the audit and a start and end log line."""
     from .commands import execute, with_summary
 
     args = parse_args(argv)
@@ -268,8 +268,8 @@ def main(argv=None):
             from . import serve  # local: only this command needs the server
 
             serve.filter_output()  # the background child: its own log gets redacted lines only
-            # O `.env` e o perfil antes do log: `GB_LOG_LEVEL=off` pode morar neles. Um erro aqui
-            # sai pelo mesmo JSON de erro de `execute()`, logo abaixo.
+            # The `.env` and the profile before the log: `GB_LOG_LEVEL=off` can live in them. An error here
+            # comes out through the same error JSON as `execute()`, just below.
             from .env_loader import load_environment
 
             load_environment(args, warn=False)
@@ -277,26 +277,27 @@ def main(argv=None):
                 logs.configure(args.project, read_only=False)
             raise SystemExit(execute(args))
         except (ValueError, OSError) as exc:
-            # `OSError` (o `.env` que não abre, a porta que o sistema nega) é IO_ERROR, saída 1.
+            # `OSError` (the `.env` that does not open, the port that the system denies) is IO_ERROR, exit 1.
             payload = _serve_error_payload(exc)
             print(json.dumps(payload, ensure_ascii=False))
             raise SystemExit(exit_code_for(payload["error_code"])) from None
         finally:
             logs.shutdown()
 
-    # `.env` que falta ou que tenta definir o que não pode é erro de uso: sai antes do
-    # log, da trava e da auditoria, sem criar nada em `brolls/`. (`serve` em primeiro
-    # plano, acima, tem contrato próprio de saída e recebe o erro de `execute()`.)
+    # A `.env` that is missing or that tries to set what it may not is a usage error: it comes out before
+    # the log, the lock and the audit, without creating anything in `brolls/`. (A foreground `serve`,
+    # above, has its own output contract and gets the error from `execute()`.)
     _load_env_early(args)
     project = getattr(args, "project", None)
     read_only = args.command in READ_ONLY_COMMANDS or (args.command, getattr(args, "action", None)) in READ_ONLY_ACTIONS
     _check_preset_name(args)
-    # `init`/`migrate` validam antes de criar: o log do app não pode criar `brolls/` antes disso.
-    # Comando de etapa numa pasta que não existe é recusado: o log também não cria a árvore.
+    # `init`/`migrate` validate before they create: the app log cannot create `brolls/` before that.
+    # A stage command in a folder that does not exist is refused: the log does not create the tree either.
     tree_pending = missing_project_tree(args.command, project) or (
         args.command in SELF_LOCKED_COMMANDS and not (project and is_folder(Path(project, "brolls")))
     )
-    # Sem projeto, quem muda a instalação grava `$GB_HOME/logs/getbrolls.log`; quem só lê não cria arquivo.
+    # Without a project, a command that changes the installation writes `$GB_HOME/logs/getbrolls.log`; one that
+    # only reads creates no file.
     logs.configure(
         project,
         read_only=(read_only or tree_pending) and not _serve_writes(args),
@@ -317,7 +318,7 @@ def main(argv=None):
         try:
             result = audited(args, lambda parsed: with_summary(parsed.command, execute(parsed)))
         except OperationError as exc:
-            # `reason` só quando a recusa trouxe um `reason_code`: o log sem ele fica como era.
+            # `reason` only when the refusal brought a `reason_code`: the log without it stays as it was.
             reason = {"reason": exc.payload["reason_code"]} if "reason_code" in exc.payload else {}
             logs.event(
                 log,
@@ -348,11 +349,11 @@ def main(argv=None):
 
 
 def result_exit(command, result, action=None):
-    """Código de saída de um comando que deu certo: 4 para `doctor`/`setup` com
-    `"ready": false`; 1 para `analysis --action check` com `"ok": false` e para
-    `setup --upgrade` cuja atualização falhou com a venv refeita na versão fixada
-    (`upgrade.status: "failed"`, `ready: true`) — o resultado sai em stdout do mesmo jeito,
-    para portões por código de saída; 0 para o resto."""
+    """Exit code of a command that worked: 4 for `doctor`/`setup` with
+    `"ready": false`; 1 for `analysis --action check` with `"ok": false` and for a
+    `setup --upgrade` whose upgrade failed with the venv rebuilt at the pinned version
+    (`upgrade.status: "failed"`, `ready: true`): the result goes to stdout all the same,
+    for gates that read the exit code; 0 for the rest."""
     if command in PREREQUISITE_COMMANDS and isinstance(result, dict) and result.get("ready") is False:
         return EXIT_PREREQUISITE
     if (command, action) == ("analysis", "check") and isinstance(result, dict) and result.get("ok") is False:
@@ -363,28 +364,28 @@ def result_exit(command, result, action=None):
 
 
 def _print_error(payload):
-    """Uma linha JSON de erro em stderr, sem traceback nem repr (esses ficam no diagnostics)."""
+    """One JSON error line in stderr, with no traceback or repr (those stay in the diagnostics)."""
     clean = {k: v for k, v in payload.items() if k not in ("traceback", "repr")}
     print(json.dumps(clean, ensure_ascii=False), file=sys.stderr)
 
 
 def _closed_pipe(exc):
-    """O leitor do pipe fechou antes do fim da escrita em stdout (`| head`)?
+    """Did the reader of the pipe close before the end of the write to stdout (`| head`)?
 
-    No POSIX isso é `BrokenPipeError` (EPIPE). No Windows a escrita num pipe sem leitor
-    falha com ERROR_NO_DATA, que o CRT entrega como `OSError` EINVAL — só vale para a
-    escrita do resultado, nunca para um EINVAL vindo do próprio comando.
+    On POSIX this is `BrokenPipeError` (EPIPE). On Windows, writing to a pipe without a reader
+    fails with ERROR_NO_DATA, which the CRT delivers as an `OSError` EINVAL. That only counts for the
+    write of the result, never for an EINVAL that comes from the command itself.
     """
     return isinstance(exc, BrokenPipeError) or exc.errno in (errno.EPIPE, errno.EINVAL)
 
 
 def _silence_stdout():
-    """Depois de um `BrokenPipeError`, aponta stdout para o devnull: o flush da saída do
-    interpretador não levanta de novo (nem imprime "Exception ignored ...")."""
+    """After a `BrokenPipeError`, point stdout to devnull: the flush when the
+    interpreter exits does not raise again (or print "Exception ignored ...")."""
     try:
         target = sys.stdout.fileno()
     except (AttributeError, OSError, ValueError):
-        return  # stdout sem descritor (redirecionado em memória): nada a flushar no fim
+        return  # stdout without a descriptor (redirected in memory): nothing to flush at the end
     if not isinstance(target, int):
         return
     # effect-exempt: opens os.devnull to silence a broken stdout pipe; nothing is written to any file
@@ -399,7 +400,7 @@ def _silence_stdout():
 
 def entrypoint():
     for stream in (sys.stdout, sys.stderr):
-        # TextIO não declara `reconfigure`; quem não tiver cai no except.
+        # TextIO does not declare `reconfigure`; a stream without it stays as it is.
         with contextlib.suppress(AttributeError, OSError):
             stream.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
     _RESULT_EXIT.set(EXIT_OK)
@@ -407,8 +408,8 @@ def entrypoint():
         result = main()
         try:
             print(json.dumps(result, ensure_ascii=False, indent=2))
-            # Flush aqui, dentro do `try`: com `| head` o erro de pipe chega agora, e não no
-            # encerramento do interpretador, onde viraria traceback em stderr.
+            # Flush here, inside the `try`: with `| head` the pipe error arrives now, and not when
+            # the interpreter shuts down, where it would become a traceback in stderr.
             sys.stdout.flush()
         except OSError as exc:
             if not _closed_pipe(exc):
@@ -419,7 +420,7 @@ def entrypoint():
         _print_error({"error": str(exc), **exc.payload})
         return exit_code_for(exc.payload.get("error_code"))
     except (PrerequisiteError, UsageError) as exc:
-        # Levantado fora de `audited` (antes do parse terminar, por exemplo).
+        # Raised outside `audited` (before the parse finishes, for example).
         code = error_code_for(exc)
         _print_error({"error": str(exc), "error_code": code})
         return exit_code_for(code)
@@ -437,7 +438,7 @@ def entrypoint():
 
 
 def _internal_error(exc):
-    """Último recurso: grava o traceback no diagnostics e mostra só o tipo do erro."""
+    """Last resort: write the traceback to the diagnostics and show only the type of the error."""
     # Anything audited() didn't already turn into an OperationError (e.g. an argparse-time
     # bug) must still exit as JSON, not a raw traceback breaking the CLI's output contract.
     from .runtime import REDACT_LIMIT, redact_diagnostic, redacted_traceback, write_diagnostics_log
@@ -452,7 +453,7 @@ def _internal_error(exc):
         "traceback": redacted_traceback(),
     }
     log = write_diagnostics_log(project, event)
-    app_log = logs.log_path(project)  # nunca levanta: arquivo que não dá para conferir é `None`
+    app_log = logs.log_path(project)  # never raises: a file that cannot be checked is `None`
     message = f"Unexpected internal error (bug) [type: {type(exc).__name__}]."
     if log:
         message += f" Details in {labels.shown(log)} (diagnostics.jsonl)."

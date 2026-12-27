@@ -1,18 +1,18 @@
-"""Pastas de cliente: `<raiz>/<cliente>/client.json` e o registro `$GB_HOME/clients.json`.
+"""Client folders: `<root>/<client>/client.json` and the registry `$GB_HOME/clients.json`.
 
-A pessoa escolhe onde mora a pasta de cada cliente; o registro só guarda o caminho. A
-pasta traz `client.json`, `assets/<tipo>/` (a prateleira que o cliente reusa entre
-projetos), `recipes/` (as receitas seladas) e `projetos/` (onde o `init --client --slug` cria os
-projetos dele).
-Desregistrar nunca apaga arquivo.
+The person chooses where the folder of each client lives; the registry only keeps the path. The
+folder has `client.json`, `assets/<type>/` (the shelf that the client reuses across
+projects), `recipes/` (the sealed recipes) and `projetos/` (where `init --client --slug` creates
+the client's projects).
+Unregistering never deletes a file.
 
-Segurança da raiz: caminho absoluto, pasta existente, nunca link (nem a pasta do
-cliente, nem as subpastas que o `add` cria), nunca ampla demais (raiz de disco, pasta
-pessoal ou uma que a contém), nunca dentro da instalação do getbrolls nem das pastas
-de plugin e runtime de `$GB_HOME`, e nunca uma pasta que contém o próprio `$GB_HOME`.
+Safety of the root: an absolute path, an existing folder, never a link (neither the client
+folder nor the subfolders that `add` creates), never too broad (a disk root, the home
+folder or one that contains it), never inside the getbrolls installation or the plugin and
+runtime folders of `$GB_HOME`, and never a folder that contains `$GB_HOME` itself.
 
-O registro é gravado de uma vez (temporário + troca) sob `$GB_HOME/.clients.lock`. Na
-saída, a pasta pessoal aparece como `~`.
+The registry is written in one step (temporary file + replace) under `$GB_HOME/.clients.lock`. In
+the output, the home folder appears as `~`.
 """
 
 import json
@@ -38,11 +38,11 @@ CLIENT_FILE = "client.json"
 ASSETS = "assets"
 RECIPES = "recipes"
 PROJECTS = "projetos"
-# As pastas de `assets/` de um projeto, na mesma grafia: `assets/<tipo>/` também na pasta do cliente.
+# The `assets/` folders of a project, with the same spelling: `assets/<type>/` in the client folder too.
 COMPONENT_FOLDERS = ASSET_FOLDERS
-# Pastas antigas que o código não lê: o `migrate --client` converte.
+# Old folders that the code does not read; they are converted by hand (`_OLD_FOLDER_FIX`).
 OLD_FOLDERS = ("components", "templates")
-# O que fazer à mão com cada pasta antiga: o `migrate` só adota o layout 1 e não move pastas.
+# What to do by hand with each old folder: `migrate` only adopts layout 1 and does not move folders.
 _OLD_FOLDER_FIX = {
     "components": (
         "Move each folder from `components/<type>/` to `assets/<type>/` inside the client folder "
@@ -54,8 +54,8 @@ _OLD_FOLDER_FIX = {
         "Leave `templates/` where it is, or keep it outside the client folder."
     ),
 }
-# Nunca são slug de cliente: `pessoal` é o dono das receitas pessoais nas refs (`pessoal.<slug>`),
-# `personal` é o nível pessoal e `core` o dono dos embutidos.
+# Never a client slug: `pessoal` is the owner of the personal recipes in the refs (`pessoal.<slug>`),
+# `personal` is the personal level and `core` is the owner of the built-in ones.
 RESERVED_SLUGS = ("pessoal", "personal", "core")
 CLIENT_SCHEMA = "client"
 REGISTRY_SCHEMA = "clients"
@@ -63,26 +63,26 @@ NAME_MAX = 120
 LOCK_WAIT_S = 5.0
 _CLIENT_FILE_MAX = 1024 * 1024
 _REGISTRY_MAX = 16 * 1024 * 1024
-# Pastas de `$GB_HOME` onde uma pasta de cliente nunca pode morar.
+# Folders of `$GB_HOME` where a client folder can never live.
 _HOME_RESERVED = ("plugins", "plugin-data", "runtime")
 _BUSY = "Another command is changing the client registry. Wait for it to finish, then try again."
 
 
 def _refused(action, reason, exc):
-    """Registra a recusa (`client_refused`: ação, motivo e `error_code`) e devolve `exc` para levantar.
+    """Log the refusal (`client_refused`: action, reason and `error_code`) and return `exc` to be raised.
 
-    Nunca o slug, o nome nem a pasta do cliente: o nome de um cliente é dado do cliente.
+    Never the slug, the name or the folder of the client: the name of a client is the client's data.
     """
     return logs.refusal(_log, "client_refused", exc, action=action, reason=reason)
 
 
 def _schema_tag(name):
-    """O valor do campo `schema` da família `name` (`client` ou `clients`), com a versão do schema."""
+    """The value of the `schema` field of the family `name` (`client` or `clients`), with the schema version."""
     return versioning.schema_name(name, schemas.version(name))
 
 
 def _schema_problems(doc, name):
-    """O que `doc` (com o padrão do campo ausente já aplicado) tem fora do schema publicado de `name`."""
+    """What `doc` (with the default of a missing field already applied) has outside the published schema of `name`."""
     return jsonschema.errors(doc, schemas.load(name))
 
 
@@ -92,21 +92,21 @@ def registry_path() -> Path:
 
 
 def _shown(path):
-    """Caminho que o getbrolls tirou do registro ou montou, para a saída: a marca da pasta
-    (`$GB_HOME/…`, `~/…`, `<pasta fora do projeto>/…`; `labels.shown`), nunca o absoluto.
+    """A path that getbrolls took from the registry or built, for the output: the mark of the folder
+    (`$GB_HOME/…`, `~/…`, `<folder outside the project>/…`; `labels.shown`), never the absolute one.
 
-    O `--root` que a pessoa digitou no `add` volta como ela digitou: esse não passa por aqui."""
+    The `--root` that the person typed in `add` comes back as typed: that one does not go through here."""
     return labels.shown(path)
 
 
 def _inside(child, parent):
-    """`child` é `parent` ou fica dentro dele? Comparação textual de caminhos já resolvidos."""
+    """Is `child` the same as `parent`, or inside it? A text comparison of paths already resolved."""
     c, p = os.path.normcase(str(child)), os.path.normcase(str(parent))
     return c == p or c.startswith(p.rstrip(os.sep) + os.sep)
 
 
 def check_slug(slug):
-    """`slug` de cliente válido (a regra de `cliente` do roteiro); `ValueError` senão."""
+    """A valid client `slug` (the rule of `cliente` in the script); otherwise `ValueError`."""
     if not isinstance(slug, str) or len(slug) > SLUG_MAX or not SLUG_RE.fullmatch(slug):
         raise ValueError(
             f"The client slug must be lowercase letters, numbers and -, up to {SLUG_MAX} characters "
@@ -147,7 +147,7 @@ def _valid_entry(row):
 
 
 def load_registry() -> dict:
-    """O registro; sem o arquivo, `{"schema": "getbrolls.clients/1", "clients": []}`."""
+    """The registry; without the file, `{"schema": "getbrolls.clients/1", "clients": []}`."""
     path = registry_path()
     if not _paths.strict_exists(path):
         return {"schema": _schema_tag(REGISTRY_SCHEMA), "clients": []}
@@ -195,7 +195,7 @@ def _entry(slug):
 
 
 def client_root(slug) -> Path | None:
-    """Pasta registrada do cliente `slug`, como gravada; `None` quando ele não está registrado."""
+    """Registered folder of the client `slug`, as stored; `None` when the client is not registered."""
     entry = _entry(check_slug(slug))
     return Path(entry["root"]) if entry else None
 
@@ -205,8 +205,8 @@ def _bad_client_file(exc):
 
 
 def _read_client_file(folder, slug, shown=None):
-    """`client.json` de `folder`, conferido; `ValueError` com o motivo. `shown` é a pasta como a
-    mensagem a nomeia (a digitada, no `add`); sem ele, a marca de `_shown`."""
+    """`client.json` of `folder`, checked; `ValueError` with the reason. `shown` is the folder as the
+    message names it (the typed one, in `add`); without it, the mark of `_shown`."""
     path = folder / CLIENT_FILE
     label = f"{CLIENT_FILE} of the client {slug}"
     if is_link(path) or not _paths.strict_is_file(path):
@@ -231,7 +231,7 @@ def _read_client_file(folder, slug, shown=None):
         raise _bad_client_file(ValueError(f'{label} belongs to the client "{data.get("slug")}", not to "{slug}".'))
     if not isinstance(data.get("name"), str):
         raise _bad_client_file(ValueError(f"{label} needs a name, as text."))
-    current = dict(data)  # em memória, o padrão do campo ausente; o arquivo não muda
+    current = dict(data)  # in memory, the default of the missing field; the file does not change
     current.setdefault(versioning.SCHEMA_FIELD, versioning.schema_name(CLIENT_SCHEMA, version))
     problems = _schema_problems(current, CLIENT_SCHEMA)
     if problems:
@@ -240,7 +240,7 @@ def _read_client_file(folder, slug, shown=None):
 
 
 def _checked_folder(folder, slug):
-    """A pasta registrada ainda serve: existe, é pasta e não é link."""
+    """The registered folder still works: it exists, it is a folder and it is not a link."""
     if is_link(folder):
         raise _refused(
             "load",
@@ -279,33 +279,33 @@ def _load_entry(entry):
 
 
 def load_client(slug) -> dict:
-    """`client.json` do cliente registrado `slug`; `ValueError` quando ele não serve."""
+    """`client.json` of the registered client `slug`; `ValueError` when it does not work."""
     return _load_entry(_registered(slug))
 
 
 def _typed_form(value) -> bool:
-    """`value` serve de `root_typed`: um caminho absoluto ou que começa com `~`."""
+    """`value` works as `root_typed`: an absolute path or one that starts with `~`."""
     return isinstance(value, str) and bool(value) and (value.startswith("~") or Path(value).is_absolute())
 
 
 def _checked_typed(value) -> str:
-    """`value` para gravar em `root_typed`; `ValueError` se não for absoluto nem começar com `~`."""
+    """`value` to store in `root_typed`; `ValueError` if it is not absolute and does not start with `~`."""
     if not _typed_form(value):
         raise ValueError("The client folder as typed must be absolute or start with ~.")
     return value
 
 
 def _typed_root(entry):
-    """A pasta como a pessoa a registrou: o `--root` digitado no `add` (mais `/<cliente>`), guardado em
-    `root_typed`; um registro de antes dele (ou com um `root_typed` que não serve) só tem o `root` resolvido,
-    que é então o que ela registrou."""
+    """The folder as the person registered it: the `--root` typed in `add` (plus `/<client>`), kept in
+    `root_typed`; a registry from before that field (or with a `root_typed` that does not work) only has the
+    resolved `root`, which is then what the person registered."""
     typed = entry.get("root_typed")
     return typed if _typed_form(typed) else entry["root"]
 
 
 def _moved(entry):
-    """O problema de um `root_typed` que hoje leva a outra pasta (um link no caminho trocou de alvo); `None`
-    quando ele ainda leva à pasta registrada, ou quando não há `root_typed`."""
+    """The problem of a `root_typed` that today leads to another folder (a link in the path changed its target);
+    `None` when it still leads to the registered folder, or when there is no `root_typed`."""
     typed = entry.get("root_typed")
     if not _typed_form(typed):
         return None
@@ -323,7 +323,7 @@ def _moved(entry):
 
 
 def _view(entry, client=None, problem=None, root=None):
-    """Um cliente na saída; `root` é a pasta como a pessoa a digitou (`_typed_root`), senão a marca dela."""
+    """A client in the output; `root` is the folder as the person typed it (`_typed_root`), otherwise its mark."""
     return {
         "slug": entry["slug"],
         "name": client.get("name") if client else None,
@@ -345,7 +345,7 @@ def _describe(entry):
 
 
 def _checked_base(root):
-    """A raiz escolhida pela pessoa, resolvida; `ValueError` quando ela não pode receber um cliente."""
+    """The root chosen by the person, resolved; `ValueError` when it cannot receive a client."""
     if not isinstance(root, str) or not root or not Path(root).is_absolute():
         raise _refused(
             "add",
@@ -389,7 +389,7 @@ def _check_placement(folder):
 
 
 def _ensure_dir(path, shown):
-    """Cria `path` se faltar; recusa link e arquivo no lugar. `shown` é `path` como a pessoa o digitou."""
+    """Create `path` if missing; refuse a link or a file in its place. `shown` is `path` as the person typed it."""
     if is_link(path):
         raise _refused(
             "add", "folder_link", ValueError(f"{shown} is a link; getbrolls does not create anything through links.")
@@ -400,9 +400,9 @@ def _ensure_dir(path, shown):
 
 
 def _prepare_folder(folder, slug, name, typed):
-    """Cria (ou confere) a pasta do cliente; devolve `(client.json, criado agora?)`.
+    """Create (or check) the client folder; return `(client.json, created now?)`.
 
-    `typed` é `folder` na grafia do `--root` digitado: as mensagens nomeiam as pastas assim."""
+    `typed` is `folder` with the spelling of the typed `--root`: the messages name the folders that way."""
     if is_link(folder):
         raise _refused(
             "add",
@@ -440,7 +440,7 @@ def _prepare_folder(folder, slug, name, typed):
 
 
 def add(slug, root, name=None) -> dict:
-    """Cria (ou reaproveita) `<root>/<slug>/` e registra o cliente em `$GB_HOME/clients.json`."""
+    """Create (or reuse) `<root>/<slug>/` and register the client in `$GB_HOME/clients.json`."""
     check_slug(slug)
     if slug in RESERVED_SLUGS:
         raise _refused(
@@ -452,7 +452,7 @@ def add(slug, root, name=None) -> dict:
     folder = _checked_base(root) / slug
     typed = Path(root) / slug
     _check_placement(folder)
-    load_registry()  # registro ilegível ou mais novo: recusa antes de criar qualquer pasta
+    load_registry()  # a registry that is unreadable or newer: refuse before creating any folder
     with _locked():
         rows = load_registry()["clients"]
         taken = next((row for row in rows if row["slug"] == slug), None)
@@ -466,7 +466,7 @@ def add(slug, root, name=None) -> dict:
                 ),
             )
         client, created = _prepare_folder(folder, slug, name, typed)
-        # `root` resolvido (o que a máquina abre); `root_typed`, como a pessoa o digitou (o que a saída devolve).
+        # `root` is resolved (what the machine opens); `root_typed` is as the person typed it (what the output returns).
         entry = {"slug": slug, "root": str(folder), "root_typed": _checked_typed(str(typed)), "added": now()}
         _write_registry([*rows, entry])
     warn_old_shape(slug, folder)
@@ -475,7 +475,7 @@ def add(slug, root, name=None) -> dict:
 
 
 def remove(slug) -> dict:
-    """Tira `slug` do registro; a pasta do cliente e os arquivos dela ficam."""
+    """Take `slug` out of the registry; the client folder and its files stay."""
     check_slug(slug)
     with _locked():
         rows = load_registry()["clients"]
@@ -492,8 +492,8 @@ def remove(slug) -> dict:
 
 
 def warn_old_shape(slug, root):
-    """`OLD_SHAPE` (uma vez por processo) para cada pasta antiga ainda na pasta do cliente."""
-    from . import renamed  # tardio: renamed importa _paths e logs, como este módulo
+    """`OLD_SHAPE` (once per process) for each old folder still in the client folder."""
+    from . import renamed  # late: renamed imports _paths and logs, like this module
 
     for name in OLD_FOLDERS:
         path = Path(root) / name
@@ -506,7 +506,7 @@ def warn_old_shape(slug, root):
 
 
 def list_clients() -> dict:
-    """Todos os clientes registrados, com o problema de cada pasta que não serve mais."""
+    """All the registered clients, with the problem of each folder that no longer works."""
     rows = load_registry()["clients"]
     for row in rows:
         warn_old_shape(row["slug"], Path(row["root"]))
@@ -514,7 +514,7 @@ def list_clients() -> dict:
 
 
 def show(slug) -> dict:
-    """Um cliente registrado, com o `client.json` conferido."""
+    """A registered client, with its `client.json` checked."""
     entry = _registered(slug)
     client = _load_entry(entry)
     warn_old_shape(entry["slug"], Path(entry["root"]))

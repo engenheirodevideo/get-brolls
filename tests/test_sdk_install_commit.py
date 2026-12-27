@@ -1,4 +1,4 @@
-"""`plugins install` de git fixado por commit: ref resolvida, fetch pelo sha, git endurecido."""
+"""`plugins install` from git pinned by commit: resolved ref, fetch by sha, hardened git."""
 
 import json
 import os
@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_sdk_install import HAS_GIT, InstallTestCase, _git_test_env, git, head, write_plugin
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
 
@@ -28,7 +28,7 @@ class CommitPinTests(InstallTestCase):
         self.first = self.tip = ""
 
     def repo(self, name="demo_repo"):
-        """Repositório com dois commits: 0.1.0 (primeiro) e 0.2.0 (ponta)."""
+        """A repository with two commits: 0.1.0 (first) and 0.2.0 (tip)."""
         folder = write_plugin(self.work / name)
         git(folder, "init", "--quiet")
         git(folder, "add", ".")
@@ -51,10 +51,10 @@ class CommitPinTests(InstallTestCase):
 
     def test_ref_resolves_branch_and_tag_and_records_ref(self):
         repo = self.repo()
-        git(repo, "branch", "estavel", self.first)
-        git(repo, "tag", "-a", "-m", "anotada", "v0.1.0", self.first)
-        git(repo, "tag", "leve", self.tip)
-        for ref, commit in (("estavel", self.first), ("v0.1.0", self.first), ("leve", self.tip)):
+        git(repo, "branch", "stable", self.first)
+        git(repo, "tag", "-a", "-m", "annotated", "v0.1.0", self.first)
+        git(repo, "tag", "lightweight", self.tip)
+        for ref, commit in (("stable", self.first), ("v0.1.0", self.first), ("lightweight", self.tip)):
             with self.subTest(ref=ref):
                 preview = install_mod.install(str(repo), confirm=False, ref=ref)
                 self.assertEqual(commit, preview["plugin"]["commit"])
@@ -66,19 +66,19 @@ class CommitPinTests(InstallTestCase):
 
     def test_ambiguous_ref_is_refused(self):
         repo = self.repo()
-        git(repo, "branch", "dupla", self.first)
-        git(repo, "tag", "dupla", self.tip)
+        git(repo, "branch", "double", self.first)
+        git(repo, "tag", "double", self.tip)
         with self.assertRaises(ValueError) as context:
-            install_mod.install(str(repo), confirm=False, ref="dupla")
+            install_mod.install(str(repo), confirm=False, ref="double")
         self.assertIn("ambiguous", str(context.exception))
-        self.assertIn("refs/heads/dupla", str(context.exception))
-        preview = install_mod.install(str(repo), confirm=False, ref="refs/heads/dupla")
+        self.assertIn("refs/heads/double", str(context.exception))
+        preview = install_mod.install(str(repo), confirm=False, ref="refs/heads/double")
         self.assertEqual(self.first, preview["plugin"]["commit"])
 
     def test_missing_ref_is_refused(self):
         repo = self.repo()
         with self.assertRaises(ValueError) as context:
-            install_mod.install(str(repo), confirm=False, ref="nao-existe")
+            install_mod.install(str(repo), confirm=False, ref="no-such-ref")
         self.assertIn("does not exist at the origin", str(context.exception))
         self.assertEqual([], self.leftover_staging())
 
@@ -152,7 +152,7 @@ class CommitPinTests(InstallTestCase):
             preview = install_mod.install(str(repo), confirm=False)
             self.assertEqual(self.tip, preview["plugin"]["commit"])
             self.assertEqual([self.tip, "HEAD"], calls)
-            # O commit pedido não é a ponta da ref: sem fetch por sha, recusa claramente.
+            # The requested commit is not the tip of the ref: without fetch by sha, it refuses clearly.
             with self.assertRaises(ValueError) as context:
                 install_mod.install(str(repo), confirm=False, commit=self.first)
         self.assertIn("not found at the origin", str(context.exception))
@@ -184,7 +184,7 @@ class CommitPinTests(InstallTestCase):
                 f"core.hooksPath={os.devnull}",
             ):
                 self.assertIn(flag, joined)
-        # `file://` só é liberado para falar com a pasta local que a pessoa indicou.
+        # `file://` is only allowed to talk to the local folder that the person named.
         remote_calls = [args for args in git_calls if "fetch" in args or "ls-remote" in args]
         self.assertTrue(all("protocol.file.allow=always" in args for args in remote_calls))
 
@@ -193,7 +193,7 @@ class CommitPinTests(InstallTestCase):
 
         def fake(args, **_kwargs):
             seen.append(list(args))
-            return subprocess.CompletedProcess(args, 128, stdout="", stderr="fatal: sem rede no teste")
+            return subprocess.CompletedProcess(args, 128, stdout="", stderr="fatal: no network in the test")
 
         with patch.object(git_source.subprocess, "run", side_effect=fake), self.assertRaises(ValueError):
             install_mod.install("https://example.invalid/demo.git", confirm=False)
@@ -230,7 +230,7 @@ class UpdateFromOriginTests(InstallTestCase):
         git(folder, "init", "--quiet")
         git(folder, "add", ".")
         git(folder, "commit", "--quiet", "-m", "v0.1.0")
-        git(folder, "branch", "estavel")
+        git(folder, "branch", "stable")
         self.first = head(folder)
         return folder
 
@@ -240,39 +240,39 @@ class UpdateFromOriginTests(InstallTestCase):
 
     def test_update_reresolves_recorded_ref_and_shows_permissions_added(self):
         repo = self.repo()
-        self.install_at(repo, ref="estavel")
+        self.install_at(repo, ref="stable")
         wider = {
             **MANIFEST,
             "version": "0.2.0",
             "permissions": {
-                "network": ["demo.example", "novo.example"],
+                "network": ["demo.example", "new.example"],
                 "env": ["DEMO_TOKEN"],
-                "paths": ["~/Midia"],
+                "paths": ["~/Media"],
                 "project_write": ["analysis"],
             },
         }
         write_plugin(repo, wider)
         git(repo, "commit", "--quiet", "-am", "v0.2.0")
         self.tip = head(repo)
-        # A branch gravada ainda aponta para o primeiro commit: nada muda.
+        # The recorded branch still points to the first commit: nothing changes.
         same = install_mod.update("demo", confirm=False)
         self.assertEqual(self.first, same["plugin"]["commit"])
         self.assertFalse(same["diff"]["permissions_increased"])
-        git(repo, "branch", "-f", "estavel", self.tip)
+        git(repo, "branch", "-f", "stable", self.tip)
         preview = install_mod.update("demo", confirm=False)
-        self.assertEqual((self.tip, "estavel"), (preview["plugin"]["commit"], preview["plugin"]["ref"]))
+        self.assertEqual((self.tip, "stable"), (preview["plugin"]["commit"], preview["plugin"]["ref"]))
         self.assertEqual(
             {
-                "network": ["novo.example"],
+                "network": ["new.example"],
                 "env": [],
-                "paths": ["~/Midia"],
+                "paths": ["~/Media"],
                 "project_write": ["analysis"],
             },
             preview["diff"]["permissions_added"],
         )
         self.assertTrue(preview["diff"]["permissions_increased"])
         install_mod.update("demo", confirm=True, expect=preview["plugin"]["sha256"])
-        self.assertEqual((self.tip, "estavel"), tuple(self.state()["sources"]["demo"][k] for k in ("commit", "ref")))
+        self.assertEqual((self.tip, "stable"), tuple(self.state()["sources"]["demo"][k] for k in ("commit", "ref")))
 
     def test_update_with_commit_pins_a_specific_commit(self):
         repo = self.repo()
@@ -299,11 +299,11 @@ class UpdateFromOriginTests(InstallTestCase):
 
         def refuse(manifest, sha):
             seen.append((manifest["id"], sha))
-            raise ValueError("o índice diz outro sha256")
+            raise ValueError("the index says another sha256")
 
         with self.assertRaises(ValueError) as context:
             install_mod.install_from(git_source.GitSource(str(repo.resolve())), False, verify=refuse)
-        self.assertIn("outro sha256", str(context.exception))
+        self.assertIn("another sha256", str(context.exception))
         self.assertEqual("demo", seen[0][0])
         self.assertEqual([], self.leftover_staging())
         self.assertFalse((self.home / "plugins" / "demo").exists())
@@ -316,16 +316,16 @@ class UpdateFromOriginTests(InstallTestCase):
     def test_origin_extra_is_recorded_and_limited_to_known_keys(self):
         repo = self.repo()
         spec = git_source.GitSource(str(repo.resolve()), self.first)
-        extra = {"marketplace": "loja", "tier": "verified", "index_commit": "a" * 40}
+        extra = {"marketplace": "store", "tier": "verified", "index_commit": "a" * 40}
         preview = install_mod.install_from(spec, False, origin_extra=extra)
         install_mod.install_from(spec, True, preview["plugin"]["sha256"], origin_extra=extra)
         origin = self.state()["sources"]["demo"]
         self.assertEqual(
-            ("loja", "verified", "a" * 40), (origin["marketplace"], origin["tier"], origin["index_commit"])
+            ("store", "verified", "a" * 40), (origin["marketplace"], origin["tier"], origin["index_commit"])
         )
         self.assertEqual("enabled", loader.inventory()[0]["status"])
         with self.assertRaises(ValueError):
-            install_mod.update_from("demo", spec, False, origin_extra={"source": "/outro"})
+            install_mod.update_from("demo", spec, False, origin_extra={"source": "/other"})
 
 
 class OriginStateTests(InstallTestCase):
@@ -345,13 +345,13 @@ class OriginStateTests(InstallTestCase):
                 loader.read_state()
 
     def test_permissions_added_covers_every_permission_key(self):
-        before = {"network": ["a.example"], "env": [], "paths": ["~/Midia/sfx"], "project_write": []}
-        after = {"network": ["a.example"], "env": ["X_TOKEN"], "paths": ["~/Midia"], "project_write": ["analysis"]}
+        before = {"network": ["a.example"], "env": [], "paths": ["~/Media/sfx"], "project_write": []}
+        after = {"network": ["a.example"], "env": ["X_TOKEN"], "paths": ["~/Media"], "project_write": ["analysis"]}
         self.assertEqual(
             {
                 "network": [],
                 "env": ["X_TOKEN"],
-                "paths": ["~/Midia"],
+                "paths": ["~/Media"],
                 "project_write": ["analysis"],
             },
             loader.permissions_added(before, after),
@@ -360,7 +360,7 @@ class OriginStateTests(InstallTestCase):
             {
                 "network": ["a.example"],
                 "env": [],
-                "paths": ["~/Midia/sfx"],
+                "paths": ["~/Media/sfx"],
                 "project_write": [],
             },
             loader.permissions_added(None, before),

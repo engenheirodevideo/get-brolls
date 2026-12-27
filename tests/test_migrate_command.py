@@ -1,4 +1,4 @@
-"""`migrate`: adota o layout 1 num projeto antigo só acrescentando `project.json`."""
+"""`migrate`: adopts layout 1 in an old project just by adding `project.json`."""
 
 import json
 import shutil
@@ -7,19 +7,19 @@ import unittest
 import uuid
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _listing import is_platform_lock
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import layout
 from getbrolls.sdk import schemas
 from getbrolls.sdk.jsonschema import errors
 
-# Infraestrutura de auditoria e trava: `audited()` as grava em qualquer comando que escreve.
+# Audit and lock infrastructure: `audited()` writes them in any command that writes.
 INFRA = {"diagnostics.jsonl", ".command.lock", "getbrolls.log"}
 OLD_ID = str(uuid.uuid4())
-ROTEIRO = "---\ntype: roteiro\ngenero: reels\ntema: Teste\ncliente: acme-corp\n---\n\n## Cena 1\n"
+ROTEIRO = "---\ntype: roteiro\ngenero: reels\ntema: Test\ncliente: acme-corp\n---\n\n## Scene 1\n"
 
 
 def snapshot(root):
@@ -95,7 +95,7 @@ class MigrateCommandTests(unittest.TestCase):
         self.assertEqual(plan["doc"]["id"], doc["id"])
 
     def test_plan_shows_the_id_that_apply_writes(self):
-        for raw in (OLD_ID, OLD_ID.upper(), "proj-antigo", None):
+        for raw in (OLD_ID, OLD_ID.upper(), "old-proj", None):
             with self.subTest(raw=raw):
                 (self.project / "project.json").unlink(missing_ok=True)
                 self.write_manifest({"schema_version": 1, "items": [], **({"project_id": raw} if raw else {})})
@@ -115,7 +115,7 @@ class MigrateCommandTests(unittest.TestCase):
         self.assertTrue(any("lowercase" in note for note in plan["notes"]), plan["notes"])
 
     def test_nonexistent_project_is_refused_and_nothing_is_created(self):
-        ghost = self.base / "nao-existe"
+        ghost = self.base / "missing"
         for action in ("plan", "apply"):
             with self.subTest(action=action):
                 refused = run_cli("migrate", "--action", action, project=ghost, expect=1)
@@ -124,7 +124,7 @@ class MigrateCommandTests(unittest.TestCase):
 
     def test_plan_warns_about_a_user_broll_folder(self):
         (self.project / "broll").mkdir()
-        (self.project / "broll" / "meu-corte.mp4").write_bytes(b"da pessoa")
+        (self.project / "broll" / "my-cut.mp4").write_bytes(b"from the person")
         plan = run_cli("migrate", "--action", "plan", project=self.project)
         self.assertTrue(any("broll/" in note and "final clips" in note for note in plan["notes"]), plan["notes"])
         applied = run_cli("migrate", "--action", "apply", project=self.project)

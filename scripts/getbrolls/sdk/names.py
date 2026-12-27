@@ -1,9 +1,9 @@
-"""Padrão de nome das extensões, num módulo folha.
+"""Name pattern of the extensions, in a leaf module.
 
-Id de plugin, fonte, preset, rota, comando, exportador e resolvedor seguem este padrão.
-Mora aqui, sem importar nada do getbrolls, para que o core (o roteiro, que o `brief`
-importa) o use sem voltar a `sdk.contracts`, que lê o `brief`. `sdk.contracts.NAME_RE`
-é o mesmo objeto.
+The id of a plugin and the name of a source, preset, route, command, exporter and resolver follow
+this pattern. It lives here, importing nothing from getbrolls, so that the core (`roteiro`, which
+`brief` imports) can use it without going back to `sdk.contracts`, which reads `brief`.
+`sdk.contracts.NAME_RE` is the same object.
 """
 
 import re

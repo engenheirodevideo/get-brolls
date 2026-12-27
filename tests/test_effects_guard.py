@@ -1,8 +1,8 @@
-"""Todo efeito colateral de `scripts/getbrolls` passa por `getbrolls.effects` (`_effects_guard`).
+"""Every side effect of `scripts/getbrolls` goes through `getbrolls.effects` (`_effects_guard`).
 
-A varredura é estrutural (AST): nenhuma linha nem mensagem é conferida, só que a primitiva
-(subprocesso, rede, gravação, troca, remoção, pasta, código carregado) está dentro de um
-helper ou de um bloco `with effects.op(...)`, ou leva `# effect-exempt: <motivo>`.
+The scan is structural (AST): no line and no message is checked, only that the primitive
+(subprocess, network, write, replace, delete, folder, loaded code) is inside a helper or a
+`with effects.op(...)` block, or carries `# effect-exempt: <reason>`.
 """
 
 import ast
@@ -10,7 +10,7 @@ import textwrap
 import unittest
 
 import _effects_guard
-import _paths as _test_paths  # também põe `scripts/` no sys.path
+import _paths as _test_paths  # also puts `scripts/` on sys.path
 
 from getbrolls import effects
 
@@ -18,7 +18,7 @@ PACKAGE = _test_paths.ROOT / "scripts" / "getbrolls"
 
 
 def scanned():
-    """`(nome, caminho)` de cada `.py` que a varredura lê: o pacote e os plugins oficiais (que rodam como o core)."""
+    """`(name, path)` of each `.py` the scan reads: the package and the official plugins (which run like the core)."""
     for path in sorted(PACKAGE.rglob("*.py")):
         yield path.relative_to(PACKAGE).as_posix(), path
     for path in sorted(path for root in _test_paths.OFFICIAL_ROOTS for path in root.rglob("*.py")):
@@ -29,7 +29,7 @@ REASON = "only a membership test, nothing is called or written here"
 
 
 def _operation_literals(tree):
-    """Nomes de operação escritos no código: 1º argumento de `effects.op`/`batch` e `operation=`."""
+    """Operation names written in the code: first argument of `effects.op`/`batch` and `operation=`."""
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -59,9 +59,9 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(
             [],
             problems,
-            "Use um helper de `getbrolls.effects` (ou um bloco `with effects.op(...)`): ele grava a linha "
-            "`event=op` no getbrolls.log. Se o lugar não pode logar (recursão no próprio log ou nas travas), "
-            "explique com `# effect-exempt: <motivo>` na linha ou logo acima.",
+            "Use a helper of `getbrolls.effects` (or a `with effects.op(...)` block): it writes the "
+            "`event=op` line to getbrolls.log. If the place cannot log (recursion in the log itself or in the locks), "
+            "explain it with `# effect-exempt: <reason>` on the line or just above it.",
         )
 
     def test_every_operation_named_in_the_package_is_a_known_low_cardinality_name(self):
@@ -78,8 +78,8 @@ class PackageTests(unittest.TestCase):
         for name, path in scanned():
             for row, (_count, reason) in _effects_guard.markers(path.read_text(encoding="utf-8")).items():
                 markers[f"{name}:{row}"] = reason
-        # O log e as travas não podem passar pelo effects (recursão); o resto é leitura ou rede de dentro
-        # de um opener que já loga. Um número que cresce pede revisão, não um teto maior.
+        # The log and the locks cannot go through effects (recursion); the rest is reading, or network inside
+        # an opener that already logs. A growing number asks for a review, not for a higher limit.
         self.assertLessEqual(len(markers), 30, markers)
         self.assertTrue(all(not _effects_guard.weak(reason) for reason in markers.values()), markers)
 
@@ -105,7 +105,7 @@ class GuardSelfTests(unittest.TestCase):
                 effects.unlink(path, missing_ok=True)
                 effects.mkdir(path, exist_ok=True)
             """
-        self.assertEqual([(row, "sem effects") for row in range(6, 11)], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in range(6, 11)], self.guard(source))
 
     def test_aliases_are_flagged(self):
         source = """\
@@ -122,7 +122,7 @@ class GuardSelfTests(unittest.TestCase):
                 copy2(a, b)
                 import_module(a)
             """
-        self.assertEqual([(row, "sem effects") for row in range(7, 13)], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in range(7, 13)], self.guard(source))
 
     def test_getattr_forms_and_values_are_flagged(self):
         source = """\
@@ -135,7 +135,7 @@ class GuardSelfTests(unittest.TestCase):
                 callbacks = (os.unlink, shutil.rmtree)
                 return map(os.remove, [path])
             """
-        self.assertEqual([(row, "sem effects") for row in range(4, 9)], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in range(4, 9)], self.guard(source))
 
     def test_a_primitive_inside_an_effects_block_is_covered_even_in_a_multi_item_with(self):
         source = """\
@@ -150,7 +150,7 @@ class GuardSelfTests(unittest.TestCase):
                 with path.open("wb") as out:
                     out.write(data)
             """
-        self.assertEqual([(9, "sem effects")], self.guard(source))
+        self.assertEqual([(9, "without effects")], self.guard(source))
 
     def test_writes_are_told_apart_from_reads(self):
         source = """\
@@ -170,7 +170,7 @@ class GuardSelfTests(unittest.TestCase):
                 os.open(path, WRITE)
                 path.replace(path)
             """
-        self.assertEqual([(row, "sem effects") for row in range(12, 16)], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in range(12, 16)], self.guard(source))
 
     def test_network_server_code_and_signals_are_flagged(self):
         source = """\
@@ -190,7 +190,7 @@ class GuardSelfTests(unittest.TestCase):
                 proc.terminate()
                 proc.kill()
             """
-        self.assertEqual([(row, "sem effects") for row in range(6, 16)], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in range(6, 16)], self.guard(source))
 
     def test_annotations_are_not_calls(self):
         source = """\
@@ -214,7 +214,7 @@ class GuardSelfTests(unittest.TestCase):
                     a,
                 )  # effect-exempt: REASON
             """
-        self.assertEqual([(6, "marcador cobre 1 de 2")], self.guard(source))
+        self.assertEqual([(6, "marker covers 1 of 2")], self.guard(source))
 
     def test_a_vague_reason_or_a_marker_with_nothing_to_cover_does_not_count(self):
         source = """\
@@ -226,7 +226,7 @@ class GuardSelfTests(unittest.TestCase):
                 return a  # effect-exempt: REASON
             """
         self.assertEqual(
-            [(3, "motivo vago"), (4, "motivo vago"), (5, "motivo vago"), (6, "marcador sem primitiva")],
+            [(3, "vague reason"), (4, "vague reason"), (5, "vague reason"), (6, "marker without a primitive")],
             self.guard(source),
         )
 
@@ -244,7 +244,7 @@ class GuardSelfTests(unittest.TestCase):
                 with effects.anything_at_all(p):
                     os.unlink(p)
             """
-        self.assertEqual([(11, "sem effects")], self.guard(source))
+        self.assertEqual([(11, "without effects")], self.guard(source))
 
     def test_a_block_grants_files_and_only_its_own_area(self):
         source = """\
@@ -264,7 +264,7 @@ class GuardSelfTests(unittest.TestCase):
                     p.open("xb").write(response.read())
                     exec("x")
             """
-        self.assertEqual([(8, "sem effects"), (9, "sem effects"), (15, "sem effects")], self.guard(source))
+        self.assertEqual([(8, "without effects"), (9, "without effects"), (15, "without effects")], self.guard(source))
 
     def test_an_operation_that_is_not_a_literal_name_is_refused(self):
         source = """\
@@ -279,7 +279,8 @@ class GuardSelfTests(unittest.TestCase):
                     pass
             """
         self.assertEqual(
-            [(4, "operação não literal"), (5, "sem effects"), (8, "operação não literal")], self.guard(source)
+            [(4, "operation is not a literal"), (5, "without effects"), (8, "operation is not a literal")],
+            self.guard(source),
         )
 
     def test_a_function_defined_inside_a_block_is_not_granted(self):
@@ -295,7 +296,7 @@ class GuardSelfTests(unittest.TestCase):
                     os.replace(p, p)
                 return later, cb
             """
-        self.assertEqual([(7, "sem effects"), (8, "sem effects")], self.guard(source))
+        self.assertEqual([(7, "without effects"), (8, "without effects")], self.guard(source))
 
     def test_o_noctty_is_a_read_flag_but_does_not_hide_a_write(self):
         source = """\
@@ -311,7 +312,7 @@ class GuardSelfTests(unittest.TestCase):
                 os.open(path, WRITE)
                 os.open(path, CREATE)
             """
-        self.assertEqual([(row, "sem effects") for row in range(8, 12)], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in range(8, 12)], self.guard(source))
 
     def test_flags_widened_with_an_augmented_or_count_as_a_write(self):
         source = """\
@@ -324,7 +325,7 @@ class GuardSelfTests(unittest.TestCase):
                 flags = os.O_RDONLY
                 return os.open(p, flags)
             """
-        self.assertEqual([(5, "sem effects")], self.guard(source))
+        self.assertEqual([(5, "without effects")], self.guard(source))
 
     def test_a_module_or_an_opener_bound_to_another_name_is_followed(self):
         source = """\
@@ -336,7 +337,7 @@ class GuardSelfTests(unittest.TestCase):
                 o = urllib.request.build_opener()
                 return o.open(u)
             """
-        self.assertEqual([(5, "sem effects"), (7, "sem effects")], self.guard(source))
+        self.assertEqual([(5, "without effects"), (7, "without effects")], self.guard(source))
 
     def test_process_temp_and_code_primitives_are_flagged(self):
         source = """\
@@ -361,7 +362,7 @@ class GuardSelfTests(unittest.TestCase):
                 os.fdopen(3, "wb")
             """
         rows = [5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19]
-        self.assertEqual([(row, "sem effects") for row in rows], self.guard(source))
+        self.assertEqual([(row, "without effects") for row in rows], self.guard(source))
 
     def test_a_marker_inside_a_string_does_not_count(self):
         source = """\
@@ -369,7 +370,7 @@ class GuardSelfTests(unittest.TestCase):
             def f(a):
                 return os.unlink(a), "# effect-exempt: REASON"
             """
-        self.assertEqual([(3, "sem effects")], self.guard(source))
+        self.assertEqual([(3, "without effects")], self.guard(source))
 
 
 if __name__ == "__main__":

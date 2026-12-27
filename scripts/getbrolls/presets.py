@@ -1,9 +1,9 @@
-"""Condições genéricas por fonte para `permit --preset`.
+"""Generic conditions per source for `permit --preset`.
 
-Um preset **não é licença**: ele grava o que a fonte costuma dizer e obriga quem
-assina a conferir a página do item, porque só ela diz a condição real daquele
-vídeo. Por isso todo texto termina em "check the source page: <url>" e
-`fetch` continua exigindo a aprovação humana separada.
+A preset **is not a license**: it records what the source usually says and requires whoever
+signs to check the page of the item, because only that page states the real condition of that
+video. That is why every text ends with "check the source page: <url>" and
+`fetch` still requires the separate human approval.
 """
 
 PERMIT_PRESETS = {
@@ -56,14 +56,14 @@ PERMIT_PRESETS = {
 
 
 def register_builtins(registry):
-    """Registra cada preset embutido de permit no registro do SDK."""
+    """Register each built-in `permit` preset in the SDK registry."""
     for name, row in PERMIT_PRESETS.items():
         registry.add_preset(name, row["url"], row["text"])
 
 
 def names():
-    """Nomes aceitos por `permit --preset`. Lê os manifestos dos plugins habilitados,
-    sem executar código deles: a CLI monta o parser antes de qualquer comando."""
+    """Names accepted by `permit --preset`. It reads the manifests of the enabled plugins,
+    without running their code: the CLI builds the parser before any command."""
     from .sdk import loader
 
     try:
@@ -74,8 +74,8 @@ def names():
 
 
 def get(name):
-    """`{"url", "text"}` do preset. Preset de plugin: o texto sai saneado e marcado como
-    informado pelo plugin — nunca uma declaração ou outra evidência forjada."""
+    """`{"url", "text"}` of the preset. Plugin preset: the text comes out sanitized and marked as
+    reported by the plugin, never as a declaration or other forged evidence."""
     from .sdk import registry_state
     from .sdk.contracts import CORE
 

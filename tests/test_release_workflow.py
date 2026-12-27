@@ -1,10 +1,10 @@
-"""Os blocos `run:` de `.github/workflows/release.yml`, executados com `gh` e `curl` de mentira.
+"""The `run:` blocks of `.github/workflows/release.yml`, executed with a fake `gh` and a fake `curl`.
 
-Cada cenário roda os dois jobs na ordem do runner (para no primeiro passo que falha, como o
-Actions) com um `RUNNER_TEMP` por job, `GITHUB_ENV` repassado entre passos e o mesmo
-`bash --noprofile --norc -eo pipefail` do runner. O build é trocado por arquivos sintéticos
-com os nomes da versão; o resto dos passos de shell roda como está. Também roda no bash do
-sistema (3.2 no macOS), onde expandir um array vazio com `set -u` falha.
+Each scenario runs the two jobs in the order of the runner (it stops at the first step that fails, as
+Actions does) with one `RUNNER_TEMP` per job, `GITHUB_ENV` passed on between steps and the same
+`bash --noprofile --norc -eo pipefail` as the runner. The build is replaced with synthetic files
+that carry the names of the version; the other shell steps run as they are. It also runs in the bash of
+the system (3.2 on macOS), where expanding an empty array under `set -u` fails.
 """
 
 import json
@@ -25,7 +25,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 TAG = "v2.6.3"
 VERSION = "2.6.3"
 BUILD_STEP = "Build sdist and wheel outside the checkout"
-# Passos que precisam de rede, apt, uv ou da suíte: ficam de fora da simulação.
+# Steps that need the network, apt, uv or the suite: they stay out of the simulation.
 NOT_SIMULATED = frozenset(
     {
         "Install FFmpeg (the contact-sheet tests need it)",
@@ -38,7 +38,7 @@ NOT_SIMULATED = frozenset(
 )
 UPLOAD_STEP = "Upload the files to the draft release"
 VERIFY_STEP = "Verify the release assets"
-# Antes do bash 4, `"${a[@]}"` com o array vazio falha sob `set -u`.
+# Before bash 4, `"${a[@]}"` with an empty array fails under `set -u`.
 BASH_WITH_SAFE_EMPTY_ARRAYS = 4
 PUBLISH_STEP = "Publish the release"
 
@@ -65,7 +65,7 @@ def _bash_major(shell: str) -> int:
 
 
 class Run:
-    """Uma execução do workflow (os dois jobs) contra o estado do `gh` de mentira."""
+    """One run of the workflow (the two jobs) against the state of the fake `gh`."""
 
     def __init__(self, base: Path, shell: str, tag: str = TAG, version: str = VERSION):
         self.base = base
@@ -90,7 +90,7 @@ class Run:
         self.results: list[tuple[str, str, int, str]] = []
 
     def files(self, sdist: bytes = b"sdist bytes\n", wheel: bytes = b"wheel bytes\n") -> dict[str, bytes]:
-        """Conteúdo sintético do sdist e do wheel desta versão."""
+        """Synthetic content of the sdist and the wheel of this version."""
         names = _names(self.version)
         return {names[0]: sdist, names[1]: wheel}
 
@@ -130,7 +130,7 @@ class Run:
                 continue
             if step.name == BUILD_STEP:
                 (runner_temp / "dist").mkdir()
-                (runner_temp / "dist" / ".gitignore").write_text("*\n", encoding="utf-8")  # o que o `uv build` deixa
+                (runner_temp / "dist" / ".gitignore").write_text("*\n", encoding="utf-8")  # what `uv build` leaves
                 for name, data in built.items():
                     (runner_temp / "dist" / name).write_bytes(data)
                 continue
@@ -155,19 +155,19 @@ class Run:
         return True
 
     def workflow(self, built: dict[str, bytes] | None = None) -> bool:
-        """Os jobs `release` e `assets`, na ordem; `assets` só roda se `release` passou."""
+        """The jobs `release` and `assets`, in order; `assets` only runs if `release` passed."""
         self.results = []
         built = built if built is not None else self.files()
         return self._job("release", built) and self._job("assets", built)
 
-    # -- estado do gh de mentira -------------------------------------------------------
+    # -- state of the fake gh ----------------------------------------------------------
 
     def gh_state(self) -> dict:
-        """Estado atual do `gh` de mentira."""
+        """Current state of the fake `gh`."""
         return load_state(self.state)
 
     def seed(self, *, draft: bool, assets: dict[str, bytes], fail_upload: str | None = None) -> None:
-        """Começa com uma release desta tag já existente."""
+        """Start with a release of this tag that already exists."""
         state = load_state(self.state)
         release = {"id": 1, "tag": self.tag, "draft": draft, "prerelease": False, "assets": list(assets)}
         state["releases"] = [release]
@@ -179,26 +179,26 @@ class Run:
         save_state(self.state, state)
 
     def set_fail_upload(self, name: str | None) -> None:
-        """Faz o envio deste arquivo falhar (ou volta ao normal com None)."""
+        """Make the upload of this file fail (or go back to normal with None)."""
         state = load_state(self.state)
         state["fail_upload"] = name
         save_state(self.state, state)
 
     def assets(self, release: dict) -> dict[str, bytes]:
-        """Bytes de cada arquivo anexado à release."""
+        """Bytes of each file attached to the release."""
         return {name: (asset_dir(self.state, release) / name).read_bytes() for name in release["assets"]}
 
     def calls(self, action: str) -> list[dict]:
-        """Chamadas `gh release <action>` recebidas até agora."""
+        """The `gh release <action>` calls received so far."""
         return [call for call in self.gh_state()["calls"] if call["action"] == action]
 
     def failed_step(self) -> str | None:
-        """Nome do passo que falhou na última execução."""
+        """Name of the step that failed in the last run."""
         failed = [name for _job, name, code, _output in self.results if code != 0]
         return failed[0] if failed else None
 
     def output(self, name: str) -> str:
-        """Saída do passo `name` na última execução."""
+        """Output of the step `name` in the last run."""
         return next(output for _job, step, _code, output in self.results if step == name)
 
 
@@ -207,7 +207,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         release = WORKFLOW.read_text(encoding="utf-8")
         tests = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         pinned = re.search(r"actions/checkout@[0-9a-f]{40}", tests)
-        self.assertIsNotNone(pinned, "test.yml sem actions/checkout fixado por SHA de 40 dígitos")
+        self.assertIsNotNone(pinned, "test.yml without actions/checkout pinned by a 40-digit SHA")
         assert pinned is not None
         checkout = pinned.group(0)
         self.assertIn(checkout, release)
@@ -218,30 +218,30 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
             "gh release view",
             "--verify-tag",
-            # Corpo fixo da release: versão e o README da própria tag, sem extrair notas de arquivo.
+            # Fixed body of the release: the version and the README of the tag itself, with no notes taken from a file.
             '--notes "',
             "/blob/$TAG/README.md",
-            # A verificação do release é o preflight, chamado contra a
-            # árvore já checada (na tag push, é o próprio commit da tag):
-            # versão coerente, docs e suíte offline ficam dentro dele
-            # (tests/test_repository.py confere o script em si).
+            # The check of the release is the preflight, called against the
+            # tree already checked out (on a tag push, the commit of the tag itself):
+            # version coherence, docs and the offline suite are inside it
+            # (tests/test_repository.py checks the script itself).
             "bash scripts/preflight.sh",
             '--version "$VERSION"',
             "--prerelease",
         ):
             self.assertIn(marker, release, marker)
-        # Disparo manual validaria um commit diferente da tag publicada;
-        # só o push de tag pode acionar o release.
+        # A manual trigger would validate a commit other than the published tag;
+        # only a tag push can start the release.
         self.assertNotIn("workflow_dispatch", release)
-        # O comentário da versão acompanha a Action; o contrato é só o SHA de 40 dígitos.
-        # Action que o test.yml também usa repete o mesmo SHA de lá.
+        # The comment with the version follows the Action; the contract is only the 40-digit SHA.
+        # An Action that test.yml also uses repeats the same SHA from there.
         used = [line.split("uses:", 1)[1].strip() for line in release.splitlines() if "uses:" in line]
         for entry in used:
             action = re.sub(r"\s*#.*$", "", entry)
-            self.assertRegex(action, r"@[0-9a-f]{40}$", f"{action} sem SHA de 40 dígitos")
+            self.assertRegex(action, r"@[0-9a-f]{40}$", f"{action} without a 40-digit SHA")
             name = action.split("@", 1)[0]
             if f"{name}@" in tests:
-                self.assertIn(action, tests, f"{action} fixado por SHA diferente do test.yml")
+                self.assertIn(action, tests, f"{action} pinned by a SHA other than the one in test.yml")
         self.assertIn("actions/attest-build-provenance", release)
         self.assertIn("id-token: write", release)
         self.assertNotIn("--notes-file", release)
@@ -249,30 +249,30 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
     def test_release_workflow_pins_python_and_scopes_the_token(self):
         release = WORKFLOW.read_text(encoding="utf-8")
         release_job = release.split("\n  assets:\n", 1)[0]
-        # A suíte do preflight roda no Python fixado pelo setup-python, não no Python do sistema do runner.
+        # The suite of the preflight runs on the Python pinned by setup-python, not on the system Python of the runner.
         setup = release_job.find("actions/setup-python@")
-        self.assertNotEqual(-1, setup, "job release sem actions/setup-python")
+        self.assertNotEqual(-1, setup, "job release without actions/setup-python")
         self.assertLess(setup, release_job.index("bash scripts/preflight.sh"))
         self.assertIn("python-version: '3.13'", release_job[setup:])
-        # O token só existe no `env` dos passos que chamam `gh` (indentação de passo, não de job).
+        # The token exists only in the `env` of the steps that call `gh` (indentation of a step, not of a job).
         lines = release.splitlines()
         token_lines = [index for index, line in enumerate(lines) if "GH_TOKEN:" in line]
         self.assertTrue(token_lines)
         for index in token_lines:
-            self.assertTrue(lines[index].startswith(" " * 10), f"GH_TOKEN fora do env de passo: {lines[index]!r}")
+            self.assertTrue(lines[index].startswith(" " * 10), f"GH_TOKEN outside the env of a step: {lines[index]!r}")
             step = "\n".join(lines[index : index + 30]).split("\n      - ", 1)[0]
-            self.assertRegex(step, r"gh (?:api|release)|read_release", f"GH_TOKEN sem chamada gh na linha {index + 1}")
-        # Nenhum checkout deixa credencial gravada no .git: nenhum passo seguinte usa git autenticado.
+            self.assertRegex(step, r"gh (?:api|release)|read_release", f"GH_TOKEN with no gh call at line {index + 1}")
+        # No checkout leaves a credential written in .git: no later step uses authenticated git.
         checkouts = release.count("actions/checkout@")
         self.assertEqual(checkouts, release.count("persist-credentials: false"))
-        # E todo passo que chama `gh` tem o token no próprio `env`.
+        # And every step that calls `gh` has the token in its own `env`.
         for step in release.split("\n      - ")[1:]:
             calls_gh = bool(re.search(r"gh (?:api|release)|read_release|curl --disable", step))
             self.assertEqual(calls_gh, "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in step, step[:80])
 
     def test_release_workflow_publishes_only_a_verified_draft(self):
-        """A release nasce rascunho e só vira pública no último passo, depois de os arquivos conferirem."""
-        # O job `pypi` vem depois e só lê a release já pública (tests/test_pypi_publish.py).
+        """The release starts as a draft and only goes public in the last step, after the files match."""
+        # The `pypi` job comes later and only reads the release that is already public (tests/test_pypi_publish.py).
         release = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[0]
         steps = release.split("\n      - ")[1:]
         names = [re.match(r"(?:name: (.+)|uses: )", step) for step in steps]
@@ -310,12 +310,12 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn('releases/$RELEASE_ID" -F draft=false', publish_step)
         for guard in ('"${ASSETS_VERIFIED:-}"', "read_release", "cmp ", 'if [ "$RELEASE_STATE" = draft ]'):
             self.assertLess(publish_step.index(guard), publish_step.index("gh api --method PATCH"))
-        # Array vazio sob `set -u` no bash 3.2: só a expansão guardada.
+        # Empty array under `set -u` in bash 3.2: only the guarded expansion.
         self.assertIn('${PRERELEASE[@]+"${PRERELEASE[@]}"}', release)
         self.assertIsNone(re.search(r'(?<!\+)"\$\{PRERELEASE\[@\]\}"(?!\})', release))
 
     def test_release_workflow_smoke_tests_the_files_it_publishes(self):
-        """O smoke instala os arquivos do build; o mesmo conjunto é atestado, enviado e conferido."""
+        """The smoke test installs the files of the build; the same set is attested, uploaded and checked."""
         release = WORKFLOW.read_text(encoding="utf-8")
         assets_job = release.split("\n  assets:\n", 1)[1]
         steps = assets_job.split("\n      - ")[1:]
@@ -324,7 +324,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("GB_REQUIRE_WHEEL_TESTS: '1'", smoke)
         self.assertEqual(1, assets_job.count("uv build"))
         self.assertIn('uv build -o "$RUNNER_TEMP/dist" .', assets_job)
-        # Nenhuma outra instalação do wheel fora do próprio smoke.
+        # No other installation of the wheel outside the smoke test itself.
         self.assertNotIn("uv pip install", assets_job)
         self.assertNotIn("GB_TEST_WHEEL_PYTHON", assets_job)
         order = [
@@ -335,15 +335,15 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             assets_job.index("https://uploads.github.com/"),
         ]
         self.assertEqual(sorted(order), order)
-        # Atesta só os dois arquivos conferidos, pelos sha256 gravados: um glob da pasta de saída do build
-        # pegaria também o `.gitignore` que o `uv build` grava lá.
+        # It attests only the two checked files, by the recorded sha256: a glob of the output folder of the build
+        # would also take the `.gitignore` that `uv build` writes there.
         self.assertIn("subject-checksums: ${{ runner.temp }}/dist.sha256", assets_job)
         self.assertNotIn("subject-path", assets_job)
         self.assertIn('for name in "$SDIST_NAME" "$WHEEL_NAME"', assets_job)
         self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets_job)
 
 
-@unittest.skipIf(os.name == "nt", "os blocos run: do release rodam no bash do runner Linux")
+@unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
 class ReleaseWorkflowSimulationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-release-sim-"))
@@ -351,7 +351,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
 
     def each_shell(self):
         shells = _shells()
-        self.assertTrue(shells, "sem bash para executar os passos")
+        self.assertTrue(shells, "no bash to execute the steps")
         for index, shell in enumerate(shells):
             with self.subTest(shell=shell):
                 base = self.tmp / f"shell-{index}"
@@ -391,7 +391,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assert_no_upload_to_a_published_release(run)
 
     def test_a_prerelease_version_cannot_pass_the_real_version_gate(self):
-        """O preflight e o `bump_version` de verdade recusam versão com sufixo: pré-lançamento não publica."""
+        """The real preflight and `bump_version` refuse a version with a suffix: a prerelease is not published."""
         tag_version = "2.7.0-rc.1"
         bump = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "bump_version.py"), tag_version, "--check"],
@@ -404,7 +404,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         self.assertIn("the version is not valid", bump.stderr)
         shell = shutil.which("bash")
         if not shell:
-            self.skipTest("bash ausente no PATH")
+            self.skipTest("no bash in the PATH")
         preflight = subprocess.run(
             [shell, str(ROOT / "scripts" / "preflight.sh"), "--version", tag_version],
             capture_output=True,
@@ -421,8 +421,8 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         self.assertIn("PREFLIGHT FAILED: version coherence", preflight.stderr)
 
     def test_prerelease_tag_is_created_as_a_draft_prerelease(self):
-        # Defesa em profundidade: se o preflight deixasse passar uma versão com sufixo, a release sairia marcada
-        # como pré-lançamento (e o job pypi não roda: ver `stable` em test_pypi_publish).
+        # Defense in depth: if the preflight let a version with a suffix through, the release would come out marked
+        # as a prerelease (and the pypi job does not run: see `stable` in test_pypi_publish).
         for index, shell in enumerate(_shells()):
             with self.subTest(shell=shell):
                 base = self.tmp / f"pre-{index}"
@@ -443,7 +443,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertFalse(run.workflow())
             self.assertEqual(UPLOAD_STEP, run.failed_step())
             (release,) = run.gh_state()["releases"]
-            self.assertTrue(release["draft"], "release ficou pública sem os arquivos")
+            self.assertTrue(release["draft"], "the release went public without the files")
             self.assertEqual([sdist], release["assets"])
             self.assertEqual([], run.calls("edit"))
             self.assertEqual([], run.calls("download"))
@@ -460,7 +460,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual(run.files(), run.assets(release))
             self.assertEqual(1, len(run.calls("create")))
             self.assertEqual(1, len(run.calls("edit")))
-            # O sdist íntegro fica no rascunho e só o wheel é reenviado.
+            # The intact sdist stays in the draft and only the wheel is uploaded again.
             sent = [call["argv"][-1].split("?name=")[1] for call in run.calls("upload")]
             sdist, wheel = _names(VERSION)
             self.assertEqual([sdist, wheel, wheel], sent)
@@ -507,7 +507,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             run.seed(draft=True, assets={"notes.txt": b"x\n"})
             self.assertFalse(run.workflow())
             self.assertEqual(VERIFY_STEP, run.failed_step())
-            # O erro diz o que fazer: tirar o arquivo a mais do rascunho e rodar de novo.
+            # The error says what to do: take the extra file out of the draft and run again.
             output = run.output(VERIFY_STEP)
             self.assertIn("remove only the attached files that are extra or do not match", output)
             self.assertIn("run this workflow again", output)
@@ -520,7 +520,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             run.seed(draft=True, assets={f"{sdist}.bak": b"x\n"})
             self.assertFalse(run.workflow())
             self.assertEqual(VERIFY_STEP, run.failed_step())
-            # O nome é comparado inteiro: o anexo extra não dispensa o envio do sdist.
+            # The whole name is compared: the extra attached file does not replace the upload of the sdist.
             sent = sorted(call["argv"][-1].split("?name=")[1] for call in run.calls("upload"))
             self.assertEqual(sorted([sdist, wheel]), sent)
             (release,) = run.gh_state()["releases"]
@@ -606,7 +606,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
     def test_create_step_runs_on_bash_3_without_prerelease(self):
         old = [shell for shell in _shells() if _bash_major(shell) < BASH_WITH_SAFE_EMPTY_ARRAYS]
         if not old:
-            self.skipTest("sem bash 3.x nesta máquina (o /bin/bash do macOS é 3.2)")
+            self.skipTest("no bash 3.x on this machine (/bin/bash on macOS is 3.2)")
         run = Run(self.tmp, old[0])
         self.assertTrue(run.workflow(), run.results)
         self.assertNotIn("unbound variable", "".join(output for *_rest, output in run.results))

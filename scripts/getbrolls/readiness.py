@@ -1,8 +1,8 @@
-"""O que o `doctor` e o `setup --check` sondam: executáveis obrigatórios e opcionais, pins, dados da instalação
-e o veredito humano. A sondagem é uma só (`readiness_probe`), para o `ready` dos dois bater."""
+"""What `doctor` and `setup --check` probe: required and optional executables, pins, installation data
+and the human verdict. There is only one probe (`readiness_probe`), so that both give the same `ready`."""
 
 # pylint: disable=fixme
-# `fixme` é o comentário "Todo executável..." (não é um TODO de verdade, é o nome da variável).
+# `fixme`: no comment here is an open task; it covered an earlier wording that pylint read as a task mark.
 
 import os
 import re
@@ -15,13 +15,13 @@ from .bootstrap_messages import MIN_NODE_MAJOR, NODE_TOO_OLD, STEP_TIMEOUT_S
 from .bootstrap_steps import _install_env
 from .errors import DataRootError
 
-# Raiz real da skill/plugin: o comando sugerido não pode depender da pasta atual.
+# Real root of the skill/plugin: the suggested command cannot depend on the current folder.
 INSTALLER = _paths.installer_hint()
-# O que fazer quando os arquivos de dados existem mas não abrem: nenhum reinstalar resolve.
+# The fix when the data files exist but do not open: reinstalling never solves it.
 DATA_PERMISSION_FIX = "Check the permissions of the getbrolls data folder (`install.data_root`) and try again."
 SYSTEM_TOOLS = "install it with the package manager of your system; see docs/GUIDE.md#installation"
 
-# Executável obrigatório → (comando que resolve, impacto real da ausência).
+# Required executable → (command that solves it, real impact of its absence).
 REQUIRED_EXECUTABLES = {
     "ffmpeg": (SYSTEM_TOOLS, "Preview, cut and verification are not available without it"),
     "ffprobe": (SYSTEM_TOOLS, "Preview, cut and verification are not available without it"),
@@ -32,7 +32,7 @@ REQUIRED_EXECUTABLES = {
     "playwright-cli": (INSTALLER, "Instagram is not available without it"),
 }
 
-# Ausência esperada em parte dos ambientes: não bloqueia o fluxo principal.
+# Absence expected in some environments: it does not block the main flow.
 OPTIONAL_EXECUTABLES = {
     "deno": "Alternative to Node for the EJS runtime only",
     "bash": "Only for the optional YouTube helpers; the CLI does not depend on it",
@@ -44,12 +44,12 @@ OPTIONAL_KEYS = {
 }
 
 
-# Todo executável que o doctor sonda: obrigatórios mais opcionais, sem duplicar.
+# Every executable that the doctor probes: the required ones plus the optional ones, without duplicates.
 PROBED_EXECUTABLES = tuple(sorted(set(REQUIRED_EXECUTABLES) | set(OPTIONAL_EXECUTABLES)))
 
 
 def doctor_overrides():
-    """Pins válidos e pins inválidos: um pin quebrado não derruba o diagnóstico."""
+    """Valid pins and invalid pins: a broken pin does not bring down the diagnosis."""
     from getbrolls.config import PATH_KEYS, pin_override
 
     active = {}
@@ -66,13 +66,13 @@ def doctor_overrides():
 
 
 def doctor_resolved(overrides):
-    """Executável absoluto realmente usado por ferramenta, ou None quando ausente."""
+    """Absolute executable actually used for each tool, or None when it is missing."""
     from getbrolls.config import TOOL_PATH_KEYS
 
     resolved = {}
     for name in PROBED_EXECUTABLES:
         if name == "yt-dlp":
-            # O que `social.command()` usaria (pin, venv, PATH), nunca o PATH na frente da venv.
+            # What `social.command()` would use (pin, venv, PATH), never the PATH ahead of the venv.
             from .social import ytdlp_in_use
 
             try:
@@ -89,19 +89,19 @@ def doctor_resolved(overrides):
 
 
 def data_fix():
-    """Como repor os arquivos de dados, em texto: a cópia da tag no checkout (o instalador não repõe arquivo do
-    repositório), reinstalar no pacote."""
+    """How to put the data files back, in words: the copy of the tag in a checkout (the installer does not restore a
+    file of the repository), a reinstall in the package."""
     return _paths.CHECKOUT_RESTORE if _paths.origin() == "checkout" else _paths.REINSTALL_HINT + "."
 
 
 def data_commands():
-    """O comando que repõe os arquivos de dados, executável como está; no checkout a escolha é da pessoa (clonar de
-    novo ou reinstalar o plugin) e fica só no texto de `data_fix`."""
+    """The command that puts the data files back, ready to run as it is; in a checkout the choice is the person's
+    (clone again or reinstall the plugin) and stays only in the text of `data_fix`."""
     return [] if _paths.origin() == "checkout" else [_paths.REINSTALL_COMMAND]
 
 
 def data_problems():
-    """(faltam, sem permissão de leitura) dos arquivos de dados; todos faltam sem a pasta."""
+    """(missing, no read permission) of the data files; all of them are missing without the folder."""
     try:
         return _paths.data_inventory()
     except DataRootError:
@@ -109,14 +109,14 @@ def data_problems():
 
 
 def data_problem_notes(missing, unreadable):
-    """As frases do `doctor` e do `setup --check` para os dados: o que falta e o que não abre."""
+    """The sentences of `doctor` and `setup --check` about the data: what is missing and what does not open."""
     notes = ["Missing: " + ", ".join(missing)] if missing else []
     return notes + (["No read permission: " + ", ".join(unreadable)] if unreadable else [])
 
 
 def node_problem(version, ran=True):
-    """Por que o Node não serve ao Playwright CLI, ou `None`: a regra única do `setup` (antes de montar a `.tools`),
-    do `setup --check` e do `doctor`. `version` é a última linha de `node --version`; `ran` diz se ele saiu 0."""
+    """Why Node does not work for the Playwright CLI, or `None`: the single rule of `setup` (before it builds `.tools`),
+    `setup --check` and `doctor`. `version` is the last line of `node --version`; `ran` says whether it exited 0."""
     match = re.match(r"v?(\d+)\.", version or "") if ran else None
     if match and int(match.group(1)) >= MIN_NODE_MAJOR:
         return None
@@ -124,7 +124,7 @@ def node_problem(version, ran=True):
 
 
 def _node_version_problem(node):
-    """`node_problem` do Node em `node`, rodando `node --version` (sem shell, tempo curto)."""
+    """`node_problem` of the Node in `node`, running `node --version` (no shell, short timeout)."""
     try:
         done = effects.run(
             [node, "--version"],
@@ -143,14 +143,14 @@ def _node_version_problem(node):
 
 
 def readiness_probe():
-    """A sondagem que decide o `ready` do `doctor` e do `setup --check`: pins, engine social
-    e a presença de cada executável sondado, pela mesma regra nos dois.
+    """The probe that decides the `ready` of `doctor` and of `setup --check`: pins, social engine
+    and the presence of each probed executable, by the same rule in both.
 
-    O quinto item é `{executável: motivo}` de quem está no PATH mas não serve (o Node abaixo do mínimo),
-    que também sai como ausente em `executables`."""
+    The fifth item is `{executable: reason}` for what is in PATH but does not work (a Node below the minimum),
+    which also comes out as missing in `executables`."""
     from .social import doctor as social_doctor
 
-    # Pin inválido vira item de `missing`, não morte do diagnóstico.
+    # An invalid pin becomes an item in `missing`; it does not end the diagnosis.
     overrides, pin_problems = doctor_overrides()
     try:
         social = social_doctor()
@@ -169,8 +169,8 @@ def readiness_probe():
 
 
 def _judge_ytdlp(social):
-    """O yt-dlp em uso só conta se funciona: a venv dele importa o `yt_dlp` e, sem venv
-    em uso, nenhuma venv gerenciada ficou pela metade (`venv_state.ytdlp_problem`)."""
+    """The yt-dlp in use only counts if it works: its venv imports `yt_dlp` and, with no venv
+    in use, no managed venv was left half done (`venv_state.ytdlp_problem`)."""
     problem = venv_state.ytdlp_problem(social.get("source"), social.get("executable"))
     if problem:
         social["installed"] = False
@@ -178,8 +178,8 @@ def _judge_ytdlp(social):
 
 
 def doctor_summary(executables, pins=(), data_missing=(), data_unreadable=(), problems=None):
-    """Veredito humano do doctor: o que funciona, o que falta e o que é opcional; `problems` troca a nota de um
-    executável que está no PATH mas não serve (ver `readiness_probe`)."""
+    """Human verdict of the doctor: what works, what is missing and what is optional; `problems` replaces the note of
+    an executable that is in PATH but does not work (see `readiness_probe`)."""
     problems = problems or {}
     ok = sorted(name for name, present in executables.items() if present)
     missing = [
@@ -192,7 +192,7 @@ def doctor_summary(executables, pins=(), data_missing=(), data_unreadable=(), pr
         if not executables.get(name)
     ]
     missing += list(pins)
-    # Um `item` por linha: o arquivo que falta e o que não abre têm conserto diferente.
+    # One `item` per line: a missing file and one that does not open have different fixes.
     rows = {
         "Missing": ("installation data", data_fix()),
         "No read permission": ("installation data (no permission)", DATA_PERMISSION_FIX),
@@ -211,8 +211,8 @@ PLUGIN_PROBLEM_STATUSES = ("failed", "suspended", "invalid", "incompatible")
 
 
 def doctor_plugin_problems(rows):
-    """Uma linha para o `summary` quando algum plugin não carregou: quem lê
-    só o veredito vê a falha sem abrir `plugins[]`. `None` quando está tudo certo."""
+    """One line for the `summary` when some plugin did not load: whoever reads only
+    the verdict sees the failure without opening `plugins[]`. `None` when everything is fine."""
     broken = [row for row in rows if row.get("status") in PLUGIN_PROBLEM_STATUSES]
     if not broken:
         return None
@@ -264,7 +264,7 @@ def doctor_contact_sheet(ffmpeg_present):
 
 
 def _local_playwright(root=None):
-    """Playwright CLI instalado em `.tools`, ou None quando não há um."""
+    """Playwright CLI installed in `.tools`, or None when there is none."""
     if root is not None:
         bin_dir = Path(root) / ".tools/node_modules/.bin"
     else:
@@ -277,7 +277,7 @@ def _local_playwright(root=None):
 
 
 def _doctor_executables(overrides, social):
-    """Presença de cada executável sondado: pin, `PATH` ou o runtime da instalação."""
+    """Presence of each probed executable: pin, `PATH` or the runtime of the installation."""
     from getbrolls.config import TOOL_PATH_KEYS
 
     executables = {

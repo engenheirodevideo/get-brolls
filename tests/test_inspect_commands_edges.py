@@ -1,12 +1,12 @@
-"""inspect_commands.py: origem das janelas, flags de --scan, teto das janelas e a preparação do trecho da varredura."""
+"""inspect_commands.py: where the windows come from, --scan flags, the window limit and the span the scan prepares."""
 
 import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import acquisition, inspect_commands, social
 

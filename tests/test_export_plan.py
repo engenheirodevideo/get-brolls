@@ -1,4 +1,4 @@
-"""Plano de export: tempo global, vagas com mídia lógica, voz, legendas, camadas, resolvedor injetado e fixtures."""
+"""Export plan: global time, slots with logical media, voice, captions, layers, injected resolver and fixtures."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _logs import events
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import ROOT
@@ -30,11 +30,11 @@ from getbrolls.sdk.exporters import find_local_paths
 from getbrolls.sdk.jsonschema import errors
 
 FIXTURES = ROOT / "tests" / "fixtures"
-# Variante fechada do schema publicado: campo novo no plano só passa com o schema atualizado.
+# Closed variant of the published schema: a new field in the plan only passes with the schema updated.
 SCHEMA = strict()
 PLUGINS = frozenset({"exporter_example", "outro"})
 UPDATE = os.environ.get("GB_UPDATE_EXPORT_FIXTURES") == "1"
-# Campos que mudam a cada rodada ou versão: fora da comparação com a fixture.
+# Fields that change on each run or version: outside the comparison with the fixture.
 VOLATILE = ("generated_at", "getbrolls_version")
 
 MIN_ROTEIRO = """---
@@ -57,7 +57,7 @@ Horas cortando.
 [FULL: "Comenta BROLL"]
 """
 
-# Entrada hostil sem elemento HTML (o roteiro recusa `<` seguido de letra): `<`, `>` e `/` soltos.
+# Hostile input without an HTML element (the script refuses `<` followed by a letter): loose `<`, `>` and `/`.
 FULL_ROTEIRO = """---
 type: roteiro
 genero: reels
@@ -104,7 +104,7 @@ Segue para mais.
 [LETTERING: "Siga"]
 """
 
-# Voz falsa por nome de arquivo: o ffprobe de verdade roda só nos testes marcados com FFmpeg.
+# Fake voice by file name: the real ffprobe runs only in the tests marked with FFmpeg.
 PROBES = {
     "c01.MOV": {"duration_s": 5.2, "width": 1080, "height": 1920, "has_audio": True},
     "c01.mov": {"duration_s": 2.5, "width": 1080, "height": 1920, "has_audio": True},
@@ -117,7 +117,7 @@ PROBES = {
 def fake_probe(path):
     name = Path(path).name
     if name not in PROBES:
-        raise ValueError("ffprobe falhou")
+        raise ValueError("ffprobe failed")
     return dict(PROBES[name])
 
 
@@ -137,9 +137,9 @@ def fake_resolver(calls):
         calls.append((kind, name, tuple(extensions)))
         if name == "lofi":
             hit = {
-                "path": "/fora/do/plano/lofi.mp3", "store": "exporter_example",
+                "path": "/outside/the/plan/lofi.mp3", "store": "exporter_example",
                 "license": "media-use bgm [x](http://a)",
-                "resolver": "exemplo_media", "st_dev": 1, "st_ino": 2, "st_size": 3,
+                "resolver": "example_media", "st_dev": 1, "st_ino": 2, "st_size": 3,
             }  # fmt: skip
             return hit, []
         return None, [f"Plugin exporter_example: {kind} {name} não achado"]
@@ -148,7 +148,7 @@ def fake_resolver(calls):
 
 
 class Project:
-    """Projeto sintético em disco: roteiro, voz, clipes e componentes."""
+    """Synthetic project on disk: script, voice, clips and components."""
 
     def __init__(self, root):
         self.root = root
@@ -157,7 +157,7 @@ class Project:
         path = self.root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
-            path.chmod(0o644)  # regrava mesmo num clipe congelado por uma rodada anterior deste helper
+            path.chmod(0o644)  # writes again even over a clip frozen by an earlier run of this helper
         path.write_bytes(data if isinstance(data, bytes) else data.encode("utf-8"))
         if mtime_ns is not None:
             os.utime(path, ns=(mtime_ns, mtime_ns))
@@ -168,7 +168,7 @@ class Project:
         self.write(Path(relative).with_suffix(".licenca.json"), json.dumps(data))
 
     def voice(self, relative, words=None):
-        self.write(relative, b"voz", mtime_ns=1_000_000_000_000)
+        self.write(relative, b"voice", mtime_ns=1_000_000_000_000)
         if words is not None:
             sidecar = Path(relative).with_name(Path(relative).stem + ".transcript.json")
             self.write(sidecar, json.dumps(words), mtime_ns=2_000_000_000_000)
@@ -185,7 +185,7 @@ def min_project(root):
     )
     project.write("assets/sfx/whoosh.wav")
     project.license("assets/sfx/whoosh.wav")
-    project.write("brolls/clips/c02-pexels-123.mp4").chmod(0o444)  # congelado, como o `deliver` deixa
+    project.write("brolls/clips/c02-pexels-123.mp4").chmod(0o444)  # frozen, as `deliver` leaves it
     items = [clip("pexels:123", "c02", "clips/c02-pexels-123.mp4")]
     return project.plan(MIN_ROTEIRO), items
 
@@ -204,7 +204,7 @@ def full_project(root):
     project.write("assets/marca/selo.png")
     project.license("assets/marca/selo.png")
     for rel in ("c02-a.mp4", "c02-b.mov", "c02-rej.mp4", "c02-unv.mp4"):
-        project.write(f"brolls/clips/{rel}").chmod(0o444)  # congelado, como o `deliver` deixa
+        project.write(f"brolls/clips/{rel}").chmod(0o444)  # frozen, as `deliver` leaves it
     rejected = clip("pexels:3", "c02", "clips/c02-rej.mp4", approval={"status": "rejected"})
     unverified = clip("pexels:4", "c02", "clips/c02-unv.mp4")
     unverified["output"]["verified"] = False
@@ -230,8 +230,8 @@ def stable(plan):
 class ExportPlanTestCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="gb-export-plan-"))
-        # O clipe fica congelado (somente leitura, como o `deliver` deixa), e o Windows não
-        # apaga arquivo somente leitura: `force_rmtree` devolve a escrita antes.
+        # The clip stays frozen (read-only, as `deliver` leaves it), and Windows does not
+        # delete a read-only file: `force_rmtree` gives write permission back first.
         self.addCleanup(runtime.force_rmtree, self.root)
 
     def full(self, calls=None):
@@ -279,20 +279,20 @@ class TimingAndVoiceTests(ExportPlanTestCase):
     def test_analysis_transcript_times_a_scene_without_sidecar_and_never_hashes(self):
         plan, items = full_project(self.root)
         media_id = analysis.ensure_media(self.root, "aroll/c03.mp4", probe=False)["media_id"]
-        spoken = [{"text": "Olá", "start": 0.1, "end": 0.5, "probability": 0.9, "speaker": None}]
-        doc = {"status": "done", "reason": None, "language": "pt", "text": "Olá", "word_count": 1, "words": spoken}
+        spoken = [{"text": "Hello", "start": 0.1, "end": 0.5, "probability": 0.9, "speaker": None}]
+        doc = {"status": "done", "reason": None, "language": "en", "text": "Hello", "word_count": 1, "words": spoken}
         producer = {"tool": "whisper_local", "model": None, "version": None}
         analysis.write_component(self.root, media_id, "transcript", doc, producer=producer)
         with (
             mock.patch.object(export_plan, "probe_voice", fake_probe),
-            mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("export não hasheia")),
+            mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("the export does not hash")),
         ):
             result, _ = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
         c03 = {s["id"]: s for s in result["scenes"]}["c03"]
         start = c03["start_s"]
         self.assertEqual("transcript", c03["words_source"])
         self.assertEqual(
-            [{"text": "Olá", "start": round(start + 0.1, 3), "end": round(start + 0.5, 3)}], c03["words_timed"]
+            [{"text": "Hello", "start": round(start + 0.1, 3), "end": round(start + 0.5, 3)}], c03["words_timed"]
         )
         self.assertEqual([], errors(result, SCHEMA))
 
@@ -321,12 +321,12 @@ class TimingAndVoiceTests(ExportPlanTestCase):
         plan, items = full_project(self.root)
         PROBES["c03.mp4"]["has_audio"] = False
         self.addCleanup(PROBES["c03.mp4"].__setitem__, "has_audio", True)
-        (self.root / "aroll" / "c07.mov").write_bytes(b"lixo")
+        (self.root / "aroll" / "c07.mov").write_bytes(b"junk")
         (self.root / "aroll" / "real-c08.mp4").write_bytes(b"x")
         try:
             (self.root / "aroll" / "c08.mp4").symlink_to(self.root / "aroll" / "real-c08.mp4")
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         text = FULL_ROTEIRO.replace("## CTA <!-- c08 -->\n[FULL: logo]", "## CTA <!-- c08 -->\n[A-ROLL]")
         plan = Project(self.root).plan(text)
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
@@ -350,7 +350,7 @@ class SlotAndClipTests(ExportPlanTestCase):
         self.assertEqual("Clipe pexels:1 — pexels (https://example.com/1)", plan["media"]["clip:pexels:1"]["credit"])
 
     def test_writable_clip_is_planned_as_clone_frozen_one_as_hardlink(self):
-        """`brolls/clips/` congelado (como o `deliver` deixa) vira hardlink; ainda gravável, clone/cópia."""
+        """A frozen `brolls/clips/` (as `deliver` leaves it) becomes a hardlink; still writable, clone/copy."""
         plan, items = full_project(self.root)
         clip_path = self.root / "brolls" / "clips" / "c02-a.mp4"
         self.assertEqual("hardlink", self.build(plan, items)[1]["clip:pexels:1"]["method"])
@@ -372,7 +372,7 @@ class SlotAndClipTests(ExportPlanTestCase):
 
     def test_vanished_clip_is_kept_as_changed_after_the_good_ones(self):
         plan, items = full_project(self.root)
-        # Clipe congelado: no Windows, somente leitura só sai depois de degelar.
+        # Frozen clip: on Windows, a read-only file only goes away after it is thawed.
         delivery_sweep.thaw_unlink(self.root / "brolls" / "clips" / "c02-a.mp4")
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
@@ -383,12 +383,12 @@ class SlotAndClipTests(ExportPlanTestCase):
 
     def test_clip_outside_clips_folder_or_link_is_refused(self):
         plan, items = full_project(self.root)
-        items[0]["output"]["path"] = "../fora.mp4"
+        items[0]["output"]["path"] = "../outside.mp4"
         delivery_sweep.thaw_unlink(self.root / "brolls" / "clips" / "c02-b.mov")
         try:
             (self.root / "brolls" / "clips" / "c02-b.mov").symlink_to(self.root / "ROTEIRO.md")
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
         self.assertIn("c02: clip pexels:1 left out of the export (path outside clips/)", result["warnings"])
@@ -423,7 +423,7 @@ class SlotAndClipTests(ExportPlanTestCase):
             'c08: brand "logo" is pending (put the file in assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)',
             plan["warnings"],
         )
-        self.assertFalse(any(w.startswith("c05: marca") for w in plan["warnings"]))
+        self.assertFalse(any(w.startswith("c05: brand") for w in plan["warnings"]))
         card = scenes["c06"]["layout"]["slots"][0]
         self.assertEqual(("card", "Comenta BROLL", None), (card["role"], card["text"], card["media_id"]))
 
@@ -437,7 +437,7 @@ class SlotAndClipTests(ExportPlanTestCase):
 
 
 class LayoutOneClipTests(ExportPlanTestCase):
-    """Layout 1: o clipe mora em `broll/`; a antiga `brolls/clips/` ainda vale; o plano não muda de forma."""
+    """Layout 1: the clip lives in `broll/`; the old `brolls/clips/` is still valid; the plan does not change shape."""
 
     def layout_one(self, move=True):
         plan, items = min_project(self.root)
@@ -481,10 +481,11 @@ class LayoutOneClipTests(ExportPlanTestCase):
         try:
             (self.root / "broll").symlink_to(target, target_is_directory=True)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         with self.assertLogs("getbrolls", "DEBUG") as cm:
             result, sources = self.build_plan(plan, items)
-        # O clipe só sai do plano: a recusa da pasta não cita o código de um erro que a CLI não dá.
+        # The clip only leaves the plan: the refusal of the folder does not name the code of an error that the
+        # CLI does not give.
         refused = events([record.getMessage() for record in cm.records], "layout_refused")
         self.assertEqual({None}, {row["error_code"] for row in refused})
         self.assertEqual(
@@ -496,7 +497,7 @@ class LayoutOneClipTests(ExportPlanTestCase):
 
     def test_same_name_in_both_folders_without_a_matching_hash_is_left_out(self):
         plan, items = self.layout_one()
-        (self.root / "brolls" / "clips" / "c02-pexels-123.mp4").write_bytes(b"outro")
+        (self.root / "brolls" / "clips" / "c02-pexels-123.mp4").write_bytes(b"other")
         with self.assertLogs("getbrolls", "DEBUG") as cm:
             result, sources = self.build_plan(plan, items)
         conflicts = events([record.getMessage() for record in cm.records], "clip_conflict")
@@ -518,14 +519,14 @@ class LayerTests(ExportPlanTestCase):
             ("LETTERING", "3x mais <3 rápido>", "destaque", None),
             (lettering["kind"], lettering["text"], lettering["name"], lettering["media_id"]),
         )
-        # 11 palavras na cena (o "script" de < /script> conta), 8 antes da camada, voz real de 5,2 s.
+        # 11 words in the scene (the "script" of < /script> counts), 8 before the layer, real voice of 5.2 s.
         self.assertEqual(11, c01["words"])
         self.assertEqual(round(5.2 * 8 / 11, 3), lettering["at_s"])
         self.assertEqual(
             ("fim", 5.2, "asset:sfx:whoosh", "found"),
             (sfx["anchor"], sfx["at_s"], sfx["media_id"], sfx["component_status"]),
         )
-        c05 = scenes["c05"]  # camada sem fala depois: âncora "fim", no fim da cena
+        c05 = scenes["c05"]  # a layer with no line after it: anchor "fim", at the end of the scene
         self.assertEqual(
             ("fim", round(c05["start_s"] + c05["duration_s"], 3)),
             (c05["layers"][0]["anchor"], c05["layers"][0]["at_s"]),
@@ -563,9 +564,9 @@ class LayerTests(ExportPlanTestCase):
                 sources[music["media_id"]]["st_ino"],
             ),
         )
-        # A cópia reabre o acerto nas raízes deste resolvedor, não nas de outro do mesmo plugin.
+        # The copy opens the hit again in the roots of this resolver, not in those of another one of the same plugin.
         self.assertEqual(
-            ("exporter_example", "exemplo_media"),
+            ("exporter_example", "example_media"),
             (sources[music["media_id"]]["store"], sources[music["media_id"]]["resolver"]),
         )
         self.assertIsNone(scenes["c05"]["layers"][0]["media_id"])
@@ -606,17 +607,17 @@ class ContractTests(ExportPlanTestCase):
 
     def test_check_refs_finds_bad_ids_and_dangling_refs(self):
         plan, _, _ = self.full()
-        plan["media"]["clip:com espaço"] = plan["media"].pop("clip:pixabay:2")
+        plan["media"]["clip:with space"] = plan["media"].pop("clip:pixabay:2")
         problems = export_plan.check_refs(plan)
-        self.assertIn("the media id does not follow the pattern: 'clip:com espaço'", problems)
+        self.assertIn("the media id does not follow the pattern: 'clip:with space'", problems)
         self.assertIn("c02: the media 'clip:pixabay:2' is not in the table", problems)
 
     def test_media_id_grammar(self):
-        for good in ("clip:pexels:123", "aroll:c01-a-t2", "asset:sfx:minha%20trilha", "plugin:hf:musica:lofi"):
+        for good in ("clip:pexels:123", "aroll:c01-a-t2", "asset:sfx:my%20track", "plugin:hf:musica:lofi"):
             self.assertTrue(export_plan.valid_media_id(good), good)
-        for bad in ("clip:a/b", "aroll:c 1", "asset:x\\y", "outro:x", "clip:" + "x" * 200, "clip:\x00"):
+        for bad in ("clip:a/b", "aroll:c 1", "asset:x\\y", "other:x", "clip:" + "x" * 200, "clip:\x00"):
             self.assertFalse(export_plan.valid_media_id(bad), bad)
-        self.assertEqual("minha%20trilha", export_plan.id_name("Minha  Trilha"))
+        self.assertEqual("my%20track", export_plan.id_name("My  Track"))
 
     def test_no_absolute_path_anywhere(self):
         plan, _, _ = self.full()
@@ -626,11 +627,11 @@ class ContractTests(ExportPlanTestCase):
             str(self.root.resolve()),
             os.environ["GB_HOME"],
             str(Path.home()),
-            "/fora/do/plano",
+            "/outside/the/plan",
         ):
             self.assertNotIn(needle, raw)
         self.assertIsNone(re.search(r"/Users/|/home/|[A-Za-z]:\\\\", raw))
-        # O mesmo detector que o core aplica ao resultado do exporter (também olha as chaves).
+        # The same detector that the core applies to the result of the exporter (it looks at the keys too).
         self.assertEqual([], find_local_paths(plan))
 
     def test_out_dir_must_be_a_numbered_export_folder(self):
@@ -651,7 +652,7 @@ class ContractTests(ExportPlanTestCase):
 
 
 class LinkedFolderTests(ExportPlanTestCase):
-    """Pasta do projeto trocada por link (para fora): o export não segue; a biblioteca pessoal pode ser link."""
+    """Project folder swapped for an outside link: the export does not follow it; the personal library may be a link."""
 
     def link_out(self, relative):
         outside = Path(tempfile.mkdtemp(prefix="gb-export-outside-"))
@@ -662,7 +663,7 @@ class LinkedFolderTests(ExportPlanTestCase):
         try:
             folder.symlink_to(target, target_is_directory=True)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         return target
 
     def linked(self, relative):
@@ -736,7 +737,7 @@ class LinkedFolderTests(ExportPlanTestCase):
         try:
             (home / "assets").symlink_to(disk, target_is_directory=True)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         with mock.patch.object(assets, "home_dir", return_value=home):
             plan, sources, _ = self.full()
         row = plan["media"]["asset:sfx:pop"]
@@ -745,10 +746,10 @@ class LinkedFolderTests(ExportPlanTestCase):
 
 
 class LongNameTests(ExportPlanTestCase):
-    """Nome válido longo em escrita não latina não quebra o plano; id longo ganha sufixo de hash estável."""
+    """A long valid name in a non-Latin script does not break the plan; a long id gets a stable hash suffix."""
 
-    CJK = "编辑" * 15  # 30 caracteres
-    GREEK = "αβγδεζηθικ" * 4  # 40 caracteres
+    CJK = "编辑" * 15  # 30 characters
+    GREEK = "αβγδεζηθικ" * 4  # 40 characters
 
     def test_non_latin_brand_and_sfx_names_fit_the_id_grammar(self):
         project = Project(self.root)
@@ -756,7 +757,7 @@ class LongNameTests(ExportPlanTestCase):
         project.write(f"assets/sfx/{self.GREEK}.wav")
         text = (
             f'---\ntype: roteiro\ngenero: reels\ntema: "x"\n---\n\n'
-            f"## Marca <!-- c01 -->\n[FULL: {self.CJK}]\n[SFX: {self.GREEK}]\n"
+            f"## Brand <!-- c01 -->\n[FULL: {self.CJK}]\n[SFX: {self.GREEK}]\n"
         )
         plan = project.plan(text)
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
@@ -786,20 +787,20 @@ class LongNameTests(ExportPlanTestCase):
 
 class ResolverHygieneTests(ExportPlanTestCase):
     def test_plugin_warning_paths_are_scrubbed(self):
-        # Montados em tempo de execução: o guarda do repositório recusa caminho de máquina escrito no código.
-        posix = "/".join(("", "Users", "fulana", "x"))  # noqa: FLY002 - ver o comentário acima
-        windows = "\\".join(("C:", "Users", "fulana", "a.mp3"))  # noqa: FLY002 - ver o comentário acima
-        uri = "file://" + "/".join(("", "home", "fulana", "a.mp3"))  # noqa: FLY002 - ver o comentário acima
+        # Built at run time: the repository guard refuses a machine path written in the code.
+        posix = "/".join(("", "Users", "reviewer", "x"))  # noqa: FLY002 - see the comment above
+        windows = "\\".join(("C:", "Users", "reviewer", "a.mp3"))  # noqa: FLY002 - see the comment above
+        uri = "file://" + "/".join(("", "home", "reviewer", "a.mp3"))  # noqa: FLY002 - see the comment above
 
         def resolve(kind, name, extensions):
             text = (
-                f"Plugin exporter_example: {kind} {name}: falhou em {posix}/{name}.mp3, {windows}, ~/lib/a.mp3 e {uri}"
+                f"Plugin exporter_example: {kind} {name}: error at {posix}/{name}.mp3, {windows}, ~/lib/a.mp3 and {uri}"
             )
-            return None, [text + " (veja https://example.com/a)"]
+            return None, [text + " (see https://example.com/a)"]
 
         plan, _ = build(self.root, full_project, resolve_media=resolve)
         raw = json.dumps(plan["warnings"], ensure_ascii=False)
-        self.assertNotIn("fulana", raw)
+        self.assertNotIn("reviewer", raw)
         self.assertEqual([], find_local_paths(plan))
         self.assertIn("https://example.com/a", raw)
         self.assertIn("<path>", raw)
@@ -842,7 +843,7 @@ class MissingProbeTests(ExportPlanTestCase):
 
 
 class CreditTests(ExportPlanTestCase):
-    """`credit` é sempre texto cru, de toda fonte: quem escapa é o exporter, no formato dele."""
+    """`credit` is always raw text, from every source: the exporter does the escaping, in its own format."""
 
     HOSTILE = "T <b>x</b> [l](http://e) *a* www.site"
 
@@ -850,18 +851,18 @@ class CreditTests(ExportPlanTestCase):
         _, items = full_project(self.root)
         project = Project(self.root)
         project.write("brolls/clips/c02-plug.mp4")
-        items.append(clip("meuplug:9", "c02", "clips/c02-plug.mp4", title=self.HOSTILE, source_url="https://e.com/[x]"))
-        data = {"origem": "banco [y](http://b)", "licenca": "CC0", "credito": self.HOSTILE}
+        items.append(clip("myplug:9", "c02", "clips/c02-plug.mp4", title=self.HOSTILE, source_url="https://e.com/[x]"))
+        data = {"origem": "library [y](http://b)", "licenca": "CC0", "credito": self.HOSTILE}
         project.write("assets/sfx/whoosh.licenca.json", json.dumps(data))
-        plan = project.plan(FULL_ROTEIRO)  # a licença entra no plano de cena: relido depois de trocar o sidecar
+        plan = project.plan(FULL_ROTEIRO)  # the license goes into the scene plan: read again after the sidecar changed
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(
                 self.root, plan, items, "exports/exporter_example/001", resolve_media=fake_resolver([])
             )
         media = result["media"]
-        self.assertEqual(f"{self.HOSTILE} — meuplug (https://e.com/[x])", media["clip:meuplug:9"]["credit"])
+        self.assertEqual(f"{self.HOSTILE} — myplug (https://e.com/[x])", media["clip:myplug:9"]["credit"])
         self.assertEqual("Segundo <b>clipe</b> — pixabay (https://example.com/2)", media["clip:pixabay:2"]["credit"])
-        self.assertEqual(f"{self.HOSTILE} — CC0 (banco [y](http://b))", media["asset:sfx:whoosh"]["credit"])
+        self.assertEqual(f"{self.HOSTILE} — CC0 (library [y](http://b))", media["asset:sfx:whoosh"]["credit"])
         self.assertEqual(
             "License reported by the plugin exporter_example: media-use bgm [x](http://a)",
             media["plugin:exporter_example:musica:lofi"]["credit"],
@@ -877,28 +878,28 @@ class CreditTests(ExportPlanTestCase):
         }  # fmt: skip
         for name, url in urls.items():
             project.write(f"brolls/clips/c02-{name}.mp4")
-            items.append(clip(f"meuplug:{name}", "c02", f"clips/c02-{name}.mp4", title="T", source_url=url))
+            items.append(clip(f"myplug:{name}", "c02", f"clips/c02-{name}.mp4", title="T", source_url=url))
         plan = project.plan(FULL_ROTEIRO)
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(
                 self.root, plan, items, "exports/exporter_example/001", resolve_media=fake_resolver([])
             )
-        shown = {name: result["media"][f"clip:meuplug:{name}"]["credit"] for name in urls}
+        shown = {name: result["media"][f"clip:myplug:{name}"]["credit"] for name in urls}
         for name in ("js", "data", "file", "ftp"):
             with self.subTest(name=name):
-                self.assertEqual("T — meuplug (link without http/https omitted)", shown[name])
-        self.assertEqual("T — meuplug (http://e.com/x)", shown["http"])
-        self.assertEqual("T — meuplug (HTTPS://e.com/y)", shown["https"])
+                self.assertEqual("T — myplug (link without http/https omitted)", shown[name])
+        self.assertEqual("T — myplug (http://e.com/x)", shown["http"])
+        self.assertEqual("T — myplug (HTTPS://e.com/y)", shown["https"])
 
 
 class MetaIdentityTests(ExportPlanTestCase):
-    """`meta` nomeia projeto, cliente, direção, fps e quadro; só o id do projeto vem preenchido."""
+    """`meta` names project, client, direction, fps and frame size; only the project id comes filled in."""
 
     def test_meta_names_the_project_and_reserves_the_rest(self):
         plan, items = min_project(self.root)
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(
-                self.root, plan, items, "exports/exporter_example/001", project_id="id-do-projeto"
+                self.root, plan, items, "exports/exporter_example/001", project_id="id-of-the-project"
             )
         self.assertEqual(
             [
@@ -917,7 +918,7 @@ class MetaIdentityTests(ExportPlanTestCase):
         )
         meta = result["meta"]
         self.assertEqual(
-            ("id-do-projeto", None, None, None, None),
+            ("id-of-the-project", None, None, None, None),
             (meta["projeto_id"], meta["cliente"], meta["estilo"], meta["fps"], meta["canvas"]),
         )
         self.assertEqual([], errors(result, SCHEMA))
@@ -932,10 +933,10 @@ class MetaIdentityTests(ExportPlanTestCase):
 
     def test_client_and_direction_come_from_the_frontmatter(self):
         project = Project(self.root)
-        text = MIN_ROTEIRO.replace('tema: "Reels mínimo"', 'tema: "Reels mínimo"\ncliente: acme\nestilo: rampa-e-whip')
+        text = MIN_ROTEIRO.replace('tema: "Reels mínimo"', 'tema: "Reels mínimo"\ncliente: acme\nestilo: ramp-and-whip')
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(self.root, project.plan(text), [], "exports/exporter_example/001")
-        self.assertEqual(("acme", "rampa-e-whip"), (result["meta"]["cliente"], result["meta"]["estilo"]))
+        self.assertEqual(("acme", "ramp-and-whip"), (result["meta"]["cliente"], result["meta"]["estilo"]))
         self.assertEqual(
             [
                 "aspecto",
@@ -960,7 +961,7 @@ class MetaIdentityTests(ExportPlanTestCase):
 
 
 class FixtureTests(ExportPlanTestCase):
-    """As fixtures do plugin exemplo de exporter saem deste builder: congeladas, e conferidas a cada rodada."""
+    """The fixtures of the example exporter plugin come out of this builder: frozen, and checked on each run."""
 
     def check_fixture(self, name, maker, resolve_media=None):
         plan, _ = build(self.root, maker, resolve_media=resolve_media)
@@ -971,7 +972,7 @@ class FixtureTests(ExportPlanTestCase):
         fixture = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual([], errors(fixture, SCHEMA))
         self.assertEqual([], export_plan.check_refs(fixture))
-        self.assertEqual(stable(fixture), stable(plan), f"rode GB_UPDATE_EXPORT_FIXTURES=1 para regenerar {name}")
+        self.assertEqual(stable(fixture), stable(plan), f"run with GB_UPDATE_EXPORT_FIXTURES=1 to regenerate {name}")
 
     def test_min_fixture_is_what_the_builder_makes(self):
         self.check_fixture("export_plan_min.json", min_project)

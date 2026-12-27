@@ -1,4 +1,4 @@
-"""Nomes reservados do SDK: tipos de contribuição, chave `engines` e ids de plugin."""
+"""Reserved names of the SDK: contribution kinds, the `engines` key and plugin ids."""
 
 import json
 import shutil
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_sdk_loader import MANIFEST, LoaderTestCase
 from test_sdk_manifest import BASE, write_plugin
@@ -153,8 +153,8 @@ class OfficialIdTests(LoaderTestCase):
         self.assertIn("reserved for official getbrolls plugins", out["message"])
 
     def test_a_manifest_with_an_official_id_is_refused_outside_the_installation(self):
-        # Plugin oficial só carrega da instalação do getbrolls (a origem oficial); de qualquer pasta de
-        # plugins, inclusive a cópia do antigo exemplo `hyperframes`, o manifesto é recusado.
+        # An official plugin only loads from the getbrolls installation (the official origin). From any plugins
+        # folder the manifest is refused, including the copy of the old `hyperframes` example.
         for ident in OFFICIAL_IDS:
             with (
                 self.subTest(ident=ident),
@@ -167,15 +167,15 @@ class OfficialIdTests(LoaderTestCase):
     def test_an_installed_copy_of_the_old_example_is_invalid_and_the_others_still_load(self):
         noop = "def register(api):\n    pass\n"
         self.install({**MANIFEST, "id": "hyperframes", "contributes": {}}, code=noop)
-        self.install({**MANIFEST, "id": "vizinho", "contributes": {}}, code=noop)
+        self.install({**MANIFEST, "id": "neighbor", "contributes": {}}, code=noop)
         rows = {row["id"]: row for row in loader.inventory()}
         self.assertEqual("invalid", rows["hyperframes"]["status"])
         self.assertIn("reserved for official getbrolls plugins", rows["hyperframes"]["reason"])
-        self.assertNotEqual("invalid", rows["vizinho"]["status"])
+        self.assertNotEqual("invalid", rows["neighbor"]["status"])
 
     def test_official_prefixes_are_reserved_too_and_lookalikes_are_not(self):
-        # `<oficial>_x` fica de fora (ninguém se passa por irmão de plugin oficial); `davinci2` e `hyper_frames`
-        # não começam por `<oficial>_` e seguem livres.
+        # `<official>_x` is refused (nobody can pose as a sibling of an official plugin); `davinci2` and
+        # `hyper_frames` do not start with `<official>_` and are still free.
         for ident in ("hyperframes_x", "davinci_media", "asr_cloud", "analysis_vision_x", "analysis_game_plus"):
             with (
                 self.subTest(ident=ident),
@@ -229,7 +229,8 @@ class OfficialIdTests(LoaderTestCase):
                 with self.assertRaises(ValueError) as caught:
                     loader.enable(ident, confirm=True)
                 self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
-                # `hyperframes` vem com o getbrolls: a porta única recusa antes (uso, 2); o prefixo segue recusado (1).
+                # `hyperframes` comes with getbrolls: the only door refuses it first (usage, 2).
+                # The prefix is still refused (1).
                 expect, phrase = (
                     (2, "is an official plugin and comes with getbrolls")
                     if ident == "hyperframes"

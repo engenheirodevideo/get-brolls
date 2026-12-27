@@ -1,7 +1,7 @@
 """Choose the existing B-roll or supplied composition for the review preview."""
 
 # pylint: disable=missing-function-docstring
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import hashlib
 import json
@@ -52,7 +52,7 @@ def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope th
             start,
             end,
             config,
-            # Rótulos e tempos de célula em tempo da fonte, não do arquivo de trabalho.
+            # Labels and cell times in source time, not in the time of the working file.
             label={
                 "title": c.get("title"),
                 "id": c["id"],

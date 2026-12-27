@@ -1,8 +1,8 @@
-"""Eventos de log do que cria o projeto: `init`, `migrate` e o layout (onde moram os clipes).
+"""Log events of what creates the project: `init`, `migrate` and the layout (where the clips live).
 
-Os comandos de projeto escrevem em `brolls/getbrolls.log`; os que só leem aparecem no espelho do
-stderr (`GB_LOG_STDERR=1`). Cada teste confere o evento e que nada sensível chegou à linha: caminho
-da máquina, nome da pasta ou do cliente, nome de arquivo.
+Project commands write to `brolls/getbrolls.log`; the ones that only read show up in the stderr
+mirror (`GB_LOG_STDERR=1`). Each test checks the event and that nothing sensitive reached the line:
+machine path, name of the folder or of the client, file name.
 """
 
 import json
@@ -14,8 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _logs import LogCase, events
 from _paths import CLI_ARGV
@@ -32,7 +32,7 @@ def project_log(project):
 
 
 def mirrored(*args, project=None, env=None):
-    """Roda a CLI com o espelho do stderr ligado; devolve `(processo, linhas de log antes do envelope)`."""
+    """Run the CLI with the stderr mirror on; return `(process, log lines before the envelope)`."""
     cmd = [*CLI_ARGV, *map(str, args)]
     if project is not None:
         cmd += ["--project", str(project)]
@@ -47,7 +47,7 @@ class InitLogTests(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="gb-init-log-")).resolve()
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.project = self.base / "video-secreto"
+        self.project = self.base / "secret-video"
 
     def test_a_fresh_init_logs_the_creation_once_the_tree_exists(self):
         result = run_cli("init", project=self.project)
@@ -73,26 +73,26 @@ class InitLogTests(unittest.TestCase):
         self.assertRegex(row["projeto_id"], UUID)
         self.assertEqual("ok", events(lines, "command_end")[-1]["status"])
         text = "\n".join(lines)
-        for sentinel in (str(self.project), "video-secreto", str(self.base)):
+        for sentinel in (str(self.project), "secret-video", str(self.base)):
             self.assertNotIn(sentinel, text)
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_the_file_the_init_leaves_is_private(self):
         run_cli("init", project=self.project)
         self.assertEqual(0o600, (self.project / "brolls" / "getbrolls.log").stat().st_mode & 0o777)
 
     def test_flags_are_logged_as_booleans_only(self):
-        (self.base / "Clientes").mkdir()
-        clients.add("acme-secreto", str(self.base / "Clientes"))
-        self.addCleanup(clients.remove, "acme-secreto")
-        run_cli("init", "--client", "acme-secreto", "--canvas", "1080x1920", "--fps", "30", project=self.project)
+        (self.base / "Clients").mkdir()
+        clients.add("acme-secret", str(self.base / "Clients"))
+        self.addCleanup(clients.remove, "acme-secret")
+        run_cli("init", "--client", "acme-secret", "--canvas", "1080x1920", "--fps", "30", project=self.project)
         row = events(project_log(self.project), "init_created")[0]
         self.assertEqual(
             {"client_set": "True", "canvas_set": "True", "fps_set": "True"},
             {key: row[key] for key in ("client_set", "canvas_set", "fps_set")},
         )
         text = "\n".join(project_log(self.project))
-        for sentinel in ("acme-secreto", "1080x1920"):
+        for sentinel in ("acme-secret", "1080x1920"):
             self.assertNotIn(sentinel, text)
 
     def test_a_second_init_is_refused_and_the_refusal_lands_in_the_log(self):
@@ -130,7 +130,7 @@ class MigrateLogTests(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="gb-migrate-log-")).resolve()
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.project = self.base / "video-secreto"
+        self.project = self.base / "secret-video"
         (self.project / "brolls" / "clips").mkdir(parents=True)
         (self.project / "brolls" / "clips" / "a.mp4").write_bytes(b"clip")
         self.manifest({"schema_version": 1, "project_id": "5d0b7e4a-0000-4000-8000-000000000001", "items": []})
@@ -146,7 +146,7 @@ class MigrateLogTests(unittest.TestCase):
             {"legacy_clips": "1", "id_source": "manifest", "client_set": "False"},
             {key: plan[key] for key in ("legacy_clips", "id_source", "client_set")},
         )
-        self.assertFalse((self.project / "brolls" / "getbrolls.log").exists(), "plan não cria o log")
+        self.assertFalse((self.project / "brolls" / "getbrolls.log").exists(), "plan does not create the log")
         applied = run_cli("migrate", "--action", "apply", project=self.project)
         lines = project_log(self.project)
         row = events(lines, "migrate_applied")[0]
@@ -156,7 +156,7 @@ class MigrateLogTests(unittest.TestCase):
         )
         self.assertEqual("ok", events(lines, "command_end")[-1]["status"])
         text = "\n".join(lines)
-        for sentinel in (str(self.project), "video-secreto", "a.mp4"):
+        for sentinel in (str(self.project), "secret-video", "a.mp4"):
             self.assertNotIn(sentinel, text)
 
     def test_running_apply_again_is_a_noop_event(self):
@@ -166,16 +166,16 @@ class MigrateLogTests(unittest.TestCase):
         self.assertEqual({"action": "apply", "layout": "1"}, {key: noop[key] for key in ("action", "layout")})
 
     def test_where_the_id_comes_from_is_logged_without_the_id_text(self):
-        self.manifest({"schema_version": 1, "project_id": "ID-ANTIGO-SECRETO", "items": []})
+        self.manifest({"schema_version": 1, "project_id": "OLD-SECRET-ID", "items": []})
         _done, logged = mirrored("migrate", "--action", "plan", project=self.project)
         self.assertEqual("derived", events(logged, "migrate_plan")[0]["id_source"])
-        self.assertNotIn("ID-ANTIGO-SECRETO", "\n".join(logged))
+        self.assertNotIn("OLD-SECRET-ID", "\n".join(logged))
         self.manifest({"schema_version": 1, "items": []})
         _done, logged = mirrored("migrate", "--action", "plan", project=self.project)
         self.assertEqual("generated", events(logged, "migrate_plan")[0]["id_source"])
 
     def test_a_project_without_brolls_gets_the_log_only_after_the_apply(self):
-        bare = self.base / "so-roteiro"
+        bare = self.base / "script-only"
         bare.mkdir()
         _done, logged = mirrored("migrate", "--action", "plan", project=bare)
         self.assertTrue(events(logged, "migrate_plan"))
@@ -184,7 +184,7 @@ class MigrateLogTests(unittest.TestCase):
         self.assertTrue(events(project_log(bare), "migrate_applied"))
 
     def test_the_refusals_have_their_reasons(self):
-        (self.project / "project.json").write_text("{nao json", encoding="utf-8")
+        (self.project / "project.json").write_text("{not json", encoding="utf-8")
         run_cli("migrate", "--action", "apply", project=self.project, expect=1)
         row = events(project_log(self.project), "migrate_refused")[0]
         self.assertEqual(
@@ -195,7 +195,7 @@ class MigrateLogTests(unittest.TestCase):
         (self.project / "brolls" / ".pending-transaction.json").write_text("{}", encoding="utf-8")
         run_cli("migrate", "--action", "apply", project=self.project, expect=1)
         self.assertEqual("pending_transaction", events(project_log(self.project), "migrate_refused")[-1]["reason"])
-        done, logged = mirrored("migrate", "--action", "plan", project=self.base / "nao-existe")
+        done, logged = mirrored("migrate", "--action", "plan", project=self.base / "does-not-exist")
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertEqual("not_a_folder", events(logged, "migrate_refused")[0]["reason"])
 
@@ -203,9 +203,9 @@ class MigrateLogTests(unittest.TestCase):
 class LayoutLogTests(TempProject, LogCase):
     def test_a_clip_in_both_folders_with_no_matching_hash_is_a_logged_conflict(self):
         make_layout_one(self.project)
-        (self.project / "broll" / "a.mp4").write_bytes(b"um")
+        (self.project / "broll" / "a.mp4").write_bytes(b"one")
         self.legacy().mkdir(parents=True)
-        (self.legacy() / "a.mp4").write_bytes(b"dois")
+        (self.legacy() / "a.mp4").write_bytes(b"two")
         with self.captured() as cm, self.assertRaises(layout.ClipConflictError):
             layout.clip_file(self.project, "clips/a.mp4", sha256="0" * 64)
         rows = self.rows(cm)
@@ -222,7 +222,7 @@ class LayoutLogTests(TempProject, LogCase):
 
     def test_a_broll_folder_that_is_a_link_is_refused_for_the_clips(self):
         make_layout_one(self.project)
-        target = self.project / "alvo-fora"
+        target = self.project / "outside-target"
         target.mkdir()
         (self.project / "broll").rmdir()
         symlink_or_skip(self, self.project / "broll", target)
@@ -235,7 +235,7 @@ class LayoutLogTests(TempProject, LogCase):
 
     def test_a_broken_project_json_next_to_broll_refuses_to_pick_a_clip_folder(self):
         (self.project / "broll").mkdir(parents=True)
-        (self.project / "project.json").write_text("{nao json", encoding="utf-8")
+        (self.project / "project.json").write_text("{not json", encoding="utf-8")
         with self.captured() as cm, self.assertRaises(ValueError):
             layout.clips_dir(self.project)
         self.rows(cm).one("layout_refused", action="clips", reason="project_json_unusable")
@@ -245,9 +245,9 @@ class LayoutLogTests(TempProject, LogCase):
         with self.captured() as cm, self.assertRaises(ValueError):
             layout.write_project(self.project, layout.new_project_doc())
         self.rows(cm).one("layout_refused", action="write", reason="project_json_exists")
-        fresh = self.project / "sub-novo"
+        fresh = self.project / "new-sub"
         fresh.mkdir()
-        outside = self.project / "alvo-outro"
+        outside = self.project / "other-target"
         outside.mkdir()
         symlink_or_skip(self, fresh / "analysis", outside)
         with self.captured() as cm, self.assertRaises(ValueError):

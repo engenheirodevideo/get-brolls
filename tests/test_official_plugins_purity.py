@@ -1,23 +1,23 @@
-"""Pureza dos plugins oficiais: a ponte roda sem caixa de areia, então um teste torna a promessa verdadeira.
+"""Purity of the official plugins: the bridge runs without a sandbox, so a test makes the promise true.
 
-Um plugin oficial (`plugins/bridges/**/*.py`) só importa os módulos de `MODULE_API` e, de cada um, só os
-nomes listados ali (por `import m` + `m.nome` ou por `from m import nome`); um módulo nunca aparece solto
-(`t = typing`) nem com apelido (`import json as j`), porque `typing.sys.modules['os']` ou `json.codecs.open`
-alcançam o que o módulo importou por dentro. Do SDK só entram os nomes públicos que não montam registro
-(`getbrolls.sdk.__all__` menos `get_registry`). Nunca há import relativo, nome que abre arquivo, roda código ou
-alcança objetos por nome (`FORBIDDEN_NAMES`), nome ou atributo dunder (`().__class__.__bases__`), nem
-`.format`/`.format_map` (que alcançam atributos por texto). Também nunca há atributo de frame ou de código
-(`gi_frame`, `f_builtins`, `tb_frame`, `co_*`, `with_traceback`), que devolve os `open` e `__import__` reais, nem
-atributo que comece por `_` (`api._registry`, `api._resolve_roots()`), seja como `x.nome`, `case C(nome=...)` ou
-`getattr`/`hasattr`/`setattr`/`delattr` com nome constante; esses chamados com nome calculado também são recusados.
-O objeto `api` de `register` (e todo apelido dele que a AST enxerga) é uma LISTA DE PERMISSÃO, não uma lista de
-proibição: só os atributos de `API_ALLOWLIST` (os que `plugin.py` usa hoje) podem ser lidos nele, e ele nunca é
-passado adiante (argumento, lista, retorno), porque aí o que o recebe leria o que quisesse (`api.data_dir` devolve um
-`Path` que escreve). O código é lido pelos mesmos bytes que o loader compila (`ast.parse(path.read_bytes())`), e todo
-BOM ou linha de codificação PEP 263 é recusado, porque mudaria o texto que roda. `register` só pode ser um
-`def`/`async def` simples (sem decorador, com um único parâmetro posicional) e nenhuma outra coisa liga esse nome,
-porque é o que o loader chama com o `api` e o que o checador sabe rastrear. O teste de si mesmo prova que cada fuga
-conhecida é pega e que o `plugin.py` real passa.
+An official plugin (`plugins/bridges/**/*.py`) imports only the modules of `MODULE_API` and, from each one, only the
+names listed there (through `import m` + `m.name` or `from m import name`); a module never stands on its own
+(`t = typing`) nor gets another name (`import json as j`), because `typing.sys.modules['os']` or `json.codecs.open`
+reach what the module imported inside. From the SDK only the public names that do not build a registry come in
+(`getbrolls.sdk.__all__` minus `get_registry`). There is never a relative import, a name that opens a file, runs code or
+reaches objects by name (`FORBIDDEN_NAMES`), a dunder name or attribute (`().__class__.__bases__`), nor
+`.format`/`.format_map` (which reach attributes through text). There is also never a frame or code attribute
+(`gi_frame`, `f_builtins`, `tb_frame`, `co_*`, `with_traceback`), which hands back the real `open` and `__import__`, nor
+an attribute that starts with `_` (`api._registry`, `api._resolve_roots()`), whether as `x.name`, `case C(name=...)` or
+`getattr`/`hasattr`/`setattr`/`delattr` with a constant name; those calls with a computed name are refused too.
+The `api` object of `register` (and every alias of it that the AST can see) has an ALLOWLIST, not a list of what is
+forbidden: only the attributes of `API_ALLOWLIST` (the ones `plugin.py` uses today) can be read on it, and it is never
+passed on (argument, list, return), because whoever received it would read whatever it wanted (`api.data_dir` returns a
+`Path` that writes). The code is read from the same bytes that the loader compiles (`ast.parse(path.read_bytes())`), and
+every BOM or PEP 263 coding line is refused, because it would change the text that runs. `register` can only be a
+plain `def`/`async def` (no decorator, exactly one positional parameter) and nothing else binds that name,
+because it is what the loader calls with the `api` and what the checker knows how to track. The test of the checker
+itself proves that each known escape is caught and that the real `plugin.py` passes.
 """
 
 import ast
@@ -27,7 +27,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import OFFICIAL_ROOTS, ROOT
 
 import getbrolls.sdk
@@ -329,16 +329,16 @@ def _register_definition_problems(node):
     if not (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == REGISTER_NAME):
         return []
     args = node.args
-    problems = [f"{REGISTER_NAME} com decorador"] if node.decorator_list else []
+    problems = [f"{REGISTER_NAME} with a decorator"] if node.decorator_list else []
     if len(args.posonlyargs) + len(args.args) != 1 or args.vararg or args.kwarg or args.kwonlyargs:
-        problems.append(f"{REGISTER_NAME} sem exatamente um parâmetro posicional")
+        problems.append(f"{REGISTER_NAME} without exactly one positional parameter")
     return problems
 
 
 def _register_problems(node):
     """`register` is the one name the core calls, and `_register_parameters` only models a plain `def register`."""
     return _register_definition_problems(node) + [
-        f"{REGISTER_NAME} religado por outra coisa que não def"
+        f"{REGISTER_NAME} bound again by something other than def"
         for name in _register_bindings(node)
         if name == REGISTER_NAME
     ]
@@ -352,7 +352,7 @@ def _import_problems(node):
             if alias.name not in ALLOWED_MODULES or alias.asname
         ]
     if node.level:
-        return [f"import relativo (nível {node.level})"]
+        return [f"relative import (level {node.level})"]
     if node.module == "getbrolls.sdk":
         return [f"from getbrolls.sdk import {alias.name}" for alias in node.names if alias.name not in SDK_NAMES]
     if node.module not in ALLOWED_MODULES:
@@ -365,18 +365,18 @@ def _import_problems(node):
 def _attribute_problems(name):
     """Why the attribute `name` is refused, whether it is read as `x.name` or matched as `case C(name=...)`."""
     if _dunder(name) or name in FORBIDDEN_ATTRIBUTES:
-        return [f"atributo .{name}"]
+        return [f"attribute .{name}"]
     if name.startswith("_"):
-        return [f"atributo .{name} (nome privado)"]
+        return [f"attribute .{name} (private name)"]
     if FRAME_ATTRIBUTE.match(name) or name in FRAME_ATTRIBUTES:
-        return [f"atributo .{name} (alcança o frame e os builtins reais)"]
+        return [f"attribute .{name} (reaches the frame and the real builtins)"]
     return []
 
 
 def _module_attribute_problem(node):
-    """O atributo de `m.nome` quando `m` é um módulo permitido e `nome` não está na lista dele."""
+    """The attribute of `m.name` when `m` is an allowed module and `name` is not in its list."""
     if isinstance(node.value, ast.Name) and node.value.id in MODULE_API and node.attr not in MODULE_API[node.value.id]:
-        return [f"atributo {node.value.id}.{node.attr} fora da lista do módulo"]
+        return [f"attribute {node.value.id}.{node.attr} outside the list of the module"]
     return []
 
 
@@ -413,7 +413,7 @@ def _api_names(tree):
 
 
 def _api_problems(tree):
-    """`[(linha, problema)]` for every use of the `api` object (or an alias) other than `api.<allowed name>`."""
+    """`[(line, problem)]` for every use of the `api` object (or an alias) other than `api.<allowed name>`."""
     names = _api_names(tree)
     parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     found = []
@@ -423,9 +423,9 @@ def _api_problems(tree):
         parent = parents.get(id(node))
         if isinstance(parent, ast.Attribute) and parent.value is node:
             if parent.attr not in API_ALLOWLIST:
-                found.append((node.lineno, f"atributo {node.id}.{parent.attr} fora da lista do api"))
+                found.append((node.lineno, f"attribute {node.id}.{parent.attr} outside the list of the api"))
         elif not _alias_of(parent, names):  # the only Name children of an assignment are its targets and its value
-            found.append((node.lineno, f"{node.id} (o api) passado adiante ou usado solto"))
+            found.append((node.lineno, f"{node.id} (the api) passed on or used on its own"))
     return found
 
 
@@ -435,29 +435,29 @@ def _getattr_like_problems(node):
         return []
     name = node.args[1] if len(node.args) > 1 else None
     if not (isinstance(name, ast.Constant) and isinstance(name.value, str)):
-        return [f"{node.func.id} com nome calculado"]
+        return [f"{node.func.id} with a computed name"]
     if name.value.startswith("_"):
-        return [f"{node.func.id} {name.value!r} (nome privado)"]
+        return [f"{node.func.id} {name.value!r} (private name)"]
     return []
 
 
 def encoding_problems(source):
-    """`[(linha, problema)]` when `source` (bytes or text) has a BOM or a PEP 263 coding line; else `[]`.
+    """`[(line, problem)]` when `source` (bytes or text) has a BOM or a PEP 263 coding line; else `[]`.
 
     The loader compiles BYTES, so either one changes how they are decoded and the checker could parse other text
     than the loader runs. The coding line counts on either of the first two lines, like the PEP."""
     raw = source.encode("utf-8") if isinstance(source, str) else source
     if raw.startswith(BOMS):
-        return [(1, "BOM (o loader decodifica os bytes por ele)")]
+        return [(1, "BOM (the loader decodes the bytes by it)")]
     return [
-        (number, "linha de codificação PEP 263 (o loader decodifica os bytes por ela)")
+        (number, "PEP 263 coding line (the loader decodes the bytes by it)")
         for number, line in enumerate(raw.splitlines()[:2], 1)
         if CODING_LINE.match(line)
     ]
 
 
 def official_sources(roots, pins):
-    """`({id: [arquivos]}, [problemas])`: what the loader can run for each pinned plugin, never a bare glob.
+    """`({id: [files]}, [problems])`: what the loader can run for each pinned plugin, never a bare glob.
 
     The loader runs `folder / manifest["entry"]` whatever its name, so each pinned folder contributes that entry
     and every `.py` under it; a pinned id that contributes nothing, an unreadable manifest and an entry that is
@@ -466,25 +466,25 @@ def official_sources(roots, pins):
     for ident in sorted(pins):
         folder = next((root / ident for root in roots if (root / ident).is_dir()), None)
         if folder is None:
-            problems.append(f"{ident}: sem pasta oficial")
+            problems.append(f"{ident}: no official folder")
             continue
         found = set(folder.rglob("*.py"))
         try:
             entry = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))["entry"]
         except (OSError, ValueError, KeyError, TypeError):
-            problems.append(f"{ident}: manifesto ilegível")
+            problems.append(f"{ident}: unreadable manifest")
             entry = None
         if entry is not None:
             if not (isinstance(entry, str) and ENTRY.fullmatch(entry)):
-                problems.append(f"{ident}: entry {entry!r} não é um arquivo .py na raiz da pasta")
+                problems.append(f"{ident}: entry {entry!r} is not a .py file at the root of the folder")
             if isinstance(entry, str) and "/" not in entry and "\\" not in entry and (folder / entry).is_file():
                 found.add(folder / entry)  # whatever its name, it is what would run, so it is scanned
             else:
-                problems.append(f"{ident}: entry {entry!r} não é um arquivo")
+                problems.append(f"{ident}: entry {entry!r} is not a file")
         if found:
             files[ident] = sorted(found)
         else:
-            problems.append(f"{ident}: nada para escanear")
+            problems.append(f"{ident}: nothing to scan")
     return files, problems
 
 
@@ -494,13 +494,13 @@ def check_file(path):
 
 
 def impurities(source):
-    """`[(linha, problema)]` do código `source`; vazio quando ele é puro."""
+    """`[(line, problem)]` of the code `source`; empty when it is pure."""
     raw = source.encode("utf-8") if isinstance(source, str) else source
     found = encoding_problems(raw)
     if found:  # refused whole: the text the loader would compile may not be the text parsed here
         return found
     tree = ast.parse(raw)
-    # a module name is only ever the base of `m.nome`; any other use hands the module itself around
+    # a module name is only ever the base of `m.name`; any other use hands the module itself around
     based = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
     for node in ast.walk(tree):
         if isinstance(node, ast.MatchClass):  # `case C(name=x)` reads the attribute `name` without an Attribute node
@@ -512,9 +512,9 @@ def impurities(source):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             problems = _import_problems(node)
         elif isinstance(node, ast.Name) and (node.id in FORBIDDEN_NAMES or _dunder(node.id)):
-            problems = [f"nome {node.id}"]
+            problems = [f"name {node.id}"]
         elif isinstance(node, ast.Name) and node.id in MODULE_API and id(node) not in based:
-            problems = [f"módulo {node.id} solto"]
+            problems = [f"module {node.id} on its own"]
         elif isinstance(node, ast.Attribute):
             problems = _attribute_problems(node.attr) + _module_attribute_problem(node)
         problems += _getattr_like_problems(node)
@@ -536,23 +536,23 @@ class PurityTests(unittest.TestCase):
         """The set of scanned files is what the loader can run: the entry of each pinned plugin, plus any `.py`."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(({}, ["ghost: sem pasta oficial"]), official_sources((root,), {"ghost": "x"}))
+            self.assertEqual(({}, ["ghost: no official folder"]), official_sources((root,), {"ghost": "x"}))
             ghost = root / "ghost"
             ghost.mkdir()
-            unreadable = ["ghost: manifesto ilegível", "ghost: nada para escanear"]
+            unreadable = ["ghost: unreadable manifest", "ghost: nothing to scan"]
             self.assertEqual(unreadable, official_sources((root,), {"ghost": "x"})[1])
             (ghost / MANIFEST).write_text("{not json", encoding="utf-8")
             self.assertEqual(unreadable, official_sources((root,), {"ghost": "x"})[1])
             (ghost / MANIFEST).write_text(json.dumps({"entry": "plugin.txt"}), encoding="utf-8")
             (ghost / "plugin.txt").write_text("x = 1\n", encoding="utf-8")
             files, problems = official_sources((root,), {"ghost": "x"})
-            self.assertEqual(["ghost: entry 'plugin.txt' não é um arquivo .py na raiz da pasta"], problems)
+            self.assertEqual(["ghost: entry 'plugin.txt' is not a .py file at the root of the folder"], problems)
             self.assertEqual([ghost / "plugin.txt"], files["ghost"])  # still scanned: it is what would run
             for entry in ("../plugin.py", "sub/plugin.py", 3, None):
                 (ghost / MANIFEST).write_text(json.dumps({"entry": entry}), encoding="utf-8")
                 self.assertTrue(official_sources((root,), {"ghost": "x"})[1], entry)
             (ghost / MANIFEST).write_text(json.dumps({"entry": "plugin.py"}), encoding="utf-8")
-            missing = ["ghost: entry 'plugin.py' não é um arquivo", "ghost: nada para escanear"]
+            missing = ["ghost: entry 'plugin.py' is not a file", "ghost: nothing to scan"]
             self.assertEqual(missing, official_sources((root,), {"ghost": "x"})[1])
             (ghost / "plugin.py").write_text("x = 1\n", encoding="utf-8")
             (ghost / "sub").mkdir()
@@ -561,7 +561,7 @@ class PurityTests(unittest.TestCase):
             self.assertEqual([], problems)
             self.assertEqual([ghost / "plugin.py", ghost / "sub" / "extra.py"], files["ghost"])
             files, problems = official_sources((root,), {"ghost": "x", "other": "y"})
-            self.assertEqual(["other: sem pasta oficial"], problems)
+            self.assertEqual(["other: no official folder"], problems)
             self.assertEqual({"ghost"}, set(files))
 
     def test_every_pinned_plugin_contributes_a_scanned_entry(self):
@@ -625,8 +625,8 @@ class PurityTests(unittest.TestCase):
             "import importlib",
             "from pathlib import Path",
             "from os import path",
-            "from . import vizinho",
-            "from .vizinho import x",
+            "from . import neighbor",
+            "from .neighbor import x",
             "import getbrolls.sdk.loader",
             "from getbrolls.sdk import get_registry",
             "from getbrolls.sdk import loader",

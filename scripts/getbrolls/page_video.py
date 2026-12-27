@@ -1,20 +1,20 @@
-"""Leitor de página com player embutido: acha o vídeo público do player, sem executar JavaScript.
+"""Reader of a page with an embedded player: finds the player's public video, without running JavaScript.
 
-Nenhum player é reconhecido pelo nome: o que se procura na página já lida é a forma. Um elemento
-personalizado cujo nome tem `player` (`<x-player id="…">`, com um id do player num atributo) e/ou um
-script HTTPS público, na 443, que a página carrega (`<script src>` ou o `.src = "…"` de um carregador inline;
-URL só citada no texto não conta), cujo caminho parece o pacote de um player (`/players/<id>/…/x.js`, ou um
-arquivo `.js` com `player` no nome). Com id no elemento, vale o script que traz esse id; sem ele, o script
-com pasta `/players/<id>/` vem antes do achado só pelo nome do arquivo. Achado só pelo nome, sem elemento
-nem pasta de player, o candidato sai com aviso (`guessed`): uma biblioteca de player pode citar um link de
-exemplo. No máximo um script é lido (com teto de tamanho e de prazo, pelo
-`web_text`, sem sair do host dele); dele saem os links `.m3u8`/`.mp4` HTTPS públicos na 443, conferidos
-depois pelo `stream_check` antes de ir ao `direct_stream` com a página como referer. A segurança não
-vem de uma lista de hosts: vem das travas de destino (`http.public_url`/`public_destination`, só 443),
-do proxy de saída conferida, das leituras com teto, do `stream_check`, do downloader nativo do yt-dlp e
-do corte só em arquivo local. A chave `drm` do player não decide nada: só o DRM de CDM declarado na
-playlist para (`stream_check`). Funil ofuscado, que não põe o player no HTML, fica de fora, com o
-`suggested_route` do que a página mostra (`route_hint`).
+No player is recognized by name: what it looks for in the page already read is the shape. A custom
+element with `player` in its name (`<x-player id="…">`, with a player id in an attribute) and/or a
+public HTTPS script, on 443, that the page loads (`<script src>` or the `.src = "…"` of an inline loader;
+a URL only cited in the text does not count), with a path that looks like the package of a player
+(`/players/<id>/…/x.js`, or a `.js` file with `player` in its name). With an id in the element, the script that
+has that id is used; without it, the script with a `/players/<id>/` folder comes before the one found only by its
+file name. When it is found only by name, with no player element or folder, the candidate comes out with a warning
+(`guessed`): a player library may cite an example link. At most one script is read (with a size limit and a time
+limit, by `web_text`, without leaving its host); from it come the public HTTPS `.m3u8`/`.mp4` links on 443, checked
+afterwards by `stream_check` before they go to `direct_stream` with the page as the referer. Safety does not
+come from a list of hosts: it comes from the destination checks (`http.public_url`/`public_destination`, only 443),
+the checked egress proxy, the limits on every read, `stream_check`, yt-dlp's native downloader and
+the cut only on a local file. The player's `drm` key decides nothing: only the CDM DRM declared in the
+playlist stops the route (`stream_check`). An obfuscated funnel, which does not put the player in the HTML, is left
+out, with the `suggested_route` for what the page shows (`route_hint`).
 """
 
 import itertools
@@ -32,22 +32,22 @@ _log = logs.get("page_video")
 PAGE_MAX_BYTES = 2 * 1024 * 1024
 PLAYER_MAX_BYTES = 4 * 1024 * 1024
 
-# `re.ASCII` junto de `IGNORECASE` em todos os padrões: sem ele, `ſ` (U+017F) casa `s` e `K` (U+212A) casa `k`.
+# `re.ASCII` with `IGNORECASE` in every pattern: without it, `ſ` (U+017F) matches `s` and `K` (U+212A) matches `k`.
 _ID = r"[A-Za-z0-9_-]{8,64}"
-# A abertura de um elemento cujo nome tem `player`; os limites fixos de cada lado deixam o custo por
-# posição constante. Só a abertura é procurada; os atributos são lidos num trecho curto (`_element_ids`):
-# uma regex única até o `>` voltava a varrer o resto da página a cada tag sem `>`, em tempo quadrático.
+# The opening of an element with `player` in its name; the fixed limits on each side keep the cost per
+# position constant. Only the opening is searched; the attributes are read in a short piece (`_element_ids`):
+# a single regex up to the `>` scanned the rest of the page again at every tag without `>`, in quadratic time.
 _ELEMENT = re.compile(r"<([a-z][a-z0-9-]{0,40}player[a-z0-9-]{0,40})(?![a-z0-9-])", re.IGNORECASE | re.ASCII)
-# Atributo que leva o id do player: `id`, `player-id`/`playerid` ou um `data-…id`.
+# Attribute that carries the player id: `id`, `player-id`/`playerid` or a `data-…id`.
 _ELEMENT_ID = re.compile(
     r"(?<![A-Za-z0-9_-])(?:id|player-?id|data-[a-z0-9-]{0,32}id)\s*=\s*[\"']([A-Za-z0-9_-]{1,96})[\"']",
     re.IGNORECASE | re.ASCII,
 )
 ELEMENT_LIMIT = 64
 ATTRIBUTES_MAX = 2048
-# Onde a página carrega um script: o `src` de uma tag `<script>` (lida só até o `>` dela, com teto) ou o
-# `.src = "…"` de um carregador inline (`s=document.createElement("script"); s.src="…"`). URL só citada no
-# texto (comentário, JSON, link, `data-src`) não é candidata.
+# Where the page loads a script: the `src` of a `<script>` tag (read only up to its `>`, with a limit) or the
+# `.src = "…"` of an inline loader (`s=document.createElement("script"); s.src="…"`). A URL only cited in the
+# text (comment, JSON, link, `data-src`) is not a candidate.
 _SCRIPT_OPEN = re.compile(r"<script\b", re.IGNORECASE | re.ASCII)
 _SCRIPT_SRC = re.compile(
     r"(?<![A-Za-z0-9_:.-])src\s*=\s*(?:\"([^\"\s<>]{1,2048})\"|'([^'\s<>]{1,2048})'|([^\s\"'<>]{1,2048}))",
@@ -55,22 +55,22 @@ _SCRIPT_SRC = re.compile(
 )
 _LOADER_SRC = re.compile(r"\.src\s*=\s*[\"']([^\"'\s<>\\]{1,2048})[\"']", re.IGNORECASE | re.ASCII)
 SCRIPT_SCAN_LIMIT = route_hint.SCAN_LIMIT
-# Pasta `player`/`players` seguida do id, no caminho do pacote do player.
+# `player`/`players` folder followed by the id, in the path of the player's package.
 _PLAYERS_DIR = re.compile(r"players?", re.IGNORECASE | re.ASCII)
 MEDIA_SUFFIXES = (".m3u8", ".mp4")
 
-# A chave `drm` (ou `isDrm`, `drmEnabled`) ligada: `true`, `"true"`, `!0` do JavaScript minificado, `1`,
-# `"1"` ou um objeto não vazio (`drm:{widevine:…}`). `false`, `!1`, `0`, `null` e `{}` não ligam. Só vai para
-# o log (`drm_flag`): o que para a rota é o DRM de CDM na playlist, não a chave do player.
+# The `drm` key (or `isDrm`, `drmEnabled`) turned on: `true`, `"true"`, the `!0` of minified JavaScript, `1`,
+# `"1"` or an object that is not empty (`drm:{widevine:…}`). `false`, `!1`, `0`, `null` and `{}` do not turn it on. It
+# only goes to the log (`drm_flag`): what stops the route is the CDM DRM in the playlist, not the player's key.
 _DRM = re.compile(
     r"[\"']?\b(?:is_?)?drm(?:_?enabled)?[\"']?\s*:\s*"
     r"(?:true\b|[\"'](?:true|1)[\"']|!0(?![0-9])|1(?![0-9.])|\{\s*[^}\s])",
     re.IGNORECASE | re.ASCII,
 )
-# Sinal da proteção anti-download (o vídeo alternativo que o player entrega a quem baixa): só uma chave
-# genérica da configuração do player, com um desses nomes, ligada ou com um endereço. Os nomes não vêm de um
-# player conferido; player que usa outro nome, ou servidor que troca o vídeo sem marca no script, não é
-# detectável sem rede (docs/SECURITY.md).
+# Sign of the anti-download protection (the alternative video that the player delivers to whoever downloads): only a
+# generic key of the player's configuration, with one of these names, turned on or with an address. The names do not
+# come from a verified player; a player that uses another name, or a server that swaps the video with no mark in the
+# script, cannot be detected without the network (docs/SECURITY.md).
 _DECOY = re.compile(
     r"[\"']?\b(?:anti_?download|alternat(?:e|ive)_?video|fake_?video|decoy(?:_?video)?)[\"']?\s*:\s*"
     r"(?:true\b|[\"'](?:true|1|https?:|//)|!0(?![0-9])|1(?![0-9.])|\{\s*[^}\s])",
@@ -100,13 +100,13 @@ DRM_REFUSAL = (
 
 
 class PageVideo(NamedTuple):
-    """O vídeo achado na página: o link, a página que vai como referer, os ids e o sinal de vídeo alternativo.
+    """The video found in the page: the link, the page that goes as the referer, the ids and the alternative video sign.
 
-    `player_id` é o id do player tirado do caminho do script ou do elemento (`None` sem id). `decoy` é o
-    motivo (`anti_download_flag`) quando a configuração do player tem a chave de vídeo alternativo da
-    proteção anti-download; `None` sem sinal (várias rendições no script não contam). `guessed` diz que o
-    script foi achado só pelo nome do arquivo, sem elemento de player na página nem pasta `/players/<id>/`
-    no caminho.
+    `player_id` is the player id taken from the path of the script or from the element (`None` without an id). `decoy`
+    is the reason (`anti_download_flag`) when the player's configuration has the alternative video key of the
+    anti-download protection; `None` without a sign (several renditions in the script do not count). `guessed` says that
+    the script was found only by its file name, with no player element in the page and no `/players/<id>/` folder
+    in the path.
     """
 
     media_url: str
@@ -118,21 +118,21 @@ class PageVideo(NamedTuple):
 
 
 def _unescape(text):
-    """Texto com `\\/` (barra escapada de JSON) trocado por `/`."""
+    """Text with `\\/` (the escaped slash of JSON) replaced by `/`."""
     return text.replace("\\/", "/")
 
 
 def _id_tokens(value):
-    """O valor do atributo e cada pedaço depois de um `-` (`player-abc…` dá ele mesmo e `abc…`), com forma de id."""
+    """The attribute value and each piece after a `-` (`player-abc…` gives itself and `abc…`), if shaped like an id."""
     pieces = [value] + [value.split("-", n)[n] for n in range(1, value.count("-") + 1)]
     return [piece for piece in pieces if re.fullmatch(_ID, piece, re.ASCII)]
 
 
 def _element_ids(text):
-    """`(achou_elemento, ids)`: se há elemento de player e os ids das primeiras `ELEMENT_LIMIT` tags, em ordem.
+    """`(found_element, ids)`: is there a player element, and the ids of the first `ELEMENT_LIMIT` tags, in order.
 
-    Só conta o elemento personalizado (nome com `-`) cujo nome tem `player`. Cada tag é lida só até o
-    `>` dela, e no máximo `ATTRIBUTES_MAX` caracteres: o custo fica linear no tamanho da página.
+    Only a custom element (a name with `-`) with `player` in its name counts. Each tag is read only up to
+    its `>`, and at most `ATTRIBUTES_MAX` characters: the cost stays linear in the size of the page.
     """
     seen, ids = False, {}
     matches = (m for m in _ELEMENT.finditer(text) if "-" in m.group(1))
@@ -140,16 +140,16 @@ def _element_ids(text):
         seen = True
         attributes = text[match.end() : match.end() + ATTRIBUTES_MAX].partition(">")[0]
         for found in itertools.islice(_ELEMENT_ID.finditer(attributes), 8):
-            # Dicionário como conjunto ordenado: sem repetir e na ordem, sem varrer uma lista a cada id.
+            # Dictionary as an ordered set: no repeats and in order, without scanning a list for each id.
             ids.update(dict.fromkeys(_id_tokens(found.group(1))))
     return seen, list(ids)
 
 
 def _script_player_id(path):
-    """`(é_pacote_de_player, id_ou_None)` do caminho de um script.
+    """`(is_player_package, id_or_None)` of the path of a script.
 
-    Pacote de player: termina em `.js` e tem uma pasta `player`/`players` seguida de um id, ou o nome do
-    arquivo tem `player`. O id é o da pasta, quando há.
+    Player package: it ends in `.js` and has a `player`/`players` folder followed by an id, or the file
+    name has `player`. The id is the one of the folder, when there is one.
     """
     segments = path.split("/")
     if not segments[-1].lower().endswith(".js"):
@@ -162,10 +162,10 @@ def _script_player_id(path):
 
 
 def _script_sources(text):
-    """Os endereços HTTPS públicos na 443 que a página carrega como script, na ordem do texto e sem repetir.
+    """The public HTTPS addresses on 443 that the page loads as a script, in text order and without repeats.
 
-    Só o `src` das primeiras `SCRIPT_SCAN_LIMIT` tags `<script>` e dos primeiros `.src = "…"`; o valor
-    inteiro precisa ser o endereço (com `https:` ou sem esquema), conferido por `route_hint.https_urls`.
+    Only the `src` of the first `SCRIPT_SCAN_LIMIT` `<script>` tags and of the first `.src = "…"`; the whole
+    value has to be the address (with `https:` or without a scheme), checked by `route_hint.https_urls`.
     """
     placed = []
     for match in itertools.islice(_SCRIPT_OPEN.finditer(text), SCRIPT_SCAN_LIMIT):
@@ -185,7 +185,7 @@ def _script_sources(text):
 
 
 def _scripts(text):
-    """`(url, id_ou_None, pastas)` de cada script de player que a página carrega, na ordem."""
+    """`(url, id_or_None, folders)` of each player script that the page loads, in order."""
     found = []
     for url in _script_sources(text):
         path = urlsplit(url).path
@@ -196,10 +196,10 @@ def _scripts(text):
 
 
 def _pick_player(html):
-    """`(achou_elemento, (url_do_script, player_id) ou None)` do player da página.
+    """`(found_element, (script_url, player_id) or None)` of the player of the page.
 
-    Com ids no elemento, vale o primeiro script cujo caminho traz um deles; senão, o primeiro com pasta
-    `/players/<id>/`; senão, o primeiro script (achado só pelo nome do arquivo).
+    With ids in the element, the first script whose path has one of them is used; otherwise, the first with a
+    `/players/<id>/` folder; otherwise, the first script (found only by its file name).
     """
     text = _unescape(html)
     element, wanted = _element_ids(text)
@@ -215,7 +215,7 @@ def _pick_player(html):
 
 
 def _video_id(path):
-    """O id do vídeo no caminho do link: a pasta logo acima do arquivo, ou o nome do arquivo, quando têm forma de id."""
+    """The video id in the path of the link: the folder right above the file, or the file name, if shaped like an id."""
     segments = path.rstrip("/").split("/")
     candidates = [segments[-2]] if len(segments) > 1 else []
     candidates.append(segments[-1].rsplit(".", 1)[0])
@@ -223,36 +223,36 @@ def _video_id(path):
 
 
 def _media_list(player_js):
-    """`(url, video_id)` de cada link `.m3u8`/`.mp4` HTTPS público na 443 do script; HLS primeiro, sem repetir."""
+    """`(url, video_id)` of each public HTTPS `.m3u8`/`.mp4` link on 443 in the script; HLS first, without repeats."""
     found = route_hint.https_urls(player_js, MEDIA_SUFFIXES)[:ELEMENT_LIMIT]
     found.sort(key=lambda url: not urlsplit(url).path.lower().endswith(".m3u8"))
     return [(url, _video_id(urlsplit(url).path)) for url in found]
 
 
 def _decoy(player_js):
-    """O motivo do sinal de vídeo alternativo (a chave genérica na configuração do player), ou `None`."""
+    """The reason for the alternative video sign (the generic key in the player's configuration), or `None`."""
     return "anti_download_flag" if _DECOY.search(player_js) else None
 
 
 def _refuse(host, reason, message, suggested_route):
-    """Linha `page_video` da recusa e o erro pronto para levantar, com o próximo passo para o agente."""
+    """`page_video` line of the refusal and the error ready to raise, with the next step for the agent."""
     logs.event(_log, logging.WARNING, "page_video", host=host, result="refused", reason=reason)
     return RouteRefusal(message, suggested_route=suggested_route)
 
 
 def _read_script(url):
-    """O texto do único script de player lido: com teto, prazo e conferência do `web_text`, sem sair do host dele."""
+    """The text of the only player script read: limits and checks of `web_text`, without leaving the script's host."""
     script_host = (urlsplit(url).hostname or "").lower()
     return web_text.get_text(url, PLAYER_MAX_BYTES, allowed_hosts=(script_host,))[1]
 
 
 def find(page_url, source_for_host=None):
-    """O vídeo do player embutido da página.
+    """The video of the player embedded in the page.
 
-    Levanta `RouteRefusal` (com `suggested_route`) quando a página não abre, não traz player embutido ou
-    o script do player não traz o link do vídeo. `source_for_host(host)` é o nome da fonte do getbrolls que
-    atende um host (para o `<iframe>` do `suggested_route`). A chave `drm` do player não recusa nada (vai
-    para o log).
+    Raises `RouteRefusal` (with `suggested_route`) when the page does not open, has no embedded player or
+    the player's script does not have the link of the video. `source_for_host(host)` is the name of the getbrolls
+    source that serves a host (for the `<iframe>` of `suggested_route`). The player's `drm` key refuses nothing (it
+    goes to the log).
     """
     host = (urlsplit(page_url).hostname or "-").lower()
     try:
@@ -308,6 +308,6 @@ def find(page_url, source_for_host=None):
 
 
 def _page_video(media, page_url, player_js, player_id, guessed):
-    """O `PageVideo` do vídeo `media` (link e id) do script do player, com a página como referer."""
+    """The `PageVideo` of the video `media` (link and id) of the player's script, with the page as the referer."""
     media_url, video_id = media
     return PageVideo(media_url, referer_for(page_url), video_id, player_id, _decoy(player_js), guessed)

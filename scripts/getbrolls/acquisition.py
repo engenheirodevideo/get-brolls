@@ -25,12 +25,12 @@ from .sdk import schemas
 
 INDEX_NAME = "index.json"
 ROUTE_PREFIX = "plugin:"
-# Mesmo teto do download do core (uma fonte só: `http.DOWNLOAD_MAX_BYTES`): rota de
-# plugin não traz arquivo maior do que o core baixaria.
+# Same limit as the core download (a single source: `http.DOWNLOAD_MAX_BYTES`): a plugin
+# route does not bring a file larger than the core would download.
 ROUTE_MAX_BYTES = DOWNLOAD_MAX_BYTES
-# Chave do índice de fontes para o arquivo que uma rota `stage="fetch"` já trouxe:
-# separada da chave do candidato, então `inspect`/`preview` nunca reaproveitam por
-# engano o arquivo licenciado como mídia de trabalho — só o `fetch` o lê.
+# Key of the source index for the file that a `stage="fetch"` route already brought: separate
+# from the key of the candidate, so `inspect`/`preview` never reuse the licensed file by
+# mistake as working media; only `fetch` reads it.
 FETCH_INDEX_SUFFIX = "#fetch"
 _CACHE_SUFFIX_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789")
 
@@ -81,7 +81,7 @@ def _load_index(cache):
 
 def _save_index(cache, index):
     """Atomic write via a unique temp file (mkstemp, not a fixed name shared by every writer)."""
-    # Só o core chama, com o que `_load_index` devolveu (sempre um dict): tipo errado aqui é bug, não dado da pessoa.
+    # Only the core calls it, with what `_load_index` returned (always a dict): a wrong type is a bug, not bad data.
     if not isinstance(index, dict):
         raise TypeError("The source index is not valid: expected an object {candidate: [entries]}.")
     path = cache / INDEX_NAME
@@ -141,7 +141,7 @@ def _reuse_from_index(cache, candidate_id, start, end):
         if not isinstance(entry, dict) or not _covers(entry, start, end):
             continue
         raw = entry.get("path")
-        # Valor que não é texto (número, lista) vem de um índice editado à mão: só pula.
+        # A value that is not text (a number, a list) comes from an index edited by hand: just skip it.
         if not isinstance(raw, str) or not raw:
             continue
         path = Path(raw)
@@ -162,7 +162,7 @@ def _reuse_from_index(cache, candidate_id, start, end):
 
 
 class RoutedFile(NamedTuple):
-    """Arquivo que uma rota de plugin trouxe, já verificado pelo core."""
+    """File that a plugin route brought, already checked by the core."""
 
     path: Path
     license: str | None
@@ -170,9 +170,9 @@ class RoutedFile(NamedTuple):
 
 
 def route_name(candidate):
-    """Nome da rota de plugin que entrega o arquivo deste candidato; None nas fontes do core.
+    """Name of the plugin route that delivers the file of this candidate; None for the core sources.
 
-    Só lê o candidato: fontes do core nunca montam o registro (nem rodam plugin) aqui.
+    Only reads the candidate: core sources never build the registry (nor run a plugin) here.
     """
     method = (candidate.get("acquisition") or {}).get("method")
     if isinstance(method, str) and method.startswith(ROUTE_PREFIX) and len(method) > len(ROUTE_PREFIX):
@@ -181,8 +181,8 @@ def route_name(candidate):
 
 
 def candidate_arg(candidate):
-    """Id do candidato pronto para um comando sugerido: candidato de plugin vai
-    por `shlex.quote` quando tem caractere inseguro; fonte embutida sai como sempre."""
+    """Id of the candidate, ready for a suggested command: a plugin candidate goes
+    through `shlex.quote` when it has an unsafe character; a built-in source comes out as always."""
     from .providers import BUILTIN_CAPABILITIES
 
     ident = str(candidate.get("id"))
@@ -190,8 +190,8 @@ def candidate_arg(candidate):
 
 
 def fetch_stage_message(candidate):
-    """Frase para um candidato cuja rota só entrega o arquivo no `fetch`: como revisar agora."""
-    # Foto não tem trecho: a prévia de referência dela vai sem `--start/--end`.
+    """Message for a candidate whose route delivers the file only in `fetch`: how to review it now."""
+    # A photo has no range: its reference preview goes without `--start/--end`.
     span = "" if (candidate.get("media") or {}).get("kind") == "image" else " --start START --end END"
     return (
         f"The source {candidate.get('provider')} delivers the file only in `fetch`, after the approval and the "
@@ -202,16 +202,16 @@ def fetch_stage_message(candidate):
 
 
 def license_evidence(plugin, text):
-    """Evidência de licença registrada pela rota do plugin, com o prefixo que diz de onde veio."""
+    """License evidence recorded by the plugin route, with the prefix that says where it came from."""
     from .sdk.guard import LICENSE_EVIDENCE_LABEL, plugin_evidence
 
     return plugin_evidence(LICENSE_EVIDENCE_LABEL, plugin, text)
 
 
 def fetch_only(candidate):
-    """O candidato só tem arquivo no `fetch` (rota `stage="fetch"`)? Lido do próprio
-    candidato — `preview.route_stage`, gravado pelo core na busca —, sem montar o
-    registro: `status`/guidance nunca rodam código de plugin para responder isto."""
+    """Does the candidate have a file only in `fetch` (route `stage="fetch"`)? Read from the
+    candidate itself (`preview.route_stage`, written by the core during the search), without building
+    the registry: `status`/guidance never run plugin code to answer this."""
     return route_name(candidate) is not None and (candidate.get("preview") or {}).get("route_stage") == "fetch"
 
 
@@ -233,8 +233,8 @@ def _route_for(candidate):
 
 
 def verified_route_file(raw_path, workdir, owner, route):
-    """O core confere o que a rota devolveu: arquivo real, dentro do workdir, com
-    tamanho no teto e que o ffprobe lê como vídeo ou imagem."""
+    """The core checks what the route returned: a real file, inside the workdir, within the
+    size limit and that ffprobe reads as a video or an image."""
     from .http import ProviderError
 
     root = Path(workdir).resolve()
@@ -263,7 +263,7 @@ def verified_route_file(raw_path, workdir, owner, route):
     try:
         probe(real)
     except PrerequisiteError:
-        raise  # ffprobe ausente é da instalação (saída 4), não culpa do plugin
+        raise  # a missing ffprobe belongs to the installation (exit 4), not to the plugin
     except ValueError as exc:
         raise ProviderError(
             f"Plugin {owner}: the route {route} returned something that is not a video or an image."
@@ -272,17 +272,17 @@ def verified_route_file(raw_path, workdir, owner, route):
 
 
 class _ReportsReturn:  # pylint: disable=too-few-public-methods
-    """A rota do plugin, avisando `on_returned` assim que `prepare` volta.
+    """The plugin route, calling `on_returned` as soon as `prepare` returns.
 
-    Dali em diante a licença ou a cota já saiu, mesmo que o core recuse o que a rota
-    devolveu (`RouteResult` inválido, arquivo fora da pasta, nem vídeo nem imagem)."""
+    From then on the license or the quota is already spent, even if the core refuses what the
+    route returned (an invalid `RouteResult`, a file outside the folder, neither video nor image)."""
 
     def __init__(self, route, on_returned):
         self._route = route
         self._on_returned = on_returned
 
     def prepare(self, item, workdir):
-        """Chama a rota do plugin e avisa `on_returned` logo que ela volta."""
+        """Call the plugin route and then `on_returned`, as soon as the route returns."""
         result = self._route.prepare(item, workdir)
         self._on_returned()
         return result
@@ -290,12 +290,12 @@ class _ReportsReturn:  # pylint: disable=too-few-public-methods
 
 @contextlib.contextmanager
 def plugin_source(ledger, candidate, stage, on_returned=None):  # pylint: disable=too-many-locals
-    """Roda a rota do plugin numa pasta própria em `.getbrolls-sources/` e entrega o
-    arquivo verificado; a pasta some ao sair, com ou sem erro.
+    """Run the plugin route in a folder of its own in `.getbrolls-sources/` and deliver the
+    checked file; the folder goes away on exit, with or without an error.
 
-    Rota `stage="fetch"` consome licença ou cota: fora do `fetch` ela nem é chamada.
-    `on_returned` é chamado assim que `prepare` do plugin volta, antes das conferências
-    do core.
+    A `stage="fetch"` route consumes a license or quota: outside `fetch` it is not even called.
+    `on_returned` is called as soon as `prepare` of the plugin returns, before the checks
+    of the core.
     """
     from .sdk import guard
 
@@ -331,7 +331,7 @@ def plugin_source(ledger, candidate, stage, on_returned=None):  # pylint: disabl
 
 
 class FetchedSource(NamedTuple):
-    """Arquivo que a rota de `fetch` trouxe, já no cache privado do projeto."""
+    """File that the `fetch` route brought, already in the private cache of the project."""
 
     path: Path
     license: str | None
@@ -342,7 +342,7 @@ class FetchedSource(NamedTuple):
 
 def _cache_suffix(path):
     suffix = Path(path).suffix.lower()
-    if 1 < len(suffix) <= 9 and set(suffix[1:]) <= _CACHE_SUFFIX_CHARS:  # noqa: PLR2004 - ponto + 1 a 8 caracteres
+    if 1 < len(suffix) <= 9 and set(suffix[1:]) <= _CACHE_SUFFIX_CHARS:  # noqa: PLR2004 - the dot + 1 to 8 characters
         return suffix
     return ".bin"
 
@@ -351,17 +351,17 @@ _CACHE_NAME_RE = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def _fetched_in_cache(cache, raw):
-    """Arquivo de uma entrada de `fetch` dentro da pasta de cache DESTE projeto.
+    """File of a `fetch` entry inside the cache folder of THIS project.
 
-    A entrada guarda só o nome do arquivo (relativo ao cache). Uma entrada antiga
-    com caminho absoluto vale pelo nome do arquivo, procurado aqui: um projeto
-    movido continua achando o próprio arquivo, e uma cópia do projeto nunca lê o
-    cache do projeto original."""
+    The entry keeps only the file name (relative to the cache). An old entry with an
+    absolute path counts by its file name, looked up here: a project that was moved
+    still finds its own file, and a copy of the project never reads the cache of the
+    original project."""
     if not isinstance(raw, str) or not raw:
         return None
     name = re.split(r"[\\/]", raw)[-1]
-    # Só o formato de nome que o próprio core grava (`<stem>-fetch-<sha><ext>`): nada de
-    # `C:x.mp4`, `.`/`..` ou outro caractere; e nunca um link simbólico plantado no cache.
+    # Only the name format that the core itself writes (`<stem>-fetch-<sha><ext>`): no
+    # `C:x.mp4`, `.`/`..` or other character; and never a symbolic link planted in the cache.
     if name in (".", "..") or not _CACHE_NAME_RE.fullmatch(name):
         return None
     path = cache / name
@@ -392,7 +392,7 @@ def _reuse_fetched(cache, candidate):
 
 
 def route_consumed_message(candidate, consumed_at):
-    """Frase para uma licença já consumida cujo arquivo sumiu do cache: nunca roda a rota de novo."""
+    """Message for a license already consumed whose file is gone from the cache: the route never runs again."""
     return (
         f"The license of the source {candidate.get('provider')} for {candidate.get('id')} was already consumed at "
         f"{consumed_at}, and the licensed file is no longer in the project's private cache "
@@ -403,7 +403,7 @@ def route_consumed_message(candidate, consumed_at):
 
 
 def route_started_message(candidate, started_at):
-    """Frase para uma rota de `fetch` que começou e não deixou o arquivo no cache: nunca roda de novo sozinha."""
+    """Message for a `fetch` route that started and left no file in the cache: it never runs again by itself."""
     return (
         f"The route of the source {candidate.get('provider')} for {candidate.get('id')} started at {started_at} "
         "and the file did not reach the project's private cache: the command was interrupted, or the core refused "
@@ -413,11 +413,11 @@ def route_started_message(candidate, started_at):
 
 
 def _save_route_mark(ledger, candidate, operation):
-    """Grava a marca de início da rota sem ligar `state_committed`.
+    """Write the mark that the route started, without setting `state_committed`.
 
-    A marca é controle interno: a página de revisão não muda com ela. Contada como
-    gravação, um erro depois dela sairia com `state_committed=true` e a dica de rodar
-    `review`, sem nada para regenerar."""
+    The mark is internal control: it does not change the review page. If it counted as a
+    write, an error after it would come out with `state_committed=true` and the hint to run
+    `review`, with nothing to generate again."""
     current = ACTIVE.get()
     committed = current.get("state_committed") if current is not None else None
     try:
@@ -429,19 +429,20 @@ def _save_route_mark(ledger, candidate, operation):
 
 @contextlib.contextmanager
 def _route_started(ledger, candidate, consumed_at):
-    """Grava `acquisition.route_started_at` no ledger antes de a rota de `fetch` rodar.
+    """Write `acquisition.route_started_at` in the ledger before the `fetch` route runs.
 
-    Se o processo cair entre a rota consumir a licença e o arquivo entrar no cache, o
-    próximo `fetch` acha a marca e recusa sem chamar a rota de novo (`--reacquire`
-    libera). Só um erro do próprio código da rota, antes de `prepare` voltar, desfaz a
-    marca: a rota disse que falhou, e o retry pode chamá-la, como antes. A lista
-    devolvida ganha um item quando `prepare` volta: dali em diante a licença ou a cota
-    já saiu, e a marca fica mesmo que o core recuse o que a rota devolveu."""
+    If the process dies between the route consuming the license and the file entering the
+    cache, the next `fetch` finds the mark and refuses without calling the route again
+    (`--reacquire` allows it). Only an error of the route's own code, before `prepare`
+    returns, removes the mark: the route said that it failed, and a retry may call it, as
+    before. The returned list gets an item when `prepare` returns: from then on the license
+    or the quota is already spent, and the mark stays even if the core refuses what the
+    route returned."""
     acquired = candidate["acquisition"]
     before = {key: acquired[key] for key in ("route_started_at", "route_consumed_at") if key in acquired}
     if consumed_at and not acquired.get("route_consumed_at"):
-        # `--reacquire` depois de uma rota interrompida: a primeira licença conta como
-        # consumida, e esta aquisição entra em `route_reacquired_at`.
+        # `--reacquire` after an interrupted route: the first license counts as consumed,
+        # and this acquisition goes into `route_reacquired_at`.
         acquired["route_consumed_at"] = consumed_at
     acquired["route_started_at"] = now()
     _save_route_mark(ledger, candidate, "fetch-route-start")
@@ -458,15 +459,15 @@ def _route_started(ledger, candidate, consumed_at):
 
 
 def fetch_routed_source(ledger, candidate, reacquire=False):  # pylint: disable=too-many-locals
-    """O arquivo da rota de `fetch`, trazido uma única vez.
+    """The file of the `fetch` route, brought only once.
 
-    A rota consome licença ou cota: o arquivo verificado vai para o cache privado
-    `.getbrolls-sources/` (índice por candidato + sha, chave separada da mídia de
-    trabalho) e a licença fica guardada junto — ANTES de devolver, então qualquer
-    recusa posterior (extensão de imagem, corte, cópia) não perde esse registro.
-    Um `fetch` que falha depois é repetido e reaproveita esse arquivo — a rota não
-    é chamada de novo (a extensão da imagem roteada só é conferida por quem chama,
-    depois que o cache e a licença já foram gravados)."""
+    The route consumes a license or quota: the checked file goes to the private cache
+    `.getbrolls-sources/` (index by candidate + sha, with a key separate from the working
+    media) and the license is kept with it, BEFORE this returns, so any later refusal
+    (image extension, cut, copy) does not lose that record.
+    A `fetch` that fails later is repeated and reuses this file: the route is not called
+    again (the extension of the image from the route is only checked by the caller, after
+    the cache and the license are already written)."""
     cache = ledger.root.parent / ".getbrolls-sources"
     _ensure_private_cache_dir(cache)
     reused = _reuse_fetched(cache, candidate)
@@ -474,12 +475,12 @@ def fetch_routed_source(ledger, candidate, reacquire=False):  # pylint: disable=
         return reused
     acquired = candidate.setdefault("acquisition", {})
     consumed_at = acquired.get("route_consumed_at")
-    # Uma rota que começou e nunca deixou o arquivo no cache (Ctrl+C, processo morto, ou
-    # um arquivo recusado pelo core depois de a licença sair) conta como consumida.
+    # A route that started and never left the file in the cache (Ctrl+C, a killed process, or
+    # a file refused by the core after the license was spent) counts as consumed.
     started_at = acquired.get("route_started_at")
     if (consumed_at or started_at) and not reacquire:
-        # Licença já consumida e cache perdido (pasta apagada, projeto movido):
-        # nunca chama a rota de novo sem o `--reacquire` explícito.
+        # License already consumed and cache lost (folder deleted, project moved):
+        # never call the route again without an explicit `--reacquire`.
         logs.event(log, logging.WARNING, "route_refused", candidate=candidate["id"], reason="license_consumed")
         if consumed_at:
             raise ValueError(route_consumed_message(candidate, consumed_at))
@@ -517,12 +518,12 @@ def fetch_routed_source(ledger, candidate, reacquire=False):  # pylint: disable=
 
 
 def direct_media(candidate):
-    """A fonte publica o arquivo direto (mp4/jpg) em vez de uma página para o yt-dlp?
+    """Does the source publish the file itself (mp4/jpg) instead of a page for yt-dlp?
 
-    É o caso do acervo da NASA e dos bancos de imagem: `source_url` é a página do
-    item, e mandá-la ao yt-dlp devolve "Unsupported URL". Quem tem `media_url` e não
-    é rota de yt-dlp se lê pelo próprio arquivo — e quem tem rota de plugin também:
-    o arquivo vem pela rota, nunca pelo yt-dlp.
+    This is the case of the NASA archive and of the stock libraries: `source_url` is the page
+    of the item, and sending it to yt-dlp returns "Unsupported URL". A candidate with a `media_url`
+    that is not a yt-dlp route is read from the file itself, and so is one with a plugin route:
+    the file comes through the route, never through yt-dlp.
     """
     if route_name(candidate) is not None:
         return True
@@ -530,7 +531,7 @@ def direct_media(candidate):
 
 
 def _log_reused(candidate_id, reused_path):
-    """Registra `source_materialized` de uma fonte reaproveitada do cache (`kind=local`)."""
+    """Log `source_materialized` for a source reused from the cache (`kind=local`)."""
     logs.event(
         log,
         logging.INFO,
@@ -544,9 +545,9 @@ def _log_reused(candidate_id, reused_path):
 
 
 def _move_into_cache(cache, candidate_id, target, sha, suffix):
-    """Leva `target` para o cache com o nome `<id>-<sha><suffix>` e devolve esse caminho.
+    """Move `target` to the cache under the name `<id>-<sha><suffix>` and return that path.
 
-    Um arquivo com esse nome e outro conteúdo nunca é sobrescrito: vira erro."""
+    A file with that name and other content is never overwritten: it becomes an error."""
     final = cache / (id_stem(candidate_id) + "-" + sha + suffix)
     # lenient: content-addressed cache name: on a locked cache the replace below raises
     if not final.exists():
@@ -562,9 +563,9 @@ def _move_into_cache(cache, candidate_id, target, sha, suffix):
 
 
 def _remember_in_cache(cache, candidate_id, final, entry, started):
-    """Registra `source_materialized` (`kind=remote`) e guarda `final` no índice do cache.
+    """Log `source_materialized` (`kind=remote`) and keep `final` in the index of the cache.
 
-    `entry` traz `sha`, `start` e `duration` do arquivo, em tempo da fonte."""
+    `entry` brings the `sha`, `start` and `duration` of the file, in source time."""
     logs.event(
         log,
         logging.INFO,
@@ -582,8 +583,8 @@ def _remember_in_cache(cache, candidate_id, final, entry, started):
 
 
 def _direct_download(candidate, refresh):
-    """O que `cache_direct_media` baixa: o item atualizado (com as versões menores da
-    foto da NASA em `media_url_fallbacks`) ou `{"media_url": ...}` do próprio candidato."""
+    """What `cache_direct_media` downloads: the refreshed item (with the smaller versions of the
+    NASA photo in `media_url_fallbacks`) or `{"media_url": ...}` from the candidate itself."""
     url = candidate.get("media_url")
     fresh = {}
     if refresh:
@@ -597,10 +598,10 @@ def _direct_download(candidate, refresh):
 
 
 def _download_direct(rendition, target):
-    """Baixa `rendition` para `target` e devolve `target`.
+    """Download `rendition` to `target` and return `target`.
 
-    Como no `fetch`: a foto da NASA traz as versões menores em `media_url_fallbacks`,
-    e acima do teto de download vale a próxima."""
+    As in `fetch`: a NASA photo brings the smaller versions in `media_url_fallbacks`,
+    and over the download limit the next one is used."""
     from .http import download_rendition
 
     download_rendition(rendition, target)
@@ -608,10 +609,10 @@ def _download_direct(rendition, target):
 
 
 def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
-    """Baixa uma vez o arquivo direto no cache privado e devolve o caminho local.
+    """Download the direct file once to the private cache and return the local path.
 
-    Só mexe no cache: nada é gravado no candidato nem em `brolls/`, então `inspect`
-    continua somente leitura sobre decisão, intervalo e direitos.
+    It only touches the cache: nothing is written in the candidate nor in `brolls/`, so `inspect`
+    stays read only for the decision, the range and the rights.
     """
     cache = ledger.root.parent / ".getbrolls-sources"
     _ensure_private_cache_dir(cache)
@@ -626,7 +627,7 @@ def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
             target = route_stack.enter_context(plugin_source(ledger, candidate, stage)).path
         else:
             target = _download_direct(rendition, Path(work) / "source.bin")
-        # Antes do ffprobe: foto de formato desconhecido é recusada com a razão certa.
+        # Before ffprobe: a photo in an unknown format is refused with the right reason.
         suffix = _cached_suffix(candidate, target)
         info = probe(target)
         sha = digest(target)
@@ -635,14 +636,14 @@ def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
     return final
 
 
-# Contêineres de vídeo que as fontes de arquivo direto publicam (o Commons serve webm/ogv).
+# Video containers that the direct file sources publish (Commons serves webm/ogv).
 _VIDEO_SUFFIXES = (".mp4", ".webm", ".ogv")
 
 
 def _cached_suffix(candidate, path):
-    """Extensão da cópia no cache, pelo conteúdo: a foto guarda a dela, que `fetch`
-    leva até `clips/`, e formato de foto desconhecido é recusado; o vídeo só deixa
-    de chamar webm de `.mp4` (o corte final continua saindo em `.mp4` pelo FFmpeg)."""
+    """Extension of the copy in the cache, from the content: a photo keeps its own, which `fetch`
+    takes to `clips/`, and an unknown photo format is refused; for a video, the only change is that a
+    webm is no longer called `.mp4` (the final cut still comes out as `.mp4` through FFmpeg)."""
     from .media import image_suffix, sniff_suffix
 
     if (candidate.get("media") or {}).get("kind") != "image":
@@ -652,11 +653,11 @@ def _cached_suffix(candidate, path):
 
 
 def prepare_image_source(ledger, candidate, *, stage="preview"):
-    """Traz a foto remota inteira para o cache privado: é ela a mídia de trabalho.
+    """Bring the whole remote photo to the private cache: the photo is the working media.
 
-    Imagem estática não tem intervalo; a prévia é o cartaz da própria foto, e o
-    `fetch` depois copia exatamente os bytes que a pessoa viu e aprovou (o hash entra
-    na assinatura da aprovação por `local_sha256`).
+    A still image has no range; the preview is the poster of the photo itself, and `fetch`
+    later copies exactly the bytes that the person saw and approved (the hash goes into the
+    signature of the approval through `local_sha256`).
     """
     c = candidate
     path = c.get("local_path")
@@ -672,9 +673,9 @@ def prepare_image_source(ledger, candidate, *, stage="preview"):
 
 
 def _ready_locally(candidate, start, end):
-    """A mídia de trabalho já guardada no candidato cobre [start, end]?
+    """Does the working media already kept in the candidate cover [start, end]?
 
-    Uma mídia de trabalho alterada desde que foi guardada vira erro."""
+    Working media that changed since it was kept becomes an error."""
     path = candidate.get("local_path")
     # lenient: working copy: one it cannot read is materialized again, which raises on a locked folder
     if not (path and Path(path).is_file()):
@@ -687,7 +688,7 @@ def _ready_locally(candidate, start, end):
 
 
 def _reused_for_range(cache, candidate, start, end):
-    """Aproveita do cache um arquivo que já cobre [start, end]; `True` se aproveitou."""
+    """Reuse from the cache a file that already covers [start, end]; `True` if it reused one."""
     reused = _reuse_from_index(cache, candidate["id"], start, end)
     if reused is None:
         return False
@@ -704,14 +705,14 @@ def _reused_for_range(cache, candidate, start, end):
 
 
 def _acquire(candidate, target, span, route_stack, source):
-    """Traz o arquivo da fonte para `target`; devolve `(caminho, extensão, início)`.
+    """Bring the file of the source to `target`; return `(path, extension, start)`.
 
-    `span` é `(start, end)`; `source` é `(ledger, stage)`, para a rota de plugin."""
+    `span` is `(start, end)`; `source` is `(ledger, stage)`, for the plugin route."""
     method = candidate["acquisition"].get("method")
     if method == "yt-dlp":
         from .social import download_segment
 
-        # Só o candidato que veio de uma página (player embutido) leva referer; os outros chamam como sempre.
+        # Only a candidate that came from a page (embedded player) carries a referer; the others call as always.
         referer = candidate["acquisition"].get("referer")
         via = {"referer": referer} if referer else {}
         download_segment(candidate["source_url"], target, span[0], span[1], **via)
@@ -726,15 +727,15 @@ def _acquire(candidate, target, span, route_stack, source):
         download_rendition(fresh, target)
         return target, _cached_suffix(candidate, target), 0
     if route_name(candidate) is not None:
-        # Rota de plugin traz o arquivo inteiro (preview) para a pasta de trabalho;
-        # o resto — ffprobe, sha256, cache, índice — segue igual às outras fontes.
+        # A plugin route brings the whole file (preview) to the working folder; the rest
+        # (ffprobe, sha256, cache, index) goes on as for the other sources.
         ledger, stage = source
         return route_stack.enter_context(plugin_source(ledger, candidate, stage)).path, ".mp4", 0
     raise ValueError(f"This source needs the local original to be imported (method={method!r}).")
 
 
 def _refuse_a_longer_segment(info, span):
-    """Recusa o trecho do yt-dlp que passa do pedido além de 2 quadros (ou 0,25 s)."""
+    """Refuse a yt-dlp segment that is longer than asked for by more than 2 frames (or 0.25 s)."""
     from .http import ProviderError
 
     if info["duration_s"] - (span[1] - span[0]) > max(0.25, 2 / (info["fps"] or 10)):
@@ -742,12 +743,12 @@ def _refuse_a_longer_segment(info, span):
 
 
 def _acquire_into_cache(cache, candidate, span, tolerant, source):
-    """Traz o arquivo da fonte e o guarda no cache; devolve `(final, sha, início, probe)`.
+    """Bring the file of the source and keep it in the cache; return `(final, sha, start, probe)`.
 
-    Sem `tolerant`, um arquivo mais curto que `span` (`(start, end)`) vira erro, e um
-    trecho do yt-dlp mais longo que `span` também: ele pode ter começado antes de
-    `start`, e a timeline ficaria deslocada sem aviso. A varredura (`tolerant`) pede
-    desde 0, então ali o trecho mais longo não desloca nada."""
+    Without `tolerant`, a file shorter than `span` (`(start, end)`) becomes an error, and so
+    does a yt-dlp segment longer than `span`: it may have started before `start`, and the
+    timeline would be shifted with no warning. The scan (`tolerant`) asks from 0, so there a
+    longer segment shifts nothing."""
     with effects.temp_dir(folder=cache) as work, contextlib.ExitStack() as route_stack:
         target, suffix, offset = _acquire(candidate, Path(work) / "source.mp4", span, route_stack, source)
         info = probe(target)
@@ -759,8 +760,8 @@ def _acquire_into_cache(cache, candidate, span, tolerant, source):
         return _move_into_cache(cache, candidate["id"], target, sha, suffix), sha, offset, info
 
 
-# Seis parâmetros: é a assinatura que preview, scan e fetch chamam.
-def prepare_source(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # assinatura chamada pelo core
+# Six parameters: this is the signature that preview, scan and fetch call.
+def prepare_source(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # signature called by the core
     ledger,
     candidate,
     start,
@@ -769,12 +770,12 @@ def prepare_source(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # as
     *,
     stage="preview",
 ):
-    """Deixa a mídia de trabalho pronta para [start, end] em tempo da fonte.
+    """Get the working media ready for [start, end] in source time.
 
-    `tolerant=True` aceita que o arquivo baixado seja mais curto do que o pedido — é
-    o caso da varredura, que pede o vídeo inteiro e não pode falhar porque a fonte
-    entregou alguns segundos a menos do que a duração anunciada. Quem chama com
-    `tolerant` precisa reler `local_duration_s` antes de montar a grade.
+    `tolerant=True` accepts a downloaded file shorter than what was asked for: this is the
+    case of the scan, which asks for the whole video and cannot fail because the source
+    delivered a few seconds less than the duration it announced. A caller that uses
+    `tolerant` must read `local_duration_s` again before it builds the grid.
     """
     c = candidate
     if c["provider"] == "local" or _ready_locally(c, start, end):

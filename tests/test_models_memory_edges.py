@@ -1,4 +1,4 @@
-"""Recusas de `models.approve`/`require_fetch` e de `memory` que ficavam sem teste."""
+"""Refusals of `models.approve`/`require_fetch` and of `memory` that had no test."""
 
 import json
 import shutil
@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import memory
 from getbrolls.ledger import Ledger
@@ -15,16 +15,16 @@ from getbrolls.models import approve, candidate, require_fetch, set_segment
 
 
 def segmented():
-    c = candidate("local", "m", "Modelo")
+    c = candidate("local", "m", "Model")
     set_segment(c, 1.0, 3.0)
     return c
 
 
 class SetSegmentTests(unittest.TestCase):
     def test_interval_past_the_video_duration_is_refused_and_keeps_the_segment(self):
-        c = candidate("local", "dur", "Duração")
+        c = candidate("local", "dur", "Duration")
         c["media"]["duration_s"] = 5.0
-        set_segment(c, 1.0, 5.05)  # até 0,1 s de folga
+        set_segment(c, 1.0, 5.05)  # up to 0.1 s of slack
         with self.assertRaisesRegex(ValueError, "goes past the end of the video"):
             set_segment(c, 1.0, 5.2)
         self.assertEqual((1.0, 5.05), (c["segment"]["start_s"], c["segment"]["end_s"]))
@@ -32,7 +32,7 @@ class SetSegmentTests(unittest.TestCase):
     def test_non_finite_negative_or_reversed_interval_is_refused(self):
         for start, end in ((float("nan"), 2.0), (0.0, float("inf")), (-1.0, 2.0), (3.0, 3.0), (4.0, 2.0)):
             with self.subTest(start=start, end=end):
-                c = candidate("local", "iv", "Intervalo")
+                c = candidate("local", "iv", "Range")
                 with self.assertRaisesRegex(ValueError, "The range is not valid"):
                     set_segment(c, start, end)
                 self.assertIsNone(c["segment"]["start_s"])
@@ -40,14 +40,14 @@ class SetSegmentTests(unittest.TestCase):
 
 class ApproveRefusalTests(unittest.TestCase):
     def test_video_without_a_chosen_interval_cannot_be_approved(self):
-        c = candidate("local", "sem-intervalo", "Sem intervalo")
+        c = candidate("local", "no-range", "No range")
         with self.assertRaisesRegex(ValueError, "select a range before you approve"):
             approve(c, "reviewer")
         self.assertEqual("pending", c["approval"]["status"])
         self.assertEqual("candidate", c["state"])
 
     def test_image_needs_no_interval_to_be_approved(self):
-        c = candidate("local", "imagem", "Imagem")
+        c = candidate("local", "image", "Image")
         c["media"]["kind"] = "image"
         approve(c, "reviewer")
         self.assertEqual(("approved", "approved"), (c["approval"]["status"], c["state"]))
@@ -80,9 +80,9 @@ class ApproveRefusalTests(unittest.TestCase):
                 self.assertEqual("pending", c["approval"]["status"])
 
     def test_chat_approval_with_statement_is_recorded(self):
-        c = approve(segmented(), "reviewer", channel="chat", statement="pode usar")
+        c = approve(segmented(), "reviewer", channel="chat", statement="you can use it")
         self.assertEqual("approved", c["state"])
-        self.assertEqual("pode usar", c["approval"]["statement"])
+        self.assertEqual("you can use it", c["approval"]["statement"])
         self.assertEqual("chat", c["approval"]["channel"])
 
 
@@ -105,13 +105,13 @@ class RequireFetchTests(unittest.TestCase):
 
     def test_reference_only_source_is_refused(self):
         c = approve(segmented(), "reviewer")
-        c["rights"].update(status="permitted", evidence=["licença CC0"])
+        c["rights"].update(status="permitted", evidence=["CC0 license"])
         with self.assertRaisesRegex(ValueError, "view only"):
             require_fetch(c)
 
     def test_available_permitted_approved_source_passes(self):
         c = approve(segmented(), "reviewer")
-        c["rights"].update(status="permitted", evidence=["licença CC0"])
+        c["rights"].update(status="permitted", evidence=["CC0 license"])
         c["acquisition"]["status"] = "available"
         require_fetch(c)
 
@@ -121,7 +121,7 @@ class MemoryRefusalTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-memory-edges-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.ledger = Ledger(self.tmp)
-        self.c = candidate("local", "mem", "Memória")
+        self.c = candidate("local", "mem", "Memory")
         self.ledger.add(self.c)
         self.path = self.ledger.root / "references.json"
 
@@ -130,11 +130,11 @@ class MemoryRefusalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "references.json is not compatible: it must be a JSON object"):
             memory.load_references(self.ledger.root)
         with self.assertRaisesRegex(ValueError, "it must be a JSON object"):
-            memory.remember(self.ledger, self.c, "rejected", "não serve", "reviewer")
+            memory.remember(self.ledger, self.c, "rejected", "does not work", "reviewer")
         self.assertEqual("[1, 2]", self.path.read_text(encoding="utf-8"))
 
     def test_blank_reason_or_owner_is_refused_and_nothing_is_written(self):
-        for reason, by in (("  ", "reviewer"), ("não serve", ""), ("", "  ")):
+        for reason, by in (("  ", "reviewer"), ("does not work", ""), ("", "  ")):
             with self.subTest(reason=reason, by=by):
                 with self.assertRaisesRegex(ValueError, "needs a reason and the person responsible"):
                     memory.remember(self.ledger, self.c, "rejected", reason, by)
@@ -142,11 +142,11 @@ class MemoryRefusalTests(unittest.TestCase):
 
     def test_positive_reference_needs_a_valid_approval(self):
         with self.assertRaisesRegex(ValueError, "Approve this shot"):
-            memory.remember(self.ledger, self.c, "approved", "bom", "reviewer")
+            memory.remember(self.ledger, self.c, "approved", "good", "reviewer")
         self.assertFalse(self.path.exists())
 
     def test_rejected_reference_is_recorded_without_approval(self):
-        entry = memory.remember(self.ledger, self.c, "rejected", "não serve", "reviewer")
+        entry = memory.remember(self.ledger, self.c, "rejected", "does not work", "reviewer")
         data = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual([entry], data["items"])
         self.assertEqual("rejected", entry["decision"])

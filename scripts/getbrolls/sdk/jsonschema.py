@@ -1,8 +1,8 @@
-"""Validador stdlib do subconjunto de JSON Schema que o SDK aceita.
+"""Standard-library validator for the subset of JSON Schema that the SDK accepts.
 
-O runtime do getbrolls não tem dependência nenhuma; em vez de puxar `jsonschema`,
-este módulo cobre só as palavras-chave de `SUPPORTED` e recusa as demais —
-validar pela metade seria pior do que recusar.
+The getbrolls runtime has no dependency at all; instead of pulling in `jsonschema`,
+this module covers only the keywords in `SUPPORTED` and refuses the others:
+validating by halves would be worse than refusing.
 """
 
 import json
@@ -36,11 +36,11 @@ SUPPORTED = frozenset(
 
 
 class SchemaError(ValueError):
-    """O schema usa algo fora do subconjunto suportado."""
+    """The schema uses something outside the supported subset."""
 
 
 def check_schema(schema, path="#"):
-    """Recusa (`SchemaError`) palavra-chave fora do subconjunto suportado."""
+    """Refuse (`SchemaError`) a keyword outside the supported subset."""
     if not isinstance(schema, dict):
         raise SchemaError(f"{path}: schema must be a JSON object")
     unknown = set(schema) - SUPPORTED
@@ -71,7 +71,7 @@ def _is_type(value, name):
 
 
 def _same(a, b):
-    """Igualdade JSON: `True` não é `1` e `1.0` não é `1`."""
+    """JSON equality: `True` is not `1` and `1.0` is not `1`."""
     return type(a) is type(b) and a == b
 
 
@@ -123,7 +123,7 @@ def _check_object(value, schema, path):
 
 
 def errors(value, schema, path="$"):
-    """Lista de problemas; vazia quando `value` casa com `schema`."""
+    """List of problems; empty when `value` matches `schema`."""
     kind = schema.get("type")
     if kind is not None:
         kinds = kind if isinstance(kind, list) else [kind]
@@ -143,7 +143,7 @@ def errors(value, schema, path="$"):
 
 
 def validate(value, schema, label="data"):
-    """Levanta `ValueError` com até 5 problemas quando `value` não segue `schema`."""
+    """Raise `ValueError` with up to 5 problems when `value` does not follow `schema`."""
     problems = errors(value, schema)
     if problems:
         raise ValueError(f"{label} does not match the schema: " + "; ".join(problems[:5]))

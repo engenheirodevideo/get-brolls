@@ -1,8 +1,8 @@
-"""Eventos de log do `setup`: cada passo, cada parte e cada recusa, com duração e sem saída de processo.
+"""Log events of `setup`: each step, each part and each refusal, with duration and without process output.
 
-O `FakeRunner` do teste de instalação toma o lugar de `bootstrap_steps.run_step`: nada abre processo nem
-fala com a rede. Os testes conferem os eventos e que nada sensível chegou à linha: caminho da máquina,
-linha de comando, chave de API, token ou a saída do pip e do npm.
+The `FakeRunner` of the installation test takes the place of `bootstrap_steps.run_step`: nothing opens a process
+or talks to the network. The tests check the events and that nothing sensitive reached the line: machine path,
+command line, API key, token or the output of pip and npm.
 """
 
 import logging
@@ -11,8 +11,8 @@ import shutil
 import sys
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _logs import LogCase
 from _symlink import needs_symlink
 from test_setup_install import WINDOWS, FakeRunner, _Setup, _touch
@@ -24,12 +24,12 @@ from getbrolls.errors import LockedError, UsageError
 class SetupLogTests(_Setup, LogCase):
     def setUp(self):
         super().setUp()
-        # O `_Setup` usa "k" como chave de teste: a redação trocaria todo `k` do log por [REDACTED].
-        os.environ["PEXELS_API_KEY"] = "SEGREDO-PEXELS-CHAVE-123"
-        os.environ["X_TOKEN"] = "SEGREDO-X-TOKEN-456"
+        # `_Setup` uses "k" as a test key: the redaction would replace every `k` in the log with [REDACTED].
+        os.environ["PEXELS_API_KEY"] = "SECRET-PEXELS-KEY-123"
+        os.environ["X_TOKEN"] = "SECRET-X-TOKEN-456"
 
     def fresh(self):
-        """Runtime vazio e um `FakeRunner` novo: cada caso de uma lista parte do zero."""
+        """Empty runtime and a new `FakeRunner`: each case of a list starts from zero."""
         shutil.rmtree(self.home, ignore_errors=True)
         self.runner = FakeRunner()
         self.found.update(npm=self.npm, node=str(self.base / "bin" / ("node.exe" if WINDOWS else "node")))
@@ -60,7 +60,7 @@ class SetupLogTests(_Setup, LogCase):
         done = rows.one("setup_done")
         self.assertEqual({"venv": "installed", "tools": "installed"}, {key: done[key] for key in ("venv", "tools")})
         self.assertTrue(done["ms"].isdigit())
-        self.assert_clean(rows, self.base, self.npm, "--ignore-scripts", "SEGREDO", "PEXELS", sys.executable)
+        self.assert_clean(rows, self.base, self.npm, "--ignore-scripts", "SECRET", "PEXELS", sys.executable)
 
     def test_a_failed_step_is_a_warning_with_the_reason_and_never_the_pip_output(self):
         self.runner.fail["pip"] = (
@@ -89,7 +89,7 @@ class SetupLogTests(_Setup, LogCase):
             ),
             ("pip", (1, ["ERROR: ResolutionImpossible"]), "venv", "pip_conflict"),
             ("pip", (1, ["boom"]), "venv", "pip_failed"),
-            ("pip", (bootstrap.TIMED_OUT, ["baixando"]), "venv", "timeout"),
+            ("pip", (bootstrap.TIMED_OUT, ["downloading"]), "venv", "timeout"),
             ("probe", (1, ["ModuleNotFoundError"]), "venv", "probe_failed"),
             ("npm", (1, ["npm ERR!"]), "tools", "npm_failed"),
             ("npm", (bootstrap.TIMED_OUT, ["x"]), "tools", "timeout"),

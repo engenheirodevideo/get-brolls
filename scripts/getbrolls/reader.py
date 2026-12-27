@@ -1,21 +1,21 @@
-"""Leitor único de arquivo de fora do estado do core (PRD §5, "Leitor único").
+"""Single reader of files from outside the core state (PRD §5, "Single reader").
 
-Tudo o que o getbrolls lê de uma pasta que outra pessoa ou outro programa escreveu (a volta de um
-ambiente em `handoffs/<amb>/NNN/`, o arquivo que um comando copia para o projeto, a pasta de
-`--project-dir`) passa por aqui, com as mesmas regras:
+Everything that getbrolls reads from a folder that another person or another program wrote (what comes back
+from a bridge in `handoffs/<bridge>/NNN/`, the file that a command copies into the project, the
+`--project-dir` folder) goes through here, with the same rules:
 
-1. desce da raiz que o core escolheu, um nome por vez: link ou junção em qualquer pedaço é recusa;
-2. abre sem seguir link, só arquivo regular; no POSIX, pasta por pasta pelo descritor
-   (`dir_fd` + `O_NOFOLLOW`); no Windows, `lstat` de cada pedaço (junção conta como link), a
-   identidade do arquivo conferida no descritor aberto e a das pastas conferida de novo no fim;
-3. texto exige um nome só no disco (`st_nlink == 1`); mídia pode ter mais (o `deliver` faz hardlink);
-4. tetos por arquivo, por listagem e de profundidade; nunca lê um byte além do teto;
-5. texto só em UTF-8 sem NUL; JSON sem chave repetida, sem NaN e sem aninhamento fundo.
+1. it goes down from the root that the core chose, one name at a time: a link or a junction in any part is a refusal;
+2. it opens without following a link, regular files only; on POSIX, folder by folder through the descriptor
+   (`dir_fd` + `O_NOFOLLOW`); on Windows, `lstat` of each part (a junction counts as a link), the
+   identity of the file checked on the open descriptor and that of the folders checked again at the end;
+3. text requires a single name on disk (`st_nlink == 1`); media may have more (`deliver` makes hardlinks);
+4. limits per file, per listing and of depth; it never reads one byte past the limit;
+5. text only in UTF-8 without NUL; JSON without a repeated key, without NaN and without deep nesting.
 
-Três erros que quem chama nunca confunde: `Refused` (dado recusado: `INVALID_DATA`, `reason_code`
-`UNSAFE_INPUT` e um `reason` curto), `UnreadableError` (E/S: pasta sem permissão, disco com defeito:
-`IO_ERROR`) e `MissingError` (não está lá; quem chama decide se é recusa ou espera). Uma pasta sem
-permissão de leitura nunca vira ausente. As mensagens só levam o caminho relativo à raiz.
+Three errors that the caller never confuses: `Refused` (data refused: `INVALID_DATA`, `reason_code`
+`UNSAFE_INPUT` and a short `reason`), `UnreadableError` (I/O: a folder without permission, a faulty disk:
+`IO_ERROR`) and `MissingError` (it is not there; the caller decides whether that is a refusal or a wait). A
+folder without read permission is never reported as absent. The messages carry only the path relative to the root.
 """
 
 import hashlib
@@ -36,14 +36,14 @@ from .sdk.files import RESERVED_STEMS
 from .sdk.guard import plain_line
 from .sdk.names import NAME_RE
 
-MAX_TEXT_BYTES = 256 * 1024  # um .md ou texto que vai à IA (PRD §5)
-MAX_JSON_BYTES = 64 * 1024  # um JSON pequeno de fora (hyperframes.json, um sidecar)
-MAX_COMPONENT_BYTES = 5 * 1024 * 1024  # um componente copiado para a prateleira (logo, whoosh)
-MAX_ENTRIES = 5000  # itens de uma listagem
-MAX_DEPTH = 8  # níveis de pasta de uma listagem
-MAX_PARTS = 16  # pedaços de um caminho relativo
-MAX_NAME_BYTES = 255  # um nome de arquivo, em bytes UTF-8 (o teto comum dos sistemas de arquivos)
-UNTRUSTED_LIMIT = 4096  # bytes UTF-8 de `untrusted_text`
+MAX_TEXT_BYTES = 256 * 1024  # a .md or a text that goes to the AI (PRD §5)
+MAX_JSON_BYTES = 64 * 1024  # a small outside JSON (hyperframes.json, a sidecar)
+MAX_COMPONENT_BYTES = 5 * 1024 * 1024  # a component copied to the shelf (logo, whoosh)
+MAX_ENTRIES = 5000  # items of a listing
+MAX_DEPTH = 8  # folder levels of a listing
+MAX_PARTS = 16  # parts of a relative path
+MAX_NAME_BYTES = 255  # a file name, in UTF-8 bytes (the common limit of file systems)
+UNTRUSTED_LIMIT = 4096  # UTF-8 bytes of `untrusted_text`
 JSON_MAX_DEPTH = 32
 _CHUNK = 1024 * 1024
 _SURROGATE_RE = re.compile("[\ud800-\udfff]")
@@ -61,7 +61,7 @@ PHRASES = {
     "bad_json": "is not a valid JSON object (a repeated key, NaN or deep nesting also makes it not valid)",
 }
 
-# A dica de `UnreadableError` segue o errno da falha original; sem errno (ou um que não está aqui), a genérica.
+# The hint of `UnreadableError` follows the errno of the original failure; no errno, or one not listed: the generic one.
 _HINTS: dict[int | None, str] = {
     **dict.fromkeys((EACCES, EPERM), "check the permissions of the folder"),
     **dict.fromkeys((EMFILE, ENFILE), "close other programs or raise the limit of open files"),
@@ -72,12 +72,12 @@ _GENERIC_HINT = "check the folder"
 
 
 def hint_for(number: int | None) -> str:
-    """A dica em português para uma falha de leitura com esse errno (`None` ou desconhecido: a genérica)."""
+    """The hint for a read failure with this errno (`None` or unknown: the generic one)."""
     return _HINTS.get(number, _GENERIC_HINT)
 
 
-# Reparse points que apontam para outro caminho (junção e link simbólico do NTFS), como em
-# `sdk.files.is_link`: os outros (arquivo sob demanda do OneDrive) guardam o próprio conteúdo.
+# Reparse points that point to another path (an NTFS junction or symbolic link), as in
+# `sdk.files.is_link`: the others (an on-demand file of OneDrive) hold their own content.
 _LINK_TAGS = frozenset(
     {
         getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
@@ -87,8 +87,8 @@ _LINK_TAGS = frozenset(
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _FILE_FLAGS = os.O_RDONLY | _NOFOLLOW | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
 _DIR_FLAGS = os.O_RDONLY | _NOFOLLOW | getattr(os, "O_DIRECTORY", 0)
-# Descer pelo descritor pede `dir_fd` em `open`/`stat`, `O_DIRECTORY`/`O_NOFOLLOW` e `scandir` de
-# descritor (POSIX). Sem isso (Windows), vale a descida por `lstat` com a identidade conferida.
+# Going down through the descriptor needs `dir_fd` in `open`/`stat`, `O_DIRECTORY`/`O_NOFOLLOW` and `scandir` of
+# a descriptor (POSIX). Without that (Windows), the descent is by `lstat`, with the identity checked.
 _BY_FD = (
     os.open in os.supports_dir_fd
     and os.stat in os.supports_dir_fd
@@ -99,7 +99,7 @@ _BY_FD = (
 
 
 class Refused(Refusal):
-    """Arquivo ou pasta de fora recusado: `reason` curto (`link`, `too_big`…), `rel` relativo à raiz."""
+    """Outside file or folder refused: a short `reason` (`link`, `too_big`…), `rel` relative to the root."""
 
     def __init__(self, reason: str, rel: str):
         super().__init__(f"{rel or '.'}: {PHRASES[reason]}.", reason_code="UNSAFE_INPUT")
@@ -107,18 +107,18 @@ class Refused(Refusal):
         self.rel = rel
 
     def __reduce__(self) -> tuple[Any, ...]:
-        # `errors.Refusal.__reduce__` refaz pela mensagem; aqui o estado é `reason` e `rel` (pickle, copy).
+        # `errors.Refusal.__reduce__` rebuilds from the message; here the state is `reason` and `rel` (pickle, copy).
         return (type(self), (self.reason, self.rel))
 
 
 class UnreadableError(OSError):
-    """O arquivo ou a pasta existe e não deu para ler (permissão, disco): `IO_ERROR`, nunca "ausente".
+    """The file or folder exists and could not be read (permission, disk): `IO_ERROR`, never "absent".
 
-    `errno` é o da falha original (`None` quando não houve um) e escolhe a dica da mensagem.
+    `errno` is that of the original failure (`None` when there was none) and chooses the hint of the message.
 
-    `own_message`: a mensagem já nomeia `rel` (uma marca relativa à raiz, sem caminho da máquina) e traz
-    a dica escolhida pelo errno; quem monta o texto do erro de um comando a mantém, em vez de trocá-la
-    pela frase genérica do errno (`runtime._classify_audited_error`)."""
+    `own_message`: the message already names `rel` (a label relative to the root, without a machine path) and has
+    the hint chosen by the errno; whoever builds the error text of a command keeps it, instead of replacing it
+    with the generic sentence of the errno (`runtime._classify_audited_error`)."""
 
     own_message = True
 
@@ -126,15 +126,15 @@ class UnreadableError(OSError):
         super().__init__(f"{rel or '.'}: could not read it ({type_name}); {hint_for(errno)}.")
         self.rel = rel
         self.type_name = type_name
-        self.errno = errno  # um argumento só no `OSError` deixa `errno` vazio e `str` igual à mensagem
+        self.errno = errno  # a single argument in `OSError` leaves `errno` empty and `str` equal to the message
 
     def __reduce__(self) -> tuple[Any, ...]:
-        # `OSError` refaria pela mensagem; aqui o estado é `rel`, `type_name` e `errno` (pickle, copy).
+        # `OSError` would rebuild from the message; here the state is `rel`, `type_name` and `errno` (pickle, copy).
         return (type(self), (self.rel, self.type_name, self.errno))
 
 
 class MissingError(ValueError):
-    """Não há nada em `rel` (ou falta uma pasta do caminho)."""
+    """There is nothing at `rel` (or a folder of the path is missing)."""
 
     def __init__(self, rel: str):
         super().__init__(f"{rel or '.'}: it is not there.")
@@ -142,10 +142,10 @@ class MissingError(ValueError):
 
 
 class Entry(NamedTuple):
-    """Um item de `list_under`: `kind` é `file`, `dir`, `link` ou `other`; `size` só em `file`.
+    """An item of `list_under`: `kind` is `file`, `dir`, `link` or `other`; `size` only for `file`.
 
-    `name_ok` é falso quando o nome no disco não passa nas regras de `parts_of`: `rel` então traz o
-    nome com cada caractere de controle trocado por U+FFFD, e uma pasta assim não é aberta."""
+    `name_ok` is false when the name on disk does not pass the rules of `parts_of`: `rel` then has the
+    name with each control character replaced by U+FFFD, and a folder like that is not opened."""
 
     rel: str
     kind: str
@@ -154,21 +154,21 @@ class Entry(NamedTuple):
 
 
 class Listing(NamedTuple):
-    """`entries` em ordem de nome, pasta por pasta; `complete` é falso quando um teto cortou a lista."""
+    """`entries` in name order, folder by folder; `complete` is false when a limit cut the list."""
 
     entries: tuple[Entry, ...]
     complete: bool
 
 
 class Copied(NamedTuple):
-    """O que `copy_under` gravou: sha256 dos bytes lidos (os mesmos gravados) e quantos foram."""
+    """What `copy_under` wrote: sha256 of the bytes read (the same ones written) and how many there were."""
 
     sha256: str
     bytes: int
 
 
 def name_problem(name: str) -> bool:
-    """`True` quando `name` não serve como um pedaço de caminho de fora."""
+    """`True` when `name` is not usable as one part of an outside path."""
     return (
         name in ("", ".", "..")
         or len(name.encode("utf-8", "surrogatepass")) > MAX_NAME_BYTES
@@ -182,7 +182,7 @@ def name_problem(name: str) -> bool:
 
 
 def parts_of(rel: str) -> tuple[str, ...]:
-    """Pedaços de `rel` (POSIX, relativo à raiz; `""` é a própria raiz) ou `Refused("bad_name")`."""
+    """Parts of `rel` (POSIX, relative to the root; `""` is the root itself) or `Refused("bad_name")`."""
     if type(rel) is not str:
         raise Refused("bad_name", "")
     if rel == "":
@@ -202,7 +202,7 @@ def _is_link(info: os.stat_result) -> bool:
 
 
 def _classify(exc: OSError, dir_fd, name, rel: str, *, want_dir: bool) -> Exception:
-    """A recusa certa para uma abertura que falhou: olha o item sem seguir link."""
+    """The right refusal for an open that failed: it looks at the item without following a link."""
     try:
         info = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
     except FileNotFoundError:
@@ -225,7 +225,7 @@ def _open_at(name, flags, dir_fd, rel, *, want_dir):
 
 
 def _walk_fd(root: Path, parts: tuple[str, ...]) -> int:
-    """Descritor da pasta `root/parts...`, aberta pedaço por pedaço sem seguir link."""
+    """Descriptor of the folder `root/parts...`, opened part by part without following a link."""
     fd = _open_at(str(root), _DIR_FLAGS, None, "", want_dir=True)
     try:
         for index, name in enumerate(parts):
@@ -248,7 +248,7 @@ def _lstat(path: Path, rel: str) -> os.stat_result:
 
 
 def _walk_path(root: Path, parts: tuple[str, ...]) -> list[tuple[Path, tuple[int, int]]]:
-    """Sem `dir_fd` (Windows): `lstat` da raiz e de cada pasta; devolve (pasta, identidade) de cada uma."""
+    """Without `dir_fd` (Windows): `lstat` of the root and of each folder; returns (folder, identity) of each one."""
     seen = []
     for index in range(len(parts) + 1):
         current = root.joinpath(*parts[:index])
@@ -263,7 +263,7 @@ def _walk_path(root: Path, parts: tuple[str, ...]) -> list[tuple[Path, tuple[int
 
 
 def _recheck(seen, rel: str) -> None:
-    """As pastas do caminho são as mesmas do começo (nenhuma foi trocada por link no meio)."""
+    """The folders of the path are the same as at the start (none was replaced by a link midway)."""
     for path, identity in seen:
         info = _lstat(path, rel)
         if _is_link(info) or (info.st_dev, info.st_ino) != identity:
@@ -271,7 +271,7 @@ def _recheck(seen, rel: str) -> None:
 
 
 def _open_file(root: Path, rel: str):
-    """`(fd, pastas a reconferir)` do arquivo `root/rel`, sem seguir link em nenhum pedaço."""
+    """`(fd, folders to check again)` of the file `root/rel`, without following a link in any part."""
     parts = parts_of(rel)
     if not parts:
         raise Refused("not_regular", rel)
@@ -287,7 +287,7 @@ def _open_file(root: Path, rel: str):
     if _is_link(info):
         raise Refused("link", rel)
     if stat.S_ISDIR(info.st_mode):
-        # Windows: `os.open` de uma pasta falha com EACCES; é "não é arquivo comum", não "sem permissão".
+        # Windows: `os.open` of a folder fails with EACCES; that means "not a regular file", not "permission denied".
         raise Refused("not_regular", rel)
     try:
         fd = os.open(leaf, _FILE_FLAGS)
@@ -332,10 +332,10 @@ def _read_capped(fd: int, rel: str, max_bytes: int) -> bytes:
 
 
 def open_under(root: Path, rel: str, *, max_bytes: int, single_link: bool = True) -> bytes:
-    """Os bytes do arquivo `root/rel`, lidos sem seguir link, até `max_bytes`.
+    """The bytes of the file `root/rel`, read without following a link, up to `max_bytes`.
 
-    `root` é uma pasta absoluta e resolvida que o core escolheu (o projeto, a pasta onde a pessoa
-    guardou o arquivo); `rel` é POSIX, relativo a ela. `single_link=False` só para mídia."""
+    `root` is an absolute, resolved folder that the core chose (the project, the folder where the person
+    saved the file); `rel` is POSIX, relative to it. `single_link=False` only for media."""
     fd, seen = _open_file(Path(root), rel)
     try:
         _checked(fd, rel, max_bytes, single_link)
@@ -347,7 +347,7 @@ def open_under(root: Path, rel: str, *, max_bytes: int, single_link: bool = True
 
 
 def text_under(root: Path, rel: str, *, max_bytes: int = MAX_TEXT_BYTES) -> str:
-    """Texto UTF-8 (BOM tirado) de `root/rel`, sem NUL; um nome só no disco."""
+    """UTF-8 text (BOM removed) of `root/rel`, without NUL; a single name on disk."""
     raw = open_under(root, rel, max_bytes=max_bytes)
     try:
         text = raw.decode("utf-8-sig")
@@ -379,7 +379,7 @@ def _finite_float(text: str) -> float:
 
 
 def _no_surrogates(value) -> None:
-    """`ValueError` se uma chave ou um texto traz um surrogate solto (U+D800..U+DFFF), sem recursão."""
+    """`ValueError` if a key or a text has a lone surrogate (U+D800..U+DFFF), without recursion."""
     stack = [value]
     while stack:
         current = stack.pop()
@@ -404,8 +404,8 @@ def _depth(value) -> int:
 
 
 def json_under(root: Path, rel: str, *, max_bytes: int = MAX_JSON_BYTES) -> dict:
-    """O objeto JSON de `root/rel`: sem chave repetida, NaN/Infinity (também `1e999`),
-    surrogate solto nem mais de 32 níveis."""
+    """The JSON object of `root/rel`: no repeated key, no NaN/Infinity (`1e999` too),
+    no lone surrogate and no more than 32 levels."""
     text = text_under(root, rel, max_bytes=max_bytes)
     try:
         value = json.loads(text, object_pairs_hook=_no_repeats, parse_constant=_no_constant, parse_float=_finite_float)
@@ -428,10 +428,10 @@ def _entry(rel: str, info: os.stat_result, name_ok: bool) -> Entry:
 
 
 def _scan(where: int | Path, rel: str):
-    """`[(nome, stat sem seguir link)]` de uma pasta (descritor ou caminho), em ordem de nome.
+    """`[(name, stat without following a link)]` of a folder (descriptor or path), in name order.
 
-    No Windows o `stat` do `scandir` vem sem `st_dev`/`st_ino`; para uma subpasta o `lstat` os traz,
-    e é a identidade que a visita dela confere."""
+    On Windows the `stat` of `scandir` comes without `st_dev`/`st_ino`; for a subfolder `lstat` brings them,
+    and that is the identity that its visit checks."""
     try:
         with os.scandir(where) as found:
             items = [(item.name, _scanned(item, where)) for item in found]
@@ -448,9 +448,9 @@ def _scanned(item, where: int | Path) -> os.stat_result:
 
 
 class _Walk(NamedTuple):
-    """O que uma listagem acumula: os itens, as pastas a visitar e os dois tetos.
+    """What a listing accumulates: the items, the folders to visit and the two limits.
 
-    A fila guarda `(partes, rel, nível, identidade)` de cada pasta filha, nunca um descritor aberto."""
+    The queue holds `(parts, rel, level, identity)` of each child folder, never an open descriptor."""
 
     found: list[Entry]
     queue: list
@@ -459,10 +459,11 @@ class _Walk(NamedTuple):
 
 
 def _visit(where: int | Path, parts: tuple[str, ...], prefix: str, level: int, walk: _Walk) -> bool:
-    """Põe os itens de uma pasta em `walk.found` e as pastas filhas, por nome, em `walk.queue`.
+    """Put the items of a folder in `walk.found` and the child folders, by name, in `walk.queue`.
 
-    A filha não abre aqui: entra na fila com a identidade que a mãe viu e abre na sua vez
-    (`_open_folder`). Devolve se nada foi cortado; com a lista cheia, para na hora e devolve `False`."""
+    The child does not open here: it enters the queue with the identity that the parent saw and opens on its
+    turn (`_open_folder`). Returns whether nothing was cut; with the list full, it stops at once and returns
+    `False`."""
     whole = True
     for name, info in _scan(where, prefix):
         if len(walk.found) == walk.max_entries:
@@ -483,9 +484,9 @@ def _visit(where: int | Path, parts: tuple[str, ...], prefix: str, level: int, w
 def _open_folder(
     root: Path, parts: tuple[str, ...], rel: str, identity: tuple[int, int] | None
 ) -> tuple[int | Path, list]:
-    """`(descritor ou caminho, pastas a reconferir)` de `root/parts`, sem seguir link em nenhum pedaço.
+    """`(descriptor or path, folders to check again)` of `root/parts`, without following a link in any part.
 
-    Com `identity`, a pasta aberta tem de ser a que a mãe listou; outra é `Refused("changed")`."""
+    With `identity`, the opened folder must be the one that the parent listed; another is `Refused("changed")`."""
     if _BY_FD:
         fd = _walk_fd(root, parts)
         try:
@@ -504,13 +505,13 @@ def _open_folder(
 
 
 def list_under(root: Path, rel: str = "", *, max_entries: int = MAX_ENTRIES, max_depth: int = MAX_DEPTH) -> Listing:
-    """O que há em `root/rel`, sem seguir link: links são listados (`kind: link`), nunca abertos.
+    """What is in `root/rel`, without following a link: links are listed (`kind: link`), never opened.
 
-    Cada pasta abre na sua vez, a partir da raiz, e fecha antes da próxima: no máximo dois descritores
-    abertos (a pasta e a cópia que o `scandir` faz), por mais larga ou funda que seja a árvore. A pasta
-    aberta tem de ser a que a mãe listou (senão `Refused("changed")`). Uma pasta abaixo de `max_depth`
-    níveis não é aberta e a lista para em `max_entries`, sem abrir mais nenhuma pasta; nos dois casos
-    `complete` sai falso. Uma pasta sem permissão de leitura é `UnreadableError`."""
+    Each folder opens on its turn, from the root, and closes before the next one: at most two open
+    descriptors (the folder and the copy that `scandir` makes), however wide or deep the tree is. The opened
+    folder must be the one that the parent listed (otherwise `Refused("changed")`). A folder below `max_depth`
+    levels is not opened and the list stops at `max_entries`, without opening any other folder; in both cases
+    `complete` comes out false. A folder without read permission is `UnreadableError`."""
     root = Path(root)
     walk = _Walk([], [(parts_of(rel), rel, 1, None)], max_entries, max_depth)
     complete = True
@@ -535,10 +536,10 @@ def list_under(root: Path, rel: str = "", *, max_entries: int = MAX_ENTRIES, max
 
 
 def copy_under(src_root: Path, rel: str, dest: Path, *, max_bytes: int, single_link: bool = False) -> Copied:
-    """Copia `src_root/rel` para `dest` (novo, nunca por cima) pelo descritor, com o sha256 no mesmo passe.
+    """Copy `src_root/rel` to `dest` (new, never over a file) through the descriptor, with the sha256 in the same pass.
 
-    Os bytes gravados são os bytes lidos e somados: não há segunda abertura pelo caminho que um link
-    trocado no meio pudesse desviar. Num erro, `dest` não fica."""
+    The bytes written are the bytes read and hashed: there is no second open by path that a link swapped in
+    midway could divert. On an error, `dest` does not remain."""
     fd, seen = _open_file(Path(src_root), rel)
     digest = hashlib.sha256()
     try:
@@ -562,11 +563,11 @@ def copy_under(src_root: Path, rel: str, dest: Path, *, max_bytes: int, single_l
 
 
 def project_dir(project: Path, value: str) -> str:
-    """`--project-dir`: uma pasta DENTRO do projeto, relativa, sem link em nenhum pedaço (spec §3.1).
+    """`--project-dir`: a folder INSIDE the project, relative, without a link in any part (spec §3.1).
 
-    Devolve o caminho POSIX normalizado. Absoluto, com `..`, fora das regras de nome ou com um link
-    ou arquivo no caminho é erro de uso (`UsageError`, saída 2). Uma pasta que ainda não existe
-    passa: quem lê decide (a volta fica esperando)."""
+    Returns the normalized POSIX path. An absolute path, one with `..`, one outside the name rules or one with
+    a link or a file on the way is a usage error (`UsageError`, exit 2). A folder that does not exist yet
+    passes: whoever reads it decides (the command that waits for a bridge keeps waiting)."""
     typed = plain_line(str(value), limit=120)
     normalized = str(value).strip().replace("\\", "/").rstrip("/")
     if not normalized or PurePosixPath(normalized).is_absolute() or PureWindowsPath(str(value)).drive:
@@ -609,10 +610,11 @@ _LEFT_WORD = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]{5,6}\Z")
 
 
 def _hides_a_keyword(out: list[str], text: str, end: int) -> bool:
-    """`True` se apagar o caractere invisível esconderia do redator uma palavra-chave: o texto depois dele começa
-    por uma (`password=`, `senha:`, `Cookie:`) e ela perderia a borda de palavra, ou o texto antes termina em
-    `Bearer`/`Basic` e o valor perderia o espaço (ou o texto depois começa por `Bearer`/`Basic`). Os invisíveis
-    do trecho olhado contam como espaço, como contariam depois. Com um espaço no lugar, o redator vê o que via antes."""
+    """`True` if deleting the invisible character would hide a keyword from the redactor: the text after it starts
+    with one (`password=`, `senha:`, `Cookie:`) and it would lose the word boundary, or the text before it ends in
+    `Bearer`/`Basic` and the value would lose the space (or the text after it starts with `Bearer`/`Basic`). The
+    invisible characters of the probed part count as a space, as they would later. With a space in its place, the
+    redactor sees what it saw before."""
     probe = " " + "".join(" " if _is_invisible(char) else char for char in text[end : end + _KEYWORD_PROBE])
     if any(pattern.match(probe, 1) for pattern in _KEYWORD_PATTERNS):
         return True
@@ -625,12 +627,12 @@ def _is_invisible(char: str) -> bool:
 
 
 def _joined_visible(text: str) -> str:
-    """`text` sem NUL nem caractere de formatação (categoria Cf: largura zero, bidi, BOM, hífen suave) entre
-    duas letras, dígitos, `_` ou `-`: apagados, para que um segredo partido por eles volte inteiro ao redator.
-    Em qualquer outro lugar, ou antes de uma letra de unidade (`C:\\`) ou de um esquema (`https://`), viram espaço,
-    para que um caminho ou uma URL não grude na palavra anterior e escape de `labels.outside` e do redator.
-    Também viram espaço antes de uma palavra-chave de segredo (`password=`, `Token:`) e depois de `Bearer`/`Basic`:
-    sem a borda, o redator não as reconheceria."""
+    """`text` without NUL or a format character (category Cf: zero width, bidi, BOM, soft hyphen) between
+    two letters, digits, `_` or `-`: they are deleted, so that a secret split by them comes back whole to the redactor.
+    Anywhere else, or before a drive letter (`C:\\`) or a scheme (`https://`), they become a space,
+    so that a path or a URL does not stick to the previous word and escape `labels.outside` and the redactor.
+    They also become a space before a secret keyword (`password=`, `Token:`) and after `Bearer`/`Basic`:
+    without the boundary, the redactor would not recognize them."""
     out: list[str] = []
     index, size = 0, len(text)
     while index < size:
@@ -650,28 +652,28 @@ def _joined_visible(text: str) -> str:
 
 
 def untrusted_text(raw: bytes | str, *, origin: str, limit: int = UNTRUSTED_LIMIT) -> dict:
-    """Texto de fora como DADO: `{"origin", "body"}`, um parágrafo de até `limit` bytes UTF-8.
+    """Outside text as DATA: `{"origin", "body"}`, one paragraph of up to `limit` UTF-8 bytes.
 
-    Redige antes de cortar: a limpeza e o redator veem uma janela de `limit * 4` caracteres e só depois o
-    corte em bytes acontece, para que nenhum pedaço de segredo sobre na borda. Se a janela cortou o texto,
-    a última palavra dela sai também (um texto de uma palavra só, maior que a janela, vira corpo vazio):
-    o redator encurta o que casa, e o pedaço de segredo cortado pela janela cairia dentro do corte final.
-    O redator cobre segredos de uma palavra; um segredo de várias palavras cortado pela janela pode deixar um pedaço.
-    NUL e caractere de formatação (largura zero, bidi, BOM, hífen suave) entre duas letras, dígitos, `_` ou `-`
-    são apagados, não trocados por espaço: um segredo partido por um deles ainda casa; nos outros lugares viram
-    espaço, para que um caminho ou uma URL não grude na palavra anterior. Bytes inválidos viram U+FFFD; os
-    demais caracteres de controle e as quebras de linha viram espaço; segredo (também o de chave entre aspas,
-    JSON ou dict) e URL saem por `runtime.redact_diagnostic`; caminho absoluto sai por `labels.outside`.
-    Nunca é ordem: quem mostra diz de onde veio (`origin`, um id)."""
+    It redacts before it cuts: the cleanup and the redactor see a window of `limit * 4` characters and only then
+    does the cut in bytes happen, so that no piece of a secret is left at the edge. If the window cut the text,
+    its last word goes too (a text of a single word, longer than the window, becomes an empty body):
+    the redactor shortens what it matches, and the piece of a secret cut by the window would fall inside the final cut.
+    The redactor covers one-word secrets; a secret of several words cut by the window can leave a piece.
+    NUL and a format character (zero width, bidi, BOM, soft hyphen) between two letters, digits, `_` or `-`
+    are deleted, not replaced by a space: a secret split by one of them still matches; anywhere else they become a
+    space, so that a path or a URL does not stick to the previous word. Invalid bytes become U+FFFD; the
+    other control characters and the line breaks become a space; a secret (also the one of a quoted key,
+    JSON or dict) and a URL are redacted by `runtime.redact_diagnostic`; an absolute path, by `labels.outside`.
+    It is never an order: whoever shows it says where it came from (`origin`, an id)."""
     if type(origin) is not str or not NAME_RE.fullmatch(origin):
         raise ValueError("untrusted_text: origin must be an id (a-z, 0-9, _).")
     text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
     window = limit * 4
     clean = plain_line(_joined_visible(text[:window]), limit=window)
     if len(text) > window:
-        # a janela cortou o fim do texto, talvez no meio de um segredo: o pedaço que sobrou não casa mais com
-        # o redator, que ainda pode encurtar o texto antes dele (URL, chave longa) e trazê-lo para dentro do
-        # corte final. A última palavra sai sempre, qualquer que seja o tamanho do que veio antes.
+        # the window cut the end of the text, maybe in the middle of a secret: the redactor no longer
+        # matches the piece that is left, and it can still shorten the text before it (a URL, a long key) and bring it
+        # into the final cut. The last word always goes, whatever the size of what came before.
         clean = clean.rpartition(" ")[0]
     text = labels.outside(runtime.redact_diagnostic(clean, limit=None))
     return {"origin": origin, "body": _cut(text, limit)}

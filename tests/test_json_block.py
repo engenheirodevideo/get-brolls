@@ -1,11 +1,11 @@
-"""Pino de caracterização de `read_json_block` e dos dois chamadores que ele substitui.
+"""Characterization test for `read_json_block` and the two callers it serves.
 
-`getbrolls.brief.load_brief` e `getbrolls.rules.read_rules_block` compartilham a mesma
-extração de "exatamente um bloco ```json", mas com textos de erro diferentes. Este
-teste fixa tipo de exceção + mensagem, caractere a caractere, para os dois chamadores
-nos três modos de falha (nenhum bloco, JSON inválido, e — só em `rules` — bloco que não
-é objeto) e para o caminho de sucesso, para garantir que a extração do helper
-compartilhado não mudou nenhum comportamento observável.
+`getbrolls.brief.load_brief` and `getbrolls.rules.read_rules_block` share the same
+extraction of "exactly one ```json block", but with different error texts. This
+test pins the exception type and the message, character by character, for both callers
+in the three failure modes (no block, invalid JSON and, only in `rules`, a block that is
+not an object) and for the success path, to make sure that extracting the shared
+helper did not change any observable behavior.
 """
 
 import os
@@ -13,9 +13,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import brief as brief_module
 from getbrolls import rules as rules_module
@@ -50,18 +50,18 @@ def write(path, text):
 
 
 class LoadBriefJsonBlockTests(unittest.TestCase):
-    """`getbrolls.brief.load_brief`, isolado da checagem de existência do arquivo."""
+    """`getbrolls.brief.load_brief`, apart from the check that the file exists."""
 
     def setUp(self):
 
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # The lifetime covers the whole test (or class); the cleanup is already done through addCleanup/tearDownClass.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "BRIEF.md"
 
     def _load(self):
-        # load_brief() lê `brief_path(project)`; usamos GB_BRIEF_FILE para apontar
-        # direto ao arquivo do teste sem depender do layout de projeto.
+        # load_brief() reads `brief_path(project)`; GB_BRIEF_FILE points straight to the
+        # file of the test, so the project layout does not matter.
 
         old = os.environ.get("GB_BRIEF_FILE")
         os.environ["GB_BRIEF_FILE"] = str(self.path)
@@ -74,7 +74,7 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
                 os.environ["GB_BRIEF_FILE"] = old
 
     def test_no_block_raises_missing_message(self):
-        write(self.path, "# Brief\n\nSem bloco nenhum.\n")
+        write(self.path, "# Brief\n\nNo block at all.\n")
         with self.assertRaises(ValueError) as context:
             self._load()
         self.assertEqual(BRIEF_MISSING, str(context.exception))
@@ -82,7 +82,7 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
     def test_two_blocks_raises_missing_message(self):
         write(
             self.path,
-            '# Brief\n\n```json\n{"a": 1}\n```\n\nOutro:\n\n```json\n{"b": 2}\n```\n',
+            '# Brief\n\n```json\n{"a": 1}\n```\n\nAnother one:\n\n```json\n{"b": 2}\n```\n',
         )
         with self.assertRaises(ValueError) as context:
             self._load()
@@ -100,17 +100,17 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
 
 
 class ReadRulesBlockTests(unittest.TestCase):
-    """`getbrolls.rules.read_rules_block` recebe o path direto, sem passos extras."""
+    """`getbrolls.rules.read_rules_block` takes the path directly, with no extra steps."""
 
     def setUp(self):
 
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # The lifetime covers the whole test (or class); the cleanup is already done through addCleanup/tearDownClass.
         self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "RULES.md"
 
     def test_no_block_raises_missing_message(self):
-        write(self.path, "# Regras\n\nSem bloco nenhum.\n")
+        write(self.path, "# Rules\n\nNo block at all.\n")
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
         self.assertEqual(RULES_MISSING, str(context.exception))
@@ -118,26 +118,26 @@ class ReadRulesBlockTests(unittest.TestCase):
     def test_two_blocks_raises_missing_message(self):
         write(
             self.path,
-            '# Regras\n\n```json\n{"a": 1}\n```\n\nOutro:\n\n```json\n{"b": 2}\n```\n',
+            '# Rules\n\n```json\n{"a": 1}\n```\n\nAnother one:\n\n```json\n{"b": 2}\n```\n',
         )
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
         self.assertEqual(RULES_MISSING, str(context.exception))
 
     def test_invalid_json_raises_syntax_message(self):
-        write(self.path, '# Regras\n\n```json\n{"a": 1,}\n```\n')
+        write(self.path, '# Rules\n\n```json\n{"a": 1,}\n```\n')
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
         self.assertEqual(RULES_SYNTAX, str(context.exception))
 
     def test_non_object_raises_not_object_message(self):
-        write(self.path, "# Regras\n\n```json\n[1, 2, 3]\n```\n")
+        write(self.path, "# Rules\n\n```json\n[1, 2, 3]\n```\n")
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
         self.assertEqual(RULES_NOT_OBJECT, str(context.exception))
 
     def test_success_returns_the_decoded_object(self):
-        write(self.path, '# Regras\n\n```json\n{"a": 1, "b": [1, 2]}\n```\n')
+        write(self.path, '# Rules\n\n```json\n{"a": 1, "b": [1, 2]}\n```\n')
         self.assertEqual({"a": 1, "b": [1, 2]}, rules_module.read_rules_block(self.path))
 
 

@@ -8,15 +8,15 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import synth_image, synth_video
 from _paths import CLI_ARGV
 
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return match.group(1)
 
 
@@ -41,7 +41,7 @@ class CliTest(unittest.TestCase):
             check=False,
         )
         output = result.stdout.decode("utf-8")
-        # 0 pronto, 4 com `summary.missing`: nos dois casos o JSON sai em stdout.
+        # 0 is ready, 4 comes with `summary.missing`: in both cases the JSON goes to stdout.
         self.assertEqual(0 if json.loads(output)["ready"] else 4, result.returncode, result.stderr)
         self.assertIn("→", output)
         self.assertNotIn("�", output)
@@ -56,7 +56,7 @@ class CliTest(unittest.TestCase):
             c = self.call("resolve", "--file", src, "--project", root)
             candidate_id = c["id"]
             base = ["--candidate", candidate_id, "--project", root]
-            # Cada comando do fluxo também diz, em uma linha, o que acabou de fazer.
+            # Each command of the flow also says, in one line, what it has just done.
             self.assertIn("Recorded the candidate", c["summary"]["line"])
             self.call("fetch", *base, ok=False)
             self.assertIn(
@@ -72,9 +72,9 @@ class CliTest(unittest.TestCase):
                     "--end",
                     1.5,
                     "--by",
-                    "Fixture humano",
+                    "reviewer",
                     "--statement",
-                    "Aprovo este trecho para o vídeo.",
+                    "I approve this shot for the video.",
                 )["summary"]["line"],
             )
             self.call("fetch", *base, ok=False)
@@ -94,8 +94,8 @@ class CliTest(unittest.TestCase):
             state = self.call("status", "--project", root)
             self.assertEqual(1, state["counts"]["verified"])
             self.assertIn("All done", state["summary"]["next"])
-            # Recoletar a mesma revisão não pode explodir dentro do ffmpeg por causa
-            # do arquivo congelado por `deliver`: a recusa é explícita e diz o que fazer.
+            # Collecting the same revision again must not blow up inside ffmpeg because
+            # of the file frozen by `deliver`: the refusal is explicit and says what to do.
             again = self.call("fetch", *base, ok=False)
             self.assertIn("The final file already exists", json.dumps(again, ensure_ascii=False))
             self.assertIn("verify", json.dumps(again, ensure_ascii=False))
@@ -146,7 +146,7 @@ class CliTest(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo este trecho para o vídeo.",
+                "I approve this shot for the video.",
             )
 
             def payload():
@@ -171,7 +171,7 @@ class CliTest(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo este trecho para o vídeo.",
+                "I approve this shot for the video.",
             )
             self.call("preview", *base, "--start", 0, "--end", 1, "--narration", "Line two")
             self.call(
@@ -188,7 +188,7 @@ class CliTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_reference_only_needs_no_interval_and_still_leaves_something_to_look_at(self):
-        """A fonte que não libera o trecho ainda merece um cartaz, e `status` precisa contá-lo."""
+        """A source that does not release the shot still deserves a poster, and `status` has to count it."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "original.mp4"
@@ -206,7 +206,7 @@ class CliTest(unittest.TestCase):
     def test_a_local_image_preview_produces_an_artifact_and_counts_as_a_preview(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            src = root / "foto.png"
+            src = root / "photo.png"
             synth_image(src)
             c = self.call("resolve", "--file", src, "--project", root)
             base = ["--candidate", c["id"], "--project", root]
@@ -221,7 +221,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "original.mp4"
-            # Um vídeo de verdade: o `resolve` confere o arquivo com o ffprobe e recusa bytes que não são mídia.
+            # A real video: `resolve` checks the file with ffprobe and refuses bytes that are not media.
             synth_video(src, size="160x90", duration=3, rate=10)
             candidate_id = self.call("resolve", "--file", src, "--project", root)["id"]
             failed = self.call("preview", "--candidate", candidate_id, "--project", root, ok=False)

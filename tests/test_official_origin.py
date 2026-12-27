@@ -1,4 +1,4 @@
-"""Origem oficial: a ponte que vem no pacote, confiada pelo pin do core e carregada só sob demanda."""
+"""Official origin: the bridge that comes in the package, trusted by the pin of the core and loaded only on demand."""
 
 import json
 import os
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from test_sdk_loader import MANIFEST, LoaderTestCase
@@ -47,9 +47,9 @@ class OfficialOriginTests(LoaderTestCase):
         self.assertEqual(getbrolls_root / "hyperframes", folder)
 
     def test_an_official_id_in_no_official_folder_is_invalid(self):
-        empty = self.shipped / "vazio"
+        empty = self.shipped / "empty"
         empty.mkdir()
-        with patch.object(official, "official_roots", return_value=(empty, self.shipped / "nao_existe")):
+        with patch.object(official, "official_roots", return_value=(empty, self.shipped / "missing")):
             row = self.row()
         self.assertEqual("invalid", row["status"])
         self.assertIn("the folder is not in the package", row["reason"])
@@ -72,7 +72,7 @@ class OfficialOriginTests(LoaderTestCase):
 
     def test_a_tampered_official_file_is_invalid_and_never_runs(self):
         tampers = {
-            "byte": lambda folder: (folder / "README.md").write_text("mudou", encoding="utf-8"),
+            "byte": lambda folder: (folder / "README.md").write_text("changed", encoding="utf-8"),
             "extra file": lambda folder: (folder / "extra.py").write_text("x = 1\n", encoding="utf-8"),
             "loose pyc": lambda folder: (folder / "plugin.pyc").write_bytes(b"x"),
             "nested cache": lambda folder: (folder / "sub" / "__pycache__").mkdir(parents=True),
@@ -85,7 +85,7 @@ class OfficialOriginTests(LoaderTestCase):
             "missing folder": shutil.rmtree,
         }
         if os.name != "nt":
-            tampers["link"] = lambda folder: (folder / "fora").symlink_to(self.home)
+            tampers["link"] = lambda folder: (folder / "outside").symlink_to(self.home)
         for name, tamper in tampers.items():
             with self.subTest(tamper=name):
                 shutil.rmtree(self.shipped / "hyperframes", ignore_errors=True)
@@ -134,7 +134,7 @@ class OfficialOriginTests(LoaderTestCase):
         self.assertEqual("enabled", self.row()["status"])
 
     def test_missing_package_data_is_invalid_with_the_reinstall_phrase(self):
-        with patch.object(official, "official_roots", side_effect=DataRootError("sem dados")):
+        with patch.object(official, "official_roots", side_effect=DataRootError("no data")):
             row = self.row()
         self.assertEqual("invalid", row["status"])
         self.assertIn("the package data is missing", row["reason"])
@@ -142,12 +142,14 @@ class OfficialOriginTests(LoaderTestCase):
     def test_an_unreadable_or_incompatible_bridge_never_runs(self):
         with patch.object(official, "check_folder", side_effect=PermissionError):
             self.assertIn("could not read it: PermissionError", self.row()["reason"])
-        with patch.object(official, "compatibility_problem", return_value="exige outro getbrolls"):
-            self.assertEqual(("incompatible", "exige outro getbrolls"), (self.row()["status"], self.row()["reason"]))
+        with patch.object(official, "compatibility_problem", return_value="requires another getbrolls"):
+            self.assertEqual(
+                ("incompatible", "requires another getbrolls"), (self.row()["status"], self.row()["reason"])
+            )
 
     def test_a_bridge_that_fails_to_register_is_failed_and_leaves_nothing(self):
         registry = Registry()
-        with patch.object(loader, "register_plugin", side_effect=RuntimeError("quebrou")):
+        with patch.object(loader, "register_plugin", side_effect=RuntimeError("broke")):
             row = official.load(registry, "hyperframes")
         self.assertEqual("failed", row["status"])
         self.assertIsNone(registry.environment("hyperframes"))
@@ -161,7 +163,7 @@ class OfficialOriginTests(LoaderTestCase):
 
 class OfficialRootsTests(unittest.TestCase):
     def test_the_official_folders_are_the_bridges_and_the_getbrolls_plugins_of_the_data_root(self):
-        data = Path("/dados")
+        data = Path("/data")
         with patch.object(official._paths, "data_root", return_value=data):  # pylint: disable=protected-access
             roots = official.official_roots()
         self.assertEqual((data / "plugins" / "bridges", data / "plugins" / "getbrolls"), roots)

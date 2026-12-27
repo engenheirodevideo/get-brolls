@@ -1,8 +1,8 @@
-"""Foto da NASA sai na versão original, não na cópia de 1280 px.
+"""A NASA photo is delivered in the original version, not as the 1280 px copy.
 
-`search --provider nasa --media image` → `fetch` entregava `~medium.jpg`
-(1280x1018) mesmo com `~orig.jpg` publicado no mesmo item. O vídeo continua como
-estava: `~medium.mp4` primeiro, que é o arquivo de trabalho leve da fonte.
+`search --provider nasa --media image` → `fetch` delivered `~medium.jpg`
+(1280x1018) even with `~orig.jpg` published in the same item. Video stays as
+it was: `~medium.mp4` first, which is the light working file of the source.
 """
 
 import io
@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg, synth_image
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import acquisition, cli, http, providers
 from getbrolls.ledger import Ledger
@@ -82,7 +82,7 @@ class NasaImageRendition(unittest.TestCase):
 
 
 class NasaDetailsMediaType(unittest.TestCase):
-    """`resolve --url images.nasa.gov/details/<id>` só aceita foto e vídeo."""
+    """`resolve --url images.nasa.gov/details/<id>` accepts only photo and video."""
 
     def test_nasa_audio_item_is_refused(self):
         search = {"collection": {"items": [{"data": [{"nasa_id": "Apollo-11-audio", "media_type": "audio"}]}]}}
@@ -93,12 +93,12 @@ class NasaDetailsMediaType(unittest.TestCase):
             providers.resolve("https://images.nasa.gov/details/Apollo-11-audio")
         self.assertIn("is audio", str(caught.exception))
         self.assertIn("Apollo-11-audio", str(caught.exception))
-        # Recusa antes de procurar arquivos do item.
+        # It refuses before looking for the files of the item.
         self.assertEqual(1, fetched.call_count)
 
 
 class _Sized(io.BytesIO):
-    """Resposta HTTPS mínima com o `Content-Length` que o teste escolher."""
+    """A minimal HTTPS response with the `Content-Length` that the test chooses."""
 
     def __init__(self, payload, length):
         super().__init__(payload)
@@ -114,7 +114,7 @@ class _Sized(io.BytesIO):
 
 
 class SizeCapFallsBackToASmallerRendition(unittest.TestCase):
-    """A original acima do teto de download não derruba a coleta; a próxima versão menor vale."""
+    """An original over the download limit does not fail the collection; the next smaller version is used."""
 
     def test_fetch_uses_the_next_rendition_when_the_original_is_over_the_cap(self):
 
@@ -154,8 +154,8 @@ class SizeCapFallsBackToASmallerRendition(unittest.TestCase):
 
     @skip_unless_ffmpeg
     def test_fetch_of_a_nasa_photo_delivers_the_smaller_rendition_over_the_cap(self):
-        """Caminho real do `fetch`: a API da NASA (dublada) monta as versões, e a `~orig`
-        acima do teto cai para a `~large`, sem nada injetado em `refresh`."""
+        """The real path of `fetch`: the NASA API (mocked) builds the versions, and the `~orig`
+        over the limit falls back to `~large`, with nothing injected into `refresh`."""
 
         with tempfile.TemporaryDirectory() as tmp:
             jpg = Path(tmp) / "large.jpg"
@@ -176,7 +176,7 @@ class SizeCapFallsBackToASmallerRendition(unittest.TestCase):
             item["media_url"] = IMAGE_BASE + "~medium.jpg"
             item["acquisition"].update({"status": "available", "method": "https", "evidence": []})
             approve(item, "reviewer")
-            item["rights"].update(status="permitted", evidence=["Condições conferidas na página do item"])
+            item["rights"].update(status="permitted", evidence=["Conditions checked on the item page"])
             ledger.save_many("fixture", [ledger.add(item)])
             payload = assets(
                 IMAGE_BASE + "~thumb.jpg",
@@ -193,8 +193,8 @@ class SizeCapFallsBackToASmallerRendition(unittest.TestCase):
 
     @skip_unless_ffmpeg
     def test_static_preview_of_a_nasa_photo_uses_the_smaller_rendition_over_the_cap(self):
-        """A prévia estática da foto (`cache_direct_media`) segue as mesmas versões do
-        `fetch`: a `~orig` acima do teto cai para a `~large`, em vez de falhar."""
+        """The static preview of the photo (`cache_direct_media`) follows the same versions as
+        `fetch`: the `~orig` over the limit falls back to `~large` instead of failing."""
         with tempfile.TemporaryDirectory() as tmp:
             jpg = Path(tmp) / "large.jpg"
             synth_image(jpg, size="96x64")
