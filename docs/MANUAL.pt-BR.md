@@ -305,6 +305,8 @@ getbrolls permit --candidate "<ID>" --preset youtube --project /caminho/meu-vide
 getbrolls permit --candidate "<ID>" --declared-by "Seu nome completo" --declaration-text "Frase dizendo que você assume o uso" --project /caminho/meu-video
 ```
 
+`--evidence` junto com a opção C é recusado, e nada fica registrado. Para guardar as condições e a sua declaração, rode `permit` uma vez com cada uma.
+
 ### 7 Baixar
 
 ```bash

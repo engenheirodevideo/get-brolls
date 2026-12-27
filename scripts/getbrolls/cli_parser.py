@@ -246,6 +246,32 @@ def _check_preset_name(args):
         parser.error(str(exc))
 
 
+# What a suggested command leaves in UPPERCASE for the person to say, by argument.
+_NAMES_TO_FILL_IN = ("NAME", "YOUR NAME")
+_WORDS_TO_FILL_IN = ("THEIR EXACT WORDS", "EXACT WORDS")
+TO_FILL_IN = {
+    "by": _NAMES_TO_FILL_IN,
+    "responsible": _NAMES_TO_FILL_IN,
+    "declared_by": _NAMES_TO_FILL_IN,
+    "statement": _WORDS_TO_FILL_IN,
+    "phrase": _WORDS_TO_FILL_IN,
+    "declaration_text": _WORDS_TO_FILL_IN,
+    "evidence": ("REAL_EVIDENCE",),
+    "query": ("SEARCH_TERMS", "NARRATION_OR_TARGET"),
+}
+
+
+def _check_filled_in(args):
+    """A suggested command run with `NAME` or `REAL_EVIDENCE` still in it is a usage error: recorded like that, it
+    would be an approval, or conditions of use, that nobody gave. It comes out before the project is opened."""
+    for dest, words in TO_FILL_IN.items():
+        value = getattr(args, dest, None)
+        parser = _SUBPARSERS.get(args.command)
+        if parser is not None and isinstance(value, str) and value.strip() in words:
+            flag = "--" + dest.replace("_", "-")
+            parser.error(f"argument {flag}: {value.strip()} is a place to fill in; replace it with the real value")
+
+
 def _add_client_arguments(p):
     """Flags of `client`: each client's folder is where the person chooses, registered in GB_HOME."""
     p.add_argument(

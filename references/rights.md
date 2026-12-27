@@ -36,6 +36,8 @@ python3 scripts/gb.py permit --candidate ID --declared-by "NAME" --declaration-t
 
 It requires a real name ("user" does not count) and a text of at least 20 characters. It records `rights.basis = user_declaration` and the person responsible.
 
+One `permit` records one of these routes. `--evidence` together with a declaration is refused, and nothing is recorded: run `permit` once with each to keep both.
+
 ## Project mode
 
 `RULES.md` sets the mode: `per_item_evidence` (each item needs its own evidence) or `user_declaration` (the declaration of the person responsible covers the project). Create or adjust it with:

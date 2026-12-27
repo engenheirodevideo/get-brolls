@@ -414,14 +414,28 @@ def _permit_via_evidence(c, args):
 def _apply_permit(c, args, rules):
     """Apply `permit`: record the evidence/preset/declaration and return (route, preset name)."""
     preset = getattr(args, "preset", None)
-    if preset and (args.declaration or args.declared_by or args.declaration_text):
+    declared = args.declared_by is not None or args.declaration_text is not None
+    if preset and (args.declaration or declared):
         raise ValueError(
             "--preset records the generic conditions of the source; do not combine it with "
             "a declaration of responsibility. Choose one of the two."
         )
+    # One `permit` records one route. Taking the first one and saying nothing about the other lost conditions of use
+    # that the person had given.
+    if declared and args.evidence is not None:
+        raise ValueError(
+            "--evidence gives the conditions of the source, and --declared-by with --declaration-text gives a "
+            "declaration of responsibility: one permit records only one of them, and nothing was recorded now. "
+            "To keep both, run permit once with each."
+        )
+    if declared and args.declaration:
+        raise ValueError(
+            "--declaration records the declaration that is in RULES.md, and --declared-by with --declaration-text the "
+            "one given in the chat. Choose one of the two; nothing was recorded now."
+        )
     if preset:
         evidence, permit_route, permit_preset_name = _permit_via_preset(c, args, preset)
-    elif args.declared_by or args.declaration_text:
+    elif declared:
         evidence, permit_route, permit_preset_name = _permit_via_declared_by(c, args)
     elif args.declaration:
         evidence, permit_route, permit_preset_name = _permit_via_rules_declaration(c, rules)
