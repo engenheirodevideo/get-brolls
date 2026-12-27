@@ -6,9 +6,9 @@ yt-dlp-ejs==0.8.0
 brotli==1.2.1
 certifi==2026.11.20
 charset-normalizer==3.5.3
-idna==3.21
+idna==3.22
 mutagen==1.48.1
 pycryptodomex==3.24.2
 requests==2.34.2
-urllib3==2.8.0
+urllib3==2.8.1
 websockets==17.4
