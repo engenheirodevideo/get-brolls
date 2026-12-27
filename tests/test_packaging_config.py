@@ -148,11 +148,12 @@ class SdistAllowlist(unittest.TestCase):
 
 class ProjectUrls(unittest.TestCase):
     def test_every_file_url_points_at_a_tracked_file(self):
-        """A `/blob/<ref>/<file>` URL of the metadata points to a file that exists in the tree."""
+        """A `/blob/<ref>/<file>` URL of the metadata points to a file that exists in the tree.
+
+        `test_package_metadata.py` names the only URLs that live outside the repository."""
         urls = _config()["project"]["urls"]
         self.assertIn("Homepage", urls)
         for label, url in urls.items():
-            self.assertTrue(url.startswith("https://github.com/engenheirodevideo/get-brolls"), label)
             _, blob, rest = url.partition("/blob/")
             if blob:
                 relative = rest.partition("/")[2]
