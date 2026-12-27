@@ -508,7 +508,7 @@ getbrolls learn --from-candidate "<ID>" --shot "<BEAT_ID>" --project /path/my-vi
 getbrolls library --search "beach" --project /path/new-video
 ```
 
-The memory of the project lives in `brolls/references.json`; the library, in `~/.getbrolls/library/`. What you save from a client's project only appears in projects of the same client. `GB_LIBRARY=off` turns the library off.
+The memory of the project lives in `brolls/references.json`; the library, in `~/.getbrolls/library/` (with `GB_HOME`, in `$GB_HOME/library/`). What you save from a client's project only appears in projects of the same client. `GB_LIBRARY=off` turns the library off.
 
 ## Media analysis: your footage becomes data
 

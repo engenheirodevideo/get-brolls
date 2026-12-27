@@ -509,7 +509,7 @@ getbrolls learn --from-candidate "<ID>" --shot "<ID_DO_BEAT>" --project /caminho
 getbrolls library --search "praia" --project /caminho/video-novo
 ```
 
-A memória do projeto fica em `brolls/references.json`; a biblioteca, em `~/.getbrolls/library/`. O que você guarda a partir de um projeto de cliente só aparece em projetos do mesmo cliente. `GB_LIBRARY=off` desliga a biblioteca.
+A memória do projeto fica em `brolls/references.json`; a biblioteca, em `~/.getbrolls/library/` (com `GB_HOME`, em `$GB_HOME/library/`). O que você guarda a partir de um projeto de cliente só aparece em projetos do mesmo cliente. `GB_LIBRARY=off` desliga a biblioteca.
 
 ## Análise de mídia: seu material vira dado
 

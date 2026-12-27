@@ -397,7 +397,7 @@ def _resolve_build_candidate(args):
     if args.file:
         path = Path(args.file).expanduser().resolve()
         if not _paths.strict_is_file(path):
-            raise ValueError("The local file does not exist.")
+            raise ValueError(_paths.not_a_file(path, "--file") or "The local file does not exist.")
         if path.suffix.lower() in UNSUPPORTED_PHOTO_SUFFIXES:
             raise ValueError(
                 "HEIC, HEIF and AVIF photos are not supported. Convert the photo to JPG or PNG and import it."
@@ -436,7 +436,7 @@ def _resolve_context_files(c, args):
             raise ValueError("The finished composition needs a local B-roll in --file.")
         auxiliary = Path(argument).expanduser().resolve()
         if not _paths.strict_is_file(auxiliary):
-            raise ValueError("The context/composition file was not found.")
+            raise ValueError(_paths.not_a_file(auxiliary, option) or "The context/composition file was not found.")
         if field == "context_image" and auxiliary.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
             raise ValueError("--context-image must be a PNG/JPG/WebP image.")
         c[field + "_path"] = str(auxiliary)

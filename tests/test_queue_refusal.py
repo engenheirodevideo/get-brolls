@@ -410,6 +410,16 @@ class StopVersusOtherProvidersTests(unittest.TestCase):
         line = queue.summary_line({"action": "next", **waiting})
         self.assertIn("The wait does not apply to instagram", line)
 
+    def test_the_line_of_status_counts_every_item(self):
+        counts = {"pending": 1, "active": 0, "done": 2, "failed": 0, "skipped": 0}
+        for extra, line in (
+            ({}, "Queue: 1 pending, 2 done, 0 failed."),
+            ({"active": 1}, "Queue: 1 pending, 1 active, 2 done, 0 failed."),
+            ({"skipped": 3}, "Queue: 1 pending, 2 done, 0 failed, 3 skipped."),
+        ):
+            with self.subTest(extra=extra):
+                self.assertEqual(line, queue.summary_line({"action": "status", "counts": {**counts, **extra}}))
+
     def test_a_wait_with_no_stopped_provider_keeps_its_shape(self):
         with free_pace():
             data = queue_with(REEL, REEL_2)

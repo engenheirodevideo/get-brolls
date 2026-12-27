@@ -15,6 +15,7 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import TextIO, cast
 
 from . import (
     _paths,
@@ -472,19 +473,25 @@ def _attach_route(failure, exc, args):
         failure.payload["suggested_route"] = exc.route_for(_paths.cli_command(), typed)
 
 
+def _discard(mode) -> TextIO:
+    """A stream on os.devnull, in place of a standard stream that is closed."""
+    # effect-exempt: opens os.devnull; nothing is written to any file
+    stream = Path(os.devnull).open(mode, encoding="utf-8")  # noqa: SIM115  # pylint: disable=consider-using-with
+    with contextlib.suppress(OSError):
+        os.set_inheritable(stream.fileno(), True)  # like the stream it replaces, for the child programs
+    return cast("TextIO", stream)
+
+
 def ready_streams():
     """Prepare the standard streams of a process that starts: UTF-8 output, and a place that discards for a closed one.
 
     Python sets a stream that the caller closed (`>&-`, or Windows without a console) to `None`. Then
     `print(…, file=sys.stderr)` writes to stdout, and the next file opened takes the free descriptor: a child
     program that writes to its own output would write into that file."""
-    for name, mode in (("stdin", "r"), ("stdout", "w"), ("stderr", "w")):
-        if getattr(sys, name) is None:
-            # effect-exempt: opens os.devnull in place of a closed standard stream; nothing is written to any file
-            stream = Path(os.devnull).open(mode, encoding="utf-8")  # noqa: SIM115  # pylint: disable=consider-using-with
-            with contextlib.suppress(OSError):
-                os.set_inheritable(stream.fileno(), True)  # like the stream it replaces, for the child programs
-            setattr(sys, name, stream)
+    # In this order, each one takes back its own descriptor (0, 1 and 2): the system gives the lowest free one.
+    sys.stdin = sys.stdin or _discard("r")
+    sys.stdout = sys.stdout or _discard("w")
+    sys.stderr = sys.stderr or _discard("w")
     for stream in (sys.stdout, sys.stderr):
         # A Windows pipe defaults to cp1252. TextIO does not declare `reconfigure`; a stream without it stays as it is.
         with contextlib.suppress(AttributeError, OSError):

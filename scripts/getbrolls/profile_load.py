@@ -388,8 +388,10 @@ def _explicit(value: str, source: str) -> Located:
     path = _absolute(value)
     if not _is_candidate(path):
         if source == "flag":
-            raise UsageError("The file given in --profile does not exist. Check the path.")
-        raise UsageError("GB_PROFILE points to a file that does not exist. Check the path or remove the variable.")
+            missing = "The file given in --profile does not exist. Check the path."
+        else:
+            missing = "GB_PROFILE points to a file that does not exist. Check the path or remove the variable."
+        raise UsageError(_paths.not_a_file(path, "--profile" if source == "flag" else "GB_PROFILE") or missing)
     return Located(path, source, False, (path,))
 
 

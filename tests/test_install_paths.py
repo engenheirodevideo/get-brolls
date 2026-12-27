@@ -346,6 +346,13 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertIsInstance(caught.exception, ValueError)
         self.assertEqual("The file given in --env-file does not exist. Check the path.", str(caught.exception))
 
+    def test_a_folder_is_not_reported_as_a_missing_file(self):
+        with self.assertRaisesRegex(UsageError, "^--env-file points to a folder, not to a file"):
+            paths.env_file(str(self.base))
+        os.environ["GB_ENV_FILE"] = str(self.base)
+        with self.assertRaisesRegex(UsageError, "^GB_ENV_FILE points to a folder, not to a file"):
+            paths.env_file()
+
     def test_nothing_found_is_reported_not_silent(self):
         self.checkout_env.unlink()
         self.home_env.unlink()

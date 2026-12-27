@@ -865,7 +865,9 @@ def summary_line(result):
     if action == "mark":
         return _mark_line(result)
     counts = result.get("counts") or {}
-    return f"Queue: {counts.get('pending', 0)} pending, {counts.get('done', 0)} done, {counts.get('failed', 0)} failed."
+    # Active and skipped appear only when there is one: without them, the items of the queue would not add up.
+    shown = [status for status in STATUSES if counts.get(status) or status not in ("active", "skipped")]
+    return "Queue: " + ", ".join(f"{counts.get(status, 0)} {status}" for status in shown) + "."
 
 
 def _mark_status(args):

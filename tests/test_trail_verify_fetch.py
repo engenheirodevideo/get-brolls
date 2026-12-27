@@ -137,6 +137,8 @@ class VerifyTamperTests(unittest.TestCase):
             result = run_cli("verify", project=root)
             self.assertEqual(result["count"], 0)
             self.assertEqual(result["verified"], [])
+            self.assertIn("Nothing was collected yet", result["summary"]["line"])
+            self.assertNotIn("intact", result["summary"]["line"])
 
     def test_verify_without_ffprobe_keeps_every_clip_verified(self):
         """A missing tool is not a defect of the clip; nothing in the manifest changes."""

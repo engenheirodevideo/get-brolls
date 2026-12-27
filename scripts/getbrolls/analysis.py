@@ -907,8 +907,9 @@ def _progress(rel: str, size: int) -> None:
         "size_bytes": size,
         "message": f"Calculating the sha256 of {rel} ({size / (1024 * 1024):.0f} MiB). This can take a few minutes.",
     }
-    sys.stderr.write(json.dumps(line, ensure_ascii=False) + "\n")
-    sys.stderr.flush()
+    with contextlib.suppress(OSError):  # nobody reads the progress (`2>&1 | head`): the work goes on
+        sys.stderr.write(json.dumps(line, ensure_ascii=False) + "\n")
+        sys.stderr.flush()
 
 
 def _refuse_unreadable(project: Path, entry: dict) -> None:

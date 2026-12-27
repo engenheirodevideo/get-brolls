@@ -71,6 +71,14 @@ def strict_is_file(path, *, follow_symlinks=True):
     return info is not None and stat.S_ISREG(info.st_mode)
 
 
+def not_a_file(path, source) -> str | None:
+    """The refusal of `path`, given in `source` (a flag or a variable), when something that is not a file is there: a
+    folder is not "a file that does not exist". `None` when there is nothing at `path`."""
+    if strict_is_dir(path):
+        return f"{source} points to a folder, not to a file. Check the path."
+    return f"{source} points to something that is not a regular file. Check the path." if strict_exists(path) else None
+
+
 def strict_lexists(path):
     """Is there anything at `path`, even a broken link? It is `exists() or is_symlink()` (and
     `os.path.lexists`, which says `False` to any error on every Python), but EACCES raises."""
@@ -808,13 +816,13 @@ def env_file(flag: str | None = None) -> EnvChoice:
     if flag:
         path = Path(flag)
         if not strict_is_file(path):
-            raise UsageError(_ENV_FLAG_MISSING, reason="env_missing")
+            raise UsageError(not_a_file(path, "--env-file") or _ENV_FLAG_MISSING, reason="env_missing")
         return EnvChoice(path, "flag", (), (path,))
     variable = os.environ.get("GB_ENV_FILE")
     if variable:
         path = Path(variable)
         if not strict_is_file(path):
-            raise UsageError(_ENV_VAR_MISSING, reason="env_missing")
+            raise UsageError(not_a_file(path, "GB_ENV_FILE") or _ENV_VAR_MISSING, reason="env_missing")
         return EnvChoice(path, "GB_ENV_FILE", (), (path,))
     home_env = gb_home() / ".env"
     inst = install()

@@ -53,6 +53,7 @@ class LibraryOffTests(LibraryBase):
         self.assertFalse(answer["enabled"])
         self.assertIsNone(answer["entry"])
         self.assertEqual(library.OFF_NOTE, answer["note"])
+        self.assertIn("$GB_HOME/library", answer["note"])  # the folder in use, not only the default one
         self.assertTrue(answer["rights_not_transferable"])
         self.assertFalse(library.index_path().exists())
         event = _logs.events(cm.output, "library")[0]

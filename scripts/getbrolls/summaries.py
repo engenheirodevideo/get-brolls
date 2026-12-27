@@ -109,9 +109,11 @@ FLOW_SUMMARIES = {
     ),
     "fetch": lambda r: f"Collected the final cut of {_identifier(r)} in {(r.get('output') or {}).get('path')}.",
     "verify": lambda r: (
-        f"Checked "
-        f"{_count(r.get('count') or 0, 'collected file', 'collected files')}: "
-        f"{'intact and playable' if (r.get('count') or 0) == 1 else 'all intact and playable'}."
+        "Nothing was collected yet: there is no file to check. Collect the approved shots with fetch."
+        if not r.get("count")
+        else f"Checked "
+        f"{_count(r['count'], 'collected file', 'collected files')}: "
+        f"{'intact and playable' if r['count'] == 1 else 'all intact and playable'}."
     ),
     "status": _status_line,
     "queue": queue_summary_line,
