@@ -5,6 +5,7 @@ import unittest
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
+from _timing import best_of
 from getbrolls import inspecting
 
 
@@ -30,6 +31,28 @@ class DescriptionTimestampTests(unittest.TestCase):
     def test_a_stamp_with_nothing_after_it_is_not_a_mark(self):
         marks = inspecting.description_timestamps("00:10 \n00:20 orange sky\nno time at all")
         self.assertEqual([{"start_s": 20.0, "text": "orange sky"}], marks)
+
+    def test_the_text_of_a_mark_keeps_its_inner_blanks_and_loses_the_outer_ones(self):
+        marks = inspecting.description_timestamps("[1:05]  —   orange  sky \t")
+        self.assertEqual([{"start_s": 65.0, "text": "orange  sky"}], marks)
+
+
+class HostileTextCostTests(unittest.TestCase):
+    """A caption or a description of a remote video costs in proportion to its length."""
+
+    LIMIT_S = 1.0
+
+    def test_a_long_run_of_blanks_in_a_description(self):
+        line = "00:10 a" + " " * 100_000 + "b"
+        spent, marks = best_of(lambda: inspecting.description_timestamps(line), self.LIMIT_S)
+        self.assertLess(spent, self.LIMIT_S)
+        self.assertEqual(1, len(marks))
+
+    def test_tags_that_never_close_in_a_caption(self):
+        text = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<b>ok</b> " + "<" * 100_000 + "\n"
+        spent, cues = best_of(lambda: inspecting.parse_vtt(text), self.LIMIT_S)
+        self.assertLess(spent, self.LIMIT_S)
+        self.assertEqual("ok " + "<" * 100_000, cues[0]["text"])
 
 
 class CandidateWindowEdgeTests(unittest.TestCase):

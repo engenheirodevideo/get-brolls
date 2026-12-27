@@ -25,7 +25,13 @@ _CUE_RE = re.compile(
 )
 _TAG_RE = re.compile(r"<[^>]*>")
 # "00:10 dust arrives" / "1:05 — orange sky": a time at the start of the line.
-_DESCRIPTION_RE = re.compile(r"^\s*\[?((?:\d{1,3}:)?\d{1,2}:\d{2})\]?\s*[-–—:.)]?\s*(?P<text>.+?)\s*$")
+_DESCRIPTION_RE = re.compile(r"^\s*\[?((?:\d{1,3}:)?\d{1,2}:\d{2})\]?\s*[-–—:.)]?\s*(?P<text>.+)$")
+
+
+def _without_tags(line):
+    # After the last ">" no tag closes: a "<" there would search the rest of the line for nothing.
+    end = line.rfind(">") + 1
+    return _TAG_RE.sub("", line[:end]) + line[end:]
 
 
 def _seconds(stamp):
@@ -54,7 +60,7 @@ def parse_vtt(text):
         # close the cues with a line of a single space, and treating that as the end of
         # the block swallowed the first words of the whole video.
         while index < len(lines) and lines[index] != "":
-            body.append(_TAG_RE.sub("", lines[index]).strip())
+            body.append(_without_tags(lines[index]).strip())
             index += 1
         spoken = " ".join(part for part in body if part).strip()
         if start is None or end is None or end <= start or not spoken:
