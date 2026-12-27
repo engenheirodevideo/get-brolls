@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls analysis index v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/analysis_index.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/analysis_index.schema.json",
   "description": "analysis/index.json: one entry per registered media file, sorted by path. media_id and path never repeat, and path is relative and safe (checked in code). Open objects: a new optional field goes outside required and the reader ignores an unknown key; removing, renaming or changing the meaning of a field raises the N of schema. A reader refuses an N higher than the one it knows.",
   "type": "object",
   "required": [

@@ -10,7 +10,7 @@ tags: [get-brolls, documentation]
 
 What changed for the people who use GET B-ROLLS, newest version first. The files of each version are in the [releases](https://github.com/engenheirodevideo/get-brolls/releases).
 
-## Unreleased
+## 2.6.6 (2026-12-27)
 
 ### Changed
 

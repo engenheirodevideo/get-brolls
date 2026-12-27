@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls library index v2",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/library_index.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/library_index.schema.json",
   "description": "library/index.json in the personal folder. Versions 1 and 2; without schema_version (2.5) it counts as 1; the writer writes the current one. Reading fills in each missing key with its empty value before it validates.",
   "type": "object",
   "required": [

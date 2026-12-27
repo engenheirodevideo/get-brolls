@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls analysis media v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/media.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/media.schema.json",
   "description": "analysis/media/<media_id>/media.json: identity and technical data of one media file of the project. media_id is sha256[:16] (checked in code); the whole sha256 is kept here. Open objects: a new optional field goes outside required and the reader ignores an unknown key; removing, renaming or changing the meaning of a field raises the N of schema. A reader refuses an N higher than the one it knows.",
   "type": "object",
   "required": [

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls components v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/components.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/components.schema.json",
   "description": "The components.json of a recipe version (<client folder>/recipes/<slug>/<N>/components.json): one item per component, with type, name, file and sha256. The type is an open enum: the reader warns with ENUM_UNKNOWN and does not use the item, but checks its bytes like those of any other (the file stays listed in files). The license never travels (licence not_transferred). Checked in code, beyond this schema: each file is a safe relative path under assets/<type folder>/ (never the A-ROLL), the sha256 of each file and the sha256 of this file, stored in components.sha256 of getbrolls-recipe.json. Open objects: the component fields that arrive later (exec, fields, duration_s, sfx_cues, origin, licence_ref) are additive. The version of the file lives in schema (getbrolls.components/<N>).",
   "type": "object",
   "required": ["schema", "scope", "owner", "items"],

@@ -10,7 +10,7 @@ tags: [get-brolls, manual, tutorial, commands]
 
 This manual is also available [in Portuguese](MANUAL.pt-BR.md).
 
-Version 2.6.5. Made for **video makers who are starting to work with code**.
+Version 2.6.6. Made for **video makers who are starting to work with code**.
 
 You ask for the B-roll, see the preview, approve it, and **only the approved range** becomes the final cut, with its source on record. getbrolls does not edit or render the video: it collects, shows and delivers the clips with their origin and conditions of use. Your editor (or HyperFrames) assembles the video.
 
@@ -53,7 +53,7 @@ You ask for the B-roll, see the preview, approve it, and **only the approved ran
 
 There are three ways. The full step by step is in the [README](../README.md#getting-started), with the list of system tools (Python 3.11 to 3.14, recommended 3.13 or 3.14; FFmpeg, Node 22+, curl, Git) and how to get `uv`.
 
-**In Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5`, then `/plugin install get-brolls@engenheirodevideo` and `/get-brolls:get-brolls-setup`. Nothing else: the agent runs the commands for you.
+**In Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6`, then `/plugin install get-brolls@engenheirodevideo` and `/get-brolls:get-brolls-setup`. Nothing else: the agent runs the commands for you.
 
 **As a terminal command:**
 
@@ -668,7 +668,7 @@ The first one shows what it would pin and the `sha256`; the second one confirms.
 # Lists all the commands
 getbrolls --help
 
-# Shows the version, the Python and where the data comes from: getbrolls 2.6.5 (Python 3.12.4; data: wheel)
+# Shows the version, the Python and where the data comes from: getbrolls 2.6.6 (Python 3.12.4; data: wheel)
 # (in a clone, its script says data: checkout)
 getbrolls --version
 
@@ -883,8 +883,8 @@ Reinstalling does not touch your projects. Install again by the same route you u
 
 - **Terminal command:** `uv tool install --reinstall --python 3.13 getbrolls` (with pipx, `pipx install --force --python python3 getbrolls`; pipx does not download Python by itself and uses the `python3` in `PATH`, and with `--force` it keeps the Python of the environment that already exists; on Windows, use `--python 3.13` instead, which pipx finds through `py`). The command brings the latest version from PyPI and also works if you installed from Git.
 - **Update to the latest version:** `uv tool upgrade getbrolls` (with pipx, `pipx upgrade getbrolls`). An installation made from Git does not see PyPI: `uv tool upgrade getbrolls` and a plain `uv tool install getbrolls` leave it on the version it had; use the reinstall command above. Do not pin the version (`getbrolls==<version>`): `uv tool` keeps the pin and `uv tool upgrade` does not move past it.
-- **Claude Code plugin:** `/plugin marketplace remove engenheirodevideo`, then `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5` and `/plugin install get-brolls@engenheirodevideo`.
-- **Skill (clone):** the clone stays on the tag, with no branch to pull. Clone again into a new folder with `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copy it to the skills folder and run the installer for your system.
+- **Claude Code plugin:** `/plugin marketplace remove engenheirodevideo`, then `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6` and `/plugin install get-brolls@engenheirodevideo`.
+- **Skill (clone):** the clone stays on the tag, with no branch to pull. Clone again into a new folder with `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copy it to the skills folder and run the installer for your system.
 
 Then run `setup` again (what is already in place is not redone) and check with `doctor`.
 

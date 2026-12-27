@@ -254,7 +254,7 @@
    "id": "doctor-ready-install",
    "list": "doctor-ready-install",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "f146be89c813254b8bb0b75fa90a6cb88845c92e1a94524a0e9f20b21cc7a608",
+   "differences_sha256": "071160512734b202b3ac06e70f97880b0a2610accaabece229cc1bb243ffeae6",
    "match": [
     {
      "case": "fluxo/doctor",

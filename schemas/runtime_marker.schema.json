@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls runtime marker v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/runtime_marker.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/runtime_marker.schema.json",
   "description": "The .getbrolls-runtime-<part>.json marker at the root of a part of the runtime ($GB_HOME/runtime/<part sha>/ or the explicit folder of GB_RUNTIME_DIR). The installer writes building (or upgrading) first and ready last, with an atomic swap; readers accept only a ready part of the current sha. The version is the integer schema, which the code also keeps in a startup constant (MARKER_SCHEMA_VERSION, read before the data folder exists; a test keeps the two equal). An absent schema counts as 1; a schema higher than the supported one is from another version of getbrolls: the part is not ready and does not belong to this version (setup refuses with the runtime conflict instead of installing over it). Open object: upgraded and other informative fields are additive.",
   "type": "object",
   "required": [

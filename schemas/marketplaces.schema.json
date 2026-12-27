@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls marketplaces v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/marketplaces.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/marketplaces.schema.json",
   "description": "The $GB_HOME/marketplaces.json file: each marketplace that was added, pinned to a commit, with the sha256 of the bytes of the index kept in $GB_HOME/marketplaces/<name>/getbrolls-marketplace.json. Written in one go (temporary file + swap) by plugins --action marketplace-add|update|remove and checked in code (scripts/getbrolls/sdk/marketplace.py) on every read: the name follows the rule for marketplace names and the record has exactly the six keys. The version lives in schema (getbrolls.marketplaces/<n>); a number higher than the supported one is refused.",
   "type": "object",
   "additionalProperties": false,

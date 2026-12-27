@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls review decisions v2",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/review_decisions.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/review_decisions.schema.json",
   "description": "The decisions file of the review page (Storyboard): what the page embeds in window and returns in brolls/reviews/<timestamp>.json, and what `import_review` reads. templateVersion is the version of the file; only 2 is read. type and project tie the file to the collection. Each item has id, signature, reviewEpoch and state (pending, approved, changes, alternative, rejected), with optional comment and suggestion; the reader checks item by item, with its own message, and skips what is not valid, so the schema pins only the envelope and leaves the items open.",
   "type": "object",
   "properties": {

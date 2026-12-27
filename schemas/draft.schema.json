@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls draft v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/draft.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/draft.schema.json",
   "description": "The getbrolls-draft.json of a draft (drafts/<NNN>/ of a layout 1 project): where it came from (origin), what it read (inputs: the delivery calculates them again and compares field by field, and a difference is DRAFT_STALE), the export plan it decided on (plan, export_version 2, checked in code against schemas/export_plan.schema.json), what is missing (missing) and the checks (checks). Open objects: the reader ignores an unknown key. The version of the file lives in schema (getbrolls.draft/<N>).",
   "type": "object",
   "required": ["schema", "origin", "inputs", "plan", "missing", "checks"],

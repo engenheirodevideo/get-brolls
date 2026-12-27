@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls plugin manifest v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/plugin_manifest.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/plugin_manifest.schema.json",
   "description": "The getbrolls-plugin.json file at the root of a plugin folder, read without running code from the plugin. The top-level fields of sdk_api 1 are frozen: a new field goes only inside metadata or comes with a new sdk_api. The code (scripts/getbrolls/sdk/manifest.py) is the authority for the messages and also checks what this schema does not express: an id equal to the folder name and not among the reserved ones, an entry that exists, a readable requires_getbrolls, contributes by type, permissions, requires, platforms and license. A manifest that declares another sdk_api is read and becomes incompatible (it does not run), with the reason; only the sdk_api of this version is checked against this schema. schema and signed_fields are reserved ({}); engines was removed.",
   "type": "object",
   "additionalProperties": false,

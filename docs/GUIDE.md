@@ -214,7 +214,7 @@ GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg getbrolls doctor
 Instead of a script that exports `GB_HOME`, `GB_CACHE_DIR`, `GB_VENV_PATH`, `GB_YTDLP_PATH`, `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_PLUGINS`, a `getbrolls.toml` in the workspace root pins the same values for whoever works there:
 
 ```toml
-requires = "==2.6.5"
+requires = "==2.6.6"
 home = ".getbrolls"
 cache_dir = ".cache/getbrolls"
 plugins = []
@@ -240,7 +240,7 @@ The threat model (who can trust, where trust is stored, what child processes inh
 
 ### Codex, Claude Code and other agents
 
-Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. Run the installer in the final destination; do not move a venv between folders:
+Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. Run the installer in the final destination; do not move a venv between folders:
 
 | Agent | Personal | Project | How to call it |
 |---|---|---|---|
@@ -310,7 +310,7 @@ An update that changes the dependencies makes `setup` use a new folder in `$GB_H
 The repository is also a Claude Code plugin marketplace (`.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`). Installation takes two commands in the Claude Code session:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
 /plugin install get-brolls@engenheirodevideo
 ```
 

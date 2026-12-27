@@ -1,6 +1,6 @@
 {
   "name": "getbrolls",
-  "version": "2.6.5",
+  "version": "2.6.6",
   "description": "The video engineer's AI video editing tool for AI agents: finds the exact B-roll for each line of your script, with source and credits. Runs the getbrolls Python package of the same version through uvx.",
   "license": "AGPL-3.0-only",
   "author": "Bruno Moreira",

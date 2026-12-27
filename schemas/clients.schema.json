@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls client registry v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/clients.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/clients.schema.json",
   "description": "The registry $GB_HOME/clients.json: each client and its folder. Written in one go (temporary file + swap) under $GB_HOME/.clients.lock by client --action add|remove and checked in code (scripts/getbrolls/clients.py) on every read. Unregistering never deletes the client's folder. The version lives in schema (getbrolls.clients/<n>): absent counts as 1, and a number higher than the supported one is refused. The objects stay open to new fields.",
   "type": "object",
   "required": ["schema", "clients"],
