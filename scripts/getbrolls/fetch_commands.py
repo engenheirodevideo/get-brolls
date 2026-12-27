@@ -40,7 +40,16 @@ def _sha256_prefix(value):
 def _fetch_local_source(c):
     """Confirm that the imported local original still matches the recorded hash."""
     src = c["local_path"]
-    if digest(src) != c["local_sha256"]:
+    try:
+        found = digest(src)
+    except FileNotFoundError as exc:
+        fix = (
+            "if you moved the file or renamed its folder, run `resolve --file` with the new path and the same --shot"
+            if c["provider"] == "local"
+            else "run `preview` again to bring the working copy back"
+        )
+        raise FileNotFoundError(exc.errno, f"the file is no longer there; {fix}", src) from exc
+    if found != c["local_sha256"]:
         raise ValueError("The local original changed: import it again and approve the new version.")
     return src
 

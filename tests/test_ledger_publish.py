@@ -91,6 +91,25 @@ def _clip_names(root):
 
 
 @skip_unless_ffmpeg
+class MovedOriginalTests(unittest.TestCase):
+    def test_a_renamed_project_folder_is_reconnected_by_resolve_and_keeps_the_approval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "first"
+            old.mkdir()
+            _, cid, _ = _prepared(old)
+            new = old.rename(Path(tmp) / "second")
+            refused = run_cli("fetch", "--candidate", cid, project=new, expect=1)
+            self.assertEqual("IO_ERROR", refused["error_code"])
+            self.assertIn("`resolve --file`", refused["message"])
+            found = run_cli("resolve", "--file", new / "original.mp4", project=new)
+            self.assertEqual(cid, found["id"])
+            self.assertEqual(str((new / "original.mp4").resolve()), found["local_path"])
+            self.assertEqual("approved", found["state"])
+            run_cli("fetch", "--candidate", cid, project=new)
+            self.assertTrue(_item(new, cid)["output"]["verified"])
+
+
+@skip_unless_ffmpeg
 class KilledFetchTests(unittest.TestCase):
     def test_a_kill_after_the_rename_only_writes_the_manifest(self):
         """The cut has its final name when the manifest is written: no manifest ever names a missing clip."""
