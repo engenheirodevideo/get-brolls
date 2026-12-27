@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 if __package__:
-    from . import effects, logs
+    from . import effects, logs, unfinished
     from ._paths import strict_exists
     from .instagram_common import (
         PACE_RE,
@@ -83,7 +83,7 @@ else:  # Run directly as `python3 scripts/getbrolls/instagram_pairs.py`, per doc
     _package_dir = Path(__file__).resolve().parent
     sys.path[:] = [entry for entry in sys.path if Path(entry or ".").resolve() != _package_dir]
     sys.path.insert(0, str(_package_dir.parent))
-    from getbrolls import effects, logs
+    from getbrolls import effects, logs, unfinished
     from getbrolls._paths import strict_exists
     from getbrolls.instagram_common import (
         PACE_RE,
@@ -227,7 +227,8 @@ def process_one(  # noqa: PLR0913 - existing size; one field per stem/config/out
         stage="audio",
     )
     effects.mkdir(output.parent, parents=True, exist_ok=True)
-    with effects.temp_dir(folder=output.parent) as stage:
+    unfinished.sweep_old(output.parent)
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=output.parent) as stage:
         pending = Path(stage) / "merged.mp4"
         merge_started = time.monotonic()
         try:

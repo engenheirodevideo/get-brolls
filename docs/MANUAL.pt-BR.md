@@ -221,6 +221,7 @@ getbrolls resolve --url "https://cdn.videos.example/lesson/master.m3u8" --refere
 getbrolls resolve --url "URL_PUBLICA" --shot opening --context-image quadro.jpg --project /caminho/meu-video
 
 # resolve --file · registra um arquivo seu. --creator e --source-url anotam a origem.
+# Um arquivo com defeito ou cortado é recusado aqui; o tipo vem do conteúdo, e não do nome.
 getbrolls resolve --file "/caminho/arquivo.mp4" --creator "Autor" --source-url "https://source.example/video" --project /caminho/meu-video
 
 # resolve (print de notícia ou de site) · com título e data do print.
@@ -244,6 +245,7 @@ O link direto só aceita HTTPS público, sem usuário e senha, fora da rede loca
 
 ```bash
 # preview · GIF, pôster e folha de quadros do trecho, até 10 s por padrão (GB_PREVIEW_MAX_SECONDS, até 30).
+#   O menor trecho é de dois quadros do vídeo (0,08 s a 25 quadros por segundo).
 #   --narration (a fala) e --reason (por que escolheu) aparecem no Storyboard.
 getbrolls preview --candidate "<ID>" --start 10 --end 15 --narration "Fala exata do roteiro" --reason "Motivo da escolha" --project /caminho/meu-video
 

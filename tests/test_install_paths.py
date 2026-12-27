@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 # The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
@@ -500,12 +501,26 @@ class QuotingTests(unittest.TestCase):
             self.assertTrue(paths.cli_hint("doctor").endswith("getbrolls doctor"))
 
     def test_installer_hint_by_origin(self):
-        hint = paths.installer_hint()
-        self.assertIn(str(ROOT / "scripts" / "install.sh"), hint)
-        self.assertIn("install.ps1", hint)
-        self.assertIn("on Windows", hint)
+        for system, script, start in (
+            ("posix", "install.sh", "bash "),
+            ("nt", "install.ps1", "powershell -ExecutionPolicy RemoteSigned -File "),
+        ):
+            with self.subTest(system=system), patch.object(paths, "_os_name", return_value=system):
+                self.assertEqual(start + paths.quote_arg(str(ROOT / "scripts" / script)), paths.installer_hint())
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, "install", return_value=_fake_wheel(Path(tmp))):
             self.assertIn("getbrolls setup", paths.installer_hint())
+
+    @unittest.skipIf(os.name == "nt", "a POSIX shell reads the command")
+    def test_the_folder_name_of_the_checkout_is_never_read_as_a_command(self):
+        root = Path("/a b/$(echo x)/`echo y`/it's")
+        found = SimpleNamespace(origin="checkout", checkout_root=root)
+        with patch.object(paths, "install", return_value=found):
+            hint = paths.installer_hint()
+        self.assertTrue(hint.startswith("bash "), hint)
+        read = subprocess.run(
+            ["/bin/sh", "-c", "printf %s " + hint.removeprefix("bash ")], capture_output=True, text=True, check=True
+        )
+        self.assertEqual(str(root / "scripts" / "install.sh"), read.stdout)
 
 
 class BuildInfoTests(unittest.TestCase):

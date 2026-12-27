@@ -128,6 +128,19 @@ def invalidate_approval(c, bump_revision=False):
     return c
 
 
+# The frame rates that count for the shortest range: a video with fewer frames per second than this has its frames
+# held on screen by the cut, and one that does not say its rate is taken for a film.
+_SLOWEST_FPS, _UNKNOWN_FPS = 10, 24
+_SAME_TIME_S = 0.001
+
+
+def shortest_range(c):
+    """The shortest range of this video, in seconds: two frames, because one always falls whole inside it."""
+    fps = c["media"].get("fps")
+    known = isinstance(fps, (int, float)) and fps > 0
+    return 2 / max(_SLOWEST_FPS, fps if known else _UNKNOWN_FPS)
+
+
 def set_segment(c, start, end):
     """Write the chosen range to the candidate, invalidating the approval if the range changed."""
     if not all(math.isfinite(x) for x in (start, end)) or start < 0 or end <= start:
@@ -136,6 +149,12 @@ def set_segment(c, start, end):
     if duration and end > duration + 0.1:
         raise ValueError("The range goes past the end of the video.")
     if (start, end) != (c["segment"]["start_s"], c["segment"]["end_s"]):
+        shortest = shortest_range(c)
+        if end - start < shortest - _SAME_TIME_S:
+            raise ValueError(
+                "The range is too short: the shortest for this video is "
+                f"{math.ceil(round(shortest * 100, 6)) / 100:g} s."
+            )
         # `route_stage` (only in a candidate from a plugin route) is a fact of the source, not of the preview.
         c["preview"] = {
             k: v for k, v in c["preview"].items() if k in ("poster_url", "embed_url", "seek_mode", "route_stage")

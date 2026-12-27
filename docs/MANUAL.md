@@ -221,6 +221,7 @@ getbrolls resolve --url "https://cdn.videos.example/lesson/master.m3u8" --refere
 getbrolls resolve --url "PUBLIC_URL" --shot opening --context-image frame.jpg --project /path/my-video
 
 # resolve --file · records a file of yours. --creator and --source-url note the origin.
+# A file that is broken or cut short is refused here; the type comes from its content, not from its name.
 getbrolls resolve --file "/path/file.mp4" --creator "Creator" --source-url "https://source.example/video" --project /path/my-video
 
 # resolve (screenshot of a news story or a site) · with the title and the date of the screenshot.
@@ -244,6 +245,7 @@ A direct link must be public HTTPS, with no user name or password, and outside t
 
 ```bash
 # preview · GIF, poster and contact sheet of the range, up to 10 s by default (GB_PREVIEW_MAX_SECONDS, up to 30).
+#   The shortest range is two frames of the video (0.08 s at 25 frames per second).
 #   --narration (the line) and --reason (why you chose it) appear in the Storyboard.
 getbrolls preview --candidate "<ID>" --start 10 --end 15 --narration "Exact line from the script" --reason "Why you chose it" --project /path/my-video
 

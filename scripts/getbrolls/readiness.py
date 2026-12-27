@@ -44,17 +44,22 @@ OPTIONAL_KEYS = {
 PROBED_EXECUTABLES = tuple(sorted(set(REQUIRED_EXECUTABLES) | set(OPTIONAL_EXECUTABLES)))
 
 
+def _pin_problem(exc):
+    """A wrong `GB_*_PATH` in `summary.missing`: the installer cannot repair a variable of the person."""
+    return {"item": exc.key, "fix": f"correct {exc.key} or remove the variable", "note": exc.note}
+
+
 def doctor_overrides():
     """Valid pins and invalid pins: a broken pin does not bring down the diagnosis."""
-    from getbrolls.config import PATH_KEYS, pin_override
+    from getbrolls.config import PATH_KEYS, PinError, pin_override
 
     active = {}
     problems = []
     for key in PATH_KEYS:
         try:
             val = pin_override(key)
-        except ValueError as exc:
-            problems.append({"item": key, "fix": INSTALLER, "note": str(exc)})
+        except PinError as exc:
+            problems.append(_pin_problem(exc))
             continue
         if val:
             active[key] = str(val)
@@ -145,12 +150,18 @@ def readiness_probe():
 
     The fifth item is `{executable: reason}` for what is in PATH but does not work (a Node below the minimum),
     which also comes out as missing in `executables`."""
+    from .config import PinError
     from .social import doctor as social_doctor
 
     # An invalid pin becomes an item in `missing`; it does not end the diagnosis.
     overrides, pin_problems = doctor_overrides()
     try:
         social = social_doctor()
+    except PinError as exc:
+        social = {"engine": "yt-dlp", "installed": False, "error": str(exc)}
+        # A `GB_VENV_PATH` that exists and has no yt-dlp in it only shows up here.
+        if exc.key not in [problem["item"] for problem in pin_problems]:
+            pin_problems.append(_pin_problem(exc))
     except ValueError as exc:
         social = {"engine": "yt-dlp", "installed": False, "error": str(exc)}
     _judge_ytdlp(social)
@@ -174,15 +185,22 @@ def _judge_ytdlp(social):
         social["problem"] = problem
 
 
+def _pinned_fixes(pins):
+    """{executable: fix} where installing changes nothing: with a wrong pin of yt-dlp, the pin still wins."""
+    fixes = [pin["fix"] for pin in pins if pin["item"] in ("GB_YTDLP_PATH", "GB_VENV_PATH")]
+    return {"yt-dlp": fixes[0]} if fixes else {}
+
+
 def doctor_summary(executables, pins=(), data_missing=(), data_unreadable=(), problems=None):
     """Human verdict of the doctor: what works, what is missing and what is optional; `problems` replaces the note of
     an executable that is in PATH but does not work (see `readiness_probe`)."""
     problems = problems or {}
+    pinned = _pinned_fixes(pins)
     ok = sorted(name for name, present in executables.items() if present)
     missing = [
         {
             "item": name,
-            "fix": REQUIRED_EXECUTABLES[name][0],
+            "fix": pinned.get(name) or REQUIRED_EXECUTABLES[name][0],
             "note": problems.get(name) or REQUIRED_EXECUTABLES[name][1],
         }
         for name in sorted(REQUIRED_EXECUTABLES)

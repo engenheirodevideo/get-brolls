@@ -37,6 +37,26 @@ class SetSegmentTests(unittest.TestCase):
                     set_segment(c, start, end)
                 self.assertIsNone(c["segment"]["start_s"])
 
+    def test_a_range_shorter_than_two_frames_is_refused_with_the_shortest_length(self):
+        for fps, shortest in ((25.0, 0.08), (30, 0.07), (60000 / 1001, 0.04), (None, 0.09), (0.4, 0.2), ("30", 0.09)):
+            with self.subTest(fps=fps):
+                c = candidate("local", "short", "Short range")
+                c["media"].update({"fps": fps, "duration_s": 6.0})
+                for length in (1e-9, shortest / 3):
+                    with self.assertRaisesRegex(ValueError, f"too short: the shortest for this video is {shortest} s"):
+                        set_segment(c, 5.0, 5.0 + length)
+                self.assertIsNone(c["segment"]["start_s"])
+                set_segment(c, 5.0, 5.0 + shortest)
+                self.assertEqual(1, c["segment"]["revision"])
+
+    def test_a_short_range_that_is_already_recorded_stays_with_its_approval(self):
+        c = candidate("local", "old", "Recorded before the limit")
+        c["media"]["fps"] = 25.0
+        c["segment"] = {"start_s": 1.0, "end_s": 1.04, "revision": 1}
+        approve(c, "reviewer")
+        set_segment(c, 1.0, 1.04)
+        self.assertEqual("approved", c["approval"]["status"])
+
 
 class ApproveRefusalTests(unittest.TestCase):
     def test_video_without_a_chosen_interval_cannot_be_approved(self):

@@ -17,7 +17,7 @@ from ._paths import quote_arg, strict_is_file
 from .errors import PrerequisiteError
 from .http import DOWNLOAD_MAX_BYTES
 from .ledger import digest
-from .media import NO_VIDEO, probe
+from .media import NoVideoError, check_whole, probe
 from .models import id_stem, now, undecided
 from .runtime import ACTIVE, force_rmtree, record_warning
 from .sdk import schemas
@@ -617,7 +617,7 @@ def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
         return Path(reused["path"])
     rendition = None if route_name(candidate) is not None else _direct_download(candidate, refresh)
     started = time.monotonic()
-    with effects.temp_dir(folder=cache) as work, contextlib.ExitStack() as route_stack:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=cache) as work, contextlib.ExitStack() as route_stack:
         if rendition is None:
             target = route_stack.enter_context(plugin_source(ledger, candidate, stage)).path
         else:
@@ -625,6 +625,7 @@ def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
         # Before ffprobe: a photo in an unknown format is refused with the right reason.
         suffix = _cached_suffix(candidate, target)
         info = probe(target)
+        check_whole(target, info)
         sha = digest(target)
         final = _move_into_cache(cache, candidate["id"], target, sha, suffix)
     _remember_in_cache(cache, candidate["id"], final, {"sha": sha, "start": 0, "duration": info["duration_s"]}, started)
@@ -752,8 +753,8 @@ def _probe_acquired(candidate, target):
     """`probe(target)`; a post that has only sound says so, and what to do about it."""
     try:
         return probe(target)
-    except ValueError as error:
-        if str(error) != NO_VIDEO or candidate["acquisition"].get("method") != "yt-dlp":
+    except NoVideoError:
+        if candidate["acquisition"].get("method") != "yt-dlp":
             raise
         from .http import ProviderError
         from .social import SOUND_ONLY
@@ -768,7 +769,7 @@ def _acquire_into_cache(cache, candidate, span, tolerant, source):
     does a yt-dlp segment longer than `span`: it may have started before `start`, and the
     timeline would be shifted with no warning. The scan (`tolerant`) asks from 0, so there a
     longer segment shifts nothing."""
-    with effects.temp_dir(folder=cache) as work, contextlib.ExitStack() as route_stack:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=cache) as work, contextlib.ExitStack() as route_stack:
         target, suffix, offset = _acquire(candidate, Path(work) / "source.mp4", span, route_stack, source)
         info = _probe_acquired(candidate, target)
         if span[1] - offset > info["duration_s"] + 0.1 and not tolerant:

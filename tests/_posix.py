@@ -9,6 +9,7 @@ Windows, to prove the Windows path never reaches them.
 import contextlib
 import os
 import signal
+import unittest
 from typing import Any
 from unittest import mock
 
@@ -27,6 +28,10 @@ def effective_uid() -> int:
     Read through `getattr` so a type checker aimed at Windows does not flag the missing name.
     """
     return getattr(os, "geteuid", lambda: -1)()
+
+
+# For the tests that take a permission away and expect the system to refuse: root reads and writes anything.
+skip_unless_modes = unittest.skipIf(os.name == "nt" or effective_uid() == 0, "POSIX permissions, without root")
 
 
 @contextlib.contextmanager

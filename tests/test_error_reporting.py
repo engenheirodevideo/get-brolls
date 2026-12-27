@@ -394,6 +394,62 @@ class MediaErrorSeparationTests(unittest.TestCase):
         self.assertIn("some detail", str(ctx.exception))
         self.assertIn("doctor", str(ctx.exception))
 
+    def refusal(self, args, stderr):
+        """The `OSError` of `media.run` when FFmpeg ends with this text."""
+        failure = subprocess.CalledProcessError(243, args, output="", stderr=stderr)
+        with patch.object(media.subprocess, "run", side_effect=failure), self.assertRaises(OSError) as ctx:
+            media.run(args)
+        return ctx.exception
+
+    def test_a_full_disk_is_an_error_of_the_disk(self):
+        folder = Path(tempfile.gettempdir()).resolve()
+        args = ["ffmpeg", "-i", str(folder / "a.mp4"), str(folder / "b.mp4")]
+        for stderr in (
+            "[out#0/mp4 @ 0x1] Error muxing a packet\n[out#0/mp4 @ 0x1] Error closing file: No space left on device\n",
+            "av_interleaved_write_frame(): No space left on device\nConversion failed!\n",
+            "av_interleaved_write_frame(): Disk quota exceeded\r\nConversion failed!\r\n",
+        ):
+            with self.subTest(stderr):
+                refused = self.refusal(args, stderr)
+                self.assertEqual((errno.ENOSPC, str(folder)), (refused.errno, refused.filename))
+
+    def test_a_missing_permission_names_the_file_or_the_folder_of_the_output(self):
+        folder = Path(tempfile.gettempdir()).resolve()
+        source, output = str(folder / "in put.mp4"), str(folder / "clips" / "x.staged.part.mp4")
+        cut, check = ["ffmpeg", "-i", source, output], ["ffmpeg", "-i", source, "-f", "null", "-"]
+        for args, stderr, code, name in (
+            (
+                cut,
+                f"[out#0/mp4 @ 0x1] Error opening output {output}: Permission denied\n",
+                errno.EACCES,
+                folder / "clips",
+            ),
+            (cut, f"{output}: Permission denied\n", errno.EACCES, folder / "clips"),
+            (cut, f"{output}: Read-only file system\n", errno.EROFS, folder / "clips"),
+            (
+                cut,
+                f"[image2 @ 0x1] Could not open file : {output}\nav_interleaved_write_frame(): Permission denied\n",
+                errno.EACCES,
+                folder / "clips",
+            ),
+            (cut, f"{source}: Permission denied\n", errno.EACCES, source),
+            (check, f"[in#0 @ 0x1] Error opening input: Operation not permitted\n{source}\n", errno.EPERM, source),
+            (["ffprobe", "-v", "error", source], f"{source}: Permission denied\n", errno.EACCES, source),
+        ):
+            with self.subTest(stderr):
+                refused = self.refusal(args, stderr)
+                self.assertEqual((code, str(name)), (refused.errno, refused.filename))
+
+    def test_a_refusal_that_names_no_file_stays_a_failure_of_the_media(self):
+        for stderr in ("[abc @ 0x1] key: Permission denied\n", "x: Permission denied by the codec\n", ""):
+            failure = subprocess.CalledProcessError(1, ["ffmpeg"], output="", stderr=stderr)
+            with (
+                self.subTest(stderr),
+                patch.object(media.subprocess, "run", side_effect=failure),
+                self.assertRaises(ValueError),
+            ):
+                media.run(["ffmpeg", "-i", "/x/a.mp4", "-f", "null", "-"])
+
     def test_timeout_expired_has_its_own_message(self):
         with (
             patch.object(media.subprocess, "run", side_effect=subprocess.TimeoutExpired(["ffmpeg"], 180)),

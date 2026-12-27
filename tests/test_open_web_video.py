@@ -291,11 +291,10 @@ class WireSocket:
 
 
 def fake_media_run(args, *, op=None):
-    """A fake `media.run`: FFmpeg "writes" the output file (the last argument) and returns nothing."""
-    del op
+    """A fake `media.run`: FFmpeg "writes" the output file (the last argument), and ffprobe finds a video in it."""
     if args[0] == "ffmpeg" and args[-1] != "-":
         Path(args[-1]).write_bytes(b"x")
-    return ""
+    return '{"streams": [{"codec_type": "video"}]}' if op == "probe" else ""
 
 
 def response(body, status="200 OK", headers=()):

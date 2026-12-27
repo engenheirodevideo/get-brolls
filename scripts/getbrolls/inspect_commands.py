@@ -147,6 +147,11 @@ def _inspect_target(ledger, args):
                 f"directly with `preview --candidate {candidate_arg(c)}`, without `--start` and `--end`."
             )
         url = c.get("source_url")
+        if not url and c["provider"] == "local":
+            raise ValueError(
+                "This candidate is a local file, with no public page to analyze. To look through it, run "
+                f"`preview --candidate {candidate_arg(c)} --scan`; then choose the range with `--start` and `--end`."
+            )
         if not url and not direct_media(c):
             raise ValueError(
                 "This candidate has no public URL to analyze; use `inspect --url` "

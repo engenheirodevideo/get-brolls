@@ -324,6 +324,20 @@ class SetupCheckTests(unittest.TestCase):
                     self.assertEqual(doctor["ready"], setup["ready"], (doctor["summary"], setup["summary"]))
                     self.assertIs(label == "ready", setup["ready"], setup["summary"])
 
+    def test_a_tool_that_is_present_has_no_install_step(self):
+        steps_in_place = ("ytdlp", "playwright", "ffmpeg", "curl", "node", "npx")
+        present: dict = dict.fromkeys(steps_in_place, ("/usr/bin/tool", None))
+        present["ffprobe"] = (None, None)
+        with patch.object(bootstrap, "_resolved", return_value=present):
+            steps = {step["id"]: step for step in bootstrap.check()["steps"]}
+        for name in ("ffmpeg", "curl", "node", "npx"):
+            self.assertTrue(steps[name]["ok"])
+            self.assertEqual(
+                ([], None, None), tuple(steps[name].get(key) for key in ("commands", "note", "hint")), name
+            )
+        self.assertEqual(readiness.SYSTEM_TOOLS, steps["ffprobe"]["note"])
+        self.assertTrue(steps["ffprobe"]["hint"])
+
     def test_setup_is_read_only_and_a_prerequisite_command(self):
         self.assertIn("setup", READ_ONLY_COMMANDS)
         self.assertIn("setup", cli.PREREQUISITE_COMMANDS)

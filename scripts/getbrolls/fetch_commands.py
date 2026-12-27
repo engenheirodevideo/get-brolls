@@ -256,17 +256,23 @@ def _fetch_source(args, ledger, c):
 
 def _fetch_image_output(ledger, c, source):
     """Copy the downloaded/routed/local image to clips/, with the extension from the real content."""
-    from .media import IMAGE_SUFFIXES, copy_image, image_suffix
+    from .file_type import file_kind, format_suffix, image_suffix
+    from .media import copy_image
 
     src, temp = source["src"], source["temp"]
     # The download arrives as `.part` (and an old copy in the cache as `.mp4`), and the
     # plugin route names the file as it likes: the extension in `clips/` (and, from it,
     # the one in `entrega/`) comes from the real content, only for known formats; anything
     # else is refused and never inherits the one from the URL or the name. Only the local
-    # original that the person imported, already with an image extension, stays as it is.
+    # original that the person imported, with another name of that format (`.jpeg`), stays as it is.
     suffix = Path(src).suffix.lower()
     try:
-        if c["provider"] != "local" or suffix not in IMAGE_SUFFIXES:
+        if c["provider"] == "local" and file_kind(src) != "image":
+            raise ValueError(
+                "This item was imported as a picture, but its file is a video. "
+                "Import the file again with `resolve --file` and another --shot, and review it again."
+            )
+        if c["provider"] != "local" or format_suffix(src) != image_suffix(src):
             suffix = image_suffix(src)
         rel = "clips/" + id_stem(c["id"]) + f"-r{c['segment']['revision']}" + suffix
         dest = layout.clip_file(ledger.root.parent, rel, for_write=True)
@@ -473,11 +479,11 @@ def _clip_missing(c, name):
     )
 
 
-def _clip_unreadable(c, name, exc):
-    """The same for a file with the right bytes that does not play: a problem of the installation, or of the cut."""
+def _clip_unreadable(c, name):
+    """The same for a file with the right bytes that does not play: the words of the tool stay in the log."""
     return (
-        f"The clip `{name}` of {c['id']} is the file that was collected, but it does not play. {labels.reason(exc)} "
-        f"If `doctor` finds nothing wrong, move that file out of the project and run "
+        f"The clip `{name}` of {c['id']} is the file that was collected, but it does not play to its end. "
+        "Move that file out of the project and run "
         f"`fetch --candidate {candidate_arg(c)}` to collect it again."
     )
 
@@ -486,6 +492,8 @@ def _verify_failure_result(exc, existed):
     """Classify the verification failure (missing/mismatch/undecodable) for the log."""
     if not existed:
         return "missing"
+    if isinstance(exc, OSError):
+        return "unreadable"
     if "File changed after collection" in str(exc):
         return "mismatch"
     return "undecodable"
@@ -503,6 +511,10 @@ def _verify_clip_failure(ledger, c, exc, existed):
         if c["state"] == "verified":
             c["state"] = "approved"
         ledger.save("verify", c)
+    _log_verify_failure(c, exc, existed)
+
+
+def _log_verify_failure(c, exc, existed):
     with contextlib.suppress(Exception):  # logging must never break a command
         logs.event(_log, logging.WARNING, "verify", candidate=c["id"], result=_verify_failure_result(exc, existed))
 
@@ -529,7 +541,7 @@ def _play(c, path, name):
     except PrerequisiteError:
         raise
     except ValueError as exc:
-        raise ValueError(_clip_unreadable(c, name, exc)) from exc
+        raise ValueError(_clip_unreadable(c, name)) from exc
     return info
 
 
@@ -544,11 +556,12 @@ def _verify_one_clip(ledger, c):
     except ValueError as exc:
         _verify_clip_failure(ledger, c, exc, True)
         return None, exc
-    existed = _paths.strict_exists(path)
     name = layout.clip_label(ledger.root.parent, path)
+    existed = True
     try:
         # The file and its bytes come before the tools: for a missing or changed clip, the text of ffprobe says
         # nothing about what happened to it.
+        existed = _paths.strict_exists(path)
         if not existed:
             raise ValueError(_clip_missing(c, name))
         if not _paths.strict_is_file(path) or digest(path) != c["output"]["sha256"]:
@@ -558,7 +571,11 @@ def _verify_one_clip(ledger, c):
         # A missing ffprobe/ffmpeg is a fault of the installation, not of the clip: never
         # drop `verified` from a clip that nobody was able to check.
         raise
-    except (ValueError, OSError) as exc:  # OSError: a file that cannot be read cannot be trusted either
+    except OSError as exc:
+        # The same for a clip that the system did not let anybody read (permission, disk).
+        _log_verify_failure(c, exc, existed)
+        return None, exc
+    except ValueError as exc:
         _verify_clip_failure(ledger, c, exc, existed)
         return None, exc
     return _verify_clip_success(ledger, c, info), None

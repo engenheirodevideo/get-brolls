@@ -252,8 +252,9 @@ class ContactSheetTests(unittest.TestCase):
             banner = calls[-1][calls[-1].index("-vf") + 1]
             self.assertIn("textfile=", banner)
             self.assertIn("cut 0:59.0–1:05.0 of 2:02.4", self.banner_text)
-            # ffmpeg still cuts the working file at 0–6.
-            self.assertEqual(calls[-1][calls[-1].index("-ss") + 1], "0")
+            # ffmpeg still cuts the working file at 0–6: from its start, without a seek.
+            self.assertNotIn("-ss", calls[-1])
+            self.assertEqual("6", calls[-1][calls[-1].index("-t") + 1])
 
     def test_font_pin_must_exist(self):
 

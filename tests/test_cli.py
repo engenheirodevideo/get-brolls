@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -201,6 +202,45 @@ class CliTest(unittest.TestCase):
             self.assertTrue((root / "brolls" / poster).is_file())
             state = self.call("status", "--project", root)
             self.assertEqual(1, state["counts"]["previews"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_the_commands_that_a_local_file_is_told_to_run_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            synth_video(root / "original.mp4", size="160x90", duration=3, rate=10)
+            synth_image(root / "photo.png")
+            video = self.call("resolve", "--file", root / "original.mp4", "--project", root)["id"]
+            photo = self.call("resolve", "--file", root / "photo.png", "--project", root)["id"]
+
+            def run_what_is_between_backticks(text):
+                command = shlex.split(text.split("run `")[1].split("`")[0])
+                self.assertEqual("preview", command[0], text)
+                return self.call(*command, "--project", root)
+
+            refused = self.call("inspect", "--candidate", video, "--project", root, ok=False)
+            self.assertIn("--scan", refused["error"])
+            self.assertIn("scan_path", run_what_is_between_backticks(refused["error"])["scan"])
+
+            [warning] = self.call("preview", "--candidate", photo, "--reference-only", "--project", root)["warnings"]
+            self.assertEqual("awaiting_approval", run_what_is_between_backticks(warning["message"])["state"])
+
+            [warning] = self.call("preview", "--candidate", video, "--reference-only", "--project", root)["warnings"]
+            self.assertIn(f"`preview --candidate {video} --start START --end END`", warning["message"])
+            self.call("preview", "--candidate", video, "--start", "0.5", "--end", "2", "--project", root)
+            [warning] = self.call("preview", "--candidate", video, "--reference-only", "--project", root)["warnings"]
+            shown = run_what_is_between_backticks(warning["message"])
+            self.assertEqual("awaiting_approval", shown["state"])
+            self.assertEqual((0.5, 2), (shown["segment"]["start_s"], shown["segment"]["end_s"]))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_a_local_file_with_a_public_address_is_still_inspected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            synth_video(root / "original.mp4", size="160x90", duration=3, rate=10)
+            address = ("--source-url", "https://example.com/video")
+            item = self.call("resolve", "--file", root / "original.mp4", *address, "--project", root)["id"]
+            found = self.call("inspect", "--candidate", item, "--project", root)
+            self.assertAlmostEqual(3, found["duration_s"], delta=0.2)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_a_local_image_preview_produces_an_artifact_and_counts_as_a_preview(self):

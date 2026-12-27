@@ -109,12 +109,13 @@ class OpenWebArgvTests(unittest.TestCase):
         for call in cuts:
             args = call["args"]
             with self.subTest(op=call["op"]):
-                self.assertEqual("ffmpeg", args[0])
+                self.assertIn(args[0], ("ffmpeg", "ffprobe"))
                 self.assertEqual("file", args[args.index("-protocol_whitelist") + 1])
                 formats = set(args[args.index("-format_whitelist") + 1].split(","))
                 self.assertNotIn("hls", formats)
                 self.assertNotIn("dash", formats)
-                self.assertLess(args.index("-format_whitelist"), args.index("-i"))
+                opened = args.index("-i") if args[0] == "ffmpeg" else len(args) - 1
+                self.assertLess(args.index("-format_whitelist"), opened)
 
     def test_a_youtube_link_keeps_its_sections_and_ffmpeg_as_before(self):
         run, _ = self.capture("https://www.youtube.com/watch?v=aaaaaaaaaaa", {})

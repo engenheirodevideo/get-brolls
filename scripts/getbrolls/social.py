@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import _paths, effects, egress_proxy, labels, logs
-from .config import executable_override, venv_override
+from .config import PinError, executable_override, venv_override
 from .errors import PrerequisiteError
 from .http import ProviderError, public_url
 from .runtime import REDACT_LIMIT, record_warning, redact, stderr_tail
@@ -128,11 +128,9 @@ def local_ytdlp(root=None):
             return candidate
     if explicit:
         # An explicit pin is a promise: without yt-dlp in it, there is no falling back to PATH.
-        raise ValueError(
-            f"GB_VENV_PATH: {base} does not contain yt-dlp (looked in "
-            + ", ".join(LAYOUTS)
-            + "). Install yt-dlp in that venv or remove the variable."
-        )
+        looked = ", ".join(LAYOUTS)
+        reason = f"does not contain yt-dlp (looked in {looked}). Install yt-dlp in that venv or remove the variable."
+        raise PinError("GB_VENV_PATH", base, reason)
     return None
 
 
@@ -790,22 +788,13 @@ def _local_input(path):
 
 def cut_local(source, output, start, end):
     """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
-    from .media import EVEN_SIZE, SEEK_MARGIN_S
+    from .media import check_picture, encode_range
     from .media import run as media_run
 
-    # The downloaded HLS is MPEG-TS, where a seek at the input lands after the keyframe: it seeks up to
-    # `SEEK_MARGIN_S` earlier and decodes the rest up to `start`, frame-accurate.
-    coarse = max(0.0, start - SEEK_MARGIN_S)
-    media_run(
-        [
-            *("ffmpeg", "-v", "error", "-ss", str(coarse)),
-            *_local_input(source),
-            *("-ss", str(start - coarse), "-t", str(end - start), "-map", "0:v:0", "-map", "0:a?"),
-            *("-vf", EVEN_SIZE, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
-            *("-movflags", "+faststart", str(output)),
-        ],
-        op="open_web_cut",
-    )
+    # Every program that reads the file gets the same limits: a playlist in disguise opens nothing.
+    limits = _local_input(source)[:-2]
+    window = encode_range(source, output, start, end, limits=limits, whole=False, op="open_web_cut")
+    check_picture(output, window, limits)
     media_run(["ffmpeg", "-v", "error", *_local_input(output), "-f", "null", "-"], op="decode_check")
 
 
