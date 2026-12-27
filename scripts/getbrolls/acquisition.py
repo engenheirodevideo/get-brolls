@@ -17,7 +17,7 @@ from ._paths import quote_arg, strict_is_file
 from .errors import PrerequisiteError
 from .http import DOWNLOAD_MAX_BYTES
 from .ledger import digest
-from .media import probe
+from .media import check_whole, probe
 from .models import id_stem, now
 from .runtime import ACTIVE, force_rmtree, record_warning
 from .sdk import schemas
@@ -625,6 +625,7 @@ def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
         # Before ffprobe: a photo in an unknown format is refused with the right reason.
         suffix = _cached_suffix(candidate, target)
         info = probe(target)
+        check_whole(target, info)
         sha = digest(target)
         final = _move_into_cache(cache, candidate["id"], target, sha, suffix)
     _remember_in_cache(cache, candidate["id"], final, {"sha": sha, "start": 0, "duration": info["duration_s"]}, started)

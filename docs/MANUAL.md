@@ -217,6 +217,7 @@ getbrolls resolve --url "https://cdn.videos.example/lesson/master.m3u8" --refere
 getbrolls resolve --url "PUBLIC_URL" --shot opening --context-image frame.jpg --project /path/my-video
 
 # resolve --file · records a file of yours. --creator and --source-url note the origin.
+# A file that is broken or cut short is refused here; the type comes from its content, not from its name.
 getbrolls resolve --file "/path/file.mp4" --creator "Creator" --source-url "https://source.example/video" --project /path/my-video
 
 # resolve (screenshot of a news story or a site) · with the title and the date of the screenshot.

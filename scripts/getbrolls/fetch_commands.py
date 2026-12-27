@@ -175,17 +175,23 @@ def _fetch_source(args, ledger, c):
 
 def _fetch_image_output(ledger, c, source):
     """Copy the downloaded/routed/local image to clips/, with the extension from the real content."""
-    from .media import IMAGE_SUFFIXES, copy_image, image_suffix
+    from .file_type import file_kind, format_suffix, image_suffix
+    from .media import copy_image
 
     src, temp = source["src"], source["temp"]
     # The download arrives as `.part` (and an old copy in the cache as `.mp4`), and the
     # plugin route names the file as it likes: the extension in `clips/` (and, from it,
     # the one in `entrega/`) comes from the real content, only for known formats; anything
     # else is refused and never inherits the one from the URL or the name. Only the local
-    # original that the person imported, already with an image extension, stays as it is.
+    # original that the person imported, with another name of that format (`.jpeg`), stays as it is.
     suffix = Path(src).suffix.lower()
     try:
-        if c["provider"] != "local" or suffix not in IMAGE_SUFFIXES:
+        if c["provider"] == "local" and file_kind(src) != "image":
+            raise ValueError(
+                "This item was imported as a picture, but its file is a video. "
+                "Import the file again with `resolve --file` and another --shot, and review it again."
+            )
+        if c["provider"] != "local" or format_suffix(src) != image_suffix(src):
             suffix = image_suffix(src)
         rel = "clips/" + id_stem(c["id"]) + f"-r{c['segment']['revision']}" + suffix
         dest = layout.clip_file(ledger.root.parent, rel, for_write=True)

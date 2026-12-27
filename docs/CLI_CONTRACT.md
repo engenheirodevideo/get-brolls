@@ -373,6 +373,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `ENV_GB_HOME_IGNORED` | The `.env` that was read sets `GB_HOME`, but the `home` of the trusted profile already decided the personal folder; the `.env` line was ignored. |
 | `ENV_VALUE_IGNORED` | `GB_OUTPUT` has a value other than `json`; it is ignored and the output is still JSON. |
 | `FFMPEG_PROBE_FAILED` | The ffmpeg filters could not be probed; `drawtext` is treated as not available. |
+| `FILE_TYPE_MISMATCH` | `resolve --file`: the name of the file says one type (`.png`) and its content is another (a video). It was imported by its content. |
 | `LIBRARY_INDEX_UNREADABLE` | The library of learnings could not be read; its hints were left out. |
 | `LIBRARY_WRITE_FAILED` | A learning could not be written to the library. |
 | `LICENCE_NOT_TRANSFERRED` | `init --recipe` copied a component without its license. |

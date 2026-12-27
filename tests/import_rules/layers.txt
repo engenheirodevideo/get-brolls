@@ -24,6 +24,7 @@ error_codes 0
 json_read 0
 redaction 0
 command_policy 0
+file_type 0
 # L1
 labels 1
 logs 1

@@ -18,6 +18,15 @@ from typing import NamedTuple
 from . import _paths, effects, logs
 from .config import CAP_EPSILON, cache_root, tool_path
 from .errors import PrerequisiteError
+from .file_type import (  # pylint: disable=unused-import
+    SNIFFED_IMAGE_SUFFIXES,  # noqa: F401 -- reexported: the SDK documents it here
+    UNSUPPORTED_PHOTO,
+    container,
+    cut_short,
+    file_kind,
+    image_suffix,  # noqa: F401 -- reexported: the SDK documents it here
+    sniff_suffix,
+)
 from .runtime import record_warning, stderr_tail
 
 _logger = logs.get("media")
@@ -321,7 +330,7 @@ def probe(path):
 
 
 # A DVD or an older camera stores 16:9 in a 4:3 picture, with pixels that are not square. A player stretches the clip,
-# but a browser shows the JPG and the GIF of a preview pixel by pixel: they come out with the proportion that people see.
+# but a browser shows the JPG and the GIF of a preview pixel by pixel: they get the proportion that people see.
 SQUARE_PIXELS = "scale='trunc(iw*if(gt(sar,0),sar,1)/2)*2':ih,setsar=1"
 
 
@@ -329,15 +338,8 @@ SQUARE_PIXELS = "scale='trunc(iw*if(gt(sar,0),sar,1)/2)*2':ih,setsar=1"
 EVEN_SIZE = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 
 
-# How FFmpeg finds a time in a file, from its first bytes. The name does not count: a camera file named `.mp4` may hold
-# MPEG-TS, and a downloaded video may have any name.
-# MP4/MOV and Matroska/WebM have an index of their keyframes: a seek at the input is exact.
-_INDEXED_BOXES = (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot")
-_MATROSKA = b"\x1a\x45\xdf\xa3"
-# In a raw H.264, HEVC or MPEG video, the code after `00 00 01` is below this one, the first of an MPEG-PS.
-_PROGRAM_STREAM = 0xBA
-# In the others (MPEG-TS and PS, AVI, FLV, Ogg...) a seek may land after the keyframe and lose the start of the range:
-# it seeks this much earlier, or more when there is no keyframe in between, and decodes the rest up to `start`.
+# In a `loose` container (MPEG-TS and PS, AVI, FLV, Ogg...) a seek may land after the keyframe and lose the start of the
+# range: it seeks this much earlier, or more when there is no keyframe in between, and decodes the rest up to `start`.
 SEEK_MARGIN_S = 30.0
 # Two times closer than this are the same frame: the containers round them.
 _SAME_FRAME_S = 0.001
@@ -376,20 +378,6 @@ def _seconds(value):
     return f"{value:.9f}" if "e" in text else text
 
 
-def _container(src):
-    """`indexed`, `raw` (a video stream without times) or `loose`, by content; `None` when the file does not open."""
-    try:
-        with Path(src).open("rb") as stream:
-            head = stream.read(16)
-    # FFmpeg opens the same file next, and its error is the one that the person gets.
-    except OSError:
-        return None
-    if head.startswith(_MATROSKA) or head[4:8] in _INDEXED_BOXES:
-        return "indexed"
-    code = head[1:] if head.startswith(b"\x00\x00\x00\x01") else head
-    return "raw" if code[:3] == b"\x00\x00\x01" and code[3] < _PROGRAM_STREAM else "loose"
-
-
 def _packets(src, seek, end, limits=()):
     """List the packets of `src` from `seek` to a little after `end`, without decoding anything."""
     entries = (
@@ -426,7 +414,7 @@ def _packets(src, seek, end, limits=()):
 
 def _reach(src, start, end, limits=()):
     """(where to seek at the input, packets from there to `end`, or `None` when ffprobe cannot list them)."""
-    kind = _container(src)
+    kind = container(src)
     if kind is None:
         return start, None
     if kind == "raw":
@@ -468,7 +456,7 @@ def _window(src, start, end, *, limits=(), whole=True):
     if end > found.data_end + _END_SLACK_S:
         if not whole:
             end = max(found.data_end, start + _HELD_FRAME_S)
-        elif _container(src) != "indexed" or cut_short(src):
+        elif container(src) != "indexed" or cut_short(src):
             raise ValueError(
                 f"The file ends {end - found.data_end:.1f} s before the end of the range, although it says that it is "
                 "longer. It may be cut short: use a complete copy, or choose an earlier range."
@@ -753,82 +741,12 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
     }
 
 
-def _boxes_end(stream, size):
-    """Where the last box of an MP4/MOV says that it ends."""
-    at = 0
-    while at + 8 <= size:
-        stream.seek(at)
-        head = stream.read(16)
-        length = int.from_bytes(head[:4], "big")
-        if length == 1:
-            length = int.from_bytes(head[8:16], "big")
-        # 0: up to the end of the file. A smaller number is not a box.
-        if length < 8:  # noqa: PLR2004 - size of the header of a box
-            return size
-        at += length
-    return at
-
-
-def _ebml_size(data, at):
-    """(size, position after it) of a Matroska element; the size is `None` when the file does not say it."""
-    length = 9 - data[at].bit_length()
-    value = int.from_bytes(data[at : at + length], "big") & ((1 << 7 * length) - 1)
-    return (None if value == (1 << 7 * length) - 1 else value), at + length
-
-
-def _segment_end(stream, size):
-    """Where the segment of a Matroska/WebM says that it ends."""
-    stream.seek(0)
-    data = stream.read(4096)
-    header, at = _ebml_size(data, 4)
-    at += header or 0
-    if data[at : at + 4] != b"\x18\x53\x80\x67":
-        return size
-    segment, at = _ebml_size(data, at + 4)
-    return size if segment is None else at + segment
-
-
-def _gif_end(stream, size):
-    """Where the last block of a GIF ends: after the end of the file when the last one is not whole."""
-    stream.seek(0)
-    data = stream.read()
-
-    def table(flags):
-        return 3 << (flags & 7) + 1 if flags & 0x80 else 0
-
-    at = 13 + table(data[10])
-    while at < size and data[at] in (0x21, 0x2C):
-        at += 2 if data[at] == 0x21 else 11 + table(data[at + 9])  # noqa: PLR2004 - extension, or image
-        while at < size and data[at]:
-            at += data[at] + 1
-        at += 1
-    return at
-
-
-def cut_short(path):
-    """True when the file itself says that it is longer than what is there: an MP4/MOV, Matroska/WebM, AVI or GIF from
-    an incomplete download or copy. The other formats do not say how long they are."""
-    size = Path(path).stat().st_size
-    with Path(path).open("rb") as stream:
-        head = stream.read(16)
-        try:
-            if head.startswith(_MATROSKA):
-                return _segment_end(stream, size) > size
-            if head[4:8] in _INDEXED_BOXES:
-                return _boxes_end(stream, size) > size
-            if head.startswith(b"RIFF") and head[8:12] == b"AVI ":
-                return int.from_bytes(head[4:8], "little") + 8 > size
-            if head.startswith(b"GIF8"):
-                return _gif_end(stream, size) > size
-        except IndexError:  # it ends in the middle of a header
-            return True
-    return False
-
-
 def check_whole(path, info):
     """Refuse a photo or a video of the person that is broken or cut short; `info` is its `probe`."""
     if file_kind(path) == "image":
         decode_photo(path)
+    elif sniff_suffix(path, None) is None and _is_other_photo(path):
+        raise ValueError(UNSUPPORTED_PHOTO)
     elif cut_short(path):
         duration = info["duration_s"]
         try:
@@ -845,6 +763,13 @@ def check_whole(path, info):
             )
 
 
+def _is_other_photo(path):
+    """True for a still picture that FFmpeg opens and the image flow does not take, such as a TGA or a JPEG 2000."""
+    asked = ["ffprobe", "-v", "error", "-show_entries", "format=format_name", "-of", "json", str(path)]
+    name = json.loads(run(asked, op="probe_format"))["format"]["format_name"]
+    return name == "image2" or name.endswith("_pipe")
+
+
 def decode_photo(path):
     """Decode a photo once: a file cut short still has its size in the header, and only the decoding finds it out."""
     # FFmpeg fills what is missing of a JPEG with grey and goes on, unless it is told to stop at an error. The other
@@ -858,78 +783,6 @@ def decode_photo(path):
             message = "The photo is broken or cut short. Use a complete copy of the file."
             raise ValueError(message) from exc  # noqa: TRY004 - the message of the person, not a wrong type
         raise
-
-
-# Extensions that already say that the file is a still image.
-IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".jfif", ".jif", ".jpe", ".webp", ".bmp", ".tif", ".tiff", ".gif")
-
-# Signatures of the formats that the sources publish, read from the start of the file. The
-# downloaded file arrives without a useful extension (`source.bin`, `download-….part`), and
-# the URL does not always say what the server delivered.
-_SIGNATURES = (
-    (0, b"\xff\xd8\xff", ".jpg"),
-    (0, b"\x89PNG\r\n\x1a\n", ".png"),
-    (0, b"GIF87a", ".gif"),
-    (0, b"GIF89a", ".gif"),
-    (0, b"II*\x00", ".tif"),
-    (0, b"MM\x00*", ".tif"),
-    (0, b"BM", ".bmp"),
-    (0, b"\x1a\x45\xdf\xa3", ".webm"),
-    (0, b"OggS", ".ogv"),
-    (4, b"ftyp", ".mp4"),
-)
-
-
-def sniff_suffix(path, default):
-    """Extension from the real content of the file; `default` when no signature matches."""
-    try:
-        with Path(path).open("rb") as stream:
-            head = stream.read(16)
-    except OSError:
-        return default
-    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
-        return ".webp"
-    for offset, magic, suffix in _SIGNATURES:
-        if head[offset : offset + len(magic)] == magic:
-            return suffix
-    return default
-
-
-# Photos recognized by their signature: only these get an extension in `clips/`.
-SNIFFED_IMAGE_SUFFIXES = (".jpg", ".png", ".webp", ".gif", ".tif", ".bmp")
-
-
-def file_kind(path):
-    """`image` or `video`, from the content. A GIF moves: here it is a video, with a range, like the other clips."""
-    found = sniff_suffix(path, None)
-    return "image" if found in SNIFFED_IMAGE_SUFFIXES and found != ".gif" else "video"
-
-
-# Photos of phones and browsers that FFmpeg does not open whole. They start with `ftyp`, like an MP4.
-_UNSUPPORTED_BRANDS = (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"avif", b"avis")
-
-
-def unsupported_photo(path):
-    """True for a HEIC, HEIF or AVIF photo, whatever its name."""
-    with Path(path).open("rb") as stream:
-        head = stream.read(12)
-    return head[4:8] == b"ftyp" and head[8:12] in _UNSUPPORTED_BRANDS
-
-
-def image_suffix(path):
-    """Extension of the photo from its content, only for a known format; the rest is refused.
-
-    The extension of the URL does not count: a PPM served as `.jpg`, or an AVIF/HEIC (which
-    starts with `ftyp`, like MP4), would come out with a name that lies about the file.
-    """
-    found = sniff_suffix(path, None)
-    if found not in SNIFFED_IMAGE_SUFFIXES:
-        raise ValueError(
-            "Unknown image format: the file that the source delivered is not JPG, PNG, "
-            "WebP, GIF, TIFF or BMP, and a photo is not saved with a made-up extension. "
-            "Choose another file or another candidate from the source."
-        )
-    return found
 
 
 def image_preview(src, directory, stem):

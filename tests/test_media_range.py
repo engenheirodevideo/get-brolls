@@ -13,7 +13,7 @@ import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import media, social
+from getbrolls import file_type, media, social
 
 RATE = 10
 # The brightness of each frame is its number: 20, 21, 22... (it starts again after 200 frames).
@@ -128,7 +128,7 @@ class ContentNotNameTests(RangeCase):
 
     def test_a_64_bit_size_at_the_start_of_an_mp4_is_not_a_raw_stream(self):
         (self.root / "a").write_bytes(b"\0\0\0\x01mdat" + bytes(24))
-        self.assertEqual("indexed", media._container(self.root / "a"))
+        self.assertEqual("indexed", file_type.container(self.root / "a"))
 
     def test_a_range_from_zero_has_no_seek(self):
         source = numbered(self.root / "a.mp4", *H264, seconds=2)

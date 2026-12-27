@@ -7,8 +7,9 @@ from pathlib import Path
 from . import _paths, labels, logs
 from .errors import PrerequisiteError
 from .fetch_commands import fill_remote_metadata
+from .file_type import UNSUPPORTED_PHOTO, file_kind, name_mismatch, sniff_suffix, unsupported_photo
 from .ledger import digest
-from .media import IMAGE_SUFFIXES, probe
+from .media import check_whole, probe
 from .models import candidate
 from .runtime import record_warning
 from .status_report import record_empty_searches, retired_beat_message
@@ -34,10 +35,6 @@ HDR_WARNING = (
     "This file is HDR: the preview shows it without color conversion, greyer than the source, so judge the framing "
     "and not the colors. The final clip is 8-bit and keeps the HDR mark. If you have an SDR version, import that one."
 )
-
-
-# Photos that phones and browsers save and that the image flow (poster, `clips/`, editors) does not take.
-UNSUPPORTED_PHOTO_SUFFIXES = (".heic", ".heif", ".avif")
 
 
 def _search_row(c):
@@ -398,10 +395,8 @@ def _resolve_build_candidate(args):
         path = Path(args.file).expanduser().resolve()
         if not _paths.strict_is_file(path):
             raise ValueError("The local file does not exist.")
-        if path.suffix.lower() in UNSUPPORTED_PHOTO_SUFFIXES:
-            raise ValueError(
-                "HEIC, HEIF and AVIF photos are not supported. Convert the photo to JPG or PNG and import it."
-            )
+        if unsupported_photo(path):
+            raise ValueError(UNSUPPORTED_PHOTO)
         if getattr(args, "referer", None):
             raise ValueError("--referer only applies with --url (the direct link to the video).")
         sha = digest(path)
@@ -409,6 +404,10 @@ def _resolve_build_candidate(args):
         c["local_path"] = str(path)
         c["local_sha256"] = sha
         c["media"] = probe(path)
+        check_whole(path, c["media"])
+        mismatch = name_mismatch(path)
+        if mismatch:
+            record_warning("FILE_TYPE_MISMATCH", mismatch)
         if "color_transfer" in c["media"]:
             record_warning("PREVIEW_LIMITATION", HDR_WARNING)
         c["acquisition"] = {
@@ -437,16 +436,17 @@ def _resolve_context_files(c, args):
         auxiliary = Path(argument).expanduser().resolve()
         if not _paths.strict_is_file(auxiliary):
             raise ValueError("The context/composition file was not found.")
-        if field == "context_image" and auxiliary.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
-            raise ValueError("--context-image must be a PNG/JPG/WebP image.")
         c[field + "_path"] = str(auxiliary)
         c[field + "_sha256"] = digest(auxiliary)
         try:
             c[field + "_media"] = probe(auxiliary)
+            check_whole(auxiliary, c[field + "_media"])
         except PrerequisiteError:
             raise  # a missing ffprobe belongs to the installation (exit 4), not to the file
         except ValueError as error:
             raise ValueError(f"{option}: {error}") from error
+        if field == "context_image" and sniff_suffix(auxiliary, None) not in (".png", ".jpg", ".webp"):
+            raise ValueError("--context-image must be a PNG/JPG/WebP image.")
 
 
 def _resolve_local_metadata(c, args):
@@ -455,10 +455,7 @@ def _resolve_local_metadata(c, args):
         if args.asset_type or args.title or args.captured_at:
             raise ValueError("Local metadata needs --file.")
         return
-    path = Path(args.file).expanduser().resolve()
-    suffix = path.suffix.lower()
-    # A GIF moves: here it is a video, with a range, like the other clips.
-    inferred = "image" if suffix in IMAGE_SUFFIXES and suffix != ".gif" else "video"
+    inferred = file_kind(Path(args.file).expanduser().resolve())
     c["asset_type"] = args.asset_type or inferred
     if (c["asset_type"] == "video") != (inferred == "video"):
         raise ValueError("asset-type does not match the format of the file.")
