@@ -464,17 +464,18 @@ class InspectLocalCopyTests(LoaderTestCase):
     def test_route_copy_is_named_and_small_sizes_use_kb(self):
 
         found = inspect_warnings({"duration_s": 3.0, "downloaded_bytes": 51 * 1024, "local_copy": "pasta_local"})
-        self.assertEqual(1, len(found))
-        self.assertIn("local copy", found[0])
-        self.assertIn("pasta_local", found[0])
-        self.assertIn("51 KB", found[0])
-        self.assertNotIn("download", found[0])
-        self.assertNotIn("0.0 MB", found[0])
+        self.assertEqual(["LOCAL_COPY_READ"], [w["code"] for w in found])
+        told = found[0]["message"]
+        self.assertIn("local copy", told)
+        self.assertIn("pasta_local", told)
+        self.assertIn("51 KB", told)
+        self.assertNotIn("download", told)
+        self.assertNotIn("0.0 MB", told)
 
     def test_route_copy_of_a_big_file_keeps_mb(self):
 
         found = inspect_warnings({"downloaded_bytes": 3 * 1024 * 1024, "local_copy": "pasta_local"})
-        self.assertIn("3.0 MB", found[0])
+        self.assertIn("3.0 MB", found[0]["message"])
 
     def test_probe_direct_marks_the_route_copy(self):
 
@@ -493,7 +494,7 @@ class InspectLocalCopyTests(LoaderTestCase):
     def test_builtin_direct_source_is_unchanged(self):
 
         found = inspect_warnings({"downloaded_bytes": 51 * 1024})
-        self.assertIn("download the whole file (0.0 MB)", found[0])
+        self.assertIn("download the whole file (0.0 MB)", found[0]["message"])
 
 
 def _plugin_fetched():

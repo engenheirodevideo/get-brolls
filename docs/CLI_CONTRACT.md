@@ -355,10 +355,16 @@ A warning is an object `{"code": "<CODE>", "message": "<text for the person>"}` 
 `warnings` list of the result (or of the error JSON). The command went on; the warning says
 what the person or the agent should know. `getbrolls.log` records only the code.
 
+Some commands also describe what they read in plain sentences, with no code: `brief`, `status`, `roteiro`, `export`,
+`profile --action trust`, and the preview of a plugin or of a marketplace in `plugins`. There, an item of `warnings` is
+that text; a warning with a code can come in the same list, after the texts (in `export`, as text too). So is the
+`warnings` list inside a part of the `setup` result (`installed[].warnings`, `upgrade.warnings`).
+
 | Code | When it appears |
 |---|---|
 | `APPROVE_ALL_WIDE` | `approve --all` approved several candidates at once. |
 | `CACHE_UNAVAILABLE` | The local HTTP cache could not be read; the search went to the source. |
+| `CAPTIONS_LANGUAGE` | `inspect --query`: the query and the captions of the source are in different languages. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
@@ -377,7 +383,9 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `LIBRARY_INDEX_UNREADABLE` | The library of learnings could not be read; its hints were left out. |
 | `LIBRARY_WRITE_FAILED` | A learning could not be written to the library. |
 | `LICENCE_NOT_TRANSFERRED` | `init --recipe` copied a component without its license. |
+| `LOCAL_COPY_READ` | `inspect`: the source has no public metadata, and the file that a plugin route brought to the private cache was read. |
 | `LOG_UNAVAILABLE` | `diagnostics.jsonl` could not be written. |
+| `LONG_SOURCE` | `inspect`: the source is long; the message gives the minutes. |
 | `MARKETPLACE_ENTRY_INCOMPATIBLE` | An entry in a marketplace index was left out: this version does not understand one of its keys, one of its extension types or its id. The other entries go on. |
 | `MEDIA_PROBE_FAILED` | `analysis --action register`: ffprobe did not read the media (the command exits with `1`). |
 | `MIGRATE_BROLL_EXISTS` | `migrate`: there is already a `broll/` with files, and it becomes the folder of the final clips. |
@@ -401,6 +409,8 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `SOURCE_INDEX_UNREADABLE` | The index of private sources was unreadable and was treated as empty. |
 | `EMBEDDED_PLAYER_DECOY_POSSIBLE` | `resolve` of a page with an embedded player: the player script shows a sign of anti-download protection, which serves an alternative video to whoever downloads. The candidate was recorded, and the preview must be compared with the video on the page before you approve. |
 | `EMBEDDED_PLAYER_GUESSED` | `resolve` of a page with an embedded player: the player script was found only by its file name, with no player element on the page and no `/players/<id>/` folder in the path. The link may be an example link from a player library, and the preview must be compared with the video on the page before you approve. |
+| `VIDEO_360` | `inspect`: the title or the tags say that this is a 360° video. |
+| `WHOLE_FILE_DOWNLOADED` | `inspect`: the source has no public metadata, so the whole file was downloaded to the private cache; the message gives the size. |
 | `YTDLP_WARNING` | A warning passed on from yt-dlp, without its advice to pass cookies or a password. When yt-dlp cannot run YouTube's player code, one short warning takes the place of its JavaScript stack and names the command that updates yt-dlp. |
 
 `analysis --action check` also returns its own list of `problems`, each with a

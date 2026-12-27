@@ -424,6 +424,13 @@ def _append_diagnostic_line(log, line):
         stream.write(line + "\n")
 
 
+def _with_recorded(own, recorded):
+    """The list that the command returned, followed by the warnings recorded in the event; nothing comes twice."""
+    said = {row["message"] for row in recorded}
+    listed = own if isinstance(own, list) else []
+    return [w for w in listed if (w.get("message") if isinstance(w, dict) else w) not in said] + recorded
+
+
 def _write_audit_log(event, log, failure, result):
     """Write the JSONL line of the event; if the write fails, attach the warning where there is room."""
     try:
@@ -491,10 +498,10 @@ def audited(args, execute):
                 _surface_layout_shape(args.command, project, getattr(args, "project_typed", None))
             result = execute(args)
             event["status"] = "success"
-            # A command that already returns its own list of warnings (`export`) marks the event;
+            # A command that already put the warnings of the event in its own list (`export`) marks the event;
             # the warnings stay in the event, and so in diagnostics.jsonl.
             if event["warnings"] and isinstance(result, dict) and not event.get("warnings_in_result"):
-                result = {**result, "warnings": event["warnings"]}
+                result = {**result, "warnings": _with_recorded(result.get("warnings"), event["warnings"])}
             return result
     except Exception as exc:  # noqa: BLE001 - every failure leaves one classified event, never a "running" one
         app_log = None if fresh_init else _app_log(project)

@@ -558,14 +558,14 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
     def test_an_english_query_on_an_english_source_is_not_warned(self):
 
         warnings = inspect_warnings(self.ORIGINAL_EN, "the part where he talks about the launch")
-        self.assertEqual([], [w for w in warnings if "captions in" in w])
+        self.assertEqual([], [w for w in warnings if "captions in" in w["message"]])
 
     def test_a_portuguese_query_on_an_english_source_is_warned(self):
 
         warnings = inspect_warnings(self.ORIGINAL_EN, "o trecho em que ele fala do lançamento")
         self.assertIn(
             "captions in EN, your --query is in PT: translate the line into the language of the source",
-            warnings,
+            [w["message"] for w in warnings],
         )
 
     def test_the_old_inverted_warning_is_gone(self):
@@ -576,7 +576,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
             "the moment that the rocket lifts off from the pad",
         ):
             with self.subTest(query=query):
-                joined = " ".join(inspect_warnings(self.ORIGINAL_EN, query))
+                joined = " ".join(w["message"] for w in inspect_warnings(self.ORIGINAL_EN, query))
                 self.assertNotIn("captions in PT", joined)
 
     def test_two_tracks_with_nothing_marking_the_original_stay_silent(self):

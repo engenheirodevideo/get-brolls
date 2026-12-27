@@ -631,9 +631,12 @@ class UnusualSourceWarningsTests(unittest.TestCase):
     def test_a_long_source_and_a_360_video_are_announced(self):
 
         self.assertEqual([], inspect_warnings({"duration_s": 120.0, "title": "Short"}))
-        self.assertEqual(["long source: 207 min"], inspect_warnings({"duration_s": 12420.0, "title": "Live broadcast"}))
-        self.assertEqual(["360° video"], inspect_warnings({"duration_s": 60.0, "title": "NASA KSC 360 tour"}))
-        self.assertEqual(["360° video"], inspect_warnings({"duration_s": 60.0, "title": "Tour", "tags": ["vr", "360"]}))
+        live = {"code": "LONG_SOURCE", "message": "long source: 207 min"}
+        self.assertEqual([live], inspect_warnings({"duration_s": 12420.0, "title": "Live broadcast"}))
+        round_video = {"code": "VIDEO_360", "message": "360° video"}
+        self.assertEqual([round_video], inspect_warnings({"duration_s": 60.0, "title": "NASA KSC 360 tour"}))
+        tagged = {"duration_s": 60.0, "title": "Tour", "tags": ["vr", "360"]}
+        self.assertEqual([round_video], inspect_warnings(tagged))
         # `360p` and `1360` are a resolution and a number, not a spherical format.
         self.assertEqual([], inspect_warnings({"duration_s": 60.0, "title": "File in 360p", "tags": ["1360"]}))
 
@@ -650,7 +653,10 @@ class UnusualSourceWarningsTests(unittest.TestCase):
             done = run_cli(["inspect", "--project", tmp, "--url", URL], env=env)
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             body = json.loads(done.stdout)
-            self.assertEqual(["long source: 210 min", "360° video"], body["warnings"])
+            self.assertEqual(
+                [("LONG_SOURCE", "long source: 210 min"), ("VIDEO_360", "360° video")],
+                [(w["code"], w["message"]) for w in body["warnings"]],
+            )
             self.assertIn("long source", body["summary"]["line"])
             self.assertIn("360", body["summary"]["line"])
 
@@ -881,8 +887,9 @@ class DirectMediaSourceTests(unittest.TestCase):
 
         found = inspect_warnings({"duration_s": 8.0, "title": "Rollout", "downloaded_bytes": 3 * 1024 * 1024})
         self.assertEqual(1, len(found))
-        self.assertIn("download the whole file", found[0])
-        self.assertIn("3.0 MB", found[0])
+        self.assertEqual("WHOLE_FILE_DOWNLOADED", found[0]["code"])
+        self.assertIn("download the whole file", found[0]["message"])
+        self.assertIn("3.0 MB", found[0]["message"])
         # The normal route (a page with metadata) downloads nothing and warns about nothing.
         self.assertEqual([], inspect_warnings({"duration_s": 8.0, "title": "Rollout"}))
 
@@ -904,8 +911,9 @@ class DirectMediaSourceTests(unittest.TestCase):
             download, refresh, probe_remote, segment = self._patches(fixture)
             with download, refresh, probe_remote, segment:
                 payload = audited(args, execute)
-            warning = next(w for w in payload["warnings"] if "whole file" in w)
-            self.assertIn("MB", warning)
+            [warning] = payload["warnings"]
+            self.assertEqual("WHOLE_FILE_DOWNLOADED", warning["code"])
+            self.assertIn("MB", warning["message"])
             self.assertIn("whole file", payload["summary"]["line"])
             self.assertNotIn("downloaded_bytes", payload)
 
@@ -1179,7 +1187,7 @@ class LanguageMismatchTests(unittest.TestCase):
         warnings = inspect_warnings({"subtitle_langs": ["en"]}, "o trecho em que ele fala do preço")
         self.assertIn(
             "captions in EN, your --query is in PT: translate the line into the language of the source",
-            warnings,
+            [w["message"] for w in warnings if w["code"] == "CAPTIONS_LANGUAGE"],
         )
 
     def test_the_summary_line_says_it_too(self):
