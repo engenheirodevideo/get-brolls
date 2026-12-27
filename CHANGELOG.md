@@ -48,9 +48,11 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 - `init-rules --force` gives a clear message when the json block of `RULES.md` is a list or has a typing mistake.
 - `status` says that approvals are lost only when there are any, and `deliver --dry-run` no longer says that it removed a link.
 - `x --list` shows the help sentence of each plugin command.
+- The `ORIGEM.md` of each clip no longer names `brolls/` as the folder of the originals, which are in `broll/` in current projects.
 
 ### Security
 
+- A profile with its own `home` refuses a `marketplaces.json` that is a link or that other users can write, as it already did with `plugins.json`. The program no longer writes these files with permission for the group.
 - `urllib3` 2.8.1, `idna` 3.22 and `pip` 26.3.1 in the managed runtime.
 - The text that comes from a source is always written as text in the credits and in the delivery files, and never becomes a link or an image.
 - Hostile captions, descriptions and answers from a site no longer slow the command down.
