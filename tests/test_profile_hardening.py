@@ -125,8 +125,9 @@ class ProfileHomeGuardTests(ProfileCliCase):
 
     def test_a_junction_in_place_of_the_marketplaces_folder_is_refused(self):
         """On Windows, `lstat` shows a junction as a folder; only the reparse tag says that it leads elsewhere."""
+        owner = self.tmp.stat().st_uid
         for tag, refused in ((0xA0000003, True), (0x9000001A, False)):  # a junction and a OneDrive folder
-            info = types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=os.getuid(), st_reparse_tag=tag)
+            info = types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=owner, st_reparse_tag=tag)
             with self.subTest(tag=hex(tag)), unittest.mock.patch("os.lstat", return_value=info):
                 if not refused:
                     profile_load._guard_file(self.tmp / "marketplaces", "marketplaces", folder=True)
