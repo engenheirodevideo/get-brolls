@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import _paths, effects, egress_proxy, labels, logs
-from .config import executable_override, venv_override
+from .config import PinError, executable_override, venv_override
 from .errors import PrerequisiteError
 from .http import ProviderError, public_url
 from .runtime import REDACT_LIMIT, record_warning, redact, stderr_tail
@@ -128,11 +128,9 @@ def local_ytdlp(root=None):
             return candidate
     if explicit:
         # An explicit pin is a promise: without yt-dlp in it, there is no falling back to PATH.
-        raise ValueError(
-            f"GB_VENV_PATH: {base} does not contain yt-dlp (looked in "
-            + ", ".join(LAYOUTS)
-            + "). Install yt-dlp in that venv or remove the variable."
-        )
+        looked = ", ".join(LAYOUTS)
+        reason = f"does not contain yt-dlp (looked in {looked}). Install yt-dlp in that venv or remove the variable."
+        raise PinError("GB_VENV_PATH", base, reason)
     return None
 
 

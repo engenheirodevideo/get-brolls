@@ -13,10 +13,10 @@ from unittest.mock import patch
 # The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import CLI_ARGV, ROOT, WHEEL_MODE
+from _paths import CLI_ARGV, ROOT
 
 from getbrolls import _paths as paths
-from getbrolls import config, env_loader, media, profile, social
+from getbrolls import bootstrap, config, env_loader, labels, media, profile, social
 from getbrolls.errors import UsageError
 from getbrolls.rules import load_rules
 
@@ -95,10 +95,10 @@ class ExecutableOverrideTests(unittest.TestCase):
     def test_missing_path_fails_naming_variable_and_path(self):
         missing = str(Path(tempfile.gettempdir()) / "gb-missing-ffmpeg")
         with clean_env(GB_FFMPEG_PATH=missing):
-            with self.assertRaises(ValueError) as caught:
+            with self.assertRaises(config.PinError) as caught:
                 config.tool_path("ffmpeg")
             self.assertIn("GB_FFMPEG_PATH", str(caught.exception))
-            self.assertIn(missing, str(caught.exception))
+            self.assertIn(missing, caught.exception.note)
 
     @unittest.skipIf(os.name == "nt", "On Windows, the extension decides whether a file is executable.")
     def test_non_executable_path_fails(self):
@@ -107,10 +107,10 @@ class ExecutableOverrideTests(unittest.TestCase):
             plain.write_text("nothing", encoding="utf-8")
             plain.chmod(0o644)
             with clean_env(GB_FFPROBE_PATH=str(plain)):
-                with self.assertRaises(ValueError) as caught:
+                with self.assertRaises(config.PinError) as caught:
                     config.tool_path("ffprobe")
                 self.assertIn("GB_FFPROBE_PATH", str(caught.exception))
-                self.assertIn(str(plain), str(caught.exception))
+                self.assertIn(str(plain), caught.exception.note)
 
     def test_empty_value_behaves_as_unset(self):
         with clean_env(GB_FFMPEG_PATH="", GB_VENV_PATH="   "):
@@ -163,9 +163,9 @@ class VenvOverrideTests(unittest.TestCase):
             make_executable(root / ".venv/bin", "yt-dlp")
             empty = Path(d).resolve() / "empty"
             empty.mkdir()
-            with clean_env(GB_VENV_PATH=str(empty)), self.assertRaises(ValueError) as caught:
+            with clean_env(GB_VENV_PATH=str(empty)), self.assertRaises(config.PinError) as caught:
                 social.local_ytdlp(root)
-            msg = str(caught.exception)
+            msg = caught.exception.note
             self.assertIn("GB_VENV_PATH", msg)
             self.assertIn(str(empty), msg)
             self.assertIn("yt-dlp", msg)
@@ -173,10 +173,20 @@ class VenvOverrideTests(unittest.TestCase):
     def test_missing_directory_fails(self):
         missing = str(Path(tempfile.gettempdir()) / "gb-missing-venv")
         with clean_env(GB_VENV_PATH=missing):
-            with self.assertRaises(ValueError) as caught:
+            with self.assertRaises(config.PinError) as caught:
                 social.local_ytdlp()
             self.assertIn("GB_VENV_PATH", str(caught.exception))
-            self.assertIn(missing, str(caught.exception))
+            self.assertIn(missing, caught.exception.note)
+
+    def test_a_venv_without_ytdlp_says_what_to_do_and_hides_only_its_path(self):
+        with tempfile.TemporaryDirectory() as d, clean_env(GB_VENV_PATH=d):
+            with self.assertRaises(config.PinError) as caught:
+                social.local_ytdlp()
+            shown = labels.for_log(str(caught.exception))
+            self.assertRegex(
+                shown, "^GB_VENV_PATH: .+ does not contain yt-dlp .*Install yt-dlp in that venv or remove the"
+            )
+            self.assertNotIn(d, shown)
 
 
 class EnvFileTests(unittest.TestCase):
@@ -264,21 +274,49 @@ class DoctorReportTests(unittest.TestCase):
             self.assertIn(missing, entry["note"])
             self.assertEqual({}, payload["tool_paths"])
 
-    def test_doctor_fix_names_the_installer_by_absolute_path(self):
-        # Only the entry of the invalid pin: system tools missing on the machine
-        # (such as ffmpeg on a clean runner) point to the package manager, not to the installer.
+    def test_the_fix_of_a_wrong_pin_is_the_variable_and_not_the_installer(self):
         with tempfile.TemporaryDirectory() as d:
-            payload = self.doctor(d, GB_VENV_PATH=str(Path(d) / "no-venv"))
-            entries = [e for e in payload["summary"]["missing"] if e["item"] == "GB_VENV_PATH"]
-            self.assertTrue(entries, payload["summary"]["missing"])
-            for entry in entries:
-                if WHEEL_MODE:
-                    # The installed package has no `scripts/install.sh`: the fix is `setup`.
-                    self.assertIn("getbrolls setup", entry["fix"])
-                    self.assertNotIn("install.sh", entry["fix"])
-                else:
-                    self.assertIn("install.sh", entry["fix"])
-                    self.assertIn(str(ROOT / "scripts" / "install.sh"), entry["fix"])
+            for key in ("GB_VENV_PATH", "GB_FFMPEG_PATH", "GB_FFPROBE_PATH", "GB_YTDLP_PATH"):
+                with self.subTest(key=key):
+                    payload = self.doctor(d, **{key: str(Path(d) / "no such place")})
+                    [entry] = [e for e in payload["summary"]["missing"] if e["item"] == key]
+                    self.assertEqual(f"correct {key} or remove the variable", entry["fix"])
+                    self.assertIn(str(Path(d) / "no such place"), entry["note"])
+                    self.assertTrue(entry["note"].endswith("or remove the variable."), entry["note"])
+                    for other in payload["summary"]["missing"]:
+                        if other["item"] == "yt-dlp" and key in ("GB_VENV_PATH", "GB_YTDLP_PATH"):
+                            self.assertEqual(entry["fix"], other["fix"])
+
+    def test_doctor_and_setup_name_the_venv_pin_that_has_no_ytdlp(self):
+        with tempfile.TemporaryDirectory() as d:
+            payload = self.doctor(d, GB_VENV_PATH=d)
+            missing = {entry["item"]: entry for entry in payload["summary"]["missing"]}
+            self.assertIn("does not contain yt-dlp", missing["GB_VENV_PATH"]["note"])
+            for item in ("GB_VENV_PATH", "yt-dlp"):
+                self.assertEqual("correct GB_VENV_PATH or remove the variable", missing[item]["fix"])
+            with clean_env(GB_HOME=str(Path(d) / "home"), GB_VENV_PATH=d):
+                steps = {step["id"]: step for step in bootstrap.check()["steps"]}
+            self.assertEqual([], steps["ytdlp"]["commands"])
+            self.assertIn("does not contain yt-dlp", steps["ytdlp"]["note"])
+
+    def test_the_error_of_a_wrong_pin_keeps_its_sentence_and_hides_only_the_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            plain = Path(d) / "a tool.txt"
+            plain.write_text("x", encoding="utf-8")
+            for key, value, reason in (
+                ("GB_FFPROBE_PATH", "/opt/no such/ffprobe", "does not exist. Point it to the right executable"),
+                ("GB_FFPROBE_PATH", '/opt/a "b": c/ffprobe', "does not exist. Point it to the right executable"),
+                ("GB_FFPROBE_PATH", d, "is not an executable file. Point it to the right executable"),
+                ("GB_FFMPEG_PATH", "ffmpegg", "does not exist. Point it to the right executable"),
+                ("GB_VENV_PATH", str(plain), "is not an existing folder. Point it to the .venv folder"),
+            ):
+                with self.subTest(key=key, value=value), patch.dict(os.environ, {key: value}):
+                    with self.assertRaises(ValueError) as caught:
+                        config.pin_override(key)
+                    shown = labels.for_log(str(caught.exception))
+                    self.assertRegex(shown, f"^{key}: .+ {reason} or remove the variable\\.$")
+                    if "/" in value or "\\" in value:
+                        self.assertNotIn(value, shown)
 
     def test_doctor_resolves_each_tool_to_an_absolute_executable(self):
         with tempfile.TemporaryDirectory() as d:

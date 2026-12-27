@@ -313,6 +313,18 @@ def _pinned(key):
     return (os.environ.get(key) or "").strip() or None
 
 
+class PinError(ValueError):
+    """A `GB_*_PATH` variable that points to the wrong place.
+
+    The message hides the path here, and not later: in a whole sentence nothing says where a path with spaces ends, and
+    the rest of the sentence went away with it. `note` has the path in full, for `doctor`, which shows the real ones."""
+
+    def __init__(self, key, value, reason):
+        super().__init__(f"{key}: {labels.for_log(value)} {reason}")
+        self.key = key
+        self.note = f"{key}: {value} {reason}"
+
+
 def executable_override(key):
     """Executable pinned by key, resolved to an absolute path; None when unset."""
     value = _pinned(key)
@@ -322,10 +334,10 @@ def executable_override(key):
     path = Path(value).expanduser().resolve()
     if not strict_is_file(path):
         detail = "is not an executable file" if strict_exists(path) else "does not exist"
-        raise ValueError(f"{key}: {value} {detail}. Point it to the right executable or remove the variable.")
+        raise PinError(key, value, f"{detail}. Point it to the right executable or remove the variable.")
     # On Windows, whether a file is executable comes from the extension; os.access(X_OK) accepts any readable one.
     if os.name != "nt" and not os.access(path, os.X_OK):
-        raise ValueError(f"{key}: {value} is not executable. Fix the permissions or remove the variable.")
+        raise PinError(key, value, "is not executable. Fix the permissions or remove the variable.")
     return str(path)
 
 
@@ -336,9 +348,8 @@ def venv_override():
         return None
     path = Path(value).expanduser().resolve()
     if not strict_is_dir(path):
-        raise ValueError(
-            f"GB_VENV_PATH: {value} is not an existing folder. Point it to the .venv folder or remove the variable."
-        )
+        reason = "is not an existing folder. Point it to the .venv folder or remove the variable."
+        raise PinError("GB_VENV_PATH", value, reason)
     return path
 
 

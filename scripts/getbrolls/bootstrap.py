@@ -598,6 +598,11 @@ def _data_step():
     }
 
 
+def _system_fix(name, problem):
+    """How to install a system tool that is missing, or that is there and does not qualify."""
+    return {"note": problem or readiness.SYSTEM_TOOLS, "hint": system_hint(name)}
+
+
 def check() -> dict:
     """What is missing in the runtime of this installation and how to fix it; it installs nothing."""
     found = _resolved()
@@ -629,8 +634,7 @@ def check() -> dict:
                 entry["note"] = YTDLP_FROM_PATH
         else:
             entry["commands"] = []
-            entry["note"] = detail.get("problem") or readiness.SYSTEM_TOOLS
-            entry["hint"] = system_hint(name)
+            entry.update({} if path else _system_fix(name, detail.get("problem")))
         steps.append(entry)
     steps.append(_data_step())
     summary = _summary(steps)
