@@ -499,8 +499,8 @@ def _fail_repeated_audio(results: list[dict]) -> None:
             continue
         item["status"] = "failed"
         item["reason"] = (
-            f"duplicate audio hash found: {item['output']} and {seen[digest]} share {digest}. One of the two probably "
-            "received the audio of the other post: capture both pairs again"
+            f"duplicate audio hash found: {item['output']} and {seen[digest]} share {digest}. Two posts can use "
+            "the same sound; if these do not, one of them received the audio of the other: capture its pair again"
         )
         print(f"ERROR: {item['reason']}", file=sys.stderr)
 
