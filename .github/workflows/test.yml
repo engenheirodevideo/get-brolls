@@ -96,6 +96,9 @@ jobs:
         run: ./scripts/playwright.ps1 --version
       - name: Run the test suite
         if: ${{ !matrix.coverage }}
+        env:
+          # The macOS image has Chrome: there, a Storyboard page that cannot be tested is a failure, not a skip.
+          GB_REQUIRE_BROWSER_TESTS: ${{ matrix.os == 'macos-latest' && '1' || '' }}
         run: python -m unittest discover -s tests -v
       - name: Run the test suite under the coverage gate
         if: ${{ matrix.coverage }}
