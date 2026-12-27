@@ -117,14 +117,32 @@ class CheckTests(AnchorTreeCase):
         with self.patched():
             self.assertEqual([], anchors.check())
 
-    def test_relative_links_are_checked_only_inside_references(self):
+    def test_links_of_the_readme_and_of_docs_into_the_manual_are_checked(self):
+        self.put("docs/MANUAL.md", "# Manual\n\n[guide](GUIDE.md) [gone](SCHEMAS.md#x)\n")
+        self.put("README.md", "[ok](docs/MANUAL.md#manual) [bad](docs/MANUAL.md#not-there)\n")
+        self.targets += [self.tmp / "README.md", self.tmp / "docs" / "MANUAL.md"]
+        with self.patched():
+            problems = anchors.check()
+        self.assertEqual(
+            [
+                "README.md: broken anchor docs/MANUAL.md#not-there",
+                "docs/MANUAL.md: broken link SCHEMAS.md#x",
+            ],
+            problems,
+        )
+
+    def test_the_manuals_are_among_the_files_checked(self):
+        names = {path.relative_to(ROOT).as_posix() for path in anchors.TARGET_FILES}
+        self.assertLessEqual({"README.md", "README.pt-BR.md", "docs/MANUAL.md", "docs/MANUAL.pt-BR.md"}, names)
+
+    def test_relative_links_of_the_skill_are_not_checked(self):
         ref = self.put(
             "references/a.md",
             "[ok](b.md) [ok2](b.md#title-b) [dead](c.md) [anchor](b.md#nothing) "
             "[img](../x.png) [ext](https://x.dev/y.md)\n",
         )
         self.put("references/b.md", "# Title B\n")
-        # outside references/ the same broken link is ignored
+        # in SKILL.md, which is read from more than one folder, the same broken link is ignored
         self.put("SKILL.md", "[dead](c.md)\n")
         self.targets.append(ref)
         with self.patched():

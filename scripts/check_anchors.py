@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check that every `GUIDE.md#...` anchor cited in the plugin docs resolves to
-a real heading of `docs/GUIDE.md`.
+a real heading of `docs/GUIDE.md`, and that the relative links of the README pages,
+`docs/` and `references/` point to a file, and to a heading, that exists.
 
 No external dependencies (stdlib). Usage:
 
@@ -31,12 +32,13 @@ TARGET_FILES = [
     ROOT / "skills" / "get-brolls" / "SKILL.md",
     ROOT / "README.pt-BR.md",
     ROOT / "README.md",
+    *sorted((ROOT / "docs").glob("*.md")),
     *sorted((ROOT / "commands").glob("*.md")),
     *sorted((ROOT / "references").glob("*.md")),
 ]
 
-# Relative links between files of `references/`: they must point to a file
-# that exists, with an anchor that resolves when there is one.
+# Relative links of the README pages, `docs/` and `references/`: they must point to a
+# file that exists, with an anchor that resolves when there is one.
 RELATIVE_LINK_RE = re.compile(r"\]\((\.{1,2}/[^)\s]+|[\w./\-]+\.md(?:#[^)\s]+)?)\)")
 
 # Matches `GUIDE.md#anchor` inside any link or text (example: `docs/GUIDE.md#installation)`,
@@ -88,7 +90,7 @@ def find_relative_links(markdown: str) -> list[str]:
 
 
 def check_relative_links(path: Path, markdown: str) -> list[str]:
-    """Every relative `.md` link of a file in references/ resolves to a real
+    """Every relative `.md` link of the file resolves to a real
     file; the anchor, when there is one, resolves to one of its headings."""
     problems: list[str] = []
     for link in find_relative_links(markdown):
@@ -118,7 +120,7 @@ def check() -> list[str]:
             for anchor in find_anchor_refs(text)
             if anchor not in guide_slugs
         )
-        if path.parent.name == "references":
+        if path.parent.name in {"docs", "references"} or path.name.startswith("README"):
             problems.extend(check_relative_links(path, text))
     return problems
 
