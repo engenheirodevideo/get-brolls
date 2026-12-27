@@ -34,7 +34,7 @@
     <a href="https://argusic.com/subject/get-brolls"><img src="https://img.shields.io/badge/Tested%20by%20Argusic-100%2F100-16a34a?style=flat-square" alt="Tested by Argusic, 100/100" height="20" align="middle"></a>
     <a href="https://viralagent.si/agents/get-brolls/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://viralagent.si/badge/get-brolls/featured-dark.svg"><img src="https://viralagent.si/badge/get-brolls/featured-light.svg" alt="Featured on Viral Agent" width="170" height="36" align="middle"></picture></a>
     <a href="https://dedupedai.com/use-cases/engenheirodevideo-get-brolls/?utm_source=github&amp;utm_medium=badge&amp;utm_campaign=engenheirodevideo-get-brolls"><img src="https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg" alt="Use cases on Deduped" height="20" align="middle"></a>
-    <br><sub>#9 of 33 in Deduped's <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a>, as of December 2026.</sub>
+    <br><sub>#9 of 33 in Deduped's <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a>, as of December 2026. Argusic tested version 2.5.2 in November 2026.</sub>
   </p>
   <p>
     <a href="https://engenheirodevideo.com.br/get-brolls/?lang=en&amp;utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=guia-visual"><img src="https://img.shields.io/badge/Open%20the%20visual%20guide-FF6A21?style=for-the-badge" alt="Open the visual guide" height="36"></a>
