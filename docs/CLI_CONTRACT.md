@@ -411,6 +411,7 @@ that text; a warning with a code can come in the same list, after the texts (in 
 | `MEDIA_PROBE_FAILED` | `analysis --action register`: ffprobe did not read the media (the command exits with `1`). |
 | `MIGRATE_BROLL_EXISTS` | `migrate`: there is already a `broll/` with files, and it becomes the folder of the final clips. |
 | `OLD_SHAPE` | A folder, file or variable in an old shape (`assets/composicoes/` of the project, `components/` and `templates/` of the client, `template.lock.json`, the `GETBROLLS_X` environment variables, these only in `doctor`) is not read. The message gives the fix to do by hand (rename or move the folder, delete the file, or replace `GETBROLLS_X` with `GB_X`); `migrate` only adopts layout 1 and does not move folders. |
+| `PHOTO_TYPE_CORRECTED` | `resolve --file` of a photo named `.tif` that version 2.6.5 or older recorded as a video: the same record is now a photo, with no range and no preview. The message says what happened to the decision that it had: an approval has to be asked again, a rejection stays. |
 | `PLUGIN_ENV_TOOLCHAIN` | A plugin variable in the `.env` has a name that system tools read; it reaches only the plugin. |
 | `PLUGIN_PATH_CHANGED` | A folder in `permissions.paths` does not match the one recorded in the pin and is ignored. |
 | `PLUGIN_SELECTION_BLOCKS` | `plugins --action install` installed and enabled the plugin, but the session selection (`plugins` in the profile or `GB_PLUGINS`) keeps it off. |

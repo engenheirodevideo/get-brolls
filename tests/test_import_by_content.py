@@ -16,7 +16,7 @@ from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts s
 
 from getbrolls import fetch_commands, file_type, media
 from getbrolls.ledger import Ledger
-from getbrolls.models import candidate
+from getbrolls.models import approve, candidate, empty_output, shown_review, signature
 
 PICTURE = ("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=400x300", "-frames:v", "1")
 APPROVE = ("--by", "reviewer", "--channel", "chat", "--statement", "yes")
@@ -317,6 +317,105 @@ class NameAndContentTests(ImportCase):
         with self.assertRaisesRegex(ValueError, "imported as a picture, but its file is a video.*resolve --file"):
             fetch_commands._fetch_image_output(ledger, item, {"src": source, "temp": None})  # pylint: disable=protected-access
         self.assertEqual([], list(self.project.rglob("*.png*")))
+
+
+class OldTiffTests(ImportCase):
+    """2.6.5 knew `.tiff` only, and recorded a photo named `.tif` as a video without duration."""
+
+    def setUp(self):
+        super().setUp()
+        self.path = self.root
+
+    def recorded(self, name="frame.tif", start=".tif", **fields):
+        """Import a file and leave its record as 2.6.5 wrote it; `fields` changes the record."""
+        self.path = self.picture(name, start)
+        ident = self.resolve(self.path, "--shot", "s1")["id"]
+        ledger = Ledger(self.project)
+        item = ledger.get(ident)
+        item["asset_type"] = "video"
+        item["media"] = {"duration_s": 0.0, "width": 400, "height": 300, "fps": 25.0, "kind": "video"}
+        item["segment"] = {"start_s": 0.0, "end_s": 0.04, "revision": 1}
+        item["preview"]["poster_path"] = "previews/old-poster.jpg"
+        item.update(fields)
+        ledger.save("preview", item)
+        return item
+
+    def again(self, *extra):
+        """The record and the text of the warnings after the same `resolve`."""
+        answer = self.resolve(self.path, "--shot", "s1", *extra)
+        warnings = answer.get("warnings", [])
+        self.assertLessEqual({warning["code"] for warning in warnings}, {"PHOTO_TYPE_CORRECTED"})
+        (item,) = self.items()
+        return item, " ".join(warning["message"] for warning in warnings)
+
+    def test_the_record_becomes_a_photo_and_follows_a_file_that_moved(self):
+        for moved in (False, True):
+            with self.subTest(moved=moved):
+                self.project = self.root / f"project-{moved}"
+                old = self.recorded()
+                if moved:
+                    (self.root / "photos").mkdir()
+                    self.path = Path(shutil.move(self.path, self.root / "photos" / "frame.tif"))
+                item, said = self.again()
+                self.assertEqual((old["id"], "image", "image"), (item["id"], item["asset_type"], item["media"]["kind"]))
+                self.assertEqual({"start_s": None, "end_s": None, "revision": 2}, item["segment"])
+                self.assertIsNone(item["preview"]["poster_path"])
+                self.assertEqual(str(self.path.resolve()), item["local_path"])
+                self.assertIn("recorded it as a video", said)
+                self.assertNotIn("approval that it had", said)
+                self.assertEqual((item, ""), self.again())
+                run_cli("preview", "--candidate", item["id"], project=self.project)
+                self.assertEqual((self.items()[0], ""), self.again())
+
+    def test_an_approval_of_the_video_is_asked_again_and_the_answer_says_so(self):
+        item = self.recorded()
+        approve(item, "reviewer", "chat", "yes")
+        item["output"] = {"path": "clips/old-r1.mp4", "sha256": "0" * 64, "verified": True}
+        item["review"] = {"state": "approved", "comment": "For the opening", "signature": item["approval"]["signature"]}
+        self.recorded(**{field: item[field] for field in ("approval", "output", "review", "state")})
+        item, said = self.again()
+        self.assertEqual(("pending", "awaiting_approval"), (item["approval"]["status"], item["state"]))
+        self.assertEqual(empty_output(), item["output"])
+        shown = shown_review(item)
+        self.assertEqual(("pending", "For the opening"), (shown["state"], shown["comment"]))
+        self.assertIn("The approval that it had was about the video, and no longer counts", said)
+        self.assertEqual((item, ""), self.again())
+
+    def test_a_rejection_stays_as_it_was_given(self):
+        given = {"status": "rejected", "by": "reviewer", "at": "2026-01-02T03:04:05+00:00", "revision": None}
+        reason = {"reason": "Too dark", "at": given["at"], "invalidated_review": False}
+        old = self.recorded(approval=given, rejection=reason, state="rejected")
+        item, said = self.again()
+        self.assertEqual("image", item["asset_type"])
+        for field in ("approval", "rejection", "state", "output"):
+            self.assertEqual(old[field], item[field])
+        self.assertIn("still rejected", said)
+        self.assertNotIn("preview", said)
+
+    def test_a_request_of_the_person_keeps_its_words(self):
+        item = self.recorded()
+        asked = {"state": "changes", "comment": "Crop the sky", "by": "reviewer", "signature": signature(item)}
+        self.recorded(review=asked)
+        item, said = self.again()
+        self.assertEqual(asked, item["review"])
+        self.assertEqual("pending", shown_review(item)["state"])
+        self.assertIn("the comment is kept", said)
+
+    def test_any_other_difference_is_still_refused_and_changes_nothing(self):
+        frame = self.picture("frame.jpg")
+        for number, (name, start, extra) in enumerate(
+            (
+                ("frame.tif", ".tif", ("--title", "Another title")),
+                ("frame.tif", ".tif", ("--context-image", frame)),
+                ("frame.tif", ".tif", ("--source-url", "https://example.com/photo")),
+                ("frame.mp4", ".tif", ()),
+                ("frame.png", ".png", ()),
+            )
+        ):
+            with self.subTest(name=name, extra=extra):
+                self.project = self.root / f"project-{number}"
+                self.recorded(name, start)
+                self.assertIn("different metadata", self.refused(self.path, "--shot", "s1", *extra))
 
 
 if __name__ == "__main__":
