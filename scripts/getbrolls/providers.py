@@ -197,12 +197,13 @@ def capabilities():
 
 def _source_unavailable_error(name):
     """Source that is not registered: if it is from an installed plugin (just not loaded now), the
-    message names the plugin and the status; otherwise, it stays "This source has no search"."""
+    message names the plugin and the status; otherwise, it lists the sources that have a search."""
     from .sdk import loader
 
     row = loader.declared_by(name)
     if row is None:
-        return ProviderError("This source has no search; give a URL or a local file")
+        names = ", ".join(source for source, caps in capabilities().items() if caps["search"])
+        return ProviderError(f"Source {name} does not exist. The sources with a search are: {names}.")
     hint = loader.status_hint(row, "Run plugins --action list / doctor.")
     return ProviderError(f"Source {name} belongs to the plugin {row['id']}, {loader.status_phrase(row)}. {hint}")
 
