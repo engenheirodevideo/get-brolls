@@ -19,7 +19,7 @@
 /* What stops a save is not the routine hint: the colors of a rejection, in a box like the one of a finished save. */
 [data-storage-status][data-alert]{box-sizing:border-box;margin:8px 0 0;padding:9px 11px;background:#fbe7e3;border:1px solid #8b352c;border-radius:6px;color:#8b352c;font:13px/1.45 system-ui,Arial,sans-serif}
 /* One shot with two decisions, made in two windows: the person says which one counts. */
-.two-decisions{flex-basis:100%;box-sizing:border-box;min-width:0;display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:9px 11px;background:#fff0e5;border:1px solid #a33a08;border-radius:6px}
+.two-decisions{flex-basis:100%;box-sizing:border-box;min-width:0;max-height:32vh;overflow-y:auto;display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0;padding:9px 11px;background:#fff0e5;border:1px solid #a33a08;border-radius:6px}
 .two-decisions p{flex-basis:100%;margin:0;color:#a33a08;font:13px/1.45 system-ui,Arial,sans-serif;overflow-wrap:anywhere}
 .two-decisions button{min-width:0;max-width:100%;font-size:13px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
 
@@ -163,7 +163,7 @@ a.source-link-card:hover{border-color:var(--accent)}
 @media(max-width:650px){.decision-dock{padding-bottom:0}.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/48px minmax(0,1fr) 48px;gap:6px;padding:8px 10px 12px;border-radius:10px 10px 0 0}.review-panel h2{font-size:15px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0;font-size:12px}.review-actions{gap:6px}.review-actions button{padding:4px;font-size:13px;line-height:1.2;white-space:normal}}
 @media(min-width:651px) and (max-width:960px){.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/64px minmax(0,1fr) 64px;gap:8px 12px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0}}
 /* A short window (400% zoom, a phone on its side): bars that stay on the screen would cover the shot. */
-@media(max-height:500px){.review-summary,.decision-dock{position:static}.viewer,.film-board .viewer{scroll-margin-top:0}}
+@media(max-height:500px){.review-summary,.decision-dock{position:static}.two-decisions{max-height:none}.viewer,.film-board .viewer{scroll-margin-top:0}}
 @media(prefers-reduced-motion:reduce){.source-link-card,.review-progress span{transition:none}}
 
 @media print{

@@ -736,6 +736,38 @@ class TwoWindowsTests(BrowserCase):
         """)
         self.assertEqual((False, "rejected"), (seen["asked"], seen["states"][0]))
 
+    def test_on_a_phone_the_question_leaves_room_for_the_shot_and_its_answers_can_be_reached(self):
+        # In a short window the bar leaves the top of the screen instead, so it can be as tall as it needs.
+        for width, height, most in ((320, 568, 0.7), (390, 667, 0.7), (320, 256, 3)):
+            with self.subTest(width=width, height=height):
+                seen = self.steps(
+                    """
+                    const other = await page.beside();
+                    const write = (tab, text) => { tab.click(".comment-toggle"); tab.type("[data-comment]", text); };
+                    write(page, "Here ".repeat(60));
+                    await page.until(() => other.one("[data-comment]").value);
+                    write(other, "There ".repeat(60));
+                    await page.until(() => page.shown(".two-decisions"));
+                    page.click("#export-review");
+                    page.click(".comment-toggle");
+                    await page.tick();
+                    const reached = [];
+                    for (const button of page.all(".two-decisions button")) {
+                      button.scrollIntoView({ block: "nearest" });
+                      await page.tick();
+                      const { left, top, width, height } = button.getBoundingClientRect();
+                      const at = (y) => page.doc.elementFromPoint(left + width / 2, y);
+                      reached.push([top + 6, top + height - 6].every((y) => at(y) === button));
+                    }
+                    const room = page.one(".review-summary").getBoundingClientRect().height / page.win.innerHeight;
+                    return { reached, room };
+                    """,
+                    width=width,
+                    height=height,
+                )
+                self.assertEqual([True, True], seen["reached"], seen)
+                self.assertLess(seen["room"], most)
+
     def test_comments_written_in_two_tabs_are_both_there(self):
         self.steps("""
             const other = await page.beside();
