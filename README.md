@@ -8,7 +8,7 @@
   <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira (@zbrunomoreira)</strong></a> and <a href="https://www.instagram.com/engenheirodevideo/"><strong>@engenheirodevideo</strong></a> · <a href="https://engenheirodevideo.com.br/comunidade/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=topo">Community</a></p>
   <p><a href="#how-to-find-b-roll-for-each-line-of-a-script">How it works</a> · <a href="#the-best-of-26-eight-things-that-change-your-editing-day">Best of 2.6</a> · <a href="#quick-start">Quick start</a> · <a href="#works-with-any-ai-agent-and-any-video-editor">Any agent, any editor</a> · <a href="#getting-started">Installation</a> · <a href="#documentation">Documentation</a> · <a href="docs/MANUAL.md">Manual and tutorial</a> · <a href="docs/GUIDE.md#instalação">Full guide</a></p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-2.6.4-blue?style=flat-square" alt="Version 2.6.4">
+    <img src="https://img.shields.io/badge/version-2.6.5-blue?style=flat-square" alt="Version 2.6.5">
     <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
     <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Tests status">
@@ -104,7 +104,7 @@ GET B-ROLLS creates the folders and leaves the files you already have where they
 Paste these two lines:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -253,7 +253,7 @@ The examples in this README use the `getbrolls …` command. In a clone, without
 #### As a skill (Codex, Claude Code and other agents)
 
 ```sh
-git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
+git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
 cd get-brolls
 ```
 

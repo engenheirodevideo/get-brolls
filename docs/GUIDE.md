@@ -208,7 +208,7 @@ GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg getbrolls doctor
 Em vez de um script que exporta `GB_HOME`, `GB_CACHE_DIR`, `GB_VENV_PATH`, `GB_YTDLP_PATH`, `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` e `GB_PLUGINS`, um `getbrolls.toml` na raiz do workspace fixa os mesmos valores para quem trabalha ali:
 
 ```toml
-requires = "==2.6.4"
+requires = "==2.6.5"
 home = ".getbrolls"
 cache_dir = ".cache/getbrolls"
 plugins = []
@@ -234,7 +234,7 @@ O modelo de ameaça (quem pode confiar, onde a confiança mora, o que os process
 
 ### Codex, Claude Code e outros agentes
 
-Use o repositório oficial [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone ou copie a pasta completa da skill para **um** dos destinos abaixo. Escolha instalação pessoal ou por projeto para evitar duplicatas com o mesmo nome. Exclua `.venv/`, `.tools/`, `__pycache__/`, projetos e arquivos privados ao copiar uma árvore de desenvolvimento. Execute o instalador no destino final; não mova uma venv entre pastas:
+Use o repositório oficial [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone ou copie a pasta completa da skill para **um** dos destinos abaixo. Escolha instalação pessoal ou por projeto para evitar duplicatas com o mesmo nome. Exclua `.venv/`, `.tools/`, `__pycache__/`, projetos e arquivos privados ao copiar uma árvore de desenvolvimento. Execute o instalador no destino final; não mova uma venv entre pastas:
 
 | Agente | Pessoal | Projeto | Invocação |
 |---|---|---|---|
@@ -283,7 +283,7 @@ Se `--check` falhar, instale o executável/versão apontado. Se a extração fal
 O repositório também é um marketplace de plugin do Claude Code (`.claude-plugin/plugin.json` e `.claude-plugin/marketplace.json`). A instalação usa dois comandos na sessão do Claude Code:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
 /plugin install get-brolls@engenheirodevideo
 ```
 

@@ -8,7 +8,7 @@
   <p>Criado por <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira (@zbrunomoreira)</strong></a> e <a href="https://www.instagram.com/engenheirodevideo/"><strong>@engenheirodevideo</strong></a> · <a href="https://engenheirodevideo.com.br/comunidade/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=topo">Comunidade</a></p>
   <p><a href="#como-achar-b-roll-para-cada-fala-do-roteiro">Como funciona</a> · <a href="#o-melhor-da-26-oito-coisas-que-mudam-o-seu-dia-de-edição">O melhor da 2.6</a> · <a href="#início-rápido">Início rápido</a> · <a href="#funciona-com-qualquer-agente-de-ia-e-qualquer-editor-de-vídeo">Qualquer agente, qualquer editor</a> · <a href="#comece-aqui">Instalação</a> · <a href="#documentação">Documentação</a> · <a href="docs/MANUAL.md">Manual e tutorial</a> · <a href="docs/GUIDE.md#instalação">Guia completo</a></p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-2.6.4-blue?style=flat-square" alt="Versão 2.6.4">
+    <img src="https://img.shields.io/badge/version-2.6.5-blue?style=flat-square" alt="Versão 2.6.5">
     <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
     <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Status dos testes">
@@ -104,7 +104,7 @@ O GET B-ROLLS cria as pastas e deixa onde estão os arquivos que você já tem; 
 Cole estas duas linhas:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -251,7 +251,7 @@ Os exemplos deste README usam o comando `getbrolls …`. Num clone, sem instalar
 #### Como skill (Codex, Claude Code e outros agentes)
 
 ```sh
-git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
+git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
 cd get-brolls
 ```
 
