@@ -11,8 +11,12 @@ ruff check .
 echo "==> ruff format --check"
 ruff format --check .
 
-echo "==> pyright"
-pyright
+# Both systems by name: without the option, pyright checks only the system it runs on.
+echo "==> pyright (Linux)"
+pyright --pythonplatform Linux
+
+echo "==> pyright (Windows)"
+pyright --pythonplatform Windows
 
 echo "==> pylint"
 pylint scripts plugins/examples

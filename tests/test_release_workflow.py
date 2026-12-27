@@ -361,7 +361,9 @@ class CheckWorkflowsTests(unittest.TestCase):
     def test_the_test_matrix_runs_once_per_change(self):
         triggers = TESTS_WORKFLOW.read_text(encoding="utf-8").split("jobs:\n", 1)[0]
         # A branch with an open pull request runs only through it; main, the release branches and the tags run on push.
-        self.assertIn("\n  push:\n    branches:\n      - main\n      - 'release/**'\n    tags:\n      - 'v*'\n", triggers)
+        self.assertIn(
+            "\n  push:\n    branches:\n      - main\n      - 'release/**'\n    tags:\n      - 'v*'\n", triggers
+        )
         self.assertIn("\n  pull_request:\n", triggers)
         # A new commit replaces the earlier run of the same pull request. A run on main or on a tag has a group of its
         # own (GitHub also drops a pending run of the same group), so none is cancelled.
@@ -374,6 +376,17 @@ class CheckWorkflowsTests(unittest.TestCase):
         _checkout, init, analyze = workflow_steps(ROOT / ".github/workflows/codeql.yml")["analyze"]
         self.assertEqual("${{ matrix.language }}", init.with_["languages"])
         self.assertEqual("/language:${{ matrix.language }}", analyze.with_["category"])
+
+    def test_the_local_scripts_check_the_types_for_the_systems_of_the_quality_job(self):
+        # The quality job runs `pyright` on Linux and `--pythonplatform Windows`; a local run names both, because
+        # without the option pyright checks only the system it runs on.
+        quality = TESTS_WORKFLOW.read_text(encoding="utf-8").split("\n  quality:\n", 1)[1].split("\n  package:\n", 1)[0]
+        self.assertIn("    runs-on: ubuntu-latest\n", quality)
+        self.assertEqual(["", " --pythonplatform Windows"], re.findall(r"(?m)^      - run: pyright(.*)$", quality))
+        shell = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        self.assertEqual(["Linux", "Windows"], re.findall(r"(?m)^pyright --pythonplatform (\w+)$", shell))
+        powershell = (ROOT / "scripts/check.ps1").read_text(encoding="utf-8")
+        self.assertEqual(["Linux", "Windows"], re.findall(r"'pyright' @\('--pythonplatform', '(\w+)'\)", powershell))
 
 
 @unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")

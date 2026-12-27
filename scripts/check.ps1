@@ -14,7 +14,9 @@ function Invoke-Step {
 
 Invoke-Step 'ruff check' 'ruff' @('check', '.')
 Invoke-Step 'ruff format --check' 'ruff' @('format', '--check', '.')
-Invoke-Step 'pyright' 'pyright' @()
+# Both systems by name: without the option, pyright checks only the system it runs on.
+Invoke-Step 'pyright (Linux)' 'pyright' @('--pythonplatform', 'Linux')
+Invoke-Step 'pyright (Windows)' 'pyright' @('--pythonplatform', 'Windows')
 Invoke-Step 'pylint' 'pylint' @('scripts', 'plugins/examples')
 
 $previousPythonPath = $env:PYTHONPATH
