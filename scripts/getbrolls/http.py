@@ -311,6 +311,16 @@ def _safe_network(url):
     return addresses
 
 
+class _ChunkCheckedResponse(http.client.HTTPResponse):
+    """Refuses a negative chunk size, which not every supported Python does: the read limits rely on that size."""
+
+    def _read_next_chunk_size(self):
+        size = super()._read_next_chunk_size()  # pyright: ignore[reportAttributeAccessIssue]
+        if size < 0:
+            raise ValueError("The chunk size is negative")
+        return size
+
+
 class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
     """Resolve once per request; connect to those IPs with normal hostname TLS.
 
@@ -349,6 +359,7 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         def connection(host, **kwargs):
             # effect-exempt: connection of the pinned opener; get_json and download log it (net.get/download)
             conn = http.client.HTTPSConnection(host, **kwargs)
+            conn.response_class = _ChunkCheckedResponse
             # HTTPSConnection still performs certificate/hostname validation and
             # uses the original hostname for SNI; only TCP resolution is replaced.
             conn._create_connection = connect_pinned  # pyright: ignore[reportAttributeAccessIssue]
