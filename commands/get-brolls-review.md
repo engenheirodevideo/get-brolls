@@ -29,7 +29,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NAME OF THE PE
 
 Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. `--by` is the real name of whoever decided: never yours, never "user".
 
-5. The response lists what was applied, and `skipped[]` has the reason for each skipped item (`stale_epoch` = the range changed after the decision; `signature_mismatch` = the shot is no longer the same). Tell the person which ones were skipped and generate the preview again for those that need it.
+5. The response lists what was applied, and `skipped[]` has the reason for each skipped item (`stale_epoch` = the range changed after the decision; `signature_mismatch` = the shot is no longer the same; `invalid_item` = the shot cannot take that decision yet, for example an approval with no preview, and `detail` says what to do). Tell the person which ones were skipped and generate the preview again for those that need it.
 
 6. Stop the server when you finish:
 
