@@ -162,7 +162,7 @@ class RemotePreviewTests(unittest.TestCase):
             c = main(["resolve", "--url", "https://youtube.com/watch?v=abcdefghijk", "--project", str(root)])
             base = ["--candidate", c["id"], "--project", str(root)]
 
-            def download(url, target, start, end):
+            def download(url, target, start, end, *, creator=None):
                 self.assertEqual((start, end), (30, 32))
                 shutil.copyfile(source, target)
                 return target

@@ -202,6 +202,9 @@ SOCIAL_FAILURES = (
     ("HTTP Error 429: Too Many Requests", "rate_limit", "http_429"),
     ("Your IP address is blocked from accessing this post", "access_refused", "ip_block"),
     ("ERROR: login required", "access_refused", "login"),
+    ("ERROR: redirected to the login page. You have exceeded the rate-limit", "access_refused", "login"),
+    ("HTTP error 403 Forbidden", "access_refused", "http_403"),
+    ("WARNING: n challenge solving failed\nERROR: no formats", None, "other"),
     ("not available in your country", None, "other"),
     ("requested format is not available", None, "other"),
     ("Unsupported URL", None, "other"),
@@ -231,6 +234,15 @@ NEW_SOCIAL_MESSAGES = (
     ("the page asks for a signed-in session", "access_refused", "login"),
     (
         "The source requires a signed-in session. Use the authorized browser, following the guide for this platform.",
+        "access_refused",
+        "login",
+    ),
+    (
+        (
+            "The source requires a signed-in session, and getbrolls stops there. What you can do by hand: open the "
+            "post in your own browser to see if it still exists; bring your own copy of it with `resolve --file FILE "
+            "--source-url URL --creator NAME`; or choose another post or another source."
+        ),
         "access_refused",
         "login",
     ),
@@ -484,6 +496,16 @@ PORTUGUESE_TARGETS = (
     ("still gastronômico do prato", "still gastronômico prato", True),
     ("este still final da cena", "este still final cena", True),
     ("frame still do vídeo", "frame still vídeo", True),
+    ("valor que aparece no print do site", "valor aparece print site", True),
+    ("foto de um turista tirando uma foto", "foto turista tirando foto", True),
+)
+# Portuguese targets about the act of taking a photo, or that refuse one: 2.6.5 searched for an image by mistake.
+PORTUGUESE_MOVING = (
+    "turista tirando uma foto com o celular",
+    "turistas fotografando a torre",
+    "modelo posando para um retrato",
+    "filmagem do lançamento, não uma foto",
+    "gravação da tela, sem fotos",
 )
 ENGLISH_STILLS = (
     "photo of the rocket on the pad",
@@ -503,6 +525,11 @@ ENGLISH_STILLS = (
     "production stills of the set",
     "product still",
     "product still - white background",
+    "photo of a tourist taking a photo",
+    "rocket taking off in a photo from the archive",
+    "a photo that he took at the launch",
+    "not the logo: a photo of the building",
+    "picture of the crew, no logo",
 )
 ENGLISH_MOVING = (
     "rocket on the pad",
@@ -527,6 +554,20 @@ ENGLISH_MOVING = (
     "computer still running DOS",
     "a lot of work still to do",
     "Rio de Janeiro still celebrating",
+    "a tourist taking a photo with a phone",
+    "person taking pictures at a concert",
+    "tourists take lots of pictures of the tower",
+    "a reporter snapping one more quick photo",
+    "she took a black and white picture",
+    "a woman posing for a portrait",
+    "close-up of a camera taking a picture",
+    "image stabilizer demo of a drone",
+    "a picture frame falling off the wall",
+    "portrait photographer at work",
+    "footage of the launch, not a photo",
+    "the launch as footage, not a still",
+    "video of the app instead of a screenshot",
+    "aerial shots of the coast, no still images",
 )
 
 
@@ -547,8 +588,8 @@ class SearchWordTests(unittest.TestCase):
             with self.subTest(notes=notes):
                 self.assertTrue(brief.wants_a_still({"target": "the founder", "notes": notes}))
 
-    def test_english_moving_footage_is_not_a_still(self):
-        for target in ENGLISH_MOVING:
+    def test_moving_footage_is_not_a_still(self):
+        for target in ENGLISH_MOVING + PORTUGUESE_MOVING:
             with self.subTest(target=target):
                 self.assertFalse(brief.wants_a_still({"target": target}))
 

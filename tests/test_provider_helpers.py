@@ -123,5 +123,16 @@ class FieldTextTests(unittest.TestCase):
         self.assertLess(spent, 1.0)
 
 
+class MissingKeyTests(unittest.TestCase):
+    def test_a_missing_key_says_where_to_put_it(self):
+        for name, key in providers.KEYS.items():
+            with (
+                self.subTest(name),
+                patch.dict(os.environ, clear=True),
+                self.assertRaisesRegex(providers.ProviderError, f"{key} in the `.env` file .* to use {name}"),
+            ):
+                providers.search(name, "rocket")
+
+
 if __name__ == "__main__":
     unittest.main()

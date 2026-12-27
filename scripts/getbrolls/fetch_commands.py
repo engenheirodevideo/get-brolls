@@ -10,7 +10,7 @@ from .acquisition import candidate_arg
 from .errors import PrerequisiteError
 from .ledger import digest
 from .media import cut, probe, run
-from .models import id_stem, now, require_fetch
+from .models import id_stem, now, require_fetch, undecided
 from .previewing import original_digest
 from .rendering import render
 from .runtime import record_warning
@@ -651,6 +651,36 @@ def fill_remote_metadata(c):
     if found.get("duration_s"):
         c["media"]["duration_s"] = found["duration_s"]
     return c
+
+
+def warn_missing_creator(c):
+    """`CREATOR_MISSING`: the credits and `ORIGEM.md` will say "not provided", and where the person can give the name.
+
+    A file of the person without `--source-url` has no creator to look for."""
+    from .providers import capabilities
+
+    local = c["provider"] == "local"
+    if (c["creator"].get("name") or "").strip() or (local and not c.get("source_url")):
+        return
+    if not local and not capabilities().get(c["provider"], {}).get("resolve_url"):
+        how = "If you know the name, write it in the credits of your video."
+    elif undecided(c) and not local:
+        same_shot = f" and the same `--shot {c['shot']}`" if c.get("shot") else ""
+        how = (
+            "If you know the name, give it before the approval: run `resolve --url URL --creator NAME` "
+            f"with the same link{same_shot}."
+        )
+    else:
+        # The approval signs the name, and an imported file is never recorded again over itself.
+        again = (
+            "`resolve --file FILE --source-url URL --creator NAME --shot NEW_SHOT`"
+            if local
+            else "`resolve --url URL --creator NAME --shot NEW_SHOT`"
+        )
+        how = f"If you know the name, record a new insert with {again}, and preview and approve that one."
+    record_warning(
+        "CREATOR_MISSING", f'Nobody is named as the creator, so the credits will say "Creator: not provided". {how}'
+    )
 
 
 def preview_files(ledger, c):

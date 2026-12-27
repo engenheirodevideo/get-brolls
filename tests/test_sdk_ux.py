@@ -22,6 +22,7 @@ from getbrolls import delivery, inspect_commands, providers, rules
 from getbrolls.brief import _sources
 from getbrolls.cli import build_parser
 from getbrolls.commands import inspect_warnings, provider_error_text
+from getbrolls.errors import UnreachableError
 from getbrolls.health import live_checks
 from getbrolls.http import ProviderError, _scrub
 from getbrolls.models import candidate
@@ -322,7 +323,7 @@ def _unavailable(name):
 
 
 class PluginErrorHintTests(LoaderTestCase):
-    """A plugin error does not get the generic "Check docs/RULES.md."; a built-in one keeps it, as before."""
+    """A plugin error gets the hint about plugins; a built-in one only the hint that its own error brings."""
 
     def _message(self, error):
 
@@ -357,14 +358,18 @@ class PluginErrorHintTests(LoaderTestCase):
         error = _unavailable("demo")
         self.assertEqual(str(error), self._message(error))
 
-    def test_builtin_message_closes_its_sentence_before_the_hint(self):
+    def test_a_builtin_message_ends_with_the_hint_of_its_own_error_and_never_with_the_rules(self):
 
-        for text, closed in (
-            ("Could not resolve the address of the source", "Could not resolve the address of the source."),
-            ("The source did not answer in time.", "The source did not answer in time."),
+        for error, message in (
+            (
+                UnreachableError("Could not resolve the address of the source"),
+                "Could not resolve the address of the source. Check the link and your connection.",
+            ),
+            (ProviderError("The limit must be from 1 to 50"), "The limit must be from 1 to 50."),
+            (ProviderError("The source did not answer in time."), "The source did not answer in time."),
         ):
-            with self.subTest(text=text):
-                self.assertEqual(f"{closed} Check docs/RULES.md.", self._message(ProviderError(text)))
+            with self.subTest(message):
+                self.assertEqual(message, self._message(error))
 
 
 BUILTIN_LIVE = ("commons", "nasa", "pexels", "pixabay", "youtube")
@@ -464,17 +469,18 @@ class InspectLocalCopyTests(LoaderTestCase):
     def test_route_copy_is_named_and_small_sizes_use_kb(self):
 
         found = inspect_warnings({"duration_s": 3.0, "downloaded_bytes": 51 * 1024, "local_copy": "pasta_local"})
-        self.assertEqual(1, len(found))
-        self.assertIn("local copy", found[0])
-        self.assertIn("pasta_local", found[0])
-        self.assertIn("51 KB", found[0])
-        self.assertNotIn("download", found[0])
-        self.assertNotIn("0.0 MB", found[0])
+        self.assertEqual(["LOCAL_COPY_READ"], [w["code"] for w in found])
+        told = found[0]["message"]
+        self.assertIn("local copy", told)
+        self.assertIn("pasta_local", told)
+        self.assertIn("51 KB", told)
+        self.assertNotIn("download", told)
+        self.assertNotIn("0.0 MB", told)
 
     def test_route_copy_of_a_big_file_keeps_mb(self):
 
         found = inspect_warnings({"downloaded_bytes": 3 * 1024 * 1024, "local_copy": "pasta_local"})
-        self.assertIn("3.0 MB", found[0])
+        self.assertIn("3.0 MB", found[0]["message"])
 
     def test_probe_direct_marks_the_route_copy(self):
 
@@ -493,7 +499,7 @@ class InspectLocalCopyTests(LoaderTestCase):
     def test_builtin_direct_source_is_unchanged(self):
 
         found = inspect_warnings({"downloaded_bytes": 51 * 1024})
-        self.assertIn("download the whole file (0.0 MB)", found[0])
+        self.assertIn("download the whole file (0.0 MB)", found[0]["message"])
 
 
 def _plugin_fetched():

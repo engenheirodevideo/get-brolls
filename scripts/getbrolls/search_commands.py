@@ -478,19 +478,19 @@ def _resolve_local_metadata(c, args):
 
 
 def _resolve_source_info(c, args):
-    """Write --source-url/--creator, which only apply with --file."""
-    if not (args.source_url or args.creator):
-        return
-    if not args.file:
-        raise ValueError("--source-url/--creator only apply with --file.")
+    """Write `--source-url`, which only applies with `--file`, and `--creator`, the name that the person gives.
+
+    With `--url`, that name takes the place of the one that the page says; the address of its account stays."""
     if args.source_url:
+        if not args.file:
+            raise ValueError("--source-url only applies with --file: with --url, the link is already the source.")
         from getbrolls.http import public_url
 
         url = public_url(args.source_url)
         if not url:
             raise ValueError("The source must be a public HTTPS URL without credentials.")
         c["source_url"] = url
-    if args.creator:
+    if (args.creator or "").strip():
         c["creator"]["name"] = args.creator
 
 
@@ -527,7 +527,7 @@ def _execute_resolve(args, rules, ledger):
     if not allowed(c, rules):
         raise ValueError("This source or asset type is blocked by your rules.")
     c["format"] = format_report(c, rules)
-    c = ledger.add(c)
+    c = ledger.add(c, creator_given=bool((args.creator or "").strip()))
     ledger.save("resolve", c)
     logs.event(
         _log,

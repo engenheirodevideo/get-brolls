@@ -30,7 +30,7 @@ from . import (
     private_files,
     redaction,
 )
-from .errors import ProviderError, Refusal, RouteRefusal, UsageError
+from .errors import ProviderError, Refusal, RouteRefusal, UnreachableError, UsageError
 from .models import now
 
 # Moved to `command_policy`; bound here so every importer of `runtime` keeps working (the same objects).
@@ -284,14 +284,14 @@ def _error_hint(command, event):
     return None
 
 
-def provider_error_message(text):
-    """`ProviderError` message for the person, with the sentence closed before the hint: a built-in one gets
-    "Check docs/RULES.md."; a plugin error gets a plugin hint (or none, when it already brings its own)."""
+def provider_error_message(text, hint=""):
+    """`ProviderError` message for the person, with the sentence closed before the `hint` of the error, if it has one;
+    a plugin error gets a plugin hint (or none, when it already brings its own)."""
     if text.startswith("Source ") and _PLUGIN_ERROR_RE.match(text):
         return text
-    hint = PLUGIN_ERROR_HINT if _PLUGIN_ERROR_RE.match(text) else "Check docs/RULES.md."
+    hint = PLUGIN_ERROR_HINT if _PLUGIN_ERROR_RE.match(text) else hint
     closed = text if text.rstrip().endswith((".", "!", "?")) else text.rstrip() + "."
-    return f"{closed} {hint}"
+    return f"{closed} {hint}".rstrip()
 
 
 def internal_error_text(kind, log):
@@ -353,7 +353,7 @@ def _classify_audited_error(event, exc, log, project=None):
         # `own_message` (the reader's `UnreadableError`) already brings the finished message: it stays as it is.
         message = redact(labels.os_message(exc, project=project), limit=REDACT_LIMIT)
     if isinstance(exc, ProviderError):
-        event["message"] = provider_error_message(message)
+        event["message"] = provider_error_message(message, exc.hint if isinstance(exc, UnreachableError) else "")
         current = ACTIVE.get()
         # `audited` (the only caller) sets ACTIVE before the command and resets it only after this.
         assert current is not None  # noqa: S101 - type narrowing only; see the line above
@@ -442,6 +442,13 @@ def _append_diagnostic_line(log, line):
     # effect-exempt: audit log writes diagnostics.jsonl itself; an op line per audit line would log the logger
     with log.open("a", encoding="utf-8", newline="\n") as stream:
         stream.write(line + "\n")
+
+
+def _with_recorded(own, recorded):
+    """The list that the command returned, followed by the warnings recorded in the event; nothing comes twice."""
+    said = {row["message"] for row in recorded}
+    listed = own if isinstance(own, list) else []
+    return [w for w in listed if (w.get("message") if isinstance(w, dict) else w) not in said] + recorded
 
 
 def _write_audit_log(event, log, failure, result):
@@ -536,10 +543,10 @@ def audited(args, execute):
                 _surface_layout_shape(args.command, project, getattr(args, "project_typed", None))
             result = execute(args)
             event["status"] = "success"
-            # A command that already returns its own list of warnings (`export`) marks the event;
+            # A command that already put the warnings of the event in its own list (`export`) marks the event;
             # the warnings stay in the event, and so in diagnostics.jsonl.
             if event["warnings"] and isinstance(result, dict) and not event.get("warnings_in_result"):
-                result = {**result, "warnings": event["warnings"]}
+                result = {**result, "warnings": _with_recorded(result.get("warnings"), event["warnings"])}
             return result
     except Exception as exc:  # noqa: BLE001 - every failure leaves one classified event, never a "running" one
         app_log = None if fresh_init else _app_log(project)

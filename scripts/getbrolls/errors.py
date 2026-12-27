@@ -67,6 +67,13 @@ class ProviderError(ValueError):
     """Failure of a provider, the network or a source (`http`, `providers`, plugins): the command says what happened."""
 
 
+class UnreachableError(ProviderError):
+    """No connection to the address: the name does not resolve, or the site does not answer. `hint` closes the message
+    that the person reads."""
+
+    hint = "Check the link and your connection."
+
+
 def _rebuild_route_refusal(cls, message, suggested_route):
     """Rebuild a `RouteRefusal` for `pickle`, `copy` and `deepcopy`: `suggested_route` is keyword-only."""
     return cls(message, suggested_route=suggested_route)

@@ -39,7 +39,9 @@ class TemplateKeyCase(RecipeCase):
 
     @staticmethod
     def old_shape(result):
-        return [w["message"] for w in result.get("warnings", []) if w["code"] == "OLD_SHAPE"]
+        # `status` and `brief` also give plain texts of their own in this list.
+        coded = [w for w in result.get("warnings", []) if isinstance(w, dict)]
+        return [w["message"] for w in coded if w["code"] == "OLD_SHAPE"]
 
 
 def readers(project):

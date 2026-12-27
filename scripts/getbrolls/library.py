@@ -29,6 +29,7 @@ from pathlib import Path
 from . import effects, json_read, labels, layout, logs, roteiro_frontmatter, versioning
 from ._paths import quote_arg, strict_exists
 from .errors import LockedError
+from .inspecting import topic_words
 from .memory import load_references
 from .models import now
 from .rules import home_dir
@@ -665,7 +666,7 @@ def search(term, limit=5, project=None):
         result = _off(**_scope(client), assets=[], queries=[], providers={}, preferences=[])
         logs.event(_log, logging.INFO, "library", action="search", entries=0, disabled=True)
         return result
-    wanted = _tokens(term)
+    wanted = topic_words(_tokens(term))
     data = load_index()
     # When the client also saved a shot, the copy without a client is hidden behind the client's copy.
     own = {a.get("asset_id") for a in data["assets"] if client and a.get("client") == client}

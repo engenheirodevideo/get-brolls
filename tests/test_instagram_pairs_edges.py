@@ -599,7 +599,36 @@ class BatchEdgeTests(QuietCase):
             self.assertEqual(0, ig.main(self.argv("--fail-on-duplicate-audio")))
         with patch.object(ig, "process_one", side_effect=hashed(lambda kw: "same")):
             self.assertEqual(1, ig.main(self.argv("--fail-on-duplicate-audio", "--output-dir", str(self.root / "o2"))))
-        self.assertIn("duplicate audio hash found", self.err.getvalue())
+        self.assertIn("ERROR: duplicate audio hash found", self.err.getvalue())
+
+    def test_the_summary_shows_the_repeated_audio_and_the_two_files(self):
+        def same(**kw):
+            return {"output": str(kw["output"]), "stem": kw["stem"], "audio_hash_sha256": "same"}
+
+        with patch.object(ig, "process_one", side_effect=same):
+            self.assertEqual(1, ig.main(self.argv("--fail-on-duplicate-audio", "--continue-on-error")))
+        summary = self.summary()
+        self.assertEqual(summary, json.loads(self.out.getvalue()), "the printed JSON and the file say the same")
+        self.assertEqual((1, 1, None), (summary["done"], summary["failed"], summary["stopped_by"]))
+        first, second = summary["results"]
+        self.assertEqual(("done", "failed"), (first["status"], second["status"]))
+        self.assertNotIn("reason", first)
+        for output in (first["output"], second["output"]):
+            self.assertIn(output, second["reason"])
+
+    def test_a_batch_that_stops_early_still_shows_the_repeated_audio(self):
+        stems = iter(("one", "two"))
+
+        def stops(**kw):
+            if next(stems, None) is None:
+                raise ig.CollectError("the disk is full")
+            return {"output": str(kw["output"]), "stem": kw["stem"], "audio_hash_sha256": "same"}
+
+        for kind in ("video", "audio"):
+            write_conf(self.root / "configs" / f"03_C_{kind}.conf", f"https://example.org/{kind}3")
+        with patch.object(ig, "process_one", side_effect=stops):
+            self.assertEqual(1, ig.main(self.argv("--fail-on-duplicate-audio")))
+        self.assertEqual(["done", "failed", "failed"], [item["status"] for item in self.summary()["results"]])
 
     def assert_refused(self, argv, message):
         """A setup refusal ends like every batch error: exit 1 and the message, never a traceback."""

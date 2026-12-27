@@ -77,10 +77,10 @@ class TextOnceTests(unittest.TestCase):
             self.text_once(ConnectionResetError(), time.monotonic() - 1)
         self.assertIn("within the time limit", str(caught.exception))
 
-    def test_a_connection_error_before_the_deadline_names_only_its_type(self):
+    def test_a_connection_error_before_the_deadline_says_what_happened_without_the_text_of_the_system(self):
         with self.assertRaises(ProviderError) as caught:
             self.text_once(ConnectionResetError("reset by 10.0.0.1"), time.monotonic() + 60)
-        self.assertIn("ConnectionResetError", str(caught.exception))
+        self.assertIn("the connection was dropped", str(caught.exception))
         self.assertNotIn("10.0.0.1", str(caught.exception))
 
 

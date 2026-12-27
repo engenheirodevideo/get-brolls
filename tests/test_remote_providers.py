@@ -234,6 +234,28 @@ class ProvidersTests(unittest.TestCase):
         self.assertEqual(item["rights"]["status"], "unknown")
         self.assertTrue(item["media_url"].endswith(".mp4"))
 
+    def test_nasa_credits_the_author_and_keeps_the_center(self):
+        """The center publishes the item; the author is another field, and material of third parties depends on it."""
+        cases = (
+            ({"photographer": "Rocket Lab", "center": "KSC"}, "Rocket Lab (KSC)"),
+            ({"secondary_creator": "NASA/JPL-Caltech", "center": "JPL"}, "NASA/JPL-Caltech"),
+            ({"photographer": "NASA/Bill Ingalls ", "center": "HQ"}, "NASA/Bill Ingalls (HQ)"),
+            ({"photographer": "One", "secondary_creator": "Two", "center": "GSFC"}, "Two, One (GSFC)"),
+            ({"photographer": "NASA/One", "secondary_creator": "NASA", "center": "GSFC"}, "NASA/One (GSFC)"),
+            ({"photographer": "SpaceX", "secondary_creator": "SpaceX"}, "SpaceX"),
+            ({"photographer": " ", "secondary_creator": None, "center": "JSC"}, "JSC"),
+            ({}, None),
+        )
+        for given, expected in cases:
+            meta = {"nasa_id": "photo-1", "title": "Space", "media_type": "image", **given}
+            answers = [{"collection": {"items": [{"data": [meta]}]}}, NASA_ASSETS] * 2
+            with self.subTest(given), patch.object(providers, "get_json", side_effect=answers):
+                found = providers.search("nasa", "space", 1)[0]
+                item = providers.resolve("https://images.nasa.gov/details/photo-1")
+                for row in (found, item):
+                    self.assertEqual(expected, row["creator"]["name"])
+                    self.assertEqual(expected, row["rights"]["attribution"])
+
     @patch.object(providers, "get_json")
     def test_a_nasa_details_page_resolves_as_an_image_candidate(self, get):
         """`search --provider nasa` existed and the page of the item was refused: there was no route."""
@@ -348,6 +370,27 @@ class HTTPTests(unittest.TestCase):
             response.read.side_effect = [b"complete", b""]
             http.download("https://example.org/video.mp4", target)
             self.assertEqual(target.read_bytes(), b"complete")
+
+    def test_the_license_address_of_commons_is_kept_as_https(self):
+        """Commons publishes many licenses with `http://` or `//`: the address goes to the credits, it is not opened."""
+        cases = (
+            ("http://artlibre.org/licence/lal/en", "https://artlibre.org/licence/lal/en"),
+            ("//creativecommons.org/licenses/by/4.0/", "https://creativecommons.org/licenses/by/4.0/"),
+            ("HTTP://example.org:80/l?x=1", "https://example.org/l?x=1"),
+            ("https://creativecommons.org/licenses/by/4.0", "https://creativecommons.org/licenses/by/4.0"),
+            ("http://127.0.0.1/license", None),
+            ("http://user:pass@example.org/license", None),
+            ("http://example.org:8080/license", None),
+            ("http://example.org/?token=secret", None),
+        )
+        for given, expected in cases:
+            answer = {"extmetadata": {"LicenseUrl": {"value": given}, "Other": {"value": "http://example.org/"}}}
+            with self.subTest(given):
+                scrubbed: Any = http._scrub(answer)
+                self.assertEqual(expected, scrubbed["extmetadata"]["LicenseUrl"]["value"])
+                self.assertIsNone(scrubbed["extmetadata"]["Other"]["value"], "only the license address is upgraded")
+        for odd in (None, 3, "http://example.org/", {"value": None}, {"value": ["http://example.org/"]}):
+            http._scrub({"LicenseUrl": odd})  # a shape that the API does not promise never breaks the answer
 
     def test_signed_url_is_not_publishable(self):
         self.assertIsNone(http.public_url("https://cdn.example.org/video.mp4?X-Amz-Signature=secret"))
@@ -500,6 +543,14 @@ COMMONS_FILE = {
 }
 
 
+class CapabilitiesTests(unittest.TestCase):
+    def test_every_source_whose_page_resolves_says_so(self):
+        """`providers` and `doctor` show this field: a source with `url_hosts` is a source that reads its own links."""
+        said = {name: found.resolve_url for name, found in providers.BUILTIN_CAPABILITIES.items() if found.url_hosts}
+        self.assertEqual(dict.fromkeys(said, True), said)
+        self.assertLessEqual({"nasa", "commons", "youtube", "instagram", "tiktok"}, set(said))
+
+
 class CommonsFilePageTests(unittest.TestCase):
     """Whoever already has the link to the file on Commons must be able to register it."""
 
@@ -523,6 +574,31 @@ class CommonsFilePageTests(unittest.TestCase):
             item = providers.resolve("https://commons.wikimedia.org/wiki/File:Apollo_11_Launch.webm")
         self.assertEqual("video", item["media"]["kind"])
         self.assertNotIn("asset_type", item)
+
+    def test_an_ogg_video_is_a_video_in_the_search_on_its_page_and_in_the_collection(self):
+        """Ogg video and Ogg sound have the same MIME: only `mediatype` tells them apart."""
+        payload = json.loads(json.dumps(COMMONS_FILE))
+        info = payload["query"]["pages"]["123"]["imageinfo"][0]
+        info.update({"mime": "application/ogg", "mediatype": "VIDEO", "duration": 16.0})
+        info["url"] = "https://upload.wikimedia.org/TrainJanis.ogv"
+        page = "https://commons.wikimedia.org/wiki/File:TrainJanis.ogv"
+        with patch.object(providers, "get_json", return_value=payload) as fetched:
+            item = providers.resolve(page)
+            self.assertIn("mediatype", fetched.call_args[0][1]["iiprop"].split("|"))
+            found = providers.search("commons", "train", 1, media="video")
+            self.assertIn("mediatype", fetched.call_args[0][1]["iiprop"].split("|"))
+            self.assertEqual([], providers.search("commons", "train", 1, media="image"))
+            fresh = providers.refresh(item)
+            self.assertIn("mediatype", fetched.call_args[0][1]["iiprop"].split("|"))
+        self.assertEqual(("video", 16.0), (item["media"]["kind"], item["media"]["duration_s"]))
+        self.assertEqual([item["id"]], [row["id"] for row in found])
+        self.assertEqual(info["url"], fresh["media_url"])
+        info["mediatype"] = "AUDIO"
+        with patch.object(providers, "get_json", return_value=payload):
+            self.assertEqual([], providers.search("commons", "train", 1))
+            for call in (lambda: providers.resolve(page), lambda: providers.refresh(item)):
+                with self.assertRaises(ValueError):
+                    call()
 
     @patch.object(providers, "get_json", return_value={"query": {"pages": {"-1": {"missing": ""}}}})
     def test_a_missing_file_says_so_instead_of_registering_nothing(self, _fetched):

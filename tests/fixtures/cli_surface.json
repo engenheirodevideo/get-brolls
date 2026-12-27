@@ -2917,7 +2917,7 @@
           "choices": null,
           "default": null,
           "dest": "creator",
-          "help": "Creator given for the source",
+          "help": "Name of who made it, when the source does not say it or you import a file",
           "nargs": null,
           "option_strings": [
             "--creator"

@@ -65,7 +65,7 @@ Besides the checkout and the plugin, getbrolls installs as a command: `uv tool i
 - **Secrets:** the environment of the steps does not carry `*_API_KEY`, `*_TOKEN` or `*_SECRET`, with one exception: `npm ci` receives `NPM_TOKEN`, which the `.npmrc` of a private registry usually reads.
 - **A broken venv rebuilds itself.** The venv only counts as ready if its Python still exists and imports yt-dlp (`python -I -c "import yt_dlp"`, with a short timeout). If the system Python was removed or updated, `setup` rebuilds the venv, and `setup --check`/`doctor` report yt-dlp as missing, even with another yt-dlp on the `PATH`.
 - **Which yt-dlp is used:** the one from the `GB_YTDLP_PATH` pin, then the one in the venv (the runtime venv or `GB_VENV_PATH`), then the one on the `PATH`. The Playwright CLI follows the same order: the runtime, then the `PATH`. In `setup --check`, `steps[ytdlp].found` is the one in use and `source` says where it came from (`env`, `venv` or `path`).
-- **`--upgrade ytdlp`:** `upgrade.status` is `upgraded` (yt-dlp, yt-dlp-ejs or both changed), `unchanged` (pip finished with the same versions, with the reason in `upgrade.warnings`; it exits with `0`) or `failed`. On failure, the venv is rebuilt at the pinned version and `setup` exits with `1`; if not even that works, the venv is removed and `setup` exits with `4`. `doctor` accepts the yt-dlp version that this command recorded and the recorded version of yt-dlp-ejs. If the marker does not record EJS, as in markers written by earlier versions, the installed EJS is accepted while the installed yt-dlp is the recorded one; otherwise, the original EJS pin applies. If a version differs, `doctor` reports `stale`. Run `getbrolls setup` to restore the pinned dependencies of the managed venv.
+- **`--upgrade ytdlp`:** `upgrade.status` is `upgraded` (yt-dlp, yt-dlp-ejs or both changed), `unchanged` (pip finished with the same versions, with the reason in `upgrade.warnings`; it exits with `0`) or `failed`. On failure, the venv is rebuilt at the pinned version and `setup` exits with `1`; if not even that works, the venv is removed and `setup` exits with `4`. `doctor` accepts the yt-dlp version that this command recorded and the recorded version of yt-dlp-ejs. If the marker does not record EJS, as in markers written by earlier versions, the installed EJS is accepted while the installed yt-dlp is the recorded one; otherwise, the original EJS pin applies. If any version differs from the pinned or recorded one, `doctor` reports `stale`, and `getbrolls setup` rebuilds the venv with the pinned versions. A venv that `--upgrade ytdlp` updated is not `stale`: `getbrolls setup` answers `already` and keeps the newer yt-dlp. **To go back to the pinned yt-dlp,** delete the `.venv` folder that `getbrolls setup --where venv` shows and run `getbrolls setup`.
 - **`--where`** shows where each part is and which one is in use, and installs nothing (`--where venv` or `--where tools` for just one). A folder that cannot be seen has `exists: null` and `problem` (`sem_permissao`, no permission, or `ilegivel`, unreadable); one that exists but does not open has `exists: true` and `problem: "sem_permissao"`.
 - **Python out of range:** below 3.11, `scripts/gb.py` and the installers stop with "getbrolls needs Python 3.11 or newer; you have X.Y" and code `4`. Above 3.14, the installers also stop with code `4`: put a Python from 3.11 to 3.14 first on the `PATH`.
 - **Two `setup` runs at the same time:** the second one stops with `error_code: "LOCKED"` and code `1`. The `runtime/<version>` folder can never be a link: `setup` refuses it.
@@ -269,7 +269,7 @@ The reference set is yt-dlp 2026.12.12, EJS 0.9.0 and Playwright CLI 0.1.21. Sin
 
 Dependency updates must come in through a PR, with a full installation and tests; Dependabot is configured to propose those changes weekly. Save your private settings before you update the skill and, if the dependencies change, test the route you use again. If you customized the runtime's `.tools/node_modules`, `npm ci` replaces that tree with the version recorded in the lockfile; keep your own tools outside the skill's managed folder.
 
-If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
+If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. When the source refuses the download (HTTP 403) or yt-dlp cannot run YouTube's player code, yt-dlp is usually out of date: the error names the command that updates it, `getbrolls setup --upgrade ytdlp` for the one that `setup` installed. When the source asks for a login, getbrolls stops: open the post in your own browser, bring your own copy with `resolve --file`, or choose another post; never give cookies or a password to yt-dlp. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
 
 ### Uninstall
 
@@ -424,7 +424,9 @@ Workflow: `search --provider youtube --query "..."` → `preview --candidate ID 
 
 Main route: **browser/Playwright → video CDN URL + audio CDN URL → curl → FFmpeg → ffprobe**. Read the section [Instagram in the browser](#instagram-browserplaywright-two-streams-and-mp4) and use the collector included in `scripts/getbrolls/instagram_pairs.py`.
 
-The joined MP4 comes in with `resolve --file --source-url --creator --shot`; then preview/review/fetch. The browser captures the streams; the script downloads/joins them. It does not require a key for the official Instagram API. The page may require a session. yt-dlp is also available through the full URL, if it works for that post; a failure of that route does not remove the browser workflow.
+The joined MP4 comes in with `resolve --file --source-url --creator --shot`; then preview/review/fetch. The browser captures the streams; the script downloads/joins them. It does not require a key for the official Instagram API. The page may require a session. yt-dlp is also available through the full URL, if it works for that post; a failure of that route does not remove the browser workflow. By link, the preview reads who posted (`creator`) in the same visit as the video; `resolve` does not ask the page for it.
+
+**Who made it.** `--creator NAME` works with `--url` as with `--file`: the name that you give takes the place of the one that the page says. When the page names nobody, `preview` and `permit` warn (`CREATOR_MISSING`). Before the approval, run the same `resolve` again with `--creator NAME`; the approval covers the name, so after it the name only enters a new insert (`--shot`).
 
 ## Source: TikTok
 
@@ -432,7 +434,7 @@ It takes a full URL `https://www.tiktok.com/@user/video/ID` and uses yt-dlp's Ti
 
 Find the URL in the browser; global TikTok search by keyword is not implemented. Short links must be opened in the browser to get the canonical URL. The existence of the extractor does not guarantee access to every video; test the real URL and record any session requirement/unavailability. See [Quality and evidence](QUALITY.md) for the known limits.
 
-Since 2.4.0, `resolve --url` of a TikTok post makes **one** metadata request to yt-dlp (`--dump-single-json --skip-download`) and already writes `title`, `creator.name`, `creator.handle` (the `@user`) and `media.duration_s`. Before that, the candidate came in as `TikTok · <id>` with a null creator and duration, and checkpoint C2 ("title, channel, duration") had nothing to list. The request is optional by design: if the page refuses (private post, blocked region, 429), the candidate is recorded all the same, with the fields empty and a warning in the diagnostics.
+Since 2.4.0, `resolve --url` of a TikTok post makes **one** metadata request to yt-dlp (`--dump-single-json --skip-download`) and already writes `title`, `creator.name`, `creator.handle` (the `@user`) and `media.duration_s`. Before that, the candidate came in as `TikTok · <id>` with a null creator and duration, and checkpoint C2 ("title, channel, duration") had nothing to list. The request is optional by design: if the page refuses (private post, blocked region, 429), the candidate is recorded all the same, with the fields empty and a warning in the diagnostics. A post whose page lists only sound (a photo post with music) comes with the warning `POST_WITHOUT_VIDEO`: choose another one.
 
 **How to find a profile's recent posts.** The embed page, `https://www.tiktok.com/embed/@user`, is the main public listing for finding recent posts without a session: it lists the profile's posts, with the id of each one in the HTML. Open that page in the browser, collect the ids you want and build the canonical URL of each one (`https://www.tiktok.com/@user/video/<id>`) to pass to `resolve --url`. The profile grid (`tiktok.com/@user`) requires a session; the embed page is the public listing. For that reason the grid is not visited when it asks for login. The embed page is a starting point for finding the address, not an authorization to use the post: the conditions of the post go through `permit`, as with any other source. **Stop condition:** a login, a CAPTCHA or challenge, an explicit refusal or a request limit on any page, profile or embed, is a stop. Stop, tell the person and ask for the URLs of the posts; do not switch routes to get around the requirement.
 
@@ -450,13 +452,13 @@ Diagnostics: `getbrolls providers`. A credential failure does not trigger scrapi
 
 ## Source: Wikimedia Commons
 
-The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
+The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file, with the address of the license as `https://`. An Ogg video (`.ogv`) counts as a video; Ogg sound does not. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
 
 Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
 ## Source: NASA
 
-The public Images API queries videos (MP4 assets) and photos (JPG/PNG/TIFF); a photo gets the same still preview with no range as on Commons. Third-party authorship and conditions must be checked before permit. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
+The public Images API queries videos (MP4 assets) and photos (JPG/PNG/TIFF); a photo gets the same still preview with no range as on Commons. The creator is who the archive credits, with the NASA center that publishes the item: `Author (CENTER)`; the center alone appears only when the archive names nobody. Third-party authorship and conditions must be checked before permit. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
 
 Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
@@ -890,7 +892,7 @@ Download and organize Reels in the getbrolls workflow: capture direct CDN URLs a
 
 Use it when:
 
-- `yt-dlp` fails on Instagram with `empty media response` even with cookies.
+- `yt-dlp` fails on Instagram with `empty media response`.
 - There are curl configs generated by a browser or devtools for Reels.
 - You suspect duplicate or swapped audio in a local MP4.
 - You need to download Reels again, in an organized way, before you transcribe or reuse the material.
@@ -967,7 +969,7 @@ Use `--no-prefer-config-output` when the file named by `output =` is suspicious 
 
 ### Duplicate audio gate
 
-Always use `--fail-on-duplicate-audio` in a batch. This gate extracts the AAC from the outputs and fails if two final MP4s have the same audio sha256, so that different videos do not receive the same stream by mistake.
+Always use `--fail-on-duplicate-audio` in a batch. This gate extracts the AAC from the outputs and fails if two final MP4s have the same audio sha256, so that different videos do not receive the same stream by mistake. In the summary, the second file is `failed` and its `reason` names the two files; the batch ends with exit code 1.
 
 For a manual audit:
 

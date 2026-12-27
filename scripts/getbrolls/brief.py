@@ -95,7 +95,25 @@ _PRINT_OR_STILL = re.compile(
 STILL_NOUNS = ("photo", "photograph", "image", "picture", "portrait", "screen shot", "screen grab", "screen capture")
 _STILL_NOUN = re.compile(
     r"(?<!motion )(?<!moving )(?<!picture in )(?<!picture-in-)\b(?:" + "|".join(STILL_NOUNS) + r")s?\b"
-    r"(?!-)(?! in picture\b)(?! (?:shoot|session|video|clip|footage|format|mode|orientation)s?\b)"
+    r"(?!-)(?! in picture\b)(?! (?:shoot|session|video|clip|footage|format|mode|orientation|frame|booth|studio|album"
+    r"|stabili[sz]er|stabili[sz]ation|sensor|editor|editing|photographer|painter)s?\b)"
+)
+# A photo that somebody makes on screen (`a tourist taking a photo`, `posing for a portrait`) is an action, and one
+# that the phrase denies (`footage of the launch, not a photo`) is not wanted: neither asks for a still image. The
+# words between the verb and the photo never cross a preposition (`taking off in a photo`). In English, `no` denies
+# only the English nouns: in Portuguese it means "in the" (`no print`).
+_NOUNS = "|".join(STILL_NOUNS)
+_NOT_ASKED = re.compile(
+    r"\b(?:tak(?:e|es|ing)|took|shoot(?:s|ing)?|snap(?:s|ping)|captur(?:es|ing)|mak(?:es|ing)|(?:poses|posing|sits"
+    r"|sitting) for) (?:(?:lots|plenty|dozens|hundreds|a lot|a couple|a series) of )?"
+    r"(?:(?!(?:in|on|from|of|and|with|at|by|as|for|to|near|into)\b)(?:black and white|[\w'-]+) ){0,3}"
+    rf"(?:{_NOUNS})s?\b"
+    r"|(?:\bnot|n['\u2019]t|\bwithout|\binstead of|\brather than) (?:an? |the |any )?(?:still )?"
+    rf"(?:{_NOUNS}|still|screenshot)s?\b"
+    rf"|\bno (?:still )?(?:{_NOUNS})s?\b"
+    r"|\b(?:tirando|batendo|fazendo|posando para) (?:\w+ ){0,2}(?:fotos?|fotografias?|retratos?)\b"
+    r"|\bfotografando\b"
+    r"|\b(?:não|sem|em vez de) (?:é )?(?:uma? |a |o )?(?:fotos?|fotografias?|retratos?|screenshots?|stills?)\b"
 )
 # Words that do not narrow any search; sending them only uses up room in the limit.
 # Left out on purpose, because they do narrow some searches: `by` (CC BY), `if` (IF, a school), `about` (the About
@@ -509,6 +527,7 @@ def wants_a_still(beat):
     if str(beat.get("asset_type") or "").startswith("image"):
         return True
     haystack = "\n".join(str(beat.get(key) or "") for key in ("target", "notes")).lower()
+    haystack = _NOT_ASKED.sub(" ", haystack)
     return any(word in haystack for word in STILL_WORDS) or any(
         pattern.search(haystack) for pattern in (_PRINT_OR_STILL, _STILL_NOUN)
     )

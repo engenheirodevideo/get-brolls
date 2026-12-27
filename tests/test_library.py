@@ -262,6 +262,17 @@ class LibraryCommandTests(LibraryBase):
         self.assertTrue(found["rights_not_transferable"])
         self.assertEqual(1, len(found["queries"]))
 
+    def test_a_search_does_not_match_by_the_words_that_every_sentence_has(self):
+        env = {"GB_HOME": str(self.home)}
+        run_cli("init-rules", "--project", self.project, env=env)
+        for query in ("the crew of the ship", "rocket launching"):
+            run_cli(
+                *("learn", "--project", self.project, "--query", query, "--provider", "youtube", "--outcome", "hit"),
+                env=env,
+            )
+        found = run_cli("library", "--project", self.project, "--search", "the smoke of the rocket", env=env)
+        self.assertEqual(["rocket launching"], [q["query"] for q in found["queries"]])
+
     def test_search_appends_hints_and_records_a_failed_provider(self):
 
         args = build_parser().parse_args(

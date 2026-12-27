@@ -11,6 +11,7 @@ from .fetch_commands import preview_files
 from .media import probe
 from .models import id_stem
 from .rendering import render
+from .runtime import record_warning
 from .summaries import _count
 
 _log = logs.get("commands")
@@ -95,33 +96,42 @@ def _byte_size(size):
 
 
 def inspect_warnings(probe_data, query=None):
-    """Warnings about the source itself: what usually becomes rework after the preview."""
+    """Warnings about the source itself, `{code, message}`: what usually becomes rework after the preview."""
     found = []
     language = language_warning(probe_data, query)
     if language:
-        found.append(language)
+        found.append({"code": "CAPTIONS_LANGUAGE", "message": language})
     duration = probe_data.get("duration_s")
     if duration and float(duration) > LONG_SOURCE_S:
-        found.append(f"long source: {round(float(duration) / 60)} min")
+        found.append({"code": "LONG_SOURCE", "message": f"long source: {round(float(duration) / 60)} min"})
     haystack = " ".join([str(probe_data.get("title") or ""), *(probe_data.get("tags") or [])])
     if _THREE_SIXTY.search(haystack):
-        found.append("360° video")
+        found.append({"code": "VIDEO_360", "message": "360° video"})
     downloaded = probe_data.get("downloaded_bytes")
     if downloaded and probe_data.get("local_copy"):
         # Plugin route: the file arrived through the route (a local copy or the plugin's own
         # download), not through a download by the core; "download ... (0.0 MB)" was confusing.
-        found.append(
+        text = (
             f"this source has no public metadata, so the analysis used the local copy of the file "
             f"({_byte_size(downloaded)}) that the route {probe_data['local_copy']} brought to the private cache"
         )
+        found.append({"code": "LOCAL_COPY_READ", "message": text})
     elif downloaded:
         # This source has no metadata page: the analysis only exists because the whole
         # file came. Stating the price avoids paying it again without noticing.
-        found.append(
+        text = (
             f"this source has no public metadata, so the analysis had to download the "
             f"whole file ({downloaded / (1024 * 1024):.1f} MB) to the private cache"
         )
+        found.append({"code": "WHOLE_FILE_DOWNLOADED", "message": text})
     return found
+
+
+def _recorded(warnings):
+    """The same list, with each warning also in the event of the command."""
+    for warning in warnings:
+        record_warning(warning["code"], warning["message"])
+    return warnings
 
 
 def _inspect_target(ledger, args):
@@ -220,7 +230,7 @@ def inspect_source(ledger, args, config=None):
     return {
         # Verdict first, as in the other commands: how many windows and which is the best.
         "summary": inspect_summary(windows, probe_data, cap, args.query),
-        "warnings": inspect_warnings(probe_data, args.query),
+        "warnings": _recorded(inspect_warnings(probe_data, args.query)),
         "candidate": c["id"] if c is not None else None,
         "url": url,
         "title": probe_data.get("title"),
@@ -339,7 +349,7 @@ def inspect_summary(windows, probe, cap=0.0, query=None):  # pylint: disable=red
         # that `preview` would refuse right after.
         line += f" A preview accepts up to {cap:g} s at a time (GB_PREVIEW_MAX_SECONDS)."
     for warning in inspect_warnings(probe, query):
-        line += f" Warning: {warning}."
+        line += f" Warning: {warning['message']}."
     return {
         "line": line,
         "next": (

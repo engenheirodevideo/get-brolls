@@ -22,6 +22,35 @@ from getbrolls.ledger import Ledger
 from getbrolls.runtime import OperationError, audited, internal_error_text
 
 
+class WarningsOfTheResultTests(unittest.TestCase):
+    """A warning recorded on the way never takes the place of what the command itself says in `warnings`."""
+
+    def result(self, own, *recorded):
+        def execute(_args):
+            for code, message in recorded:
+                runtime.record_warning(code, message)
+            return {"warnings": own}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "proj"
+            (project / "brolls").mkdir(parents=True)
+            return audited(argparse.Namespace(command="status", project=str(project)), execute)["warnings"]
+
+    def test_the_texts_of_the_command_stay_before_the_recorded_warnings(self):
+        shadowed = {"code": "ENV_FILE_SHADOWED", "message": "two files"}
+        self.assertEqual(["the key is missing", shadowed], self.result(["the key is missing"], shadowed.values()))
+        self.assertEqual(["the key is missing"], self.result(["the key is missing"]))
+        self.assertEqual([shadowed], self.result([], shadowed.values()))
+
+    def test_a_warning_that_the_command_also_returns_comes_once(self):
+        long = {"code": "LONG_SOURCE", "message": "long source: 207 min"}
+        ytdlp = ("YTDLP_WARNING", "slow")
+        self.assertEqual(
+            [{"code": "YTDLP_WARNING", "message": "slow"}, long], self.result([long], ytdlp, long.values())
+        )
+        self.assertEqual([long], self.result([long["message"]], long.values()))
+
+
 class InternalErrorClassificationTests(unittest.TestCase):
     def _args(self, project):
         return argparse.Namespace(command="status", project=str(project))

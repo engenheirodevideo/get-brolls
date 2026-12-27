@@ -199,53 +199,150 @@ def command():
     return args
 
 
+# yt-dlp paints part of its text even when nobody reads it in a terminal (the stack of its JavaScript runtime).
+_ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+# YouTube hands every player a JavaScript puzzle (yt-dlp says "n challenge"), and only a current yt-dlp solves it.
+_PUZZLE_RE = re.compile(r"\b(?:n|sig) challenge\b", re.IGNORECASE)
+# What yt-dlp advises to whoever runs it by hand, never passed on: this skill does not hand the person's session or
+# password to a program, does not go around a region block, and updates yt-dlp by its own command (`_update_advice`).
+_ADVICE_RE = re.compile(
+    r"cookie|--(?:username|password|netrc|twofactor|video-password|proxy)\b|\bvpn\b|report this issue|yt-dlp -U\b",
+    re.IGNORECASE,
+)
+_SENTENCE_END = re.compile(r"(?<=[.;!?])\s+")
+
+
+def _without_advice(line):
+    """`line` without the sentences of `_ADVICE_RE`; empty when nothing else is left in it."""
+    if not _ADVICE_RE.search(line):
+        return line
+    kept = " ".join(part for part in _SENTENCE_END.split(line) if not _ADVICE_RE.search(part)).rstrip(" ;")
+    return "" if kept.upper() in ("ERROR:", "WARNING:") else kept
+
+
+def _own_words(stderr):
+    """What yt-dlp says about the failure: no color code, no secret, no stack of the puzzle and no advice of its own.
+
+    Redacted whole before any cut: a sentence that goes away must not leave half a secret behind."""
+    lines, stack = [], False
+    for line in redact(_ANSI_RE.sub("", stderr or ""), limit=None).splitlines():
+        if stack and line[:1].isspace():
+            continue
+        stack = line.startswith("WARNING") and _PUZZLE_RE.search(line) is not None
+        if not stack:
+            lines.append(_without_advice(line))
+    return "\n".join(lines)
+
+
 def _with_tail(message, stderr):
-    tail = stderr_tail(stderr)
+    tail = stderr_tail(_own_words(stderr))
     return f"{message}; stderr: {tail}" if tail else message
 
 
+def _update_advice():
+    """How to update the yt-dlp in use, as an instruction. `setup --upgrade` only reaches the one that `setup` made."""
+    pinned = False
+    try:
+        _exe, source = ytdlp_in_use()
+        pinned = venv_override() is not None
+    except ValueError:
+        source = None  # a pin that points nowhere: whoever runs yt-dlp already says so
+    if source == "env":
+        return "update the yt-dlp that GB_YTDLP_PATH points to"
+    if source == "path":
+        return (
+            "update the yt-dlp of your PATH the way you installed it, "
+            f"or run `{_paths.cli_hint('setup')}` to install the one of getbrolls"
+        )
+    if pinned:
+        return "update the yt-dlp of the venv in GB_VENV_PATH"
+    return f"run `{_paths.cli_hint('setup', '--upgrade', 'ytdlp')}`"
+
+
+def _puzzle_text():
+    """yt-dlp did not solve YouTube's puzzle: why that matters, and what makes it solve the next one."""
+    if not (_paths.which("deno") or _paths.which("node")):
+        fix = "it needs a JavaScript runtime: install Node.js 22 or newer"
+    else:
+        fix = f"it is probably out of date: {_update_advice()}"
+    return f"yt-dlp could not run YouTube's player code, so formats may be missing or refused; {fix}."
+
+
+# The page of the login itself, before the rate limit: "redirected to the login page. You have exceeded the
+# rate-limit for accessing posts anonymously" is a wall, and waiting does not open it.
+_LOGIN_PAGE_RE = re.compile(r"redirected to the login page", re.IGNORECASE)
 # "login"/"sign in" alone is too broad (matches unrelated text); only these phrases mean auth is required.
-_LOGIN_RE = re.compile(r"sign in to confirm|login required", re.IGNORECASE)
+_LOGIN_RE = re.compile(
+    r"sign in to confirm|please sign in|login required|requir(?:es|ing) login|\blog in (?:to|for)\b|"
+    r"\blog into an account\b|without being logged.in|only available (?:for|to) registered users|"
+    r"\brestricted video\b|join this channel to get access",
+    re.IGNORECASE,
+)
+# yt-dlp closes the error of any other login wall with this advice (a warning may have it too, and is no wall).
+_LOGIN_ADVICE_RE = re.compile(r"^ERROR.*--cookies", re.IGNORECASE | re.MULTILINE)
 # Anchored to real HTTP 429 context, not any standalone "429" (e.g. an ffmpeg "fps= 429" counter).
 _RATE_RE = re.compile(r"http error 429|429[:\s]+too many requests|rate.?limit", re.IGNORECASE)
-# "\bremoved\b" alone also matched yt-dlp's own "removed temporary file" cleanup message;
-# require it to describe the video itself, not an unrelated file operation.
-_UNAVAILABLE_RE = re.compile(r"\bprivate\b|\bunavailable\b|\bvideo (?:has been |was )?removed\b", re.IGNORECASE)
+_GEO_RE = re.compile(r"available (?:in|from) your (?:country|location)|geo.?restrict", re.IGNORECASE)
+_FORBIDDEN_RE = re.compile(r"http error 403|\b403[:\s]+forbidden", re.IGNORECASE)
+# Sentences about the post itself: the bare words are also in a path (macOS has a `/private` folder), in "Service
+# Unavailable" and in yt-dlp's own "removed temporary file".
+_UNAVAILABLE_RE = re.compile(
+    r"\bprivate video\b|\b(?:video|post|account|content) (?:(?:is|was|has been|currently) )*"
+    r"(?:private|unavailable|not available|no longer available|removed|deleted)\b",
+    re.IGNORECASE,
+)
+LOGIN_REQUIRED = (
+    "The source requires a signed-in session, and getbrolls stops there. What you can do by hand: open the post in "
+    "your own browser to see if it still exists; bring your own copy of it with `resolve --file FILE --source-url URL "
+    "--creator NAME`; or choose another post or another source."
+)
 
 
-def _classify_ytdlp_error(exc):
-    stderr = exc.stderr or ""
+def _classify_ytdlp_error(exc):  # noqa: C901, PLR0912 - one branch per kind of failure, in order of precedence
+    # pylint: disable=too-many-branches
+    stderr = _ANSI_RE.sub("", exc.stderr or "")
     detail = stderr.lower()
-    if _RATE_RE.search(detail):
+    if _LOGIN_PAGE_RE.search(detail):
+        category, message = "login_required", LOGIN_REQUIRED
+    elif _RATE_RE.search(detail):
         category = "rate_limit"
         message = "the source's request limit (429); wait and try again"
     elif "ip address is blocked" in detail:
         category = "ip_blocked"
         message = "The source blocked the IP of this network for this post; the download did not finish."
-    elif "not available in your country" in detail:
+    elif _GEO_RE.search(detail):
         category = "geo_block"
         message = "The video is blocked in this region (geo-block)."
-    elif "requested format is not available" in detail:
-        category = "format_unavailable"
-        message = "The requested format is not available for this source."
     elif "unsupported url" in detail:
         category = "unsupported_url"
         message = "yt-dlp does not support this URL."
     elif _LOGIN_RE.search(detail):
-        category = "login_required"
-        message = (
-            "The source requires a signed-in session. "
-            "Use the authorized browser, following the guide for this platform."
-        )
+        category, message = "login_required", LOGIN_REQUIRED
     elif _UNAVAILABLE_RE.search(detail):
         category = "unavailable"
         message = "The video is not available, is private or was removed."
+    elif _LOGIN_ADVICE_RE.search(stderr):
+        category, message = "login_required", LOGIN_REQUIRED
+    elif _PUZZLE_RE.search(detail):
+        category = "outdated"
+        message = f"The download did not finish: {_puzzle_text()} Then try again."
+    elif _FORBIDDEN_RE.search(detail):
+        category = "forbidden"
+        message = (
+            "The source refused the download (HTTP 403). With a public video, this usually means that yt-dlp is out "
+            f"of date: {_update_advice()} and try once more. If it is refused again, choose another video."
+        )
+    elif "requested format is not available" in detail:
+        category = "format_unavailable"
+        message = "The requested format is not available for this source."
     else:
         category = "unknown"
         message = (
             "yt-dlp did not finish the extraction; check that the post is available "
             "and follow the guide for this platform."
         )
+        if "yt-dlp -u" in detail:  # its closing line for a page that it no longer knows how to read
+            message += f" If the post opens in your browser, yt-dlp may be out of date: {_update_advice()}."
     error = ProviderError(_with_tail(message, stderr))
     # Category returned alongside the error (not attached to it — ProviderError is owned
     # by http.py) so `run()` can log it as `class=` without re-parsing stderr or changing
@@ -254,16 +351,24 @@ def _classify_ytdlp_error(exc):
 
 
 def _extract_warnings(stderr):
-    """WARNING lines, with indented continuation lines folded into the warning they wrap."""
+    """WARNING lines, with indented continuation lines folded into the warning they wrap.
+
+    The ones about YouTube's puzzle (up to 2 KB of JavaScript stack each) become a single line with the way out."""
     warnings = []
-    for raw_line in (stderr or "").splitlines():
+    for raw_line in _ANSI_RE.sub("", stderr or "").splitlines():
         if raw_line.strip().upper().startswith("WARNING"):
             warnings.append(raw_line.strip())
         elif raw_line[:1].isspace() and raw_line.strip() and warnings:
             # An indented line with no "WARNING" prefix of its own is a continuation of
             # the previous warning (yt-dlp wraps long warnings this way), not a new one.
             warnings[-1] = f"{warnings[-1]} {raw_line.strip()}"
-    return [labels.for_log(redact(w, limit=None), REDACT_LIMIT) for w in warnings]  # redact and label, then cut
+    kept = []
+    for w in warnings:
+        # Redact and label the whole text, then cut.
+        text = _puzzle_text() if _PUZZLE_RE.search(w) else labels.for_log(_without_advice(redact(w, limit=None)))
+        if text and text not in kept:
+            kept.append(text)
+    return [text[:REDACT_LIMIT] for text in kept]
 
 
 def _log_subprocess(op, started, *, status, exit_code):
@@ -405,6 +510,37 @@ def relevant_langs(data, langs):
     return listed[:MAX_SUBTITLE_LANGS], len(every)
 
 
+def page_creator(data):
+    """Who posted, `{name, handle, url}`, from the metadata of yt-dlp; what the page does not say is `None`.
+
+    YouTube gives the `@handle` in `uploader_id`. There, TikTok and Instagram give the number of the account: the
+    handle is the `uploader` of TikTok and the `channel` of Instagram, which comes without an address."""
+    # A list or an object in one of these fields is not a name; a number may be the one of the account.
+    data = {field: str(value) for field, value in data.items() if value and isinstance(value, (str, int))}
+    source = (data.get("extractor_key") or data.get("extractor") or "").lower()
+    url = data.get("uploader_url") or data.get("channel_url")
+    handle = data.get("uploader_id") or data.get("channel_id") or ""
+    if handle.isdigit():
+        account = data.get("channel" if source.startswith("instagram") else "uploader") or ""
+        handle = f"@{account}" if re.fullmatch(r"[.-]*\w[\w.-]*", account) else ""
+        if handle and source.startswith("instagram"):
+            url = url or f"https://www.instagram.com/{account}/"
+    name = (data.get("uploader") or data.get("channel") or "").strip()
+    return {"name": name or None, "handle": handle or None, "url": public_url(url)}
+
+
+def _sound_only(data):
+    """The page has media and none of it has a picture: a photo post of TikTok gives only its music."""
+    formats = [v for v in data.get("formats") or [] if isinstance(v, dict)]
+    return any(v.get("acodec") not in (None, "none") for v in formats) and all(
+        v.get("vcodec") == "none" for v in formats
+    )
+
+
+# A post without a picture: `resolve` warns, `preview` refuses.
+SOUND_ONLY = "This post has only sound, without a video track, so there is nothing to preview or cut."
+
+
 def metadata(url):
     """Title, creator and duration of the page, in a single request and without downloading media.
 
@@ -429,14 +565,16 @@ def metadata(url):
     if not isinstance(data, dict):
         record_warning("YTDLP_WARNING", "no metadata came from this page: yt-dlp returned metadata that is not valid.")
         return {}
+    # Without the player code, yt-dlp may list only part of the formats: that says nothing about the post.
+    if _sound_only(data) and _puzzle_text() not in warnings:
+        record_warning("POST_WITHOUT_VIDEO", f"{SOUND_ONLY} Choose another post.")
     duration = data.get("duration")
-    # TikTok's `uploader_id` already comes as `@handle`; YouTube's is the id of the channel.
-    handle = data.get("uploader_id") or data.get("channel_id")
+    creator = page_creator(data)
     return {
         "title": data.get("title") or data.get("fulltitle") or None,
-        "creator": data.get("uploader") or data.get("channel") or None,
-        "handle": str(handle) if handle else None,
-        "creator_url": data.get("uploader_url") or data.get("channel_url") or None,
+        "creator": creator["name"],
+        "handle": creator["handle"],
+        "creator_url": creator["url"],
         "duration_s": float(duration) if isinstance(duration, (int, float)) else None,
     }
 
@@ -671,8 +809,21 @@ def cut_local(source, output, start, end):
     media_run(["ffmpeg", "-v", "error", *_local_input(output), "-f", "null", "-"], op="decode_check")
 
 
-def download_segment(url, target, start, end, referer=None):
+def _written_metadata(folder):
+    """The metadata that yt-dlp wrote next to the video (`--write-info-json`); empty when it cannot be read."""
+    for path in sorted(Path(folder).glob("*.info.json")):
+        with contextlib.suppress(OSError, ValueError):
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(data, dict):
+                return data
+    return {}
+
+
+def download_segment(url, target, start, end, referer=None, *, creator=None):  # noqa: PLR0913  # pylint: disable=too-many-arguments
     """Download `[start, end]` of a social page to `target` (without overwriting).
+
+    `creator`, an empty dictionary, receives what the page says about who posted (`page_creator`), read in the same
+    visit as the video.
 
     The delivered duration is not checked here: the caller (`acquisition`) applies the same
     range rule as for the other sources, including the `tolerant` of the scan."""
@@ -680,6 +831,8 @@ def download_segment(url, target, start, end, referer=None):
 
     # Only recognized social pages, never a user-provided command or arbitrary URL.
     via = _referer_args(referer)
+    if creator is not None:
+        via += ["--write-info-json", "--no-write-playlist-metafiles"]
     source, open_web = _ytdlp_target(url)
     if not all(math.isfinite(v) for v in (start, end)) or start < 0 or end <= start:
         raise ProviderError("The range is not valid for a social download.")
@@ -698,6 +851,8 @@ def download_segment(url, target, start, end, referer=None):
             )
         for w in warnings:
             record_warning("YTDLP_WARNING", w)
+        if creator is not None:
+            creator.update(page_creator(_written_metadata(folder)))
         if open_web:
             cut_local(fetched, output, start, end)
         else:

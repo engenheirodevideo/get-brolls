@@ -29,7 +29,10 @@ KEYS = {
 def _key(provider):
     key = os.environ.get(KEYS[provider])
     if not key:
-        raise ProviderError(f"Set {KEYS[provider]} to search on {provider}")
+        raise ProviderError(
+            f"Put {KEYS[provider]} in the `.env` file (`$GB_HOME/.env`, default `~/.getbrolls/.env`) or in the "
+            f"environment to use {provider}"
+        )
     return key
 
 
@@ -110,12 +113,14 @@ BUILTIN_CAPABILITIES = {
     ),
     "commons": ProviderCapabilities(
         search=True,
+        resolve_url=True,
         media_kinds=("video", "image"),
         transport="commons",
         url_hosts=("commons.wikimedia.org", "commons.m.wikimedia.org"),
     ),
     "nasa": ProviderCapabilities(
         search=True,
+        resolve_url=True,
         media_kinds=("video", "image"),
         transport="nasa",
         url_hosts=("images.nasa.gov", "www.images.nasa.gov"),
@@ -354,6 +359,15 @@ def _commons_api(params, cache_ttl=0):
     return data
 
 
+def _commons_kind(info):
+    """`image`, `video` or `None` (sound, document) for a Commons file. Its MIME for an Ogg video is `application/ogg`,
+    the same as for Ogg sound: only `mediatype` tells the two apart."""
+    mime = str(info.get("mime") or "")
+    if mime.startswith("image/"):
+        return "image"
+    return "video" if mime.startswith("video/") or info.get("mediatype") == "VIDEO" else None
+
+
 def _commons(query, limit, media="any"):
     kinds = {"image": "bitmap", "video": "video"}.get(media)
     data = _commons_api(
@@ -363,15 +377,15 @@ def _commons(query, limit, media="any"):
             "gsrnamespace": 6,
             "gsrlimit": limit,
             "prop": "imageinfo",
-            "iiprop": "url|size|mime|extmetadata",
+            "iiprop": "url|size|mime|mediatype|extmetadata",
             "iiurlwidth": 640,
         },
     )
-    wanted = {"image": ("image/",), "video": ("video/",)}.get(media, ("video/", "image/"))
+    wanted = (media,) if media in ("image", "video") else ("image", "video")
     out = []
     for row in data.get("query", {}).get("pages", {}).values():
         info = (row.get("imageinfo") or [{}])[0]
-        if not info.get("mime", "").startswith(wanted):
+        if _commons_kind(info) not in wanted:
             continue
         out.append(_commons_item(row, info))
     return out
@@ -392,12 +406,12 @@ def _commons_item(row, info):
         public_url(field("LicenseUrl")),
         field("Attribution") or field("Artist"),
     )
-    mime = str(info.get("mime") or "")
+    kind = _commons_kind(info)
     duration = None
-    if mime.startswith("image/"):
+    if kind == "image":
         item["media"]["kind"] = "image"
         item["asset_type"] = "image"
-    elif mime.startswith("video/"):
+    elif kind == "video":
         item["media"]["kind"] = "video"
         # `iiprop=size` already brings the duration of the video: with it, `inspect` does not have
         # to download the whole file just to find out how long it is.
@@ -418,7 +432,7 @@ def _commons_file(title):
         {
             "titles": title,
             "prop": "imageinfo",
-            "iiprop": "url|size|mime|extmetadata",
+            "iiprop": "url|size|mime|mediatype|extmetadata",
             "iiurlwidth": 640,
         },
         cache_ttl=86400,
@@ -428,10 +442,27 @@ def _commons_file(title):
     info = (row.get("imageinfo") or [{}])[0]
     if row.get("missing") is not None or not info.get("url") or not row.get("pageid"):
         raise ProviderError(f"Commons does not have the file {title!r}; check the address of the page.")
-    mime = str(info.get("mime") or "")
-    if not mime.startswith(("video/", "image/")):
+    if _commons_kind(info) is None:
         raise ProviderError(f"The file {title!r} is not a video or an image; Commons also keeps sound and documents.")
     return _commons_item(row, info)
+
+
+def _nasa_creator(meta):
+    """Who the archive credits for the item, with the NASA center that publishes it: `Author (CENTER)`.
+
+    The center alone is not the author: the archive also keeps material of other people (`photographer`,
+    `secondary_creator`), which has its own conditions of use."""
+    creator, photographer, center = (_text(meta.get(key)) for key in ("secondary_creator", "photographer", "center"))
+    if names_part(photographer, creator):
+        author = photographer
+    else:
+        author = creator if names_part(creator, photographer) else f"{creator}, {photographer}"
+    return (author if names_part(author, center) else f"{author} ({center})" if author else center) or None
+
+
+def names_part(whole, part):
+    """`whole` has `part` as whole words: `NASA/JPL-Caltech` names `JPL`. An empty part is in every name."""
+    return not part or re.search(rf"(?<!\w){re.escape(part)}(?!\w)", whole, re.IGNORECASE) is not None
 
 
 def _nasa(query, limit, media="any"):
@@ -458,7 +489,7 @@ def _nasa(query, limit, media="any"):
             meta.get("title") or ident,
             "https://images.nasa.gov/details/" + quote(ident, safe=""),
         )
-        item["creator"]["name"] = meta.get("secondary_creator") or meta.get("center")
+        item["creator"]["name"] = _nasa_creator(meta)
         # Without this the search report showed `media.kind: None` for every NASA item.
         item["media"]["kind"] = kind
         if kind == "image":
@@ -550,7 +581,7 @@ def _nasa_details(ident):
         meta.get("title") or nasa_id,
         "https://images.nasa.gov/details/" + quote(nasa_id, safe=""),
     )
-    item["creator"]["name"] = meta.get("secondary_creator") or meta.get("center")
+    item["creator"]["name"] = _nasa_creator(meta)
     _license(
         item,
         "Check the NASA conditions and the creator of the item",
@@ -781,13 +812,13 @@ def _refresh_builtin(item):
     elif name == "nasa":
         return _nasa_refresh(current, ident)
     elif name == "commons":
-        data = _commons_api({"pageids": ident, "prop": "imageinfo", "iiprop": "url|mime"})
+        data = _commons_api({"pageids": ident, "prop": "imageinfo", "iiprop": "url|mime|mediatype"})
         pages = data.get("query", {}).get("pages", {})
         info = (pages.get(ident, {}).get("imageinfo") or [{}])[0]
         # The search returns photos and videos; the renewed file has to be of the same type
-        # that the person saw and approved. With only `video/*`, no photo could be collected.
-        wanted = "image/" if (item.get("media") or {}).get("kind") == "image" else "video/"
-        media_url = public_url(info.get("url")) if info.get("mime", "").startswith(wanted) else None
+        # that the person saw and approved. With only videos, no photo could be collected.
+        wanted = "image" if (item.get("media") or {}).get("kind") == "image" else "video"
+        media_url = public_url(info.get("url")) if _commons_kind(info) == wanted else None
         if not media_url:
             raise ProviderError("The file is no longer available at the source")
         current["media_url"] = media_url

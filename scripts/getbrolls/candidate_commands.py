@@ -4,7 +4,7 @@ import logging
 
 from . import logs
 from .config import CAP_EPSILON
-from .fetch_commands import _apply_fetch, preview_files, reference_poster
+from .fetch_commands import _apply_fetch, preview_files, reference_poster, warn_missing_creator
 from .inspect_commands import _validate_scan_flags, scan_candidate
 from .models import approve, change_asked, now, pending_approval, rejected_output, set_segment, signature
 from .rendering import render
@@ -431,6 +431,7 @@ def _apply_permit(c, args, rules):
     # The same `permit` again adds nothing: credits.md and ORIGEM.md would repeat the sentence.
     if evidence not in c["rights"]["evidence"]:
         c["rights"]["evidence"].append(evidence)
+    warn_missing_creator(c)
     return permit_route, permit_preset_name
 
 
@@ -483,6 +484,7 @@ def _apply_preview(c, args, ledger, config):
         c.pop("review", None)
         c["state"] = "awaiting_approval" if c.get("local_path") else "reference_only"
         approval_invalidated = True
+    warn_missing_creator(c)
     return preview_mode, approval_invalidated
 
 

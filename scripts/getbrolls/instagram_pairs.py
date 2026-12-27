@@ -486,6 +486,24 @@ def _record_failure(
     return None, None
 
 
+def _fail_repeated_audio(results: list[dict]) -> None:
+    """`--fail-on-duplicate-audio`: a finished pair with the audio of an earlier one is `failed`, with both files."""
+    seen: dict[str, str] = {}
+    for item in results:
+        digest = item.get("audio_hash_sha256")
+        if item["status"] != "done" or not digest:
+            continue
+        if digest not in seen:
+            seen[digest] = item["output"]
+            continue
+        item["status"] = "failed"
+        item["reason"] = (
+            f"duplicate audio hash found: {item['output']} and {seen[digest]} share {digest}. Two posts can use "
+            "the same sound; if these do not, one of them received the audio of the other: capture its pair again"
+        )
+        print(f"ERROR: {item['reason']}", file=sys.stderr)
+
+
 def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR0915 - pace/cap/hold/summary loop
     """Process stems in order with pacing, a limit per run, an incremental summary and block detection."""
     # pylint: disable=too-many-branches  # the same loop the noqa above names
@@ -547,6 +565,8 @@ def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR09
                     logs.event(_log, logging.INFO, "pair_item_end", shortcode=item_id, status="done")
             write_summary(args.summary_json, snapshot())
     finally:
+        if args.fail_on_duplicate_audio:
+            _fail_repeated_audio(results)
         write_summary(args.summary_json, snapshot())
     summary = snapshot()
     if fatal is None and summary["refusal_not_recorded"]:
@@ -612,15 +632,6 @@ def _main(argv: list[str] | None = None) -> int:
         pairs, output_for = _plan(args)
         refuse_when_stopped(pairs, args)
         summary = run_batch(pairs, output_for=output_for, args=args)
-        results = [item for item in summary["results"] if item["status"] == "done"]
-
-        if args.fail_on_duplicate_audio and len(results) > 1:
-            seen: dict[str, str] = {}
-            for item in results:
-                h = item["audio_hash_sha256"]
-                if h in seen:
-                    die(f"duplicate audio hash found: {item['output']} and {seen[h]} share {h}")
-                seen[h] = item["output"]
     except CollectError as exc:
         print(f"-- batch stopped: {exc.message}", file=sys.stderr)
         return exc.code

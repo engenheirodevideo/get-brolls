@@ -215,12 +215,16 @@ class SourceInfoAndShotTests(unittest.TestCase):
         public.assert_called_once_with("https://example.test/a")
         self.assertEqual(("https://example.test/a", "creator"), (item["source_url"], item["creator"]["name"]))
 
-    def test_source_info_is_exclusive_to_a_local_file(self):
+    def test_the_source_url_is_exclusive_to_a_local_file_and_the_creator_is_not(self):
         item = _candidate()
         search_commands._resolve_source_info(item, _args())  # pylint: disable=protected-access
         self.assertEqual(_candidate(), item)
-        with self.assertRaisesRegex(ValueError, "only apply with --file"):
-            search_commands._resolve_source_info(_candidate(), _args(creator="creator"))  # pylint: disable=protected-access
+        search_commands._resolve_source_info(item, _args(creator="creator"))  # pylint: disable=protected-access
+        self.assertEqual("creator", item["creator"]["name"])
+        with self.assertRaisesRegex(ValueError, "only applies with --file"):
+            search_commands._resolve_source_info(  # pylint: disable=protected-access
+                _candidate(), _args(source_url="https://example.test/a")
+            )
 
     def test_only_a_creator_needs_no_url(self):
         item = _candidate()

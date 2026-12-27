@@ -55,7 +55,9 @@ It has its own procedure, with a browser and two streams. All of it is in [`refe
 
 ## TikTok
 
-Find the full URL in the browser and register it with `resolve --url`. The record already has the title, `@handle` and duration, from a single request for metadata only.
+Find the full URL in the browser and register it with `resolve --url`. The record already has the title, `@handle` and duration, from a single request for metadata only. With the warning `POST_WITHOUT_VIDEO`, the post has only sound: offer another one.
+
+With the warning `CREATOR_MISSING` in `preview` or `permit`, of any source, the page names nobody: ask the person who made it, or read it with them on the page, and never guess. The message says how to record the name.
 
 The embed page `https://www.tiktok.com/embed/@user` is the main public listing for finding a profile's recent posts without a session: it has the ids in the HTML. Take the ids, build `https://www.tiktok.com/@user/video/<id>` and pass each one to `resolve --url`. Do not visit the profile grid (`tiktok.com/@user`) when it requires a session. A login, a CAPTCHA or challenge, an explicit refusal or a request limit on any page, profile or embed, is a stop: stop, tell the person and ask for the URLs of the posts; do not switch routes to get around the requirement. Finding the address is not permission: the conditions of the post still go through `permit`.
 

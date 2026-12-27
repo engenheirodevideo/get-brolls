@@ -137,7 +137,8 @@ class BuiltinProvidersTests(unittest.TestCase):
         )
         self.assertEqual("browser-cdn-pairs / yt-dlp", caps["instagram"]["transport"])
         self.assertEqual("local", caps["local"]["seek"])
-        self.assertFalse(caps["commons"]["resolve_url"])
+        self.assertTrue(caps["commons"]["resolve_url"])
+        self.assertFalse(caps["pexels"]["resolve_url"])
         self.assertEqual("PEXELS_API_KEY", caps["pexels"]["env_key"])
         self.assertNotIn("plugin", caps["pexels"])
 
