@@ -24,6 +24,14 @@ TYPES = {"video", "image", "news_screenshot", "web_screenshot"}
 log = logs.get("rules")
 
 
+BLOCK_MISSING = (
+    "RULES.md has no ```json block, or the block is not closed with ```. The rules go in it: put the block back, "
+    "or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+BLOCK_REPEATED = (
+    "RULES.md must have exactly one ```json block. Delete the extra blocks, "
+    "or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
 BLOCK_SYNTAX = (
     "The json block in RULES.md has a typing mistake (an extra comma or quote). "
     "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
@@ -38,10 +46,8 @@ def read_rules_block(path):
     """The only ```json block of a RULES.md, already validated as an object."""
     return read_json_block(
         path,
-        missing=(
-            "RULES.md must have exactly one ```json block. Delete the extra blocks, "
-            "or rename the file and run `init-rules --project PROJECT` to create a clean one."
-        ),
+        missing=BLOCK_MISSING,
+        repeated=BLOCK_REPEATED,
         syntax=BLOCK_SYNTAX,
         not_object=BLOCK_NOT_OBJECT,
     )

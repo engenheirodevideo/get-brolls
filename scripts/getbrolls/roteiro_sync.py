@@ -180,7 +180,8 @@ def _brief(project, rules):
         )
     data = read_json_block(
         path,
-        missing="BRIEF.md must have exactly one ```json block: fix it before sync.",
+        missing="BRIEF.md has no ```json block, or the block is not closed with ```: put it back before sync.",
+        repeated="BRIEF.md must have exactly one ```json block: delete the extra ones before sync.",
         syntax="The json block in BRIEF.md has a typing mistake: fix it and run `brief --validate` before sync.",
         not_object="The json block in BRIEF.md must be an object.",
     )

@@ -8,12 +8,12 @@ Leaf module: it does not import `.brief` or anything from `.sdk`, only (late)
 keep the usual import path.
 """
 
-import json
 import os
 import re
 from pathlib import Path
+from typing import Any
 
-from . import labels
+from . import json_read, labels
 from ._paths import strict_exists
 
 # The beat id is also a value of `--shot`, so it uses a narrower alphabet than that flag.
@@ -67,20 +67,20 @@ def read_utf8(path):
         raise ValueError(f"{labels.shown(path)} is not in UTF-8. Save the file as UTF-8 and try again.") from None
 
 
-def read_json_block(path, missing, syntax, not_object=None):
+def read_json_block(path, missing, repeated, syntax, not_object=None) -> Any:
     """Read `path` and return the only ```json block in it, already decoded.
 
-    `missing` and `syntax` are the messages (ready to show) for zero or more than
-    one block and for malformed JSON, respectively. If `not_object` is given, the
+    `missing`, `repeated` and `syntax` are the messages (ready to show) for no block, for more
+    than one and for malformed JSON, respectively. If `not_object` is given, the
     result must also be an object (dict); otherwise that message is raised.
     """
     raw = read_utf8(path)
     blocks = [raw[begin:end] for begin, end in json_block_spans(raw)]
     if len(blocks) != 1:
-        raise ValueError(missing)
+        raise ValueError(repeated if blocks else missing)
     try:
-        val = json.loads(blocks[0])
-    except json.JSONDecodeError:
+        val = json_read.loads(blocks[0].encode("utf-8"))
+    except json_read.JsonReadError:
         raise ValueError(syntax) from None
     if not_object is not None and not isinstance(val, dict):
         raise ValueError(not_object)
@@ -111,6 +111,10 @@ def load_brief(project):
     return read_json_block(
         path,
         missing=(
+            "BRIEF.md has no ```json block, or the block is not closed with ```. The plan of the video goes in it: "
+            "put the block back, or rename the file and run `init-brief --project PROJECT` to start from the template."
+        ),
+        repeated=(
             "BRIEF.md must have exactly one ```json block. Delete the extra blocks, "
             "or run `init-brief` in a clean folder to start from a template."
         ),
