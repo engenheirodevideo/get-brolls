@@ -10,6 +10,7 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 # Legacy: occurrences that already existed in `_action` (body identical to the code before 2.6.0).
 
 from . import _paths, labels
+from .guidance_shots import nothing_left_texts, shot_name, stopped_texts, with_range
 from .runtime import one_line
 
 # Steps with a command of their own, from the top of the ladder to the bottom.
@@ -34,11 +35,15 @@ TEMPLATES = {
     "init-brief": "init-brief --project {project}",
     "brief-invalid": "brief --validate --project {project}",
     "format": "review --project {project}",
+    # The same step when approvals would be lost: without the flag, the command stops and names them. The step is a
+    # question to the person, and this is what runs after their yes.
+    "format-confirmed": "review --project {project} --confirm-format-change",
     "search": "search --project {project} --query SEARCH_TERMS --intent literal",
     "inspect": ("inspect --project {project} --candidate {candidate} --query NARRATION_OR_TARGET"),
+    # The range is where to start looking: `with_range` puts the one that this video really has.
     "preview": ("preview --project {project} --candidate {candidate} --start 0 --end 5"),
-    # Plugin source that delivers the file only in `fetch` (route `stage="fetch"`):
-    # the preview is for reference only; the file comes after approve and permit.
+    # A source with no file for the preview (a plugin route that delivers it only in `fetch`, or view only):
+    # the preview is for reference only.
     "preview-reference": ("preview --project {project} --candidate {candidate} --start 0 --end 5 --reference-only"),
     # The same reference preview for a photo: an image has no range.
     "preview-image-reference": "preview --project {project} --candidate {candidate} --reference-only",
@@ -54,6 +59,8 @@ TEMPLATES = {
     "serve-board": "serve --project {project} --background",
     "import-review": "import-review --project {project} --by NAME",
     "permit": "permit --project {project} --candidate {candidate} --evidence REAL_EVIDENCE",
+    # The same step when RULES.md already has the declaration of the person who answers for the use.
+    "permit-declaration": "permit --project {project} --candidate {candidate} --declaration",
     "fetch": "fetch --project {project} --candidate {candidate}",
     "verify": "verify --project {project}",
     "deliver": "deliver --project {project}",
@@ -113,6 +120,25 @@ def _counts(state):
     return {key: (state.get("counts") or {}).get(key, 0) for key in keys}
 
 
+def _lacking(state, counts):
+    """`{permit, fetch, verify}`: how many approved shots wait for each step.
+
+    Whoever reads the state counts them one by one. Without that (an old state), only the totals are left, and
+    they cannot tell the permit of a rejected shot from the one that an approved shot needs.
+    """
+    given = state.get("lacking")
+    if given is not None:
+        return given
+    approved, permitted, delivered = counts["approved"], counts["permitted"], counts["delivered"]
+    if not approved:
+        return {"permit": 0, "fetch": 0, "verify": 0}
+    return {
+        "permit": max(0, approved - permitted),
+        "fetch": max(0, min(approved, permitted) - delivered),
+        "verify": max(0, delivered - counts["verified"]),
+    }
+
+
 def flow_complete(state, counts):
     """Did every approved shot become a checked file, and is it already in `entrega/`?
 
@@ -122,16 +148,7 @@ def flow_complete(state, counts):
     has not said anything about it yet. Calling that "all done" would erase the mandatory stop
     of the human review, which is the central guard of this skill.
     """
-    approved = counts["approved"]
-    if not approved or counts["pending"]:
-        return False
-    return (
-        counts["permitted"] >= approved
-        and counts["delivered"] >= approved
-        and counts["verified"] >= counts["delivered"]
-        and not state.get("undelivered")
-        and not state.get("broken_clip")
-    )
+    return bool(counts["approved"]) and not counts["pending"] and not _approved_work(state, counts)
 
 
 def leftovers(state, counts):
@@ -169,11 +186,11 @@ def _pending_preview(state, counts):
 def step_candidate(state, step):
     """The shot that this step may name: never one from another stage, never a rejected one.
 
-    Whoever reads the state gives `candidates` with one id per step. Without that map (an old
-    state), it falls back to the single `candidate` of before.
+    Whoever reads the state gives `candidates` with one id per step, or None when no shot is at it. Only
+    without that map (an old state) does the single `candidate` of before count.
     """
-    chosen = (state.get("candidates") or {}).get(step)
-    return chosen or state.get("candidate")
+    chosen = state.get("candidates")
+    return state.get("candidate") if chosen is None else chosen.get(step)
 
 
 def _action(  # noqa: PLR0913, PLR0917 - existing size; one field per key of the returned guidance-step dict
@@ -335,19 +352,21 @@ def change_request_text(row):
 
 
 def _request_line(row):
-    beat = f" (beat {one_line(row['shot'])})" if row.get("shot") else ""
     kind = ", another video" if row["state"] == "alternative" else ""
-    return f"“{one_line(row.get('title') or row['id'])}”{beat}{kind}: {change_request_text(row)}"
+    return f"{shot_name(row)}{kind}: {change_request_text(row)}"
+
+
+def _same_footage(row):
+    """Is the answer to this request a new preview of the same footage? Not for a photo, nor for a blocked source."""
+    return row["state"] == "changes" and not row.get("image") and not row.get("refused")
 
 
 def _change_request_command(state, row):
     """The command that starts the work on this request; the agent changes in it what the person asked for."""
-    if row["state"] == "changes" and not row.get("image"):
+    if _same_footage(row):
         step = "preview-reference" if row.get("fetch_only") else "preview"
         command = command_for(step, state["project"], row["id"]) or ""
-        if row.get("start_s") is None:
-            return command
-        return command.replace("--start 0 --end 5", f"--start {row['start_s']} --end {row['end_s']}")
+        return command if row.get("start_s") is None else with_range(command, row["start_s"], row["end_s"])
     command = command_for("resolve" if row.get("suggestion") else "search", state["project"]) or ""
     if row.get("suggestion"):
         command = command.replace("PUBLIC_URL", _paths.quote_arg(row["suggestion"]))
@@ -356,12 +375,18 @@ def _change_request_command(state, row):
 
 def _change_request_how(row):
     """How the agent answers the request, and what takes it out of the list."""
-    if row["state"] == "changes" and not row.get("image"):
+    if _same_footage(row):
         return (
             "generate its preview again with the range that the request asks for (the command has the current one), "
             "look at the contact sheet and show the shot again"
         )
-    why = "" if row["state"] == "alternative" else "a photo has no range to change: "
+    why = (
+        ""
+        if row["state"] == "alternative"
+        else "RULES.md blocks its source now: "
+        if row.get("refused")
+        else "a photo has no range to change: "
+    )
     return f"{why}record the other one, generate its preview, show it, and then `reject` this one"
 
 
@@ -422,13 +447,9 @@ def _approve_action(state, pending=0):
 
 
 def _approved_work(state, counts):
-    """Is there an approved shot still on its way to `entrega/` (permit, fetch, verify, deliver)?"""
-    approved = counts["approved"]
-    return bool(approved) and (
-        counts["permitted"] < approved
-        or counts["delivered"] < counts["permitted"]
-        or counts["verified"] < counts["delivered"]
-        or bool(state.get("undelivered") or state.get("broken_clip"))
+    """Does an approved shot still miss something on its way to `entrega/` (permit, fetch, verify, deliver)?"""
+    return any(_lacking(state, counts).values()) or any(
+        state.get(key) for key in ("undelivered", "broken_clip", "stopped")
     )
 
 
@@ -529,6 +550,18 @@ def _init_brief_action(state, counts):
     )
 
 
+def _rules_error_action(state):
+    """An unreadable RULES.md comes before everything: every command that works on the shots refuses the project."""
+    return _action(
+        "rules-invalid",
+        f"RULES.md did not pass validation, and no command goes on without it: {labels.text(state['rules_error'])}",
+        "The project's RULES.md has a problem that has to be solved before I go on: "
+        f"{one_line(labels.text(state['rules_error']))}",
+        state,
+        blocking_human=True,
+    )
+
+
 def _brief_status(state, counts):
     """Resolve the brief of the state: return (brief, conflicts, early action or None)."""
     brief = state.get("brief")
@@ -554,6 +587,12 @@ def _brief_status(state, counts):
     return brief, conflicts, None
 
 
+def approvals_lost(state, counts):
+    """How many approvals the change of format takes away; an old state has only the totals."""
+    lost = state.get("approvals_lost")
+    return min(state.get("format_pending") or 0, counts["approved"]) if lost is None else lost
+
+
 def _format_pending_action(state, counts, conflicts):
     """`format` step: the target format of the shots changed, or a conflict of the brief waits with shots approved.
 
@@ -564,18 +603,19 @@ def _format_pending_action(state, counts, conflicts):
     if not (state.get("format_pending") or (conflicts and counts["approved"])):
         return None
     detail = f" Also: {conflicts[0]}" if conflicts else ""
+    lost = approvals_lost(state, counts)
     if not state.get("format_pending"):
         why = "BRIEF.md has a conflict to settle, inside it or with RULES.md, and there are shots already approved."
         for_human = (
             "The approvals already given are still valid, but the brief has a conflict to settle before I collect "
             f"anything: {conflicts[0]}"
         )
-    elif counts["approved"]:
+    elif lost:
         why = "The editorial rules (or the brief) changed the target format of shots that were already decided."
         for_human = (
-            "The target format changed, so the old approvals are no longer valid for the new "
-            "cut. Generate the preview and the Storyboard again, and tell me your decision before "
-            "I collect anything." + detail
+            "The target format changed, so the old approvals are no longer valid for the new cut: if I go on, these "
+            "shots go back to you for a new decision. Shall I generate the Storyboard again in the new format? If "
+            "not, put back the old `video_format` in RULES.md, and the approvals stay as they are." + detail
         )
     else:
         why = "The editorial rules (or the brief) changed the target format of shots that nobody approved yet."
@@ -583,7 +623,14 @@ def _format_pending_action(state, counts, conflicts):
             "The target format changed. None of these shots was approved, so no approval is lost. The Storyboard has "
             "to be generated again in the new format before you decide: shall I go ahead?" + detail
         )
-    return _action("format", why, for_human, state, blocking_human=True)
+    return _action(
+        "format",
+        why,
+        for_human,
+        state,
+        blocking_human=True,
+        command=command_for("format-confirmed" if lost else "format", state["project"]),
+    )
 
 
 def _brief_template_action(state, count):
@@ -765,9 +812,8 @@ def _check_action(state):
 
 def _approved_chain_action(state, counts):
     """Steps permit/fetch/verify/deliver for a project that already has approved shots."""
-    if not counts["approved"]:
-        return None
-    if counts["permitted"] < counts["approved"]:
+    lacking = _lacking(state, counts)
+    if lacking["permit"]:
         per_item = state.get("rights_mode", "per_item_evidence") == "per_item_evidence"
         return _action(
             "permit",
@@ -780,16 +826,19 @@ def _approved_chain_action(state, counts):
                 "is already in RULES.md."
             ),
             state,
+            command=command_for(
+                "permit" if per_item else "permit-declaration", state["project"], step_candidate(state, "permit")
+            ),
             blocking_human=per_item,
         )
-    if counts["delivered"] < counts["permitted"]:
+    if lacking["fetch"]:
         return _action(
             "fetch",
             "Some approved and permitted shots do not have their final cut collected yet.",
             "Everything is decided and permitted. I will collect the final cuts now.",
             state,
         )
-    if state.get("broken_clip") or counts["verified"] < counts["delivered"]:
+    if state.get("broken_clip") or lacking["verify"]:
         return _check_action(state)
     if state.get("undelivered"):
         # `brolls/` stores by hash; whoever opens the folder needs names made for people.
@@ -802,7 +851,17 @@ def _approved_chain_action(state, counts):
             "`init`), because their names never change.",
             state,
         )
+    if state.get("stopped"):
+        # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
+        why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
+        return _action("approved-stopped", why, for_human, state, blocking_human=True)
     return None
+
+
+def _preview_command(step, state):
+    """`preview` of the step, with the range that fits the video when whoever reads the state gave it."""
+    command = command_for(step, state["project"], step_candidate(state, "preview"))
+    return with_range(command, *state["preview_range"]) if state.get("preview_range") else command
 
 
 def _pending_preview_action(state):
@@ -821,19 +880,24 @@ def _pending_preview_action(state):
         )
     preview_candidate = step_candidate(state, "preview")
     if preview_candidate and preview_candidate in (state.get("reference_only") or ()):
+        still = state.get("preview_still")
         return _action(
             "preview",
-            "A candidate without a preview comes from a source that delivers the file only in "
+            "A candidate that nobody can decide on yet gives no file for a preview (its source is view only, or gave "
+            "only a still picture): its preview is for reference only, now with the range."
+            if still
+            else "A candidate without a preview comes from a source that delivers the file only in "
             "`fetch` (downloading uses a license or quota): its preview is for reference only, "
             "and `inspect` and a preview with media are refused.",
-            "This source delivers the file only after your approval and the conditions of use. "
+            "This source gives me only a still picture of the shot, with no movement. I will record it with the range, "
+            "so that you can decide."
+            if still
+            else "This source delivers the file only after your approval and the conditions of use. "
             "I will record the reference preview (thumbnail and range) so that you can decide; "
             "then approve, permit and fetch.",
             state,
-            command=command_for(
-                "preview-image-reference" if state.get("preview_image") else "preview-reference",
-                state["project"],
-                preview_candidate,
+            command=_preview_command(
+                "preview-image-reference" if state.get("preview_image") else "preview-reference", state
             ),
         )
     if state.get("preview_image"):
@@ -846,7 +910,7 @@ def _pending_preview_action(state):
             "I will generate the preview of the photo that has no frame yet (it is the image "
             "itself, still), so that you can see it before you decide.",
             state,
-            command=command_for("preview-image", state["project"], step_candidate(state, "preview")),
+            command=_preview_command("preview-image", state),
         )
     return _action(
         "preview",
@@ -858,7 +922,14 @@ def _pending_preview_action(state):
         "`--start`/`--end` here is only a starting point, confirmed in the contact sheet of the "
         "source before you approve.",
         state,
+        command=_preview_command("preview", state),
     )
+
+
+def _nothing_left_action(state, counts):
+    """Candidates exist, and none of them can still be decided: the step is to look for others, never to approve."""
+    why, for_human = nothing_left_texts(counts["rejected"], counts["candidates"] - counts["rejected"])
+    return _action("search", why, for_human + _library_hint(), state)
 
 
 def _ladder_after_candidates(state, counts):
@@ -876,21 +947,27 @@ def _ladder_after_candidates(state, counts):
         return action
     if _pending_preview(state, counts) > 0:
         return _pending_preview_action(state)
-    if not counts["approved"]:
-        return _approve_action(state)
-    return _done_action(state, counts)
+    if counts["approved"]:
+        return _done_action(state, counts)
+    # A state with the shots of each step has already answered: with a decision pending, it never gets here. An old
+    # state has only the totals, and there what was not rejected still waits for someone.
+    waiting = state.get("candidates") is None and counts["candidates"] > counts["rejected"]
+    return _approve_action(state) if waiting else _nothing_left_action(state, counts)
 
 
 def next_action(state):
     """The only step that makes sense now, with the sentence to pass on without paraphrasing.
 
-    `state` = {project, counts, format_pending, brief, review_page, board_url,
-    rights_mode, candidate, duration_unknown, inspect_candidate}. `board_url` only
+    `state` = {project, counts, lacking, candidates, stopped, format_pending, brief, review_page, board_url,
+    rights_mode, rules_error, duration_unknown, inspect_candidate, preview_range}, as `status` reads it
+    (`status_report._flow_state`). `board_url` only
     comes filled in when the Storyboard server is up. `brief` is None
     when the file does not even exist, `{"error": "..."}` when it exists but does not pass
     validation, and {beats, covered, missing[{id, search}], conflicts[], template[]} when
     it is valid.
     """
+    if state.get("rules_error"):
+        return _rules_error_action(state)
     counts = _counts(state)
     brief, conflicts, early = _brief_status(state, counts)
     if early is not None:

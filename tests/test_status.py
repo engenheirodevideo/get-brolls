@@ -86,6 +86,13 @@ def fixture(root):
     return ledger
 
 
+def put_in_delivery(root, item):
+    """The clip of `item` in the project and, under the name of its delivery record, in `entrega/`."""
+    for path in (Path(root) / "brolls" / item["output"]["path"], Path(root) / item["delivery"]["path"]):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"clip")
+
+
 def snapshot(root):
     """Content and mtime of each project file, except the audit files of the CLI."""
     state = {}
@@ -305,7 +312,7 @@ class StatusCommandTests(unittest.TestCase):
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
             done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
             done["state"] = "verified"
-            (ledger.root / "clips" / "b.mp4").write_bytes(b"clip")
+            put_in_delivery(tmp, done)
             # A rejected item without a preview must not hold the ladder at "generate previews".
             out = candidate("local", "c", "Rejected")
             set_segment(out, 0, 1)
@@ -328,7 +335,7 @@ class StatusCommandTests(unittest.TestCase):
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
             done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
             done["state"] = "verified"
-            (ledger.root / "clips" / "b.mp4").write_bytes(b"clip")
+            put_in_delivery(tmp, done)
             # A candidate that the agent left along the way: no preview, no duration, no decision.
             leftover = candidate("youtube", "leftover", "Livestream 24/7")
             leftover["source_url"] = "https://www.youtube.com/watch?v=leftoverXYZ"

@@ -430,30 +430,29 @@ def _host(url):
     return hostname.lower() if hostname else None
 
 
-def allowed(c, rules):
+def blocking_rule(c, rules):
+    """The rule that refuses this shot, `asset_type` or `blocked_domain`, or None. It logs nothing."""
     if c.get("asset_type", "video") not in rules["asset_types"]:
-        logs.event(
-            log,
-            logging.INFO,
-            "rule_block",
-            candidate=c.get("id"),
-            rule="asset_type",
-            provider=c.get("provider"),
-            host=_host(c.get("source_url")),
-        )
-        return False
+        return "asset_type"
     if domain_matches(c.get("source_url"), rules["blocked_domains"]):
-        logs.event(
-            log,
-            logging.INFO,
-            "rule_block",
-            candidate=c.get("id"),
-            rule="blocked_domain",
-            provider=c.get("provider"),
-            host=_host(c.get("source_url")),
-        )
-        return False
-    return True
+        return "blocked_domain"
+    return None
+
+
+def allowed(c, rules):
+    rule = blocking_rule(c, rules)
+    if rule is None:
+        return True
+    logs.event(
+        log,
+        logging.INFO,
+        "rule_block",
+        candidate=c.get("id"),
+        rule=rule,
+        provider=c.get("provider"),
+        host=_host(c.get("source_url")),
+    )
+    return False
 
 
 def format_report(c, rules):

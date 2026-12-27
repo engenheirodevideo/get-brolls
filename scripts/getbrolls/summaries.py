@@ -200,6 +200,12 @@ PENDING_DECISION_NEXT = (
 )
 
 
+NOTHING_LEFT_NEXT = (
+    "No candidate is left to decide: record others with search, or with resolve and a link or file that the person "
+    "gives."
+)
+
+
 FLOW_COMPLETE_NEXT = "All done: the approved shots are collected, checked and organized in entrega/."
 
 
@@ -210,6 +216,7 @@ STATUS_LADDER = (
     (lambda c: c["approved"] and c["verified"] < c["delivered"], VERIFY_NEXT),
     (lambda c: c["approved"] and c["undelivered"] > 0, DELIVER_NEXT),
     (lambda c: c["pending_preview"] > 0, PREVIEW_NEXT),
+    (lambda c: not c["approved"] and c["rejected"] >= c["candidates"], NOTHING_LEFT_NEXT),
     (lambda c: not c["approved"], APPROVE_NEXT),
 )
 
@@ -234,7 +241,7 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
         "undelivered": undelivered,
     }
     if format_pending:
-        return _format_next(format_pending, counts["approved"])
+        return _format_next(min(format_pending, counts["approved"]))
     from .guidance import flow_complete, leftover_aside, leftovers
 
     state = {"undelivered": counts["undelivered"]}
@@ -252,16 +259,16 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
     return FLOW_COMPLETE_NEXT
 
 
-def _format_next(format_pending, approved):
-    """`format_pending` counts every shot with the old format; only the approved ones have an approval to lose."""
-    if not approved:
+def _format_next(lost):
+    """`lost`: how many approvals the new format takes away; a shot that nobody approved has none to lose."""
+    if not lost:
         return (
             "The editorial rules changed the target format, and no approval is lost. "
             "Generate the review again before the decision."
         )
     return (
         "The editorial rules changed: the next command will invalidate "
-        + _count(min(format_pending, approved), "approval", "approvals")
+        + _count(lost, "approval", "approvals")
         + ". Generate the preview and the review again before you collect."
     )
 
@@ -273,22 +280,22 @@ def summary_next(do, state):
     that had no footage, it said "All done" while `summary.do` said to search.
     A step without a text of its own here uses its `why`.
     """
-    from .guidance import leftover_aside, leftovers
+    from .guidance import _counts, _lacking, approvals_lost, leftover_aside, leftovers
 
     step = do.get("step")
     counts = {"pending": 0, "rejected": 0, **(state.get("counts") or {})}
     if _reference_only_step(do):
         return REFERENCE_ONLY_NEXT
     if step == "format" and state.get("format_pending"):
-        return _format_next(state["format_pending"], counts["approved"])
+        return _format_next(approvals_lost(state, _counts(state)))
     if step == "approve":
         return PENDING_DECISION_NEXT if counts["pending"] else APPROVE_NEXT
     if step == "done":
         return FLOW_COMPLETE_NEXT + leftover_aside(leftovers(state, counts))
-    if step == "fetch" and state.get("broken_clip") and counts["delivered"] >= counts["permitted"]:
+    if step == "fetch" and state.get("broken_clip") and not _lacking(state, _counts(state))["fetch"]:
         return do.get("why")  # a clip that was already collected: the generic text speaks of a first collection
     by_step = {
-        "search": SEARCH_NEXT,
+        "search": NOTHING_LEFT_NEXT if counts.get("candidates") else SEARCH_NEXT,
         "inspect": INSPECT_NEXT,
         "preview": PREVIEW_NEXT,
         "permit": PERMIT_NEXT,

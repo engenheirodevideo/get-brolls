@@ -31,7 +31,7 @@ class _BriefContext:
     """State of BRIEF.md already loaded and validated, shared by the two routes of `brief`."""
 
     def __init__(  # noqa: PLR0913, PLR0917
-        self, data, conflicts, problems, path, stalled, rules, awaiting_sync, no_broll, sync_problem
+        self, data, conflicts, problems, path, stalled, rules, awaiting_sync, no_broll, sync_problem, rules_error
     ):
         self.data = data
         self.conflicts = conflicts
@@ -42,6 +42,7 @@ class _BriefContext:
         self.awaiting_sync = awaiting_sync
         self.no_broll = no_broll
         self.sync_problem = sync_problem
+        self.rules_error = rules_error
 
 
 def _load_brief_rules(args):
@@ -84,7 +85,9 @@ def _load_brief_context(args):
     awaiting_sync, no_broll, sync_problem = _brief_sync_flags(args.project, data["beats"])
     if awaiting_sync:
         problems.append(sync_problem)
-    return _BriefContext(data, conflicts, problems, path, stalled, rules, awaiting_sync, no_broll, sync_problem)
+    return _BriefContext(
+        data, conflicts, problems, path, stalled, rules, awaiting_sync, no_broll, sync_problem, rules_error
+    )
 
 
 def _brief_validate_report(ctx):
@@ -227,7 +230,7 @@ def _brief_next_action_state(ctx, args, ledger, coverage):
     }
     items = manifest["items"]
     format_pending = sum(1 for c in items if _format_pending(c, ctx.rules))
-    return _flow_state(ledger, ctx.rules, format_pending=format_pending, brief=block)
+    return _flow_state(ledger, ctx.rules, format_pending=format_pending, brief=block, rules_error=ctx.rules_error)
 
 
 def _brief_full_report(ctx, args):
