@@ -235,9 +235,26 @@ def tokens(text):
     return [word for word in re.split(r"[^0-9a-z]+", flat) if word]
 
 
+# Words that almost every sentence has, in English and in Portuguese: they do not say what a text is about.
+# `s` is what is left of `rocket's`.
+FUNCTION_WORDS = frozenset(
+    tokens(
+        "a an and are as at be but by for from he her his i in into is it its my of on or our s she that the their "
+        "these they this those to was we were which with you your "
+        "ao aos com da das de do dos e ela elas ele eles em essa esse esta este eu foi isso mas na nas no nos num numa "
+        "o os ou para pela pelas pelo pelos por que se seu sua um uma umas uns"
+    )
+)
+
+
+def topic_words(words):
+    """The words of a query that say what it is about; all of them when it has no other."""
+    return words - FUNCTION_WORDS or words
+
+
 def score(query, text):
-    """Fraction of the words of the user's query that appear in the window (0 without a query)."""
-    wanted = set(tokens(query))
+    """Fraction of the topic words of the user's query that appear in the window (0 without a query)."""
+    wanted = topic_words(set(tokens(query)))
     if not wanted:
         return 0.0
     found = wanted & set(tokens(text))

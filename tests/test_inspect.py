@@ -214,6 +214,27 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(0.0, inspecting.score("céu laranja", "praia deserta"))
         self.assertAlmostEqual(0.5, inspecting.score("céu laranja", "o ceu azul"))
 
+    def test_words_that_every_sentence_has_do_not_count(self):
+        noise, topic = "of the many things that the crew does in a day", "we have liftoff"
+        for query in ("liftoff of the rocket", "the liftoff", "a rocket's liftoff"):
+            with self.subTest(query):
+                self.assertEqual(0.0, inspecting.score(query, noise))
+                self.assertGreater(inspecting.score(query, topic), 0)
+        self.assertEqual(0.0, inspecting.score("decolagem do foguete", "o dia do astronauta e a rotina"))
+        self.assertEqual(1.0, inspecting.score("decolagem do foguete", "foguete, decolagem"))
+        # Only such words: they are all that there is to look for.
+        self.assertEqual(1.0, inspecting.score("to be or not to be", "to be or not to be"))
+        self.assertEqual(1.0, inspecting.score("The Who", "The Who live"))
+
+    def test_the_window_with_the_topic_comes_first(self):
+        cues = [
+            {"start_s": 2.0, "end_s": 4.0, "text": "one of the people of the team"},
+            {"start_s": 40.0, "end_s": 42.0, "text": "We have liftoff"},
+        ]
+        probe = {"duration_s": 60.0, "subtitles": {"en": {"cues": cues}}}
+        found = inspecting.candidate_windows(probe, "liftoff of the rocket")
+        self.assertEqual(40.0, found[0]["start_s"], found)
+
     def test_without_a_query_every_window_scores_zero(self):
         self.assertEqual(0.0, inspecting.score("", "any text"))
 
