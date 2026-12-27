@@ -18,9 +18,35 @@ def now():
     return datetime.now(UTC).isoformat()
 
 
-def pending_approval():
-    """Return the blank `approval` block, waiting for a human decision."""
-    return {"status": "pending", "by": None, "at": None, "revision": None}
+def pending_approval(at=None):
+    """Return the blank `approval` block, waiting for a human decision.
+
+    `at` is the moment of a change that kept the range, and so the revision: only this time tells the pages and the
+    decision files from before the change apart from the later ones, even if the change is undone."""
+    return {"status": "pending", "by": None, "at": at, "revision": None}
+
+
+def reject(c, by=None):
+    """Record the rejection in a whole new `approval` block; return its time.
+
+    Nothing of the block that was there stays: not the name, the words or the signature of an approval, and not the
+    time of an earlier rejection, which would let a file saved before this one still count."""
+    at = now()
+    if c["approval"].get("status") != "rejected":
+        c.pop("rejection", None)  # the reason of a rejection that something undid (up to 2.6.5 it could stay)
+    c["approval"] = {"status": "rejected", "by": by, "at": at, "revision": None}
+    c["state"] = "rejected"
+    # A candidate already collected cannot go on counting as delivered/verified after it is rejected: clear
+    # `output`, without touching the clip in brolls/ or `segment.revision`.
+    c["output"] = rejected_output(c)
+    return at
+
+
+def withdraw_decision(c):
+    """What the person saw changed inside the same range: nobody has decided about this version of the shot yet."""
+    c["approval"] = pending_approval(now())
+    c.pop("review", None)
+    c.pop("rejection", None)
 
 
 def candidate(provider, source_id, title, source_url=None):
@@ -101,7 +127,7 @@ def empty_output():
 
 
 def rejected_output(c):
-    """`output` of a shot that the person rejected (candidate_commands.py/review.py): no clip in the record.
+    """`output` of a shot that the person rejected: no clip in the record.
 
     The sha256 of the clip stays, like the file itself: if the same range is approved again, `fetch` uses
     that file, and only while it still has these bytes.

@@ -10,8 +10,8 @@ from pathlib import Path
 
 from . import layout, logs
 from .models import shown_review, signature
+from .redaction import one_line, visible
 from .review import review_epoch
-from .runtime import one_line
 
 
 def safe_preview_url(value):
@@ -141,7 +141,7 @@ def source_card(c, source, sheet, poster, esc):
     info += "</div>"
     if source:
         return (
-            f'<a class="source-link-card" href="{esc(source)}" target="_blank" rel="noopener noreferrer">'
+            f'<a class="source-link-card" href="{html.escape(source)}" target="_blank" rel="noopener noreferrer">'
             f"{image}{info}</a>"
         )
     return f'<div class="source-link-card">{image}{info}</div>'
@@ -298,22 +298,23 @@ def _render_item_content(c, esc):
 
 def _render_item_record(c, source, p, context):
     """The record (`records[]`) of this item for the Storyboard, review state included."""
+    review = shown_review(c)
     return {
         "id": c["id"],
         "signature": signature(c),
         "state": "pending",
-        "title": c["title"],
+        "title": visible(c["title"]),
         "segment": c["segment"],
         "asset_type": c.get("asset_type", "video"),
-        "captured_at": c.get("captured_at"),
+        "captured_at": visible(c.get("captured_at")),
         "source": source,
-        "narration": c.get("narration"),
-        "collection_reason": c.get("match", {}).get("reason"),
-        "creator": c.get("creator", {}).get("name"),
+        "narration": visible(c.get("narration")),
+        "collection_reason": visible(c.get("match", {}).get("reason")),
+        "creator": visible(c.get("creator", {}).get("name")),
         "poster": p,
         "context_poster": context,
         # What the page was given: every saved file brings it back, and only a difference from it is a decision.
-        "review": shown_review(c),
+        "review": {**review, "comment": visible(review["comment"])} if review.get("comment") else review,
         "reviewEpoch": review_epoch(c),
     }
 
@@ -389,7 +390,7 @@ def render(ledger):
     credits_lines = _render_credits_header()
 
     def esc(s):
-        return html.escape(str(s or ""))
+        return html.escape(visible(str(s or "")))
 
     for c in ledger.data["items"]:
         record, story_item, credit_lines = _render_item(ledger, c, esc)

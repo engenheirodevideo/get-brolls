@@ -443,7 +443,9 @@ The provenance record that the person reads to decide (`ORIGEM.md`,
   `match.reason` become a single line, with no control character, of up to 300
   characters: a title with a line break cannot forge a "Rights:"/"Approved by:"
   line in `ORIGEM.md`. `ORIGEM.md`/`credits.md` themselves also write each value
-  on a single line (normal text comes out identical).
+  on a single line (normal text comes out identical), without the characters that nobody
+  sees or that turn the direction of a text around (U+200C and U+200D stay). The Storyboard
+  and the contact sheet leave them out too.
 - For a plugin candidate, `ORIGEM.md`, `credits.md` and the table in
   `entrega/README.md` escape with a backslash the characters that open markup
   inside a line (`` \ ` * _ [ ] ( ) < > ! | % ~ = # $ { } ``) in the title,

@@ -41,6 +41,7 @@ class ReviewRegressionTests(unittest.TestCase):
             ledger = Ledger(folder)
             c = candidate("local", "fixture", "Synthetic")
             set_segment(c, 0, 1)
+            c["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(c)
             payload = exported_review(ledger)
             c["approval"]["status"] = "rejected"
@@ -60,6 +61,7 @@ class ReviewRegressionTests(unittest.TestCase):
             for ident in ("one", "two"):
                 c = candidate("local", ident, "Synthetic")
                 set_segment(c, 0, 1)
+                c["preview"]["poster_path"] = "previews/shot.jpg"
                 ledger.add(c)
             payload = exported_review(ledger)
             del payload["items"][1]["reviewEpoch"]
@@ -76,6 +78,7 @@ class ReviewRegressionTests(unittest.TestCase):
             ledger = Ledger(folder)
             c = candidate("local", "fixture", "Synthetic")
             set_segment(c, 0, 1)
+            c["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(c)
             path = Path(folder) / "review.json"
             path.write_text(json.dumps(exported_review(ledger)), encoding="utf-8")

@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import _paths, labels, logs
+from . import _paths, labels, logs, redaction
 from .cli_parser import _check_preset_name, build_parser, parse_args  # noqa: F401 -- build_parser is reexported: tests keep reading it here; pylint: disable=unused-import
 from .cli_project_args import FORMAT_GATE_SUBCOMMANDS  # noqa: F401 -- reexported: tests keep reading it here; pylint: disable=unused-import
 from .cli_summaries import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
@@ -45,6 +45,8 @@ from .runtime import (
 # Only these commands exit 4 with the result in stdout (`"ready": false`); in the others, 4
 # is always a prerequisite error as JSON in stderr.
 PREREQUISITE_COMMANDS = ("doctor", "setup")
+# The options, besides `--project`, with a file or a folder that the person typed (`_note_typed_files`).
+_TYPED_FILES = ("file", "context_image", "full_preview_file", "path", "root", "source")
 _RESULT_EXIT: contextvars.ContextVar[int] = contextvars.ContextVar("getbrolls_result_exit", default=EXIT_OK)
 
 
@@ -159,6 +161,15 @@ def _expand_project(args):
             ) from None
 
 
+def _note_typed_files(args):
+    """An I/O error gives back as typed the file or folder of an option (`labels.as_typed`), as it does `--project`."""
+    given = vars(args)
+    for name in _TYPED_FILES:
+        typed = given.get(name)
+        if isinstance(typed, str) and typed.strip():
+            labels.note_typed_file(typed)
+
+
 def _is_link_loop(exc):
     """Windows has no `ELOOP`: a loop is `ERROR_CANT_RESOLVE_FILENAME`, with `errno` 22."""
     return exc.errno == errno.ELOOP or getattr(exc, "winerror", None) == _paths.WINERROR_CANT_RESOLVE_FILENAME
@@ -259,6 +270,7 @@ def main(argv=None):
 
     args = parse_args(argv)
     _expand_project(args)
+    _note_typed_files(args)
     logs.set_command(args.command)
     if args.command == "serve" and not (args.background or args.stop):
         # `serve` blocks in serve_forever() and owns its own stdout contract (one JSON
@@ -279,7 +291,7 @@ def main(argv=None):
         except (ValueError, OSError) as exc:
             # `OSError` (the `.env` that does not open, the port that the system denies) is IO_ERROR, exit 1.
             payload = _serve_error_payload(exc)
-            print(json.dumps(payload, ensure_ascii=False))
+            print(redaction.visible_json(json.dumps(payload, ensure_ascii=False)))
             raise SystemExit(exit_code_for(payload["error_code"])) from None
         finally:
             logs.shutdown()
@@ -367,7 +379,7 @@ def _print_error(payload):
     """One JSON error line in stderr, with no traceback or repr (those stay in the diagnostics)."""
     clean = {k: v for k, v in payload.items() if k not in ("traceback", "repr")}
     try:
-        print(json.dumps(clean, ensure_ascii=False), file=sys.stderr, flush=True)
+        print(redaction.visible_json(json.dumps(clean, ensure_ascii=False)), file=sys.stderr, flush=True)
     except OSError:
         _silence(sys.stderr)  # nobody reads the errors, or the disk is full: the exit code still tells what happened
 
@@ -416,7 +428,7 @@ def _end_quietly():
 def _write_result(result):
     """Print the result and return the exit code of the command."""
     try:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(redaction.visible_json(json.dumps(result, ensure_ascii=False, indent=2)))
         # Flush here, inside the `try`: with `| head` the pipe error arrives now, and not when
         # the interpreter shuts down, where it would become a traceback in stderr.
         sys.stdout.flush()

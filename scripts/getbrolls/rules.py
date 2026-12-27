@@ -129,6 +129,7 @@ def rules_layers(project):
         )
     middle = os.environ.get("GB_RULES_FILE")
     if middle:
+        labels.note_typed_file(middle)
         middle = Path(middle)
         if not _paths.strict_exists(middle):
             raise ValueError(

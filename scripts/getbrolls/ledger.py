@@ -257,6 +257,16 @@ class Ledger:
             else {"items": []},
             schemas.version("manifest"),
         )
+        self._approved = self._approvals()
+
+    def _approvals(self):
+        """The approvals in force, by id: the history keeps each one that a write takes away or replaces."""
+        return {c["id"]: dict(c["approval"]) for c in self.data["items"] if c["approval"].get("status") == "approved"}
+
+    def _replaced_approval(self, c):
+        """The approval that this write takes from `c`, for its line of the history: name, words, channel and date."""
+        was = self._approved.get(c["id"]) if c else None
+        return {"replaced_approval": was} if was and was != c["approval"] else {}
 
     def get(self, ident):
         for c in self.data["items"]:
@@ -304,6 +314,7 @@ class Ledger:
                 "id": c["id"] if c else None,
                 "revision": c["segment"]["revision"] if c else None,
                 "state": c["state"] if c else None,
+                **self._replaced_approval(c),
             }
             for i, c in enumerate(candidates or [None])
         ]
@@ -323,6 +334,7 @@ class Ledger:
         from .runtime import record_commit
 
         record_commit()  # Journal is durable, even if completing snapshots fails.
+        self._approved = self._approvals()
         self._finish_transaction()
 
     def _make_clips_dir(self):

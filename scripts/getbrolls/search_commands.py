@@ -2,7 +2,6 @@
 
 import logging
 import re
-from pathlib import Path
 
 from . import _paths, labels, logs
 from .errors import PrerequisiteError
@@ -11,6 +10,7 @@ from .file_type import UNSUPPORTED_PHOTO, file_kind, name_mismatch, sniff_suffix
 from .ledger import digest
 from .media import check_whole, probe
 from .models import candidate
+from .redaction import one_line
 from .runtime import record_warning
 from .status_report import record_empty_searches, retired_beat_message
 from .summaries import _count, provider_error_text
@@ -78,7 +78,7 @@ def search_summary_line(  # noqa: PLR0913, PLR0917 - existing size; one field pe
         else:
             line += " Try shorter terms (entity + action), or record the URL directly with `resolve --url`."
     else:
-        titles = [str(r.get("title") or r.get("id")) for r in rows[:SEARCH_SUMMARY_PREVIEW_TITLES]]
+        titles = [one_line(r.get("title") or r.get("id")) for r in rows[:SEARCH_SUMMARY_PREVIEW_TITLES]]
         line = f"{_count(len(rows), 'candidate', 'candidates')}: " + ", ".join(titles) + "."
         if len(rows) > SEARCH_SUMMARY_PREVIEW_TITLES:
             line += f" (+{len(rows) - SEARCH_SUMMARY_PREVIEW_TITLES} in the list)"
@@ -392,7 +392,7 @@ def _resolve_build_candidate(args):
     from getbrolls import providers
 
     if args.file:
-        path = Path(args.file).expanduser().resolve()
+        path = labels.real_path(args.file)
         if not _paths.strict_is_file(path):
             raise ValueError(_paths.not_a_file(path, "--file") or "The local file does not exist.")
         if unsupported_photo(path):
@@ -433,7 +433,7 @@ def _resolve_context_files(c, args):
         # The frame of the person works with any source; the finished composition has to match the local file.
         if field == "full_preview" and not args.file:
             raise ValueError("The finished composition needs a local B-roll in --file.")
-        auxiliary = Path(argument).expanduser().resolve()
+        auxiliary = labels.real_path(argument)
         if not _paths.strict_is_file(auxiliary):
             raise ValueError(_paths.not_a_file(auxiliary, option) or "The context/composition file was not found.")
         c[field + "_path"] = str(auxiliary)
@@ -455,7 +455,8 @@ def _resolve_local_metadata(c, args):
         if args.asset_type or args.title or args.captured_at:
             raise ValueError("Local metadata needs --file.")
         return
-    inferred = file_kind(Path(args.file).expanduser().resolve())
+    path = labels.real_path(args.file)
+    inferred = file_kind(path)
     c["asset_type"] = args.asset_type or inferred
     if (c["asset_type"] == "video") != (inferred == "video"):
         raise ValueError("asset-type does not match the format of the file.")

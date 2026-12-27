@@ -102,13 +102,33 @@ def strict_secret_key(name):
 # Line break or control character: what lets a value "escape" from its own line
 # in generated Markdown (ORIGEM.md, credits.md) and forge another line.
 _LINE_BREAKING = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")
+# What nobody sees in a text and still changes what is read: the marks that turn its direction around (with U+202E a
+# title shows another text than the one it has), the characters with no width and the tag characters. U+200C and
+# U+200D stay, because Persian, Hindi and emojis need them; so do the tags of a flag such as the one of Scotland.
+_UNSEEN = re.compile(
+    "(\U0001f3f4[\U000e0061-\U000e007a]{4,6}\U000e007f)"
+    "|[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e007f]"
+)
+
+
+def visible(value):
+    """`value` without the characters that nobody sees, when it is text; line breaks and normal text stay."""
+    return _UNSEEN.sub(lambda found: found[1] or "", value) if isinstance(value, str) else value
+
+
+def visible_json(text):
+    """The JSON `text` with those characters written as `\\uXXXX`: the same data, and a terminal shows them."""
+    return _UNSEEN.sub(
+        lambda found: found[1] or re.sub("(.{4})", r"\\u\1", found[0].encode("utf-16-be").hex()),
+        text,
+    )
 
 
 def one_line(value):
-    """`value` as text on a single line: control characters and line breaks become a space.
+    """`value` as `visible` text on a single line: control characters and line breaks become a space.
 
     Normal text (without control characters) comes back identical: the output of the built-ins does not change."""
-    return _LINE_BREAKING.sub(" ", str(value))
+    return _LINE_BREAKING.sub(" ", visible(str(value)))
 
 
 def scrub_home(text):

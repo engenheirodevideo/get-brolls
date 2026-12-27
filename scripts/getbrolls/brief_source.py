@@ -64,7 +64,9 @@ def read_utf8(path):
     try:
         return Path(path).read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        raise ValueError(f"{labels.shown(path)} is not in UTF-8. Save the file as UTF-8 and try again.") from None
+        raise ValueError(
+            f"{labels.typed_file(path) or labels.shown(path)} is not in UTF-8. Save the file as UTF-8 and try again."
+        ) from None
 
 
 def read_json_block(path, missing, repeated, syntax, not_object=None) -> Any:
@@ -90,9 +92,10 @@ def read_json_block(path, missing, repeated, syntax, not_object=None) -> Any:
 def brief_path(project):
     """File that applies to this project: GB_BRIEF_FILE wins over the BRIEF.md of the folder."""
     override = os.environ.get("GB_BRIEF_FILE")
-    path = Path(override) if override else Path(project) / "BRIEF.md"
+    if override:
+        labels.note_typed_file(override)
     # Absolute path: the answer is read from a folder other than the project's.
-    return path.expanduser().resolve()
+    return labels.real_path(override or Path(project) / "BRIEF.md")
 
 
 def load_brief(project):

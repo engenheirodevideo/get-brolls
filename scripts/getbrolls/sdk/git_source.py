@@ -322,7 +322,7 @@ def parse_source(raw, *, commit=None, ref=None, subdir=None):
         validate_repo_path(subdir)
     if is_remote(raw):
         return GitSource(validate_url(raw), commit, ref, subdir)
-    folder = Path(raw).expanduser()
+    folder = labels.expanded(raw)
     if raw and not raw.startswith("-") and strict_is_dir(folder):
         folder = folder.resolve()
         if is_repository(folder):

@@ -99,7 +99,7 @@ class StoryboardJourney(JourneyCase):
         self.assertEqual(1, imported["imported"])
         self.assertEqual([(SECOND, "invalid_item")], [(row["id"], row["reason"]) for row in imported["skipped"]])
         self.assertIn(SECOND, imported["skipped"][0]["detail"])
-        self.assertIn("range before you approve", imported["skipped"][0]["detail"])
+        self.assertIn("was not approved: it has no chosen range; run preview", imported["skipped"][0]["detail"])
         self.assertEqual("approved", self.item(FIRST)["approval"]["status"])
         self.assertEqual("pending", self.item(SECOND)["approval"]["status"])
         # The next documented steps work for the approved shot.
@@ -114,7 +114,7 @@ class StoryboardJourney(JourneyCase):
         error = self.gb("import-review", "--by", "reviewer", expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
         self.assertIn(SECOND, error["error"])
-        self.assertIn("range before you approve", error["error"])
+        self.assertIn("was not approved: it has no chosen range; run preview", error["error"])
         self.assertEqual(snapshot, self.ledger_bytes())
 
     def test_importing_without_any_saved_decision_or_without_a_name_is_refused(self):

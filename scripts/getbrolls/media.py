@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from . import _paths, effects, logs
+from . import _paths, effects, logs, redaction
 from .config import CAP_EPSILON, cache_root, tool_path
 from .errors import PrerequisiteError
 from .file_type import (  # pylint: disable=unused-import
@@ -273,14 +273,14 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _banner_text(value):
-    """Text of one line of the contact sheet banner, without control characters.
+    """Text of one line of the contact sheet banner, without control characters or characters that nobody sees.
 
     `:`, `'` and `%` stay as they are on purpose: the text goes through `textfile=` and the
     banner is drawn with `expansion=none`, so ffmpeg treats everything as literal.
     That was exactly where the header disappeared: a title with `%` made drawtext
     try to expand `%{...}` and give up on the whole filter.
     """
-    return _CONTROL.sub(" ", str(value or "")).strip()
+    return _CONTROL.sub(" ", redaction.visible(str(value or ""))).strip()
 
 
 def clock(seconds):

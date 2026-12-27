@@ -11,7 +11,7 @@ import os
 import time
 from pathlib import Path
 
-from . import effects, json_read, labels
+from . import effects, json_read, labels, redaction
 from .review import latest_review_file
 
 REVIEWS_DIR = "reviews"
@@ -36,7 +36,7 @@ def _decision(row):
     """What a row decides about its shot. The link only counts in a request for another video."""
     state = row.get("state") or "pending"
     link = row.get("suggestion") if state == "alternative" else None
-    return {"state": state, "comment": row.get("comment") or "", "suggestion": link or ""}
+    return {"state": state, "comment": redaction.visible(row.get("comment") or ""), "suggestion": link or ""}
 
 
 def _page_data(page):

@@ -54,6 +54,7 @@ class WorkflowTests(unittest.TestCase):
             for i in range(2):
                 c = candidate("local", str(i), "Synthetic")
                 set_segment(c, 0, 1)
+                c["preview"]["poster_path"] = "previews/shot.jpg"
                 ledger.add(c)
             ledger.save("fixture")
             pid = project_id(ledger)

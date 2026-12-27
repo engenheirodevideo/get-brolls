@@ -6,16 +6,11 @@ from . import logs
 from .config import CAP_EPSILON
 from .fetch_commands import _apply_fetch, preview_files, reference_poster, warn_missing_creator
 from .inspect_commands import _validate_scan_flags, scan_candidate
-from .models import approve, change_asked, now, pending_approval, rejected_output, set_segment, signature
+from .models import approve, reject, set_segment, signature, withdraw_decision
 from .rendering import render
+from .review import approval_gate
 from .runtime import record_warning
-from .summaries import (
-    _has_preview,
-    _is_plugin_candidate,
-    _plugin_nothing_seen,
-    _refuse_blind_plugin_approval,
-    _stage_status,
-)
+from .summaries import _refuse_blind_plugin_approval
 
 _log = logs.get("commands")
 
@@ -77,17 +72,13 @@ def mark_rejected(c, reason=None):
     human decision and its format is read by the review. With no reason, nothing is written:
     making up a text here would put words in the mouth of whoever dropped it.
     """
-    c["approval"]["status"] = "rejected"
-    c["state"] = "rejected"
+    at = reject(c)
     # There is only a review to invalidate when the item already had one; a freshly found
     # candidate had no step at all, and saying that it was undone alarms the person for no reason.
     had_review = c.pop("review", None) is not None
-    # A candidate already collected cannot go on counting as delivered/verified
-    # after it is rejected: clear `output`, without touching the clip in brolls/ or `segment.revision`.
-    c["output"] = rejected_output(c)
     c["rejection"] = {
         "reason": (reason or "").strip() or None,
-        "at": now(),
+        "at": at,
         "invalidated_review": had_review,
     }
     return c
@@ -136,56 +127,6 @@ def reject_all(ledger, only, reason=None):
         "reason": (reason or "").strip() or None,
         "invalidated_review": any(c["rejection"]["invalidated_review"] for c in chosen),
     }
-
-
-def approval_gate(c, rules, *, bulk, by_id):
-    """Why this candidate cannot be approved now, or None if it can.
-
-    A single gate for `approve --candidate ID` and for the batch (`--all`, several IDs): with
-    nothing that the person has seen, with no preview, blocked by the rules or with no range, the
-    approval is not valid on any path. `bulk` says whether the item comes in a batch; `by_id`, whether
-    the person named it by ID (`--candidate`, once or several times). Three differences are there
-    on purpose:
-
-    - in a batch only the preview written to disk counts; with a single ID, the thumbnail or the
-      embed that a plugin source showed counts too (`docs/SDK.md`);
-    - an approved item is left out of the batch, so that the batch does not sign again what is already valid;
-    - a rejected item, or one with a change request that nobody answered yet, is left out only of `--all`: the
-      explicit ID, one or several, can approve it, and the batch without IDs never approves what the person
-      dropped or sent back.
-    """
-    from .rules import allowed
-
-    checks = [
-        (_plugin_nothing_seen(c), "the plugin's source has nothing to show (no preview, poster_url or embed_url)"),
-        (
-            not _has_preview(c) and (bulk or not _is_plugin_candidate(c)),
-            "it has no preview; run preview first",
-        ),
-        (not allowed(c, rules), "it is blocked by your current rules"),
-    ]
-    if not by_id:
-        checks.append((_stage_status(c, "approval") == "rejected", "it was rejected by a human decision"))
-        checks.append(
-            (change_asked(c), "the person asked for a change in it; make the change, or approve it by its ID")
-        )
-    if bulk:
-        checks.append(
-            (
-                _stage_status(c, "approval") == "approved" and c["approval"].get("signature") == signature(c),
-                "it already has a valid approval for this range",
-            )
-        )
-    checks.append(
-        (
-            c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image",
-            "it has no chosen range; run preview --start and --end",
-        )
-    )
-    for skip, reason in checks:
-        if skip:
-            return reason
-    return None
 
 
 def _refuse_ungated_approval(c, rules):
@@ -499,8 +440,7 @@ def _apply_preview(c, args, ledger, config):
         c["match"]["reason"] = args.reason
     approval_invalidated = False
     if context_before != signature(c):
-        c["approval"] = pending_approval()
-        c.pop("review", None)
+        withdraw_decision(c)
         c["state"] = "awaiting_approval" if c.get("local_path") else "reference_only"
         approval_invalidated = True
     warn_missing_creator(c)

@@ -1,8 +1,6 @@
 """Actions of the `plugins` command."""
 
-from pathlib import Path
-
-from .. import effects, runtime
+from .. import effects, labels, runtime
 from .._paths import strict_is_dir, strict_lexists
 from ..command_policy import WRITING_ACTIONS
 from ..errors import UsageError
@@ -109,7 +107,7 @@ def _disable(args):
 def _check(args):
     if not args.path:
         raise UsageError("--path is required in plugins --action check.")
-    folder = Path(args.path).expanduser().resolve()
+    folder = labels.real_path(args.path)
     if not strict_is_dir(folder):
         raise UsageError("--path must be the plugin folder.")
     from . import testing

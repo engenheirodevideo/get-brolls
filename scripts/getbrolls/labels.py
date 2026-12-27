@@ -23,10 +23,14 @@ OUTSIDE = "<folder outside the project>"
 # The `--project` as the person typed it and the folder it stands for (`note_typed_project`): the I/O error of a
 # file inside it (or of a folder above it, such as the locked folder) gives it back in their words (`as_typed`).
 _TYPED: list[tuple[str, tuple[Path, ...]]] = []
+# The same for each other file or folder that the person typed in an option or in a variable (`note_typed_file`).
+_TYPED_FILES: list[tuple[str, tuple[Path, ...]]] = []
 # Mark of the typed path during redaction: with no slash, no folder pattern touches it.
 _TYPED_MARK = "\x00typed\x00"
 # The start of the same for the `--project` of a suggested command, which is whole and quoted (`_commanded`).
 _COMMAND_MARK = "\x00command"
+# And for each file of `note_typed_file` (`keeping_typed`).
+_FILE_MARK = "\x00file"
 # The typed `--project` only as a whole path and with nothing inside it (`at /x/proj;`, `'~/x'`): never
 # `/x/proj2` nor `/x/proj/brolls`, which are other paths and go out by their label.
 _TYPED_END = r"(?=$|[\s;,'\")\]:]|\.(?:$|\s))"
@@ -128,17 +132,63 @@ def note_typed_project(typed, project) -> None:
     _TYPED[:] = [(str(typed), tuple(dict.fromkeys((written, Path(os.path.realpath(written))))))]
 
 
+def expanded(typed) -> Path:
+    """The path that the person typed, with `~` as the home folder. A `~name` that is nobody here stays as it is, as
+    in the shell: nothing is there, and the command says so."""
+    try:
+        return Path(typed).expanduser()
+    except RuntimeError:
+        return Path(typed)
+
+
+def real_path(typed) -> Path:
+    """`expanded` with the links followed. A loop of links stays as it is (`resolve` of 3.11 raises on it)."""
+    return Path(os.path.realpath(expanded(typed)))
+
+
+def note_typed_file(typed) -> None:
+    """Keep a file or a folder that the person typed (`--file ~/x.json`, `GB_RULES_FILE`), for `as_typed`. Never
+    raises: a path that cannot be read as one is refused by the command that opens it."""
+    with contextlib.suppress(OSError, ValueError):
+        written = _paths._lexical(expanded(typed))  # pylint: disable=protected-access
+        known = (str(typed), tuple(dict.fromkeys((written, real_path(typed)))))
+        if known not in _TYPED_FILES:
+            _TYPED_FILES.append(known)
+
+
 def forget_typed_project() -> None:
-    """Forget the typed `--project` (another command, or tests)."""
+    """Forget the typed `--project` and the other typed paths (another command, or tests)."""
     _TYPED.clear()
+    _TYPED_FILES.clear()
+
+
+def typed_file(path) -> str | None:
+    """`path` in the person's words, when it is a file or a folder of `note_typed_file`, or something inside it that
+    no label names (what was typed plus the rest): `None` otherwise."""
+    if not isinstance(path, (str, os.PathLike)) or not str(path):
+        return None
+    try:
+        target = _paths._lexical(path)  # pylint: disable=protected-access
+    except (TypeError, ValueError):
+        return None
+    for typed, roots in tuple(_TYPED_FILES):
+        for root in roots:
+            if target == root:
+                return typed
+            # `--path /` holds the whole disk: `$GB_HOME/…` and the others keep their label.
+            if root in target.parents and _paths.label(path, anchors()) is None:
+                return str(Path(typed, *target.relative_to(root).parts))
+    return None
 
 
 def as_typed(path) -> str | None:
-    """`path` in the person's words, when it is the typed `--project`, a file inside it (what was typed plus
-    the rest) or a folder above it (what was typed without its last names): `None` otherwise. Only compares the text
-    of the paths (nothing from disk): a locked folder above the project also goes out as the person wrote it."""
-    if not _TYPED or not isinstance(path, (str, os.PathLike)) or not str(path):
-        return None
+    """`path` in the person's words, when it is a typed file (`typed_file`), the typed `--project`, a file inside it
+    (what was typed plus the rest) or a folder above it (what was typed without its last names): `None` otherwise.
+    Only compares the text of the paths (nothing from disk): a locked folder above the project also goes out as the
+    person wrote it."""
+    file = typed_file(path)
+    if file is not None or not _TYPED or not isinstance(path, (str, os.PathLike)) or not str(path):
+        return file
     typed, roots = _TYPED[0]
     try:
         target = _paths._lexical(path)  # pylint: disable=protected-access
@@ -168,6 +218,22 @@ def _commanded(value, typed) -> tuple[str, dict[str, str]]:
     return value, marks
 
 
+def keeping_typed(value, redacted) -> str:
+    """`redacted` applied to `value`, where each file of `note_typed_file`, as a whole path, goes out as the person
+    typed it: a refusal and the text of a tool (`ffprobe`) name the file they were given."""
+    marks = {}
+    for index, (typed, roots) in enumerate(tuple(_TYPED_FILES)):
+        mark = f"{_FILE_MARK}{index}\x00"
+        marks[mark] = redaction.redact(typed, limit=None)
+        for whole in dict.fromkeys((marks[mark], *(redaction.redact(str(root), limit=None) for root in roots))):
+            pattern = r"(?<![\w/\\.~-])" + re.escape(whole) + _TYPED_END
+            value = re.sub(pattern, lambda _found, mark=mark: mark, value)
+    result = redacted(value)
+    for mark, typed in marks.items():
+        result = result.replace(mark, typed)
+    return result
+
+
 def message_of(exc, limit=None, *, project=None) -> str:
     """The text of an error for the command's message: redacted (`redaction.redact`), with the folders by their label
     and the file of an `OSError` inside the `--project` (or above it) as the person typed it; only then the cut."""
@@ -189,7 +255,8 @@ def message_of(exc, limit=None, *, project=None) -> str:
     else:
         typed = None
     echoed = redaction.redact(typed, limit=None) if typed is not None else _TYPED_MARK
-    result = around_program(value, lambda part: for_log(part, project=project)).replace(_TYPED_MARK, echoed)
+    result = keeping_typed(value, lambda rest: around_program(rest, lambda part: for_log(part, project=project)))
+    result = result.replace(_TYPED_MARK, echoed)
     for mark, whole in commands.items():
         result = result.replace(mark, whole)
     return result if limit is None else result[:limit]
