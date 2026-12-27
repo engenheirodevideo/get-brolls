@@ -339,8 +339,8 @@ meu-video/
 ├── assets/               # componentes: marca, lettering, sfx, musica, imagem, composicao, outros
 ├── broll/                # ⭐ OS CLIPES FINAIS: aponte o editor para cá
 ├── entrega/              # uma pasta por beat, para conferir e mandar para alguém
-│   └── 01-opening/       # número do beat + id (sem BRIEF: 00-sem-beat/)
-│       ├── 01-opening.mp4
+│   └── 01-opening-rocket-launch/    # número do beat, id e alvo (sem BRIEF: 00-sem-beat/)
+│       ├── 01-opening-rocket-launch.mp4
 │       ├── contact-sheet.jpg
 │       └── ORIGEM.md
 ├── analysis/             # o que se sabe de cada mídia (veja Análise de mídia)
@@ -400,7 +400,8 @@ Salva esse vídeo e testa amanhã.
 
 ```bash
 # new · cria o ROTEIRO.md com o esqueleto e as pastas aroll/ e assets/.
-#   Sem RULES.md no projeto, cria um no formato reels. --force recomeça (o atual vira ROTEIRO.md.bak).
+#   Sem RULES.md no projeto, cria um no formato reels. --force recomeça (o atual vira ROTEIRO.md.bak,
+#   ou ROTEIRO.md.<data>.bak quando já existe um .bak).
 getbrolls roteiro --action new --genero reels --tema "Manhã na praia" --project /caminho/meu-video
 
 # check · valida e mostra o plano de cenas, os avisos e o review.sha256. Só lê.
@@ -428,7 +429,7 @@ getbrolls assets --action list --project /caminho/meu-video
 getbrolls assets --action where --kind sfx --name whoosh --project /caminho/meu-video
 ```
 
-Cada componente resolve na ordem: projeto (`assets/<tipo>/`) → pasta do cliente → sua biblioteca pessoal (`~/.getbrolls/assets/<tipo>/`). Música, SFX e marca registram a licença num `<nome>.licenca.json` ao lado do arquivo (`origem`, `licenca`, `credito`). Ids de cena nunca voltam: cena removida deixa o beat aposentado, com candidatos e clipes intactos. O formato completo está no [GUIDE](GUIDE.md#script-and-components).
+Cada componente resolve na ordem: projeto (`assets/<tipo>/`) → pasta do cliente → sua biblioteca pessoal (`~/.getbrolls/assets/<tipo>/`). Música, SFX, imagem e marca registram a licença num `<nome>.licenca.json` ao lado do arquivo (`origem`, `licenca`, `credito`). Ids de cena nunca voltam: cena removida deixa o beat aposentado, com candidatos e clipes intactos. O formato completo está no [GUIDE](GUIDE.md#script-and-components).
 
 ### Do roteiro ao projeto de edição
 
@@ -546,7 +547,8 @@ getbrolls queue --action mark --id "<ID_DA_FILA>" --failed --reason "Motivo da f
 # status · quantos faltam, quantos foram e se está em pausa ou parada.
 getbrolls queue --action status --project /caminho/meu-video
 
-# resume · só VOCÊ roda, depois de confirmar que o acesso voltou. AT é o "stopped.at" do status.
+# resume · quem decide é VOCÊ: diga no chat que o acesso voltou, e o agente roda com o seu nome e a sua frase exata
+#   (ou rode você mesmo). AT é o "stopped.at" do status.
 getbrolls queue --action resume --provider instagram --by "Seu nome" --phrase "Sua frase exata" --expect AT --project /caminho/meu-video
 ```
 
@@ -591,7 +593,8 @@ getbrolls plugins --action update --id "<id>"
 getbrolls plugins --action remove --id "<id>"
 getbrolls plugins --action remove --id "<id>" --yes
 
-# x · roda um comando próprio de um plugin habilitado. Só lê o projeto.
+# x · roda um comando próprio de um plugin habilitado. Só lê o projeto, menos a analysis/ quando o plugin tem
+#   essa permissão.
 getbrolls x --list
 getbrolls x pasta_local recentes --arg limite=5 --project /caminho/meu-video
 ```
@@ -622,7 +625,7 @@ Quer criar um? `getbrolls plugins --action new --id meu_exportador --kind export
 
 O getbrolls coleta, mostra a prévia e entrega os clipes com origem e condições de uso. A montagem e o render acontecem no seu editor.
 
-**Qualquer editor (Premiere, DaVinci, Final Cut, CapCut…).** Você não precisa de ponte nenhuma. Rode `fetch` e `verify`: os clipes aprovados caem em `broll/`. No editor, importe essa pasta. Para mandar para alguém ou conferir por beat, use a `entrega/`, onde cada clipe vem com o `ORIGEM.md` (fonte, autor, trecho e uso).
+**Qualquer editor (Premiere, DaVinci, Final Cut, CapCut…).** Você não precisa de ponte nenhuma. Rode `fetch` e `verify`: os clipes aprovados caem em `broll/` (`brolls/clips/` num projeto da 2.5). No editor, importe essa pasta. Para mandar para alguém ou conferir por beat, use a `entrega/`, onde cada clipe vem com o `ORIGEM.md` (fonte, autor, trecho e uso).
 
 **HyperFrames.** Quem monta e renderiza é o próprio HyperFrames. A ponte HyperFrames (`plugins/bridges/hyperframes`) só faz a passagem entre os dois: o getbrolls não exporta uma timeline do HyperFrames, e isso é de propósito. Ela vem no pacote, conferida por sha256, e você vê a versão e o estado dela com:
 
@@ -685,14 +688,14 @@ Todo comando responde em **JSON**. Pensa como o **relatório de render**: um tex
 ```json
 {
   "summary": {
-    "line": "Collected the final cut of nasa:abc in broll/abc.mp4."
+    "line": "Collected the final cut of nasa:abc in clips/abc-r1.mp4."
   }
 }
 ```
 
-- **`summary.line`** é sempre uma frase em inglês que diz o que acabou de acontecer (no exemplo: o corte final foi coletado em `broll/abc.mp4`). **Se for ler uma coisa só, leia essa.**
+- **`summary.line`** é sempre uma frase em inglês que diz o que acabou de acontecer (no exemplo: o corte final foi coletado; `clips/` é o nome no registro: no projeto criado com `init`, o arquivo fica em `broll/`). **Se for ler uma coisa só, leia essa.**
 - No **`status`**, o **`summary.do`** traz o próximo passo: `command` (o comando pronto), `why` (o motivo) e `blocking_human` (`true` quando o próximo passo depende de **você**).
-- **Deu erro?** A mensagem sai em stderr, numa linha JSON, com `error` (o que houve) e `error_code` (o tipo). Nunca sai traceback: os detalhes ficam em `brolls/diagnostics.jsonl`.
+- **Deu erro?** A mensagem sai em stderr, numa linha JSON, com `error` (o que houve) e `error_code` (o tipo); no terminal, o erro de uso sai em texto simples. Nunca sai traceback: os detalhes ficam em `brolls/diagnostics.jsonl` (sem projeto, em `~/.getbrolls/diagnostics.jsonl`).
 
 **Código de saída** (o número que o terminal guarda depois de cada comando):
 
@@ -700,10 +703,10 @@ Todo comando responde em **JSON**. Pensa como o **relatório de render**: um tex
 |---|---|
 | `0` | Deu certo |
 | `1` | Erro de operação ou de dados: ID errado, falta aprovação, link fora do ar. Com `LOCKED`, outro comando está usando o projeto: espere e repita |
-| `2` | Erro de uso: comando ou flag digitado errado. Vem com "Did you mean: …?" (você quis dizer…?) |
-| `3` | Erro interno (bug). Abra uma issue com o `brolls/diagnostics.jsonl` |
+| `2` | Erro de uso: comando ou flag digitado errado. Quando há um nome parecido, vem com "Did you mean: …?" (você quis dizer…?) |
+| `3` | Erro interno (bug). Abra uma issue com o `diagnostics.jsonl` |
 | `4` | Falta um pré-requisito da instalação (ffmpeg, yt-dlp, arquivos de dados). Rode `getbrolls setup` |
-| `130` | Interrompido com Ctrl+C |
+| `130` | Interrompido com Ctrl+C (o `serve` em primeiro plano termina com `0`) |
 
 > Até a 2.5, erro de operação ou de dados também saía com `2`. Script que testava `$? -eq 2` para esses erros agora testa `1`.
 
