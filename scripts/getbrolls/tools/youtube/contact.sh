@@ -16,6 +16,15 @@ span="${2:?span START-END e.g. 00:57-01:09}"
 out="${3:?output path .jpg}"
 interval="${4:-1.5}"
 cols="${5:-3}"
+# Both go into the awk programs and the FFmpeg filter below: only plain numbers above zero.
+if ! [[ "$interval" =~ ^[0-9]*[.]?[0-9]+$ && "$interval" =~ [1-9] ]]; then
+  echo "ERROR: interval_sec must be a number of seconds above zero, such as 1.5" >&2
+  exit 1
+fi
+if ! [[ "$cols" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: cols must be a whole number above zero, such as 3" >&2
+  exit 1
+fi
 
 start="${span%-*}"; end="${span##*-}"
 tosec(){ awk -F: '{ s=0; for(i=1;i<=NF;i++) s=s*60+$i; printf "%.3f", s }' <<<"$1"; }
