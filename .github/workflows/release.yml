@@ -18,7 +18,7 @@ jobs:
       contents: write
     outputs:
       release_id: ${{ steps.draft.outputs.release_id }}
-      # `true` only for an exact vN.N.N tag: the pypi job does not run (nor ask for approval) for any other.
+      # `true` only for an exact vN.N.N tag: the pypi and npm jobs do not run (nor ask for approval) for any other.
       stable: ${{ steps.kind.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,12 +49,12 @@ jobs:
         id: kind
         run: |
           set -euo pipefail
-          # Only vN.N.N, with no suffix, publishes to PyPI; no other form does (prerelease, build, fourth number).
+          # Only vN.N.N, with no suffix, publishes to PyPI and npm; no other form does (prerelease, build, fourth number).
           if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             printf 'stable=true\n' >> "$GITHUB_OUTPUT"
           else
             printf 'stable=false\n' >> "$GITHUB_OUTPUT"
-            printf 'The tag %s is not vN.N.N: the release does not go to PyPI.\n' "$TAG"
+            printf 'The tag %s is not vN.N.N: the release does not go to PyPI or npm.\n' "$TAG"
           fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -457,4 +457,110 @@ jobs:
             sleep "${PYPI_POLL_SECONDS:-15}"
           done
           printf 'PyPI does not serve getbrolls %s with the tested SHA-256 values.\n' "$VERSION" >&2
+          exit 1
+
+  npm:
+    # Publishes the npx launcher to npm, through trusted publishing, once PyPI serves the version that it runs.
+    # npm records which commit and which workflow the package came from, and no npm token is stored anywhere.
+    # Only an exact vN.N.N tag publishes.
+    needs: [release, assets, pypi]
+    if: ${{ needs.release.outputs.stable == 'true' }}
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Trusted publishing needs npm 11.5.1 or newer, which comes with Node 24.
+          node-version: '24'
+          package-manager-cache: false
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf 'Tag "%s" is not vN.N.N.\n' "$TAG" >&2; exit 1; }
+          printf 'TAG=%s\nVERSION=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_ENV"
+      - name: Test and pack the launcher
+        run: |
+          set -euo pipefail
+          FOUND="$(jq -r '.name + "@" + .version' packaging/npm/package.json)"
+          if [ "$FOUND" != "getbrolls@$VERSION" ]; then
+            printf 'packaging/npm/package.json has %s; expected getbrolls@%s.\n' "$FOUND" "$VERSION" >&2
+            exit 1
+          fi
+          node --test packaging/npm/test/launcher.test.js
+          mkdir "$RUNNER_TEMP/npm-dist"
+          npm pack ./packaging/npm --ignore-scripts --pack-destination "$RUNNER_TEMP/npm-dist"
+          TARBALL="$RUNNER_TEMP/npm-dist/getbrolls-$VERSION.tgz"
+          test -s "$TARBALL"
+          # The same form that the registry uses in `dist.integrity`.
+          INTEGRITY="sha512-$(openssl dgst -sha512 -binary "$TARBALL" | openssl base64 -A)"
+          printf 'TARBALL=%s\nINTEGRITY=%s\n' "$TARBALL" "$INTEGRITY" >> "$GITHUB_ENV"
+      - name: Work out whether npm still needs the version
+        id: plan
+        run: |
+          set -euo pipefail
+          # Each read of the registry (200 or 404) leaves the JSON of the version in npm.json.
+          cat > "$RUNNER_TEMP/npm-state.sh" <<'BASH'
+          fetch_version() {
+            local code
+            code="$(curl --silent --show-error --location --header 'Cache-Control: no-cache' \
+              --output "$RUNNER_TEMP/npm.json" --write-out '%{http_code}' \
+              "https://registry.npmjs.org/getbrolls/$VERSION")" || return 1
+            case "$code" in
+              200) ;;
+              404) printf '{}\n' > "$RUNNER_TEMP/npm.json" ;;
+              *) printf 'npm answered %s to the query for getbrolls %s.\n' "$code" "$VERSION" >&2; return 1 ;;
+            esac
+          }
+          served_integrity() { jq -r '.dist.integrity // ""' "$RUNNER_TEMP/npm.json"; }
+          served_provenance() { jq -r '.dist.attestations.provenance.predicateType // ""' "$RUNNER_TEMP/npm.json"; }
+          BASH
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/npm-state.sh"
+          fetch_version
+          REMOTE="$(served_integrity)"
+          if [ -z "$REMOTE" ]; then
+            printf 'upload=true\n' >> "$GITHUB_OUTPUT"
+          elif [ "$REMOTE" = "$INTEGRITY" ]; then
+            printf 'getbrolls %s is already on npm with the same content; nothing to upload.\n' "$VERSION"
+            printf 'upload=false\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'getbrolls %s is already on npm with other content (npm: %s; tested: %s). Nothing was published.\n' "$VERSION" "$REMOTE" "$INTEGRITY" >&2
+            exit 1
+          fi
+      - name: Recheck the tag right before the upload
+        if: steps.plan.outputs.upload == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REF="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)"
+          if [ "$REF" != "$GITHUB_SHA" ]; then
+            printf 'The tag %s no longer points to %s. Nothing was published.\n' "$TAG" "$GITHUB_SHA" >&2
+            exit 1
+          fi
+      - name: Publish to npm
+        if: steps.plan.outputs.upload == 'true'
+        # Explicit `--provenance`: without the attestation the upload fails, instead of going out unsigned.
+        run: npm publish "$TARBALL" --provenance --access public --ignore-scripts --registry https://registry.npmjs.org/
+      - name: Verify that npm serves the tested package with its provenance
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/npm-state.sh"
+          # The registry can take a few minutes to list the version; a failed read is temporary and is tried again.
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            if fetch_version && [ "$(served_integrity)" = "$INTEGRITY" ] && [ "$(served_provenance)" = "https://slsa.dev/provenance/v1" ]; then
+              printf 'npm serves getbrolls %s with the tested content and its provenance.\n' "$VERSION"
+              exit 0
+            fi
+            sleep "${NPM_POLL_SECONDS:-15}"
+          done
+          printf 'npm does not serve getbrolls %s with the tested content and its provenance.\n' "$VERSION" >&2
           exit 1

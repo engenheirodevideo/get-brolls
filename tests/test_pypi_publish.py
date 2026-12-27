@@ -173,7 +173,8 @@ def _pypi_steps() -> list[Step]:
 
 
 def _job_text() -> str:
-    return WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1]
+    after = WORKFLOW.read_text(encoding="utf-8").split("\n  pypi:\n", 1)[1]
+    return re.split(r"\n  [A-Za-z0-9_-]+:\n", after)[0]
 
 
 def _job_outputs(job: str) -> dict[str, str]:
