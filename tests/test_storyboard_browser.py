@@ -95,11 +95,13 @@ const page = {
     const job = await (await fetch("/__job")).json();
     let answer;
     try {
-      localStorage.clear();
-      page.downloads.length = 0;
-      frame.style.width = `${job.width}px`;
-      frame.style.height = `${job.height}px`;
-      await page.load();
+      if (!job.same_tab) {
+        localStorage.clear();
+        page.downloads.length = 0;
+        frame.style.width = `${job.width}px`;
+        frame.style.height = `${job.height}px`;
+        await page.load();
+      }
       const steps = new (async () => {}).constructor("page", job.steps);
       answer = { value: (await steps(page)) ?? null };
     } catch (error) {
@@ -240,9 +242,11 @@ class BrowserCase(unittest.TestCase):
     def setUp(self):
         self.ledger = new_project(self.folder)
 
-    def steps(self, steps, width=1200, height=900):
-        """Run the JavaScript `steps` in the page, in a window of this size, and return what they return."""
-        DriverHandler.jobs.put({"steps": steps, "width": width, "height": height})
+    def steps(self, steps, width=1200, height=900, same_tab=False):
+        """Run the JavaScript `steps` in the page, in a window of this size, and return what they return.
+
+        `same_tab` goes on with the page of the previous call, as it was left."""
+        DriverHandler.jobs.put({"steps": steps, "width": width, "height": height, "same_tab": same_tab})
         try:
             answer = DriverHandler.answers.get(timeout=STEP_LIMIT_S)
         except queue.Empty:
@@ -459,6 +463,26 @@ class SaveTests(BrowserCase):
         """)
         first = self.saved()["items"][0]
         self.assertEqual(("alternative", "https://example.com/better"), (first["state"], first["suggestion"]))
+
+    def test_the_shots_decided_after_an_import_are_saved_from_the_same_tab(self):
+        save = 'page.click("#export-review"); await page.until(() => page.text(".export-done"));'
+        self.steps(f"""page.click('[data-decision="approved"]'); {save}""")
+        ledger = Ledger(self.folder)
+        self.assertEqual([], import_review(ledger, None, "reviewer")["skipped"])
+        render(ledger)
+        seen = self.steps(
+            f"""
+            for (const index of [1, 2, 3]) page.click(page.card(index, "approved"));
+            {save}
+            await page.load();
+            return page.states();
+            """,
+            same_tab=True,
+        )
+        self.assertEqual(["approved"] * 4, seen)
+        result = import_review(Ledger(self.folder), None, "reviewer")
+        self.assertEqual((3, ["local:one"]), (result["imported"], [row["id"] for row in result["skipped"]]))
+        self.assertEqual({"approved"}, {c["approval"]["status"] for c in Ledger(self.folder).data["items"]})
 
 
 class KeyboardAndScreenReaderTests(BrowserCase):
