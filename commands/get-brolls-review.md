@@ -27,7 +27,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project PROJE
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NAME OF THE PERSON" --project PROJECT
 ```
 
-Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. `--by` is the real name of whoever decided: never yours, never "user".
+Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. If the page says that it downloaded the decisions (`getbrolls-review-<date>-<time>.json`), ask for the path of that file and add `--file "PATH"`. `--by` is the real name of whoever decided: never yours, never "user".
 
 5. The response lists what was applied, and `skipped[]` has the reason for each skipped item (`signature_mismatch` = the range or the source changed after the decision; `stale_epoch` = the approval or review on record changed after that page was generated; `invalid_item` = the shot cannot take that decision yet, for example an approval with no preview, and `detail` says what to do). Tell the person which ones were skipped and generate the preview again for those that need it.
 

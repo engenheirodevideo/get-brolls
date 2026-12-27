@@ -8,6 +8,8 @@ through the real `serve` handler, into the project.
 Without a browser the file is skipped. `GB_TEST_BROWSER` points to another executable, and
 `GB_REQUIRE_BROWSER_TESTS=1` (a CI job that has one) turns the skip into a failure.
 """
+# too-many-lines: one browser serves every test of the page, and starting it is the slow part.
+# pylint: disable=too-many-lines
 
 import json
 import os
@@ -29,7 +31,7 @@ from getbrolls import bootstrap_steps, serve
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
 from getbrolls.rendering import render
-from getbrolls.review import import_review
+from getbrolls.review import import_review, latest_review_file
 
 REQUIRED = os.environ.get("GB_REQUIRE_BROWSER_TESTS") == "1"
 START_LIMIT_S = 60
@@ -37,7 +39,7 @@ STEP_LIMIT_S = 30
 SHOTS = ("one", "two", "three", "four")
 
 DRIVER = r"""<!doctype html><meta charset="utf-8"><title>driver</title><iframe style="border:0"></iframe><script>
-const frame = document.querySelector("iframe");
+const tab = (frame) => {
 const page = {
   downloads: [],
   get win() { return frame.contentWindow; },
@@ -89,6 +91,36 @@ const page = {
     }
     throw new Error(`never happened: ${check}`);
   },
+  // Opens the page again on a storage that something else wrote. The page that goes away cannot write over it.
+  async reopen(text) {
+    page.win.Storage.prototype.setItem = () => {};
+    localStorage.setItem(localStorage.key(0), text);
+    await page.load();
+  },
+  async save() {
+    page.click("#export-review");
+    await page.until(() => page.text(".export-done"));
+    return page.text(".export-done");
+  },
+  // Wider than its window: something is cut, or the page moves sideways.
+  spills: (selector) =>
+    page.all(selector).filter((box) => {
+      const { left, right } = box.getBoundingClientRect();
+      return left < -1 || right > page.doc.documentElement.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1;
+    }).length,
+};
+return page;
+};
+const frame = document.querySelector("iframe");
+const page = tab(frame);
+// The same page in a second tab of the same browser.
+page.beside = async () => {
+  const other = document.createElement("iframe");
+  other.style.cssText = frame.style.cssText;
+  document.body.append(other);
+  const second = tab(other);
+  await second.load();
+  return second;
 };
 (async () => {
   for (;;) {
@@ -96,6 +128,7 @@ const page = {
     let answer;
     try {
       if (!job.same_tab) {
+        document.querySelectorAll("iframe").forEach((one) => one !== frame && one.remove());
         localStorage.clear();
         page.downloads.length = 0;
         frame.style.width = `${job.width}px`;
@@ -241,6 +274,10 @@ class BrowserCase(unittest.TestCase):
 
     def setUp(self):
         self.ledger = new_project(self.folder)
+
+    def forget_saves(self):
+        """Without the files of the last subtest, the page opens again with nothing decided."""
+        shutil.rmtree(self.ledger.root / "reviews")
 
     def steps(self, steps, width=1200, height=900, same_tab=False):
         """Run the JavaScript `steps` in the page, in a window of this size, and return what they return.
@@ -407,7 +444,7 @@ class SaveTests(BrowserCase):
             await page.until(() => page.downloads.length);
             return { downloads: page.downloads, status: page.text("[data-storage-status]") };
         """)
-        self.assertEqual(["getbrolls-review.json"], seen["downloads"])
+        self.assertEqual(1, len(seen["downloads"]))
         self.assertIn("Could not save to the project", seen["status"])
         self.assertIn("Reason: ", seen["status"])
 
@@ -483,6 +520,452 @@ class SaveTests(BrowserCase):
         result = import_review(Ledger(self.folder), None, "reviewer")
         self.assertEqual((3, ["local:one"]), (result["imported"], [row["id"] for row in result["skipped"]]))
         self.assertEqual({"approved"}, {c["approval"]["status"] for c in Ledger(self.folder).data["items"]})
+
+    def test_each_download_has_its_own_name_and_the_page_says_that_name(self):
+        (self.ledger.root / "reviews").write_text("a file in the place of the folder", encoding="utf-8")
+        seen = self.steps("""
+            page.click('[data-decision="approved"]');
+            const said = [];
+            for (const count of [1, 2, 3]) {
+              page.click("#export-review");
+              await page.until(() => page.downloads.length === count);
+              said.push(page.text(".export-done"));
+              await page.tick();
+            }
+            return { downloads: page.downloads, said };
+        """)
+        self.assertEqual(3, len(set(seen["downloads"])), seen["downloads"])
+        for name, said in zip(seen["downloads"], seen["said"], strict=True):
+            self.assertRegex(name, r"^getbrolls-review-\d{8}-\d{6}(-\d+)?\.json$")
+            self.assertIn(f"Decisions saved to {name} (in your Downloads folder).", said)
+
+    def test_a_request_that_is_not_confirmed_holds_the_save_and_names_the_shot(self):
+        approve = """page.click(page.card(0, "approved")); await page.tick();"""
+        for name, before in (("pending", ""), ("approved", approve)):
+            with self.subTest(name):
+                seen = self.steps(f"""
+                    {before}
+                    page.click('[data-decision="changes"]');
+                    page.type("[data-comment]", "Another angle");
+                    page.click(page.card(2, "approved"));
+                    await page.open(1);
+                    page.click("#export-review");
+                    const alert = page.one("[data-storage-status]").hasAttribute("data-alert");
+                    const refused = page.text("[data-storage-status]");
+                    await page.load();
+                    await page.open(0);
+                    const typed = page.one("[data-comment]").value;
+                    page.click(".confirm-review");
+                    const done = await page.save();
+                    return {{ alert, refused, typed, done }};
+                """)
+                self.assertTrue(seen["alert"])
+                self.assertIn("The change request in the shot “Shot one” is not confirmed.", seen["refused"])
+                self.assertEqual("Another angle", seen["typed"])
+                self.assertNotIn("went as a comment", seen["done"])
+                first = self.saved()["items"][0]
+                self.assertEqual(("changes", "Another angle"), (first["state"], first["comment"]))
+                self.forget_saves()
+
+    def test_a_shot_with_the_title_of_another_one_is_named_with_its_number(self):
+        for c in self.ledger.data["items"][1:3]:
+            c["title"] = "Same title"
+        self.ledger.save("test")
+        render(self.ledger)
+        seen = self.steps("""
+            const refused = [];
+            for (const index of [2, 3]) {
+              await page.open(index);
+              page.click('[data-decision="changes"]');
+              page.click("#export-review");
+              refused.push(page.text("[data-storage-status]"));
+            }
+            return refused;
+        """)
+        self.assertIn("in the shot “Same title” (3 of 4) is not confirmed", seen[0])
+        self.assertIn("in the shot “Shot four” is not confirmed", seen[1])
+
+    def test_a_link_typed_in_a_request_that_is_not_confirmed_also_holds_the_save(self):
+        seen = self.steps("""
+            page.click('[data-decision="changes"]');
+            page.click("[data-alternative]");
+            page.type("[data-suggestion]", "https://example.com/better");
+            await page.open(2);
+            page.click("#export-review");
+            const refused = page.text("[data-storage-status]");
+            await page.open(0);
+            return { refused, link: page.one("[data-suggestion]").value, ticked: page.one("[data-alternative]").checked };
+        """)
+        self.assertIn("Shot one", seen["refused"])
+        self.assertEqual(("https://example.com/better", True), (seen["link"], seen["ticked"]))
+
+    def test_a_request_that_is_closed_goes_as_a_comment_and_the_page_says_so(self):
+        seen = self.steps("""
+            page.click('[data-decision="changes"]');
+            page.type("[data-comment]", "Another angle");
+            page.click(".comment-toggle");
+            return { status: page.text("[data-review-status]"), done: await page.save() };
+        """)
+        self.assertEqual("Kept as a comment: no change was asked for.", seen["status"])
+        self.assertIn("What you wrote in “Shot one” went as a comment, not as a change request.", seen["done"])
+        first = self.saved()["items"][0]
+        self.assertEqual(("pending", "Another angle"), (first["state"], first["comment"]))
+        self.assertNotIn("asking", first)
+
+    def test_approving_again_drops_the_open_request_and_keeps_the_approval(self):
+        for name, approve in (("bar", '[data-decision="approved"]'), ("card", '[data-card-decision="approved"]')):
+            with self.subTest(name):
+                seen = self.steps(f"""
+                    page.click(page.card(0, "approved"));
+                    await page.tick();
+                    page.click('[data-decision="changes"]');
+                    page.type("[data-comment]", "Another angle");
+                    page.click('{approve}');
+                    await page.tick();
+                    const kept = page.states()[0];
+                    const done = await page.save();
+                    page.click('{approve}');
+                    return {{ kept, done, undone: page.states()[0] }};
+                """)
+                self.assertEqual(("approved", "pending"), (seen["kept"], seen["undone"]))
+                self.assertIn("What you wrote in “Shot one” went as a comment", seen["done"])
+                self.forget_saves()
+
+    def test_a_request_with_nothing_written_does_not_hold_the_save_from_another_shot(self):
+        seen = self.steps("""
+            page.click('[data-decision="changes"]');
+            page.click("#export-review");
+            const refused = page.text("[data-storage-status]");
+            await page.open(1);
+            return { refused, done: await page.save() };
+        """)
+        self.assertIn("Shot one", seen["refused"])
+        self.assertIn("Decisions saved in the project", seen["done"])
+
+
+class TwoWindowsTests(BrowserCase):
+    """The same Storyboard open twice: nothing that one window saved is dropped or reversed by the other."""
+
+    def body(self):
+        """The last decisions file of the project."""
+        path = latest_review_file(self.ledger.root)
+        assert path is not None, "nothing was saved"
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def newest(self):
+        return {row["title"]: row for row in self.body()["items"]}
+
+    def decided(self):
+        return {title: row["state"] for title, row in self.newest().items()}
+
+    def saved_elsewhere(self, **decisions):
+        """Another browser saves these decisions, on top of the last ones."""
+        body = self.body()
+        for row in body["items"]:
+            if state := decisions.get(row["title"].removeprefix("Shot ")):
+                row.update(state=state, comment="Seen elsewhere", updatedAt="2199-01-01T00:00:00.000Z")
+        return serve.save_review(self.ledger.root, body)
+
+    def test_the_last_save_has_what_both_tabs_decided(self):
+        seen = self.steps("""
+            const other = await page.beside();
+            page.click(page.card(0, "approved"));
+            page.click(page.card(1, "approved"));
+            other.click(other.card(2, "rejected"));
+            await page.save();
+            await other.save();
+            await page.load();
+            return page.states();
+        """)
+        states = ["approved", "approved", "rejected", "pending"]
+        self.assertEqual(states, seen)
+        self.assertEqual(states, list(self.decided().values()))
+        self.assertEqual([], import_review(Ledger(self.folder), None, "reviewer")["skipped"])
+
+    def test_a_tab_opened_before_a_change_of_mind_never_brings_the_old_decision_back(self):
+        seen = self.steps("""
+            page.click(page.card(0, "approved"));
+            const other = await page.beside();
+            page.click(page.card(0, "rejected"));
+            await page.save();
+            other.click(other.card(1, "approved"));
+            await other.save();
+            return { first: page.states(), second: other.states() };
+        """)
+        self.assertEqual(["rejected", "approved", "pending", "pending"], seen["first"])
+        self.assertEqual(seen["first"], seen["second"])
+        self.assertEqual(seen["first"], list(self.decided().values()))
+
+    def test_a_shot_decided_differently_in_both_tabs_waits_for_the_choice_of_the_person(self):
+        for side, chosen in (("here", "approved"), ("there", "rejected")):
+            with self.subTest(side):
+                seen = self.steps(f"""
+                    const other = await page.beside();
+                    page.click(page.card(0, "approved"));
+                    await page.until(() => other.states()[0] === "approved");
+                    other.click(other.card(0, "rejected"));
+                    await page.until(() => page.shown(".two-decisions"));
+                    const question = page.text(".two-decisions p");
+                    const options = page.all(".two-decisions button").map((button) => button.textContent);
+                    page.click("#export-review");
+                    const refused = page.text("[data-storage-status]");
+                    page.click('[data-keep="{side}"]');
+                    const left = page.shown(".two-decisions");
+                    const focus = page.doc.activeElement.id;
+                    await page.until(() => other.states()[0] === "{chosen}");
+                    await page.save();
+                    return {{ question, options, refused, left, focus, asked: other.shown(".two-decisions") }};
+                """)
+                self.assertIn("“Shot one” has two decisions", seen["question"])
+                self.assertEqual(["Here: Approved", "Other tab: Rejected"], seen["options"])
+                self.assertIn("Choose which decision counts in the shot “Shot one”", seen["refused"])
+                self.assertEqual((False, "export-review", False), (seen["left"], seen["focus"], seen["asked"]))
+                self.assertEqual(chosen, self.decided()["Shot one"])
+                self.forget_saves()
+
+    def test_a_new_decision_on_the_shot_also_answers_the_question(self):
+        seen = self.steps("""
+            const other = await page.beside();
+            page.click(page.card(0, "approved"));
+            await page.until(() => other.states()[0] === "approved");
+            other.click(other.card(0, "rejected"));
+            await page.until(() => page.shown(".two-decisions"));
+            page.click(page.card(0, "rejected"));
+            await page.tick();
+            return { asked: page.shown(".two-decisions"), states: page.states() };
+        """)
+        self.assertEqual((False, "rejected"), (seen["asked"], seen["states"][0]))
+
+    def test_comments_written_in_two_tabs_are_both_there(self):
+        self.steps("""
+            const other = await page.beside();
+            page.click(".comment-toggle");
+            await other.open(1);
+            other.click(".comment-toggle");
+            for (const text of ["T", "Tr", "Trim"]) {
+              page.type("[data-comment]", text);
+              other.type("[data-comment]", text + " the end");
+            }
+            await page.save();
+            await other.save();
+        """)
+        rows = self.newest()
+        self.assertEqual(("Trim", "Trim the end"), (rows["Shot one"]["comment"], rows["Shot two"]["comment"]))
+
+    def test_text_that_is_being_typed_is_never_replaced_by_the_other_tab(self):
+        seen = self.steps("""
+            const other = await page.beside();
+            page.click('[data-decision="changes"]');
+            page.type("[data-comment]", "Another angle");
+            await page.until(() => other.one("[data-comment]").value === "Another angle");
+            other.click(".comment-toggle");
+            other.type("[data-comment]", "Too dark");
+            await page.until(() => page.shown(".two-decisions"));
+            return { typed: page.one("[data-comment]").value, there: page.text('[data-keep="there"]') };
+        """)
+        self.assertEqual("Another angle", seen["typed"])
+        self.assertIn("“Too dark”", seen["there"])
+
+    def test_what_another_browser_saved_is_on_the_page_when_it_opens(self):
+        self.steps("""page.click(page.card(0, "approved")); await page.save();""")
+        self.saved_elsewhere(two="rejected")
+        # `steps` starts with an empty storage, like another browser or another address of the server.
+        seen = self.steps("""
+            const states = page.states();
+            page.click(page.card(2, "approved"));
+            await page.save();
+            return states;
+        """)
+        self.assertEqual(["approved", "rejected", "pending", "pending"], seen)
+        rows = self.newest()
+        self.assertEqual(["approved", "rejected", "approved", "pending"], [row["state"] for row in rows.values()])
+        self.assertEqual("Seen elsewhere", rows["Shot two"]["comment"])
+
+    def test_a_save_takes_in_what_another_browser_saved_meanwhile(self):
+        self.steps("""page.click(page.card(0, "approved")); await page.save();""")
+        self.saved_elsewhere(two="rejected")
+        self.steps("""page.click(page.card(2, "approved")); await page.save();""", same_tab=True)
+        self.assertEqual(["approved", "rejected", "approved", "pending"], list(self.decided().values()))
+
+    def test_a_different_decision_saved_by_another_browser_waits_for_the_choice(self):
+        # Also after a reload: the decision on the screen never changes in silence in the middle of a save.
+        reload = "await page.load();"
+        for side, chosen, before_it in (("here", "approved", ""), ("there", "rejected", reload)):
+            with self.subTest(side):
+                self.steps(f"""page.click(page.card(0, "approved")); await page.save(); {before_it}""")
+                self.saved_elsewhere(one="rejected")
+                before = latest_review_file(self.ledger.root)
+                seen = self.steps(
+                    """
+                    page.click(page.card(1, "approved"));
+                    page.click("#export-review");
+                    await page.until(() => page.shown(".two-decisions"));
+                    return { question: page.text(".two-decisions p"), refused: page.text("[data-storage-status]"),
+                             there: page.text('[data-keep="there"]') };
+                    """,
+                    same_tab=True,
+                )
+                self.assertIn("one already saved from another window", seen["question"])
+                self.assertIn("Shot one", seen["refused"])
+                self.assertEqual("Saved: Rejected · “Seen elsewhere”", seen["there"])
+                self.assertEqual(before, latest_review_file(self.ledger.root))
+                self.steps(f"""page.click('[data-keep="{side}"]'); await page.save();""", same_tab=True)
+                decided = self.decided()
+                self.assertEqual((chosen, "approved"), (decided["Shot one"], decided["Shot two"]))
+                self.forget_saves()
+
+    def test_a_page_older_than_the_shots_never_covers_newer_decisions(self):
+        self.steps("""page.click(page.card(1, "approved"));""")
+        ledger = Ledger(self.folder)
+        set_segment(ledger.data["items"][0], 0, 1)
+        ledger.save("test")
+        render(ledger)
+        self.steps(
+            """
+            const other = await page.beside();
+            other.click(other.card(0, "rejected"));
+            await other.save();
+            """,
+            same_tab=True,
+        )
+        before = latest_review_file(self.ledger.root)
+        seen = self.steps(
+            """
+            page.click(page.card(0, "approved"));
+            page.click("#export-review");
+            await page.until(() => page.text("[data-storage-status]").includes("Reload"));
+            await page.load();
+            return page.states();
+            """,
+            same_tab=True,
+        )
+        self.assertEqual(["rejected", "approved", "pending", "pending"], seen)
+        self.assertEqual(before, latest_review_file(self.ledger.root))
+
+    def test_the_choices_that_2_6_5_kept_in_the_browser_are_still_there(self):
+        seen = self.steps("""
+            page.click(page.card(0, "approved"));
+            page.click(page.card(1, "rejected"));
+            const { items } = page.win.GETBROLLS_REVIEW;
+            const kept = {};
+            // One place per shot, for every shot, and no time after a reload.
+            items.forEach(({ id, signature, reviewEpoch }, index) => {
+              const state = ["approved", "rejected", "pending", "pending"][index];
+              kept[id] = { signature, reviewEpoch, state, comment: index ? "" : "Trim", suggestion: "" };
+            });
+            await page.reopen(JSON.stringify(kept));
+            page.click(page.card(2, "approved"));
+            await page.load();
+            const states = page.states();
+            await page.save();
+            return states;
+        """)
+        self.assertEqual(["approved", "rejected", "approved", "pending"], seen)
+        self.assertEqual(seen, list(self.decided().values()))
+        self.assertEqual("Trim", self.newest()["Shot one"]["comment"])
+
+    def test_a_choice_of_2_6_5_never_comes_back_over_a_newer_one(self):
+        seen = self.steps("""
+            page.click(page.card(0, "approved"));
+            const { id, signature, reviewEpoch } = page.win.GETBROLLS_REVIEW.items[0];
+            const old = { signature, reviewEpoch, state: "approved", comment: "", suggestion: "" };
+            await page.reopen(JSON.stringify({ [id]: old }));
+            const kept = page.states()[0];
+            page.click(page.card(0, "rejected"));
+            const after = [];
+            for (const _ of [1, 2]) {
+              await page.load();
+              after.push(page.states()[0]);
+            }
+            return { kept, after };
+        """)
+        self.assertEqual({"kept": "approved", "after": ["rejected", "rejected"]}, seen)
+
+    def test_undo_does_not_answer_for_the_person_which_decision_counts(self):
+        for name, undo in (("undo", 'page.click("#undo-decision")'), ("card", 'page.click(page.card(0, "approved"))')):
+            with self.subTest(name):
+                seen = self.steps(f"""
+                    const other = await page.beside();
+                    page.click(page.card(0, "approved"));
+                    await page.until(() => other.states()[0] === "approved");
+                    other.click(other.card(0, "rejected"));
+                    await page.until(() => page.shown(".two-decisions"));
+                    {undo};
+                    await page.tick();
+                    const options = page.all(".two-decisions button").map((button) => button.textContent);
+                    page.click('[data-keep="there"]');
+                    await page.until(() => !other.shown(".two-decisions"));
+                    return {{ options, here: page.states()[0], there: other.states()[0] }};
+                """)
+                self.assertEqual(["Here: Pending", "Other tab: Rejected"], seen["options"])
+                self.assertEqual(("rejected", "rejected"), (seen["here"], seen["there"]))
+
+    def test_a_broken_storage_does_not_stop_the_page(self):
+        for broken in ("[]", "null", "7", '"text"', "{", '{"local:one": 3, "x": null}'):
+            with self.subTest(broken):
+                seen = self.steps(f"""
+                    page.click(page.card(0, "approved"));
+                    await page.reopen({json.dumps(broken)});
+                    page.click(page.card(1, "approved"));
+                    await page.load();
+                    return page.states();
+                """)
+                self.assertEqual("approved", seen[1])
+
+
+class LongTextTests(BrowserCase):
+    """A title, a script line or a link without spaces stays inside its box, on a phone and on a wide window."""
+
+    LONG = "https_example_com_" + "a" * 140
+
+    def setUp(self):
+        super().setUp()
+        for c in self.ledger.data["items"]:
+            c["title"] = self.LONG
+            c["narration"] = self.LONG
+        self.ledger.save("test")
+        render(self.ledger)
+
+    def test_text_without_spaces_never_makes_the_page_wider(self):
+        for width in (320, 390, 1280):
+            with self.subTest(width=width):
+                seen = self.steps(
+                    """
+                    const wide = () => page.doc.documentElement.scrollWidth > page.doc.documentElement.clientWidth;
+                    const other = await page.beside();
+                    const before = { wide: wide(), title: page.spills(".shot h3"), card: page.spills(".card"),
+                                     script: page.spills(".review-script blockquote") };
+                    page.click(page.card(0, "approved"));
+                    await page.until(() => other.states()[0] === "approved");
+                    other.click(other.card(0, "rejected"));
+                    await page.until(() => page.shown(".two-decisions"));
+                    page.click("#export-review");
+                    const asked = { wide_when_asked: wide(), box: page.spills(".two-decisions, .two-decisions *"),
+                                    alert: page.spills("[data-storage-status]") };
+                    page.click('[data-keep="here"]');
+                    page.click(".comment-toggle");
+                    page.type("[data-comment]", "Trim the end");
+                    await page.save();
+                    const wide_at_the_end = wide();
+                    const saved = { done: page.spills(".export-done"), dock: page.spills(".decision-bar") };
+                    return { ...before, ...asked, ...saved, wide_at_the_end };
+                    """,
+                    width=width,
+                    height=844,
+                )
+                self.assertEqual([], [name for name, wrong in seen.items() if wrong], seen)
+                self.forget_saves()
+
+    def test_text_without_spaces_fits_the_printed_page(self):
+        seen = self.steps("""
+            page.win.dispatchEvent(new page.win.Event("beforeprint"));
+            for (const sheet of page.doc.styleSheets)
+              for (const rule of sheet.cssRules)
+                if (rule.media && rule.conditionText === "print") rule.media.mediaText = "all";
+            await page.tick();
+            return { shown: page.shown(".print-notes h2"), spills: page.spills(".print-notes h2, .print-notes p") };
+        """)
+        self.assertEqual({"shown": True, "spills": 0}, seen)
 
 
 class KeyboardAndScreenReaderTests(BrowserCase):
@@ -601,6 +1084,29 @@ class NarrowWindowTests(BrowserCase):
                 self.assertIn("public https address", seen["refused"]["text"])
                 self.assertTrue(seen["refused"]["shown"])
                 self.assertEqual((hint, hint), (seen["hint"]["shown"], seen["after"]["shown"]))
+
+    def test_what_stops_a_save_never_looks_like_the_routine_hint(self):
+        look = """(() => {
+            const { color, backgroundColor, borderTopWidth } = page.win.getComputedStyle(page.one("[data-storage-status]"));
+            return [color, backgroundColor, borderTopWidth];
+        })()"""
+        for width in (375, 1280):
+            with self.subTest(width=width):
+                seen = self.steps(
+                    f"""
+                    const hint = {look};
+                    page.click('[data-decision="changes"]');
+                    page.click("#export-review");
+                    return {{ hint, alert: {look} }};
+                    """,
+                    width=width,
+                )
+                self.assertEqual(["rgb(139, 53, 44)", "rgb(251, 231, 227)", "1px"], seen["alert"])
+                self.assertNotEqual(seen["hint"][:2], seen["alert"][:2])
+
+    def test_the_hint_says_where_the_choices_are_kept(self):
+        seen = self.steps(f"return {self.STATUS};")
+        self.assertEqual((True, True), ("in this browser, at this address" in seen["text"], seen["shown"]))
 
     def test_the_server_reason_and_a_tab_that_cannot_store_show_on_a_phone(self):
         (self.ledger.root / "reviews").write_text("a file in the place of the folder", encoding="utf-8")

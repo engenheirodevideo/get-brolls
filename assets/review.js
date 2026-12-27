@@ -11,40 +11,79 @@
     rejected: "Rejected",
     alternative: "Another video requested",
   };
-  let saved = {};
+  const save = window.GETBROLLS_SAVE;
+  // The same project can be open in two places. Two tabs of one browser share its storage; another browser, or another
+  // address of the server, shares only the decisions saved in the project. Each change gets a new `updatedAt`, which
+  // names that version of the decision and puts the versions in order.
   let available = true;
-  try {
-    saved = JSON.parse(localStorage.getItem(key) || "{}");
-    if (!saved || typeof saved !== "object") saved = {};
-  } catch {
-    available = false;
+  function stored() {
+    try {
+      const all = JSON.parse(localStorage.getItem(key) || "{}");
+      return all && typeof all === "object" && !Array.isArray(all) ? all : {};
+    } catch {
+      return {};
+    }
   }
-  const decisions = {};
-  for (const item of data.items) {
-    const old = saved[item.id];
-    const prior =
-      old && old.signature === item.signature && old.reviewEpoch === item.reviewEpoch
-        ? old
-        : item.review;
-    decisions[item.id] = {
+  // A shot that changed (another range, a decision already imported) has another place, so that a page opened before
+  // the change and one opened after it never write over each other.
+  const placeOf = (item) =>
+    [item.id, item.signature, item.reviewEpoch].map((part) => String(part).slice(0, 80)).join(" ");
+  // The decision in `from`, or `null` when it is about another version of the shot. Besides what is exported:
+  // `asking` is a change request that is written but not confirmed, `base` is the version of this shot in the last file
+  // of the project, and `over` is the version from elsewhere that the person saw and put this one in the place of.
+  function read(item, from) {
+    if (!from || from.signature !== item.signature || from.reviewEpoch !== item.reviewEpoch) return null;
+    const text = (field) => (typeof from[field] === "string" ? from[field] : "");
+    // A time out of this range cannot be compared as text, nor can the next one be written.
+    const time = (field) => {
+      const ms = Date.parse(text(field));
+      return ms > 0 && ms < 2.5e14 ? new Date(ms).toISOString() : "";
+    };
+    return {
       signature: item.signature,
       reviewEpoch: item.reviewEpoch,
-      state: STATES.includes(prior?.state) ? prior.state : "pending",
-      comment: typeof prior?.comment === "string" ? prior.comment : "",
-      suggestion: typeof prior?.suggestion === "string" ? prior.suggestion : "",
+      state: STATES.includes(from.state) ? from.state : "pending",
+      comment: text("comment"),
+      suggestion: text("suggestion"),
+      updatedAt: time("updatedAt"),
+      asking: pressed("changes", from.asking) ? from.asking : "",
+      base: time("base"),
+      over: time("over"),
     };
+  }
+  const decisions = {},
+    held = {}, // the versions of each shot that this tab already had
+    mine = new Set(), // the shots that the person decided in this tab
+    rivals = new Map(); // the shots with two decisions, until the person chooses one
+  const atLoad = stored();
+  for (const item of data.items) {
+    const { id, signature, reviewEpoch } = item;
+    const record = read(item, { ...item.review, signature, reviewEpoch, updatedAt: "" });
+    decisions[id] = record;
+    // Up to 2.6.5 the storage had one place per shot.
+    for (const kept of [read(item, atLoad[id]), read(item, atLoad[placeOf(item)])])
+      if (kept && kept.updatedAt >= decisions[id].updatedAt) decisions[id] = kept;
+    // It also forgot the time when the page was loaded again: without one, any other version would win.
+    if (!decisions[id].updatedAt && !same(decisions[id], record)) decisions[id].updatedAt = new Date().toISOString();
+    held[id] = new Set(["", decisions[id].updatedAt]);
   }
   const select = document.querySelector("#select"),
     viewer = document.querySelector("#viewer"),
     tools = document.querySelector("#tools"),
     cards = [...document.querySelectorAll(".shot")];
   const current = () => data.items[Number(select.value)];
+  // Two shots can have the same title: then the number that the selector shows tells them apart.
+  function nameOf(item) {
+    const twins = data.items.filter((one) => one.title === item.title).length > 1;
+    return `“${item.title}”` + (twins ? ` (${data.items.indexOf(item) + 1} of ${data.items.length})` : "");
+  }
+  let refreshPanel = () => {};
 
   // Summary bar: progress, counters, last decision with undo, export, print, storage status.
   const summary = document.createElement("div");
   summary.className = "review-summary";
   summary.innerHTML =
-    '<div class="review-progress" role="progressbar" aria-label="Shots decided" aria-valuemin="0"><span></span></div><p data-summary></p><p class="last-decision"><span role="status"></span><button type="button" id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button></p><div class="summary-actions"><button type="button" id="next-pending">Next pending →</button><button type="button" id="export-review" title="Saves a file with everything you decided. It is what goes back to your agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
+    '<div class="review-progress" role="progressbar" aria-label="Shots decided" aria-valuemin="0"><span></span></div><p data-summary></p><p class="last-decision"><span role="status"></span><button type="button" id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button></p><div class="summary-actions"><button type="button" id="next-pending">Next pending →</button><button type="button" id="export-review" title="Saves a file with everything you decided. It is what goes back to your agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><div class="two-decisions" hidden><p role="status"></p><button type="button" data-keep="here"></button><button type="button" data-keep="there"></button></div><p class="export-done" role="status" aria-live="polite"></p>';
   document.querySelector(".review-toolbar")?.remove();
   viewer.before(summary);
   const lastText = summary.querySelector(".last-decision [role=status]"),
@@ -155,6 +194,163 @@
   function linkOf(d) {
     return d.state === "alternative" ? d.suggestion : "";
   }
+  // The same link, also while the request for another video is not confirmed.
+  function written(d) {
+    return (d.asking || d.state) === "alternative" ? d.suggestion.trim() : "";
+  }
+  function same(a, b) {
+    return a.state === b.state && a.comment === b.comment && a.asking === b.asking && written(a) === written(b);
+  }
+  // Would something that the person decided or wrote in `a` go missing if only `b` stayed?
+  function loses(a, b) {
+    return (
+      (a.state !== "pending" && a.state !== b.state) ||
+      !b.comment.includes(a.comment.trim()) ||
+      (written(a) !== "" && written(a) !== written(b))
+    );
+  }
+  // Takes in what another tab, or a file saved in the project, says about a shot. The newer decision counts, except
+  // when it would drop one made here: then the page shows both and the person chooses. Returns whether the page changed.
+  // `saving`: the file arrived in the middle of a save, so nobody would notice a decision that changes on the screen.
+  function receive(item, theirs, project, saving = false) {
+    const ours = decisions[item.id],
+      known = held[item.id].has(theirs.updatedAt);
+    if (known || (project && theirs.updatedAt === ours.base)) {
+      if (project) ours.base = theirs.updatedAt;
+      else if (theirs.base > ours.base) ours.base = theirs.base;
+      return false;
+    }
+    held[item.id].add(theirs.updatedAt);
+    const newer = theirs.updatedAt > ours.updatedAt,
+      own = saving || mine.has(item.id) || (project && ours.updatedAt !== ours.base),
+      equal = same(ours, theirs),
+      dropped = newer ? loses(ours, theirs) : loses(theirs, ours);
+    if (!equal && dropped && (own || (project && !newer)) && theirs.over !== ours.updatedAt) {
+      rivals.set(item.id, { item, theirs, project });
+      return true;
+    }
+    if (newer) {
+      Object.assign(ours, theirs, { base: theirs.base > ours.base ? theirs.base : ours.base });
+      if (!equal) mine.delete(item.id);
+      if (!equal && last?.id === item.id) forget();
+      if (item === current()) refreshPanel();
+    }
+    if (project) ours.base = theirs.updatedAt;
+    const settled = (newer || equal) && rivals.delete(item.id);
+    return settled || (newer && !equal);
+  }
+  // What the other tabs of this browser wrote since the last look.
+  function pull() {
+    const all = stored();
+    let news = false;
+    for (const item of data.items)
+      for (const theirs of [read(item, all[item.id]), read(item, all[placeOf(item)])])
+        if (theirs && receive(item, theirs, false)) news = true;
+    return { all, news };
+  }
+  // Writes only the shots that somebody decided, on top of what the other tabs wrote.
+  function write() {
+    const { all } = pull();
+    // Every import gives the shots new places: the ones that nobody has touched for 90 days go away.
+    for (const place of Object.keys(all))
+      if (Date.parse(all[place]?.updatedAt) < Date.now() - 90 * 24 * 3600 * 1000) delete all[place];
+    for (const item of data.items) {
+      const rival = rivals.get(item.id),
+        ours = decisions[item.id],
+        kept = rival && !rival.project && rival.theirs.updatedAt > ours.updatedAt ? rival.theirs : ours;
+      if (kept.updatedAt) all[placeOf(item)] = kept;
+    }
+    try {
+      localStorage.setItem(key, JSON.stringify(all));
+      available = true;
+    } catch {
+      available = false;
+    }
+  }
+  function sync() {
+    const { all, news } = pull();
+    // Two tabs that write at the same moment: the older version may have been the last to arrive.
+    const behind = data.items.some(
+      (item) =>
+        !rivals.has(item.id) && (read(item, all[placeOf(item)])?.updatedAt || "") < decisions[item.id].updatedAt,
+    );
+    if (behind) write();
+    if (news) refresh();
+  }
+  // A new version of a decision, made by the person in this tab. `settles`: it also answers which of two counts.
+  // Taking a decision back is no answer: the other one is still there to be chosen.
+  function touch(item, settles = decisions[item.id].state !== "pending") {
+    const d = decisions[item.id],
+      rival = rivals.get(item.id),
+      previous = [d, rival?.theirs].map((version) => Date.parse(version?.updatedAt) || 0);
+    d.updatedAt = new Date(Math.max(Date.now(), ...previous.map((time) => time + 1))).toISOString();
+    held[item.id].add(d.updatedAt);
+    mine.add(item.id);
+    if (!rival || !settles) return;
+    d.over = rival.theirs.updatedAt;
+    if (rival.project) d.base = d.over;
+    rivals.delete(item.id);
+  }
+  // The decisions of a file saved in the project. Returns `false` when it knows a newer version of some shot.
+  let seen = "";
+  function takeSaved(file, saving) {
+    let current = true;
+    for (const [id, row] of Object.entries(file.items || {})) {
+      const item = data.items.find((one) => one.id === id),
+        theirs = item && read(item, row);
+      if (!theirs) current = false;
+      else {
+        // Without a time that can be read, it is the oldest version, and still one that somebody decided.
+        theirs.updatedAt ||= new Date(1).toISOString();
+        receive(item, theirs, true, saving);
+      }
+    }
+    if (current) seen = file.name || "";
+    return current;
+  }
+  // The question about a shot with two decisions, one shot at a time.
+  const question = summary.querySelector(".two-decisions");
+  function describe(d, other) {
+    const comment = d.comment.trim() !== other.comment.trim() && d.comment.trim(),
+      link = written(d) !== written(other) && written(d);
+    return LABELS[d.state] + (comment ? ` · “${comment}”` : "") + (link ? ` · ${link}` : "");
+  }
+  function askWhich() {
+    const [rival] = rivals.values(),
+      text = question.querySelector("p");
+    question.hidden = !rival;
+    if (!rival) {
+      text.textContent = "";
+      return;
+    }
+    const { item, theirs, project } = rival,
+      ours = decisions[item.id],
+      asked =
+        `${nameOf(item)} has two decisions: one made here and one ` +
+        (project ? "already saved from another window" : "made in another tab") +
+        `. Which one counts?${rivals.size > 1 ? ` (question 1 of ${rivals.size})` : ""}`;
+    // The same text again would be read again.
+    if (text.textContent !== asked) text.textContent = asked;
+    for (const [side, label] of [
+      ["here", "Here: " + describe(ours, theirs)],
+      ["there", (project ? "Saved: " : "Other tab: ") + describe(theirs, ours)],
+    ]) {
+      const button = question.querySelector(`[data-keep="${side}"]`);
+      button.textContent = label.length > 160 ? label.slice(0, 159) + "…" : label;
+      button.title = label;
+      button.onclick = () => choose(rival, side);
+    }
+  }
+  function choose({ item, theirs }, side) {
+    const { state, comment, suggestion, asking } = theirs;
+    if (side === "there") Object.assign(decisions[item.id], { state, comment, suggestion, asking });
+    touch(item, true);
+    if (last?.id === item.id) forget();
+    persist();
+    if (item === current()) refreshPanel();
+    // The button may have just been hidden, and the focus would go with it.
+    (rivals.size ? question.querySelector("[data-keep]") : summary.querySelector("#export-review")).focus();
+  }
   function counts() {
     const all = Object.values(decisions);
     const n = (s) => all.filter((d) => d.state === s).length;
@@ -205,18 +401,21 @@
     });
   }
   function persist() {
-    try {
-      localStorage.setItem(key, JSON.stringify(decisions));
-    } catch {
-      available = false;
-    }
+    write();
+    refresh();
+  }
+  function refresh() {
     // A new decision makes the notice of the last save out of date.
     summary.querySelector(".export-done").textContent = "";
     if (!available) note("This tab cannot keep your choices. Click “Save decisions” as soon as you finish.", true);
     else if (counts().pending === 0) note("Everything is decided. Click “Save decisions” and go back to the chat.");
-    else note("Your choices are kept in this tab. Click “Save decisions” when you finish.");
+    else note("Your choices are kept in this browser, at this address. Click “Save decisions” when you finish.");
+    repaint();
+  }
+  function repaint() {
     paintGallery();
     paintPlayer();
+    askWhich();
   }
   function open(index, quiet = false) {
     window.getbrollsGo?.(index, quiet);
@@ -245,16 +444,18 @@
     undoButton.hidden = false;
   }
   function decideCard(index, state) {
-    const d = decisions[data.items[index].id],
+    const item = data.items[index],
+      d = decisions[item.id],
       previous = { ...d },
-      active = pressed(state, d.state);
+      active = pressed(state, d.state) && !d.asking;
     if (state === "changes") {
       open(index);
       dock.querySelector(active ? ".comment-toggle" : '[data-decision="changes"]')?.click();
       return;
     }
     d.state = active ? "pending" : state;
-    d.updatedAt = new Date().toISOString();
+    d.asking = "";
+    touch(item);
     persist();
     if (active) forget();
     else remember(index, previous);
@@ -282,7 +483,8 @@
     const { index, id, previous } = last,
       held = document.activeElement === undoButton;
     // Only the decision goes back: the comment and the link may have been written after it.
-    Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });
+    decisions[id].state = previous.state;
+    touch(data.items[index]);
     forget();
     persist();
     open(index);
@@ -350,10 +552,8 @@
       alternative = panel.querySelector("[data-alternative]"),
       other = panel.querySelector(".other-url"),
       confirm = panel.querySelector(".confirm-review");
-    let pending = null;
-    comment.value = d.comment;
-    suggestion.value = d.suggestion;
-    alternative.checked = d.state === "alternative";
+    // Nothing was written: there is no request to go on with.
+    for (const one of Object.values(decisions)) if (!one.comment.trim() && !one.suggestion.trim()) one.asking = "";
     // "Another source" became this checkbox: the same exported value, one less button.
     const wanted = () => (alternative.checked ? "alternative" : "changes");
     function reveal(open, asking = false) {
@@ -363,38 +563,54 @@
       toggle.setAttribute("aria-expanded", String(open));
       toggle.textContent = open ? "Close comment" : comment.value ? "View comment" : "Comment";
     }
+    // A request that is not confirmed yet stays open, with its button, also when the person comes back to the shot.
+    function layout(open) {
+      confirm.hidden = !d.asking;
+      reveal(open || !!d.asking, !!d.asking || pressed("changes", d.state));
+    }
+    function fill() {
+      if (comment.value !== d.comment) comment.value = d.comment;
+      if (suggestion.value !== d.suggestion) suggestion.value = d.suggestion;
+      alternative.checked = (d.asking || d.state) === "alternative";
+    }
     function checkComment() {
       // Checked while the person types: what blocks the request shows where they write, not at the end,
       // even when they delete the comment of a change request that is already confirmed.
-      if (!pending && !["changes", "alternative"].includes(d.state)) return;
+      if (!d.asking && !pressed("changes", d.state)) return;
       const empty = !comment.value.trim();
       confirm.disabled = empty;
       confirm.textContent =
         wanted() === "changes" ? "Confirm the change request" : "Confirm: find another video";
       if (empty) status.textContent = "Say in one line what you wanted.";
-      else if (pending) status.textContent = "";
+      else if (d.asking) status.textContent = "";
       else paint();
     }
     function paint() {
       panel.querySelectorAll("[data-decision]").forEach((b) =>
         b.setAttribute("aria-pressed", String(pressed(b.dataset.decision, d.state))),
       );
-      status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · kept in this tab" : "");
+      status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · kept in this browser" : "");
     }
     toggle.onclick = () => {
-      pending = null;
-      confirm.hidden = true;
-      reveal(fields.hidden, ["changes", "alternative"].includes(d.state));
-      if (!fields.hidden) comment.focus();
+      const open = fields.hidden,
+        left = !!d.asking && !!(d.comment.trim() || d.suggestion.trim());
+      d.asking = "";
+      if (left) {
+        touch(item, false);
+        persist();
+      }
+      layout(open);
+      paint();
+      if (open) comment.focus();
+      else if (left) status.textContent = "Kept as a comment: no change was asked for.";
     };
     alternative.onchange = () => {
       other.hidden = !alternative.checked;
-      if (!pending && pressed("changes", d.state)) {
-        // The request is already confirmed: it follows the checkbox, and so does the link.
-        d.state = wanted();
-        d.updatedAt = new Date().toISOString();
-        persist();
-      }
+      if (d.asking) d.asking = wanted();
+      // The request is already confirmed: it follows the checkbox, and so does the link.
+      else if (pressed("changes", d.state)) d.state = wanted();
+      touch(item, !d.asking);
+      persist();
       checkComment();
     };
     panel.querySelectorAll("[data-decision]").forEach((b) => {
@@ -403,31 +619,28 @@
         if (event.detail > 1) return;
         const state = b.dataset.decision,
           previous = { ...d };
-        if (pressed(state, d.state)) {
-          // Clicking the active decision undoes it.
+        if (pressed(state, d.state) && !d.asking) {
+          // Clicking the active decision undoes it. With a request open, it only drops the request.
           d.state = "pending";
-          d.updatedAt = new Date().toISOString();
-          pending = null;
-          confirm.hidden = true;
-          reveal(false);
+          d.asking = "";
+          touch(item);
+          layout(false);
           paint();
           persist();
           forget();
           return;
         }
         if (state === "changes") {
-          pending = state;
-          reveal(true, true);
-          confirm.hidden = false;
+          d.asking = wanted();
+          layout(true);
           checkComment();
           comment.focus();
           return;
         }
-        pending = null;
-        confirm.hidden = true;
-        reveal(false);
         d.state = state;
-        d.updatedAt = new Date().toISOString();
+        d.asking = "";
+        touch(item);
+        layout(false);
         paint();
         persist();
         settled(previous);
@@ -441,25 +654,35 @@
       }
       const previous = { ...d };
       d.state = wanted();
-      d.updatedAt = new Date().toISOString();
-      pending = null;
-      confirm.hidden = true;
-      reveal(false);
+      d.asking = "";
+      touch(item);
+      layout(false);
       paint();
       persist();
       settled(previous);
     };
     comment.oninput = () => {
       d.comment = comment.value;
+      touch(item, false);
       checkComment();
       persist();
     };
     suggestion.oninput = () => {
       d.suggestion = suggestion.value;
+      touch(item, false);
       persist();
     };
-    reveal(false, ["changes", "alternative"].includes(d.state));
+    refreshPanel = () => {
+      const open = !fields.hidden && (confirm.hidden || !!d.asking);
+      fill();
+      layout(open);
+      paint();
+      checkComment();
+    };
+    fill();
+    layout(false);
     paint();
+    if (d.asking) checkComment();
     wireSummary();
   }
   function wireSummary() {
@@ -471,7 +694,7 @@
     const exportButton = document.querySelector("#export-review");
     if (exportButton && !exportButton.dataset.wired) {
       exportButton.dataset.wired = "1";
-      exportButton.onclick = exportReview;
+      exportButton.onclick = () => exportReview();
     }
     const printButton = document.querySelector("#print-review");
     if (printButton && !printButton.dataset.wired) {
@@ -502,15 +725,57 @@
     }
     e.preventDefault();
   });
+  if (save?.last) takeSaved(save.last, false);
   mount();
   persist();
+  addEventListener("storage", (e) => {
+    if (e.key === key) sync();
+  });
+  // A page that was put aside (another tab in front, the Back button) may have missed what the others wrote.
+  addEventListener("pageshow", (e) => {
+    if (e.persisted) sync();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) sync();
+  });
 
-  function exportReview() {
+  // Text written in the comment of a shot without asking for a change: the save says it, so that nobody waits for it.
+  function looseComments() {
+    const titles = data.items
+      .filter((item) => {
+        const { state, comment } = decisions[item.id];
+        return (
+          ["pending", "approved"].includes(state) && comment.trim() && comment !== (item.review?.comment || "")
+        );
+      })
+      .map(nameOf);
+    if (!titles.length) return "";
+    const more = titles.length > 3 ? ` and ${titles.length - 3} more` : "";
+    return (
+      ` What you wrote in ${titles.slice(0, 3).join(", ")}${more} went as a comment, not as a change request. ` +
+      "To ask for a change, open the shot and click “Ask for changes”."
+    );
+  }
+  function exportReview(tries = 0) {
+    if (pull().news) repaint();
+    const [rival] = rivals.values();
+    if (rival) {
+      note(`Choose which decision counts in the shot ${nameOf(rival.item)} and save again.`, true);
+      return;
+    }
     for (const item of data.items) {
       const d = decisions[item.id],
         link = linkOf(d);
+      if (d.asking) {
+        note(
+          `The change request in the shot ${nameOf(item)} is not confirmed. Open it and confirm the request, ` +
+            "or click “Close comment” to leave it out.",
+          true,
+        );
+        return;
+      }
       if (["changes", "alternative"].includes(d.state) && !d.comment.trim()) {
-        note(`The shot “${item.title}” still needs a note on what to change. Open it and write one line.`, true);
+        note(`The shot ${nameOf(item)} still needs a note on what to change. Open it and write one line.`, true);
         return;
       }
       if (link) {
@@ -531,7 +796,7 @@
         } catch {}
         if (!valid) {
           note(
-            `The link to another video in the shot “${item.title}” must be a public https address, ` +
+            `The link to another video in the shot ${nameOf(item)} must be a public https address, ` +
               "with no password or access code. Fix the link or delete it.",
             true,
           );
@@ -539,21 +804,22 @@
         }
       }
     }
+    const sent = {};
     const result = {
       ...data,
       exportedAt: new Date().toISOString(),
-      items: data.items.map((i) => ({
-        ...i,
-        ...decisions[i.id],
-        suggestion: linkOf(decisions[i.id]),
-      })),
+      items: data.items.map((i) => {
+        const { state, comment, updatedAt } = decisions[i.id];
+        sent[i.id] = updatedAt;
+        return { ...i, state, comment, suggestion: linkOf(decisions[i.id]), ...(updatedAt && { updatedAt }) };
+      }),
     };
-    const save = window.GETBROLLS_SAVE;
     if (save && save.url && save.token) {
       // Served by `gb.py serve`: the decisions go straight into the project, without
       // the Downloads folder and without the person having to find the file.
       note("Saving to the project…");
-      fetch(save.url, {
+      // `seen` is the last file that this page took in: the server gives back a newer one instead of covering it.
+      fetch(`${save.url}?seen=${encodeURIComponent(seen)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", [save.header]: save.token },
         body: JSON.stringify(result),
@@ -565,15 +831,33 @@
             .json()
             .catch(() => ({}))
             .then((body) => {
+              if (body.newer && tries < 5) return body;
               throw Object.assign(new Error(String(response.status)), { reason: body.error });
             });
         })
         .then((answer) => {
+          if (answer.newer) {
+            const current = takeSaved(answer.newer, true);
+            persist();
+            if (current) exportReview(tries + 1);
+            else
+              note(
+                "The shots changed after you opened this page, and newer decisions are already saved in the project. " +
+                  "Reload the page, look at the shots and save again.",
+                true,
+              );
+            return;
+          }
+          for (const item of data.items) decisions[item.id].base = sent[item.id];
+          seen = answer.name;
+          write();
+          repaint();
           note("");
           announce(
             "Decisions saved in the project (" +
               answer.name +
-              "). Go back to the chat and say “saved”.",
+              "). Go back to the chat and say “saved”." +
+              looseComments(),
             answer.path,
           );
         })
@@ -589,20 +873,34 @@
     }
     download(result);
   }
+  // The time goes in the name: with a fixed one, the browser called the second file “(1)” and the page did not know.
+  let lastStamp = "",
+    repeated = 0;
+  function fileName() {
+    const now = new Date(),
+      two = (number) => String(number).padStart(2, "0"),
+      day = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}`,
+      stamp = `${day}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+    repeated = stamp === lastStamp ? repeated + 1 : 0;
+    lastStamp = stamp;
+    return `getbrolls-review-${stamp}${repeated ? `-${repeated}` : ""}.json`;
+  }
   function download(result) {
+    const name = fileName();
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "getbrolls-review.json";
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     // The biggest gap in the journey was here: the page ended and nothing told the person to go back.
     announce(
-      "Decisions saved to getbrolls-review.json (in your Downloads folder). " +
-        "Now go back to the chat and say where you saved it.",
-      "getbrolls-review.json",
+      `Decisions saved to ${name} (in your Downloads folder). ` +
+        "Now go back to the chat and say where you saved it." +
+        looseComments(),
+      name,
     );
     note("");
   }

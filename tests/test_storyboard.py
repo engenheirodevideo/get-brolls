@@ -223,7 +223,7 @@ class PanelStringsSnapshotTest(unittest.TestCase):
         self.assertIn('wanted() === "changes" ? "Confirm the change request" : "Confirm: find another video"', js)
         self.assertIn('const fallback = "Could not save to the project, so the file was downloaded instead.";', js)
         self.assertIn('note(error.reason ? fallback + " Reason: " + error.reason : fallback, true);', js)
-        self.assertIn('"Decisions saved to getbrolls-review.json (in your Downloads folder). "', js)
+        self.assertIn("`Decisions saved to ${name} (in your Downloads folder). `", js)
         self.assertIn('"Now go back to the chat and say where you saved it."', js)
         self.assertIn('copy.textContent = "Copy path";', js)
         for state, label in (
@@ -404,7 +404,8 @@ class ReviewFlowTest(unittest.TestCase):
     def test_the_last_decision_can_be_undone(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
         self.assertIn('id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button>', js)
-        self.assertIn("Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });", js)
+        # Only the decision goes back, and the undo is a newer version of it for the other tabs.
+        self.assertIn("decisions[id].state = previous.state;\n    touch(data.items[index]);", js)
 
 
 class GalleryThumbnailFallbackTest(unittest.TestCase):

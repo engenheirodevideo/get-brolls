@@ -139,7 +139,7 @@ def _import_review_result(review_state):
 _REVIEW_MAX_BYTES = 2000000
 _TOO_LARGE = (
     "This decisions file is over the limit of 2 MB. It does not look like the one the page saved. "
-    "Check that you pointed to the right getbrolls-review.json."
+    "Check that you pointed to the right getbrolls-review file."
 )
 
 

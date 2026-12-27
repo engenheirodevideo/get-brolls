@@ -257,6 +257,7 @@ getbrolls review --project /path/my-video
 
 # serve · opens the Storyboard. Use the link that appears in "urls" (normally port 8767).
 #   On each shot: ✕ (Reject) · Ask for changes · ✓ (Approve). At the end: "Save decisions".
+#   What you have not saved stays in that browser, at that same link.
 getbrolls serve --background --project /path/my-video
 getbrolls serve --background --port 8893 --project /path/my-video
 getbrolls serve --stop --project /path/my-video
@@ -856,6 +857,8 @@ getbrolls status --project "$PROJECT" | jq -r '.summary.line'
 | Empty search | Fewer words, in the language of the video |
 | "is over the preview limit" | A preview accepts up to 10 s by default (GB_PREVIEW_MAX_SECONDS, up to 30) |
 | I saved in the Storyboard and nothing happened | Run `import-review` |
+| My choices are not in the Storyboard | Open it in the same browser and with the same link as before (`localhost` and `127.0.0.1` are two different links). What you saved shows in any of them |
+| The Storyboard downloaded a file | Run `import-review --file` with that file (`getbrolls-review-<date>-<time>.json`) |
 | I do not know where I left off | Run `status` |
 | `LOCKED` | Another command is using the project. Wait and try again |
 | `jq` is not found | `brew install jq` (Mac) |
