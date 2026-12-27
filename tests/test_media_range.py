@@ -1,0 +1,349 @@
+"""The range of a clip and of its previews, compared frame by frame with the source, in many kinds of file."""
+
+import itertools
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from typing import ClassVar
+from unittest.mock import patch
+
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _media import skip_unless_ffmpeg, synth_video
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
+
+from getbrolls import media, social
+
+RATE = 10
+# The brightness of each frame is its number: 20, 21, 22... (it starts again after 200 frames).
+NUMBERED = "color=c=black:s=64x64:r={rate}:d={seconds},format=yuv420p,geq=lum='20+mod(N,200)':cb=128:cr=128"
+H264 = ("-c:v", "libx264", "-g", "250", "-bf", "3", "-sc_threshold", "0", "-qp", "8")
+
+
+def ffmpeg(*args):
+    return subprocess.run(["ffmpeg", "-v", "error", *map(str, args)], check=True, capture_output=True).stdout
+
+
+def numbered(path, *codec, seconds=12, rate=RATE, sound=True):
+    """A video whose frames carry their number."""
+    tone = ("-f", "lavfi", "-i", f"sine=d={seconds}") if sound else ()
+    ffmpeg("-f", "lavfi", "-i", NUMBERED.format(rate=rate, seconds=seconds), *tone, *codec, path)
+    return path
+
+
+def frames(path):
+    """The number of every frame of a clip, from the brightness of its first pixel."""
+    planes = ffmpeg("-i", path, "-map", "0:v:0", "-vf", "scale=2:2,format=yuv420p", "-f", "rawvideo", "-")
+    return [planes[at] - 20 for at in range(0, len(planes), 6)]
+
+
+def picture_of(path):
+    """(start, duration) of the picture of a clip."""
+    shown = "stream=start_time,duration"
+    asked = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", shown, "-of", "json", str(path)]
+    stream = json.loads(subprocess.run(asked, check=True, capture_output=True).stdout)["streams"][0]
+    return float(stream["start_time"]), float(stream["duration"])
+
+
+def cell(path, at, across, down):
+    """The number of the frame in one cell of a contact sheet."""
+    found = media.probe(path)
+    width, height = found["width"], found["height"]
+    x, y = int((at % across + 0.5) * width / across), int((at // across + 0.5) * height / down)
+    dot = ffmpeg("-i", path, "-vf", f"crop=2:2:{x}:{y},format=gray", "-frames:v", "1", "-f", "rawvideo", "-")[0]
+    # A JPG uses the whole scale from 0 to 255, and a video goes from 16 to 235.
+    return round(dot * 219 / 255 + 16) - 20
+
+
+class RangeCase(unittest.TestCase):
+    def setUp(self):
+        # The life cycle covers the whole test; the cleanup is done through addCleanup.
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def cut(self, source, start, end):
+        clip = self.root / f"clip-{source.name}-{start}-{end}.mp4"
+        media.cut(source, clip, start, end)
+        return clip
+
+    def assert_range(self, source, start, end, *, slack=0):
+        """The clip of `source` has the frames of `[start, end]` in order, from its first instant."""
+        clip = self.cut(source, start, end)
+        shown = frames(clip)
+        first = round(start * RATE)
+        self.assertAlmostEqual(first, shown[0], delta=slack + 1, msg=str(shown))
+        self.assertAlmostEqual(round((end - start) * RATE), len(shown), delta=1, msg=str(shown))
+        for before, after in itertools.pairwise(shown):
+            self.assertAlmostEqual(before + 1, after, delta=1, msg=str(shown))
+        self.assertLessEqual(picture_of(clip)[0], 0.1)
+
+
+@skip_unless_ffmpeg
+class ContentNotNameTests(RangeCase):
+    def test_mpeg_content_with_any_name_keeps_the_whole_range(self):
+        transport = numbered(self.root / "a.ts", *H264, "-c:a", "aac")
+        program = numbered(self.root / "a.mpg", "-c:v", "mpeg2video", "-g", "250", "-r", "25", "-q:v", "2")
+        for source, names in ((transport, ("a.mp4", "a.mkv", "a")), (program, ("b.mp4", "b.m2p", "b.vro"))):
+            for name in names:
+                with self.subTest(name=name):
+                    named = self.root / name
+                    named.write_bytes(source.read_bytes())
+                    start, length = picture_of(self.cut(named, 4.6, 7.6))
+                    self.assertLessEqual(start, 0.1)
+                    self.assertAlmostEqual(3, length, delta=0.15)
+
+    def test_the_first_frame_of_mpeg_content_named_mp4_is_the_one_asked_for(self):
+        named = self.root / "camera.mp4"
+        numbered(named, *H264, "-c:a", "aac", "-f", "mpegts")
+        for start in (0, 0.5, 4.6, 11):
+            with self.subTest(start=start):
+                self.assert_range(named, start, start + 1)
+
+    def test_an_mp4_named_like_a_camera_file_is_cut_in_the_same_way(self):
+        named = self.root / "camera.mts"
+        numbered(named, *H264, "-f", "mp4")
+        self.assert_range(named, 4.6, 7.6)
+
+    def test_avi_and_flv_from_the_start(self):
+        # In an AVI with B-frames FFmpeg itself places the pictures one or two frames later than the file says.
+        avi = numbered(self.root / "a.avi", "-c:v", "mpeg4", "-bf", "2", "-g", "250", "-q:v", "2")
+        flv = numbered(self.root / "a.flv", *H264, "-ar", "44100")
+        for source in (avi, flv):
+            for start in (0, 0.1, 2):
+                with self.subTest(source=source.name, start=start):
+                    self.assert_range(source, start, start + 3, slack=2)
+
+    def test_a_keyframe_far_from_the_range_is_still_found(self):
+        source = numbered(self.root / "long.ts", *("-c:v", "libx264", "-g", "1000", "-sc_threshold", "0"), seconds=45)
+        shown = frames(self.cut(source, 39, 40))
+        self.assertAlmostEqual(190, shown[0], delta=1)
+        self.assertEqual(10, len(shown))
+
+    def test_a_raw_video_stream_without_times_is_read_from_its_start(self):
+        ffmpeg("-f", "lavfi", "-i", NUMBERED.format(rate=25, seconds=6), *H264, self.root / "raw.h264")
+        shown = frames(self.cut(self.root / "raw.h264", 3, 4))
+        self.assertEqual((75, 25), (shown[0], len(shown)))
+
+    def test_a_64_bit_size_at_the_start_of_an_mp4_is_not_a_raw_stream(self):
+        (self.root / "a").write_bytes(b"\0\0\0\x01mdat" + bytes(24))
+        self.assertEqual("indexed", media._container(self.root / "a"))
+
+    def test_a_range_from_zero_has_no_seek(self):
+        source = numbered(self.root / "a.mp4", *H264, seconds=2)
+        real = media.run
+        with patch.object(media, "run", side_effect=real) as calls:
+            self.cut(source, 0, 1)
+        (encoder,) = [call.args[0] for call in calls.call_args_list if call.kwargs["op"] == "cut"]
+        self.assertNotIn("-ss", encoder)
+
+    def test_a_start_that_python_writes_with_an_exponent_is_accepted(self):
+        source = numbered(self.root / "a.mp4", *H264, seconds=2)
+        self.assertEqual(0, frames(self.cut(source, 0.00001, 1))[0])
+
+
+@skip_unless_ffmpeg
+class HeldFrameTests(RangeCase):
+    """Slides and screen recordings: one frame stays on screen for seconds, and a range may start in the middle."""
+
+    def slides(self, name, *extra):
+        """One new picture per second, stored with one frame each."""
+        return numbered(self.root / name, *H264, *extra, rate=1)
+
+    def test_the_picture_on_screen_at_the_start_opens_the_clip(self):
+        for name in ("slides.mp4", "slides.mkv", "slides.ts"):
+            with self.subTest(name=name):
+                clip = self.cut(self.slides(name), 3.5, 6.2)
+                start, length = picture_of(clip)
+                self.assertLessEqual(start, 0.05)
+                self.assertAlmostEqual(2.7, length, delta=0.1)
+                shown = frames(clip)
+                self.assertEqual([3, 4, 5, 6], sorted(set(shown)))
+                self.assertAlmostEqual(15, shown.count(3), delta=2)
+                self.assertAlmostEqual(30, shown.count(4), delta=2)
+
+    def test_a_range_inside_one_picture_is_that_picture(self):
+        for start in (4.3, 11.2):
+            with self.subTest(start=start):
+                self.assertEqual({int(start)}, set(frames(self.cut(self.slides(f"s{start}.mp4"), start, start + 0.5))))
+
+    def test_the_previews_show_the_picture_that_is_on_screen(self):
+        previews = self.root / "previews"
+        previews.mkdir()
+        settings = {"mode": "gif", "frames": 4, "width": 64, "fps": 5, "colors": 64, "max_mb": 5, "max_seconds": 15}
+        with patch.object(media, "drawtext_available", return_value=False):
+            made = media.review_preview(self.slides("slides.mp4"), previews, "x", 3.5, 6.5, settings)
+        # 3.5, 4.25, 5.0 and 5.75 s.
+        sheet = self.root / made["contact_sheet_path"]
+        self.assertEqual([3, 4, 5, 5], [cell(sheet, at, 4, 1) for at in range(4)])
+        self.assertEqual(3, cell(self.root / made["poster_path"], 0, 1, 1))
+        scan = media.scan_sheet(self.slides("scan.mp4"), previews, "x", 3.5, 8, frames=4)
+        shown = [cell(self.root / scan["scan_path"], at, 4, 1) for at in range(4)]
+        self.assertEqual([int(at) for at in scan["frame_times_s"]], shown)
+
+
+@skip_unless_ffmpeg
+class LabelsTests(RangeCase):
+    def test_each_cell_shows_the_frame_of_its_label(self):
+        """The person takes `--start` from these times: the picture half a step later belongs to another moment."""
+        source = numbered(self.root / "a.mp4", *H264)
+        previews = self.root / "previews"
+        scan = media.scan_sheet(source, previews, "x", 0, 12, frames=4)
+        shown = [cell(self.root / scan["scan_path"], at, 4, 1) for at in range(4)]
+        for label, number in zip(scan["frame_times_s"], shown, strict=True):
+            self.assertAlmostEqual(label * RATE, number, delta=1)
+
+
+@skip_unless_ffmpeg
+class PictureGuardTests(RangeCase):
+    """The length of a clip may be the length of its sound: its picture is measured too."""
+
+    def late(self, name, *, seconds, delay):
+        """A video whose picture starts `delay` seconds after its sound."""
+        picture = numbered(self.root / "picture.mp4", *H264, seconds=seconds, sound=False)
+        tone = ("-f", "lavfi", "-i", f"sine=d={seconds + delay}")
+        tracks = ("-map", "0:v", "-map", "1:a", "-c:v", "copy")
+        ffmpeg("-itsoffset", delay, "-i", picture, *tone, *tracks, self.root / name)
+        return self.root / name
+
+    def test_a_clip_that_lost_its_start_is_refused(self):
+        clip = self.late("clip.mp4", seconds=1, delay=2)
+        window = media._Window(0.0, 0.0, 3.0)
+        with self.assertRaisesRegex(ValueError, "does not cover the approved range"):
+            media.check_picture(clip, window)
+
+    def test_a_clip_that_lost_its_end_is_refused(self):
+        tone = ("-f", "lavfi", "-i", "sine=d=3")
+        picture = numbered(self.root / "picture.mp4", *H264, seconds=1, sound=False)
+        ffmpeg("-i", picture, *tone, "-map", "0:v", "-map", "1:a", "-c:v", "copy", self.root / "clip.mp4")
+        with self.assertRaisesRegex(ValueError, "does not cover the approved range"):
+            media.check_picture(self.root / "clip.mp4", media._Window(0.0, 0.0, 3.0))
+
+    def test_a_cut_that_loses_the_start_leaves_no_file(self):
+        """Whatever the reason of the loss is: here, a seek that lands after the keyframe."""
+        source = numbered(self.root / "a.ts", *H264, "-c:a", "aac")
+        lost = media._Window(4.6, 0.0, 6.0)
+        with (
+            patch.object(media, "_window", return_value=lost),
+            self.assertRaisesRegex(ValueError, "does not cover the approved range|has no video"),
+        ):
+            media.cut(source, self.root / "clip.mp4", 4.6, 10.6)
+        self.assertEqual([source], list(self.root.iterdir()))
+
+    def test_a_source_whose_picture_starts_much_later_than_the_range_is_refused(self):
+        source = self.late("late.mp4", seconds=4, delay=3)
+        with self.assertRaisesRegex(ValueError, "The picture of the file starts 3.0 s after the start of the range"):
+            self.cut(source, 0, 5)
+        self.assertEqual(0, frames(self.cut(source, 3, 5))[0])
+
+    def test_a_file_shorter_than_it_says_is_refused_with_the_reason(self):
+        whole = numbered(self.root / "a.flv", *H264, "-ar", "44100").read_bytes()
+        short = self.root / "short.flv"
+        short.write_bytes(whole[: len(whole) // 2])
+        with self.assertRaisesRegex(ValueError, "before the end of the range.*complete copy"):
+            self.cut(short, 9, 12)
+
+    def test_good_clips_are_accepted(self):
+        whole = numbered(self.root / "a.mp4", *H264)
+        silent = numbered(self.root / "silent.mp4", *H264, sound=False)
+        for name, source, start, end in (
+            ("last second", whole, 11, 12),
+            ("last frames", whole, 11.8, 12),
+            ("a little past the end", whole, 11, 12.05),
+            ("one frame", whole, 5, 5.1),
+            ("silent", silent, 3, 5),
+            ("whole file", whole, 0, 12),
+        ):
+            with self.subTest(name):
+                self.assert_range(source, start, end)
+
+
+@skip_unless_ffmpeg
+class PreviewLookTests(RangeCase):
+    SETTINGS: ClassVar = {
+        "mode": "gif",
+        "frames": 4,
+        "width": 360,
+        "fps": 5,
+        "colors": 64,
+        "max_mb": 5,
+        "max_seconds": 15,
+    }
+
+    def previews(self, source, start, end):
+        folder = self.root / "previews"
+        folder.mkdir(exist_ok=True)
+        with patch.object(media, "drawtext_available", return_value=False):
+            made = media.review_preview(source, folder, source.stem, start, end, self.SETTINGS)
+        return {name: self.root / made[name] for name in ("poster_path", "contact_sheet_path", "gif_path")}
+
+    def test_pixels_that_are_not_square_do_not_squeeze_the_preview(self):
+        source = self.root / "dvd.vob"
+        pattern = ("-f", "lavfi", "-i", "testsrc2=s=640x480:r=25:d=3", "-vf", "setsar=4/3")
+        ffmpeg(*pattern, "-c:v", "mpeg2video", "-q:v", "3", source)
+        made = self.previews(source, 0, 2)
+        for name in ("poster_path", "gif_path"):
+            found = media.probe(made[name])
+            self.assertEqual((360, 202), (found["width"], found["height"]), name)
+        scan = media.scan_sheet(source, self.root / "previews", "x", 0, 3, frames=1)
+        found = media.probe(self.root / scan["scan_path"])
+        # One cell of 240 with the margin of the sheet around it.
+        self.assertEqual((252, 136 + 12), (found["width"], found["height"]))
+        poster = media.image_preview(source, self.root / "previews", "still")
+        found = media.probe(self.root / poster["poster_path"])
+        self.assertAlmostEqual(16 / 9, found["width"] / found["height"], delta=0.02)
+
+    def test_a_video_with_square_pixels_or_without_that_mark_keeps_its_proportion(self):
+        for mark in ("1", "0"):
+            source = self.root / f"sar{mark}.mp4"
+            ffmpeg("-f", "lavfi", "-i", "testsrc2=s=640x360:r=10:d=2", "-vf", f"setsar={mark}", source)
+            found = media.probe(self.previews(source, 0, 1)["gif_path"])
+            self.assertEqual((360, 202), (found["width"], found["height"]), mark)
+
+    def test_what_appears_over_a_still_picture_is_in_the_gif(self):
+        """A screen recording: a red box opens over a page that does not move."""
+        source = self.root / "screen.mp4"
+        box = "drawbox=x=100:y=60:w=120:h=60:color=red:t=fill:enable='gte(t,2)'"
+        ffmpeg("-f", "lavfi", "-i", f"color=0xf0f0f0:s=320x180:r=10:d=3,{box}", source)
+        gif = self.previews(source, 0, 3)["gif_path"]
+        shown = ffmpeg("-i", gif, "-vf", "crop=2:2:160:90,format=rgb24", "-f", "rawvideo", "-")[-12:]
+        self.assertGreater(shown[0], 200)
+        self.assertLess(shown[1], 60)
+
+
+@skip_unless_ffmpeg
+class OpenWebCutTests(RangeCase):
+    """`cut_local` cuts what yt-dlp downloaded, with the same rules, and every program gets the same limits."""
+
+    def test_the_range_of_a_downloaded_transport_stream_named_mp4(self):
+        source = self.root / "full.mp4"
+        numbered(source, *H264, "-c:a", "aac", "-f", "mpegts")
+        for start in (0, 4.6):
+            with self.subTest(start=start):
+                output = self.root / f"out-{start}.mp4"
+                social.cut_local(source, output, start, start + 2)
+                self.assertAlmostEqual(start * RATE, frames(output)[0], delta=1)
+
+    def test_a_range_past_the_end_stops_where_the_video_does(self):
+        source = self.root / "full.mp4"
+        synth_video(source, duration=3)
+        social.cut_local(source, self.root / "out.mp4", 1, 8)
+        self.assertAlmostEqual(2, media.probe(self.root / "out.mp4")["duration_s"], delta=0.2)
+
+    def test_ffprobe_and_ffmpeg_open_only_local_files_and_known_formats(self):
+        source = self.root / "full.mp4"
+        synth_video(source, duration=3)
+        real = media.run
+        with patch.object(media, "run", side_effect=real) as calls:
+            social.cut_local(source, self.root / "out.mp4", 1, 2)
+        for call in calls.call_args_list:
+            args = call.args[0]
+            if str(source) in args:
+                with self.subTest(op=call.kwargs["op"]):
+                    self.assertEqual("file", args[args.index("-protocol_whitelist") + 1])
+                    self.assertIn("-format_whitelist", args)
+
+
+if __name__ == "__main__":
+    unittest.main()

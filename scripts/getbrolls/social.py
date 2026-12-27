@@ -652,22 +652,13 @@ def _local_input(path):
 
 def cut_local(source, output, start, end):
     """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
-    from .media import EVEN_SIZE, SEEK_MARGIN_S
+    from .media import check_picture, encode_range
     from .media import run as media_run
 
-    # The downloaded HLS is MPEG-TS, where a seek at the input lands after the keyframe: it seeks up to
-    # `SEEK_MARGIN_S` earlier and decodes the rest up to `start`, frame-accurate.
-    coarse = max(0.0, start - SEEK_MARGIN_S)
-    media_run(
-        [
-            *("ffmpeg", "-v", "error", "-ss", str(coarse)),
-            *_local_input(source),
-            *("-ss", str(start - coarse), "-t", str(end - start), "-map", "0:v:0", "-map", "0:a?"),
-            *("-vf", EVEN_SIZE, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
-            *("-movflags", "+faststart", str(output)),
-        ],
-        op="open_web_cut",
-    )
+    # Every program that reads the file gets the same limits: a playlist in disguise opens nothing.
+    limits = _local_input(source)[:-2]
+    window = encode_range(source, output, start, end, limits=limits, whole=False, op="open_web_cut")
+    check_picture(output, window, limits)
     media_run(["ffmpeg", "-v", "error", *_local_input(output), "-f", "null", "-"], op="decode_check")
 
 
