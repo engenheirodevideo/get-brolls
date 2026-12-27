@@ -1,7 +1,7 @@
 {
  "appends": {
   "work/proj/brolls/diagnostics.jsonl": [
-   "{\"at\": \"<TS>\", \"operation\": \"resolve\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [{\"code\": \"YTDLP_WARNING\", \"message\": \"metadados não vieram desta página: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>\"}], \"duration_ms\": \"<MS>\"}"
+   "{\"at\": \"<TS>\", \"operation\": \"resolve\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [{\"code\": \"YTDLP_WARNING\", \"message\": \"no metadata came from this page: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>\"}], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
    "{\"transaction\": \"<UUID:11>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"youtube:aaaaaaaaaaa\", \"revision\": 0, \"state\": \"candidate\"}"
@@ -102,14 +102,14 @@
    "sha256": "39916a9efd339450b5b3b33fdc932267e5629a92b8ad094e1952993974b87a94"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 5258,
+   "bytes": 5246,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
     "  \"items\": [",
     "    {",
     "      \"schema_version\": 1,",
-    "      \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "      \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "      \"provider\": \"local\",",
     "      \"source_id\": \"f6c96bb15a4f7e25\",",
     "      \"source_url\": null,",
@@ -134,9 +134,9 @@
     "      \"preview\": {",
     "        \"embed_url\": null,",
     "        \"seek_mode\": \"local\",",
-    "        \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "        \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "        \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "        \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "        \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "        \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "        \"frame_times_s\": [",
     "          0.5,",
     "          0.583,",
@@ -198,11 +198,11 @@
     "        \"revision\": 1,",
     "        \"channel\": \"storyboard\",",
     "        \"statement\": null,",
-    "        \"signature\": \"27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f\"",
+    "        \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "      },",
     "      \"output\": {",
-    "        \"path\": \"clips/61dd9e68d8fe00a4-r1.mp4\",",
-    "        \"sha256\": \"<SHA:work/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\",",
+    "        \"path\": \"clips/a4460786097b5b2c-r1.mp4\",",
+    "        \"sha256\": \"<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>\",",
     "        \"verified\": true",
     "      },",
     "      \"state\": \"approved\",",
@@ -210,7 +210,7 @@
     "      \"local_path\": \"<T>/work/media/original.mp4\",",
     "      \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "      \"asset_type\": \"video\",",
-    "      \"shot\": \"abertura\",",
+    "      \"shot\": \"opening\",",
     "      \"format\": {",
     "        \"target\": \"native\",",
     "        \"source_width\": 160,",
@@ -227,9 +227,9 @@
     "        \"fps\": 10.0",
     "      },",
     "      \"delivery\": {",
-    "        \"path\": \"entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4\",",
+    "        \"path\": \"entrega/01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4\",",
     "        \"method\": \"hardlink\",",
-    "        \"sheet_sha256\": \"<SHA:work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg>\"",
+    "        \"sheet_sha256\": \"<SHA:work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg>\"",
     "      },",
     "      \"review\": {",
     "        \"state\": \"approved\",",
@@ -237,7 +237,7 @@
     "        \"suggestion\": \"\",",
     "        \"by\": \"Fixture humano\",",
     "        \"at\": \"<TS>\",",
-    "        \"signature\": \"27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f\"",
+    "        \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "      }",
     "    },",
     "    {",
@@ -311,7 +311,7 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "daec026af353abf7c9340fd8c514f86240427c2c6d81d3b6e7172bf6e0efb386"
+   "sha256": "6b888f467741b0c6cea9632b2b0853b348088a2b5bd3c160944e8f6a8577df00"
   }
  },
  "stderr": null,
@@ -382,13 +382,13 @@
    "source_url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
    "state": "candidate",
    "summary": {
-    "line": "Registrei o candidato youtube:aaaaaaaaaaa: estado candidate."
+    "line": "Recorded the candidate youtube:aaaaaaaaaaa: state candidate."
    },
    "title": "YouTube · aaaaaaaaaaa",
    "warnings": [
     {
      "code": "YTDLP_WARNING",
-     "message": "metadados não vieram desta página: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>"
+     "message": "no metadata came from this page: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>"
     }
    ]
   }

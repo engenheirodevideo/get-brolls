@@ -4,7 +4,7 @@
    "{\"at\": \"<TS>\", \"operation\": \"resolve\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
-   "{\"transaction\": \"<UUID:1>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\", \"revision\": 0, \"state\": \"candidate\"}"
+   "{\"transaction\": \"<UUID:1>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"local:f6c96bb15a4f7e25:shot:opening\", \"revision\": 0, \"state\": \"candidate\"}"
   ],
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=resolve read_only=False options=file,shot,project",
@@ -15,7 +15,7 @@
    "level=INFO logger=getbrolls.media event=subprocess tool=ffprobe op=probe ms=<MS> status=ok exit=0 duration_ms=<MS>",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/.pending-transaction.json outcome=ok duration_ms=<MS> error_code=- error=- command=resolve",
    "level=INFO logger=getbrolls.effects event=op operation=ledger.commit target=brolls/manifest.json outcome=ok duration_ms=<MS> error_code=- error=- command=resolve count=4",
-   "level=INFO logger=getbrolls.commands event=resolve provider=local candidate=local:f6c96bb15a4f7e25:shot:abertura kind=file",
+   "level=INFO logger=getbrolls.commands event=resolve provider=local candidate=local:f6c96bb15a4f7e25:shot:opening kind=file",
    "level=INFO logger=getbrolls.cli event=command_end command=resolve status=ok error_code=- ms=<MS> outcome=ok duration_ms=<MS>"
   ]
  },
@@ -24,7 +24,7 @@
   "--file",
   "<T>/work/media/original.mp4",
   "--shot",
-  "abertura",
+  "opening",
   "--project",
   "<T>/work/proj"
  ],
@@ -36,12 +36,12 @@
    "lines": [],
    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "work/proj/brolls/candidates/61dd9e68d8fe00a4.json": {
-   "bytes": 1398,
+  "work/proj/brolls/candidates/a4460786097b5b2c.json": {
+   "bytes": 1396,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
-    "  \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "  \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "  \"provider\": \"local\",",
     "  \"source_id\": \"f6c96bb15a4f7e25\",",
     "  \"source_url\": null,",
@@ -102,7 +102,7 @@
     "  \"local_path\": \"<T>/work/media/original.mp4\",",
     "  \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "  \"asset_type\": \"video\",",
-    "  \"shot\": \"abertura\",",
+    "  \"shot\": \"opening\",",
     "  \"format\": {",
     "    \"target\": \"native\",",
     "    \"source_width\": 160,",
@@ -112,17 +112,17 @@
     "  }",
     "}"
    ],
-   "sha256": "0fee01720462c4d1c9cf06c16fe2036df0591fceac5e1539096d8cc4fcd5f171"
+   "sha256": "509c444e4e4605dedca5367904eb64696ded5e3e45edddeaf4b3328f9947b3ee"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 1730,
+   "bytes": 1728,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
     "  \"items\": [",
     "    {",
     "      \"schema_version\": 1,",
-    "      \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "      \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "      \"provider\": \"local\",",
     "      \"source_id\": \"f6c96bb15a4f7e25\",",
     "      \"source_url\": null,",
@@ -183,7 +183,7 @@
     "      \"local_path\": \"<T>/work/media/original.mp4\",",
     "      \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "      \"asset_type\": \"video\",",
-    "      \"shot\": \"abertura\",",
+    "      \"shot\": \"opening\",",
     "      \"format\": {",
     "        \"target\": \"native\",",
     "        \"source_width\": 160,",
@@ -195,7 +195,7 @@
     "  ]",
     "}"
    ],
-   "sha256": "91633474cb43150e328a015cb684ba35112649a883275b4e7f49f97400bcc8e0"
+   "sha256": "6ad7a4fe285526ff744405b6ab49091edc6821d2a624ab023cf9899c545bd26b"
   }
  },
  "stderr": null,
@@ -227,7 +227,7 @@
     "target": "native",
     "transform": "preserve_native"
    },
-   "id": "local:f6c96bb15a4f7e25:shot:abertura",
+   "id": "local:f6c96bb15a4f7e25:shot:opening",
    "local_path": "<T>/work/media/original.mp4",
    "local_sha256": "<SHA:work/media/original.mp4>",
    "match": {
@@ -267,12 +267,12 @@
     "revision": 0,
     "start_s": null
    },
-   "shot": "abertura",
+   "shot": "opening",
    "source_id": "f6c96bb15a4f7e25",
    "source_url": null,
    "state": "candidate",
    "summary": {
-    "line": "Registrei o candidato local:f6c96bb15a4f7e25:shot:abertura: estado candidate."
+    "line": "Recorded the candidate local:f6c96bb15a4f7e25:shot:opening: state candidate."
    },
    "title": "original.mp4"
   }

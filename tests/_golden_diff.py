@@ -5,7 +5,7 @@ A difference is `(case, where, kind, old, new)`: `where` is `exit`, a pointer in
 `appends/<path>/<line>/<field>` (a `.jsonl` diary, field by field). Each
 item of `accepted.json` says which entry of the closed list it belongs to, when it was accepted
 (`accepted_at`) and the (glob) patterns of the differences it covers; `case` is a pattern or the list of
-the measured cases, and the first rule that matches takes the difference. The `diferencas_sha256` of
+the measured cases, and the first rule that matches takes the difference. The `differences_sha256` of
 the item pins the values that it takes (`digest`). What no rule takes is a defect until it enters
 the closed list or matches v2.5.0 byte for byte again.
 
@@ -21,18 +21,18 @@ import re
 import sys
 from pathlib import Path
 
-# The closed list of 2.6: only these entries, plus the dated additions (`acrescimo`).
+# The closed list of 2.6: only these entries, plus the dated additions (`addition`).
 CLOSED_LIST = {
-    "saidas": "Saídas e error_code: 1 em erro de dados, 4 no doctor com pendência, LOCKED e USAGE_ERROR",
-    "comando-brief": "/get-brolls:get-brolls-brief no degrau do brief",
-    "versao": "--version",
-    "doctor-ready-install": "ready e install do doctor",
-    "trava-biblioteca": "Trava da biblioteca pessoal",
-    "brief-md": "docs/BRIEF.md copiado pelo init-brief",
-    "status-layout": "Chave layout do status, também no layout 0",
-    "hint": "hint do erro só quando há o que fazer",
+    "exits": "Exit codes and error_code: 1 for a data error, 4 in doctor with an open item, LOCKED and USAGE_ERROR",
+    "brief-command": "/get-brolls:get-brolls-brief in the brief step",
+    "version": "--version",
+    "doctor-ready-install": "ready and install of doctor",
+    "library-lock": "Lock of the personal library",
+    "brief-md": "docs/BRIEF.md copied by init-brief",
+    "status-layout": "The layout key of status, also in layout 0",
+    "hint": "hint of the error only when there is something to do",
 }
-ADDED = "acrescimo"
+ADDED = "addition"
 _DATE = re.compile(r"^\d{4}-\d\d-\d\d$")
 CELL_MAX = 160
 
@@ -141,12 +141,12 @@ def digest(items):
 
 
 def drifted(taken, accepted):
-    """Items whose differences are no longer the ones recorded in `diferencas_sha256`.
+    """Items whose differences are no longer the ones recorded in `differences_sha256`.
 
     The rule says where the item applies; the sha pins what it takes there. Another value in the same place,
     one more field or one more case changes the sha, and the item counts again only with a new sha and date.
     """
-    return [entry["id"] for entry in accepted["items"] if entry.get("diferencas_sha256") != digest(taken[entry["id"]])]
+    return [entry["id"] for entry in accepted["items"] if entry.get("differences_sha256") != digest(taken[entry["id"]])]
 
 
 def undated(accepted):
@@ -160,12 +160,12 @@ def problems(accepted):
     An item with `"accepted_at": null` is not a problem here: `undated` lists it separately."""
     found = []
     for entry in accepted["items"]:
-        if entry["lista"] not in CLOSED_LIST and entry["lista"] != ADDED:
-            found.append(f"{entry['id']}: lista {entry['lista']!r} não existe")
+        if entry["list"] not in CLOSED_LIST and entry["list"] != ADDED:
+            found.append(f"{entry['id']}: list {entry['list']!r} does not exist")
         if "accepted_at" not in entry:
-            found.append(f"{entry['id']}: falta o campo `accepted_at`")
+            found.append(f"{entry['id']}: the field `accepted_at` is missing")
         elif entry["accepted_at"] is not None and not _DATE.match(str(entry["accepted_at"])):
-            found.append(f"{entry['id']}: `accepted_at` não é uma data AAAA-MM-DD: {entry['accepted_at']!r}")
+            found.append(f"{entry['id']}: `accepted_at` is not a YYYY-MM-DD date: {entry['accepted_at']!r}")
     return found
 
 
@@ -176,10 +176,10 @@ def _cell(value):
 
 
 def _rows(items):
-    lines = ["| caso | onde | tipo | v2.5.0 | agora |", "|---|---|---|---|---|"]
+    lines = ["| case | where | kind | v2.5.0 | now |", "|---|---|---|---|---|"]
     for item in items:
         if isinstance(item.get("old"), list) or isinstance(item.get("new"), list):
-            old, new = "(ver diff abaixo)", "(ver diff abaixo)"
+            old, new = "(see the diff below)", "(see the diff below)"
         else:
             old, new = _cell(item.get("old", "—")), _cell(item.get("new", "—"))
         lines.append(f"| {item['case']} | `{item['where']}` | {item['kind']} | {old} | {new} |")
@@ -199,7 +199,7 @@ def _text_diffs(items):
             continue
         old = old if isinstance(old, list) else [] if old is None else [json.dumps(old, ensure_ascii=False)]
         new = new if isinstance(new, list) else [] if new is None else [json.dumps(new, ensure_ascii=False)]
-        body = difflib.unified_diff(old, new, "v2.5.0", "agora", lineterm="", n=1)
+        body = difflib.unified_diff(old, new, "v2.5.0", "now", lineterm="", n=1)
         lines += [f"#### {item['case']} · `{item['where']}`", "", "```diff", *body, "```", ""]
     return lines
 
@@ -209,9 +209,9 @@ def _drift_section(taken, accepted):
     if not moved:
         return []
     return [
-        "## Itens cujo sha mudou",
+        "## Items whose sha changed",
         "",
-        "O item leva outras diferenças além das registradas: confira as tabelas e atualize o `diferencas_sha256`.",
+        "The item takes other differences besides the recorded ones: check the tables and update `differences_sha256`.",
         "",
         *(f"- {entry_id}: `{digest(taken[entry_id])}`" for entry_id in moved),
         "",
@@ -219,37 +219,37 @@ def _drift_section(taken, accepted):
 
 
 def report(found, accepted, header):
-    """The report, in Portuguese, of the difference between the golden and the 2.5 baseline."""
+    """The report of the difference between the golden and the 2.5 baseline."""
     taken, loose, stale = classify(found, accepted)
     groups = {}
     for item in loose:
         groups.setdefault(_group_key(item), []).append(item)
     out = [
-        "# Diferença do ouro contra a v2.5.0",
+        "# Difference between the golden and v2.5.0",
         "",
         *(f"- {key}: {value}" for key, value in header.items()),
-        f"- diferenças: {len(found)} · na lista fechada: {len(found) - len(loose)} · fora da lista: {len(loose)}",
+        f"- differences: {len(found)} · in the closed list: {len(found) - len(loose)} · outside it: {len(loose)}",
         "",
-        "## Na lista fechada",
+        "## In the closed list",
         "",
     ]
     for entry in accepted["items"]:
-        label = CLOSED_LIST.get(entry["lista"], "acréscimo datado")
-        out += [f"### {entry['id']} — {label}", ""]
+        label = CLOSED_LIST.get(entry["list"], "dated addition")
+        out += [f"### {entry['id']}: {label}", ""]
         out += [*_rows(taken[entry["id"]]), ""]
     out += [
-        "## Fora da lista",
+        "## Outside the list",
         "",
-        "Cada grupo é defeito (volta ao byte da v2.5.0) ou entra na lista fechada como item datado do `accepted.json`.",
+        "Each group is a defect (back to the v2.5.0 byte) or joins the closed list as a dated item of `accepted.json`.",
         "",
     ]
     for number, (key, items) in enumerate(sorted(groups.items()), 1):
         cases = sorted({item["case"] for item in items})
-        out += [f"### F{number}. `{key[0]}` ({key[1]}, {len(cases)} caso(s))", "", *_rows(items), ""]
+        out += [f"### F{number}. `{key[0]}` ({key[1]}, {len(cases)} case(s))", "", *_rows(items), ""]
     if stale:
-        out += ["## Regras sem diferença", "", *(f"- {entry_id}" for entry_id in stale), ""]
+        out += ["## Rules without a difference", "", *(f"- {entry_id}" for entry_id in stale), ""]
     out += _drift_section(taken, accepted)
-    out += ["## Arquivos e diários que mudaram", "", *_text_diffs(found)]
+    out += ["## Files and diaries that changed", "", *_text_diffs(found)]
     return "\n".join(out) + "\n"
 
 

@@ -30,7 +30,7 @@
     {
      "approval": "pending",
      "format_pending": false,
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
      "output": null,
      "preview": true,
      "provider": "local",
@@ -80,15 +80,15 @@
    "stages": {
     "approved": [],
     "candidates": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "delivered": [],
     "pending": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "permitted": [],
     "previews": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "rejected": [],
     "verified": []
@@ -102,60 +102,60 @@
     },
     "do": {
      "blocking_human": true,
-     "command": "<PYNAME> \"<CODE>/scripts/gb.py\" approve --project <T>/work/proj --candidate local:f6c96bb15a4f7e25:shot:abertura --by NOME --channel chat --statement \"FRASE EXATA DITA POR ELE\"",
-     "for_human": "Agora é com você: vou subir o Storyboard com `serve --background` e te mandar o endereço que esse comando imprimir (a porta muda quando a padrão está ocupada). Decida lá e clique em “Salvar decisões” — elas ficam dentro do projeto, é só voltar aqui e dizer “salvei” que eu rodo `import-review --by SEU NOME`. Se preferir resolver pelo chat, me diga quem aprova e a frase exata. Sem isso eu não coleto nada.",
+     "command": "<PYNAME> \"<CODE>/scripts/gb.py\" approve --project <T>/work/proj --candidate local:f6c96bb15a4f7e25:shot:opening --by NAME --channel chat --statement \"THEIR EXACT WORDS\"",
+     "for_human": "Now it is your turn: I will start the Storyboard with `serve --background` and send you the address that this command prints (the port changes when the default one is busy). Decide there and click “Save decisions”. Your decisions stay inside the project: come back here, say “saved”, and I will run `import-review --by YOUR NAME`. If you prefer the chat, tell me who approves and the exact words. Without that I will not collect anything.",
      "step": "approve",
      "url": null,
-     "why": "Há 1 item(ns) com prévia esperando a decisão de uma pessoa."
+     "why": "1 shot(s) with a preview are waiting for a person's decision."
     },
-    "line": "Resumi o projeto: 1 candidato encontrado, 1 prévia gerada, 1 decisão pendente, 0 decisões aprovadas, 0 decisões rejeitadas, 0 itens com permit registrado, 0 itens entregues, 0 itens verificados.",
-    "next": "Peça a decisão humana: há prévia esperando alguém decidir, pelo Storyboard (review + import-review) ou pela fala no chat (approve --candidate ID --by NOME --channel chat --statement \"frase\").",
+    "line": "Summarized the project: 1 candidate found, 1 preview generated, 1 decision pending, 0 decisions approved, 0 decisions rejected, 0 items with a recorded permit, 0 items delivered, 0 items verified.",
+    "next": "Ask for the human decision: a preview is waiting for someone to decide, in the Storyboard (review + import-review) or with their words in the chat (approve --candidate ID --by NAME --channel chat --statement \"exact words\").",
     "stages": [
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "candidatos encontrados"
+      "stage": "candidates found"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "prévias geradas"
+      "stage": "previews generated"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "decisões pendentes"
+      "stage": "decisions pending"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões aprovadas"
+      "stage": "decisions approved"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões rejeitadas"
+      "stage": "decisions rejected"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens com permit registrado"
+      "stage": "items with a recorded permit"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens entregues"
+      "stage": "items delivered"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens verificados"
+      "stage": "items verified"
      }
     ],
     "warnings": []

@@ -18,7 +18,7 @@
  "exit": 0,
  "files": {
   "work/proj/RULES.md": {
-   "bytes": 3717,
+   "bytes": 3836,
    "lines": [
     "---",
     "type: rules",
@@ -28,9 +28,9 @@
     "tags: [get-brolls, user-preferences]",
     "---",
     "",
-    "# Regras do usuário",
+    "# User rules",
     "",
-    "Copie para o projeto com o `init-rules --project ./video-01` do getbrolls. Para já gravar sua declaração sem abrir o arquivo, use `init-rules --mode user_declaration --responsible NOME --declaration \"frase\"` (`--force` regrava um RULES.md existente). `init-rules --format native|reels|horizontal --force` muda só o `video_format`, preservando o resto — é o comando que resolve o conflito entre o formato do `BRIEF.md` e o deste arquivo. Edite o bloco JSON abaixo: ele é lido pelo CLI, sem executar código. O `.env` guarda parâmetros técnicos; este arquivo guarda suas escolhas editoriais. A skill nunca preenche uma declaração de responsabilidade em seu nome.",
+    "Copy this file into the project with the `init-rules --project ./video-01` command of getbrolls. To record your declaration right away, without opening the file, use `init-rules --mode user_declaration --responsible NAME --declaration \"sentence\"` (`--force` writes over an existing RULES.md). `init-rules --format native|reels|horizontal --force` changes only `video_format` and keeps the rest: it is the command that solves the conflict between the format of `BRIEF.md` and the one in this file. Edit the JSON block below: the CLI reads it and executes no code. `.env` keeps technical settings; this file keeps your editorial choices. The skill never fills in a declaration of responsibility in your name.",
     "",
     "```json",
     "{",
@@ -60,23 +60,23 @@
     "}",
     "```",
     "",
-    "## O que você decide",
+    "## What you decide",
     "",
-    "- `asset_types`: vídeos, imagens, prints de notícia ou página web. GIF é formato de prévia de vídeo, não nova categoria editorial. Áudio e vetores não são suportados nesta versão.",
-    "- `video_format`: `native`, `reels` (9:16) ou `horizontal` (16:9). O relatório indica adequação; a skill preserva o enquadramento, sem cortar pessoas/textos automaticamente.",
-    "- `preferred_providers`: ordem real da busca automática para cada intenção. Somente provedores suportados; indisponíveis por falta de chave são informados.",
-    "- `preferred_domains`: sites a priorizar na pesquisa pelo navegador e na ordenação de resultados; `blocked_domains` exclui o domínio e subdomínios.",
-    "- `editorial_rules`: instruções para o agente, por exemplo “preservar data/manchete”, “não usar stock para representar a pessoa citada”. Texto editorial requer interpretação do agente; não é classificador visual automático.",
-    "- `copyright.mode`: `per_item_evidence` ou `user_declaration`. O segundo exige nome e declaração preenchidos pelo usuário — pelo arquivo ou por `init-rules --responsible/--declaration` — e `permit --declaration` em cada asset. A declaração dita no chat também pode ir direto no asset com `permit --declared-by NOME --declaration-text \"frase\"`. O registro identifica uma declaração do usuário, não uma licença verificada automaticamente. Nenhuma modalidade altera as condições da fonte nem comprova direitos por si só.",
-    "- `browser`: viewport móvel/desktop e tamanho de captura. Viewport móvel muda o layout; não simula sozinho hardware, touch e user-agent de um celular.",
+    "- `asset_types`: videos, images, screenshots of a news story or of a web page. GIF is a preview format for video, not a new editorial category. Audio and vectors are not supported in this version.",
+    "- `video_format`: `native`, `reels` (9:16) or `horizontal` (16:9). The report says how well the footage fits; the skill keeps the framing and does not crop people or text automatically.",
+    "- `preferred_providers`: the real order of the automatic search for each intent. Only supported sources; the ones unavailable because of a missing key are reported.",
+    "- `preferred_domains`: sites that come first in the browser research and in the order of the results; `blocked_domains` leaves out the domain and its subdomains.",
+    "- `editorial_rules`: instructions for the agent, for example “keep the date and the headline” or “do not use stock to represent the person mentioned”. The agent has to interpret editorial text; it is not an automatic visual classifier.",
+    "- `copyright.mode`: `per_item_evidence` or `user_declaration`. The second one needs the name and the declaration filled in by the user, in the file or with `init-rules --responsible/--declaration`, and `permit --declaration` for each asset. A declaration given in the chat can also go straight to the asset with `permit --declared-by NAME --declaration-text \"sentence\"`. The record identifies a declaration by the user, not a license checked automatically. Neither mode changes the conditions of the source or proves rights by itself.",
+    "- `browser`: mobile or desktop viewport, and the size of the capture. A mobile viewport changes the layout; it does not simulate the hardware, touch and user agent of a phone by itself.",
     "",
-    "## Memória de referências",
+    "## Reference memory",
     "",
-    "Use `remember --candidate ID --decision approved|rejected --reason \"motivo\" --by \"Pessoa\" --project ...`. Aprovação positiva precisa existir no ledger. `references --project ...` devolve exemplos e motivos; o agente deve consultar antes de novas buscas. Não copie automaticamente uma decisão de um asset para outro. Cada insert continua exigindo revisão própria.",
+    "Use `remember --candidate ID --decision approved|rejected --reason \"reason\" --by \"Person\" --project ...`. A positive approval has to exist in the collection record. `references --project ...` returns examples and reasons; the agent must check them before new searches. Do not copy a decision from one asset to another automatically. Each insert still needs its own review.",
     "",
-    "Regras nunca autorizam o agente a ignorar autenticação, burlar paywall ou remover evidências da origem. O usuário escolhe materiais e assume as declarações que fornece; a ferramenta registra fonte, decisão e evidência sem incentivar uso indevido."
+    "Rules never authorize the agent to ignore authentication, get around a paywall or remove evidence of the origin. The user chooses the material and takes responsibility for the declarations they give; the tool records the source, the decision and the evidence, and does not encourage misuse."
    ],
-   "sha256": "c21fe21933ea660832e4cc594015edb7d648ed0a3105b6c0d90ebb54b96e8637"
+   "sha256": "eb247a41a4ca43ca504499e5abdd5fb54cf2ba56280d0fdd0642c586333a1275"
   }
  },
  "stderr": null,

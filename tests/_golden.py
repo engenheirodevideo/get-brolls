@@ -806,7 +806,7 @@ def freeze_text(text, roots, today):
 
 def freeze_layout0(cli_argv, code_root, target=LAYOUT0):
     """Writes to `target` the project that the CLI `cli_argv` (v2.5.0) leaves after the `verify` of the flow."""
-    with tempfile.TemporaryDirectory(prefix="gb-ouro-") as raw:
+    with tempfile.TemporaryDirectory(prefix="gb-golden-") as raw:
         tmp = Path(raw)
         today = run_date(tmp)
         record_scenario(cli_argv, code_root, "fluxo", tmp, stop_after="verify")
@@ -849,7 +849,7 @@ def main(argv=None):
         return 0
     out = Path(args.out).resolve()
     for scenario in SCENARIOS:
-        with tempfile.TemporaryDirectory(prefix="gb-ouro-") as raw:
+        with tempfile.TemporaryDirectory(prefix="gb-golden-") as raw:
             records = record_scenario(tree_argv, script.parents[1], scenario, Path(raw))
         dump(records, out / scenario)
         sys.stdout.write(json.dumps({"scenario": scenario, "cases": len(records)}) + "\n")

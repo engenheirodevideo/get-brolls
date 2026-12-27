@@ -28,20 +28,20 @@ NEW = {
 ACCEPTED = {
     "items": [
         {
-            "id": "saidas",
-            "lista": "saidas",
+            "id": "exits",
+            "list": "exits",
             "accepted_at": "2026-10-05",
             "match": [{"case": "*", "where": "exit", "old": 2, "new": 1}],
         },
         {
             "id": "hint",
-            "lista": "hint",
+            "list": "hint",
             "accepted_at": "2026-10-05",
             "match": [{"case": "*", "where": "stderr/json/hint", "kind": "removed"}],
         },
         {
             "id": "unused",
-            "lista": "acrescimo",
+            "list": "addition",
             "accepted_at": "yesterday",
             "match": [{"case": "fluxo/z", "where": "exit"}],
         },
@@ -95,7 +95,7 @@ class DiffTests(unittest.TestCase):
 class ClassifyTests(unittest.TestCase):
     def test_first_rule_takes_the_difference_and_the_rest_is_loose(self):
         taken, loose, stale = _golden_diff.classify(_golden_diff.diff(OLD, NEW), ACCEPTED)
-        self.assertEqual([("fluxo/a", "exit")], [(item["case"], item["where"]) for item in taken["saidas"]])
+        self.assertEqual([("fluxo/a", "exit")], [(item["case"], item["where"]) for item in taken["exits"]])
         self.assertEqual(["stderr/json/hint"], [item["where"] for item in taken["hint"]])
         self.assertEqual(["unused"], stale)
         self.assertEqual(
@@ -112,7 +112,7 @@ class ClassifyTests(unittest.TestCase):
         other = {"items": [{**ACCEPTED["items"][0], "match": [{"case": "*", "where": "exit", "old": 2, "new": 4}]}]}
         _, loose, stale = _golden_diff.classify(_golden_diff.diff(OLD, NEW), other)
         self.assertIn("exit", {item["where"] for item in loose})
-        self.assertEqual(["saidas"], stale)
+        self.assertEqual(["exits"], stale)
 
 
 class DriftTests(unittest.TestCase):
@@ -120,11 +120,11 @@ class DriftTests(unittest.TestCase):
         taken, _, _ = _golden_diff.classify(_golden_diff.diff(OLD, NEW), ACCEPTED)
         pinned = {
             "items": [
-                {**entry, "diferencas_sha256": _golden_diff.digest(taken[entry["id"]])} for entry in ACCEPTED["items"]
+                {**entry, "differences_sha256": _golden_diff.digest(taken[entry["id"]])} for entry in ACCEPTED["items"]
             ]
         }
         self.assertEqual([], _golden_diff.drifted(taken, pinned))
-        self.assertEqual(["saidas", "hint", "unused"], _golden_diff.drifted(taken, ACCEPTED))
+        self.assertEqual(["exits", "hint", "unused"], _golden_diff.drifted(taken, ACCEPTED))
 
     def test_another_value_in_the_same_place_moves_the_digest(self):
         found = _golden_diff.diff(OLD, NEW)
@@ -136,32 +136,32 @@ class DriftTests(unittest.TestCase):
 class ProblemsTests(unittest.TestCase):
     def test_needs_closed_list_and_date(self):
         found = _golden_diff.problems(ACCEPTED)
-        self.assertEqual(["unused: `accepted_at` não é uma data AAAA-MM-DD: 'yesterday'"], found)
+        self.assertEqual(["unused: `accepted_at` is not a YYYY-MM-DD date: 'yesterday'"], found)
 
     def test_an_undated_item_is_listed_apart_and_a_missing_field_is_refused(self):
         undated = {"items": [{**ACCEPTED["items"][0], "accepted_at": None}]}
         self.assertEqual([], _golden_diff.problems(undated))
-        self.assertEqual(["saidas"], _golden_diff.undated(undated))
+        self.assertEqual(["exits"], _golden_diff.undated(undated))
         self.assertEqual([], _golden_diff.undated({"items": [ACCEPTED["items"][0]]}))
         missing = {"items": [{key: value for key, value in ACCEPTED["items"][0].items() if key != "accepted_at"}]}
-        self.assertEqual(["saidas: falta o campo `accepted_at`"], _golden_diff.problems(missing))
-        self.assertEqual(["saidas"], _golden_diff.undated(missing))
+        self.assertEqual(["exits: the field `accepted_at` is missing"], _golden_diff.problems(missing))
+        self.assertEqual(["exits"], _golden_diff.undated(missing))
 
     def test_a_list_name_outside_the_closed_list_is_refused(self):
-        bad = {"items": [{**ACCEPTED["items"][0], "lista": "made-up"}]}
-        self.assertEqual(["saidas: lista 'made-up' não existe"], _golden_diff.problems(bad))
+        bad = {"items": [{**ACCEPTED["items"][0], "list": "made-up"}]}
+        self.assertEqual(["exits: list 'made-up' does not exist"], _golden_diff.problems(bad))
 
 
 class ReportTests(unittest.TestCase):
     def test_report_lists_the_closed_list_then_the_loose_groups(self):
         text = _golden_diff.report(_golden_diff.diff(OLD, NEW), ACCEPTED, {"base": "test tree"})
         self.assertIn("- base: test tree", text)
-        self.assertIn("### saidas — Saídas e error_code", text)
-        self.assertIn("## Fora da lista", text)
-        self.assertIn("`stderr/json/traceback` (removed, 1 caso(s))", text)
+        self.assertIn("### exits: Exit codes and error_code", text)
+        self.assertIn("## Outside the list", text)
+        self.assertIn("`stderr/json/traceback` (removed, 1 case(s))", text)
         self.assertIn("```diff", text)
-        self.assertIn("## Regras sem diferença", text)
-        self.assertIn("## Itens cujo sha mudou", text)
+        self.assertIn("## Rules without a difference", text)
+        self.assertIn("## Items whose sha changed", text)
 
 
 if __name__ == "__main__":

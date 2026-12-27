@@ -23,7 +23,7 @@
   "json": {
    "review": "<T>/work/proj/brolls/review.html",
    "summary": {
-    "line": "Gerei o Storyboard em <projeto>/brolls/review.html."
+    "line": "Generated the Storyboard in <project>/brolls/review.html."
    }
   }
  }

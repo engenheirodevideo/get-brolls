@@ -4,7 +4,7 @@
    "{\"at\": \"<TS>\", \"operation\": \"approve\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
-   "{\"transaction\": \"<UUID:5>:0\", \"at\": \"<TS>\", \"operation\": \"approve-chat\", \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\", \"revision\": 1, \"state\": \"approved\"}"
+   "{\"transaction\": \"<UUID:5>:0\", \"at\": \"<TS>\", \"operation\": \"approve-chat\", \"id\": \"local:f6c96bb15a4f7e25:shot:opening\", \"revision\": 1, \"state\": \"approved\"}"
   ],
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=approve read_only=False options=candidate,project,start,end,by,channel,statement",
@@ -12,14 +12,14 @@
    "level=INFO logger=getbrolls.effects event=op operation=ledger.commit target=brolls/manifest.json outcome=ok duration_ms=<MS> error_code=- error=- command=approve count=4",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/review.html outcome=ok duration_ms=<MS> error_code=- error=- command=approve",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/credits.md outcome=ok duration_ms=<MS> error_code=- error=- command=approve",
-   "level=INFO logger=getbrolls.commands event=approve candidate=local:f6c96bb15a4f7e25:shot:abertura channel=chat revision=1 by_present=True statement_present=True",
+   "level=INFO logger=getbrolls.commands event=approve candidate=local:f6c96bb15a4f7e25:shot:opening channel=chat revision=1 by_present=True statement_present=True",
    "level=INFO logger=getbrolls.cli event=command_end command=approve status=ok error_code=- ms=<MS> outcome=ok duration_ms=<MS>"
   ]
  },
  "argv": [
   "approve",
   "--candidate",
-  "local:f6c96bb15a4f7e25:shot:abertura",
+  "local:f6c96bb15a4f7e25:shot:opening",
   "--project",
   "<T>/work/proj",
   "--start",
@@ -36,12 +36,12 @@
  "case": "approve",
  "exit": 0,
  "files": {
-  "work/proj/brolls/candidates/61dd9e68d8fe00a4.json": {
-   "bytes": 2324,
+  "work/proj/brolls/candidates/a4460786097b5b2c.json": {
+   "bytes": 2322,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
-    "  \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "  \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "  \"provider\": \"local\",",
     "  \"source_id\": \"f6c96bb15a4f7e25\",",
     "  \"source_url\": null,",
@@ -66,9 +66,9 @@
     "  \"preview\": {",
     "    \"embed_url\": null,",
     "    \"seek_mode\": \"local\",",
-    "    \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "    \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "    \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "    \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "    \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "    \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "    \"frame_times_s\": [",
     "      0.5,",
     "      0.583,",
@@ -127,7 +127,7 @@
     "    \"revision\": 1,",
     "    \"channel\": \"chat\",",
     "    \"statement\": \"Aprovo este trecho para o vídeo.\",",
-    "    \"signature\": \"27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f\"",
+    "    \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "  },",
     "  \"output\": {",
     "    \"path\": null,",
@@ -139,7 +139,7 @@
     "  \"local_path\": \"<T>/work/media/original.mp4\",",
     "  \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "  \"asset_type\": \"video\",",
-    "  \"shot\": \"abertura\",",
+    "  \"shot\": \"opening\",",
     "  \"format\": {",
     "    \"target\": \"native\",",
     "    \"source_width\": 160,",
@@ -151,17 +151,17 @@
     "  \"narration\": \"Linha um\"",
     "}"
    ],
-   "sha256": "8055ef6cb65565b09d97b0fb2b053317aeae3169b9a48cde1a9cd371edada03d"
+   "sha256": "fb2af667cc9ee1a655936828e3ff350e963522b3f6385717576d7fd1fa5e1f05"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 2840,
+   "bytes": 2838,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
     "  \"items\": [",
     "    {",
     "      \"schema_version\": 1,",
-    "      \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "      \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "      \"provider\": \"local\",",
     "      \"source_id\": \"f6c96bb15a4f7e25\",",
     "      \"source_url\": null,",
@@ -186,9 +186,9 @@
     "      \"preview\": {",
     "        \"embed_url\": null,",
     "        \"seek_mode\": \"local\",",
-    "        \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "        \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "        \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "        \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "        \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "        \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "        \"frame_times_s\": [",
     "          0.5,",
     "          0.583,",
@@ -247,7 +247,7 @@
     "        \"revision\": 1,",
     "        \"channel\": \"chat\",",
     "        \"statement\": \"Aprovo este trecho para o vídeo.\",",
-    "        \"signature\": \"27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f\"",
+    "        \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "      },",
     "      \"output\": {",
     "        \"path\": null,",
@@ -259,7 +259,7 @@
     "      \"local_path\": \"<T>/work/media/original.mp4\",",
     "      \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "      \"asset_type\": \"video\",",
-    "      \"shot\": \"abertura\",",
+    "      \"shot\": \"opening\",",
     "      \"format\": {",
     "        \"target\": \"native\",",
     "        \"source_width\": 160,",
@@ -274,11 +274,11 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "c7c89551ecdde3756e53f7bce59ecf97749ec7b9ce1871dd4d7ff195b86dc8d5"
+   "sha256": "f248cd97eb97bbbcc4557a0ab68db5026ea70480d13cbe2a874b3041e4c0f2ce"
   },
   "work/proj/brolls/review.html": {
-   "bytes": 79955,
-   "sha256": "f81bcc1674b26cfc483bbf984fecc314a535f48aea94541d230687c266109b8e"
+   "bytes": 80217,
+   "sha256": "fd7e353624cf6ffc366e34e5b4cca502621b61552047d099d451b2252d8b29c0"
   }
  },
  "stderr": null,
@@ -294,7 +294,7 @@
     "by": "Fixture humano",
     "channel": "chat",
     "revision": 1,
-    "signature": "27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f",
+    "signature": "1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3",
     "statement": "Aprovo este trecho para o vídeo.",
     "status": "approved"
    },
@@ -312,7 +312,7 @@
     "target": "native",
     "transform": "preserve_native"
    },
-   "id": "local:f6c96bb15a4f7e25:shot:abertura",
+   "id": "local:f6c96bb15a4f7e25:shot:opening",
    "local_path": "<T>/work/media/original.mp4",
    "local_sha256": "<SHA:work/media/original.mp4>",
    "match": {
@@ -344,7 +344,7 @@
      "scope": "broll",
      "width": 360
     },
-    "contact_sheet_path": "previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg",
+    "contact_sheet_path": "previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg",
     "embed_url": null,
     "frame_times_s": [
      0.5,
@@ -361,8 +361,8 @@
      1.417
     ],
     "gif_bytes": "<MACHINE>",
-    "gif_path": "previews/61dd9e68d8fe00a4-r1-39854a0c.gif",
-    "poster_path": "previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg",
+    "gif_path": "previews/a4460786097b5b2c-r1-39854a0c.gif",
+    "poster_path": "previews/a4460786097b5b2c-r1-39854a0c-poster.jpg",
     "scope": "broll",
     "seek_mode": "local",
     "sheet_grid": [
@@ -388,12 +388,12 @@
     "revision": 1,
     "start_s": 0.5
    },
-   "shot": "abertura",
+   "shot": "opening",
    "source_id": "f6c96bb15a4f7e25",
    "source_url": null,
    "state": "approved",
    "summary": {
-    "line": "Registrei a aprovação humana de local:f6c96bb15a4f7e25:shot:abertura: estado approved, por Fixture humano."
+    "line": "Recorded the human approval of local:f6c96bb15a4f7e25:shot:opening: state approved, by Fixture humano."
    },
    "title": "original.mp4"
   }

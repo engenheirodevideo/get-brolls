@@ -8,7 +8,7 @@
  "files": {},
  "stderr": {
   "json": {
-   "error": "faltam argumentos obrigatórios: --project",
+   "error": "the following arguments are required: --project",
    "error_code": "USAGE_ERROR",
    "error_en": "the following arguments are required: --project",
    "prog": "getbrolls status",

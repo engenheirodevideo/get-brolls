@@ -4,7 +4,7 @@
    "{\"at\": \"<TS>\", \"operation\": \"permit\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
-   "{\"transaction\": \"<UUID:6>:0\", \"at\": \"<TS>\", \"operation\": \"permit\", \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\", \"revision\": 1, \"state\": \"approved\"}"
+   "{\"transaction\": \"<UUID:6>:0\", \"at\": \"<TS>\", \"operation\": \"permit\", \"id\": \"local:f6c96bb15a4f7e25:shot:opening\", \"revision\": 1, \"state\": \"approved\"}"
   ],
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=permit read_only=False options=candidate,project,evidence",
@@ -12,14 +12,14 @@
    "level=INFO logger=getbrolls.effects event=op operation=ledger.commit target=brolls/manifest.json outcome=ok duration_ms=<MS> error_code=- error=- command=permit count=4",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/review.html outcome=ok duration_ms=<MS> error_code=- error=- command=permit",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/credits.md outcome=ok duration_ms=<MS> error_code=- error=- command=permit",
-   "level=INFO logger=getbrolls.commands event=permit candidate=local:f6c96bb15a4f7e25:shot:abertura route=evidence preset=-",
+   "level=INFO logger=getbrolls.commands event=permit candidate=local:f6c96bb15a4f7e25:shot:opening route=evidence preset=-",
    "level=INFO logger=getbrolls.cli event=command_end command=permit status=ok error_code=- ms=<MS> outcome=ok duration_ms=<MS>"
   ]
  },
  "argv": [
   "permit",
   "--candidate",
-  "local:f6c96bb15a4f7e25:shot:abertura",
+  "local:f6c96bb15a4f7e25:shot:opening",
   "--project",
   "<T>/work/proj",
   "--evidence",
@@ -28,12 +28,12 @@
  "case": "permit",
  "exit": 0,
  "files": {
-  "work/proj/brolls/candidates/61dd9e68d8fe00a4.json": {
-   "bytes": 2418,
+  "work/proj/brolls/candidates/a4460786097b5b2c.json": {
+   "bytes": 2416,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
-    "  \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "  \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "  \"provider\": \"local\",",
     "  \"source_id\": \"f6c96bb15a4f7e25\",",
     "  \"source_url\": null,",
@@ -58,9 +58,9 @@
     "  \"preview\": {",
     "    \"embed_url\": null,",
     "    \"seek_mode\": \"local\",",
-    "    \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "    \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "    \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "    \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "    \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "    \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "    \"frame_times_s\": [",
     "      0.5,",
     "      0.583,",
@@ -122,7 +122,7 @@
     "    \"revision\": 1,",
     "    \"channel\": \"chat\",",
     "    \"statement\": \"Aprovo este trecho para o vídeo.\",",
-    "    \"signature\": \"27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f\"",
+    "    \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "  },",
     "  \"output\": {",
     "    \"path\": null,",
@@ -134,7 +134,7 @@
     "  \"local_path\": \"<T>/work/media/original.mp4\",",
     "  \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "  \"asset_type\": \"video\",",
-    "  \"shot\": \"abertura\",",
+    "  \"shot\": \"opening\",",
     "  \"format\": {",
     "    \"target\": \"native\",",
     "    \"source_width\": 160,",
@@ -146,17 +146,17 @@
     "  \"narration\": \"Linha um\"",
     "}"
    ],
-   "sha256": "15a48541def1de1df338e380f9f40614247eb3b30fc16b0954fb87d352e5ea48"
+   "sha256": "12ec71e0df4304eafe6591951347a685f1bc63d97adf7f26133ce90d84dd181c"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 2946,
+   "bytes": 2944,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
     "  \"items\": [",
     "    {",
     "      \"schema_version\": 1,",
-    "      \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "      \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "      \"provider\": \"local\",",
     "      \"source_id\": \"f6c96bb15a4f7e25\",",
     "      \"source_url\": null,",
@@ -181,9 +181,9 @@
     "      \"preview\": {",
     "        \"embed_url\": null,",
     "        \"seek_mode\": \"local\",",
-    "        \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "        \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "        \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "        \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "        \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "        \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "        \"frame_times_s\": [",
     "          0.5,",
     "          0.583,",
@@ -245,7 +245,7 @@
     "        \"revision\": 1,",
     "        \"channel\": \"chat\",",
     "        \"statement\": \"Aprovo este trecho para o vídeo.\",",
-    "        \"signature\": \"27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f\"",
+    "        \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "      },",
     "      \"output\": {",
     "        \"path\": null,",
@@ -257,7 +257,7 @@
     "      \"local_path\": \"<T>/work/media/original.mp4\",",
     "      \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "      \"asset_type\": \"video\",",
-    "      \"shot\": \"abertura\",",
+    "      \"shot\": \"opening\",",
     "      \"format\": {",
     "        \"target\": \"native\",",
     "        \"source_width\": 160,",
@@ -272,11 +272,11 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "c69e14fcf557d5dbe6bf7d5b593ee98becbd688c4226ce8a6471a4a7ea17677e"
+   "sha256": "d4bd9df56f881fdfb97241619bb480fa5d74b36944efd539211e213a0e2b332d"
   },
   "work/proj/brolls/review.html": {
-   "bytes": 79956,
-   "sha256": "e8d13240ea54a88be81cc559bc11ac104656f4e285981494feea12d55f502738"
+   "bytes": 80231,
+   "sha256": "539735a613eeb6f8c780b748be63cfabbd7a9e65874a2a9c88cd55cba105f806"
   }
  },
  "stderr": null,
@@ -292,7 +292,7 @@
     "by": "Fixture humano",
     "channel": "chat",
     "revision": 1,
-    "signature": "27564426df860bc7dffa7e764c1d127e7e8882ef2bb81c7d4bfbdbe68717998f",
+    "signature": "1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3",
     "statement": "Aprovo este trecho para o vídeo.",
     "status": "approved"
    },
@@ -310,7 +310,7 @@
     "target": "native",
     "transform": "preserve_native"
    },
-   "id": "local:f6c96bb15a4f7e25:shot:abertura",
+   "id": "local:f6c96bb15a4f7e25:shot:opening",
    "local_path": "<T>/work/media/original.mp4",
    "local_sha256": "<SHA:work/media/original.mp4>",
    "match": {
@@ -342,7 +342,7 @@
      "scope": "broll",
      "width": 360
     },
-    "contact_sheet_path": "previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg",
+    "contact_sheet_path": "previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg",
     "embed_url": null,
     "frame_times_s": [
      0.5,
@@ -359,8 +359,8 @@
      1.417
     ],
     "gif_bytes": "<MACHINE>",
-    "gif_path": "previews/61dd9e68d8fe00a4-r1-39854a0c.gif",
-    "poster_path": "previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg",
+    "gif_path": "previews/a4460786097b5b2c-r1-39854a0c.gif",
+    "poster_path": "previews/a4460786097b5b2c-r1-39854a0c-poster.jpg",
     "scope": "broll",
     "seek_mode": "local",
     "sheet_grid": [
@@ -389,12 +389,12 @@
     "revision": 1,
     "start_s": 0.5
    },
-   "shot": "abertura",
+   "shot": "opening",
    "source_id": "f6c96bb15a4f7e25",
    "source_url": null,
    "state": "approved",
    "summary": {
-    "line": "Registrei as condições de uso de local:f6c96bb15a4f7e25:shot:abertura: direitos permitted."
+    "line": "Recorded the conditions of use of local:f6c96bb15a4f7e25:shot:opening: rights permitted."
    },
    "title": "original.mp4"
   }

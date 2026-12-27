@@ -30,8 +30,8 @@
     {
      "approval": "approved",
      "format_pending": false,
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
-     "output": "clips/61dd9e68d8fe00a4-r1.mp4",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
+     "output": "clips/a4460786097b5b2c-r1.mp4",
      "preview": true,
      "provider": "local",
      "rejection_reason": null,
@@ -50,7 +50,7 @@
     "events": 8,
     "last": {
      "at": "<TS>",
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
      "operation": "import-review",
      "revision": 1,
      "state": "approved",
@@ -79,24 +79,24 @@
    },
    "stages": {
     "approved": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "candidates": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "delivered": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "pending": [],
     "permitted": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "previews": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "rejected": [],
     "verified": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ]
    },
    "summary": {
@@ -109,65 +109,65 @@
     "do": {
      "blocking_human": false,
      "command": null,
-     "for_human": "Fluxo completo: todos os trechos aprovados estão coletados, permitidos, conferidos e organizados em `entrega/`.",
+     "for_human": "All done: every approved shot is collected, permitted, checked and organized in `entrega/`.",
      "step": "done",
      "url": null,
-     "why": "Todo item aprovado está coletado, permitido e verificado."
+     "why": "Every approved shot is collected, permitted and checked."
     },
-    "line": "Resumi o projeto: 1 candidato encontrado, 1 prévia gerada, 0 decisões pendentes, 1 decisão aprovada, 0 decisões rejeitadas, 1 item com permit registrado, 1 item entregue, 1 item verificado.",
-    "next": "Fluxo completo: os itens aprovados estão coletados, verificados e organizados em entrega/.",
+    "line": "Summarized the project: 1 candidate found, 1 preview generated, 0 decisions pending, 1 decision approved, 0 decisions rejected, 1 item with a recorded permit, 1 item delivered, 1 item verified.",
+    "next": "All done: the approved shots are collected, checked and organized in entrega/.",
     "stages": [
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "candidatos encontrados"
+      "stage": "candidates found"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "prévias geradas"
+      "stage": "previews generated"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões pendentes"
+      "stage": "decisions pending"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "decisões aprovadas"
+      "stage": "decisions approved"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões rejeitadas"
+      "stage": "decisions rejected"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "itens com permit registrado"
+      "stage": "items with a recorded permit"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "itens entregues"
+      "stage": "items delivered"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "itens verificados"
+      "stage": "items verified"
      }
     ],
     "warnings": []

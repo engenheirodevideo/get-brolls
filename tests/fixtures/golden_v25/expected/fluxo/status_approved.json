@@ -30,7 +30,7 @@
     {
      "approval": "approved",
      "format_pending": false,
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
      "output": null,
      "preview": true,
      "provider": "local",
@@ -50,7 +50,7 @@
     "events": 4,
     "last": {
      "at": "<TS>",
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
      "operation": "approve-chat",
      "revision": 1,
      "state": "approved",
@@ -79,16 +79,16 @@
    },
    "stages": {
     "approved": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "candidates": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "delivered": [],
     "pending": [],
     "permitted": [],
     "previews": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "rejected": [],
     "verified": []
@@ -102,60 +102,60 @@
     },
     "do": {
      "blocking_human": true,
-     "command": "<PYNAME> \"<CODE>/scripts/gb.py\" permit --project <T>/work/proj --candidate local:f6c96bb15a4f7e25:shot:abertura --evidence EVIDENCIA_REAL",
-     "for_human": "Falta registrar de onde vem o direito de usar cada trecho aprovado: me diga a condição real da fonte (licença, autorização, contato) que eu gravo.",
+     "command": "<PYNAME> \"<CODE>/scripts/gb.py\" permit --project <T>/work/proj --candidate local:f6c96bb15a4f7e25:shot:opening --evidence REAL_EVIDENCE",
+     "for_human": "The right to use each approved shot is not on record yet. Tell me the real condition of the source (license, authorization, contact) and I will record it.",
      "step": "permit",
      "url": null,
-     "why": "Itens aprovados ainda sem as condições reais de uso registradas."
+     "why": "Some approved shots do not have their real conditions of use on record yet."
     },
-    "line": "Resumi o projeto: 1 candidato encontrado, 1 prévia gerada, 0 decisões pendentes, 1 decisão aprovada, 0 decisões rejeitadas, 0 itens com permit registrado, 0 itens entregues, 0 itens verificados.",
-    "next": "Registre as condições reais de uso com permit nos itens aprovados.",
+    "line": "Summarized the project: 1 candidate found, 1 preview generated, 0 decisions pending, 1 decision approved, 0 decisions rejected, 0 items with a recorded permit, 0 items delivered, 0 items verified.",
+    "next": "Record the real conditions of use of the approved shots with permit.",
     "stages": [
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "candidatos encontrados"
+      "stage": "candidates found"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "prévias geradas"
+      "stage": "previews generated"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões pendentes"
+      "stage": "decisions pending"
      },
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "decisões aprovadas"
+      "stage": "decisions approved"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões rejeitadas"
+      "stage": "decisions rejected"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens com permit registrado"
+      "stage": "items with a recorded permit"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens entregues"
+      "stage": "items delivered"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens verificados"
+      "stage": "items verified"
      }
     ],
     "warnings": []

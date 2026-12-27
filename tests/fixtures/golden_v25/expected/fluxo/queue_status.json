@@ -38,7 +38,7 @@
    },
    "queue": "<T>/work/proj/work/queue.json",
    "summary": {
-    "line": "Fila: 0 pendente(s), 1 concluído(s), 0 com falha."
+    "line": "Queue: 0 pending, 1 done, 0 failed."
    }
   }
  }

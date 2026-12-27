@@ -69,13 +69,13 @@
    "cwd": "<T>/work/proj",
    "editorial_rules": [],
    "instructions": [
-    "Rode os comandos na pasta do projeto (cwd).",
-    "Execute open/resize e leia snapshot antes de interagir.",
-    "Confirme manchete, data, autor, URL e conteúdo carregado.",
-    "Se necessário, interaja por refs do snapshot e tire novo snapshot.",
-    "Captura não passa por paywall/login nem autentica autoria automaticamente.",
-    "Importe PNG com resolve --file --asset-type news_screenshot --source-url URL --title TITULO --captured-at ISO --shot ID.",
-    "Preview, revisão humana, permit e fetch continuam obrigatórios."
+    "Run the commands in the project folder (cwd).",
+    "Run open/resize and read the snapshot before you interact.",
+    "Confirm the headline, the date, the author, the URL and that the content loaded.",
+    "If you need to, interact through the refs of the snapshot and take a new snapshot.",
+    "A capture does not get past a paywall/login and does not confirm the authorship by itself.",
+    "Import the PNG with resolve --file --asset-type news_screenshot --source-url URL --title TITLE --captured-at ISO --shot ID.",
+    "Preview, human review, permit and fetch are still required."
    ],
    "output": "<T>/work/proj/output/playwright/capture-<STAMP>.png",
    "preferred_domains": [],

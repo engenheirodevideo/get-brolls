@@ -58,7 +58,7 @@
    "pending": 1,
    "queue": "<T>/work/proj/work/queue.json",
    "summary": {
-    "line": "Enfileirei 1 URL(s); 0 repetida(s); 1 pendente(s)."
+    "line": "Added 1 URL(s) to the queue; 0 repeated; 1 pending."
    }
   }
  }

@@ -66,7 +66,7 @@ class GoldenMatrixTests(unittest.TestCase):
         skip_unless_pinned(self)
 
     def run_scenario(self, scenario):
-        with tempfile.TemporaryDirectory(prefix="gb-ouro-") as raw:
+        with tempfile.TemporaryDirectory(prefix="gb-golden-") as raw:
             skip_unless_pinned(self, Path(raw))
             records = _golden.record_scenario(list(CLI_ARGV), ROOT, scenario, Path(raw))
         if UPDATE:
@@ -107,12 +107,12 @@ class GoldenOnAnotherDayTests(unittest.TestCase):
         return shifted[0]
 
     def test_a_run_dated_another_day_repeats_the_golden(self):
-        with tempfile.TemporaryDirectory(prefix="gb-ouro-") as raw:
+        with tempfile.TemporaryDirectory(prefix="gb-golden-") as raw:
             zone = self._other_day(raw)
         # The `fluxo` scenario up to `reject` (the last case that writes frontmatter) and the whole layout 0.
         for scenario, stop in (("fluxo", "reject"), ("layout0", None)):
             with (
-                tempfile.TemporaryDirectory(prefix="gb-ouro-") as raw,
+                tempfile.TemporaryDirectory(prefix="gb-golden-") as raw,
                 unittest.mock.patch.object(_golden, "HERMETIC_TZ", zone),
             ):
                 records = _golden.record_scenario(list(CLI_ARGV), ROOT, scenario, Path(raw), stop_after=stop)
@@ -690,7 +690,7 @@ class ClosedListGuardTests(unittest.TestCase):
     def test_the_diagnostics_rule_takes_only_recovered_leaves(self):
         records = copy.deepcopy(self.expected)
         taken, _, _ = _golden_diff.classify(_golden_diff.diff(self.v250, records), self.accepted)
-        for item in taken["diagnostico-recovered"]:
+        for item in taken["diagnostics-recovered"]:
             with self.subTest(case=item["case"], where=item["where"]):
                 self.assertTrue(item["where"].endswith("/recovered"))
                 self.assertEqual(("added", False), (item["kind"], item["new"]))
@@ -720,7 +720,7 @@ class GoldenFixtureHygieneTests(unittest.TestCase):
         for path in sorted(_golden.FIXTURES.rglob("*")):
             if path.is_file() and path.suffix in {".json", ".jsonl", ".md", ".html"}:
                 text = path.read_text(encoding="utf-8")
-                if LOCAL_PATH_PATTERN.search(text) or "/opt/homebrew" in text or "gb-ouro-" in text:
+                if LOCAL_PATH_PATTERN.search(text) or "/opt/homebrew" in text or "gb-golden-" in text:
                     problems.append(path.relative_to(ROOT).as_posix())
         self.assertEqual([], problems)
 
@@ -760,7 +760,7 @@ class GoldenFixtureHygieneTests(unittest.TestCase):
         self.assertEqual([], leftovers)
 
     def test_materialize_keeps_the_past_day_of_the_frozen_project(self):
-        with tempfile.TemporaryDirectory(prefix="gb-ouro-") as raw:
+        with tempfile.TemporaryDirectory(prefix="gb-golden-") as raw:
             project = _golden.materialize_layout0(Path(raw))
             credits_md = (project / "proj" / "brolls" / "credits.md").read_text(encoding="utf-8")
         self.assertIn(f"created: {_golden.FROZEN_DAY}\nupdated: {_golden.FROZEN_DAY}\n", credits_md)
@@ -777,7 +777,7 @@ class GoldenFixtureHygieneTests(unittest.TestCase):
 
 class NormalizerTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="gb-ouro-norm-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="gb-golden-norm-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         roots = _golden.Roots(self.tmp, PurePosixPath("/repo/getbrolls"), {"<PY>": "/opt/py/bin/python3"})
         self.norm = _golden.Normalizer(roots, "2.6.0")

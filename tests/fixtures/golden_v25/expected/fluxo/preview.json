@@ -4,7 +4,7 @@
    "{\"at\": \"<TS>\", \"operation\": \"preview\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
-   "{\"transaction\": \"<UUID:2>:0\", \"at\": \"<TS>\", \"operation\": \"preview\", \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\", \"revision\": 1, \"state\": \"awaiting_approval\"}",
+   "{\"transaction\": \"<UUID:2>:0\", \"at\": \"<TS>\", \"operation\": \"preview\", \"id\": \"local:f6c96bb15a4f7e25:shot:opening\", \"revision\": 1, \"state\": \"awaiting_approval\"}",
    "{\"transaction\": \"<UUID:3>:0\", \"at\": \"<TS>\", \"operation\": \"project_identity\", \"id\": null, \"revision\": null, \"state\": null}"
   ],
   "work/proj/brolls/getbrolls.log": [
@@ -21,9 +21,9 @@
    "level=INFO logger=getbrolls.media event=subprocess tool=ffmpeg op=ffmpeg ms=<MS> status=ok exit=0 duration_ms=<MS>",
    "level=INFO logger=getbrolls.effects event=op operation=proc.run target=ffmpeg outcome=ok duration_ms=<MS> error_code=- error=- command=preview exit=0",
    "level=INFO logger=getbrolls.media event=subprocess tool=ffmpeg op=ffmpeg ms=<MS> status=ok exit=0 duration_ms=<MS>",
-   "level=INFO logger=getbrolls.effects event=op operation=fs.replace target=brolls/previews/#a22c72a2.jpg outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
-   "level=INFO logger=getbrolls.effects event=op operation=fs.replace target=brolls/previews/#43a7eafd.jpg outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
-   "level=INFO logger=getbrolls.effects event=op operation=fs.replace target=brolls/previews/#00e7e856.gif outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
+   "level=INFO logger=getbrolls.effects event=op operation=fs.replace target=brolls/previews/#aaf4b5db.jpg outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
+   "level=INFO logger=getbrolls.effects event=op operation=fs.replace target=brolls/previews/#c8cf2d14.jpg outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
+   "level=INFO logger=getbrolls.effects event=op operation=fs.replace target=brolls/previews/#95468697.gif outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
    "level=INFO logger=getbrolls.effects event=op operation=fs.rmtree target=brolls/previews outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/.pending-transaction.json outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
    "level=INFO logger=getbrolls.effects event=op operation=ledger.commit target=brolls/manifest.json outcome=ok duration_ms=<MS> error_code=- error=- command=preview count=4",
@@ -31,15 +31,15 @@
    "level=INFO logger=getbrolls.effects event=op operation=ledger.commit target=brolls/manifest.json outcome=ok duration_ms=<MS> error_code=- error=- command=preview count=4",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/review.html outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
    "level=INFO logger=getbrolls.effects event=op operation=fs.write target=brolls/credits.md outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
-   "level=INFO logger=getbrolls.commands event=approval_invalidated candidate=local:f6c96bb15a4f7e25:shot:abertura reason=segment_changed revision=1",
-   "level=INFO logger=getbrolls.commands event=preview candidate=local:f6c96bb15a4f7e25:shot:abertura start_s=0.5 end_s=1.5 revision=1 mode=cut",
+   "level=INFO logger=getbrolls.commands event=approval_invalidated candidate=local:f6c96bb15a4f7e25:shot:opening reason=segment_changed revision=1",
+   "level=INFO logger=getbrolls.commands event=preview candidate=local:f6c96bb15a4f7e25:shot:opening start_s=0.5 end_s=1.5 revision=1 mode=cut",
    "level=INFO logger=getbrolls.cli event=command_end command=preview status=ok error_code=- ms=<MS> outcome=ok duration_ms=<MS>"
   ]
  },
  "argv": [
   "preview",
   "--candidate",
-  "local:f6c96bb15a4f7e25:shot:abertura",
+  "local:f6c96bb15a4f7e25:shot:opening",
   "--project",
   "<T>/work/proj",
   "--start",
@@ -52,12 +52,12 @@
  "case": "preview",
  "exit": 0,
  "files": {
-  "work/proj/brolls/candidates/61dd9e68d8fe00a4.json": {
-   "bytes": 2159,
+  "work/proj/brolls/candidates/a4460786097b5b2c.json": {
+   "bytes": 2157,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
-    "  \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "  \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "  \"provider\": \"local\",",
     "  \"source_id\": \"f6c96bb15a4f7e25\",",
     "  \"source_url\": null,",
@@ -82,9 +82,9 @@
     "  \"preview\": {",
     "    \"embed_url\": null,",
     "    \"seek_mode\": \"local\",",
-    "    \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "    \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "    \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "    \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "    \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "    \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "    \"frame_times_s\": [",
     "      0.5,",
     "      0.583,",
@@ -152,7 +152,7 @@
     "  \"local_path\": \"<T>/work/media/original.mp4\",",
     "  \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "  \"asset_type\": \"video\",",
-    "  \"shot\": \"abertura\",",
+    "  \"shot\": \"opening\",",
     "  \"format\": {",
     "    \"target\": \"native\",",
     "    \"source_width\": 160,",
@@ -164,10 +164,10 @@
     "  \"narration\": \"Linha um\"",
     "}"
    ],
-   "sha256": "db1b9b01dc7bb0ef5e5d808dd8662c88f1aa0bf01e131d799077b6dcfa287cd8"
+   "sha256": "98d7553ae7eadbb7e5a84d9290a6ff0188fe7d29e1b0968b71b8512c8ded52bd"
   },
   "work/proj/brolls/credits.md": {
-   "bytes": 123,
+   "bytes": 122,
    "lines": [
     "---",
     "type: credits",
@@ -177,19 +177,19 @@
     "tags: [get-brolls, credits]",
     "---",
     "",
-    "# Créditos da coleta"
+    "# Collection credits"
    ],
-   "sha256": "0a520ae31e5191dd07d083e450dd0e215b206880baa007d6713edf70ce38b98f"
+   "sha256": "2c8833f0fbe54586053d81f8796206c8b47855b3cbd7d058a4776a9fabb5396b"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 2663,
+   "bytes": 2661,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
     "  \"items\": [",
     "    {",
     "      \"schema_version\": 1,",
-    "      \"id\": \"local:f6c96bb15a4f7e25:shot:abertura\",",
+    "      \"id\": \"local:f6c96bb15a4f7e25:shot:opening\",",
     "      \"provider\": \"local\",",
     "      \"source_id\": \"f6c96bb15a4f7e25\",",
     "      \"source_url\": null,",
@@ -214,9 +214,9 @@
     "      \"preview\": {",
     "        \"embed_url\": null,",
     "        \"seek_mode\": \"local\",",
-    "        \"poster_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg\",",
-    "        \"contact_sheet_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg\",",
-    "        \"gif_path\": \"previews/61dd9e68d8fe00a4-r1-39854a0c.gif\",",
+    "        \"poster_path\": \"previews/a4460786097b5b2c-r1-39854a0c-poster.jpg\",",
+    "        \"contact_sheet_path\": \"previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg\",",
+    "        \"gif_path\": \"previews/a4460786097b5b2c-r1-39854a0c.gif\",",
     "        \"frame_times_s\": [",
     "          0.5,",
     "          0.583,",
@@ -284,7 +284,7 @@
     "      \"local_path\": \"<T>/work/media/original.mp4\",",
     "      \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
     "      \"asset_type\": \"video\",",
-    "      \"shot\": \"abertura\",",
+    "      \"shot\": \"opening\",",
     "      \"format\": {",
     "        \"target\": \"native\",",
     "        \"source_width\": 160,",
@@ -299,20 +299,20 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "e8f1df19ec7f173ae37f2364017f4a6a8a2d540045620f60887d9e66e9d42fcf"
+   "sha256": "44743c31e91779d9d051eba43dbc6f8f82845ef20f3ed8173a7517f7a3cdce6d"
   },
-  "work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg": {
+  "work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-poster.jpg": {
    "binary": true
   },
-  "work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg": {
+  "work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg": {
    "binary": true
   },
-  "work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c.gif": {
+  "work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c.gif": {
    "binary": true
   },
   "work/proj/brolls/review.html": {
-   "bytes": 79954,
-   "sha256": "a52e7308ba6fea98bd41fba1fc56f0ba70ff2ffdf28fbe16e60c9e6d195c5b37"
+   "bytes": 80216,
+   "sha256": "4b0de357a09cbe100d0b9cb928489f907cdfd1f1aae4cf54aebd72e08785efe1"
   }
  },
  "stderr": null,
@@ -337,9 +337,9 @@
    },
    "errors": [],
    "files": {
-    "contact_sheet": "<T>/work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg",
-    "gif": "<T>/work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c.gif",
-    "poster": "<T>/work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg",
+    "contact_sheet": "<T>/work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg",
+    "gif": "<T>/work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c.gif",
+    "poster": "<T>/work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-poster.jpg",
     "review": "<T>/work/proj/brolls/review.html"
    },
    "format": {
@@ -349,7 +349,7 @@
     "target": "native",
     "transform": "preserve_native"
    },
-   "id": "local:f6c96bb15a4f7e25:shot:abertura",
+   "id": "local:f6c96bb15a4f7e25:shot:opening",
    "local_path": "<T>/work/media/original.mp4",
    "local_sha256": "<SHA:work/media/original.mp4>",
    "match": {
@@ -381,7 +381,7 @@
      "scope": "broll",
      "width": 360
     },
-    "contact_sheet_path": "previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg",
+    "contact_sheet_path": "previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg",
     "embed_url": null,
     "frame_times_s": [
      0.5,
@@ -398,8 +398,8 @@
      1.417
     ],
     "gif_bytes": "<MACHINE>",
-    "gif_path": "previews/61dd9e68d8fe00a4-r1-39854a0c.gif",
-    "poster_path": "previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg",
+    "gif_path": "previews/a4460786097b5b2c-r1-39854a0c.gif",
+    "poster_path": "previews/a4460786097b5b2c-r1-39854a0c-poster.jpg",
     "scope": "broll",
     "seek_mode": "local",
     "sheet_grid": [
@@ -425,12 +425,12 @@
     "revision": 1,
     "start_s": 0.5
    },
-   "shot": "abertura",
+   "shot": "opening",
    "source_id": "f6c96bb15a4f7e25",
    "source_url": null,
    "state": "awaiting_approval",
    "summary": {
-    "line": "Gerei a prévia de local:f6c96bb15a4f7e25:shot:abertura: estado awaiting_approval, aprovação pending."
+    "line": "Generated the preview of local:f6c96bb15a4f7e25:shot:opening: state awaiting_approval, approval pending."
    },
    "title": "original.mp4"
   }

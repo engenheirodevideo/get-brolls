@@ -1,7 +1,7 @@
 {
  "appends": {
   "work/proj/brolls/diagnostics.jsonl": [
-   "{\"at\": \"<TS>\", \"operation\": \"search\", \"status\": \"error\", \"state_committed\": false, \"recovered\": false, \"warnings\": [{\"code\": \"PROVIDER_FAILED\", \"message\": \"youtube: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>\"}], \"recovery_pending\": false, \"type\": \"ValueError\", \"repr\": \"ValueError(\\\"youtube: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>\", \"traceback\": \"<TRACEBACK>\", \"error_code\": \"INVALID_DATA\", \"message\": \"youtube: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>\", \"duration_ms\": \"<MS>\"}"
+   "{\"at\": \"<TS>\", \"operation\": \"search\", \"status\": \"error\", \"state_committed\": false, \"recovered\": false, \"warnings\": [{\"code\": \"PROVIDER_FAILED\", \"message\": \"youtube: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>\"}], \"recovery_pending\": false, \"type\": \"ValueError\", \"repr\": \"ValueError(\\\"youtube: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>\", \"traceback\": \"<TRACEBACK>\", \"error_code\": \"INVALID_DATA\", \"message\": \"youtube: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>\", \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=search read_only=False options=provider,query,dry-run,project",
@@ -29,10 +29,10 @@
   "json": {
    "app_log": "<T>/work/proj/brolls/getbrolls.log",
    "at": "<TS>",
-   "error": "youtube: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>",
+   "error": "youtube: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>",
    "error_code": "INVALID_DATA",
    "log": "<T>/work/proj/brolls/diagnostics.jsonl",
-   "message": "youtube: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>",
+   "message": "youtube: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>",
    "operation": "search",
    "recovered": false,
    "recovery_pending": false,
@@ -42,7 +42,7 @@
    "warnings": [
     {
      "code": "PROVIDER_FAILED",
-     "message": "youtube: yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma.; stderr: <STDERR_TAIL>"
+     "message": "youtube: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>"
     }
    ]
   }
