@@ -99,6 +99,11 @@ def plugin_label(c):
 # Obsidian, `~~struck~~`, `#tag`, `$math$`, `{attribute}`. Period, comma, hyphen and
 # colon stay as they are: the text is still readable when pasted into a description.
 _MARKDOWN_SIGNIFICANT = re.compile(r"([\\`*_\[\]()<>!|%~=#${}])")
+# In the text of a built-in source, only what opens an image, a link or a tag (and the backslash that would undo the
+# escape): an ordinary title comes out as it is. A bare address, from its `://` or `www.` to the next blank, takes a
+# backslash as part of itself: there the same characters go percent-encoded.
+_MARKDOWN_ACTIVE = re.compile(r"(?i)(?P<address>(?:://|www\.)[^ ]*)|[\\\[\]<]")
+_ADDRESS_ACTIVE = str.maketrans({char: f"%{ord(char):02X}" for char in "\\[]<"})
 # Autolink without `<>`: only the trigger is broken (`https\://`, `www\.`).
 _AUTOLINK_SCHEME = re.compile(r"://")
 _AUTOLINK_WWW = re.compile(r"(?i)\b(www)\.")
@@ -112,14 +117,21 @@ _PLUGIN_EVIDENCE_PREFIXES = (
 )
 
 
+def _escape_active(match):
+    """What `_MARKDOWN_ACTIVE` found, without effect in Markdown/HTML."""
+    return match[0].translate(_ADDRESS_ACTIVE) if match["address"] else "\\" + match[0]
+
+
 def inert(value, plugin):
-    """`value` on one line and, if it came from a plugin (`plugin` is not `None`), with every
-    character that Markdown/HTML interprets escaped by a backslash: a title with
-    `<img>`, `[link](url)` or `**bold**` comes out as text in ORIGEM.md/credits.md, never
-    as a remote image, a link or emphasis. Built-in source: only `one_line`, identical text."""
+    """`value` on one line with its Markdown/HTML escaped by a backslash: a title with `<img>` or
+    `[link](url)` comes out as text in ORIGEM.md/credits.md, never as a remote image or a link.
+
+    From a plugin (`plugin` is not `None`), every character that Markdown/HTML interprets is escaped,
+    `**bold**` included; from a built-in source, only what opens an image, a link or a tag, and
+    its address stays a working link."""
     text = one_line(value)
     if plugin is None:
-        return text
+        return _MARKDOWN_ACTIVE.sub(_escape_active, text)
     text = _MARKDOWN_SIGNIFICANT.sub(r"\\\1", text)
     text = _AUTOLINK_SCHEME.sub(r"\\://", text)
     return _AUTOLINK_WWW.sub(r"\1\\.", text)
@@ -128,13 +140,16 @@ def inert(value, plugin):
 def evidence_line(evidence, plugin):
     """Evidence items joined by `"; "`. In a plugin candidate, the text after the
     prefix that the core put on a plugin record (license, preset conditions) comes out
-    inert; what the person said comes out as they said it."""
+    inert, and so does the license address that a source gave; what the person said
+    comes out as they said it."""
     items = []
     for item in evidence or []:
         text = one_line(item)
         if plugin is not None and text.startswith(_PLUGIN_EVIDENCE_PREFIXES):
             head, sep, tail = text.partition(": ")
             text = head + sep + inert(tail, plugin) if sep else inert(text, plugin)
+        elif text.lower().startswith("https://"):
+            text = inert(text, None)
         items.append(text)
     return "; ".join(items)
 
@@ -146,7 +161,7 @@ def source_label(c, plugin):
     `plugin` is the `plugin_label(c)` that the caller already calculated."""
     url = c.get("source_url")
     if plugin is None:
-        return url or "local original"
+        return inert(url, plugin) if url else "local original"
     return f"plugin {plugin} ({inert(url, plugin) if url else 'local file'})"
 
 

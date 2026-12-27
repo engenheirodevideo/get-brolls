@@ -11,7 +11,7 @@ import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint
 from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.config import settings
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 from getbrolls.models import candidate, set_segment
 from getbrolls.previewing import prepare_preview
 from getbrolls.rules import load_rules
@@ -170,6 +170,21 @@ class StabilityTests(unittest.TestCase):
                 del c["full_preview_path"]
                 with self.assertRaisesRegex(ValueError, "full needs"):
                     prepare_preview(ledger, c, 5, 7, cfg)
+
+    def test_preview_names_the_option_of_an_auxiliary_file_that_is_gone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broll = Path(tmp) / "broll.mp4"
+            broll.write_bytes(b"broll")
+            for field, option in (("context_image", "--context-image"), ("full_preview", "--full-preview-file")):
+                c = candidate("local", "scope", "Scope")
+                c.update(local_path=str(broll), local_sha256=digest(broll))
+                c.update({field + "_path": str(Path(tmp) / "gone.png"), field + "_sha256": "sha"})
+                set_segment(c, 0, 2)
+                with (
+                    self.subTest(option=option),
+                    self.assertRaisesRegex(ValueError, f"given with {option} is no longer where it was"),
+                ):
+                    prepare_preview(Ledger(tmp), c, 0, 2, settings())
 
 
 if __name__ == "__main__":

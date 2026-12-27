@@ -229,7 +229,7 @@ def ytdlp_delivering(duration):
 
 class HelperRuntimeTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
-    def test_original_helper_enables_node_without_deno(self):
+    def test_original_helper_enables_node_with_and_without_deno(self):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -252,56 +252,119 @@ class HelperRuntimeTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--js-runtimes\nnode\n", result.stdout)
-
-    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
-    def test_contact_helper_uses_portable_mktemp_and_linux_font(self):
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            helpers = root / "scripts/getbrolls/tools/youtube"
-            shutil.copytree(ROOT / "scripts/getbrolls/tools/youtube", helpers)
-            bindir = root / "bin"
-            bindir.mkdir()
-            for name in ("awk", "dirname", "head", "rm"):
-                real = shutil.which(name)
-                assert real, name
-                (bindir / name).symlink_to(real)
-            ffmpeg_args = root / "ffmpeg-args.txt"
-            font = root / "DejaVuSans.ttf"
-            font.write_bytes(b"fixture")
-            for name, body in {
-                "yt-dlp": (
-                    '#!/bin/sh\ncase "$*" in *"%(title)s"*) echo "Fixture title";; '
-                    '*) echo "https://example.org/video.mp4";; esac\n'
-                ),
-                "mktemp": (
-                    '#!/bin/sh\ncase "$1" in *XXXXXX) p="${1%XXXXXX}ABC123"; : > "$p"; echo "$p";; *) exit 64;; esac\n'
-                ),
-                "ffmpeg": '#!/bin/sh\nprintf "%s\\n" "$@" > "$FFMPEG_ARGS_FILE"\nfor last do :; done\n: > "$last"\n',
-            }.items():
-                path = bindir / name
-                path.write_text(body, encoding="utf-8")
-                path.chmod(0o755)
-            output = root / "contact.jpg"
-            result = subprocess.run(
-                ["/bin/bash", str(helpers / "contact.sh"), "abcdefghijk", "00:00-00:02", str(output)],
-                env={
-                    "PATH": str(bindir),
-                    "TMPDIR": str(root),
-                    "GB_FONT_FILE": str(font),
-                    "FFMPEG_ARGS_FILE": str(ffmpeg_args),
-                },
+            # yt-dlp keeps Deno enabled by default: a Deno that it does not support must not hide Node.
+            (bindir / "deno").symlink_to(bindir / "node")
+            with_deno = subprocess.run(
+                ["/bin/bash", str(helpers / "search.sh"), "literal", "1"],
+                env={"PATH": str(bindir)},
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 check=False,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue(output.is_file())
-            args = ffmpeg_args.read_text(encoding="utf-8")
-            self.assertIn(f"drawtext=fontfile={font}", args)
-            self.assertIn("text='%{n}'", args)
-            self.assertIn("textfile=", args)
+            self.assertEqual(with_deno.returncode, 0, with_deno.stderr)
+            self.assertIn("--js-runtimes\nnode\n", with_deno.stdout)
+
+    def test_node_is_enabled_whether_or_not_deno_is_present(self):
+        # yt-dlp keeps Deno enabled by default, so only Node needs the option.
+        for present, expected in ((("deno", "node"), ["node"]), (("node",), ["node"]), (("deno",), []), ((), [])):
+            with (
+                self.subTest(present=present),
+                patch.object(social, "ytdlp_in_use", return_value=(Path("yt-dlp"), "path")),
+                patch.object(social.shutil, "which", side_effect=lambda name, p=present: name if name in p else None),
+            ):
+                args = social.command()
+            enabled = [args[i + 1] for i, arg in enumerate(args) if arg == "--js-runtimes"]
+            self.assertEqual(expected, enabled)
+
+    def run_contact(self, *grid):
+        """`contact.sh` with fake yt-dlp and FFmpeg: the process, the font, the output and the FFmpeg arguments."""
+        # It lives for the whole test; addCleanup removes it.
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        helpers = root / "scripts/getbrolls/tools/youtube"
+        shutil.copytree(ROOT / "scripts/getbrolls/tools/youtube", helpers)
+        bindir = root / "bin"
+        bindir.mkdir()
+        for name in ("awk", "dirname", "head", "rm"):
+            real = shutil.which(name)
+            assert real, name
+            (bindir / name).symlink_to(real)
+        ffmpeg_args = root / "ffmpeg-args.txt"
+        font = root / "DejaVuSans.ttf"
+        font.write_bytes(b"fixture")
+        for name, body in {
+            "yt-dlp": (
+                '#!/bin/sh\ncase "$*" in *"%(title)s"*) echo "Fixture title";; '
+                '*) echo "https://example.org/video.mp4";; esac\n'
+            ),
+            "mktemp": (
+                '#!/bin/sh\ncase "$1" in *XXXXXX) p="${1%XXXXXX}ABC123"; : > "$p"; echo "$p";; *) exit 64;; esac\n'
+            ),
+            "ffmpeg": '#!/bin/sh\nprintf "%s\\n" "$@" > "$FFMPEG_ARGS_FILE"\nfor last do :; done\n: > "$last"\n',
+        }.items():
+            path = bindir / name
+            path.write_text(body, encoding="utf-8")
+            path.chmod(0o755)
+        output = root / "contact.jpg"
+        result = subprocess.run(
+            ["/bin/bash", str(helpers / "contact.sh"), "abcdefghijk", "00:00-00:02", str(output), *grid],
+            env={
+                "PATH": str(bindir),
+                "TMPDIR": str(root),
+                "GB_FONT_FILE": str(font),
+                "FFMPEG_ARGS_FILE": str(ffmpeg_args),
+            },
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        args = ffmpeg_args.read_text(encoding="utf-8") if ffmpeg_args.exists() else ""
+        return result, font, output, args
+
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
+    def test_contact_helper_uses_portable_mktemp_and_linux_font(self):
+        result, font, output, args = self.run_contact()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(output.is_file())
+        self.assertIn(f"drawtext=fontfile={font}", args)
+        self.assertIn("text='%{n}'", args)
+        self.assertIn("textfile=", args)
+
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
+    def test_contact_helper_writes_the_title_as_plain_text(self):
+        """The numbers of the cells need `%{n}`; the title is any text, a percent sign included."""
+        _, _, _, args = self.run_contact()
+        cells, title = args.split("textfile=")
+        self.assertNotIn("expansion=none", cells)
+        self.assertIn(":expansion=none", title)
+
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
+    def test_contact_helper_accepts_only_numbers_for_the_interval_and_the_columns(self):
+        for grid in (("1.5",), (".5",), ("2", "4"), ("0.5", "10")):
+            with self.subTest(grid=grid):
+                result, _, output, args = self.run_contact(*grid)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(output.is_file())
+                self.assertIn(f"tile={grid[1] if len(grid) > 1 else 3}x", args)
+        for grid, name in (
+            (("1+1",), "interval_sec"),
+            (("1);x=(1",), "interval_sec"),
+            (("0",), "interval_sec"),
+            (("0.0",), "interval_sec"),
+            (("-1",), "interval_sec"),
+            (("1.5", "0"), "cols"),
+            (("1.5", "3,negate"), "cols"),
+            (("1.5", "2.5"), "cols"),
+        ):
+            with self.subTest(grid=grid):
+                result, _, output, args = self.run_contact(*grid)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"ERROR: {name} must be", result.stderr)
+                self.assertEqual("", args)
+                self.assertFalse(output.exists())
 
 
 class InstallerTests(unittest.TestCase):

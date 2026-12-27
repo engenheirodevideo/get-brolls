@@ -35,9 +35,8 @@ print((where.get("in_use") or {}).get("executable") or "")
 gb_ytdlp() {
   local exe="yt-dlp" found
   if found="$(gb_where_executable venv)" && [ -n "$found" ] && [ -x "$found" ]; then exe="$found"; fi
-  if command -v deno >/dev/null 2>&1; then
-    "$exe" --js-runtimes deno "$@"
-  elif command -v node >/dev/null 2>&1; then
+  # yt-dlp enables Deno by default and prefers it when it supports that version; Node has to be enabled.
+  if command -v node >/dev/null 2>&1; then
     "$exe" --js-runtimes node "$@"
   else
     "$exe" "$@"

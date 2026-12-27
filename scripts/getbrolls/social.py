@@ -191,9 +191,8 @@ def command():
         "--max-sleep-interval",
         str(high),
     ]
-    if shutil.which("deno"):
-        args += ["--js-runtimes", "deno"]
-    elif shutil.which("node"):
+    # yt-dlp enables Deno by default and prefers it when it supports that version; Node has to be enabled.
+    if shutil.which("node"):
         args += ["--js-runtimes", "node"]
     return args
 

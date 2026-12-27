@@ -14,7 +14,7 @@ SENSITIVE_HEADERS = ("Authorization", "Cookie", "Set-Cookie", "X-Api-Key")
 # `Name: value` and a quoted/JSON form (`"Name": "value"`, `{'Name': 'value'}`, `=` too); the value stops at a quote
 # or newline, so the braces/quotes of a dict repr survive. No nested quantifiers — linear on adversarial input.
 _HEADER_PATTERN = re.compile(
-    r"(?i)\b(" + "|".join(re.escape(h) for h in SENSITIVE_HEADERS) + r")\s*[\"']?\s*[:=]\s*[\"']?[^\r\n\"']+"
+    r"(?i)\b(" + "|".join(re.escape(h) for h in SENSITIVE_HEADERS) + r")\s*(?:[\"']\s*)?[:=]\s*[\"']?[^\r\n\"']+"
 )
 # A Bearer or Basic credential with no header name in front of it: the whole value, whatever its characters,
 # up to a blank, a quote or the line end (base64 `+/=`, a JWT, `%`-encoded text).

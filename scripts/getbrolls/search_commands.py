@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from . import _paths, labels, logs
+from .errors import PrerequisiteError
 from .fetch_commands import fill_remote_metadata
 from .ledger import digest
 from .media import probe
@@ -408,9 +409,9 @@ def _resolve_build_candidate(args):
 
 def _resolve_context_files(c, args):
     """Attach --context-image/--full-preview-file to the candidate, with hash and media."""
-    for argument, field in (
-        (args.context_image, "context_image"),
-        (args.full_preview_file, "full_preview"),
+    for argument, field, option in (
+        (args.context_image, "context_image", "--context-image"),
+        (args.full_preview_file, "full_preview", "--full-preview-file"),
     ):
         if not argument:
             continue
@@ -424,7 +425,12 @@ def _resolve_context_files(c, args):
             raise ValueError("--context-image must be a PNG/JPG/WebP image.")
         c[field + "_path"] = str(auxiliary)
         c[field + "_sha256"] = digest(auxiliary)
-        c[field + "_media"] = probe(auxiliary)
+        try:
+            c[field + "_media"] = probe(auxiliary)
+        except PrerequisiteError:
+            raise  # a missing ffprobe belongs to the installation (exit 4), not to the file
+        except ValueError as error:
+            raise ValueError(f"{option}: {error}") from error
 
 
 def _resolve_local_metadata(c, args):

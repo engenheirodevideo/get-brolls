@@ -68,7 +68,10 @@ def _license(item, name, url, creator=None):
 
 
 def _text(raw):
-    return html.unescape(re.sub("<[^>]+>", "", str(raw or ""))).strip()
+    text = str(raw or "")
+    # After the last ">" no tag closes: a "<" there would search the rest of the text for nothing.
+    end = text.rfind(">") + 1
+    return html.unescape(re.sub("<[^>]+>", "", text[:end]) + text[end:]).strip()
 
 
 MEDIA_CHOICES = ("image", "video", "any")

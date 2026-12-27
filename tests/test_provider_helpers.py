@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _timing import best_of
 
 from getbrolls import providers
 
@@ -97,6 +98,29 @@ class PickLargestUnitTests(unittest.TestCase):
             {"width": 1920, "height": 1080},
         ]
         self.assertEqual({"width": 1280, "height": 720}, providers._pick_largest(variants, cap=1280))
+
+
+class FieldTextTests(unittest.TestCase):
+    """`providers._text`: a field of the Commons metadata, which comes as HTML, as plain text."""
+
+    def test_tags_go_and_an_open_angle_bracket_stays(self):
+        for raw, text in (
+            ('<a href="https://example.org/u">Author</a> &amp; <b>co</b>', "Author & co"),
+            ("a < b", "a < b"),
+            ("<b>a</b> < b", "a < b"),
+            ("a <> b", "a <> b"),
+            ("a < b <i>c</i>", "a c"),
+            ("", ""),
+            (None, ""),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(text, providers._text(raw))
+
+    def test_many_open_angle_brackets_cost_little(self):
+        text = "<" * 100_000
+        spent, out = best_of(lambda: providers._text(text), 1.0, samples=2)
+        self.assertEqual(text, out)
+        self.assertLess(spent, 1.0)
 
 
 if __name__ == "__main__":

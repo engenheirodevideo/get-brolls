@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import patch
 
@@ -331,6 +332,32 @@ class GetTextTransportTests(unittest.TestCase):
         self.exercise([b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + b"x" * 2048])
         with self.assertRaisesRegex(ProviderError, "over the read limit"):
             web_text.get_text("https://page.example/large", 1024)
+
+    def test_a_negative_chunk_size_is_refused_with_nothing_read(self):
+        head = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+        for size in (b"-1", b"-ffff", b" -2 ;ext=1"):
+            with self.subTest(size=size):
+                self.exercise([head + size + b"\r\n" + b"x" * 2048])
+                with self.assertRaisesRegex(ProviderError, "Could not open the page") as caught:
+                    web_text.get_text("https://page.example/chunked", 1024)
+                cause = caught.exception.__context__
+                self.assertIsInstance(cause, IncompleteRead)
+                self.assertEqual(b"", getattr(cause, "partial", None))
+
+    def test_a_download_with_a_negative_chunk_size_is_refused_with_nothing_read(self):
+        self.exercise([b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n-1\r\n" + b"x" * 2048])
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "clip.mp4"
+            with self.assertRaisesRegex(ProviderError, r"IncompleteRead\(0 bytes read\)"):
+                http.download("https://videos.example/clip.mp4", target, max_bytes=1024)
+            self.assertFalse(target.exists())
+
+    def test_ordinary_chunks_are_read_whole_and_still_capped(self):
+        head = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+        self.exercise([head + b"3\r\nabc\r\nA;ext=1\r\n0123456789\r\n0\r\n\r\n", head + b"800\r\n" + b"x" * 2048])
+        self.assertEqual("abc0123456789", web_text.get_text("https://page.example/chunked", 1024)[1])
+        with self.assertRaisesRegex(ProviderError, "over the read limit"):
+            web_text.get_text("https://page.example/chunked", 1024)
 
     def test_a_declared_length_over_the_cap_is_refused_before_reading(self):
         self.exercise([response(b"x" * 2048)])

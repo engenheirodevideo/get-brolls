@@ -16,6 +16,15 @@ span="${2:?span START-END e.g. 00:57-01:09}"
 out="${3:?output path .jpg}"
 interval="${4:-1.5}"
 cols="${5:-3}"
+# Both go into the awk programs and the FFmpeg filter below: only plain numbers above zero.
+if ! [[ "$interval" =~ ^[0-9]*[.]?[0-9]+$ && "$interval" =~ [1-9] ]]; then
+  echo "ERROR: interval_sec must be a number of seconds above zero, such as 1.5" >&2
+  exit 1
+fi
+if ! [[ "$cols" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: cols must be a whole number above zero, such as 3" >&2
+  exit 1
+fi
 
 start="${span%-*}"; end="${span##*-}"
 tosec(){ awk -F: '{ s=0; for(i=1;i<=NF;i++) s=s*60+$i; printf "%.3f", s }' <<<"$1"; }
@@ -58,7 +67,7 @@ trap 'rm -f "$tf"' EXIT
 printf '%s\n[%s]  %s  window %s-%s' "$title" "$id" "" "$start" "$end" > "$tf"
 
 cell="drawtext=fontfile=${FONT}:text='%{n}':x=8:y=8:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6,"
-banner=",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile=${FONT}:textfile=${tf}:x=16:y=12:fontsize=26:fontcolor=white:line_spacing=8"
+banner=",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile=${FONT}:textfile=${tf}:x=16:y=12:fontsize=26:fontcolor=white:line_spacing=8:expansion=none"
 
 ffmpeg -y -hide_banner -loglevel error -ss "$ss" -i "$url" -t "$dur" \
   -vf "fps=${fps},scale=480:-2,${cell}tile=${cols}x${rows}:padding=10:margin=10:color=0x111111${banner}" \
