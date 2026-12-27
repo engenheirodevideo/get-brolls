@@ -1,7 +1,19 @@
 name: Tests
-on: [push, pull_request]
+# A branch with an open pull request runs once, through the pull request.
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'
+    tags:
+      - 'v*'
+  pull_request:
 permissions:
   contents: read
+# A new commit replaces the earlier run of the same pull request; each run on main or on a tag goes to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python-version }})

@@ -355,6 +355,20 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets_job)
 
 
+class CheckWorkflowsTests(unittest.TestCase):
+    """What the test and CodeQL workflows, and the local check scripts, run."""
+
+    def test_the_test_matrix_runs_once_per_change(self):
+        triggers = TESTS_WORKFLOW.read_text(encoding="utf-8").split("jobs:\n", 1)[0]
+        # A branch with an open pull request runs only through it; main, the release branches and the tags run on push.
+        self.assertIn("\n  push:\n    branches:\n      - main\n      - 'release/**'\n    tags:\n      - 'v*'\n", triggers)
+        self.assertIn("\n  pull_request:\n", triggers)
+        # A new commit replaces the earlier run of the same pull request. A run on main or on a tag has a group of its
+        # own (GitHub also drops a pending run of the same group), so none is cancelled.
+        group = "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+        self.assertIn(f"\nconcurrency:\n  group: {group}\n  cancel-in-progress: true\n", triggers)
+
+
 @unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
 class ReleaseWorkflowSimulationTests(unittest.TestCase):
     def setUp(self):
