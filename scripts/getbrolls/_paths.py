@@ -938,8 +938,9 @@ def cli_prefix_text(os_name: str | None = None) -> str:
     """Prefix of the suggested commands; in a POSIX checkout, identical to the one in 2.5."""
     script = _gb_script(install())
     if script is not None:
-        # Double quotes, unless a terminal reads something of the folder name inside them.
-        read = any(mark in str(script) for mark in ('$`"!' if _os_name(os_name) == "nt" else '$`"!\\'))
+        # Double quotes, unless a terminal reads something of the folder name inside them (on Windows, `quoting` says).
+        read = not quotes_keep(str(script), os_name)
+        read = read or (_os_name(os_name) != "nt" and any(mark in str(script) for mark in '$`"!\\'))
         return f"{_interpreter(os_name)} " + (quote_arg(str(script), os_name) if read else f'"{script}"')
     return " ".join(quote_arg(arg, os_name) for arg in cli_command(os_name))
 

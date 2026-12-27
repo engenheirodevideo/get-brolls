@@ -143,7 +143,17 @@ class ProgramTests(unittest.TestCase):
                     done = subprocess.run(["/bin/bash", "-c", line], cwd=folder, capture_output=True, check=False)
                     self.assertEqual(f"/x/{name}/gb.py", done.stdout.decode())
                     self.assertEqual([], list(Path(folder).iterdir()), "the name ran a command")
-        self.assertNotIn("$(", self.prefix("C:\\q $(calc) z\\gb.py", "nt"))
+
+    def test_on_windows_the_program_follows_the_rules_of_every_other_argument(self):
+        plain = "C:\\Program Files\\100% mine, wow! ok\\gb.py"
+        self.assertEqual(f'python3 "{plain}"', self.prefix(plain, "nt"))
+        with patch.dict(os.environ, {"DATABASE_URL": "secret"}):
+            for value in HOSTILE:
+                script = f"C:\\{value}\\gb.py"
+                if _paths.quotes_keep(script, "nt"):
+                    continue
+                with self.subTest(value=value):
+                    self.assertEqual(f"python3 {_paths.quote_arg(script, 'nt')}", self.prefix(script, "nt"))
 
     def test_on_windows_a_package_out_of_the_path_starts_with_a_bare_name(self):
         """PowerShell reads a line that starts with a path in quotes as a text, not as a program."""
