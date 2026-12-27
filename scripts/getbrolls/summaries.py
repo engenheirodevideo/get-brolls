@@ -36,10 +36,37 @@ def _identifier(result):
 
 def _skipped_note(result):
     """End of the `import-review` line: the shots left out. Without it, a refused decision reads as imported."""
-    skipped = result.get("skipped") or []
-    if not skipped:
-        return ""
-    return f" {_count(len(skipped), 'shot skipped', 'shots skipped')}: {', '.join(row['id'] for row in skipped)}."
+    known = [row["id"] for row in result.get("skipped") or [] if row["reason"] == "already_imported"]
+    skipped = [row["id"] for row in result.get("skipped") or [] if row["reason"] != "already_imported"]
+    note = f" {_count(len(skipped), 'shot skipped', 'shots skipped')}: {', '.join(skipped)}." if skipped else ""
+    return note + (f" Already on record, and not recorded again: {', '.join(known)}." if known else "")
+
+
+def _import_review_line(result):
+    """The `import-review` line: how many decisions the person made, and what they asked for, in their words.
+
+    A shot left pending is not a decision, and neither is a comment written on a shot that was already decided.
+    """
+    from .guidance import change_request_text
+
+    applied = result.get("applied") or []
+    back = [row["id"] for row in applied if row["decision"] and row["state"] == "pending"]
+    noted = [row["id"] for row in applied if not row["decision"] and row["state"] not in ("changes", "alternative")]
+    decided = (result.get("imported") or 0) - len(back) - len(noted)
+    line = f"Imported {_count(decided, 'decision', 'decisions')} signed by {result.get('by')}."
+    if not decided:
+        line = "No new decision in this file."
+    if not applied and not decided:
+        line += " Every shot is as the page got it, so nothing changed in the project."
+    for row in applied:
+        if row["state"] in ("changes", "alternative"):
+            what = "Change asked for in" if row["state"] == "changes" else "Another video asked for instead of"
+            line += f" {what} {row['id']}: {change_request_text(row)}."
+    if back:
+        line += f" Back to pending: {', '.join(back)}."
+    if noted:
+        line += f" Only the comment changed, not the decision: {', '.join(noted)}."
+    return line + _skipped_note(result)
 
 
 def _rejection_note(result):
@@ -101,9 +128,7 @@ FLOW_SUMMARIES = {
         else f"Rejected {_identifier(r)}: state {r.get('state')}" + _rejection_note(r)
     ),
     "review": lambda r: f"Generated the Storyboard in {labels.shown(r.get('review'))}.",
-    "import-review": lambda r: (
-        f"Imported {_count(r.get('imported') or 0, 'decision', 'decisions')} signed by {r.get('by')}.{_skipped_note(r)}"
-    ),
+    "import-review": _import_review_line,
     "permit": lambda r: (
         f"Recorded the conditions of use of {_identifier(r)}: rights {(r.get('rights') or {}).get('status')}."
     ),

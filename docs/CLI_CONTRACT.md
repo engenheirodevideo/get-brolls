@@ -361,6 +361,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `CACHE_UNAVAILABLE` | The local HTTP cache could not be read; the search went to the source. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
+| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip: it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |
 | `DELIVERY_FREEZE_FAILED` | The delivered file could not be made read-only. |

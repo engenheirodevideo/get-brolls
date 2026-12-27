@@ -70,14 +70,14 @@ class LatestReviewFileTests(unittest.TestCase):
     def latest_in_both_listing_orders(self, folder):
         """`latest_review_file` with the folder listed in name order and in reverse: the answer
         must not depend on the order the file system returns (APFS sorts, ext4 and NTFS do not)."""
-        real_glob = Path.glob
+        real_iterdir = Path.iterdir
         found = []
         for reverse in (False, True):
 
-            def listing(path, pattern, reverse=reverse):
-                return iter(sorted(real_glob(path, pattern), reverse=reverse))
+            def listing(path, reverse=reverse):
+                return iter(sorted(real_iterdir(path), reverse=reverse))
 
-            with patch.object(Path, "glob", listing):
+            with patch.object(Path, "iterdir", listing):
                 latest = latest_review_file(folder)
             assert latest is not None
             found.append(latest.name)
@@ -311,7 +311,7 @@ class RejectionAndRulesTests(unittest.TestCase):
             self.assertEqual("rejected", fresh["state"])
             self.assertEqual("rejected", fresh["approval"]["status"])
             self.assertEqual("reviewer", fresh["approval"]["by"])
-            self.assertEqual(empty_output(), fresh["output"])
+            self.assertEqual({**empty_output(), "sha256": "a" * 64}, fresh["output"])
             rows = Rows(capture)
             self.assertEqual("rejected", rows.one("import_review_item", candidate=item["id"])["result"])
             self.assertEqual("True", rows.one("import_review")["rejected_file"])

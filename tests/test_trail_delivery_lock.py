@@ -10,6 +10,7 @@ underlying helper functions. Where a scenario is already exercised this way
 elsewhere in the suite, this file says so instead of duplicating it.
 """
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -44,7 +45,7 @@ def fetched_candidate(source_id, title, shot=None, clip="clips/x.mp4", sheet="pr
     }
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"] = ["Conditions checked on the source page"]
-    c["output"] = {"path": clip, "sha256": "a" * 64, "verified": True}
+    c["output"] = {"path": clip, "sha256": hashlib.sha256(f"content of {clip}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     if shot:
         c["shot"] = shot

@@ -30,13 +30,14 @@ from test_delivery_safety import (
 
 from getbrolls import delivery
 from getbrolls.commands import mark_rejected
+from getbrolls.ledger import digest
 
 
 def _new_revision(tmp, clip="clips/a.mp4"):
     """`fetch` of another cut of the same item: a new `-r2` in `clips/`, the old one stays on disk."""
     new = Path(tmp) / "brolls" / "clips" / "a-r2.mp4"
     new.write_bytes(b"bytes of revision 2")
-    _change_item(tmp, clip, lambda c: c["output"].update(path="clips/a-r2.mp4"))
+    _change_item(tmp, clip, lambda c: c["output"].update(path="clips/a-r2.mp4", sha256=digest(new)))
     return new
 
 

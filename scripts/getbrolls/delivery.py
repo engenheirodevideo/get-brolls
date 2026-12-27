@@ -21,6 +21,7 @@ place: `fetch` writes a new `-r<N>` and `verify` only reads) and both `README.md
 unlike `c["output"]["path"]`, which is relative to `brolls/`.
 """
 
+import functools
 import logging
 import os
 from pathlib import Path
@@ -30,7 +31,7 @@ from ._paths import strict_exists, strict_is_dir, strict_is_file
 from .delivery_sweep import INDEX, Pristine, confined
 from .delivery_sweep import sweep as _sweep
 from .delivery_sweep import unlink_keeping_mode as _unlink_keeping_mode
-from .runtime import record_delivery_conflicts
+from .runtime import one_line, record_delivery_conflicts
 
 # Names that used to live here and still work (the same function, the same object): whoever calls
 # `delivery.link_or_copy` and the like does not change, and a test that replaces the name here replaces what
@@ -241,6 +242,12 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods
         self.dry_run = dry_run
         # The clips of `brolls/` (all revisions) that a file of `entrega/` may still be.
         self.pristine = pristine or Pristine(())
+        # The contact sheets that a sheet of `entrega/` may still be: the ones that `deliver` left, of any item (read
+        # before the records change), and the previews as they are now.
+        items = ledger.data["items"]
+        self.sheets_left = {(c.get("delivery") or {}).get("sheet_sha256") for c in items} - {None}
+        previews = [(c.get("preview") or {}).get("contact_sheet_path") for c in items]
+        self.previews = Pristine([ledger.root / rel for rel in previews if rel])
 
 
 class _ClipMissingError(ValueError):
@@ -256,6 +263,66 @@ class _ClipMissingError(ValueError):
         )
 
 
+class _GoodCopyError(ValueError):
+    """The clip in the project is missing or changed, and the file in `entrega/` may be what is left of it.
+
+    The original is the damaged one: the text never suggests deleting what may be the only good copy.
+    """
+
+    def __init__(self, label, delivered, intact, missing=False):
+        self.kind = "clip_missing" if missing else "clip_changed"
+        lost = "is missing" if missing else "changed after it was collected"
+        what = "is the intact copy" if intact else "is different from it too (it may be your edit)"
+        repair = f"copy it over `{label}`" if intact else f"put the collected file back in `{label}`"
+        self.note = f"the clip `{label}` {lost}, and this file {what}: keep it, {repair} and run `verify`"
+        super().__init__(
+            f"The clip {label} {lost}, and {delivered} {what}, so it was not touched. "
+            f"Keep it, {repair} and run `verify`; then run `deliver` again."
+        )
+
+
+def _good_copy(ctx, path, shown):
+    """`_GoodCopyError` when `path` is the intact copy of a clip that is missing or changed in the project, or `None`.
+
+    Of any item: a clip that left the plan may have its last good copy under a name that another clip takes.
+    """
+    from .ledger import digest
+
+    try:
+        held = digest(path)
+    except OSError:
+        return None
+    for c in ctx.ledger.data["items"]:
+        output = c.get("output") or {}
+        if not output.get("path") or output.get("sha256") != held:
+            continue
+        try:
+            with logs.handled():
+                source = _clip_source(ctx, c)
+            missing = not strict_exists(source)
+            if missing or digest(source) != held:
+                return _GoodCopyError(_clip_label(ctx, c, source), shown, True, missing)
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def _why_different(ctx, c, source, dest, edited):
+    """The error for a `dest` that is not the clip: `edited`, unless it is a clip that is not what was collected."""
+    from .ledger import digest
+
+    good = _good_copy(ctx, dest, labels.shown(dest))
+    if good:
+        return good
+    recorded = c["output"].get("sha256")
+    try:
+        if not recorded or digest(source) == recorded:
+            return edited
+    except OSError:
+        return edited
+    return _GoodCopyError(_clip_label(ctx, c, source), labels.shown(dest), False)
+
+
 def _clip_label(ctx, c, source):
     """Where the clip should be, relative to the project, for the message."""
     try:
@@ -269,7 +336,8 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
 
     Returns (method or None, conflict or None, reason for the README or None, sha256 of the
     contact sheet delivered or None): the reason only exists when the conflict is not a
-    file edited by the person.
+    file edited by the person. A method with a conflict: the media is in its place, and the
+    conflict is only about the contact sheet.
     """
     media_rel = f"{group['dir']}/{names['media']}"
     sheet_rel_out = f"{group['dir']}/{names['sheet']}" if sheet else None
@@ -290,13 +358,13 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
                 # in the media and in the contact sheet (`_place_sheet` also only checks).
                 try:
                     delivery_files.refuse_if_edited(source, ctx.root / media_rel)
-                except delivery_files.EditedError:
+                except delivery_files.EditedError as exc:
                     if not _drop_stale_revision(ctx, ctx.root / media_rel):
-                        raise
+                        raise _why_different(ctx, c, source, ctx.root / media_rel, exc) from None
                 method = "planned"
             else:
                 # Only hardlink/symlink are frozen: a copy is independent.
-                method = _place_media(ctx, source, ctx.root / media_rel)
+                method = _place_media(ctx, c, source, ctx.root / media_rel)
                 logs.event(
                     log,
                     logging.INFO,
@@ -312,7 +380,7 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
             if sheet and sheet_rel_out and strict_is_file(sheet):
                 # The contact sheet is not frozen: `preview` rewrites the source
                 # file at the same path when the person changes the range.
-                sheet_sha = _place_sheet(ctx, c, sheet, ctx.root / sheet_rel_out)
+                sheet_sha = _place_sheet(ctx, sheet, ctx.root / sheet_rel_out)
     except ValueError as exc:
         from .layout import ClipConflictError
 
@@ -321,10 +389,13 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
             kind = "clip_conflict"
         elif isinstance(exc, _ClipMissingError):
             kind = "clip_missing"
+        elif isinstance(exc, _GoodCopyError):
+            kind = exc.kind
         else:
             kind = "foreign_file" if "it looks like your edit" in conflict else "io_error"
         logs.event(log, logging.WARNING, "deliver_conflict", beat=group["beat"] or "no_beat", kind=kind)
-        return method, conflict, getattr(exc, "note", None), None
+        # The sheet that the last `deliver` left stays on record: it is still what proves that a sheet is ours.
+        return method, conflict, getattr(exc, "note", None), (c.get("delivery") or {}).get("sheet_sha256")
     return method, None, None, sheet_sha
 
 
@@ -367,16 +438,16 @@ def _make_room(dest, what, linked=None):
         ) from exc
 
 
-def _place_media(ctx, source, dest):
+def _place_media(ctx, c, source, dest):
     """`link_or_copy` of the media; the link or the untouched copy of another revision gives way to the new revision.
 
     One `deliver.place` line per media file placed in `entrega/`, besides the lines of each link or copy."""
     with effects.op("deliver.place", dest):
         try:
             return link_or_copy(source, dest, read_only=True)
-        except delivery_files.EditedError:
+        except delivery_files.EditedError as exc:
             if not _drop_stale_revision(ctx, dest):
-                raise
+                raise _why_different(ctx, c, source, dest, exc) from None
         return link_or_copy(source, dest, read_only=True)
 
 
@@ -385,12 +456,12 @@ def _inside_delivery(ctx, dest):
     return confined(dest, ctx.root.resolve())
 
 
-def _place_sheet(ctx, c, sheet, dest):
+def _place_sheet(ctx, sheet, dest):
     """`link_or_copy` of the contact sheet; the sheet that `deliver` left there gives way to the new one.
 
     `preview` rewrites the sheet at the same path (new inode) when the range changes; what
-    was in `entrega/` is only the old preview while it still has the bytes that the last
-    `deliver` of this item delivered (`delivery.sheet_sha256`). A sheet that the person edited
+    was in `entrega/` is only the old preview while it still has the bytes that a
+    `deliver` left there (`_sheet_we_left`). A sheet that the person edited
     (the copy of `GB_DELIVERY_COPY=1`, or one saved over the link) does not match that and is a
     conflict, like the media; so is one behind a beat folder turned into a link to outside
     `entrega/`. In a dry run, it only checks. Returns the sha256 of the sheet delivered.
@@ -401,7 +472,7 @@ def _place_sheet(ctx, c, sheet, dest):
             return None
         link_or_copy(sheet, dest)
     except delivery_files.EditedError:
-        if not (_inside_delivery(ctx, dest) and _sheet_we_left(c, dest)):
+        if not (_inside_delivery(ctx, dest) and _sheet_we_left(ctx, dest)):
             raise
         if ctx.dry_run:
             return None
@@ -416,16 +487,21 @@ def _place_sheet(ctx, c, sheet, dest):
         return None
 
 
-def _sheet_we_left(c, dest):
-    """`dest` still has the bytes of the contact sheet that the last `deliver` of this item delivered."""
+def _known_sheet(ctx, path):
+    """`path` still has the bytes of a contact sheet of this project: replacing or deleting it loses nothing.
+
+    Of any item: when the first clip of a beat leaves, the second one takes its names. With no record that
+    matches (a delivery of an earlier version, a preview written again since), nothing proves it.
+    """
     from .ledger import digest
 
-    recorded = (c.get("delivery") or {}).get("sheet_sha256")
-    if not recorded:
-        # Delivery of an earlier version, without the record: nothing proves that it is the old preview.
-        return False
+    return ctx.previews(path) or digest(path) in ctx.sheets_left
+
+
+def _sheet_we_left(ctx, dest):
+    """`_known_sheet` of a sheet that is about to be replaced; one that cannot be read is a conflict of the item."""
     try:
-        return digest(dest) == recorded
+        return _known_sheet(ctx, dest)
     except OSError as exc:
         raise ValueError(
             f"Could not compare {labels.shown(dest)} with the contact sheet delivered before "
@@ -470,6 +546,12 @@ def _deliver_write_origin(ctx, origin_rel, c, names, method):
     )
 
 
+def _add_conflict(acc, message, name, note=None):
+    """A conflict for the error of the command (`message`) and for the README (`name` of the file and the reason)."""
+    acc["conflicts"].append(message)
+    acc["conflicted"].append((name, note) if note else name)
+
+
 def _deliver_process_item(ctx, group, index, c, acc):
     """Process one item of the group: link/copy files, write ORIGEM.md and update the accumulators."""
     sheet_rel = (c.get("preview") or {}).get("contact_sheet_path")
@@ -488,19 +570,21 @@ def _deliver_process_item(ctx, group, index, c, acc):
     # In a dry run, the method comes out as `"planned"` and the conflict is the same as in the real run.
     method, conflict, note, sheet_sha = _deliver_materialize_item(ctx, group, c, names, sheet)
     if conflict:
-        acc["conflicts"].append(conflict)
-        acc["conflicted"].append((media_rel, note) if note else media_rel)
-        # What was already delivered of this item stays, even if the planned name changes.
-        acc["expected"].update(_delivered_files(ctx.root, c))
+        # With the media in its place, the file in conflict is the contact sheet.
+        _add_conflict(acc, conflict, sheet_rel_out if method else media_rel, note)
     origin_rel = f"{group['dir']}/{names['origin']}"
     acc["expected"].add(origin_rel)
-    if not ctx.dry_run and not conflict:
-        _deliver_write_origin(ctx, origin_rel, c, names, method)
-    if conflict:
+    if not method:
+        # What was already delivered of this item stays, even if the planned name changes.
+        acc["expected"].update(_delivered_files(ctx.root, c))
         # We did not deliver this one: keeping the old record (or none) is what
         # keeps the item out of "delivered" in `status` and out of the table.
         return
     if not ctx.dry_run:
+        # `ORIGEM.md` always describes the media next to it, even when the contact sheet is in conflict (but nothing
+        # is written behind a beat folder that the person turned into a link).
+        if not conflict or _inside_delivery(ctx, ctx.root / origin_rel):
+            _deliver_write_origin(ctx, origin_rel, c, names, method)
         _record_delivery(c, media_rel, method, sheet_sha, acc["changed"])
     acc["listed"].append(
         {
@@ -571,7 +655,7 @@ def _unresolved_conflicts(ctx, skipped, acc):
             with logs.handled():  # the conflict goes to `conflicts`; `deliver` decides at the end
                 _clip_source(ctx, c)
         except ClipConflictError as exc:
-            acc["conflicts"].append(f"{c['id']}: {labels.reason(exc)}")
+            _add_conflict(acc, f"{c['id']}: {labels.reason(exc)}", one_line(c["id"]), labels.reason(exc))
             acc["expected"].update(_delivered_files(ctx.root, c))
             logs.event(log, logging.WARNING, "deliver_conflict", beat=c.get("shot") or "no_beat", kind="clip_conflict")
             continue
@@ -581,7 +665,11 @@ def _unresolved_conflicts(ctx, skipped, acc):
     return kept
 
 
-def _deliver_write_index(root, for_human, rows, conflicted, listed):
+# The next step of the index when something is in conflict: the ladder of `status` could say that all is done.
+CONFLICT_NEXT = "Resolve the conflicts listed above, then run `deliver` again."
+
+
+def _deliver_write_index(root, for_human, acc):
     """Write the index (README) of the delivery, with the next step already reflecting the new state."""
     from .ledger import atomic_write
 
@@ -589,13 +677,14 @@ def _deliver_write_index(root, for_human, rows, conflicted, listed):
     # The "next step" is read now, with `c["delivery"]` already filled in: otherwise the
     # index would tell the person to run exactly the command that just ran.
     text = for_human() if callable(for_human) else for_human
+    listed = acc["listed"]
     atomic_write(
         index,
         render_index(
-            rows,
-            text,
+            acc["rows"],
+            CONFLICT_NEXT if acc["conflicts"] else text,
             delivery_render.created_in(index),
-            conflicted,
+            acc["conflicted"],
             # When everything became a copy, the warning that these are the same files would be a lie.
             copies=bool(listed) and all(i["method"] == "copy" for i in listed),
         ),
@@ -611,16 +700,19 @@ def _deliver_forget_retired(items, retired, changed):
             changed.append(c)
 
 
-def _deliver_forget_swept(items, removed, changed):
+def _deliver_forget_swept(items, removed, listed, changed):
     """Delete the delivery record of every item whose media the sweep just removed from `entrega/`.
 
     Without this, a delivered item that stopped counting (no longer verified, rejected) kept the record of
-    a file that no longer exists, and the flow never offered `deliver` for it again. The file
-    that stayed (the person's edit) is not in `removed`, and its record stays.
+    a file that no longer exists, and the flow never offered `deliver` for it again. The same goes for a
+    name that another clip of the beat (`listed`) has taken. The file that stayed (the person's edit) is
+    not in `removed`, and its record stays.
     """
     gone = {f"{DELIVERY_DIR}/{rel}" for rel in removed}
+    taken = {entry["path"]: entry["id"] for entry in listed}
     for c in items:
-        if (c.get("delivery") or {}).get("path") in gone:
+        path = (c.get("delivery") or {}).get("path")
+        if path in gone or taken.get(path, c["id"]) != c["id"]:
             del c["delivery"]
             if all(c is not other for other in changed):
                 changed.append(c)
@@ -700,15 +792,17 @@ def _edited_orphan(ctx, rel, c):
     neither of the two messages suggests deleting.
     """
     vanished = _vanished_clip(ctx, c)
-    logs.event(
-        log, logging.WARNING, "deliver_conflict", beat="orphan", kind="clip_missing" if vanished else "foreign_file"
-    )
+    good = None if vanished else _good_copy(ctx, ctx.root / rel, (ctx.root / rel).as_posix())
+    kind = "clip_missing" if vanished else good.kind if good else "foreign_file"
+    logs.event(log, logging.WARNING, "deliver_conflict", beat="orphan", kind=kind)
     if vanished:
         return (
             f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan, and its clip is missing "
             f"({vanished}). This file may be the only copy, so it was not deleted. Copy it back to "
             f"{vanished} and run `verify`, or move it out of `entrega/`; then run `deliver` again."
         ), (f"the clip `{vanished}` is missing and this may be its only copy, so it was not deleted")
+    if good:
+        return str(good), good.note
     return (
         f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any "
         "collected clip (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
@@ -727,12 +821,12 @@ def _deliver_sweep(ctx, items, acc):
         _clip_link_roots(ctx.ledger),
         sources=_mirrored_sources(ctx.ledger, items),
         edited=edited,
+        known_sheet=functools.partial(_known_sheet, ctx),
     )
     by_path = {(c.get("delivery") or {}).get("path"): c for c in items if c.get("delivery")}
     for rel in edited:
         conflict, note = _edited_orphan(ctx, rel, by_path.get(f"{DELIVERY_DIR}/{rel}"))
-        acc["conflicts"].append(conflict)
-        acc["conflicted"].append((rel, note))
+        _add_conflict(acc, conflict, rel, note)
     return removed, kept
 
 
@@ -777,13 +871,13 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     removed, kept = _deliver_sweep(ctx, items, acc)
     if not dry_run:
         effects.mkdir(root, parents=True, exist_ok=True)
-        _deliver_write_index(root, for_human, acc["rows"], acc["conflicted"], acc["listed"])
+        _deliver_write_index(root, for_human, acc)
     if not dry_run and retired:
         # The folder of the retired beat was just swept: its delivery record is removed
         # too, otherwise the beat reactivated later would never ask for `deliver` again.
         _deliver_forget_retired(items, retired, acc["changed"])
     if not dry_run:
-        _deliver_forget_swept(items, removed, acc["changed"])
+        _deliver_forget_swept(items, removed, acc["listed"], acc["changed"])
     if acc["changed"]:
         ledger.save_many("deliver", acc["changed"])
     if acc["conflicts"] and not dry_run:

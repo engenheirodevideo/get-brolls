@@ -160,7 +160,8 @@ class CliTest(unittest.TestCase):
             review.write_text(json.dumps(data), encoding="utf-8")
             self.call("import-review", "--file", review, "--by", "reviewer", "--project", root)
             self.call("reject", *base)
-            self.assertEqual(payload()["items"][0]["review"]["state"], "pending")
+            # The page shows a rejection made in the chat: as pending, it asked again for a decision already made.
+            self.assertEqual(payload()["items"][0]["review"]["state"], "rejected")
             self.call(
                 "approve",
                 *base,
@@ -174,16 +175,15 @@ class CliTest(unittest.TestCase):
                 "I approve this shot for the video.",
             )
             self.call("preview", *base, "--start", 0, "--end", 1, "--narration", "Line two")
-            self.call(
-                "import-review",
-                "--file",
-                review,
-                "--by",
-                "reviewer",
-                "--project",
-                root,
-                ok=False,
-            )
+            again = ["import-review", "--file", review, "--by", "reviewer", "--project", root]
+            # In that file, the approval is only what the page was given: nobody decided it there, so nothing changes.
+            result = self.call(*again)
+            self.assertEqual((0, 1, []), (result["imported"], result["unchanged"], result["skipped"]))
+            self.assertEqual(payload()["items"][0]["review"]["state"], "pending")
+            # A decision made on that page is about the range and the line of before: refused.
+            data["items"][0]["state"] = "rejected"
+            review.write_text(json.dumps(data), encoding="utf-8")
+            self.call(*again, ok=False)
             self.assertEqual(payload()["items"][0]["review"]["state"], "pending")
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")

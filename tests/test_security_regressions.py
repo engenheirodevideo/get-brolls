@@ -82,9 +82,17 @@ class ReviewRegressionTests(unittest.TestCase):
             import_review(ledger, path, "reviewer")
             self.assertEqual(ledger.get(c["id"])["approval"]["by"], "reviewer")
             before = ledger.path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "changed after you decided"):
+            with self.assertRaisesRegex(ValueError, "already on record"):
                 import_review(ledger, path, "reviewer-2")
             self.assertEqual(ledger.path.read_bytes(), before)
+            # A new page with nothing decided on it signs nothing; only a new decision does.
+            path.write_text(json.dumps(exported_review(ledger)), encoding="utf-8")
+            import_review(ledger, path, "reviewer-2")
+            self.assertEqual(ledger.path.read_bytes(), before)
+            taken_back = exported_review(ledger)
+            taken_back["items"][0]["state"] = "pending"
+            path.write_text(json.dumps(taken_back), encoding="utf-8")
+            import_review(ledger, path, "reviewer")
             path.write_text(json.dumps(exported_review(ledger)), encoding="utf-8")
             import_review(ledger, path, "reviewer-2")
             self.assertEqual(ledger.get(c["id"])["approval"]["by"], "reviewer-2")

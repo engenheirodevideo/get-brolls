@@ -24,6 +24,7 @@ log = logs.get("delivery")
 INDEX = "README.md"
 # Only what the generator writes can be deleted when it becomes an orphan.
 GENERATED = re.compile(r"^(ORIGEM(-\d+)?\.md|contact-sheet(-\d+)?\.[a-z0-9]+)$")
+SHEET_NAME = re.compile(r"^contact-sheet(-\d+)?\.[a-z0-9]+$")
 # The number of the beat: two digits up to 99, three from 100 to 999. Never four: `2026-notes` belongs to the person.
 BEAT_DIR_RE = re.compile(r"^(?:\d{2}|[1-9]\d{2})-[a-z0-9-]*$")
 # Leftover of a copy through `<destination>.part` that a forced kill (or a power cut)
@@ -226,7 +227,10 @@ class Pristine:
 
 
 # `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
-_SweepContext = namedtuple("_SweepContext", "expected dry_run owned brolls_root real_root pristine linked gone")
+# `known_sheet(path)`: is it a contact sheet that `deliver` left there?
+_SweepContext = namedtuple(
+    "_SweepContext", "expected dry_run owned brolls_root real_root pristine known_sheet linked gone"
+)
 
 
 def _is_empty(path, rel, ctx):
@@ -279,14 +283,25 @@ def _sweep_empty_directory(path, rel, ctx):
 def _mirrors_a_clip(rel, path, owned):
     """Delivered media (a plain file, not a link): mirrors a clip in `brolls/` and only goes if it is still equal to it.
 
-    The contact sheet and `ORIGEM.md` are derived files that the generator makes again. `preview` writes the
-    sheet again at the same path, with a new inode, and the old one in `entrega/` becomes just an
-    old preview: they go by name, as always.
+    `ORIGEM.md` is a derived file that the generator makes again: it goes by name. The contact sheet goes
+    when it is one that `deliver` left (`_edited_sheet`).
     """
     # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
     if path.is_symlink():
         return False
     return rel in owned or media_tail(path.name, path.parent.name) is not None
+
+
+def _edited_sheet(path, ctx):
+    """A contact sheet that is not one that `deliver` left: the notes of the person on it stay, as in the plan."""
+    # lenient: link test of a swept entry; a link that is ours leads to the preview itself
+    if ctx.known_sheet is None or not SHEET_NAME.match(path.name) or path.is_symlink():
+        return False
+    try:
+        return not ctx.known_sheet(path)
+    except OSError:
+        # A sheet that cannot be read is not proved to be ours: kept, never removed.
+        return True
 
 
 def _verdict(path, rel, ctx):
@@ -296,6 +311,8 @@ def _verdict(path, rel, ctx):
     if path.name.endswith(PART_SUFFIX):
         # A copy that did not finish: deleting loses nothing, the whole file never got here.
         return "remove"
+    if _edited_sheet(path, ctx):
+        return "kept"
     if _mirrors_a_clip(rel, path, ctx.owned):
         match = ctx.pristine.match(path)
         if match is None:
@@ -340,24 +357,27 @@ def _remove(path, linked):
 
 
 def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
-    root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None
-):  # pylint: disable=too-many-arguments
+    root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None, known_sheet=None
+):  # pylint: disable=too-many-arguments,too-many-locals
     """Delete only what this generator wrote and is no longer in the plan.
 
     `sources` are the clips in `brolls/` that the media in `entrega/` can mirror. Media
     with a name of the generator only goes if it is still one of them, by inode or by bytes; the one
     that the person edited stays in `kept`, with its `ORIGEM.md` next to it, and, if `edited` is a
-    list, goes into it too, so that the caller can treat it as a conflict.
+    list, goes into it too, so that the caller can treat it as a conflict. `known_sheet` says whether a
+    contact sheet is one that `deliver` left; without it, a sheet goes by name.
     """
     removed, kept = [], []
     if not strict_is_dir(root):
         return removed, kept
-    ctx = _SweepContext(expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), {}, set())
+    ctx = _SweepContext(
+        expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), known_sheet, {}, set()
+    )
     paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
     verdicts = _verdicts(paths, ctx)
     for path, rel in paths:
-        if rel in verdicts:
-            outcome = verdicts[rel]
+        outcome = verdicts.get(rel)
+        if outcome:
             if outcome == "remove":
                 if not dry_run:
                     _remove(path, ctx.linked.get(rel))

@@ -268,7 +268,8 @@ getbrolls serve --stop --project /path/my-video
 > This is the **client approval**. First lock: without it, there is no final cut.
 
 ```bash
-# import-review · brings in what you decided in the Storyboard. --by is recorded as the person who approved.
+# import-review · brings in what you decided in the Storyboard. --by is recorded as the person who decided.
+#   Only what you changed on the page goes in; a shot that you left alone keeps the decision that it had.
 getbrolls import-review --by "Your name" --project /path/my-video
 getbrolls import-review --file "/path/decisions.json" --by "Your name" --project /path/my-video
 

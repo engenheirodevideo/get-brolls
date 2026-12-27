@@ -5,7 +5,7 @@ import logging
 
 from . import _paths, labels, layout, logs
 from .guidance import next_action
-from .models import now
+from .models import change_asked, now, shown_review
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -304,11 +304,47 @@ def _step_candidates(items):
     return {
         "inspect": first(_uninspected(items), lambda _c: True),
         "preview": first(_needs_preview(items), lambda _c: True),
-        "approve": first(alive, STAGE_TESTS["pending"]),
+        "approve": first(alive, lambda c: STAGE_TESTS["pending"](c) and not change_asked(c)),
         "permit": first(alive, lambda c: STAGE_TESTS["approved"](c) and not STAGE_TESTS["permitted"](c)),
         "fetch": first(alive, lambda c: STAGE_TESTS["permitted"](c) and not STAGE_TESTS["delivered"](c)),
         "verify": first(alive, lambda c: STAGE_TESTS["delivered"](c) and not STAGE_TESTS["verified"](c)),
     }
+
+
+def _change_requests(items):
+    """What the person asked for in the Storyboard and nobody answered yet: the shot, their words and their link."""
+    return [
+        {
+            "id": c["id"],
+            "title": c.get("title"),
+            "shot": c.get("shot"),
+            **{key: c["review"].get(key) for key in ("state", "comment", "suggestion", "by", "at")},
+        }
+        for c in items
+        if change_asked(c)
+    ]
+
+
+def _requests_to_answer(items, retired):
+    """`_change_requests` with what the command of the step needs to know about each shot."""
+    from .acquisition import fetch_only
+
+    by_id = {c["id"]: c for c in items}
+    rows = []
+    for row in _change_requests(items):
+        c = by_id[row["id"]]
+        rows.append(
+            {
+                **row,
+                "start_s": c["segment"]["start_s"],
+                "end_s": c["segment"]["end_s"],
+                "image": (c.get("media") or {}).get("kind") == "image",
+                "fetch_only": fetch_only(c),
+                "preview": STAGE_TESTS["pending"](c),
+                "retired": c.get("shot") in retired,
+            }
+        )
+    return rows
 
 
 def _uninspected(items):
@@ -409,12 +445,21 @@ def _delivery_next(ledger, rules):
     """
     items = ledger.data["items"]
     delivered = sum(1 for c in items if (c.get("delivery") or {}).get("path"))
-    pending = sum(1 for c in items if STAGE_TESTS["pending"](c))
-    if delivered and pending:
+    asked = sum(1 for c in items if change_asked(c))
+    pending = sum(1 for c in items if STAGE_TESTS["pending"](c) and not change_asked(c))
+    if delivered and (pending or asked):
         return (
-            f"The delivery is ready ({_count(delivered, 'clip', 'clips')}). "
-            f"The project has {_count(pending, 'preview', 'previews')} without a decision: "
-            "decide or reject."
+            f"The delivery is ready ({_count(delivered, 'clip', 'clips')})."
+            + (
+                f" The project has {_count(pending, 'preview', 'previews')} without a decision: decide or reject."
+                if pending
+                else ""
+            )
+            + (
+                f" {_count(asked, 'shot has', 'shots have')} a change that you asked for, still to be made."
+                if asked
+                else ""
+            )
         )
     return _flow_next(ledger, rules)
 
@@ -431,8 +476,9 @@ def _needs_preview(items):
 
 
 def _undelivered(items, retired=frozenset()):
-    """Files already verified that have not appeared in `entrega/` yet.
+    """Files already verified that have not appeared in `entrega/` yet, or that were collected again after it.
 
+    A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
     A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
     purpose: to count it here would leave the flow asking for `deliver` forever.
     """
@@ -440,7 +486,7 @@ def _undelivered(items, retired=frozenset()):
         c
         for c in items
         if STAGE_TESTS["verified"](c)
-        and not (c.get("delivery") or {}).get("path")
+        and not ((c.get("delivery") or {}).get("path") and (c.get("delivery") or {}).get("method"))
         and not (retired and c.get("shot") in retired)
     ]
 
@@ -506,6 +552,7 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
         "undelivered": len(_undelivered(items, _retired_shots(ledger.root.parent))),
         "pending_preview": len(_needs_preview(items)),
         "preview_image": _preview_is_image(items),
+        "change_requests": _requests_to_answer(items, _retired_shots(ledger.root.parent)),
     }
 
 
@@ -549,6 +596,12 @@ def _status_summary(ctx, queue, review_page, brief):
     line = _status_line({"counts": counts})
     if brief and brief.get("roteiro_no_broll"):
         line += f" No active beats: {ROTEIRO_NO_BROLL}."
+    asked = [c["id"] for c in ctx.items if change_asked(c)]
+    if asked:
+        line += (
+            f" The person already asked for a change in {_count(len(asked), 'shot', 'shots')} "
+            f"(see `change_requests`): {', '.join(asked)}."
+        )
     if ledger.recovered:
         line += " There is an interrupted write in this project; the next command that writes will finish it."
     if queue and queue.get("error"):
@@ -594,6 +647,12 @@ def _status_summary(ctx, queue, review_page, brief):
     }
 
 
+def _board_rejection(c):
+    """The comment that the person wrote in the Storyboard when they rejected the shot there."""
+    review = shown_review(c)
+    return review.get("comment") or None if review["state"] == "rejected" else None
+
+
 def _status_items(ctx):
     """Short list of items for `status`: only the fields that the person decides from."""
     return [
@@ -606,7 +665,7 @@ def _status_items(ctx):
             "segment": c.get("segment"),
             "approval": (c.get("approval") or {}).get("status"),
             # Why this one is out: whoever reads the list does not need to open the manifest.
-            "rejection_reason": (c.get("rejection") or {}).get("reason"),
+            "rejection_reason": (c.get("rejection") or {}).get("reason") or _board_rejection(c),
             "rights": (c.get("rights") or {}).get("status"),
             "preview": _has_preview(c),
             "format_pending": ctx.pending_format[c["id"]],
@@ -639,6 +698,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
         "project": str(ledger.root),
         "counts": counts,
         "stages": listing,
+        "change_requests": _change_requests(items),
         # Additive, next to "review_page": where getbrolls.log is, if it exists.
         # lenient: pointer to the log; logs.log_path is a never-raise view
         "log": str(app_log) if app_log.is_file() else None,

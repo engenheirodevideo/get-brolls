@@ -244,7 +244,8 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(item["output"]["sha256"], digest(final))
         self.assertFalse((self.project / "brolls" / "clips").exists())
 
-    def test_layout_one_refuses_a_revision_already_in_the_legacy_folder(self):
+    def test_layout_one_keeps_a_file_of_the_legacy_folder_that_no_record_knows(self):
+        """Nothing says which clip it is: it is not used, not overwritten and not a reason to stop."""
         make_layout_one(self.project)
         legacy = self.project / "brolls" / "clips"
         # The planned name depends on the id of the candidate: resolve first, then plant the old copy.
@@ -271,10 +272,16 @@ class FetchTests(unittest.TestCase):
         stem = id_stem(c["id"]) + f"-r{revision}.mp4"
         legacy.mkdir(parents=True)
         (legacy / stem).write_bytes(b"collected in 2.5")
-        refused = run_cli("fetch", *base, project=self.project, expect=1)
-        self.assertIn("clips/" + stem, json.dumps(refused, ensure_ascii=False))
-        self.assertFalse((self.project / "broll" / stem).exists())
-        self.assertEqual(b"collected in 2.5", (legacy / stem).read_bytes())
+        done = run_cli("fetch", *base, project=self.project)
+        self.assertEqual(["CLIP_KEPT_ASIDE"], [w["code"] for w in done["warnings"]])
+        kept = legacy / stem.replace(".mp4", "-changed.mp4")
+        for path in (legacy / stem, kept):
+            self.assertIn(path.relative_to(self.project).as_posix(), done["warnings"][0]["message"])
+        self.assertEqual(b"collected in 2.5", kept.read_bytes())
+        self.assertFalse((legacy / stem).exists())
+        self.assertEqual(
+            manifest_item(self.project, c["id"])["output"]["sha256"], digest(self.project / "broll" / stem)
+        )
 
     def test_layout_one_with_a_linked_broll_refuses_to_fetch(self):
         make_layout_one(self.project)
@@ -301,6 +308,12 @@ def delivered(project):
     return media[0], origin[0].read_text(encoding="utf-8")
 
 
+def credited_file(project):
+    """The line of credits.md that says where the file of the only clip is."""
+    lines = (project / "brolls" / "credits.md").read_text(encoding="utf-8").splitlines()
+    return next(line for line in lines if line.startswith("- File:"))
+
+
 def adopt(project):
     """Layout 1 in a layout 0 project, without moving anything (what the adoption does): only `project.json`."""
     data = json.loads((project / "brolls" / "manifest.json").read_text(encoding="utf-8"))
@@ -325,6 +338,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         media, origin = delivered(self.project)
         self.assertEqual(final.stat().st_ino, media.stat().st_ino)
         self.assertIn(f"- Canonical original: `broll/{final.name}`", origin)
+        self.assertEqual(f"- File: broll/{final.name}", credited_file(self.project))
         self.assertFalse((self.project / "brolls" / "clips").exists())
 
     def test_layout_one_reads_a_clip_left_in_the_legacy_folder(self):
@@ -339,6 +353,9 @@ class VerifyAndDeliverTests(unittest.TestCase):
         self.assertEqual(legacy.stat().st_ino, media.stat().st_ino)
         self.assertIn(f"- Canonical original: `brolls/{rel}`", origin)
         self.assertFalse((self.project / "broll" / legacy.name).exists())
+        # The page and the credits are written again by `review`, now in layout 1.
+        run_cli("review", project=self.project)
+        self.assertEqual(f"- File: brolls/{rel}", credited_file(self.project))
 
     def test_the_recorded_hash_picks_the_right_copy_when_both_folders_have_it(self):
         c, _ = collect_local(self, self.project)
@@ -366,6 +383,9 @@ class VerifyAndDeliverTests(unittest.TestCase):
         self.assertIn("broll/", text)
         self.assertIn("brolls/clips/", text)
         self.assertFalse(manifest_item(self.project, c["id"])["output"]["verified"])
+        # Nobody knows which one is the clip: the page is still written, with the path of the record.
+        run_cli("review", project=self.project)
+        self.assertEqual(f"- File: {rel}", credited_file(self.project))
 
     def test_a_clip_conflict_never_empties_entrega(self):
         """verify finds the conflict and clears `verified`; deliver then refuses, naming the clip, and does not
@@ -432,6 +452,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         run_cli("deliver", project=self.project)
         _, origin = delivered(self.project)
         self.assertIn(f"- Canonical original: `brolls/{rel}`", origin)
+        self.assertEqual(f"- File: {rel}", credited_file(self.project))
 
 
 class SweepTests(TempProject):

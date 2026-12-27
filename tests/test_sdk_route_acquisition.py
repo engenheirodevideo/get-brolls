@@ -360,6 +360,13 @@ class RouteAcquisitionTests(LoaderTestCase):
         self.assertIn("is already collected", str(caught.exception))
         # The refusal happens before the route runs again: no extra call to the plugin.
         self.assertEqual(["demo:1"], self.calls_made())
+        # Rejected and approved again: the collected file is used, and the route (and its license) is not.
+        cli.main(["reject", "--project", project, "--candidate", ident])
+        approve = ["approve", "--project", project, "--candidate", ident, "--by", "reviewer", "--statement", "yes"]
+        cli.main(approve)
+        shutil.rmtree(self.project / ".getbrolls-sources")
+        self.assertEqual(done["output"], cli.main(["fetch", "--project", project, "--candidate", ident])["output"])
+        self.assertEqual(["demo:1"], self.calls_made())
 
 
 class BuiltinUntouchedTests(unittest.TestCase):

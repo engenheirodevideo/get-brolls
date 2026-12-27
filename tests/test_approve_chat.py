@@ -492,7 +492,7 @@ class ReviewEpochCompatibilityTests(unittest.TestCase):
                         # Epoch in the 2.3.x format: the whole `approval` dictionary,
                         # with the signature that the new formula no longer counts.
                         "reviewEpoch": legacy_review_epoch(c),
-                        "state": "approved",
+                        "state": "rejected",
                         "comment": "",
                         "suggestion": "",
                     }
@@ -502,7 +502,7 @@ class ReviewEpochCompatibilityTests(unittest.TestCase):
             path.write_text(json.dumps(export), encoding="utf-8")
             result = import_review(Ledger(tmp), str(path), "reviewer")
             self.assertEqual(1, result["imported"])
-            self.assertEqual("storyboard", Ledger(tmp).get(c["id"])["approval"]["channel"])
+            self.assertEqual("rejected", Ledger(tmp).get(c["id"])["approval"]["status"])
 
 
 if __name__ == "__main__":

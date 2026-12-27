@@ -12,7 +12,7 @@ from test_recipe_edges import NEEDS_EACCES, can_symlink
 from test_recipe_init import RecipeInitCase
 from test_recipe_store import OWNER, RecipeCase
 
-from getbrolls import recipe_init, recipes
+from getbrolls import layout, recipe_init, recipes
 
 
 class LockedCase(RecipeCase):
@@ -76,6 +76,27 @@ class LockedProjectFileTests(LockedCase):
         self.assertEqual(0, status["layout"]["version"])
         self.assertIn("project.json", status["layout"]["problem"])
         self.assertIn("Permission denied", status["layout"]["problem"])
+
+
+@NEEDS_EACCES
+class LockedReviewsFolderTests(LockedCase):
+    """`brolls/reviews/` or `broll/` that cannot be read is not an empty folder."""
+
+    def test_import_review_does_not_say_that_nothing_was_saved(self):
+        reviews = self.project / "brolls" / "reviews"
+        reviews.mkdir(parents=True)
+        (reviews / "20260917-120000.json").write_text("{}", encoding="utf-8")
+        self.lock(reviews)
+        refused = run_cli("import-review", "--by", "reviewer", project=self.project, expect=1)
+        self.assert_labelled_io_error(refused)
+        self.assertIn("brolls/reviews", refused["error"])
+
+    def test_the_collected_clips_of_a_locked_folder_are_not_none(self):
+        clips = layout.clips_dir(self.project)
+        clips.mkdir(parents=True, exist_ok=True)
+        self.lock(clips)
+        with self.assertRaises(PermissionError):
+            layout.existing_clips(self.project, "a-r1.*")
 
 
 class ProjectThatIsAFileTests(LockedCase):

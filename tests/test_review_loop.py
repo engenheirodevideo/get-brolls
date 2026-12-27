@@ -175,13 +175,15 @@ class SecondSaveFromTheSamePageTests(unittest.TestCase):
             ledger = project_with(folder, "one", "two", "three")
             page = exported(ledger, "pending")
             first = save_review(ledger, self.decided(page, one="approved"), "20260917-120000.json")
-            self.assertEqual(3, import_review(ledger, first, "reviewer")["imported"])
+            self.assertEqual(1, import_review(ledger, first, "reviewer")["imported"])
             second = save_review(
                 ledger, self.decided(page, one="approved", two="approved", three="rejected"), "20260917-130000.json"
             )
             result = import_review(ledger, second, "reviewer")
             self.assertEqual(2, result["imported"])
-            self.assertEqual(["local:one"], [entry["id"] for entry in result["skipped"]])
+            self.assertEqual(
+                [("local:one", "already_imported")], [(entry["id"], entry["reason"]) for entry in result["skipped"]]
+            )
             states = {c["id"]: c["approval"]["status"] for c in Ledger(folder).data["items"]}
             self.assertEqual({"local:one": "approved", "local:two": "approved", "local:three": "rejected"}, states)
 
@@ -190,7 +192,8 @@ class SecondSaveFromTheSamePageTests(unittest.TestCase):
             ledger = project_with(folder, "one")
             before = json.dumps(ledger.data["items"][0], sort_keys=True)
             path = save_review(ledger, self.decided(exported(ledger)))
-            self.assertEqual(1, import_review(ledger, path, "reviewer")["imported"])
+            result = import_review(ledger, path, "reviewer")
+            self.assertEqual((0, 1, []), (result["imported"], result["unchanged"], result["skipped"]))
             self.assertEqual(before, json.dumps(ledger.data["items"][0], sort_keys=True))
 
     def test_going_back_to_pending_or_adding_a_comment_is_still_recorded(self):

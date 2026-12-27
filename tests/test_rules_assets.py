@@ -87,8 +87,6 @@ class RulesTests(unittest.TestCase):
             c = candidate("local", "x", "x", "https://example.org/a")
             set_segment(c, 0, 1)
             led.add(c)
-            approve(c, "reviewer")
-            led.save("fixture")
             data = {
                 "type": "getbrolls-review",
                 "templateVersion": 2,
@@ -102,6 +100,8 @@ class RulesTests(unittest.TestCase):
             r["blocked_domains"] = ["example.org"]
             with self.assertRaisesRegex(ValueError, "is blocked by your current rules"):
                 import_review(led, path, "reviewer", r)
+            approve(c, "reviewer")
+            led.save("fixture")
             r["video_format"] = "reels"
             # The change drops a human approval: it only goes through with the explicit yes.
             sync_formats(led, r, confirm=True)

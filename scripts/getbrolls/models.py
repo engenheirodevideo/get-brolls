@@ -91,8 +91,17 @@ def id_stem(candidate_id):
 
 def empty_output():
     """Shape shared by every path that stops a manifest item pointing at a clip:
-    `invalidate_approval` here, and the rejection paths in candidate_commands.py/review.py."""
+    `invalidate_approval` and `rejected_output` here."""
     return {"path": None, "sha256": None, "verified": False}
+
+
+def rejected_output(c):
+    """`output` of a shot that the person rejected (candidate_commands.py/review.py): no clip in the record.
+
+    The sha256 of the clip stays, like the file itself: if the same range is approved again, `fetch` uses
+    that file, and only while it still has these bytes.
+    """
+    return {**empty_output(), "sha256": (c.get("output") or {}).get("sha256")}
 
 
 def invalidate_approval(c, bump_revision=False):
@@ -133,6 +142,26 @@ def set_segment(c, start, end):
             "revision": c["segment"]["revision"] + 1,
         }
     return c
+
+
+def shown_review(c):
+    """The decision that the project holds for `c`: what the page shows, and what an import compares with.
+
+    `approval` decides the state, whichever channel it came through; the review adds the comment and the link,
+    and the state of a shot that is neither approved nor rejected while it is still about this same range.
+    """
+    review = c.get("review") or {}
+    status = c["approval"]["status"]
+    if status == "rejected" or (status == "approved" and c["approval"].get("signature") == signature(c)):
+        state = status
+    else:
+        state = review.get("state", "pending") if review.get("signature") == signature(c) else "pending"
+    return {**review, "state": state}
+
+
+def change_asked(c):
+    """Did the person ask for a change in this shot, or for another video, with no decision after that?"""
+    return shown_review(c)["state"] in ("changes", "alternative")
 
 
 def approve(c, by, channel="storyboard", statement=None):

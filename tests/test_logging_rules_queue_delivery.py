@@ -461,7 +461,7 @@ def _fetched(  # noqa: PLR0913, PLR0917  # pylint: disable=too-many-arguments,to
     }
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"] = ["Conditions checked on the source page"]
-    c["output"] = {"path": clip, "sha256": "a" * 64, "verified": True}
+    c["output"] = {"path": clip, "sha256": hashlib.sha256(f"content of {clip}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     if shot:
         c["shot"] = shot
