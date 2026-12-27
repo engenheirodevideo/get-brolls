@@ -91,17 +91,29 @@ class StoryboardJourney(JourneyCase):
         self.assertEqual(1.0, fetched["segment"]["start_s"])
         self.assertTrue(fetched["output"]["verified"])
 
-    def test_approving_a_candidate_nobody_previewed_fails_the_whole_file_and_changes_nothing(self):
+    def test_approving_a_candidate_nobody_previewed_skips_only_that_shot_and_names_it(self):
         self.save(self.exported({FIRST: "approved", SECOND: "approved"}))
+        imported = self.gb("import-review", "--by", "reviewer")
+        self.assertEqual(1, imported["imported"])
+        self.assertEqual([(SECOND, "invalid_item")], [(row["id"], row["reason"]) for row in imported["skipped"]])
+        self.assertIn(SECOND, imported["skipped"][0]["detail"])
+        self.assertIn("range before you approve", imported["skipped"][0]["detail"])
+        self.assertEqual("approved", self.item(FIRST)["approval"]["status"])
+        self.assertEqual("pending", self.item(SECOND)["approval"]["status"])
+        # The next documented steps work for the approved shot.
+        self.permit(FIRST)
+        self.assertTrue(self.gb("fetch", "--candidate", FIRST)["output"]["verified"])
+
+    def test_a_file_with_only_unpreviewed_approvals_fails_naming_the_shot_and_changes_nothing(self):
+        payload = self.exported({SECOND: "approved"})
+        payload["items"] = [row for row in payload["items"] if row["id"] == SECOND]
+        self.save(payload)
         snapshot = self.ledger_bytes()
         error = self.gb("import-review", "--by", "reviewer", expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
+        self.assertIn(SECOND, error["error"])
         self.assertIn("range before you approve", error["error"])
         self.assertEqual(snapshot, self.ledger_bytes())
-        # Recovery: the same file goes in without the item that has no preview.
-        self.save(self.exported({FIRST: "approved"}))
-        self.assertEqual([], self.gb("import-review", "--by", "reviewer")["skipped"])
-        self.assertEqual("approved", self.item(FIRST)["approval"]["status"])
 
     def test_importing_without_any_saved_decision_or_without_a_name_is_refused(self):
         self.gb("review")

@@ -303,7 +303,15 @@ def _apply_decision(c, state, by, rules):
 
         if rules is not None and not allowed(c, rules):
             return ("invalid_item", "Shot " + c["id"] + " is blocked by your current rules.")
-        approve(c, by, "storyboard")
+        try:
+            approve(c, by, "storyboard")
+        except ValueError as exc:
+            # The page offers Approve on every shot, even on one that was never previewed: only that one waits.
+            return (
+                "invalid_item",
+                "Shot " + c["id"] + f" was not approved. {exc} "
+                "Run `preview` on this shot, then `review`, and decide it on the new page.",
+            )
     elif state == "rejected":
         # Same transition as the CLI `reject` command, recorded with the reviewer.
         c["approval"] = {"status": "rejected", "by": by, "at": now(), "revision": None}
