@@ -22,6 +22,7 @@ from _paths import ROOT
 from _workflow import Step, workflow_steps
 
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
+TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "test.yml"
 TAG = "v2.6.3"
 VERSION = "2.6.3"
 BUILD_STEP = "Build sdist and wheel outside the checkout"
@@ -313,6 +314,14 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         # Empty array under `set -u` in bash 3.2: only the guarded expansion.
         self.assertIn('${PRERELEASE[@]+"${PRERELEASE[@]}"}', release)
         self.assertIsNone(re.search(r'(?<!\+)"\$\{PRERELEASE\[@\]\}"(?!\})', release))
+
+    def test_both_workflows_install_the_same_uv_without_a_known_advisory(self):
+        # The advisories of uv up to GHSA-hq85-5cpj-mr62 and GHSA-vjvj-3m3f-fgmm are all fixed in 0.13.11.
+        texts = [WORKFLOW.read_text(encoding="utf-8"), TESTS_WORKFLOW.read_text(encoding="utf-8")]
+        pins = [re.findall(r'pip install "uv==(\d+)\.(\d+)\.(\d+)"', text) for text in texts]
+        self.assertEqual([1, 1], [len(found) for found in pins])
+        self.assertEqual(pins[0], pins[1])
+        self.assertGreaterEqual(tuple(int(part) for part in pins[0][0]), (0, 13, 11))
 
     def test_release_workflow_smoke_tests_the_files_it_publishes(self):
         """The smoke test installs the files of the build; the same set is attested, uploaded and checked."""
