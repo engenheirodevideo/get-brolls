@@ -332,8 +332,13 @@ def _fields(decision):
 
 
 def _given(item, c):
-    """What the page was given for this shot; a file without it is compared with what the project holds now."""
-    return item["review"] if isinstance(item.get("review"), dict) else shown_review(c)
+    """What the page was given for this shot; a file without it is compared with what the project holds now.
+
+    Without it, nothing tells a shot left pending from a decision taken back: pending is then never a decision.
+    """
+    if isinstance(item.get("review"), dict):
+        return item["review"]
+    return {**shown_review(c), "state": "pending"} if item.get("state") == "pending" else shown_review(c)
 
 
 def _untouched(item, c):

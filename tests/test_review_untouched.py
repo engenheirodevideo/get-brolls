@@ -161,6 +161,23 @@ class CountTests(UntouchedCase):
         self.assertIn("No new decision", result["summary"]["line"])
         self.assertNotIn("signed by", result["summary"]["line"])
 
+    def test_pending_in_a_file_that_does_not_say_what_the_page_got_is_not_a_decision(self):
+        """Every page sends `review`; without it, pending could be a shot that nobody touched."""
+        ledger = project_with(self.folder, "one", "two", "three")
+        approve(ledger.get("local:one"), "reviewer", "chat", WORDS)
+        mark_rejected(ledger.get("local:two"), "wrong colors")
+        payload = exported(ledger, "pending")
+        for item in payload["items"]:
+            del item["review"]
+        self.decide(payload, two={"comment": "It may work in another video"}, three={"state": "rejected"})
+        before = {name: self.stored(name) for name in ("one", "two")}
+        result = import_review(ledger, self.save(ledger, payload), "reviewer-2")
+        self.assertEqual((2, 1), (result["imported"], result["unchanged"]))
+        self.assertEqual(before["one"], self.stored("one"))
+        after = self.stored("two")
+        self.assertEqual("It may work in another video", after.pop("review")["comment"])
+        self.assertEqual(before["two"], after)
+
     def test_one_decision_among_shots_left_pending_counts_as_one(self):
         ledger = project_with(self.folder, "one", "two", "three")
         path = self.save(ledger, self.decide(self.page(ledger), two={"state": "approved"}))
