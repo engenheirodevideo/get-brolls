@@ -688,7 +688,7 @@ Todo comando responde em **JSON**. Pensa como o **relatório de render**: um tex
 ```json
 {
   "summary": {
-    "line": "Collected the final cut of nasa:abc in clips/abc-r1.mp4."
+    "line": "Collected the final cut of nasa:abc in clips/64dc88a686458b50-r1.mp4."
   }
 }
 ```

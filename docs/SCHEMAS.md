@@ -35,8 +35,8 @@ Each file family declares its version in one of two ways:
 Reading works the same way for both:
 
 - an **absent field counts as 1** when the schema does not require the field (a file written
-  before the field existed), and in `client.json`; a file whose schema requires it, such as
-  `BRIEF.md`, `project.json` or the review decisions, is refused without it;
+  before the field existed), and in `client.json` and `clients.json`; other files whose schema
+  requires it, such as `BRIEF.md`, `project.json` or the review decisions, are refused without it;
 - a version **higher than the supported one is refused without touching the file**, with the
   sentence "was written by a newer version of getbrolls (…); update before you
   continue.";
