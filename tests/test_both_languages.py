@@ -479,6 +479,11 @@ PORTUGUESE_TARGETS = (
     ("um still colorido da entrevista", "still colorido entrevista", True),
     ("prints do aplicativo no celular", "prints aplicativo celular", True),
     ("tela printada do aplicativo", "tela printada aplicativo", True),
+    ("Still com o logo da marca", "Still logo marca", True),
+    ("still em preto e branco da entrevista", "still preto branco entrevista", True),
+    ("still gastronômico do prato", "still gastronômico prato", True),
+    ("este still final da cena", "este still final cena", True),
+    ("frame still do vídeo", "frame still vídeo", True),
 )
 ENGLISH_STILLS = (
     "photo of the rocket on the pad",
@@ -496,6 +501,8 @@ ENGLISH_STILLS = (
     "still frame of the interview",
     "still life with fruit",
     "production stills of the set",
+    "product still",
+    "product still - white background",
 )
 ENGLISH_MOVING = (
     "rocket on the pad",
@@ -517,6 +524,9 @@ ENGLISH_MOVING = (
     "3D printer finishing a part",
     "sprinter crossing the line",
     "whisky distillery at night",
+    "computer still running DOS",
+    "a lot of work still to do",
+    "Rio de Janeiro still celebrating",
 )
 
 
@@ -533,7 +543,7 @@ class SearchWordTests(unittest.TestCase):
         for target in ENGLISH_STILLS:
             with self.subTest(target=target):
                 self.assertTrue(brief.wants_a_still({"target": target}))
-        for notes in ("an old photo is fine", "a still is fine"):
+        for notes in ("an old photo is fine", "a still is fine", "pode ser still", "serve um still"):
             with self.subTest(notes=notes):
                 self.assertTrue(brief.wants_a_still({"target": "the founder", "notes": notes}))
 

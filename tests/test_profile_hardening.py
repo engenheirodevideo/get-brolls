@@ -8,13 +8,16 @@ refusals as the toml itself (link, another owner, writable by group/others).
 
 import json
 import os
+import stat
+import types
 import unittest
 import unittest.mock
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_profile_cli import ProfileCliCase, write
 
-from getbrolls import profile
+from getbrolls import profile, profile_load
+from getbrolls.errors import UsageError
 from getbrolls.sdk import marketplace, plugin_state
 
 POSIX = os.name != "nt"
@@ -141,6 +144,30 @@ class ProfileHomeGuardTests(ProfileCliCase):
         done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)
         self.assertIn("is not a folder", done.stderr)
+
+    def test_the_marketplaces_folder_the_program_creates_passes_the_guard_with_any_umask(self):
+        for mask in (0o022, 0o002, 0):
+            home = self.tmp / f"home-{mask:o}"
+            before = os.umask(mask)
+            try:
+                with unittest.mock.patch.dict(os.environ, {"GB_HOME": str(home)}):
+                    marketplace._write_cache("example", b"{}")  # pylint: disable=protected-access
+            finally:
+                os.umask(before)
+            with self.subTest(umask=oct(mask)):
+                profile_load._guard_file(home / "marketplaces", "marketplaces", folder=True)
+
+    def test_a_junction_in_place_of_the_marketplaces_folder_is_refused(self):
+        """On Windows, `lstat` shows a junction as a folder; only the reparse tag says that it leads elsewhere."""
+        owner = self.tmp.stat().st_uid
+        for tag, refused in ((0xA0000003, True), (0x9000001A, False)):  # a junction and a OneDrive folder
+            info = types.SimpleNamespace(st_mode=stat.S_IFDIR | 0o700, st_uid=owner, st_reparse_tag=tag)
+            with self.subTest(tag=hex(tag)), unittest.mock.patch("os.lstat", return_value=info):
+                if not refused:
+                    profile_load._guard_file(self.tmp / "marketplaces", "marketplaces", folder=True)
+                    continue
+                with self.assertRaisesRegex(UsageError, "is a link"):
+                    profile_load._guard_file(self.tmp / "marketplaces", "marketplaces", folder=True)
 
     def test_marketplace_remove_refuses_a_linked_cache_folder(self):
         (self.tmp / "outside" / "example").mkdir(parents=True)
