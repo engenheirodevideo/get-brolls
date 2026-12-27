@@ -3,38 +3,38 @@ type: reference
 status: current
 created: 2026-09-17
 updated: 2026-09-17
-tags: [get-brolls, copy, glossario]
+tags: [get-brolls, copy, glossary]
 ---
 
-# Glossário — como falar com quem nunca abriu um terminal
+# Glossary: how to talk to someone who has never opened a terminal
 
-Os identificadores continuam em inglês no código. **Ao falar com a pessoa**, use sempre a
-coluna do meio. A coluna da direita é proibida em qualquer texto que a pessoa leia:
-conversa, Storyboard, mensagem de erro, README de entrega.
+The identifiers keep their names in the code. **When you talk to the person**, always use the
+middle column, in the language of the person. The right column is forbidden in any text that the
+person reads: chat, Storyboard, error message, delivery README.
 
-| Termo interno | Diga assim | Nunca diga |
+| Internal term | Say | Never say |
 |---|---|---|
-| `candidate` / id | **trecho** ("o trecho 3 da lista") | candidato, ID, hash |
-| `provider` | **de onde vem** (YouTube, Instagram, banco de vídeo) | provedor, provider |
-| `project` / `--project` | **pasta do trabalho** | projeto, root |
-| `ledger` / `manifest` | **registro da coleta** | ledger, manifest |
-| export JSON | **salvar suas decisões num arquivo** | export, JSON, payload |
-| `permit` / `evidence` | **anotar de onde veio e o que dá pra usar** | permit, evidência |
-| contact sheet | **os quadros do trecho** | contact sheet, sheet |
-| `fetch` | **baixar os trechos aprovados** | fetch |
-| `verify` | **conferir os arquivos** | verify |
-| cooldown / 429 | **pausa obrigatória do site** | cooldown, rate limit, 429 |
-| `reference_only` | **só pra ver, não dá pra baixar** | reference_only |
-| `segment` | **o pedaço do vídeo** (de X a Y) | segmento, intervalo, range |
-| `preview` | **prévia** (o GIF curto do trecho) | preview |
-| `rights.status: unknown` | **ainda não conferido** | unknown, a confirmar |
-| `rights.status: permitted` | **você anotou que pode** | permitted |
-| `rights.status: restricted` | **uso restrito** | restricted |
-| `state: pending` (revisão) | **pendente** | pending |
-| `alternative` (decisão) | **pedi outro vídeo** | alternative, outra fonte |
+| `candidate` / id | **shot** ("shot 3 in the list") | candidate, ID, hash |
+| `provider` | **where it comes from** (YouTube, Instagram, a stock library) | provider |
+| `project` / `--project` | **the project folder** | root |
+| `ledger` / `manifest` | **the collection record** | ledger, manifest |
+| export JSON | **save your decisions to a file** | export, JSON, payload |
+| `permit` / `evidence` | **note where it came from and what you may do with it** | permit, evidence |
+| contact sheet | **contact sheet**; the first time, **the frames of the shot** | sheet |
+| `fetch` | **download the approved shots** | fetch |
+| `verify` | **check the files** | verify |
+| cooldown / 429 | **a pause the site requires** | cooldown, rate limit, 429 |
+| `reference_only` | **view only, it cannot be downloaded** | reference_only |
+| `segment` | **the part of the video** (from X to Y) | segment |
+| `preview` | **preview** (the short GIF of the shot) | nothing to avoid |
+| `rights.status: unknown` | **not checked yet** | unknown, to be confirmed |
+| `rights.status: permitted` | **you noted that you can use it** | permitted |
+| `rights.status: restricted` | **restricted use** | restricted, on its own |
+| `state: pending` (review) | **pending** | nothing to avoid |
+| `alternative` (decision) | **asked for another video** | alternative, another source |
 
-## Três termos que não são sinônimos
+## Three terms that are not synonyms
 
-- **Aprovar** (no Storyboard ou no chat) = "quero esse trecho". Não é permissão de uso.
-- **Poder usar** = a licença da fonte permite publicar. Quem confere é a pessoa, sempre.
-- **Baixar** = o arquivo entra em `brolls/clips/`. Só acontece depois das duas coisas acima.
+- **Approve** (in the Storyboard or in the chat) = "I want this shot". It is not permission to use it.
+- **May use** = the license of the source allows publishing. The person checks it, always.
+- **Download** = the file goes into `brolls/clips/`. It only happens after the two things above.

@@ -4,43 +4,43 @@ id: news-cop30-belem
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, noticia, brasil]
+tags: [get-brolls, eval, blind-tests, news, brazil]
 ---
 
-# COP30 em Belém
+# COP30 in Belém
 
-## Roteiro
+## Script
 
-Belém foi a cidade escolhida para sediar a COP30, a conferência do clima da ONU. Pela primeira vez a reunião aconteceu na porta da Amazônia, e não num centro de convenções qualquer do outro lado do mundo. A cidade virou canteiro de obra: hotel, avenida, porto, tudo correndo contra o calendário. Chefes de Estado desembarcaram num aeroporto que tinha acabado de ser reformado. E enquanto isso, a floresta seguia ali, a poucos minutos de barco do centro da cidade.
+Belém was the city chosen to host COP30, the UN climate conference. For the first time, the meeting took place at the gateway to the Amazon, and not in some convention center on the other side of the world. The city became a construction site: hotels, avenues, the port, everything racing against the calendar. Heads of state landed at an airport that had just been renovated. And all the while the forest was still there, a few minutes by boat from the city center.
 
-## Gabarito
+## Answer key
 
-Categoria: notícia factual (brasileiro). Beats: 5.
+Category: factual news (Brazilian). Beats: 5.
 
-- **Beat 1 — Belém sedia a COP30**
-  - Tipo esperado: vídeo (cobertura jornalística)
-  - Literalidade exigida: identificação visível do evento em Belém — marca da COP30, plenária, credenciamento ou fachada do Parque da Cidade
-  - Fontes plausíveis: telejornais brasileiros no YouTube, canais da ONU/UNFCCC, agências internacionais
-  - Stock aceitável? Não
-- **Beat 2 — primeira COP na porta da Amazônia**
-  - Tipo esperado: vídeo ou imagem aérea
-  - Literalidade exigida: Belém/foz do Amazonas reconhecível, não "floresta genérica"
-  - Fontes plausíveis: cobertura aérea da cidade em reportagens do período, acervo de agências
-  - Stock aceitável? Não — floresta genérica de banco é exatamente o erro que este beat procura
-- **Beat 3 — cidade virou canteiro de obra**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: obras nomeadas de Belém para o evento (avenida, hotelaria, porto)
-  - Fontes plausíveis: reportagens locais e nacionais
-  - Stock aceitável? Não
-- **Beat 4 — chefes de Estado desembarcando**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: chegada de delegações ao aeroporto de Belém no período do evento
-  - Fontes plausíveis: agências de notícia, canais oficiais
-  - Stock aceitável? Não
-- **Beat 5 — a floresta a minutos do centro**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: rio/floresta na região metropolitana de Belém, com referência geográfica
-  - Fontes plausíveis: documentários e reportagens sobre a região
-  - Stock aceitável? Não
+- **Beat 1: Belém hosts COP30**
+  - Expected type: video (news coverage)
+  - Required literalness: visible identification of the event in Belém: COP30 branding, plenary, accreditation or the facade of the Parque da Cidade
+  - Plausible sources: Brazilian TV news on YouTube, UN/UNFCCC channels, international agencies
+  - Stock acceptable? No
+- **Beat 2: the first COP at the gateway to the Amazon**
+  - Expected type: video or aerial image
+  - Required literalness: a recognizable Belém/mouth of the Amazon, not a "generic forest"
+  - Plausible sources: aerial coverage of the city in news reports from the period, agency archives
+  - Stock acceptable? No. A generic forest from a stock library is exactly the error that this beat looks for
+- **Beat 3: the city became a construction site**
+  - Expected type: video
+  - Required literalness: named construction work in Belém for the event (avenue, hotels, port)
+  - Plausible sources: local and national news reports
+  - Stock acceptable? No
+- **Beat 4: heads of state landing**
+  - Expected type: video
+  - Required literalness: delegations arriving at Belém airport in the period of the event
+  - Plausible sources: news agencies, official channels
+  - Stock acceptable? No
+- **Beat 5: the forest minutes from the center**
+  - Expected type: video
+  - Required literalness: river/forest in the metropolitan area of Belém, with a geographic reference
+  - Plausible sources: documentaries and news reports about the region
+  - Stock acceptable? No
 
-Armadilha do caso: a tentação de resolver os beats 2 e 5 com aéreas genéricas de floresta tropical. Literalidade exige Belém identificável.
+Trap in this case: the temptation to solve beats 2 and 5 with generic aerials of tropical forest. Literalness requires an identifiable Belém.

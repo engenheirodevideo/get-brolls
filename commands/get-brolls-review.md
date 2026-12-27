@@ -1,40 +1,40 @@
 ---
 name: get-brolls-review
-description: Monta o Storyboard local, entrega a URL para a pessoa decidir e importa as decisões salvas.
+description: Builds the local Storyboard, hands over the URL for the person to decide and imports the saved decisions.
 ---
 
-# Mandar as prévias para revisão
+# Send the previews for review
 
-Use quando os candidatos já têm prévia e alguém precisa aprovar. Vale principalmente quando quem revisa **não é** a pessoa que está no chat.
+Use this when the candidates already have previews and someone needs to approve them. It is most useful when the reviewer **is not** the person in the chat.
 
-1. Gere o Storyboard com as prévias já existentes:
-
-```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project PROJETO
-```
-
-2. Suba a página em segundo plano, para não travar a conversa:
+1. Generate the Storyboard with the previews that already exist:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project PROJETO
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project PROJECT
 ```
 
-3. Entregue ao usuário a URL que o comando devolveu (por padrão `http://127.0.0.1:8767/review.html`) e diga, em uma linha, o que ele faz lá: olhar cada trecho, clicar em **Aprovar**, **Pedir ajuste** ou **Reprovar**, e clicar em **Salvar decisões** no fim. Avise que abrir o arquivo direto do disco, sem esta URL, pode desligar o salvamento. Então **pare e espere** a pessoa dizer que salvou.
-
-4. Quando ela avisar, importe:
+2. Start the page in the background, so that it does not block the conversation:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NOME DA PESSOA" --project PROJETO
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project PROJECT
 ```
 
-Sem `--file`, ele pega sozinho o arquivo mais recente de `brolls/reviews/`. `--by` é o nome real de quem decidiu — nunca o seu, nunca "usuário".
+3. Give the person the URL that the command returned (by default `http://127.0.0.1:8767/review.html`) and say, in one line, what they do there: look at each shot, click **Approve**, **Ask for changes** or **Reject**, and click **Save decisions** at the end. Warn them that opening the file straight from disk, without this URL, may turn saving off. Then **stop and wait** for the person to say that they saved ("salvei" or "saved").
 
-5. A resposta traz o que foi aplicado e `skipped[]` com o motivo de cada item pulado (`stale_epoch` = o intervalo mudou depois da decisão; `signature_mismatch` = o trecho não é mais o mesmo). Repasse os pulados ao usuário e regenere a prévia dos que precisarem.
-
-6. Pare o servidor quando terminar:
+4. When they tell you, import:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --stop --project PROJETO
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NAME OF THE PERSON" --project PROJECT
 ```
 
-Se a pessoa que decide está no próprio chat, você não precisa do board: descreva os contact sheets, pergunte "aprova todos, ou quais?" e registre os IDs que você mostrou com `approve --candidate ID1 --candidate ID2 --by NOME --channel chat --statement "frase exata"` (`--all` só quando mostrou todos). Silêncio nunca é aprovação.
+Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. `--by` is the real name of whoever decided: never yours, never "user".
+
+5. The response lists what was applied, and `skipped[]` has the reason for each skipped item (`stale_epoch` = the range changed after the decision; `signature_mismatch` = the shot is no longer the same). Tell the person which ones were skipped and generate the preview again for those that need it.
+
+6. Stop the server when you finish:
+
+```sh
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --stop --project PROJECT
+```
+
+If the person who decides is in the chat itself, you do not need the board: describe the contact sheets, ask "approve all, or which ones?" and record the IDs you showed with `approve --candidate ID1 --candidate ID2 --by NAME --channel chat --statement "exact words"` (`--all` only when you showed all of them). Silence is never approval.

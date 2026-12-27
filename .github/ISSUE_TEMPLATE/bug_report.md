@@ -1,43 +1,43 @@
 ---
-name: Relatar um bug
-about: Falha reproduzível na CLI, no instalador, na revisão ou na entrega
+name: Report a bug
+about: A failure you can reproduce in the CLI, the installer, the review or the delivery
 title: ''
 labels: bug
 assignees: ''
 ---
 
-## Ambiente
+## Environment
 
-- Sistema operacional e versão:
-- Versão do Python (`python3 --version`):
-- Instalação: pacote (`uv tool install`, `pipx install` ou `npx getbrolls`), clone como skill (Codex) ou plugin do Claude Code:
+- Operating system and version:
+- Python version (`python3 --version`):
+- Installation: package (`uv tool install`, `pipx install` or `npx getbrolls`), clone as a skill (Codex) or Claude Code plugin:
 
-## Saída do doctor
+## Doctor output
 
-Cole a saída **completa** do `doctor` da instalação onde o problema aconteceu, mesmo que outra também esteja na máquina: no pacote, `getbrolls doctor`; num clone ou no plugin, `python3 <pasta da instalação>/scripts/gb.py doctor` (no Windows, `python`). Ela traz versão da skill, Python, a origem da instalação (`install.origin`), caminhos fixados e o veredito `summary`.
+Paste the **full** output of `doctor` of the installation where the problem happened, even if another one is on the same machine: for the package, `getbrolls doctor`; for a clone or the plugin, `python3 <installation folder>/scripts/gb.py doctor` (on Windows, `python`). It has the skill version, Python, the origin of the installation (`install.origin`), pinned paths and the `summary` verdict.
 
 ```json
 
 ```
 
-## Log do projeto
+## Project log
 
-A partir da 2.5.0 cada projeto grava `brolls/getbrolls.log`. Cole as linhas do comando que falhou (o envelope de erro traz o caminho em `app_log`). O log não registra nomes, frases de aprovação, texto de busca nem URLs, só o host; mesmo assim, releia antes de colar. Para mais detalhe, repita o comando com `GB_LOG_LEVEL=DEBUG`.
+Since 2.5.0 each project writes `brolls/getbrolls.log`. Paste the lines of the command that failed (the error envelope has the path in `app_log`). The log does not record names, approval phrases, search text or URLs, only the host; even so, read it again before you paste it. For more detail, run the command again with `GB_LOG_LEVEL=DEBUG`.
 
 ```text
 
 ```
 
-## Passos para reproduzir
+## Steps to reproduce
 
 1.
 2.
 3.
 
-Inclua os comandos exatos, sem chaves, URLs assinadas, cookies ou dados de clientes.
+Include the exact commands, without keys, signed URLs, cookies or client data.
 
-## Resultado esperado
+## Expected result
 
-## Resultado obtido
+## Actual result
 
-Mensagem de erro completa, quando houver. Se a falha for de uma fonte, informe se a URL abre no navegador na mesma máquina.
+The full error message, if there is one. If the failure comes from a source, say whether the URL opens in the browser on the same machine.

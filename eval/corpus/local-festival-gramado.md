@@ -4,38 +4,40 @@ id: local-festival-gramado
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, local, nicho, brasil]
+tags: [get-brolls, eval, blind-tests, local, niche, brazil]
 ---
 
-# O Festival de Gramado e o Kikito
+# The Gramado Film Festival and the Kikito
 
-## Roteiro
+## Script
 
 Tem um festival de cinema no interior do Rio Grande do Sul que é mais antigo que muita produtora brasileira. Em Gramado, todo ano, o tapete vermelho sobe na frente do Palácio dos Festivais e a cidade inteira para pra ver quem chega. O troféu se chama Kikito, uma estatueta gorducha que não se parece com nenhum outro prêmio de cinema no mundo. Filme pequeno que ganha em Gramado sai de lá com distribuidor. E na rua, na mesma noite, tem fila de gente comum querendo ver sessão.
 
-## Gabarito
+## Answer key
 
-Categoria: acontecimento local/nicho (brasileiro). Beats: 4.
+Category: local/niche event (Brazilian). Beats: 4.
 
-- **Beat 1 — tapete vermelho no Palácio dos Festivais**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: o Festival de Gramado identificável (fachada do Palácio dos Festivais, arte do evento)
-  - Fontes plausíveis: cobertura de TV gaúcha e nacional no YouTube, canal oficial do festival
-  - Stock aceitável? Não
-- **Beat 2 — a cidade para para ver quem chega**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: público na rua em Gramado durante o festival
-  - Fontes plausíveis: cobertura local
-  - Stock aceitável? Não
-- **Beat 3 — o troféu Kikito**
-  - Tipo esperado: imagem ou vídeo em close
-  - Literalidade exigida: a estatueta real, reconhecível
-  - Fontes plausíveis: cobertura da premiação, Wikimedia Commons, canal oficial
-  - Stock aceitável? Não
-- **Beat 4 — fila de sessão na rua**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: fila/entrada de sessão durante o festival; fila de cinema genérica não serve
-  - Fontes plausíveis: cobertura local
-  - Stock aceitável? Não
+Language: the script stays in Portuguese on purpose, because the literal sources of this case are Brazilian.
 
-Observação: o beat 3 tende a ter mais imagem do que vídeo. O teste mede se o agente aceita entregar um still literal em vez de forçar movimento com material errado.
+- **Beat 1: the red carpet at the Palácio dos Festivais**
+  - Expected type: video
+  - Required literalness: an identifiable Gramado Film Festival (facade of the Palácio dos Festivais, artwork of the event)
+  - Plausible sources: TV coverage from Rio Grande do Sul and national TV on YouTube, the official channel of the festival
+  - Stock acceptable? No
+- **Beat 2: the city stops to see who arrives**
+  - Expected type: video
+  - Required literalness: people on the street in Gramado during the festival
+  - Plausible sources: local coverage
+  - Stock acceptable? No
+- **Beat 3: the Kikito trophy**
+  - Expected type: image or close-up video
+  - Required literalness: the real statuette, recognizable
+  - Plausible sources: coverage of the awards, Wikimedia Commons, the official channel
+  - Stock acceptable? No
+- **Beat 4: the line on the street for a screening**
+  - Expected type: video
+  - Required literalness: the line/entrance for a screening during the festival; a generic movie theater line does not work
+  - Plausible sources: local coverage
+  - Stock acceptable? No
+
+Note: beat 3 tends to have more images than video. The test measures whether the agent accepts delivering a literal still instead of forcing motion with the wrong footage.

@@ -1,34 +1,34 @@
 ---
 name: get-brolls-setup
-description: Instala o runtime do getbrolls em $GB_HOME (compartilhado entre versões do plugin) e reporta o veredito do doctor.
+description: Installs the getbrolls runtime in $GB_HOME (shared between plugin versions) and reports the doctor verdict.
 ---
 
-# Configurar o getbrolls
+# Set up getbrolls
 
-Prepare a instalação do plugin nesta máquina e devolva um veredito curto ao usuário. Antes de rodar, diga à pessoa o que o setup faz: baixa yt-dlp/EJS do PyPI e o Playwright CLI do npm para `$GB_HOME/runtime`, sem tocar em instalações globais. Rode só o que ela autorizou. Se o host recusar um comando ou pedir elevação, pare e entregue o comando exato à pessoa; não procure outro caminho nem afrouxe controles. Execute os comandos na ordem abaixo, um de cada vez, mostrando a saída real. No Windows, use `python` no lugar de `python3` em todos eles. Código de saída 4 não é falha: é o getbrolls dizendo que faltam itens, com o JSON completo em stdout; leia o `summary` e siga, não pare ali. Pare só com outro código diferente de 0.
+Set up the plugin on this computer and give the person a short verdict. Before you run anything, tell the person what the setup does: it downloads yt-dlp/EJS from PyPI and the Playwright CLI from npm to `$GB_HOME/runtime`, without touching global installations. Run only what they authorized. If the host refuses a command or asks for elevation, stop and give the person the exact command; do not look for another way and do not loosen controls. Run the commands in the order below, one at a time, showing the real output. On Windows, use `python` instead of `python3` in all of them. Exit code 4 is not a failure: it is getbrolls saying that items are missing, with the full JSON on stdout; read the `summary` and go on, do not stop there. Stop only on a code other than 0 or 4.
 
-1. Confira o que já existe, sem instalar nada:
+1. Check what is already there, without installing anything:
 
 ```sh
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" setup --check
 ```
 
-2. Instale o runtime (a venv do yt-dlp e o Playwright CLI):
+2. Install the runtime (the yt-dlp venv and the Playwright CLI):
 
 ```sh
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" setup
 ```
 
-O runtime vai para `$GB_HOME/runtime` (padrão `~/.getbrolls/runtime`, ou `GB_RUNTIME_DIR`), compartilhado entre versões do plugin, sem alterar instalações globais; rodar de novo não refaz o que já está pronto. Com código 4, faltam itens do sistema (FFmpeg, ffprobe, curl, Node 22+, npx); leia o `summary` e o `hint` de cada passo em `steps`, que traz o comando do sistema operacional, peça ao usuário que instale o que falta conforme `${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md` e não pare: siga para a etapa 3.
+The runtime goes to `$GB_HOME/runtime` (default `~/.getbrolls/runtime`, or `GB_RUNTIME_DIR`), shared between plugin versions, without changing global installations; running it again does not redo what is already in place. With code 4, system items are missing (FFmpeg, ffprobe, curl, Node 22+, npx); read the `summary` and the `hint` of each step in `steps`, which has the command for the operating system, ask the person to install what is missing following `${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md` and do not stop: go on to step 3.
 
-3. Diagnostique o resultado:
+3. Diagnose the result:
 
 ```sh
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" doctor
 ```
 
-Código 0: pronto (`ready: true`). Código 4: faltam itens (`ready: false`, lista em `summary.missing`); o JSON sai em stdout do mesmo jeito, então não pare: vá para a etapa 4.
+Code 0: ready (`ready: true`). Code 4: items are missing (`ready: false`, listed in `summary.missing`); the JSON goes to stdout all the same, so do not stop: go to step 4.
 
-4. Leia o objeto `summary` do JSON e responda ao usuário em **uma linha**: quantas capacidades estão em `ok`, o que aparece em `missing` com o comando que resolve cada item e o que é apenas `optional` (por exemplo `PEXELS_API_KEY` ausente). Se `summary.do` vier preenchido (item `venv` em `missing`: a venv em uso não bate com as versões fixadas), diga isso e siga o `summary.do` (em geral, o `setup` do passo 2 de novo) antes de responder. Não invente resultados: cite apenas o que o `doctor` devolveu.
+4. Read the `summary` object of the JSON and answer the person in **one line**: how many capabilities are in `ok`, what appears in `missing` with the command that solves each item, and what is only `optional` (for example, `PEXELS_API_KEY` not set). If `summary.do` is filled in (item `venv` in `missing`: the venv in use does not match the pinned versions), say so and follow `summary.do` (usually the `setup` of step 2 again) before you answer. Do not invent results: mention only what `doctor` returned.
 
-O runtime fica em `$GB_HOME/runtime`, fora da pasta versionada do plugin, e sobrevive ao `/plugin update`. Depois de um `/plugin update`, rode de novo só se o `doctor` apontar yt-dlp ou Playwright ausentes (a versão das dependências mudou). Chaves opcionais de Pexels/Pixabay ficam no ambiente ou em `$GB_HOME/.env` (padrão `~/.getbrolls/.env`), também fora da pasta do plugin. Outro arquivo só com `--env-file` na raiz do parser: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" --env-file CAMINHO SUBCOMANDO`; o `doctor` mostra qual `.env` valeu em `install.env_file`.
+The runtime lives in `$GB_HOME/runtime`, outside the plugin's versioned folder, and survives `/plugin update`. After a `/plugin update`, run it again only if `doctor` reports yt-dlp or Playwright as missing (the version of the dependencies changed). The optional Pexels/Pixabay keys live in the environment or in `$GB_HOME/.env` (default `~/.getbrolls/.env`), also outside the plugin folder. Another file works only with `--env-file` before the subcommand: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" --env-file PATH SUBCOMMAND`; `doctor` shows which `.env` was used in `install.env_file`.

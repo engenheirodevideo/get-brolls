@@ -1,4 +1,4 @@
 name: getbrolls CodeQL config
-# tests/ não entra no pacote distribuído; o resto do código continua analisado.
+# tests/ is not part of the distributed package; the rest of the code is still analyzed.
 paths-ignore:
   - tests

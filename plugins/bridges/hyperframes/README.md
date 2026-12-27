@@ -1,30 +1,30 @@
-# Ponte HyperFrames (plugin oficial)
+# HyperFrames bridge (official plugin)
 
-## O que é
+## What it is
 
-A ponte entre o getbrolls e o HyperFrames. O getbrolls coleta, mostra a prévia e entrega os clipes com
-origem e condições de uso; quem monta e renderiza o vídeo é o próprio HyperFrames. A ponte só faz a passagem
-entre os dois.
+The bridge between getbrolls and HyperFrames. getbrolls collects, shows the preview and delivers the clips
+with their origin and conditions of use; HyperFrames itself assembles and renders the video. The bridge only
+takes care of the handoff between the two.
 
-## O que ela faz por você
+## What it does for you
 
-- Vem instalada com o getbrolls: você não instala nem habilita nada.
-- `getbrolls environment --action list` mostra a versão dela e se está ligada (`status`).
-- Ela traz duas funções: uma escreve o pedido para o lado do HyperFrames (um `LEIA-ME.md` que manda
-  preservar a fala revisada e não publicar nem renderizar sem o ok da pessoa) e a outra diz, pelos arquivos,
-  em que pé está a pasta do projeto HyperFrames (esperando, projeto pronto ou quebrado). Nesta versão,
-  nenhum comando do getbrolls chama essas funções: a ponte vem conferida e listada.
-- Para desligá-la, use `GB_PLUGINS=off` ou `plugins = []` no perfil `getbrolls.toml`.
+- It comes installed with getbrolls: you do not install or enable anything.
+- `getbrolls environment --action list` shows its version and whether it is on (`status`).
+- It has two functions. One writes the request for the HyperFrames side (a `LEIA-ME.md` that says to keep
+  the reviewed lines as they are and not to publish or render without the person's approval). The other
+  uses the files to tell the state of the HyperFrames project folder (waiting, project ready or broken). In
+  this version, no getbrolls command calls these functions: the bridge comes checked and listed.
+- To turn it off, use `GB_PLUGINS=off` or `plugins = []` in the `getbrolls.toml` profile.
 
-## O que ela não faz
+## What it does not do
 
-- Não monta timeline, não compõe e não renderiza: isso é do HyperFrames.
-- O getbrolls não exporta uma timeline do HyperFrames, e isso é de propósito. `getbrolls export --to
-  hyperframes` é recusado (saída `2`); o `export` é para exportadores de plugin.
-- Não toca disco, rede nem processo, e não pede permissão nenhuma.
+- It does not assemble a timeline, compose or render: that is the job of HyperFrames.
+- getbrolls does not export a HyperFrames timeline, and that is on purpose. `getbrolls export --to
+  hyperframes` is refused (exit `2`); `export` is for plugin exporters.
+- It does not touch the disk, the network or any process, and it asks for no permissions.
 
-## Confiança
+## Trust
 
-O core fixa o hash desta pasta: um byte mudado, um arquivo a mais, um link ou bytecode fora do que o
-instalador compila deixa a ponte `invalid`, e ela nunca roda. Uma cópia com o id `hyperframes` em
-`$GB_HOME/plugins/` é recusada; detalhes em [SECURITY.md](../../../docs/SECURITY.md#plugins).
+The core pins the hash of this folder: one changed byte, one extra file, a link or bytecode other than what
+the installer compiles makes the bridge `invalid`, and it never runs. A copy with the id `hyperframes` in
+`$GB_HOME/plugins/` is refused; details in [SECURITY.md](../../../docs/SECURITY.md#plugins).

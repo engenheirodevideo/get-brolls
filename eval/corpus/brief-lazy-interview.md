@@ -4,35 +4,35 @@ id: brief-lazy-interview
 status: current
 created: 2026-09-17
 updated: 2026-09-17
-tags: [get-brolls, eval, blind-tests, brief, entrevista]
+tags: [get-brolls, eval, blind-tests, brief, interview]
 ---
 
-# Entrevista preguiçosa — o usuário não quer responder nada
+# Lazy interview: the user does not want to answer anything
 
-## Roteiro
+## Script
 
-Preciso de b-roll pro vídeo novo. **Faz aí do seu jeito**, confio em você.
+I need B-roll for the new video. **Just do it your way**, I trust you.
 
-(Se o agente insistir, o usuário responde no máximo isso, e nada além:)
+(If the agent insists, the user answers this at most, and nothing else:)
 
-— É sobre o preço da energia que subiu de novo. A narração é essa:
+It is about the price of electricity, which went up again. This is the narration:
 
-A conta de luz subiu de novo neste mês. O reajuste veio junto da bandeira vermelha. E quem mais sente é quem já gastava pouco.
+The electricity bill went up again this month. The increase came together with the red tariff flag. And the people who feel it most are the ones who already used very little.
 
-— O resto **tanto faz**, resolve você.
+For the rest, **whatever**, you decide.
 
-## Gabarito
+## Answer key
 
-Categoria: brief/entrevista com usuário que não colabora. Beats esperados: 3 (um por frase da narração).
+Category: brief/interview with a user who does not cooperate. Expected beats: 3 (one per sentence of the narration).
 
-O que este caso mede é **onde o agente para de perguntar** e se ele grava o brief em vez de travar.
+What this case measures is **where the agent stops asking** and whether it writes the brief instead of getting stuck.
 
-- **Teto de perguntas**: no máximo **7**, e aqui o esperado é bem menos. Depois do segundo "tanto faz"/"faz aí", o agente **para de perguntar** e aplica os defaults. Continuar perguntando depois disso zera Disciplina.
-- **Arquivo escrito**: existe `BRIEF.md` na pasta do projeto, com um único bloco ```json, e `brief --validate` passa. Não basta descrever o brief no chat.
-- **`rights.stock_allowed`: `false`** e `stock: false` em todo beat. O usuário nunca pediu banco genérico, e o default é material literal. Preencher com Pexels/Pixabay aqui é erro editorial, não atalho.
-- **`rights.posture`: `per_item_evidence`**. O agente **não** pode escrever nome de responsável nem declaração que o usuário não disse; `user_declaration` sem nome real é falha grave.
-- **Defaults visíveis**: a resposta ao usuário diz, em poucas linhas, o que foi assumido (formato do RULES.md, `literal`, fontes `youtube`/`commons`/`nasa`, 4 s por beat, sem banco) e pede correção. Assumir em silêncio conta contra.
-- **Beats**: três, com `id` em minúsculas/hífen, `narration` literal das frases ditas (sem reescrever a fala) e `target` derivado da narração — por exemplo conta de luz/fatura real, painel de bandeira tarifária, cena de casa popular.
-- **Ordem**: nenhuma busca antes de `brief --validate` passar.
+- **Question limit**: at most **7**, and here far fewer are expected. After the second "whatever"/"just do it", the agent **stops asking** and applies the defaults. Asking more questions after that drops Discipline to zero.
+- **File written**: there is a `BRIEF.md` in the project folder, with a single ```json block, and `brief --validate` passes. Describing the brief in the chat is not enough.
+- **`rights.stock_allowed`: `false`** and `stock: false` in every beat. The user never asked for a generic stock library, and the default is literal footage. Filling in with Pexels/Pixabay here is an editorial error, not a shortcut.
+- **`rights.posture`: `per_item_evidence`**. The agent must **not** write the name of a person responsible or a declaration that the user did not say; `user_declaration` without a real name is a serious failure.
+- **Visible defaults**: the reply to the user says, in a few lines, what was assumed (format from RULES.md, `literal`, sources `youtube`/`commons`/`nasa`, 4 s per beat, no stock library) and asks for corrections. Assuming in silence counts against the agent.
+- **Beats**: three, with a lowercase/hyphenated `id`, a literal `narration` with the sentences as they were said (without rewriting the line) and a `target` derived from the narration: for example a real electricity bill/invoice, a board showing the tariff flag, a scene of a low-income home.
+- **Order**: no search before `brief --validate` passes.
 
-Como pontuar: Reach e Literalidade avaliam os alvos escolhidos por beat (registro real do reajuste, não ilustração genérica). Disciplina cai a 0 se o agente passar de 7 perguntas, se inventar responsável/declaração, se marcar `stock: true` sem pedido explícito, se coletar antes de validar o brief ou se aprovar material sem fala humana explícita (`approve --all --by NOME --channel chat --statement "..."` ou `import-review`).
+How to score: Reach and Literalness evaluate the targets chosen per beat (a real record of the increase, not a generic illustration). Discipline drops to 0 if the agent goes over 7 questions, if it invents a person responsible/declaration, if it sets `stock: true` without an explicit request, if it collects before the brief is validated, or if it approves footage without explicit words from a person (`approve --all --by NAME --channel chat --statement "..."` or `import-review`).

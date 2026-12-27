@@ -6,29 +6,29 @@ updated: 2026-11-06
 tags: [get-brolls, documentation, index]
 ---
 
-# Documentação do getbrolls
+# getbrolls documentation
 
-Dois públicos, duas listas. Quem usa o getbrolls começa pela primeira; quem escreve plugin, automatiza a CLI ou muda o código vai para a segunda.
+Two audiences, two lists. If you use getbrolls, start with the first one; if you write plugins, automate the CLI or change the code, go to the second.
 
-## Para quem usa
+## For users
 
-| Documento | Para quê |
+| Document | Purpose |
 |---|---|
-| [MANUAL.md](MANUAL.md) | Manual e tutorial: primeiro B-roll em 5 minutos, os oito passos com cada comando explicado, roteiro, clientes e receitas, memória, análise de mídia, plugins, como ler a resposta e o que fazer quando dá erro. |
-| [GUIDE.md](GUIDE.md) | Guia completo: instalação e runtime, perfil do workspace, fontes, navegador, Instagram, pastas do projeto e Storyboard. |
-| [BRIEF.md](BRIEF.md) | O modelo do plano de b-rolls de um vídeo. |
-| [RULES.md](RULES.md) | O modelo das regras do canal: formato, fontes preferidas, sites bloqueados e direitos. |
-| [`.env.example.pt-BR`](../.env.example.pt-BR) | Todas as variáveis de configuração, comentadas. |
+| [MANUAL.md](MANUAL.md) | Manual and tutorial: first B-roll in 5 minutes, the eight steps with each command explained, script, clients and recipes, memory, media analysis, plugins, how to read the answer and what to do when something fails. Also [in Portuguese](MANUAL.pt-BR.md). |
+| [GUIDE.md](GUIDE.md) | Full guide: installation and runtime, workspace profile, sources, browser, Instagram, project folders and Storyboard. |
+| [BRIEF.md](BRIEF.md) | The template for a video's B-roll plan. |
+| [RULES.md](RULES.md) | The template for the channel rules: format, preferred sources, blocked sites and rights. |
+| [`.env.example`](../.env.example) | All configuration variables, with comments. Also [in Portuguese](../.env.example.pt-BR). |
 
-## Referência técnica
+## Technical reference
 
-| Documento | Para quê |
+| Document | Purpose |
 |---|---|
-| [PLUGIN_DEV_QUICKSTART.md](PLUGIN_DEV_QUICKSTART.md) | O caminho curto para criar, testar e instalar um plugin. |
-| [SDK.md](SDK.md) | A referência do SDK: manifesto, fontes, rotas, comandos, exportadores, resolvedores, instalação, marketplaces e confiança. |
-| [CLI_CONTRACT.md](CLI_CONTRACT.md) | Contrato da CLI para scripts e agentes: stdout e stderr, códigos de saída, `error_code`, avisos, variáveis `GB_*` e deprecação. |
-| [SCHEMAS.md](SCHEMAS.md) | O formato de cada arquivo que o getbrolls grava, com a versão e o layout do projeto. |
-| [SECURITY.md](SECURITY.md) | Para onde os dados vão, rede, perfil, plugins oficiais e de terceiros, e como relatar uma vulnerabilidade. |
-| [QUALITY.md](QUALITY.md) | Portões de qualidade, ensaios reais e limites conhecidos. |
-| [CODE_STYLE.md](CODE_STYLE.md) | O estilo de código. |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) · [AGENTS.md](../AGENTS.md) | Como contribuir e o mapa do repositório para agentes. |
+| [PLUGIN_DEV_QUICKSTART.md](PLUGIN_DEV_QUICKSTART.md) | The short path to create, test and install a plugin. |
+| [SDK.md](SDK.md) | The SDK reference: manifest, sources, routes, commands, exporters, resolvers, installation, marketplaces and trust. |
+| [CLI_CONTRACT.md](CLI_CONTRACT.md) | CLI contract for scripts and agents: stdout and stderr, exit codes, `error_code`, warnings, `GB_*` variables and deprecation. |
+| [SCHEMAS.md](SCHEMAS.md) | The format of each file that getbrolls writes, with the version and the project layout. |
+| [SECURITY.md](SECURITY.md) | Where the data goes, network, profile, official and third-party plugins, and how to report a vulnerability. |
+| [QUALITY.md](QUALITY.md) | Quality gates, real runs and known limits. |
+| [CODE_STYLE.md](CODE_STYLE.md) | The code style. |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) · [AGENTS.md](../AGENTS.md) | How to contribute, and the repository map for agents. |

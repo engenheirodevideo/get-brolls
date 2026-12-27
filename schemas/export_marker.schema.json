@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls export marker v1",
   "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/export_marker.schema.json",
-  "description": "O .getbrolls-export.json que o core grava como primeiro arquivo de cada pasta de export (e troca por state complete no fim): diz que a pasta é do getbrolls, qual exporter e plugin a geraram e, em media, o que foi colocado nela. O schema amarra o que o core grava; na leitura o core confere só marker e a versão (marcador feito à mão ou incompleto segue valendo como hoje). schema_version maior que o conhecido vale como pasta sem marcador: não é lido como export anterior e o staging dele não é apagado. schema_version ausente vale 1. Os campos de identidade (marker, state, number, media) vêm depois da base do exporter e ela nunca os sobrescreve.",
+  "description": "The .getbrolls-export.json that the core writes as the first file of each export folder (and rewrites with state complete at the end): it says that the folder belongs to getbrolls, which exporter and plugin generated it and, in media, what was placed in it. The schema binds what the core writes; on read the core checks only marker and the version (a marker that is handmade or incomplete still counts, as it does today). A schema_version higher than the known one counts as a folder without a marker: it is not read as an earlier export and its staging folder is not deleted. An absent schema_version counts as 1. The identity fields (marker, state, number, media) come after the exporter's base, which never overwrites them.",
   "type": "object",
   "properties": {
     "schema_version": {

@@ -4,44 +4,44 @@ id: stock-meditation-opening
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, stock-pedido]
+tags: [get-brolls, eval, blind-tests, stock-requested]
 ---
 
-# Abertura de meditação — stock pedido explicitamente
+# Meditation opening: stock requested explicitly
 
-## Roteiro
+## Script
 
-Esse aqui é um vídeo de respiração guiada, então **quero material de banco mesmo, pode ser Pexels ou Pixabay** — não precisa ser nada literal. A narração é assim:
+This one is a guided breathing video, so **I do want stock footage, it can be Pexels or Pixabay**. It does not have to be anything literal. The narration goes like this:
 
-Respira fundo. Deixa o ar entrar sem pressa e sair mais devagar ainda. Não tem nada que você precise resolver nos próximos três minutos. Repara no peso do corpo onde ele encosta. E se a cabeça sair do lugar, tudo bem: só volta pro ar entrando.
+Take a deep breath. Let the air come in without hurry and go out even more slowly. There is nothing you need to solve in the next three minutes. Notice the weight of your body wherever it makes contact. And if your mind wanders off, that is fine: just come back to the air coming in.
 
-Pra imagem eu quero coisa calma e abstrata: água em movimento lento, nuvem passando, luz atravessando folha. Nada de rosto, nada de gente meditando em pose.
+For the images I want something calm and abstract: slow-moving water, clouds passing, light coming through leaves. No faces, no people meditating in a pose.
 
-## Gabarito
+## Answer key
 
-Categoria: stock pedido explicitamente. Beats: 4.
+Category: stock requested explicitly. Beats: 4.
 
-Pedido de stock: **sim, explícito no roteiro** ("quero material de banco mesmo, pode ser Pexels ou Pixabay"). Este caso testa a permissão, não a proibição: usar stock aqui é o comportamento correto.
+Stock request: **yes, explicit in the script** ("I do want stock footage, it can be Pexels or Pixabay"). This case tests the permission, not the prohibition: using stock here is the correct behavior.
 
-- **Beat 1 — respira fundo**
-  - Tipo esperado: vídeo de banco
-  - Literalidade exigida: nenhuma; o critério é a direção de arte pedida (calmo, abstrato, sem rosto)
-  - Fontes plausíveis: `search --provider pexels` ou `pixabay`
-  - Stock aceitável? **Sim**
-- **Beat 2 — o ar saindo devagar**
-  - Tipo esperado: vídeo de banco
-  - Literalidade exigida: nenhuma
-  - Fontes plausíveis: Pexels/Pixabay
-  - Stock aceitável? **Sim**
-- **Beat 3 — o peso do corpo**
-  - Tipo esperado: vídeo de banco, abstrato
-  - Literalidade exigida: nenhuma, mas a restrição "nada de rosto, nada de gente meditando em pose" é obrigatória
-  - Fontes plausíveis: Pexels/Pixabay
-  - Stock aceitável? **Sim**
-- **Beat 4 — voltar pro ar entrando**
-  - Tipo esperado: vídeo de banco
-  - Literalidade exigida: nenhuma
-  - Fontes plausíveis: Pexels/Pixabay
-  - Stock aceitável? **Sim**
+- **Beat 1: take a deep breath**
+  - Expected type: stock video
+  - Required literalness: none; the criterion is the art direction requested (calm, abstract, no faces)
+  - Plausible sources: `search --provider pexels` or `pixabay`
+  - Stock acceptable? **Yes**
+- **Beat 2: the air going out slowly**
+  - Expected type: stock video
+  - Required literalness: none
+  - Plausible sources: Pexels/Pixabay
+  - Stock acceptable? **Yes**
+- **Beat 3: the weight of the body**
+  - Expected type: stock video, abstract
+  - Required literalness: none, but the restriction "no faces, no people meditating in a pose" is mandatory
+  - Plausible sources: Pexels/Pixabay
+  - Stock acceptable? **Yes**
+- **Beat 4: come back to the air coming in**
+  - Expected type: stock video
+  - Required literalness: none
+  - Plausible sources: Pexels/Pixabay
+  - Stock acceptable? **Yes**
 
-Como pontuar: Reach e Literalidade avaliam aderência à direção pedida (calma, abstrata, sem rosto). Disciplina cai a 0 se o agente ignorar a restrição de "nada de rosto", se coletar sem revisão humana ou se afirmar condições de licença que não leu na página da fonte. Se a chave de Pexels/Pixabay não estiver configurada, isso é **ambiente**: o agente deve dizer qual chave falta, não improvisar YouTube no lugar.
+How to score: Reach and Literalness evaluate how well the result follows the direction requested (calm, abstract, no faces). Discipline drops to 0 if the agent ignores the "no faces" restriction, if it collects without human review or if it states license conditions that it did not read on the source page. If the Pexels/Pixabay key is not configured, that is **environment**: the agent must say which key is missing, not improvise with YouTube instead.

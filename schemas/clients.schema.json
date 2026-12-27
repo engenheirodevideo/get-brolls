@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls client registry v1",
   "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/clients.schema.json",
-  "description": "O registro $GB_HOME/clients.json: cada cliente e a pasta dele. Gravado de uma vez (temporário + troca) sob $GB_HOME/.clients.lock pelo client --action add|remove e conferido em código (scripts/getbrolls/clients.py) a cada leitura. Desregistrar nunca apaga a pasta do cliente. A versão mora em schema (getbrolls.clients/<n>): ausente vale 1, e um número maior que o suportado é recusado. Os objetos ficam abertos para campos novos.",
+  "description": "The registry $GB_HOME/clients.json: each client and its folder. Written in one go (temporary file + swap) under $GB_HOME/.clients.lock by client --action add|remove and checked in code (scripts/getbrolls/clients.py) on every read. Unregistering never deletes the client's folder. The version lives in schema (getbrolls.clients/<n>): absent counts as 1, and a number higher than the supported one is refused. The objects stay open to new fields.",
   "type": "object",
   "required": ["schema", "clients"],
   "properties": {
     "schema": { "const": "getbrolls.clients/1" },
     "clients": {
       "type": "array",
-      "description": "Ordenada por slug; slug nunca se repete (conferido em código).",
+      "description": "Sorted by slug; a slug never repeats (checked in code).",
       "items": {
         "type": "object",
         "required": ["slug", "root", "added"],
@@ -18,12 +18,12 @@
           "root": {
             "type": "string",
             "minLength": 1,
-            "description": "Caminho absoluto e resolvido da pasta do cliente (<raiz>/<slug>) nesta máquina: o que o getbrolls abre."
+            "description": "Absolute and resolved path of the client's folder (<root>/<slug>) on this computer: the one that getbrolls opens."
           },
           "root_typed": {
             "type": "string",
             "minLength": 1,
-            "description": "A mesma pasta como a pessoa a digitou no client --action add (--root mais /<slug>), sem resolver links (absoluta ou começando com ~); é o que client list e client show devolvem, com um problem quando ela hoje leva a outra pasta. Ausente num registro gravado antes deste campo: vale root."
+            "description": "The same folder as the person typed it in client --action add (--root plus /<slug>), without resolving links (absolute or starting with ~); it is what client list and client show return, with a problem when it now leads to another folder. Absent in a registry written before this field: root is used."
           },
           "added": {
             "type": "string",

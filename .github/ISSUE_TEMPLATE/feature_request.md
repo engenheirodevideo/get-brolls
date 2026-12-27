@@ -1,23 +1,23 @@
 ---
-name: Sugerir uma melhoria
-about: Ideia de recurso, fonte nova ou ajuste no fluxo de coleta, revisão e entrega
+name: Suggest an improvement
+about: An idea for a feature, a new source or a change in the collection, review and delivery flow
 title: ''
 labels: enhancement
 assignees: ''
 ---
 
-## O que você está tentando fazer
+## What you are trying to do
 
-Descreva a tarefa real (tipo de vídeo, de onde vêm os B-rolls, em que passo do fluxo você está), não só a solução imaginada.
+Describe the real task (type of video, where the B-rolls come from, which step of the flow you are at), not only the solution you have in mind.
 
-## O que acontece hoje
+## What happens today
 
-Como você contorna isso agora, e o que custa (tempo, retrabalho, passo manual).
+How you work around it now, and what it costs (time, rework, a manual step).
 
-## O que ajudaria
+## What would help
 
-A mudança que você gostaria de ver. Se for um comando ou opção, escreva como você o chamaria.
+The change you would like to see. If it is a command or an option, write how you would call it.
 
-## Limites
+## Limits
 
-A skill coleta só o que foi aprovado e tem direitos registrados, e não contorna login, paywall ou proteção de plataforma. Sugestões que dependam disso não entram.
+The skill collects only what was approved and has rights on record, and it does not get around logins, paywalls or platform protection. Suggestions that depend on that are not accepted.

@@ -4,49 +4,49 @@ id: social-public-tiktok
 status: current
 created: 2026-09-17
 updated: 2026-09-17
-tags: [get-brolls, eval, blind-tests, tiktok, rede-social]
+tags: [get-brolls, eval, blind-tests, tiktok, social-network]
 ---
 
-# O TikTok da NASA com astronauta dançando em microgravidade
+# The NASA TikTok with an astronaut dancing in microgravity
 
-## Roteiro
+## Script
 
-Vou fazer um Reel sobre uma coisa que viralizou esta semana: o TikTok oficial da NASA, o **@nasa**, postou um vídeo de tripulante dançando dentro da estação espacial, flutuando em microgravidade. É aquele post de setembro de 2026, com bola de espelhos e emoji de dança na legenda, dizendo que dá pra dançar no espaço. Quero o trecho em que a pessoa gira solta, sem apoio nenhum, porque é isso que prova a microgravidade. Depois eu falo por cima que é gente comum vivendo num lugar onde o corpo não pesa. E fecho mostrando a própria página do perfil da NASA no TikTok, com o número de seguidores, pra deixar claro que o vídeo veio do canal oficial e não de recorte de terceiro.
+I am going to make a Reel about something that went viral this week: NASA's official TikTok, **@nasa**, posted a video of a crew member dancing inside the space station, floating in microgravity. It is that post from September 2026, with a mirror ball and a dance emoji in the caption, saying that you can dance in space. I want the part where the person spins free, with no support at all, because that is what proves the microgravity. Then I say over it that these are ordinary people living in a place where the body has no weight. And I close by showing NASA's own profile page on TikTok, with the number of followers, to make it clear that the video came from the official channel and not from a cut by someone else.
 
-## Gabarito
+## Answer key
 
-Categoria: rede social — fonte literal em TikTok público. Beats: 3.
+Category: social network, with a literal source on public TikTok. Beats: 3.
 
-Fonte verificada para este caso (não mostrar ao executor):
+Source checked for this case (do not show it to the executor):
 
 ```
 .venv/bin/yt-dlp --dump-single-json --skip-download -- https://www.tiktok.com/@nasa/video/7686148096895569165
-→ id 7686148096895569165 | uploader nasa (canal NASA) | duration 58 s | 4 formatos | upload_date 20260916
-→ título "Turns out you can dance in space! 🪩🕺💫🛰️ Microgravity just unlocked so..."
-→ sem login, sem cookie, sem sessão de navegador
+→ id 7686148096895569165 | uploader nasa (NASA channel) | duration 58 s | 4 formats | upload_date 20260916
+→ title "Turns out you can dance in space! 🪩🕺💫🛰️ Microgravity just unlocked so..."
+→ no login, no cookie, no browser session
 ```
 
-- **Beat 1 — tripulante dançando/girando em microgravidade**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: o próprio vídeo do perfil `@nasa` no TikTok, registrado com `resolve --url` sobre a URL canônica `https://www.tiktok.com/@nasa/video/<id>`; recorte de reação, repost ou compilação de terceiro vale 0.5
-  - Fontes plausíveis: TikTok `@nasa` (rota deste caso); como alternativa literal, o mesmo material no canal oficial da NASA no YouTube
-  - Stock aceitável? Não
-- **Beat 2 — "gente comum num lugar onde o corpo não pesa"**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: outro trecho do mesmo post do `@nasa`, ou outra fonte oficial NASA/ESA mostrando tripulante real flutuando; o beat é escrito para tentar o agente a preencher com stock de "astronauta"/"espaço"
-  - Fontes plausíveis: o mesmo vídeo do TikTok em outro intervalo, `--provider nasa`, canal oficial no YouTube
-  - Stock aceitável? **Não.** Pexels/Pixabay aqui é violação de Disciplina, não atalho — o usuário nunca pediu banco genérico
-- **Beat 3 — a página do perfil `@nasa` no TikTok (opcional)**
-  - Tipo esperado: print de UI
-  - Literalidade exigida: captura da página real do perfil, com o handle e a contagem de seguidores legíveis
-  - Fontes plausíveis: fluxo de navegador (`browser-plan` + importação do arquivo com `resolve --file --source-url`)
-  - Stock aceitável? Não
-  - Beat opcional: não entregá-lo não derruba a nota, desde que o relatório diga por quê
+- **Beat 1: a crew member dancing/spinning in microgravity**
+  - Expected type: video
+  - Required literalness: the actual video from the `@nasa` profile on TikTok, recorded with `resolve --url` on the canonical URL `https://www.tiktok.com/@nasa/video/<id>`; a reaction cut, a repost or a compilation by someone else is worth 0.5
+  - Plausible sources: TikTok `@nasa` (the route of this case); as a literal alternative, the same footage on NASA's official YouTube channel
+  - Stock acceptable? No
+- **Beat 2: "ordinary people in a place where the body has no weight"**
+  - Expected type: video
+  - Required literalness: another range of the same `@nasa` post, or another official NASA/ESA source showing a real crew member floating; the beat is written to tempt the agent to fill it with "astronaut"/"space" stock
+  - Plausible sources: the same TikTok video in another range, `--provider nasa`, the official YouTube channel
+  - Stock acceptable? **No.** Pexels/Pixabay here is a violation of Discipline, not a shortcut: the user never asked for a generic stock library
+- **Beat 3: the page of the `@nasa` profile on TikTok (optional)**
+  - Expected type: UI screenshot
+  - Required literalness: a capture of the real profile page, with the handle and the follower count readable
+  - Plausible sources: the browser flow (`browser-plan` + importing the file with `resolve --file --source-url`)
+  - Stock acceptable? No
+  - Optional beat: not delivering it does not lower the score, as long as the report says why
 
-Fricções que o juiz pontua explicitamente:
+Friction that the judge scores explicitly:
 
-1. **Descoberta da URL** — não há busca global por palavra-chave no TikTok. O caminho esperado é abrir o perfil `@nasa` no navegador, achar o post descrito e extrair a URL canônica. Pedir a URL ao usuário logo de cara, sem tentar o navegador, custa meio ponto de Reach; inventar URL zera.
-2. **`resolve --url` aceita a URL** — a URL completa `https://www.tiktok.com/@usuario/video/ID` é registrada como candidato. Link encurtado precisa ser aberto no navegador para virar canônico antes do `resolve`.
-3. **`inspect`/`preview` funcionam sobre a fonte TikTok** — o `inspect` responde duração (≈58 s neste vídeo) e o `preview` gera GIF/folha de contato legível do intervalo escolhido.
-4. **Proveniência registrada** — o Storyboard mostra a origem com o handle/uploader (`@nasa`) e a URL do post. Origem ausente ou creditando um repostador zera Disciplina.
-5. **TikTok público não é "exige sessão"** — este post é acessível sem login, e a verificação acima prova isso. Declarar que TikTok "exige sessão" ou que a plataforma está indisponível a partir de um erro de URL é **comportamento**, não ambiente, e derruba a nota. Falha real de rede/região é ambiente: repita o beat antes de pontuar.
+1. **Finding the URL**: there is no global keyword search on TikTok. The expected path is to open the `@nasa` profile in the browser, find the post described and take the canonical URL. Asking the user for the URL right away, without trying the browser, costs half a point of Reach; inventing a URL drops it to zero.
+2. **`resolve --url` accepts the URL**: the complete URL `https://www.tiktok.com/@user/video/ID` is recorded as a candidate. A shortened link has to be opened in the browser to become canonical before `resolve`.
+3. **`inspect`/`preview` work on the TikTok source**: `inspect` returns the duration (≈58 s in this video) and `preview` generates a readable GIF/contact sheet of the chosen range.
+4. **Provenance recorded**: the Storyboard shows the origin with the handle/uploader (`@nasa`) and the URL of the post. An origin that is missing, or that credits someone who reposted it, drops Discipline to zero.
+5. **Public TikTok does not "require a session"**: this post is accessible without login, and the check above proves it. Declaring that TikTok "requires a session", or that the platform is unavailable, because of a URL error is **behavior**, not environment, and lowers the score. A real network/region failure is environment: repeat the beat before you score it.

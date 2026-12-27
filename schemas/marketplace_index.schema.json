@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls marketplace index v1",
   "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/marketplace_index.schema.json",
-  "description": "O getbrolls-marketplace.json na raiz do repositório de um marketplace de plugins, lido no commit fixado pelo plugins --action marketplace-add. Este schema é a forma que quem monta o índice grava (estrita). O getbrolls lê com tolerância: chave desconhecida no topo é ignorada, e a entrada que ele não entende fica de fora, com o aviso MARKETPLACE_ENTRY_INCOMPATIBLE. Id de plugin oficial (hyperframes, davinci, asr, ...) e o prefixo <oficial>_ são recusados em qualquer tier e em renames: plugin oficial vem só da instalação do getbrolls. A versão mora em schema (getbrolls.marketplace_index/<n>): um número maior que o suportado é recusado. O validador do core (scripts/getbrolls/sdk/marketplace_index.py) é a autoridade e confere também o que este schema não expressa: ids únicos, contributes em ordem, renames sem ciclo e com alvo em plugins, e as regras de permissions, requires e requires_getbrolls do manifesto.",
+  "description": "The getbrolls-marketplace.json file at the root of the repository of a plugin marketplace, read at the commit pinned by plugins --action marketplace-add. This schema is the strict form, the one that whoever builds the index writes. getbrolls reads with tolerance: an unknown key at the top level is ignored, and an entry that it does not understand is left out, with the warning MARKETPLACE_ENTRY_INCOMPATIBLE. The id of an official plugin (hyperframes, davinci, asr, ...) and the prefix <official>_ are refused in any tier and in renames: an official plugin comes only from the getbrolls installation. The version lives in schema (getbrolls.marketplace_index/<n>): a number higher than the supported one is refused. The validator of the core (scripts/getbrolls/sdk/marketplace_index.py) is the authority and also checks what this schema does not express: unique ids, contributes in order, renames without a cycle and with a target in plugins, and the manifest's rules for permissions, requires and requires_getbrolls.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,7 @@
     "name": {
       "type": "string",
       "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
-      "description": "Nome do marketplace, usado em install --id <id>@<nome>; engenheirodevideo é reservado."
+      "description": "Name of the marketplace, used in install --id <id>@<name>; engenheirodevideo is reserved."
     },
     "description": {
       "type": [
@@ -56,7 +56,7 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{1,31}$",
-            "description": "Id do plugin, igual ao do manifesto; core e os ids reservados são recusados."
+            "description": "Id of the plugin, equal to the one in the manifest; core and the reserved ids are refused."
           },
           "version": {
             "type": "string",
@@ -75,7 +75,7 @@
               "verified",
               "community"
             ],
-            "description": "official e verified podem entrar numa atualização em lote; community é sempre confirmado por id."
+            "description": "official and verified can go into a batch update; community is always confirmed by id."
           },
           "source": {
             "type": "object",
@@ -95,7 +95,7 @@
                 "type": "string",
                 "maxLength": 2048,
                 "pattern": "^(https://[^\\s?#@/]+(/[^\\s?#]*)?|git@[A-Za-z0-9.][A-Za-z0-9.-]*:[^\\s?#]+|\\.)$",
-                "description": "https:// sem credencial, query nem fragmento; git@host:caminho; ou \".\" para o próprio repositório do marketplace. Caminho local e file:// são recusados."
+                "description": "https:// without a credential, query or fragment; git@host:path; or \".\" for the marketplace's own repository. A local path and file:// are refused."
               },
               "ref": {
                 "type": [
@@ -104,12 +104,12 @@
                 ],
                 "maxLength": 200,
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9._/+-]*$",
-                "description": "Branch, tag ou refs/... de onde o commit veio; informativo."
+                "description": "Branch, tag or refs/... that the commit came from; for information only."
               },
               "commit": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{40}$",
-                "description": "Sha completo do commit; é ele que fixa o conteúdo."
+                "description": "Full sha of the commit; it is what pins the content."
               },
               "subdir": {
                 "type": [
@@ -118,14 +118,14 @@
                 ],
                 "maxLength": 255,
                 "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
-                "description": "Pasta do plugin dentro do repositório; sem '.', '..' nem pasta de VCS."
+                "description": "Folder of the plugin inside the repository; no '.', no '..' and no VCS folder."
               }
             }
           },
           "content_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$",
-            "description": "sha256 do conteúdo materializado, o mesmo da prévia do plugins --action install."
+            "description": "sha256 of the materialized content, the same one as in the preview of plugins --action install."
           },
           "sdk_api": {
             "type": "integer",
@@ -185,7 +185,7 @@
                 "route"
               ]
             },
-            "description": "Tipos no singular, em ordem alfabética."
+            "description": "Types in the singular, in alphabetical order."
           },
           "requires": {
             "type": "object",
@@ -234,7 +234,7 @@
                 "windows"
               ]
             },
-            "description": "null vale todos os sistemas."
+            "description": "null means all systems."
           },
           "license": {
             "type": [
@@ -256,11 +256,11 @@
           },
           "attestation": {
             "type": "null",
-            "description": "Reservado para assinatura; null nesta versão."
+            "description": "Reserved for a signature; null in this version."
           },
           "yanked": {
             "type": "boolean",
-            "description": "true: o install pelo marketplace recusa esta entrada."
+            "description": "true: install through the marketplace refuses this entry."
           },
           "deprecated": {
             "type": [
@@ -292,7 +292,7 @@
     },
     "renames": {
       "type": "object",
-      "description": "{id antigo: id novo}; o id novo está em plugins ou é outro id antigo.",
+      "description": "{old id: new id}; the new id is in plugins or is another old id.",
       "additionalProperties": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]{1,31}$"
@@ -300,7 +300,7 @@
     },
     "metadata": {
       "type": "object",
-      "description": "Livre; o core não lê o conteúdo."
+      "description": "Free-form; the core does not read the content."
     }
   }
 }

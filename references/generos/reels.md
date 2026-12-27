@@ -3,17 +3,17 @@ type: reference
 status: current
 created: 2026-09-25
 updated: 2026-09-25
-tags: [get-brolls, roteiro, reels, copy]
+tags: [get-brolls, script, reels, copy]
 ---
 
 # Reels (9:16, 15–60 s)
 
-O esqueleto do `roteiro --action new --genero reels` traz quatro cenas: Gancho, Problema, Prova e CTA. Formato das cenas e diretivas: [`../roteiro.md`](../roteiro.md).
+The starter text of `roteiro --action new --genero reels` has four scenes: Hook, Problem, Proof and CTA. Scene format and directives: [`../roteiro.md`](../roteiro.md).
 
-- **Gancho (até 3 s):** uma frase que promete ou contradiz. Sem "oi, pessoal".
-- **Uma ideia por cena.** Cena com mais de duas frases vira duas.
-- **O b-roll mostra o que a fala diz**, literal primeiro (a mesma regra da coleta).
-- **Prova antes do CTA:** tela, número verificável ou demonstração — nunca inventado.
-- **CTA explícito:** o que a pessoa faz agora, em uma frase.
-- Legenda ligada por padrão (`legenda: true`): escreva frases curtas.
-- Duração: acrescente `duracao_alvo_s` ao frontmatter (ex.: `duracao_alvo_s: 45`); o `check` avisa quando a soma das cenas passa.
+- **Hook (up to 3 s):** one sentence that promises or contradicts. No "hi, everyone".
+- **One idea per scene.** A scene with more than two sentences becomes two scenes.
+- **The B-roll shows what the line says**, literal first (the same rule as in collection).
+- **Proof before the CTA:** a screen, a number that can be checked or a demonstration, never made up.
+- **Explicit CTA:** what the person does now, in one sentence.
+- Captions are on by default (`legenda: true`): write short sentences.
+- Duration: add `duracao_alvo_s` to the frontmatter (for example, `duracao_alvo_s: 45`); `check` warns when the total of the scenes goes over it.

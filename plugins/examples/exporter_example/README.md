@@ -1,51 +1,51 @@
-# Exemplo de exportador (`exporter_example`)
+# Example exporter (`exporter_example`)
 
-Plugin de exemplo do SDK do getbrolls: o menor exportador útil. O exportador `exporter_example`
-transforma o roteiro revisado e sincronizado numa lista de cortes:
+Example plugin for the getbrolls SDK: the smallest useful exporter. The exporter `exporter_example`
+turns the reviewed and synced script into a cut list:
 
-- `cortes.csv`: planilha CSV com `;` e BOM (abre no Excel em português), uma linha por cena, com início e
-  duração em segundos, o layout, o título e a fala;
-- `EXPORT.md`: o tema, as cenas e as pendências do plano.
+- `cortes.csv`: a CSV spreadsheet with `;` and a BOM (it opens in Excel set to Portuguese), one row per scene,
+  with start and duration in seconds, the layout, the title and the script line;
+- `EXPORT.md`: the topic, the scenes and the open items of the plan.
 
-É uma função pura: recebe o plano de export do core (`export_version` 2) e devolve texto. Não pede
-mídia, não usa rede, não lê pasta nenhuma e não tem permissão nenhuma; quem grava a pasta em
-`exports/exporter_example/NNN/` é o core. Use como ponto de partida para um exportador do seu editor
-(veja [`SDK.md#exportadores`](../../../docs/SDK.md#exportadores)).
+It is a pure function: it receives the export plan from the core (`export_version` 2) and returns text. It
+asks for no media, uses no network, reads no folder and has no permissions; the core is the one that writes
+the folder in `exports/exporter_example/NNN/`. Use it as a starting point for an exporter for your editor
+(see [`SDK.md#exporters`](../../../docs/SDK.md#exporters)).
 
-Todo texto do plano é dado não confiável: no CSV, uma célula que começaria por `=`, `+`, `-` ou `@`
-ganha um apóstrofo na frente (a planilha não a lê como fórmula) e nunca quebra a linha (sequências de
-espaço, tab e quebra de linha na `fala` e no título viram um espaço só); no
-`EXPORT.md`, a marcação sai escapada.
+All text in the plan is untrusted data. In the CSV, a cell that would start with `=`, `+`, `-` or `@` gets an
+apostrophe in front (the spreadsheet does not read it as a formula) and never breaks the row (runs of
+spaces, tabs and line breaks in the `fala` column and in the title become a single space). In `EXPORT.md`,
+the markup comes out escaped.
 
-## Instalação
+## Installation
 
-O exemplo vem dentro da instalação do getbrolls, em `plugins/examples/exporter_example` da pasta de dados
-dela: o `install.data_root` que o `doctor` mostra (num clone ou no plugin do Claude Code, a própria raiz da
-instalação; no pacote, a pasta `_data` dele). Passe o caminho absoluto em `--source`, de qualquer pasta. No
-pacote:
+The example ships inside the getbrolls installation, in `plugins/examples/exporter_example` of its data
+folder: the `install.data_root` that `doctor` shows (in a clone or in the Claude Code plugin, the root of the
+installation itself; in the package, its `_data` folder). Pass the absolute path in `--source`, from any
+folder. In the package:
 
 ```sh
 getbrolls plugins --action install --source <install.data_root>/plugins/examples/exporter_example
-getbrolls plugins --action install --source <install.data_root>/plugins/examples/exporter_example --yes --expect <sha256 da prévia>
+getbrolls plugins --action install --source <install.data_root>/plugins/examples/exporter_example --yes --expect <sha256 from the preview>
 ```
 
-O primeiro só mostra o manifesto, as permissões, a origem e o `sha256` do conteúdo. Depois de ler o código e
-as permissões, o segundo instala e habilita.
+The first one only shows the manifest, the permissions, the origin and the content `sha256`. After you read
+the code and the permissions, the second one installs and enables the plugin.
 
-Num clone ou no plugin, rode o script da própria instalação pelo caminho absoluto dela (e troque
-`getbrolls` por ele nos comandos abaixo):
+In a clone or in the plugin, run the script of the installation itself by its absolute path (and use it in
+place of `getbrolls` in the commands below):
 
 ```sh
-python3 <raiz da instalação>/scripts/gb.py plugins --action install --source <raiz da instalação>/plugins/examples/exporter_example
+python3 <installation root>/scripts/gb.py plugins --action install --source <installation root>/plugins/examples/exporter_example
 ```
 
-## Uso
+## Usage
 
-Com o roteiro revisado e sincronizado:
+With the script reviewed and synced:
 
 ```sh
-getbrolls export --to exporter_example --project <projeto>
+getbrolls export --to exporter_example --project <project>
 ```
 
-O resultado fica em `exports/exporter_example/NNN/`, com o plano exato que o exportador recebeu
+The result goes to `exports/exporter_example/NNN/`, with the exact plan that the exporter received
 (`getbrolls-plan.json`).

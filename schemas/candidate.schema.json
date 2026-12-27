@@ -29,7 +29,7 @@
     "provider": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{1,31}$",
-      "description": "Nome da fonte no registro (built-in ou plugin habilitado)."
+      "description": "Name of the source in the registry (built in, or an enabled plugin)."
     },
     "source_id": {
       "type": "string"
@@ -145,7 +145,7 @@
       }
     },
     "delivery": {
-      "description": "Camada derivada escrita por `deliver`. `path` é relativo à RAIZ DO PROJETO (começa em `entrega/`), ao contrário de `output.path`, que é relativo a `brolls/`. `method` diz como o arquivo foi ligado ao original.",
+      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts with `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original.",
       "type": [
         "object",
         "null"
@@ -171,7 +171,7 @@
           ]
         },
         "sheet_sha256": {
-          "description": "sha256 do contact sheet que `deliver` entregou ao lado da mídia. Só um sheet de `entrega/` que ainda tem esses bytes é trocado pela prévia nova; outro conteúdo é edição da pessoa e vira conflito. Ausente quando o item não tem sheet ou foi entregue por versão anterior.",
+          "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
           "type": "string"
         }
       }
@@ -216,7 +216,7 @@
         "evidence": { "type": "array", "items": { "type": "string" } },
         "referer": {
           "type": "string",
-          "description": "Página HTTPS de onde veio o vídeo (player embutido ou `resolve --referer`), sem query nem fragmento; vai como `--referer` ao yt-dlp."
+          "description": "HTTPS page that the video came from (embedded player or `resolve --referer`), without query or fragment; it goes to yt-dlp as `--referer`."
         }
       }
     },
@@ -242,7 +242,7 @@
     "full_preview_media": { "type": "object" },
     "ext": {
       "type": "object",
-      "description": "Dados de plugins, uma chave por id de plugin: reservado para versões futuras; ignorado pelo runtime atual.",
+      "description": "Plugin data, one key per plugin id: reserved for future versions; ignored by the current runtime.",
       "additionalProperties": { "type": "object" }
     }
   }

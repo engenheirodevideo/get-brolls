@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls export plan v2",
   "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/export_plan.schema.json",
-  "description": "O que o core entrega a um exporter. Documental e testado: a gramática dos ids de mídia e as referências cruzadas (toda mídia citada existe em media) são conferidas em código (export_plan.check_refs), porque este subconjunto de JSON Schema não tem propertyNames nem patternProperties. Todo texto é cru e não confiável, inclusive credit (nunca pré-escapado pelo core, de fonte nenhuma): o exporter escapa no formato dele. Nenhum valor é caminho absoluto. Evolução: todo objeto deste schema fica aberto, porque pode ganhar campos. O exporter ignora chave desconhecida em qualquer nível; valor de enum que ele não conhece é não suportado, com PluginError claro, e um problem desconhecido vale como indisponível. O exporter recusa export_version que não conhece, também com PluginError. Campo novo opcional ou null e valor novo de enum são mudanças aditivas: não sobem export_version. Depois da 2.6.0, campo novo entra neste schema fora de required, para um plano gravado por uma versão anterior continuar válido; os testes do core conferem a saída com uma variante fechada, que exige todos os campos. Remover, renomear ou mudar o significado de um campo sobe export_version. export_version é o contrato entre o core e o exporter; plan_version é o formato do plano de cena do roteiro, de onde vêm as cenas.",
+  "description": "What the core hands to an exporter. For documentation, and tested: the grammar of the media ids and the cross references (all the media mentioned exists in media) are checked in code (export_plan.check_refs), because this subset of JSON Schema has no propertyNames or patternProperties. All text is raw and not trusted, including credit (never escaped in advance by the core, from any source): the exporter escapes it for its own format. No value is an absolute path. Evolution: every object in this schema stays open, because it can gain fields. The exporter ignores unknown keys at any level; an enum value that it does not know is not supported, with a clear PluginError, and an unknown problem counts as unavailable. The exporter refuses an export_version that it does not know, also with PluginError. A new field that is optional or null and a new enum value are additive changes: they do not raise export_version. After 2.6.0, a new field enters this schema outside required, so that a plan written by an earlier version stays valid; the core tests check the output with a closed variant, which requires every field. Removing, renaming or changing the meaning of a field raises export_version. export_version is the contract between the core and the exporter; plan_version is the format of the script's scene plan, where the scenes come from.",
   "type": "object",
   "required": ["export_version", "exporter", "out_dir", "generated_at", "getbrolls_version", "plan_version", "meta", "total_s", "timing", "scenes", "media", "warnings"],
   "properties": {
@@ -15,7 +15,7 @@
       "type": "integer",
       "minimum": 3,
       "default": 3,
-      "description": "Informativo; o exporter não deve recusar por ele. minimum é o piso aceito (um plano gravado por versão anterior continua válido); default é a versão corrente do plano que o core grava."
+      "description": "For information; the exporter must not refuse because of it. minimum is the accepted floor (a plan written by an earlier version stays valid); default is the current version of the plan that the core writes."
     },
     "meta": {
       "type": "object",
@@ -26,12 +26,12 @@
         "duracao_alvo_s": { "type": ["integer", "null"] },
         "genero": { "type": "string" },
         "tema": { "type": "string" },
-        "projeto_id": { "type": ["string", "null"], "maxLength": 64, "description": "Id do projeto, o mesmo project_id de brolls/manifest.json; continua o mesmo quando a pasta é copiada. O export só lê o id: null quando o projeto ainda não tem um." },
-        "cliente": { "type": ["string", "null"], "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "Slug do cliente, vindo do frontmatter do roteiro; null quando o roteiro não diz." },
-        "estilo": { "type": ["string", "null"], "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "Slug do estilo, vindo do cabeçalho estilo: do roteiro; null quando o roteiro não diz. Nenhum exporter o aplica ainda." },
+        "projeto_id": { "type": ["string", "null"], "maxLength": 64, "description": "Project id, the same project_id as in brolls/manifest.json; it stays the same when the folder is copied. The export only reads the id: null when the project does not have one yet." },
+        "cliente": { "type": ["string", "null"], "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "Slug of the client, from the script's frontmatter; null when the script does not say." },
+        "estilo": { "type": ["string", "null"], "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "Slug of the style, from the estilo: header of the script; null when the script does not say. No exporter applies it yet." },
         "fps": {
           "type": ["object", "null"],
-          "description": "Base de tempo como fração de quadros por segundo: 30 é {num: 30, den: 1}, 29,97 é {num: 30000, den: 1001}. null = o exporter usa o padrão dele.",
+          "description": "Time base as a fraction of frames per second: 30 is {num: 30, den: 1}, 29.97 is {num: 30000, den: 1001}. null = the exporter uses its own default.",
           "required": ["num", "den"],
           "properties": {
             "num": { "type": "integer", "minimum": 1 },
@@ -40,7 +40,7 @@
         },
         "canvas": {
           "type": ["object", "null"],
-          "description": "Tamanho do quadro em pixels. null = o exporter decide pelo aspecto.",
+          "description": "Frame size in pixels. null = the exporter decides from the aspect ratio.",
           "required": ["width", "height"],
           "properties": {
             "width": { "type": "integer", "minimum": 1 },
@@ -127,7 +127,7 @@
                 "name": { "type": ["string", "null"] },
                 "media_id": { "type": ["string", "null"], "maxLength": 200 },
                 "component_status": { "enum": ["found", "pending", "invalid", null] },
-                "ref": { "type": ["string", "null"], "description": "Id do item de catálogo que implementa a camada, no formato <escopo>/<categoria>/<nome>. Reservado: sempre null nesta versão." }
+                "ref": { "type": ["string", "null"], "description": "Id of the catalog item that implements the layer, in the format <scope>/<category>/<name>. Reserved: always null in this version." }
               }
             }
           },
@@ -148,7 +148,7 @@
               }
             }
           },
-          "direction": { "type": "array", "description": "Intenções de direção da cena (transição, ritmo, velocidade). Reservado: sempre vazio nesta versão." },
+          "direction": { "type": "array", "description": "Direction intents of the scene (transition, pacing, speed). Reserved: always empty in this version." },
           "speech_clean": { "type": "string" },
           "notes": { "type": "array", "items": { "type": "string" } },
           "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
@@ -157,7 +157,7 @@
     },
     "media": {
       "type": "object",
-      "description": "Chave = id lógico: clip:<candidato> | aroll:<cNN[-lado][-take]> | asset:<tipo>:<nome dobrado> | plugin:<plugin_id>:<tipo>:<nome dobrado>; até 200 caracteres, sem barra, contrabarra, espaço nem controle.",
+      "description": "Key = logical id: clip:<candidate> | aroll:<cNN[-side][-take]> | asset:<type>:<folded name> | plugin:<plugin_id>:<type>:<folded name>; up to 200 characters, without a slash, backslash, space or control character.",
       "additionalProperties": {
         "type": "object",
         "required": ["kind", "source", "store", "origin", "ext", "available", "problem", "has_audio", "sha256", "duration_s", "width", "height", "credit", "expected"],
@@ -165,7 +165,7 @@
           "kind": { "enum": ["video", "image", "audio"] },
           "source": { "enum": ["clip", "aroll", "asset", "plugin_store"] },
           "store": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
-          "origin": { "enum": ["project", "personal", "client", null], "description": "De onde veio o componente: project, personal (biblioteca pessoal) ou client (reservado para a biblioteca do cliente, sem uso nesta versão); a ordem de busca será projeto, cliente, pessoal, host. null para clipe e mídia de plugin." },
+          "origin": { "enum": ["project", "personal", "client", null], "description": "Where the component came from: project, personal (personal library) or client (reserved for the client library, not used in this version); the search order will be project, client, personal, host. null for a clip and for plugin media." },
           "ext": { "type": ["string", "null"], "pattern": "^\\.[a-z0-9]{1,8}$" },
           "available": { "type": "boolean" },
           "problem": { "enum": ["missing", "unreadable", "no_ffprobe", "link", "changed", null] },

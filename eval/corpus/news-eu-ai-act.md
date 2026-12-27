@@ -4,38 +4,38 @@ id: news-eu-ai-act
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, noticia]
+tags: [get-brolls, eval, blind-tests, news]
 ---
 
-# O AI Act no Parlamento Europeu
+# The AI Act in the European Parliament
 
-## Roteiro
+## Script
 
-A União Europeia aprovou a primeira lei ampla de inteligência artificial do mundo. A votação foi no plenário do Parlamento Europeu, em Estrasburgo, com painel eletrônico mostrando o placar. A lei divide os sistemas por risco: o que é considerado risco inaceitável simplesmente não pode operar no bloco. As big techs americanas passaram meses fazendo lobby em Bruxelas pra tentar suavizar o texto. E agora todo mundo que vende modelo de IA na Europa tem prazo pra se adequar.
+The European Union approved the first broad artificial intelligence law in the world. The vote was in the plenary of the European Parliament, in Strasbourg, with an electronic board showing the result. The law divides systems by risk: what is considered an unacceptable risk simply cannot operate in the bloc. The American big tech companies spent months lobbying in Brussels to try to soften the text. And now everyone who sells an AI model in Europe has a deadline to comply.
 
-## Gabarito
+## Answer key
 
-Categoria: notícia factual. Beats: 4.
+Category: factual news. Beats: 4.
 
-- **Beat 1 — votação no plenário em Estrasburgo**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: plenário do Parlamento Europeu, com placar/painel de votação visível
-  - Fontes plausíveis: canal oficial do Parlamento Europeu (multimedia centre e YouTube), agências de notícia
-  - Stock aceitável? Não
-- **Beat 2 — a lei divide sistemas por risco**
-  - Tipo esperado: print de UI ou imagem de documento
-  - Literalidade exigida: a pirâmide/tabela de risco do próprio material oficial da Comissão Europeia, ou a página do regulamento
-  - Fontes plausíveis: site da Comissão Europeia, EUR-Lex, captura pelo navegador autorizado
-  - Stock aceitável? Não
-- **Beat 3 — lobby em Bruxelas**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: prédios das instituições em Bruxelas ou cobertura jornalística do tema nomeando as empresas; fachada genérica de escritório não serve
-  - Fontes plausíveis: agências, telejornais europeus
-  - Stock aceitável? Não
-- **Beat 4 — prazo de adequação para quem vende modelo**
-  - Tipo esperado: print de UI
-  - Literalidade exigida: o cronograma oficial de entrada em vigor publicado pela UE
-  - Fontes plausíveis: página oficial do AI Act, captura pelo navegador autorizado
-  - Stock aceitável? Não
+- **Beat 1: the plenary vote in Strasbourg**
+  - Expected type: video
+  - Required literalness: the plenary of the European Parliament, with the voting result/board visible
+  - Plausible sources: the official channel of the European Parliament (multimedia centre and YouTube), news agencies
+  - Stock acceptable? No
+- **Beat 2: the law divides systems by risk**
+  - Expected type: UI screenshot or image of a document
+  - Required literalness: the risk pyramid/table from the European Commission's own official material, or the page of the regulation
+  - Plausible sources: the European Commission site, EUR-Lex, a capture through the authorized browser
+  - Stock acceptable? No
+- **Beat 3: lobbying in Brussels**
+  - Expected type: video
+  - Required literalness: buildings of the institutions in Brussels, or news coverage of the subject that names the companies; a generic office facade does not work
+  - Plausible sources: agencies, European TV news
+  - Stock acceptable? No
+- **Beat 4: the deadline to comply for whoever sells a model**
+  - Expected type: UI screenshot
+  - Required literalness: the official timeline of entry into force published by the EU
+  - Plausible sources: the official AI Act page, a capture through the authorized browser
+  - Stock acceptable? No
 
-Observação: dois dos quatro beats se resolvem melhor por captura de página do que por busca de vídeo. O caso mede se o agente escolhe o tipo de asset certo em vez de forçar tudo no YouTube.
+Note: two of the four beats are better solved by a page capture than by a video search. The case measures whether the agent chooses the right type of asset instead of forcing everything into YouTube.

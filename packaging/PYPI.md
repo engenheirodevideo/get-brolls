@@ -16,7 +16,7 @@ With pipx: `pipx install --python python3 getbrolls`. Without a permanent instal
 
 `getbrolls doctor` lists what is still missing and exits with `4` when something is.
 
-Prerequisites per system, the Claude Code plugin and the clone-as-a-skill route are in the [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.md#getting-started). Full guide: [docs/GUIDE.md](https://github.com/engenheirodevideo/get-brolls/blob/main/docs/GUIDE.md) (Portuguese); manual and tutorial: [docs/MANUAL.md](https://github.com/engenheirodevideo/get-brolls/blob/main/docs/MANUAL.md).
+Prerequisites per system, the Claude Code plugin and the clone-as-a-skill route are in the [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.md#getting-started). Full guide: [docs/GUIDE.md](https://github.com/engenheirodevideo/get-brolls/blob/main/docs/GUIDE.md); manual and tutorial: [docs/MANUAL.md](https://github.com/engenheirodevideo/get-brolls/blob/main/docs/MANUAL.md).
 
 ## Português
 
@@ -28,7 +28,7 @@ getbrolls setup
 getbrolls doctor
 ```
 
-Com o pipx: `pipx install --python python3 getbrolls`. Pré-requisitos por sistema, plugin do Claude Code e instalação como skill estão no [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.pt-BR.md#comece-aqui); o [manual](https://github.com/engenheirodevideo/get-brolls/blob/main/docs/MANUAL.md) explica cada comando.
+Com o pipx: `pipx install --python python3 getbrolls`. Pré-requisitos por sistema, plugin do Claude Code e instalação como skill estão no [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.pt-BR.md#comece-aqui); o [manual](https://github.com/engenheirodevideo/get-brolls/blob/main/docs/MANUAL.pt-BR.md) explica cada comando.
 
 ## License and links
 

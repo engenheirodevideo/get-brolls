@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls client folder v1",
   "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/client.schema.json",
-  "description": "O arquivo client.json da pasta de um cliente (<raiz>/<cliente>/client.json), ao lado de assets/<tipo>/, projetos/ e templates/. Gravado pelo client --action add e conferido em código (scripts/getbrolls/clients.py) a cada leitura. A versão mora em schema (getbrolls.client/<n>): ausente vale 1, e um número maior que o suportado é recusado. Os objetos ficam abertos para campos novos.",
+  "description": "The client.json file in a client's folder (<root>/<client>/client.json), next to assets/<type>/, projetos/ and templates/. Written by client --action add and checked in code (scripts/getbrolls/clients.py) on every read. The version lives in schema (getbrolls.client/<n>): absent counts as 1, and a number higher than the supported one is refused. The objects stay open to new fields.",
   "type": "object",
   "required": ["schema", "slug", "name", "created"],
   "properties": {
@@ -11,16 +11,16 @@
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
       "maxLength": 64,
-      "description": "Slug do cliente, igual ao nome da pasta e ao do registro; a mesma regra de cliente no frontmatter do roteiro."
+      "description": "Slug of the client, the same as the name of the folder and the one in the registry; the same rule as cliente in the script's frontmatter."
     },
-    "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Nome de exibição; sem --name, o slug." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Display name; without --name, the slug." },
     "created": {
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
     },
     "defaults": {
       "type": "object",
-      "description": "Padrões do cliente para projetos novos; vazio quando ninguém definiu. Todos opcionais.",
+      "description": "The client's defaults for new projects; empty when nobody set any. All optional.",
       "properties": {
         "aspecto": { "enum": ["9:16", "16:9"] },
         "canvas": {
@@ -33,7 +33,7 @@
         },
         "fps": {
           "type": ["object", "null"],
-          "description": "Fração de quadros por segundo: 29,97 é {num: 30000, den: 1001}.",
+          "description": "Frames per second as a fraction: 29.97 is {num: 30000, den: 1001}.",
           "required": ["num", "den"],
           "properties": {
             "num": { "type": "integer", "minimum": 1 },

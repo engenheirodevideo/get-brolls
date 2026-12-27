@@ -3,85 +3,85 @@ type: reference
 status: current
 created: 2026-09-17
 updated: 2026-09-17
-tags: [get-brolls, brief, entrevista, onboarding]
+tags: [get-brolls, brief, interview, onboarding]
 ---
 
-# Entrevista de brief — 7 perguntas, uma de cada vez
+# Brief interview: 7 questions, one at a time
 
-Para quando o projeto ainda não tem `BRIEF.md` e alguém pediu b-roll. O objetivo é sair com um brief válido, não com um formulário preenchido. **Uma pergunta por mensagem**, teto de sete no total. Ninguém é obrigado a responder tudo: com as perguntas 1, 3 e 7 respondidas já dá para escrever o arquivo.
+For when the project has no `BRIEF.md` yet and someone asked for B-roll. The goal is to come out with a valid brief, not with a completed form. **One question per message**, with a limit of seven in total. Nobody has to answer everything: with questions 1, 3 and 7 answered, you can already write the file.
 
-## As perguntas, na ordem
+## The questions, in order
 
-1. **Qual é o vídeo e o que ele precisa provar?** → `video.title`, `video.objective`. Obrigatória.
-2. **Para quem é, e onde vai ser publicado?** → `video.audience`, `video.delivery.platform`, `video.delivery.format`.
-3. **Cola a narração, ou me diz os momentos em ordem.** → `beats[].narration`. Obrigatória. Segmente você mesmo e confirme a divisão **uma vez** ("ficaram 6 trechos, começando em X e terminando em Y — fecha?"), sem pedir aprovação beat a beat.
-4. **Neste trecho aqui, o que precisa aparecer?** → `beats[].target`. Só para os beats em que o alvo não sai sozinho da fala. Se a narração diz "o foguete da NASA subindo", o alvo é óbvio: não pergunte.
-5. **Você tem material próprio ou links que já quer usar?** → acrescenta `local` a `allowed_sources` do beat e vira `resolve --file` ou `resolve --url` depois.
-6. **Quando não existir registro real do que a fala cita, pode entrar material de banco (Pexels/Pixabay)?** → `rights.stock_allowed`, e `stock` nos beats. Pergunta **global**, uma vez só para o vídeo inteiro.
-7. **Quem assina a responsabilidade pelo uso desse material?** → `rights.posture`. Obrigatória. `per_item_evidence` = a pessoa confere fonte por fonte; `user_declaration` = alguém declara e assume, e aí o RULES.md precisa ter nome e frase (`init-rules --mode user_declaration --responsible "NOME" --declaration "frase" --force`).
+1. **What is the video, and what does it have to prove?** → `video.title`, `video.objective`. Required.
+2. **Who is it for, and where will it be published?** → `video.audience`, `video.delivery.platform`, `video.delivery.format`.
+3. **Paste the narration, or tell me the moments in order.** → `beats[].narration`. Required. Divide it yourself and confirm the division **once** ("that gives 6 parts, starting at X and ending at Y. Does that work?"), without asking for approval beat by beat.
+4. **In this part here, what has to appear?** → `beats[].target`. Only for the beats where the target does not come out of the line on its own. If the narration says "the NASA rocket lifting off", the target is obvious: do not ask.
+5. **Do you have your own footage, or links that you already want to use?** → adds `local` to the beat's `allowed_sources` and later becomes `resolve --file` or `resolve --url`.
+6. **When there is no real footage of what the line mentions, can stock footage (Pexels/Pixabay) go in?** → `rights.stock_allowed`, and `stock` in the beats. A **global** question, asked only once for the whole video.
+7. **Who takes responsibility for the use of this material?** → `rights.posture`. Required. `per_item_evidence` = the person checks source by source; `user_declaration` = someone declares it and takes responsibility, and then RULES.md needs a name and a sentence (`init-rules --mode user_declaration --responsible "NAME" --declaration "sentence" --force`).
 
-## Quando parar
+## When to stop
 
-- Pare assim que **1, 3 e 7** estiverem respondidas, mesmo que falte pergunta na lista.
-- Pare no teto de **sete perguntas**, sempre.
-- **Dois "tanto faz" / "faz aí" / "confia" seguidos**: pare de perguntar, aplique os defaults, escreva o arquivo e **mostre o que você assumiu** em três a cinco linhas, pedindo só correção. Não repita a pergunta com outras palavras.
+- Stop as soon as **1, 3 and 7** are answered, even if there are questions left on the list.
+- Stop at the limit of **seven questions**, always.
+- **Two answers in a row like "whatever" / "just do it" / "I trust you"**: stop asking, apply the defaults, write the file and **show what you assumed** in three to five lines, asking only for corrections. Do not repeat the question in other words.
 
-## Se já houver ROTEIRO.md do getbrolls
+## If there is already a getbrolls ROTEIRO.md
 
-Vale só para o `ROTEIRO.md` cujo frontmatter tem `type: roteiro` (o que `roteiro --action new` cria). Um roteiro que a pessoa escreveu por conta própria, sem esse frontmatter, não muda nada: siga a entrevista completa, com pelo menos um beat.
+This applies only to a `ROTEIRO.md` with `type: roteiro` in the frontmatter (the one that `roteiro --action new` creates). A script that the person wrote on their own, without that frontmatter, changes nothing: follow the full interview, with at least one beat.
 
-O roteiro é dono dos beats. Pule as perguntas 3 e 4 (fala e alvo vêm das cenas), faça só 1, 2, 5, 6 e 7, pare quando 1 e 7 estiverem respondidas e escreva `"beats": []` no BRIEF.md. O `brief --validate` aceita a lista vazia porque o projeto tem o roteiro do getbrolls; os beats entram com `roteiro --action sync` depois da revisão da pessoa. Não copie cena para beat à mão: o sync criaria beat repetido.
+The script owns the beats. Skip questions 3 and 4 (line and target come from the scenes), ask only 1, 2, 5, 6 and 7, stop when 1 and 7 are answered and write `"beats": []` in BRIEF.md. `brief --validate` accepts the empty list because the project has the getbrolls script; the beats come in with `roteiro --action sync` after the person's review. Do not copy a scene to a beat by hand: sync would create a duplicate beat.
 
-## Defaults quando a pessoa não decide
+## Defaults when the person does not decide
 
-| Campo | Default |
+| Field | Default |
 | --- | --- |
-| `video.delivery.format` | o `video_format` que já está no RULES.md |
+| `video.delivery.format` | the `video_format` that is already in RULES.md |
 | `beats[].intent` | `literal` |
 | `allowed_sources` | `["youtube", "commons", "nasa"]` |
-| `stock` / `rights.stock_allowed` | `false` — material literal primeiro |
+| `stock` / `rights.stock_allowed` | `false`: literal footage first |
 | `duration_hint_s` | `4` |
 | `rights.posture` | `per_item_evidence` |
 
-Default não é invenção: ele fica visível no arquivo e na mensagem de devolução, e a pessoa pode mudar qualquer um. O que **nunca** tem default é declaração de responsabilidade preenchida em nome de alguém.
+A default is not an invention: it is visible in the file and in the message you send back, and the person can change any of them. What **never** has a default is a declaration of responsibility filled in on someone's behalf.
 
-**Quando a pessoa nomeia a plataforma, o RULES.md muda junto.** Se ela disse "Reel", "Stories", "Shorts" (→ `reels`) ou "vídeo horizontal", "YouTube", "TikTok no computador" (→ `horizontal`), esse é o formato do vídeo — e o `video_format` do RULES.md, que nasce em `native`, tem que dizer o mesmo **antes** de você validar. Rode `init-rules --format reels --force --project PROJETO` (ou `--format horizontal`) junto com o `init-brief`, e só então `brief --validate`. Pular isso faz o `brief` devolver um conflito de formato que parece um erro do arquivo quando é só o default do RULES.md que ninguém alinhou — e o conflito bloqueia a revisão mais adiante.
+**When the person names the platform, RULES.md changes with it.** If they said "Reel", "Stories", "Shorts" (→ `reels`) or "horizontal video", "YouTube", "TikTok on the computer" (→ `horizontal`), that is the format of the video, and the `video_format` in RULES.md, which starts as `native`, must say the same **before** you validate. Run `init-rules --format reels --force --project PROJECT` (or `--format horizontal`) together with `init-brief`, and only then `brief --validate`. If you skip this, `brief` returns a format conflict that looks like an error in the file, when it is only the RULES.md default that nobody aligned. That conflict blocks the review later on.
 
-## Depois da entrevista
+## After the interview
 
-1. Escreva o `BRIEF.md` na pasta do projeto (use `init-brief --project PROJETO` para partir do modelo, ou escreva o arquivo direto — um único bloco ```json).
-2. Rode `brief --validate --project PROJETO` e conserte o que ele apontar. **Só busque depois que isso passar.**
-3. Devolva o brief em poucas linhas usando o formato de `reply-templates.md` (a mesma voz dos outros retornos): o que você entendeu, quantos beats, o que assumiu por default e o que falta.
-4. Colete beat a beat com `brief --beat ID --project PROJETO`: ele entrega `search`, `resolve --shot ID` e `preview --narration` prontos. Todo material de um beat entra com `search --shot BEAT_ID` ou `resolve --shot BEAT_ID` — é esse campo que liga o beat ao candidato.
-5. Feche pela decisão humana de sempre: Storyboard (`review` + `import-review --by NOME`) ou fala explícita no chat (`approve --candidate ID --by NOME --channel chat --statement "frase exata"`). Nunca deduza aprovação de silêncio.
+1. Write `BRIEF.md` in the project folder (use `init-brief --project PROJECT` to start from the template, or write the file directly: a single ```json block).
+2. Run `brief --validate --project PROJECT` and fix what it points out. **Search only after this passes.**
+3. Give the brief back in a few lines, using the format of `reply-templates.md` (the same voice as the other replies): what you understood, how many beats, what you assumed by default and what is missing.
+4. Collect beat by beat with `brief --beat ID --project PROJECT`: it gives you `search`, `resolve --shot ID` and `preview --narration` ready to run. All footage for a beat comes in with `search --shot BEAT_ID` or `resolve --shot BEAT_ID`: that field is what links the beat to the candidate.
+5. Finish with the usual human decision: Storyboard (`review` + `import-review --by NAME`) or explicit words in the chat (`approve --candidate ID --by NAME --channel chat --statement "exact words"`). Never infer approval from silence.
 
-## Checkpoints — as três paradas com a pessoa
+## Checkpoints: the three stops with the person
 
-Cada checkpoint cabe em poucas linhas e termina numa pergunta fechada. Não repita o checkpoint se já teve resposta.
+Each checkpoint fits in a few lines and ends in a closed question. Do not repeat the checkpoint if you already have an answer.
 
-### C1 — depois do brief, antes de buscar
+### C1: after the brief, before searching
 
-- O que o vídeo precisa provar, em uma linha.
-- Quantos beats ficaram e quais fontes você vai tentar, na ordem.
-- O que entrou por default e quem assina a responsabilidade.
-- "Fecho assim?" — e espere. Correção aqui é barata; depois de baixar, não.
+- What the video has to prove, in one line.
+- How many beats there are and which sources you will try, in order.
+- What went in by default and who takes responsibility.
+- "Shall I lock it?" Then wait. A correction is cheap here; after the download, it is not.
 
-### C2 — depois da shortlist, antes de baixar
+### C2: after the shortlist, before downloading
 
-- De 5 a 8 candidatos, um por linha: título, canal/autor, duração.
-- A janela que o `inspect` apontou e a legenda ou capítulo que a justifica.
-- Diga o que ainda não conferiu; não descreva quadro que você não viu.
-- "Sigo com estes?" — quem responde escolhe, tira ou pede outra fonte.
+- From 5 to 8 candidates, one per line: title, channel/creator, duration.
+- The window that `inspect` pointed to and the caption or chapter that justifies it.
+- Say what you have not checked yet; do not describe a frame that you did not see.
+- "Shall I go ahead with these?" Whoever answers chooses, removes or asks for another source.
 
-### C3 — depois das prévias, no lugar do board
+### C3: after the previews, in place of the board
 
-- Um resumo por contact sheet, citando as células e os tempos que você olhou.
-- "Aprova todos, ou quais?"
-- Aprove exatamente os IDs que você mostrou: `approve --candidate ID1 --candidate ID2 --by NOME --channel chat --statement "frase exata"`.
-- `--all` só quando todos os candidatos com prévia foram mostrados: ele pega o que ficou em disco, inclusive o que você descartou sem rejeitar.
-- Um ID rejeitado que entrar na lista volta aprovado e perde o motivo do descarte; o `--all` nunca aprova um rejeitado.
-- Silêncio nunca é aprovação. Com revisor terceiro, prefira o Storyboard (`review` + `import-review --by NOME`).
+- One summary per contact sheet, naming the cells and the times that you looked at.
+- "Approve all, or which ones?"
+- Approve exactly the IDs that you showed: `approve --candidate ID1 --candidate ID2 --by NAME --channel chat --statement "exact words"`.
+- Use `--all` only when all the candidates with a preview were shown: it takes what is on disk, including what you dropped without rejecting.
+- A rejected ID that gets into the list comes back approved and loses the reason it was dropped; `--all` never approves a rejected one.
+- Silence is never approval. When someone else reviews, prefer the Storyboard (`review` + `import-review --by NAME`).
 
-## Biblioteca entre projetos
+## Library across projects
 
-Antes de sair buscando, rode `library --search TERMO --project PROJETO`: ela lembra buscas que renderam, fontes que falharam e trechos já usados em outros vídeos. É memória editorial, não licença — toda resposta traz `rights_not_transferable: true`, e aprovação e `permit` continuam por projeto. Depois de uma decisão útil, guarde com `learn --from-candidate ID` (exige `remember` antes), `learn --query "…" --provider FONTE --outcome hit` (ou `miss`) ou `learn --preference "frase da pessoa"`. `GB_LIBRARY=off` desliga leitura e escrita.
+Before you start searching, run `library --search TERM --project PROJECT`: it remembers searches that paid off, sources that failed and shots already used in other videos. It is editorial memory, not a license: every answer carries `rights_not_transferable: true`, and approval and `permit` are still per project. After a useful decision, save it with `learn --from-candidate ID` (requires `remember` first), `learn --query "…" --provider SOURCE --outcome hit` (or `miss`) or `learn --preference "the person's words"`. `GB_LIBRARY=off` turns off reading and writing.

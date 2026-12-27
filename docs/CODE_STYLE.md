@@ -6,81 +6,82 @@ updated: 2026-09-26
 tags: [get-brolls, code-style, python]
 ---
 
-# Guia de código
+# Code style
 
-A base é o [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html) (CC BY 3.0), com as adaptações abaixo para o stack do getbrolls. Todo código do repositório segue este guia. Uma regra daqui vence a do guia do Google, e o código vizinho vence as duas quando o assunto não está coberto: **seja consistente**.
+The base is the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html) (CC BY 3.0), with the adaptations below for the getbrolls stack. All the code in the repository follows this guide. A rule here wins over the Google guide, and the neighboring code wins over both when the topic is not covered: **be consistent**.
 
 ## Stack
 
-- **Runtime:** Python 3.11+ e **só a biblioteca padrão**, sem dependência de runtime; os plugins de exemplo seguem a mesma regra. Ferramentas externas (FFmpeg, yt-dlp, Playwright, CLIs de engine) são chamadas como processo, nunca importadas.
-- **Qualidade:** `ruff check` (regras em `pyproject.toml`), `ruff format` (o formatador; não use Black nem yapf), `pyright` em `basic` e `pylint` (régua em `[tool.pylint]` do `pyproject.toml`; testes com `tests/pylintrc`). Tudo pinado em `requirements-dev.txt`.
-- **Testes:** `unittest`, sem rede, com mídia sintética. `bash scripts/check.sh` roda a bateria inteira.
+- **Runtime:** Python 3.11+ and **only the standard library**, with no runtime dependency; the example plugins follow the same rule. External tools (FFmpeg, yt-dlp, Playwright, engine CLIs) are called as a process, never imported.
+- **Quality:** `ruff check` (rules in `pyproject.toml`), `ruff format` (the formatter; do not use Black or yapf), `pyright` in `basic` and `pylint` (rules in `[tool.pylint]` of `pyproject.toml`; tests with `tests/pylintrc`). All pinned in `requirements-dev.txt`.
+- **Tests:** `unittest`, no network, with synthetic media. `bash scripts/check.sh` runs all the checks.
 
-## Regras da linguagem
+## Language rules
 
-- **Lint:** o código entra com ruff e pylint limpos. Uma supressão fica **na linha**, nomeia a regra e diz o motivo: `# pylint: disable=broad-exception-caught  # isola o código do plugin` e `# noqa: BLE001 - …`. Supressão no módulo só vale para código legado já documentado.
-- **Imports:** `from .modulo import nome` é a convenção do pacote. Import dentro de função é permitido de propósito, porque mantém a CLI rápida para iniciar, carrega módulo de plataforma (`msvcrt`) só onde precisa e, nos testes, deixa `import _isolation` vir antes de tudo. Proibidos: `import *`, import não usado sem motivo, reimport.
-- **Exceções:** use as do core (`ValueError`, `PluginError` e as da CLI) com mensagem em pt-BR para a pessoa. `ValueError` é o dado inválido (a CLI o devolve como `INVALID_DATA`, saída 1) e `TypeError` é bug (`INTERNAL_ERROR`, saída 3): o ruff pede `TypeError` para tipo errado (TRY004), então onde o dado inválido é um tipo errado a linha leva `# noqa: TRY004` com o motivo. `except:` nu é proibido. `except Exception`/`BaseException` só com motivo na linha, como o isolamento de plugin de terceiro. Relance com `raise … from` quando a causa importa e com `from None` quando a cadeia vazaria detalhe interno.
-- **Estado global:** nada de global mutável. Constante de módulo em `MAIUSCULAS_COM_SUBLINHADO`.
-- **Valor padrão:** nunca mutável (`[]`, `{}`); use `None` ou tupla.
-- **Verdadeiro/falso:** falso implícito em coleções (`if not itens:`), `is None` para `None`. `type(x) is dict` vale quando a intenção é rejeitar `bool` e subclasses ao validar JSON; fora disso, `isinstance`.
-- **Comprehension:** para casos simples. Com mais de um `for` ou condição que exija leitura, escreva o laço.
-- **Tipos:** anotação obrigatória na API pública do SDK (`getbrolls.sdk`) e recomendada no resto; o `pyright` precisa passar.
-- **Recursos avançados:** sem metaclasse, sem mexer em `__dict__` alheio, sem `exec`. A exceção documentada é o loader de plugin, que existe para isso.
-- **Processos:** sempre lista de argv, sem `shell=True`, com timeout quando a espera puder travar, e um ambiente mínimo quando o processo não precisa do nosso.
-- **Imports entre módulos do pacote:** `scripts/getbrolls` é organizado em camadas (base, núcleo, serviços, contratos de plugin, domínio, anfitrião de plugin, funcionalidades, comandos, entrada). Um import de módulo aponta para a mesma camada ou para uma abaixo, e o grafo não tem ciclo. Subir de camada só vale dentro de função, como adiamento deliberado, e fica registrado com motivo na allowlist. `tests/test_import_rules.py` confere as regras com a tabela e a allowlist de `tests/import_rules/`: módulo novo entra em `layers.txt`, a allowlist e o catraca só diminuem, e dois módulos que se importam precisam estar em `pairs_accepted.txt`. Plugins importam só `getbrolls.sdk`, e `tests/test_sdk_surface_frozen.py` congela o que o SDK e a CLI expõem.
+- **Lint:** code goes in with ruff and pylint clean. A suppression stays **on the line**, names the rule and says why: `# pylint: disable=broad-exception-caught  # isolates the plugin's code` and `# noqa: BLE001 - …`. Module-level suppression is only for legacy code that is already documented.
+- **Imports:** `from .module import name` is the convention of the package. An import inside a function is allowed on purpose, because it keeps the CLI fast to start, loads a platform module (`msvcrt`) only where it is needed and, in tests, lets `import _isolation` come before everything. Forbidden: `import *`, an unused import without a reason, reimport.
+- **Exceptions:** use the ones from the core (`ValueError`, `PluginError` and the CLI's own) with a message in English for the person. `ValueError` is invalid data (the CLI returns it as `INVALID_DATA`, exit 1) and `TypeError` is a bug (`INTERNAL_ERROR`, exit 3): ruff asks for `TypeError` for a wrong type (TRY004), so where the invalid data is a wrong type the line takes `# noqa: TRY004` with the reason. A bare `except:` is forbidden. `except Exception`/`BaseException` only with a reason on the line, such as the isolation of a third-party plugin. Re-raise with `raise … from` when the cause matters, and with `from None` when the chain would leak an internal detail.
+- **Global state:** no mutable globals. Module constants in `UPPERCASE_WITH_UNDERSCORES`.
+- **Default value:** never mutable (`[]`, `{}`); use `None` or a tuple.
+- **True/false:** implicit false for collections (`if not items:`), `is None` for `None`. `type(x) is dict` is fine when the intent is to refuse `bool` and subclasses while validating JSON; otherwise, `isinstance`.
+- **Comprehension:** for simple cases. With more than one `for`, or a condition that takes effort to read, write the loop.
+- **Types:** annotations are required in the public API of the SDK (`getbrolls.sdk`) and recommended everywhere else; `pyright` must pass.
+- **Advanced features:** no metaclass, no touching another object's `__dict__`, no `exec`. The documented exception is the plugin loader, which exists for that.
+- **Processes:** always an argv list, no `shell=True`, with a timeout when the wait can hang, and a minimal environment when the process does not need the CLI's.
+- **Imports between modules of the package:** `scripts/getbrolls` is organized in layers (base, core, services, plugin contracts, domain, plugin host, features, commands, entry). A module import points to the same layer or to a lower one, and the graph has no cycle. Going up a layer is only allowed inside a function, as a deliberate deferral, and is recorded with a reason in the allowlist. `tests/test_import_rules.py` checks the rules against the table and the allowlist in `tests/import_rules/`: a new module goes into `layers.txt`, the allowlist and the ratchet can only shrink, and two modules that import each other must be in `pairs_accepted.txt`. Plugins import only `getbrolls.sdk`, and `tests/test_sdk_surface_frozen.py` freezes what the SDK and the CLI expose.
 
-## Regras de estilo
+## Style rules
 
-- **Linha:** até 120 colunas, igual no ruff e no pylint. Quebre a linha, não suprima a regra; a exceção é URL ou literal que não pode ser quebrado.
-- **Docstring:** `"""aspas triplas"""`, em pt-BR, com **um resumo de uma linha** do que a função faz ou devolve. `Args:`/`Returns:`/`Raises:` só quando o contrato não é óbvio pelo nome e pelos tipos, e isso é obrigatório na API pública do SDK. Evite a docstring que repete o nome ("Função que…").
-- **Comentário:** em pt-BR, curto, explica o **porquê**. Não use `TODO` solto: pendência vira issue.
-- **Mensagem para a pessoa:** em pt-BR, dizendo o que aconteceu e o próximo passo. Nunca inclua caminho absoluto da máquina, token nem trecho de exceção em inglês.
-- **Nomes:** `snake_case` em módulo, função e variável; `PascalCase` em classe; `_privado` no que é interno. Arquivo sem prefixo numérico. Identificadores de domínio seguem o vizinho: `roteiro`, `cena` e `beat` continuam como estão.
-- **Complexidade:** função nova cabe nos limites do pylint (ramos, variáveis, instruções, argumentos). Passou do limite, extraia funções auxiliares pequenas e com nome. Para código legado vale a exceção documentada por regra e módulo.
-- **`main()`:** script executável tem `main()` chamado por `if __name__ == "__main__":`.
+- **Written language:** code, comments, docstrings, messages and documentation are in English. Portuguese stays only in the Portuguese editions (`README.pt-BR.md`, `docs/MANUAL.pt-BR.md`, `.env.example.pt-BR` and the short "Português" sections of other files), in names that are data (such as the `ROTEIRO.md` keys), in text that the code or an agent must recognize (older projects, requests in Portuguese), and in test and eval cases about Portuguese input.
+- **Line:** up to 120 columns, the same in ruff and pylint. Break the line, do not suppress the rule; the exception is a URL or a literal that cannot be broken.
+- **Docstring:** `"""triple quotes"""`, in English, with **a one-line summary** of what the function does or returns. `Args:`/`Returns:`/`Raises:` only when the contract is not obvious from the name and the types, and they are required in the public API of the SDK. Avoid a docstring that repeats the name ("Function that…").
+- **Comment:** in English, short, explains the **why**. Do not leave a loose `TODO`: an open item becomes an issue.
+- **Message for the person:** in English, saying what happened and the next step. Never include an absolute machine path, a token or raw exception text.
+- **Names:** `snake_case` for modules, functions and variables; `PascalCase` for classes; `_private` for what is internal. No numeric prefix in file names. Domain identifiers follow their neighbors: `roteiro`, `cena` and `beat` stay as they are.
+- **Complexity:** a new function fits the pylint limits (branches, variables, statements, arguments). Over the limit, extract small helper functions with names. For legacy code, the exception documented per rule and module applies.
+- **`main()`:** an executable script has a `main()` called by `if __name__ == "__main__":`.
 
-## Contratos que o estilo não pode quebrar
+## Contracts that style must not break
 
-- **API pública congelada entre versões:** nomes e assinaturas de `PluginApi`, o que `getbrolls.sdk` exporta, flags e subcomandos da CLI, campos JSON de saída, nomes de arquivo gerados. Se uma regra de lint pedir mudança aí, a supressão fica na linha com motivo.
-- **Contrato do plano de export:** siga a política de evolução do [SDK](SDK.md). Mudança aditiva não sobe `export_version`; remover, renomear ou mudar o significado de um campo sobe.
-- **Projeto sem roteiro e sem plugin gera a mesma saída byte a byte** depois de um refactor. Quem refatora comprova isso.
-- **Nada de caminho de máquina** no repositório. `tests/test_repository.py` confere.
-- **O que entra no log** (`brolls/getbrolls.log` e `$GB_HOME/logs/getbrolls.log`): evento novo sai por `logs.event` (ou `raise logs.refusal(...)`, que põe o `error_code` que a CLI dá ao mesmo erro; quem converte o `ValueError` em `UsageError` usa `runtime.usage_errors()`, e quem o captura e segue o envolve em `logs.handled()`, para a linha não citar um código que a CLI não dá), com nome em `snake_case` e campos de baixa cardinalidade: ids de plugin e de marketplace, contagens, duração em `duration_ms` (o `ms` antigo sai junto só na 2.6), hash curto (12 hex) e um `reason` estável. Nunca caminho, URL (só o host), nome ou slug de cliente, texto digitado, mensagem de erro nem linha de comando; a única exceção é o `target` da linha `event=op`, redigido por `effects.redact_target` (caminho relativo ao projeto ou ao `$GB_HOME`, com hash em todo nome que não é do core; fora deles, só um hash; URL só pelo host; processo só pelo executável). Recusa sem `reason` é bug; sem `error_code`, só dentro de `logs.handled()`. Cada evento novo tem teste que confere os campos e que nada sensível vazou. Efeito colateral (gravar, trocar, apagar, criar pasta, rodar processo, rede, servidor, carregar código) passa por `getbrolls.effects` — um helper ou um bloco `with effects.op(...)` —, que grava a linha `event=op`; o `test_effects_guard` recusa a primitiva chamada fora dele, e a exceção (recursão no log ou nas travas, leitura com `os.open`) leva `# effect-exempt: <motivo>`.
+- **Public API frozen between versions:** names and signatures of `PluginApi`, what `getbrolls.sdk` exports, CLI flags and subcommands, JSON output fields, names of generated files. If a lint rule asks for a change there, the suppression stays on the line with a reason.
+- **Export plan contract:** follow the evolution policy in the [SDK](SDK.md). An additive change does not raise `export_version`; removing, renaming or changing the meaning of a field does.
+- **A project without a script and without a plugin produces the same output, byte for byte,** after a refactor. Whoever refactors proves it.
+- **No machine path** in the repository. `tests/test_repository.py` checks it.
+- **What goes into the log** (`brolls/getbrolls.log` and `$GB_HOME/logs/getbrolls.log`): a new event goes out through `logs.event` (or `raise logs.refusal(...)`, which sets the `error_code` that the CLI gives to the same error; code that turns the `ValueError` into a `UsageError` uses `runtime.usage_errors()`, and code that catches it and goes on wraps it in `logs.handled()`, so that the line does not name a code that the CLI does not give), with a name in `snake_case` and low-cardinality fields: plugin and marketplace ids, counts, duration in `duration_ms` (the old `ms` goes out with it only in 2.6), short hash (12 hex) and a stable `reason`. Never a path, a URL (only the host), a client's name or slug, typed text, an error message or a command line; the only exception is the `target` of the `event=op` line, redacted by `effects.redact_target` (a path relative to the project or to `$GB_HOME`, with a hash in every name that is not from the core; outside them, only a hash; a URL only by its host; a process only by its executable). A refusal without a `reason` is a bug; without an `error_code`, only inside `logs.handled()`. Each new event has a test that checks the fields and that nothing sensitive leaked. A side effect (write, replace, delete, create a folder, run a process, network, server, load code) goes through `getbrolls.effects`, with a helper or a `with effects.op(...)` block, which writes the `event=op` line; `test_effects_guard` refuses the primitive called outside it, and the exception (recursion in the log or in the locks, reading with `os.open`) takes `# effect-exempt: <reason>`.
 
-## Testes
+## Tests
 
-- **Nome:** descreve o comportamento (`test_export_refuses_a_machine_path`).
-- **Imports:** `import _isolation` vem primeiro e define `GB_HOME`, com supressão na linha porque o import tem efeito.
-- **Asserção:** não se muda asserção para um teste passar. Bug corrigido ganha teste de regressão.
-- **Isolamento:** sem rede, sem tocar em `~/.getbrolls` e sem depender de ordem de arquivos (o Windows ordena diferente).
-- As exceções de pylint próprias dos testes (docstring, acesso a interno, assinatura de mock) ficam em `tests/pylintrc`, cada uma com o motivo.
+- **Name:** describes the behavior (`test_export_refuses_a_machine_path`).
+- **Imports:** `import _isolation` comes first and sets `GB_HOME`, with a suppression on the line because the import has an effect.
+- **Assertion:** do not change an assertion to make a test pass. A fixed bug gets a regression test.
+- **Isolation:** no network, without touching `~/.getbrolls` and without depending on file order (Windows sorts differently).
+- The pylint exceptions that belong to tests (docstring, access to internals, mock signature) are in `tests/pylintrc`, each with its reason.
 
-## Antes de enviar uma mudança
+## Before you send a change
 
-1. `bash scripts/check.sh` verde, com ruff, format, pyright, espelho, âncoras e suíte; `pylint` com zero mensagens nos arquivos tocados.
-2. Cada supressão nomeia a regra e diz o motivo.
-3. Mensagem para a pessoa em pt-BR, acionável e sem caminho da máquina.
-4. API pública e contrato do plano intactos, ou a mudança é aditiva e está documentada.
-5. Refactor sem mudança de comportamento, provado por teste e comparação de saída.
-6. Docs (GUIDE, SDK, references) atualizados junto com o código.
+1. `bash scripts/check.sh` is green, with ruff, format, pyright, mirror, anchors and suite; `pylint` with zero messages in the files you touched.
+2. Each suppression names the rule and says why.
+3. Messages for the person are in English, actionable and without a machine path.
+4. The public API and the plan contract are intact, or the change is additive and documented.
+5. A refactor does not change behavior, proven by tests and by comparing the output.
+6. Docs (GUIDE, SDK, references) are updated together with the code.
 
-## Comando novo
+## New command
 
-Toda ação nova da CLI, ou flag nova de uma ação, passa por esta lista no mesmo commit:
+Every new CLI action, or new flag of an action, goes through this list in the same commit:
 
-1. `write_marks.MARKS` tem a marca dela (`L`, `0`, `G`, `OK`, `OK1` ou `P`); flag de modo (`--dry-run`) entra
-   em `write_marks.MODE_FLAGS` pelo comando.
-2. `cli.SUMMARIES` descreve o comando; quem só lê entra em `command_policy.READ_ONLY_COMMANDS` (ou
-   `READ_ONLY_ACTIONS`; o `runtime` só reexporta); `capabilities --json` mostra o que mudou.
-3. `tests/fixtures/cli_surface.json` regravado (`GB_UPDATE_CLI_SURFACE=1`) e o espelho da skill em
-   sincronia (`python3 scripts/gen_skill_mirror.py --check`).
-4. `docs/CLI_CONTRACT.md`: nenhum `error_code` novo (são sete); recusa com motivo estável usa
-   `errors.Refusal(…, reason_code="NOME")` e ganha a linha em "Motivos de recusa"; aviso novo entra em
-   "Avisos (`warnings`)". JSON novo gravado em disco tem schema em `schemas/` e linha em `docs/SCHEMAS.md`.
-5. Toda dica que ele mostra (`do.command`, `hint`, a cauda de um `renamed`, comando entre crases numa
-   mensagem) cita só subcomando, flag e escolha que existem: lugar para preencher em MAIÚSCULAS
-   (`NOME`, `PROJETO`) ou `"…"` entre aspas; nunca `<nome>` nem reticências soltas; flag com lista de
-   `choices` leva uma escolha real, nunca `a|b`. Vale também para comando montado com `+`, para o prefixo da
-   CLI, para comando em prosa sem crases e para `SKILL.md`, `commands/` e `references/`
+1. `write_marks.MARKS` has its mark (`L`, `0`, `G`, `OK`, `OK1` or `P`); a mode flag (`--dry-run`) goes
+   into `write_marks.MODE_FLAGS` under its command.
+2. `cli.SUMMARIES` describes the command; a command that only reads goes into `command_policy.READ_ONLY_COMMANDS` (or
+   `READ_ONLY_ACTIONS`; `runtime` only re-exports them); `capabilities --json` shows what changed.
+3. `tests/fixtures/cli_surface.json` recorded again (`GB_UPDATE_CLI_SURFACE=1`) and the skill mirror in
+   sync (`python3 scripts/gen_skill_mirror.py --check`).
+4. `docs/CLI_CONTRACT.md`: no new `error_code` (there are seven); a refusal with a stable reason uses
+   `errors.Refusal(…, reason_code="NAME")` and gets its line in "Refusal reasons"; a new warning goes into
+   "Warnings (`warnings`)". New JSON written to disk has a schema in `schemas/` and a line in `docs/SCHEMAS.md`.
+5. Every hint it shows (`do.command`, `hint`, the tail of a `renamed`, a command between backticks in a
+   message) names only a subcommand, flag and choice that exist: a place to fill in is in UPPERCASE
+   (`NAME`, `PROJECT`) or `"…"` between quotes, never `<name>` or loose ellipses; a flag with a list of
+   `choices` takes a real choice, never `a|b`. This also applies to a command built with `+`, to the prefix of the
+   CLI, to a command in prose without backticks and to `SKILL.md`, `commands/` and `references/`
    (`tests/test_hints_parse.py`).

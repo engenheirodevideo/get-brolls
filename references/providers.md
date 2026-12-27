@@ -3,186 +3,186 @@ type: reference
 status: current
 created: 2026-09-17
 updated: 2026-10-31
-tags: [get-brolls, fontes, provedores]
+tags: [get-brolls, sources, providers]
 ---
 
-# Fontes — qual tentar, nessa ordem
+# Sources: which one to try, in this order
 
-**Literal primeiro.** Procure footage, print ou imagem real do fato, da pessoa, do produto, da notícia ou da tela que a narração cita. Banco genérico não substitui fonte literal: Pexels e Pixabay entram **somente quando o usuário pedir stock explicitamente**, nunca para fechar a conta de um beat que ficou sem fonte.
+**Literal first.** Look for real footage, a real screenshot or a real image of the fact, person, product, news story or screen that the narration mentions. A generic stock library does not replace a literal source: Pexels and Pixabay come in **only when the person explicitly asks for stock**, never to make up the numbers for a beat that was left without a source.
 
-> **Caminhos.** Os exemplos escrevem `scripts/gb.py` por brevidade. Rode sempre pelo **caminho absoluto da instalação da skill** (no plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) e passe `--project` com a pasta absoluta do usuário em todo comando. No Windows, use `python` no lugar de `python3`.
+> **Paths.** The examples write `scripts/gb.py` to stay short. Always run it by the **absolute path of the skill installation** (in the plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) and pass `--project` with the absolute path of the person's folder in every command. On Windows, use `python` instead of `python3`.
 
-Antes de sair buscando, consulte o que já se sabe:
+Before you search, look up what is already known:
 
 ```sh
-python3 scripts/gb.py rules --project PROJETO
-python3 scripts/gb.py references --project PROJETO
-python3 scripts/gb.py library --search "termo" --project PROJETO
+python3 scripts/gb.py rules --project PROJECT
+python3 scripts/gb.py references --project PROJECT
+python3 scripts/gb.py library --search "term" --project PROJECT
 ```
 
-A biblioteca pessoal (`~/.getbrolls/library`, desligável com `GB_LIBRARY=off`) lembra que busca rendeu, que fonte falhou e que trecho já serviu. Ela é ponteiro editorial e nada além disso: `rights_not_transferable` vem em toda resposta e nenhuma pista dela aprova nem permite nada. A biblioteca guarda de que cliente é cada entrada (o `client` do `project.json` de onde ela foi guardada): dentro de um projeto de cliente, `library --search` e as pistas só trazem o que foi guardado sob esse cliente ou sem cliente, e a resposta diz `scope: "client:<cliente>"`; sem `scope`, o contexto é o da própria pessoa e só aparece o que foi guardado sem cliente. Entrada de outro cliente nunca aparece. Projeto sem `project.json` (layout 0) usa o `cliente` do `ROTEIRO.md`; se ele não for um slug, o `learn` recusa (corrija com `roteiro --action check --project PROJETO`) e a busca fica só no contexto da própria pessoa. O que foi guardado antes da 2.6, mesmo num projeto de cliente, vale como da própria pessoa e aparece em todo lugar; para restringir uma entrada, acrescente a ela `"client": "<cliente>"` em `~/.getbrolls/library/index.json`, à mão. Mesmo assim, não cole o texto dela na conversa com um cliente. As pistas anexadas ao `search` (`library_hints[]`) já vêm sem o motivo escrito noutro projeto; o texto completo só aparece quando você pede `library --search` de propósito.
+The personal library (`~/.getbrolls/library`, which `GB_LIBRARY=off` turns off) remembers which search paid off, which source failed and which shot already worked. It is an editorial pointer and nothing more: `rights_not_transferable` comes in every answer, and none of its hints approves or permits anything. The library keeps which client each entry belongs to (the `client` in the `project.json` it was saved from). Inside a client's project, `library --search` and the hints only return what was saved under that client or without a client, and the answer says `scope: "client:<client>"`. Without `scope`, the context is the person's own, and only what was saved without a client appears. An entry of another client never appears. A project without `project.json` (layout 0) uses the `cliente` key of `ROTEIRO.md`; if its value is not a slug, `learn` refuses (fix it with `roteiro --action check --project PROJECT`) and the search stays in the person's own context only. What was saved before 2.6, even in a client's project, counts as the person's own and appears everywhere; to restrict an entry, add `"client": "<client>"` to it in `~/.getbrolls/library/index.json`, by hand. Even so, do not paste the library's text into a conversation with a client. The hints attached to `search` (`library_hints[]`) already come without the reason written in another project; the full text only appears when you run `library --search` on purpose.
 
-As regras valem em camadas: `~/.getbrolls/RULES.md` → `GB_RULES_FILE` → `RULES.md` do projeto. `rules` mostra em `sources` de onde veio cada campo. Responsabilidade e declaração **nunca** vêm da camada global.
+The rules apply in layers: `~/.getbrolls/RULES.md` → `GB_RULES_FILE` → `RULES.md` of the project. `rules` shows in `sources` where each field came from. Responsibility and declaration **never** come from the global layer.
 
-Depois de uma decisão útil, guarde-a:
+After a useful decision, save it:
 
 ```sh
-python3 scripts/gb.py learn --from-candidate ID --project PROJETO
-python3 scripts/gb.py learn --query "..." --provider FONTE --outcome hit --project PROJETO
-python3 scripts/gb.py learn --preference "frase da pessoa" --project PROJETO
+python3 scripts/gb.py learn --from-candidate ID --project PROJECT
+python3 scripts/gb.py learn --query "..." --provider SOURCE --outcome hit --project PROJECT
+python3 scripts/gb.py learn --preference "the person's words" --project PROJECT
 ```
 
 ## YouTube
 
-Sem API key — usa yt-dlp.
+No API key: it uses yt-dlp.
 
 ```sh
-python3 scripts/gb.py search --provider youtube --query "entidade ação" --intent literal --project PROJETO
-python3 scripts/gb.py resolve --url URL --shot BEAT_ID --project PROJETO
+python3 scripts/gb.py search --provider youtube --query "entity action" --intent literal --project PROJECT
+python3 scripts/gb.py resolve --url URL --shot BEAT_ID --project PROJECT
 ```
 
-Detalhe operacional na seção [YouTube](../docs/GUIDE.md#provedor--youtube) do guia.
+Operational detail in the [YouTube](../docs/GUIDE.md#source-youtube) section of the guide.
 
-`--shot BEAT_ID` também funciona no `search`: ele liga cada candidato ao beat do
-BRIEF.md na hora, sem precisar re-registrar por URL depois — e só aceita as fontes de
-`allowed_sources` daquele beat (fora da lista, a busca é recusada com a lista certa). E `--dry-run` lista o que
-a fonte devolveu **sem gravar nada** no projeto — use-o para sondar uma query antes de
-sujar as contagens do `status` com material que você não vai usar.
+`--shot BEAT_ID` also works in `search`: it links each candidate to its beat in
+BRIEF.md right away, so you do not have to register it again by URL later. It only accepts the sources in
+the `allowed_sources` of that beat (outside the list, the search is refused and shows the right list). And `--dry-run` lists what
+the source returned **without writing anything** to the project: use it to test a query before you
+clutter the `status` counts with footage that you will not use.
 
 ## Instagram
 
-Procedimento próprio, com navegador e dois streams. Está inteiro em [`references/instagram.md`](instagram.md) — leia antes de tocar em qualquer Reel.
+It has its own procedure, with a browser and two streams. All of it is in [`references/instagram.md`](instagram.md): read it before you touch any Reel.
 
 ## TikTok
 
-Descubra a URL completa pelo navegador e registre com `resolve --url` — o registro já traz título, `@handle` e duração, num pedido só de metadados.
+Find the full URL in the browser and register it with `resolve --url`. The record already has the title, `@handle` and duration, from a single request for metadata only.
 
-A página de incorporação `https://www.tiktok.com/embed/@usuario` é a listagem pública principal para descobrir os posts recentes de um perfil sem sessão: ela traz os ids no HTML. Pegue os ids, monte `https://www.tiktok.com/@usuario/video/<id>` e passe cada um ao `resolve --url`. Não visite a grade do perfil (`tiktok.com/@usuario`) quando ela exigir sessão. Login, CAPTCHA ou desafio, recusa explícita ou limite de requisições em qualquer página, do perfil ou da incorporação, é uma parada: pare, conte isso à pessoa e peça as URLs dos posts; não troque de rota para contornar a exigência. Achar o endereço não é permissão: as condições do post seguem pelo `permit`.
+The embed page `https://www.tiktok.com/embed/@user` is the main public listing for finding a profile's recent posts without a session: it has the ids in the HTML. Take the ids, build `https://www.tiktok.com/@user/video/<id>` and pass each one to `resolve --url`. Do not visit the profile grid (`tiktok.com/@user`) when it requires a session. A login, a CAPTCHA or challenge, an explicit refusal or a request limit on any page, profile or embed, is a stop: stop, tell the person and ask for the URLs of the posts; do not switch routes to get around the requirement. Finding the address is not permission: the conditions of the post still go through `permit`.
 
-Veja [TikTok](../docs/GUIDE.md#provedor--tiktok).
+See [TikTok](../docs/GUIDE.md#source-tiktok).
 
-## Link direto de vídeo e página com player embutido
+## Direct video link and page with an embedded player
 
-Quando a pessoa manda um link de host que nenhuma fonte reconhece, `resolve --url` ainda tenta duas rotas, nesta ordem:
+When the person sends a link from a host that no source recognizes, `resolve --url` still tries two routes, in this order:
 
-- **Link direto** (`.m3u8` ou `.mp4` no fim do caminho, com ou sem query): vira candidato da fonte `direct_stream` e segue pelo yt-dlp. Só HTTPS público, sem usuário e senha na URL e fora da rede local.
-- **Página com player embutido** (o componente web do player): o getbrolls lê a página uma vez, sem cookie e sem rodar JavaScript, pega o HLS do player e registra a fonte `embedded_player`, com a página como referer do yt-dlp. A chave `drm` do player não recusa nada: o vídeo é tentado como o navegador o toca (AES-128 com a chave que o servidor entrega). Só o DRM de navegador declarado na playlist (Widevine, FairPlay, PlayReady) é recusado, e você não tenta contornar nem extrair chave.
-
-```sh
-python3 scripts/gb.py resolve --url URL_DA_PAGINA_OU_DO_VIDEO --shot BEAT_ID --project PROJETO
-python3 scripts/gb.py resolve --url LINK_M3U8_OU_MP4 --referer URL_DA_PAGINA --shot BEAT_ID --project PROJETO
-```
-
-Se a recusa vier como "Fonte de URL não suportada", leia o `suggested_route` do JSON de erro antes de pedir algo à pessoa:
-
-- `next_command` presente (a página cita um link direto, ou embute um vídeo do YouTube/Instagram): rode esse argv como lista de argumentos, sem shell (ou monte a linha com `shlex.join`, nunca juntando com espaço); ele já traz o `--project` e, no link direto, o `--referer` da página. Acrescente o `--shot` do beat.
-- `next_command` nulo: siga `alternatives`. Sem vídeo no HTML (funil ofuscado, player que o getbrolls não lê), peça o link direto: no navegador, DevTools > Network, filtro `m3u8` (ou `mp4`), play, e a URL da requisição. Com `kind: drm`, procure o trailer ou um trecho oficial do mesmo vídeo no YouTube ou no Instagram, ou peça o original para `resolve --file`.
-
-Com o aviso `EMBEDDED_PLAYER_DECOY_POSSIBLE` no `resolve`, o player dá sinal de proteção anti-download, que entrega um vídeo alternativo a quem baixa: mostre a prévia à pessoa e confirme que é o vídeo da página antes do `approve`. O aviso `EMBEDDED_PLAYER_GUESSED` pede o mesmo: o script do player foi achado só pelo nome do arquivo, e o link pode ser de exemplo de uma biblioteca. Achar o endereço não é permissão: licença e autoria ficam desconhecidas e as condições seguem pelo `permit`, como em qualquer fonte. Veja [Link direto e player embutido](../docs/GUIDE.md#provedor--link-direto-e-player-embutido).
-
-## Bancos genéricos (só sob pedido)
+- **Direct link** (`.m3u8` or `.mp4` at the end of the path, with or without a query): it becomes a candidate of the source `direct_stream` and goes through yt-dlp. Public HTTPS only, with no user and password in the URL and outside the local network.
+- **Page with an embedded player** (the player's web component): getbrolls reads the page once, with no cookie and without running JavaScript, takes the player's HLS and registers the source `embedded_player`, with the page as yt-dlp's referer. The player's `drm` key does not refuse anything: the video is tried the way the browser plays it (AES-128 with the key that the server delivers). Only browser DRM declared in the playlist (Widevine, FairPlay, PlayReady) is refused, and you do not try to get around it or extract a key.
 
 ```sh
-python3 scripts/gb.py search --provider pexels --query "..." --project PROJETO
-python3 scripts/gb.py search --provider pixabay --query "..." --project PROJETO
+python3 scripts/gb.py resolve --url PAGE_OR_VIDEO_URL --shot BEAT_ID --project PROJECT
+python3 scripts/gb.py resolve --url M3U8_OR_MP4_LINK --referer PAGE_URL --shot BEAT_ID --project PROJECT
 ```
 
-Chaves de Pexels/Pixabay são opcionais e ficam no ambiente ou num `.env` apontado com `--env-file`. Veja [Bancos](../docs/GUIDE.md#bancos--busca-prévia-e-coleta).
+If the refusal says "Unsupported URL source", read the `suggested_route` of the error JSON before you ask the person for anything:
 
-## Domínio público e arquivo
+- `next_command` present (the page has a direct link, or embeds a YouTube/Instagram video): run that argv as a list of arguments, without a shell (or build the line with `shlex.join`, never by joining with spaces). It already includes `--project` and, for a direct link, the page's `--referer`. Add the beat's `--shot`.
+- `next_command` null: follow `alternatives`. With no video in the HTML (an obfuscated funnel, or a player that getbrolls does not read), ask for the direct link: in the browser, DevTools > Network, filter `m3u8` (or `mp4`), press play, and take the URL of the request. With `kind: drm`, look for the trailer or an official clip of the same video on YouTube or Instagram, or ask for the original for `resolve --file`.
 
-Wikimedia Commons e NASA não pedem chave e costumam ser a rota literal mais rápida para fato histórico, espaço e ciência: `--provider commons` ou `--provider nasa`. Quando você já tem o link do item, `resolve --url` registra direto: `https://images.nasa.gov/details/<id>` no acervo da NASA e `https://commons.wikimedia.org/wiki/File:<nome>` no Commons — vídeo ou imagem estática nos dois. Para um beat de foto, peça imagem à fonte: `search --provider commons --media image` (ou `--provider nasa`); `--media` aceita `image`, `video` e `any` (padrão), e só NASA e Commons publicam os dois tipos — YouTube e os bancos ignoram a flag. Foto não tem trecho: pule o `inspect` e rode `preview --candidate ID` sem `--start` nem `--end` — a imagem vem para o cache privado, a prévia é o cartaz dela, e o `fetch` depois do `approve` e do `permit` copia exatamente esses bytes. Arquivo local entra com `resolve --file --source-url --creator --shot`.
+With the warning `EMBEDDED_PLAYER_DECOY_POSSIBLE` in `resolve`, the player shows a sign of anti-download protection, which delivers an alternative video to whoever downloads: show the preview to the person and confirm that it is the video on the page before `approve`. The warning `EMBEDDED_PLAYER_GUESSED` asks for the same: the player's script was found only by its file name, and the link may be an example link from a library. Finding the address is not permission: license and creator stay unknown, and the conditions still go through `permit`, as with any source. See [Direct link and embedded player](../docs/GUIDE.md#source-direct-link-and-embedded-player).
 
-Panorama completo em [Fontes e transportes](../docs/GUIDE.md#fontes-e-transportes).
-
-## Quantidade
-
-Insert isolado não exige roteiro completo. Para roteiro completo, o padrão editorial é buscar 8+ clipes literais quando o conteúdo comportar; prefira pessoas, produtos e fatos nomeados, e 1080p quando disponível. Não preencha com stock genérico para atingir uma contagem.
-
-## Sem pista para escolher o intervalo
-
-Quando `inspect` não devolve janela nenhuma — vídeo sem legenda, sem capítulo e sem tempo escrito na descrição —, varra o vídeo inteiro num contact sheet de baixa resolução:
+## Generic stock libraries (only on request)
 
 ```sh
-python3 scripts/gb.py preview --scan --candidate ID --project PROJETO
+python3 scripts/gb.py search --provider pexels --query "..." --project PROJECT
+python3 scripts/gb.py search --provider pixabay --query "..." --project PROJECT
 ```
 
-O `--scan` não define intervalo: ele só mostra o vídeo todo, um quadro a cada N segundos (N = duração/12), com teto de `GB_SCAN_MAX_SECONDS` (padrão 900 s). **Ele baixa mídia de trabalho** — até esse teto — e por isso pode levar minutos num vídeo longo; rode em segundo plano se o seu shell tiver limite de tempo. A resposta traz `scan.downloaded_seconds`, `scan.start_s`/`scan.end_s` e um `note` dizendo que trecho da fonte entrou na grade — os rótulos de `frame_times_s` são tempo da fonte, mesmo quando a mídia de trabalho começa depois do zero. **Prefira `inspect --query` primeiro:** ele responde de graça, sem baixar nada (Commons e bancos incluídos: a duração vem dos metadados da fonte; a exceção é vídeo da NASA, que não publica a duração — ali o `inspect` baixa o arquivo uma vez para o cache privado e avisa o tamanho em `warnings`), e só quando não sobrar pista é que a varredura (que baixa o vídeo inteiro até o teto) compensa. A varredura ignora o intervalo já escolhido no candidato: ela é exploratória e não define nem invalida segmento. Escolha o `preview --start` e o `--end` olhando o resultado.
+Pexels/Pixabay keys are optional and live in the environment or in a `.env` that you point to with `--env-file`. See [Stock libraries](../docs/GUIDE.md#stock-libraries-search-preview-and-collection).
 
-Quando `inspect` não encontra nada que case com a frase, ele ainda devolve janelas com
-`score: 0` e a `source` que as gerou (capítulo, legenda ou espaçamento pelo relógio):
-são ponto de partida para confirmar no contact sheet, nunca resposta pronta.
+## Public domain and archives
 
-Quando o pedido é uma referência estática — um print, uma capa, um quadro só —, `preview --reference-only` gera apenas essa referência, sem GIF.
+Wikimedia Commons and NASA do not ask for a key and are usually the fastest literal route for historical facts, space and science: `--provider commons` or `--provider nasa`. When you already have the link of the item, `resolve --url` registers it directly: `https://images.nasa.gov/details/<id>` in the NASA archive and `https://commons.wikimedia.org/wiki/File:<name>` on Commons, video or still image in both. For a photo beat, ask the source for an image: `search --provider commons --media image` (or `--provider nasa`). `--media` accepts `image`, `video` and `any` (the default), and only NASA and Commons publish both types; YouTube and the stock libraries ignore the flag. A photo has no range: skip `inspect` and run `preview --candidate ID` without `--start` or `--end`. The image comes into the private cache, the preview is its poster, and the `fetch` after `approve` and `permit` copies exactly those bytes. A local file comes in with `resolve --file --source-url --creator --shot`.
 
-## Onde ficam os arquivos da prévia
+Full overview in [Sources and transports](../docs/GUIDE.md#sources-and-transports).
 
-Toda resposta de `preview` — corte normal, `--reference-only`, `--scan` e imagem estática — traz `files`, com o **caminho absoluto** de `contact_sheet`, `poster`, `gif`, `review` e, na varredura, `scan`. É esse caminho que você abre para olhar.
+## Quantity
 
-No `status` e dentro do `manifest.json` o mesmo arquivo aparece como `preview.contact_sheet_path`, e ali ele é **relativo a `brolls/`** (`previews/<id>.jpg`). Os dois falam do mesmo arquivo; o que muda é a forma. Para montar o caminho absoluto a partir do manifesto, junte `<projeto>/brolls/` na frente.
+A single insert does not require a full script. For a full script, the editorial default is to look for 8+ literal clips when the content allows; prefer named people, products and facts, and 1080p when available. Do not fill in with generic stock to reach a count.
 
-## Um `preview` por chamada
+## No clue to choose the range
 
-Não encadeie várias prévias numa chamada só de shell. Cada `preview` baixa mídia de trabalho e chama o FFmpeg; três ou quatro em sequência passam do teto de tempo da ferramenta, e a chamada morre no meio — com arquivos pela metade e nenhum resumo. Rode um `preview` por chamada, leia o `files.contact_sheet` daquele item, e só então peça o próximo. Vale o mesmo para `preview --scan`, que sozinho já pode levar minutos.
-
-## Print de tela (UI)
-
-Quando o beat pede a tela real de um produto, de um painel ou de um site — não um
-vídeo dele —, a rota é capturar a página e registrar o arquivo como candidato:
+When `inspect` returns no window at all (a video with no captions, no chapters and no times written in the description), scan the whole video into a low-resolution contact sheet:
 
 ```sh
-python3 scripts/gb.py browser-plan --url URL_PUBLICA --project PROJETO
-# execute os passos devolvidos (open / resize / snapshot / screenshot) e então:
-python3 scripts/gb.py resolve --file CAMINHO_DO_PNG --source-url URL_PUBLICA \
-  --asset-type web_screenshot --shot BEAT_ID --project PROJETO
-python3 scripts/gb.py preview --reference-only --candidate ID --project PROJETO
+python3 scripts/gb.py preview --scan --candidate ID --project PROJECT
 ```
 
-`--source-url` é obrigatório para print: sem ele a origem se perde e `resolve` recusa.
-Capture a página de verdade, com o navegador: não descreva de memória nem reconstrua a
-interface. O tamanho de viewport que o `browser-plan` sugere é **dica**, não regra —
-se a tela que interessa só aparece em outra largura, use a que mostra o que a narração
-cita e diga isso na revisão.
+`--scan` does not set a range: it only shows the whole video, one frame every N seconds (N = duration/12), with a limit of `GB_SCAN_MAX_SECONDS` (default 900 s). **It downloads working media**, up to that limit, so it can take minutes on a long video; run it in the background if your shell has a time limit. The answer has `scan.downloaded_seconds`, `scan.start_s`/`scan.end_s` and a `note` that says which part of the source went into the grid. The labels in `frame_times_s` are times in the source, even when the working media starts after zero. **Prefer `inspect --query` first:** it answers for free, without downloading anything. This includes Commons and the stock libraries, where the duration comes from the source's metadata. The exception is NASA video, because NASA does not publish the duration: there `inspect` downloads the file once to the private cache and reports the size in `warnings`. Only when no clue is left is the scan (which downloads the whole video up to the limit) worth it. The scan ignores the range already chosen for the candidate: it is exploratory and neither sets nor invalidates a segment. Choose the `preview --start` and the `--end` by looking at the result.
 
-`--reference-only` vale também para vídeo cuja fonte não libera o trecho: rode-o
-**sozinho**, sem `preview --start` e `--end`, e a skill gera só o cartaz estático (miniatura da
-fonte ou primeiro quadro), o bastante para a pessoa decidir.
+When `inspect` finds nothing that matches the line, it still returns windows with
+`score: 0` and the `source` that generated them (chapter, caption or even spacing in time):
+they are a starting point to confirm in the contact sheet, never a ready answer.
 
-**Aviso de cookies antes de capturar.** Muita página abre com uma faixa de consentimento
-por cima justamente do que a narração cita, e o print sai com o banner tapando a tela. Feche
-a faixa com os helpers do navegador antes do `screenshot` — clique na opção **mais
-preservadora de privacidade** que a página oferecer ("Rejeitar tudo", "Somente essenciais",
-"Continuar sem aceitar"), nunca em "Aceitar tudo", e não aceite termos em nome do usuário.
-Nada disso é automático: não existe código na skill que dispense banner sozinho, é uma
-interação do navegador, feita à vista, antes da captura. Se a faixa não fechar, diga isso na
-revisão em vez de entregar um print tapado.
+When the request is a still reference (a screenshot, a cover, a single frame), `preview --reference-only` generates only that reference, with no GIF.
 
-**Tela de um aplicativo de desktop.** Quando o beat pede a interface de um programa que roda
-na máquina — um editor, uma IDE, um terminal, um painel instalado —, não existe URL para o
-`browser-plan` abrir. Duas rotas, nessa ordem: (1) a tela do próprio usuário — peça a ele o
-screenshot do seu computador e registre o arquivo com `resolve --file --source-url` (a
-`--source-url` aqui é a página oficial do produto) e `--asset-type web_screenshot`; ou (2) uma
-captura pública da interface — um tutorial ou demonstração no YouTube que mostre a mesma tela,
-achado com `search --provider youtube`, localizado com `inspect --query` e confirmado com
-`preview`. A rota (1) mostra a tela real dele e é sempre a melhor quando ele pode mandar; a
-rota (2) é material de terceiro e passa pelo `permit` como qualquer outro. O que não vale é
-recriar a interface de memória.
+## Where the preview files live
 
-## Fontes de plugin
+Every `preview` answer (regular cut, `--reference-only`, `--scan` and still image) has `files`, with the **absolute path** of `contact_sheet`, `poster`, `gif`, `review` and, in a scan, `scan`. That is the path you open to look at the shot.
 
-`providers` marca com `plugin` a fonte que vem de um plugin habilitado, e com `route` a que entrega o arquivo por uma rota do plugin. O fluxo é o mesmo das outras fontes, com uma diferença: rota que consome licença ou cota só baixa no `fetch`. Se o `preview` responder que a fonte só entrega no `fetch`, gere a referência e siga os portões:
+In `status` and inside `manifest.json` the same file appears as `preview.contact_sheet_path`, and there it is **relative to `brolls/`** (`previews/<id>.jpg`). Both point to the same file; only the form changes. To build the absolute path from the manifest, put `<project>/brolls/` in front.
+
+## One `preview` per call
+
+Do not chain several previews in a single shell call. Each `preview` downloads working media and calls FFmpeg; three or four in a row go over the tool's time limit, and the call dies halfway, with unfinished files and no summary. Run one `preview` per call, read the `files.contact_sheet` of that item, and only then ask for the next one. The same goes for `preview --scan`, which can take minutes on its own.
+
+## Screen capture (UI)
+
+When the beat asks for the real screen of a product, a dashboard or a site, not a
+video of it, the route is to capture the page and register the file as a candidate:
 
 ```sh
-python3 scripts/gb.py preview --candidate ID --start INICIO --end FIM --reference-only --project PROJETO
-# numa foto, no lugar da linha acima (foto não tem trecho):
-python3 scripts/gb.py preview --candidate ID --reference-only --project PROJETO
-python3 scripts/gb.py approve --candidate ID --by NOME --channel chat --statement "frase exata" --project PROJETO
-python3 scripts/gb.py permit --candidate ID --evidence "condições reais" --project PROJETO
-python3 scripts/gb.py fetch --candidate ID --project PROJETO
+python3 scripts/gb.py browser-plan --url PUBLIC_URL --project PROJECT
+# run the steps it returns (open / resize / snapshot / screenshot) and then:
+python3 scripts/gb.py resolve --file PNG_PATH --source-url PUBLIC_URL \
+  --asset-type web_screenshot --shot BEAT_ID --project PROJECT
+python3 scripts/gb.py preview --reference-only --candidate ID --project PROJECT
 ```
 
-A licença que a rota registrar aparece em `rights.evidence` como evidência a mais; o `permit` humano continua obrigatório. Plugins também trazem rotinas próprias: `x --list` mostra quais, e `x PLUGIN COMANDO --project PROJETO` roda uma — elas só leem o projeto. Instalar, habilitar ou atualizar plugin é decisão da pessoa: mostre o preview de `plugins --action install`, `enable` ou `update` e só rode com `--yes` depois do ok dela — `install`/`update` (e o `enable` de um plugin `suspended`, cuja prévia mostra o que mudou) também pedem `--expect SHA256`, igual ao valor que a prévia mostrou.
+`--source-url` is required for a screenshot: without it the origin is lost and `resolve` refuses.
+Capture the real page, with the browser: do not describe it from memory or rebuild the
+interface. The viewport size that `browser-plan` suggests is a **hint**, not a rule:
+if the screen you need only appears at another width, use the width that shows what the narration
+mentions and say so in the review.
 
-## Quando não há fonte
+`--reference-only` also works for a video whose source does not give access to the range: run it
+**on its own**, without `preview --start` and `--end`, and the skill generates only the still poster (the source's
+thumbnail or the first frame), enough for the person to decide.
 
-Reporte o que você tentou, com a fonte real do erro, e pergunte ao usuário se ele tem material próprio ou um link. Falha de extração é reportada com o motivo real: não invente indisponibilidade permanente nem troque de arquitetura por conta própria.
+**Cookie notice before you capture.** Many pages open with a consent banner
+right over what the narration mentions, and the screenshot comes out with the banner covering the screen. Close
+the banner with the browser helpers before the `screenshot`: click the **most privacy-preserving** option
+that the page offers ("Reject all", "Essential only",
+"Continue without accepting"), never "Accept all", and do not accept terms on the person's behalf.
+None of this is automatic: there is no code in the skill that dismisses a banner on its own. It is a
+browser interaction, done in plain sight, before the capture. If the banner does not close, say so in the
+review instead of delivering a covered screenshot.
+
+**Screen of a desktop app.** When the beat asks for the interface of a program that runs
+on the computer (an editor, an IDE, a terminal, an installed dashboard), there is no URL for
+`browser-plan` to open. Two routes, in this order. (1) The person's own screen: ask them for a
+screenshot of their computer and register the file with `resolve --file --source-url` (here the
+`--source-url` is the official page of the product) and `--asset-type web_screenshot`. (2) A
+public capture of the interface: a tutorial or demo on YouTube that shows the same screen,
+found with `search --provider youtube`, located with `inspect --query` and confirmed with
+`preview`. Route (1) shows the person's real screen and is always the best one when they can send it;
+route (2) is third-party material and goes through `permit` like any other. What is not acceptable is
+to recreate the interface from memory.
+
+## Plugin sources
+
+In `providers`, `plugin` marks a source that comes from an enabled plugin, and `route` marks one that delivers the file through a route of the plugin. The workflow is the same as for the other sources, with one difference: a route that uses up a license or quota only downloads at `fetch`. If `preview` answers that the source only delivers at `fetch`, generate the reference and follow the gates:
+
+```sh
+python3 scripts/gb.py preview --candidate ID --start START --end END --reference-only --project PROJECT
+# for a photo, instead of the line above (a photo has no range):
+python3 scripts/gb.py preview --candidate ID --reference-only --project PROJECT
+python3 scripts/gb.py approve --candidate ID --by NAME --channel chat --statement "exact words" --project PROJECT
+python3 scripts/gb.py permit --candidate ID --evidence "real conditions" --project PROJECT
+python3 scripts/gb.py fetch --candidate ID --project PROJECT
+```
+
+The license that the route records appears in `rights.evidence` as extra evidence; the human `permit` is still mandatory. Plugins also have routines of their own: `x --list` shows which ones, and `x PLUGIN COMMAND --project PROJECT` runs one; they only read the project. Installing, enabling or updating a plugin is the person's decision: show the preview of `plugins --action install`, `enable` or `update` and only run it with `--yes` after their ok. `install`/`update` (and the `enable` of a `suspended` plugin, whose preview shows what changed) also ask for `--expect SHA256`, equal to the value that the preview showed.
+
+## When there is no source
+
+Report what you tried, with the real source of the error, and ask the person whether they have their own footage or a link. An extraction failure is reported with the real reason: do not invent permanent unavailability or change the architecture on your own.
