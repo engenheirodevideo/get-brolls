@@ -164,8 +164,9 @@ exits with code `2` on stderr, in one of two formats, decided by stderr alone:
 
 - **stderr outside a terminal** (agent, script, `2>` to a file): one JSON line
   with these keys (example from `getbrolls status --projct x`; when no
-  similar flag was typed, `suggestion` is `null`); the refusal of an old name also carries
-  `operation`, `status`, `at` and `message`:
+  similar flag was typed, `suggestion` is `null`); an old name refused at this stage also carries
+  `operation`, `status`, `at` and `message` (refused after the parse, it is an [operation
+  error](#operation-error)):
 
   ```json
   {"error": "the following arguments are required: --project", "error_en": "the following arguments are required: --project", "error_code": "USAGE_ERROR", "usage": "usage: getbrolls status [-h] --project PROJECT", "suggestion": "--project", "prog": "getbrolls status"}
