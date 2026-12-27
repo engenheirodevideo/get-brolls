@@ -237,6 +237,19 @@ class PartialRulesFileTests(unittest.TestCase):
             self.assertIn("init-rules --force --mode per_item_evidence --format reels", failed["error"])
             self.assertEqual(self.PARTIAL, path.read_text(encoding="utf-8"))
 
+    def test_force_on_a_block_that_is_not_an_object_is_refused_and_writes_nothing(self):
+        flags = (("--format", "reels"), ("--mode", "per_item_evidence"))
+        for block, said in (("[1, 2]", "must be an object in braces"), ('{"a": 1,}', "has a typing mistake")):
+            for flag in flags:
+                with self.subTest(block=block, flag=flag[0]), tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp, "RULES.md")
+                    text = f"# Rules\n\n```json\n{block}\n```\n"
+                    path.write_text(text, encoding="utf-8")
+                    refused = run_cli("init-rules", "--project", tmp, "--force", *flag, expect=1)
+                    self.assertEqual("INVALID_DATA", refused["error_code"])
+                    self.assertIn(said, refused["error"])
+                    self.assertEqual(text, path.read_text(encoding="utf-8"))
+
     def test_force_format_with_a_mode_on_a_partial_file_loads(self):
         """The command that the refusal suggests leaves a RULES.md that loads, with the prose preserved."""
         with tempfile.TemporaryDirectory() as tmp:
