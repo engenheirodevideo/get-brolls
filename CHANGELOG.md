@@ -21,6 +21,30 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 
 - `llms.txt`, a short map of the project for AI agents, this changelog and `CITATION.cff`.
 - [DEVELOPMENT](docs/DEVELOPMENT.md), with the steps to test and check a fork.
+- How to uninstall, in the README and in the guide, and how to report a vulnerability, at the top of [SECURITY](docs/SECURITY.md).
+- A warning when an imported file is HDR, whose colors the preview does not convert.
+
+### Fixed
+
+- **Vertical videos come in full size.** Shorts and other vertical videos now arrive in up to 1080x1920. They used to stop at a smaller version. Landscape videos stay as they were.
+- **SDR before HDR.** When a source has both, the SDR version comes, and the preview shows the right colors.
+- A source with an odd width or height is now cut. It used to pass the preview and the approval and then always fail in `fetch`.
+- An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays.
+- `deliver` works in projects with 100 beats or more.
+- A vertical video recorded on a phone is registered as vertical.
+- A `.tif` file is registered as an image, and HEIC and AVIF photos are refused with the advice to convert them.
+- **Storyboard:** the reason for a refused save shows on phones, a double click on a card counts once, a comment written after a decision survives **Undo**, the keyboard focus follows the shot, and saving twice from the same tab works.
+- `import-review` skips only the shots that cannot take the decision, and its summary names them.
+- `yt-dlp` can use Node even when an old Deno is installed.
+- A broken image or video is refused when it is imported, not later in the flow.
+- The installers stop with a clear message on a Python above 3.14, and no longer report a missing `drawtext` when FFmpeg has it.
+- The `npx getbrolls` launcher recognizes the project folder in any letter case.
+
+### Security
+
+- `urllib3` 2.8.1, `idna` 3.22 and `pip` 26.3.1 in the managed runtime.
+- The text that comes from a source is always written as text in the credits and in the delivery files, and never becomes a link or an image.
+- Hostile captions, descriptions and answers from a site no longer slow the command down.
 
 ## 2.6.5 (2026-12-27)
 
