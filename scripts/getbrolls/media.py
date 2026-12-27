@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -109,6 +110,8 @@ def _cache_dir():
 
 def _drawtext_cache_path(ffmpeg_path):
     """Keyed by ffmpeg path + mtime so a replaced binary invalidates the cache."""
+    # Without a pin the name is only `ffmpeg`: the key needs the file that it resolves to on the PATH.
+    ffmpeg_path = shutil.which(ffmpeg_path) or ffmpeg_path
     try:
         mtime = Path(ffmpeg_path).stat().st_mtime
     # lenient: cache key only: an ffmpeg it cannot stat gets mtime 0 and a fresh probe
@@ -254,6 +257,30 @@ def frame_times(start, end, n):
 HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
 
 
+# Photos in these formats carry the orientation in EXIF, which ffprobe reports on the frame and not on the stream.
+_EXIF_SUFFIXES = (".jpg", ".jpeg")
+
+
+def displayed_size(stream, frame=None):
+    """(width, height) as people see them: a phone stores a vertical picture lying down, with a rotation mark that
+    FFmpeg and the players apply. `stream` is a video stream of ffprobe; `frame`, its first frame."""
+    sides = [*(stream.get("side_data_list") or ()), *((frame or {}).get("side_data_list") or ())]
+    width, height = stream.get("width"), stream.get("height")
+    turned = any(side.get("rotation", 0) % 180 == 90 for side in sides)  # noqa: PLR2004 - degrees
+    return (height, width) if turned else (width, height)
+
+
+def _first_frame(path):
+    """The first frame of a photo, for its orientation; `None` when ffprobe does not say."""
+    try:
+        entries = "frame=width:frame_side_data=rotation"
+        args = ["ffprobe", "-v", "error", "-read_intervals", "%+#1", "-show_entries", entries, "-of", "json", str(path)]
+        return (json.loads(run(args, op="probe_frame")).get("frames") or [None])[0]
+    # lenient: only the orientation is missing; the size of the stream is still right for a photo without the mark
+    except ValueError:
+        return None
+
+
 def probe(path):
     d = json.loads(
         run(
@@ -278,16 +305,14 @@ def probe(path):
         raise ValueError("The picture or video cannot be read. Check that the file opens, or use another one.")
     a, b = v.get("avg_frame_rate", "0/1").split("/")
     fps = float(a) / float(b) if float(b) else None
-    width, height = v["width"], v["height"]
-    # A phone stores a vertical video lying down, with a rotation mark that FFmpeg and the players apply.
-    if any(side.get("rotation", 0) % 180 == 90 for side in v.get("side_data_list", ())):  # noqa: PLR2004 - degrees
-        width, height = height, width
+    photo = Path(path).suffix.lower() in _EXIF_SUFFIXES
+    width, height = displayed_size(v, _first_frame(path) if photo else None)
     return {
         "duration_s": float(d["format"].get("duration", v.get("duration", 0))),
         "width": width,
         "height": height,
         "fps": fps,
-        # Only for HDR: the previews and the cut do not convert its colours.
+        # Only for HDR: the previews and the cut do not convert its colors.
         **({"color_transfer": v["color_transfer"]} if v.get("color_transfer") in HDR_TRANSFERS else {}),
     }
 
@@ -296,11 +321,32 @@ def probe(path):
 EVEN_SIZE = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 
 
+# MPEG-TS, also from AVCHD cameras: a seek at the input lands after the keyframe and loses the start of the range.
+_MPEGTS_SUFFIXES = (".ts", ".mts", ".m2ts")
+# So it seeks this much earlier and decodes the rest up to `start`, frame-accurate.
+SEEK_MARGIN_S = 30.0
+
+
+def _coarse_start(src, start):
+    """Where to seek at the input of FFmpeg: near `start`, or earlier when the container does not seek well."""
+    return max(0.0, start - SEEK_MARGIN_S) if Path(src).suffix.lower() in _MPEGTS_SUFFIXES else start
+
+
+def _range_input(src, start, span):
+    """(input arguments, first video filters) that give a picture filter exactly `[start, start + span]`."""
+    coarse = _coarse_start(src, start)
+    skipped = start - coarse
+    trim = f"trim=start={skipped}:duration={span},setpts=PTS-STARTPTS," if skipped else ""
+    return ["-ss", str(coarse), "-t", str(skipped + span), "-i", str(src)], trim
+
+
 def cut(src, dst, start, end):
     dst = Path(dst)
     if _paths.strict_exists(dst):
         raise ValueError("The final file already exists; no file was overwritten.")
     tmp = dst.with_suffix(".part.mp4")
+    coarse = _coarse_start(src, start)
+    rest = ["-ss", str(start - coarse)] if coarse != start else []
     try:
         run(
             [
@@ -312,9 +358,10 @@ def cut(src, dst, start, end):
                 # its first frame (a cut near the end of a long source outran the 180 s
                 # budget of `run`). With the re-encode below it stays frame-accurate.
                 "-ss",
-                str(start),
+                str(coarse),
                 "-i",
                 str(src),
+                *rest,
                 "-t",
                 str(end - start),
                 "-map",
@@ -347,20 +394,16 @@ def cut(src, dst, start, end):
 
 
 def preview(src, dst, start, end):
+    source, trim = _range_input(src, start, end - start)
     run(
         [
             "ffmpeg",
             "-v",
             "error",
             "-y",
-            "-ss",
-            str(start),
-            "-t",
-            str(end - start),
-            "-i",
-            str(src),
+            *source,
             "-vf",
-            f"fps=4/{end - start},scale=480:-2,tile=2x2",
+            f"{trim}fps=4/{end - start},scale=480:-2,tile=2x2",
             "-frames:v",
             "1",
             str(dst),
@@ -394,19 +437,9 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
         poster = stage / "poster.jpg"
         sheet = stage / "sheet.jpg"
         gif = stage / "preview.gif"
-        base = [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-ss",
-            str(start),
-            "-t",
-            str(end - start),
-            "-i",
-            str(src),
-        ]
-        scale = "scale='min(360,iw)':-2:flags=lanczos"
+        source, trim = _range_input(src, start, end - start)
+        base = ["ffmpeg", "-v", "error", "-y", *source]
+        scale = f"{trim}scale='min(360,iw)':-2:flags=lanczos"
         run([*base, "-vf", scale, "-frames:v", "1", str(poster)])
         n = config["frames"]
         cols = min(4, n)
@@ -457,7 +490,7 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
                 *base,
                 "-vf",
                 (
-                    f"fps={n / (end - start)}:start_time=0,scale=480:-2:flags=lanczos,{cell}"
+                    f"{trim}fps={n / (end - start)}:start_time=0,scale=480:-2:flags=lanczos,{cell}"
                     f"tile={cols}x{rows}:nb_frames={n}:padding=10:margin=10:color=0x111111{banner}"
                 ),
                 "-frames:v",
@@ -481,7 +514,7 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             fps = config["fps"]
             colors = config["colors"]
             filt = (
-                f"fps={fps},scale='min({w},iw)':-2:flags=lanczos,split[a][b];"
+                f"{trim}fps={fps},scale='min({w},iw)':-2:flags=lanczos,split[a][b];"
                 f"[a]palettegen=max_colors={colors}:stats_mode=diff[p];"
                 "[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle"
             )
@@ -521,6 +554,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
     cols = min(4, n)
     rows = math.ceil(n / cols)
     relative = "previews/" + stem + "-scan.jpg"
+    source, trim = _range_input(src, start, span)
     with effects.temp_dir(folder=directory) as stage:
         sheet = Path(stage) / "scan.jpg"
         run(
@@ -529,15 +563,10 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
                 "-v",
                 "error",
                 "-y",
-                "-ss",
-                str(start),
-                "-t",
-                str(span),
-                "-i",
-                str(src),
+                *source,
                 "-vf",
                 (
-                    f"fps={n / span}:start_time=0,scale=240:-2:flags=lanczos,"
+                    f"{trim}fps={n / span}:start_time=0,scale=240:-2:flags=lanczos,"
                     f"tile={cols}x{rows}:nb_frames={n}:padding=6:margin=6:color=0x111111"
                 ),
                 "-frames:v",

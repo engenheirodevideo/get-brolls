@@ -443,11 +443,12 @@ def _probe(path: Path) -> tuple[str, str | None, dict]:
         return "failed", "the file has no readable audio or video.", dict(_EMPTY_FACTS)
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    width, height = media.displayed_size(video or {})
     facts = {
         "duration_s": _duration(data, video),
         "fps": _fps((video or {}).get("avg_frame_rate")),
-        "width": _positive((video or {}).get("width")),
-        "height": _positive((video or {}).get("height")),
+        "width": _positive(width),
+        "height": _positive(height),
         "has_audio": audio is not None,
         "video_codec": _codec(video),
         "audio_codec": _codec(audio),

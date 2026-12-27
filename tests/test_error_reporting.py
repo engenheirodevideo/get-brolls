@@ -310,6 +310,22 @@ class DrawtextCacheTests(unittest.TestCase):
                         self.assertTrue(media.drawtext_available())
                         self.assertEqual(run_mock.call_count, 1)
 
+    def test_another_ffmpeg_first_on_the_path_is_probed_again(self):
+        """Without a pin the name is only `ffmpeg`: the answer belongs to the file that it resolves to."""
+        for filters, expected in ((" ... scale ... ", False), (" ... drawtext ... ", True)):
+            folder = Path(self.tmp.name) / f"bin-{expected}"
+            folder.mkdir()
+            found = folder / "ffmpeg"
+            found.write_bytes(b"x")
+            media._DRAWTEXT.clear()
+            with (
+                self.subTest(expected=expected),
+                patch.object(media, "tool_path", return_value="ffmpeg"),
+                patch.object(media.shutil, "which", return_value=str(found)),
+                patch.object(media, "run", return_value=filters),
+            ):
+                self.assertEqual(expected, media.drawtext_available())
+
     def test_probe_failure_records_warning_distinct_from_missing_filter(self):
         event = {"warnings": [], "state_committed": False}
         token = runtime.ACTIVE.set(event)

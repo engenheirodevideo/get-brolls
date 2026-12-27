@@ -31,8 +31,8 @@ SHOT_RE = r"[A-Za-z0-9_-]{1,80}"
 
 
 HDR_WARNING = (
-    "This file is HDR: the preview shows it without colour conversion, greyer than the source, so judge the framing "
-    "and not the colours. The final clip is 8-bit and keeps the HDR mark. If you have an SDR version, import that one."
+    "This file is HDR: the preview shows it without color conversion, greyer than the source, so judge the framing "
+    "and not the colors. The final clip is 8-bit and keeps the HDR mark. If you have an SDR version, import that one."
 )
 
 

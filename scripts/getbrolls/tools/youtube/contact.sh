@@ -58,7 +58,7 @@ fi
 
 # fetch title + stream url
 title=$(gb_ytdlp --no-warnings --print "%(title)s" "https://www.youtube.com/watch?v=${id}" 2>/dev/null | head -1)
-url=$(gb_ytdlp --no-warnings -f "b[height<=720][ext=mp4]/b[ext=mp4]/b" -g \
+url=$(gb_ytdlp --no-warnings -f "b[ext=mp4]/b" -S "lang,res:720" -g \
   "https://www.youtube.com/watch?v=${id}" | head -1)
 
 # banner text file (avoids drawtext escaping of the title)

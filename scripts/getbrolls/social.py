@@ -47,13 +47,13 @@ LOCAL_PROTOCOLS = "file"
 LOCAL_FORMATS = "mov,mp4,m4a,3gp,3g2,mj2,mpegts,matroska,webm"
 # The open link downloads the whole video before the cut: a longer time limit than the usual yt-dlp call.
 OPEN_WEB_TIMEOUT_S = 900
-CUT_SEEK_MARGIN_S = 30.0
 SEGMENT_FORMAT = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
 # The size limit is in the order (`-S`), not in the selectors: `[height<=1080]` measures the long side of a vertical
 # video and refuses its 1080x1920. yt-dlp's `res` is the short side: `res:1080` takes the largest up to 1080, or the
-# smallest above it when the source has only larger ones. `hdr:SDR` comes second: with the same size in both, SDR wins
-# (the previews and the cut do not convert HDR colours), and a source that exists only in HDR still comes.
-FORMAT_SORT = "res:1080,hdr:SDR"
+# smallest above it when the source has only larger ones. `lang` stays first, as in the default order of yt-dlp: a dubbed
+# version never wins by its size. `hdr:SDR` comes second: with the same size in both, SDR wins
+# (the previews and the cut do not convert HDR colors), and a source that exists only in HDR still comes.
+FORMAT_SORT = "lang,res:1080,hdr:SDR"
 
 LAYOUTS = ("Scripts/yt-dlp.exe", "Scripts/yt-dlp", "bin/yt-dlp")
 # Pauses between yt-dlp requests: (--sleep-requests, --sleep-interval, --max-sleep-interval).
@@ -652,12 +652,12 @@ def _local_input(path):
 
 def cut_local(source, output, start, end):
     """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
-    from .media import EVEN_SIZE
+    from .media import EVEN_SIZE, SEEK_MARGIN_S
     from .media import run as media_run
 
     # The downloaded HLS is MPEG-TS, where a seek at the input lands after the keyframe: it seeks up to
-    # `CUT_SEEK_MARGIN_S` earlier and decodes the rest up to `start`, frame-accurate.
-    coarse = max(0.0, start - CUT_SEEK_MARGIN_S)
+    # `SEEK_MARGIN_S` earlier and decodes the rest up to `start`, frame-accurate.
+    coarse = max(0.0, start - SEEK_MARGIN_S)
     media_run(
         [
             *("ffmpeg", "-v", "error", "-ss", str(coarse)),

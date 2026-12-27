@@ -204,6 +204,7 @@
         "width": { "type": ["integer", "null"] },
         "height": { "type": ["integer", "null"] },
         "fps": { "type": ["number", "null"] },
+        "color_transfer": { "enum": ["smpte2084", "arib-std-b67"], "description": "Only in an HDR file: its transfer function. The preview and the cut do not convert the colors." },
         "kind": { "enum": ["video", "image"] }
       }
     },

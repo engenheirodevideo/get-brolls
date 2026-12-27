@@ -170,7 +170,7 @@ class LocalMetadataTests(ResolveFixtureCase):
 
 @skip_unless_ffmpeg
 class HdrFileTests(ResolveFixtureCase):
-    def test_an_hdr_file_is_recorded_with_a_warning_about_its_colours(self):
+    def test_an_hdr_file_is_recorded_with_a_warning_about_its_colors(self):
         sdr, hdr = self.base / "sdr.mp4", self.base / "hdr.mp4"
         synth_video(sdr, duration=1)
         mark_hdr(sdr, hdr)

@@ -12,7 +12,7 @@ dir="${4:-.}"
 mkdir -p "$dir"
 # `res` is the short side: up to 1080 for landscape and vertical alike; SDR before HDR (same as the CLI).
 FMT="bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
-SORT="res:1080,hdr:SDR"
+SORT="lang,res:1080,hdr:SDR"
 gb_ytdlp --no-warnings -f "$FMT" -S "$SORT" \
   --download-sections "*${span}" --force-keyframes-at-cuts \
   -o "${dir}/${name}.%(ext)s" \

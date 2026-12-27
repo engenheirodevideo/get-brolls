@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
-from _media import mark_hdr, skip_unless_ffmpeg, synth_video
+from _media import mark_hdr, skip_unless_ffmpeg, synth_image, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import media, rules, social
@@ -111,6 +111,13 @@ class FindFontTests(TempCase):
             self.assertEqual(str(font.resolve()), media.find_font())
 
 
+def with_orientation(jpeg, orientation):
+    """The same JPEG with an EXIF block that has only the orientation mark."""
+    entry = struct.pack(">HHIHH", 0x0112, 3, 1, orientation, 0)
+    exif = b"Exif\0\0MM\0*" + struct.pack(">IH", 8, 1) + entry + bytes(4)
+    return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + jpeg[2:]
+
+
 class ProbeAndCutRefusalTests(TempCase):
     def test_probe_refuses_a_file_without_a_video_stream(self):
         audio_only = json.dumps({"streams": [{"codec_type": "audio"}], "format": {"duration": "3"}})
@@ -139,6 +146,51 @@ class ProbeAndCutRefusalTests(TempCase):
                 marked = self.root / f"{transfer}.mp4"
                 mark_hdr(sdr, marked, transfer)
                 self.assertEqual(transfer, media.probe(marked)["color_transfer"])
+
+    @skip_unless_ffmpeg
+    def test_probe_reads_the_size_of_a_photo_with_an_orientation_mark_as_people_see_it(self):
+        photo = self.root / "photo.jpg"
+        synth_image(photo, size="64x32")
+        self.assertEqual((64, 32), (media.probe(photo)["width"], media.probe(photo)["height"]))
+        for orientation, expected in ((1, (64, 32)), (3, (64, 32)), (6, (32, 64)), (8, (32, 64))):
+            with self.subTest(orientation=orientation):
+                turned = self.root / f"turned-{orientation}.jpg"
+                turned.write_bytes(with_orientation(photo.read_bytes(), orientation))
+                found = media.probe(turned)
+                self.assertEqual(expected, (found["width"], found["height"]))
+
+    @skip_unless_ffmpeg
+    def test_cut_of_a_transport_stream_has_the_whole_range(self):
+        """In MPEG-TS a seek at the input lands after the keyframe, and the start of the range was lost."""
+        source, stream = self.root / "camera.mp4", self.root / "camera.mts"
+        synth_video(source, duration=20, rate=25, pattern="testsrc2")
+        remux = ["ffmpeg", "-v", "error", "-i", str(source), "-c", "copy", "-f", "mpegts", str(stream)]
+        subprocess.run(remux, check=True)
+        for start in (0.5, 3.4, 11):
+            with self.subTest(start=start):
+                final = self.root / f"final-{start}.mp4"
+                media.cut(stream, final, start, start + 3)
+                self.assertAlmostEqual(3, media.probe(final)["duration_s"], delta=0.05)
+
+    @skip_unless_ffmpeg
+    def test_the_previews_of_a_transport_stream_show_the_same_frames_as_the_mp4(self):
+        source, stream = self.root / "camera.mp4", self.root / "camera.m2ts"
+        synth_video(source, duration=40, rate=10, pattern="testsrc2")
+        remux = ["ffmpeg", "-v", "error", "-i", str(source), "-c", "copy", "-f", "mpegts", str(stream)]
+        subprocess.run(remux, check=True)
+        settings = {"mode": "gif", "frames": 4, "width": 160, "fps": 5, "colors": 32, "max_mb": 5, "max_seconds": 15}
+        made = {}
+        for path in (source, stream):
+            folder = self.root / path.suffix[1:] / "previews"
+            folder.mkdir(parents=True)
+            media.review_preview(path, folder, "shot", 34, 37, settings)
+            media.scan_sheet(path, folder, "shot", 33, 6, frames=4)
+            media.preview(path, folder / "grid.jpg", 34, 37)
+            made[path.suffix] = {found.name: found.read_bytes() for found in sorted(folder.iterdir())}
+        self.assertEqual(5, len(made[".mp4"]), sorted(made[".mp4"]))
+        for name, content in made[".mp4"].items():
+            with self.subTest(name=name):
+                self.assertEqual(content, made[".m2ts"][name])
 
     def test_cut_refuses_to_overwrite_an_existing_file(self):
         dst = self.root / "final.mp4"

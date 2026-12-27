@@ -238,6 +238,14 @@ class RegisterTests(StoreTestCase):
         self.assertIn("ffprobe", doc["reason"])
         self.assertEqual([], ac.check_doc(doc, "media"))
 
+    def test_the_size_of_a_rotated_video_is_recorded_as_people_see_it(self):
+        stream = {"codec_type": "video", "codec_name": "hevc", "width": 1920, "height": 1080, "avg_frame_rate": "30/1"}
+        answer = json.dumps({"format": {}, "streams": [{**stream, "side_data_list": [{"rotation": -90}]}]})
+        with mock.patch.object(analysis.media, "run", return_value=answer):
+            done = analysis.ensure_media(self.project, "aroll/c01.mp4")
+        doc = ac.read_json(self.project, f"analysis/media/{done['media_id']}/media.json")
+        self.assertEqual((1080, 1920), (doc["width"], doc["height"]))
+
     def test_probe_facts_are_recorded(self):
         answer = json.dumps(
             {
