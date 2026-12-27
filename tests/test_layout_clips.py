@@ -187,6 +187,14 @@ class BrokenProjectFileTests(TempProject):
             layout.clips_dir(self.project)
         self.assertIn(layout.PROJECT_FILE, str(context.exception))
 
+    def test_the_refusal_closes_the_reason_before_the_next_step(self):
+        (self.project / "broll").mkdir()
+        for text in ("{", '{"schema": "getbrolls.project/1"}'):
+            (self.project / layout.PROJECT_FILE).write_text(text, encoding="utf-8")
+            with self.subTest(text=text), self.assertRaises(ValueError) as context:
+                layout.clips_dir(self.project)
+            self.assertRegex(str(context.exception), r"[^.]\. Fix project\.json before you write clips")
+
 
 def collect_local(test, project, *, fetch_expect=0):
     """Resolve, preview, approval, permit and fetch of a synthetic video; returns (candidate, fetch)."""

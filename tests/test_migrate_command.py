@@ -171,6 +171,7 @@ class MigrateCommandTests(unittest.TestCase):
         refused = run_cli("migrate", "--action", "apply", project=self.project, expect=1)
         self.assertIn("project.json", refused["error"])
         self.assertEqual("{", (self.project / "project.json").read_text(encoding="utf-8"))
+        self.assertIn("restore a valid copy). migrate does not overwrite it", refused["error"])
 
     def test_pending_journal_is_refused(self):
         (self.project / "brolls" / ".pending-transaction.json").write_text("{}", encoding="utf-8")

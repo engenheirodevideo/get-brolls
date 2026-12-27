@@ -38,7 +38,7 @@ def _refuse_when_not_adoptable(project):
         raise _refused(
             "project_json_unusable",
             ValueError(
-                f"{layout.PROJECT_FILE} exists but could not be used ({found.problem}). "
+                f"{layout.PROJECT_FILE} exists but could not be used ({found.problem.rstrip('.')}). "
                 "migrate does not overwrite it: fix the file or restore a valid copy, and run status."
             ),
         )

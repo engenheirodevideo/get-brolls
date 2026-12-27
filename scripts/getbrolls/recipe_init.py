@@ -211,7 +211,8 @@ def plan_instance(project, ref, client, tema, *, canvas=None, fps=None, typed=No
         raise _refused(
             "not_intact",
             ValueError(
-                f"The recipe {shown['ref']} of the client {client} is not intact: " + "; ".join(shown["problems"][:5])
+                f"The recipe {shown['ref']} of the client {client} is not intact: "
+                + " ".join(f"{problem.rstrip('.')}." for problem in shown["problems"][:5])
             ),
             problems=len(shown["problems"]),
         )
@@ -372,7 +373,8 @@ def lock_warnings(project) -> list:
         lock = validate_lock(json.loads(path.read_text(encoding="utf-8"), parse_constant=_refuse_constant))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         # The text of an `OSError` has the absolute path of the file: only the reason goes into the warning.
-        what = f"could not be read ({labels.reason(exc)})" if isinstance(exc, OSError) else f"is not readable ({exc})"
+        why = (labels.reason(exc) if isinstance(exc, OSError) else str(exc)).rstrip(".")
+        what = f"could not be read ({why})" if isinstance(exc, OSError) else f"is not readable ({why})"
         return [labels.text(f"{LOCK_FILE} {what}; the components of the recipe cannot be checked.")]
     out = []
     found = layout.info(project)

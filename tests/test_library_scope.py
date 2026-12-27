@@ -252,6 +252,12 @@ class WhoIsTheClientTests(ScopeBase):
             library.learn_query(ACME_QUERY, "youtube", "hit", project=sneaky)
         self.assertNotIn("scope", library.search("rocket", project=sneaky))
 
+    def test_the_reason_inside_the_brackets_has_no_period(self):
+        broken = self.make_project("broken-video", with_file=False)
+        (broken / layout.PROJECT_FILE).write_text("{", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, r"restore a valid copy\)\. Fix it"):
+            library.learn_query(ACME_QUERY, "youtube", "hit", project=broken)
+
 
 class WhatIsRecordedTests(ScopeBase):
     def test_entries_learned_in_a_client_project_carry_the_client(self):

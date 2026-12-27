@@ -1101,6 +1101,12 @@ class LockEdgeTests(RecipeInitCase):
         self.init()
         self.lock_path = self.new / recipe_init.LOCK_FILE
 
+    def test_the_reason_of_an_unreadable_lock_has_no_period_inside_the_brackets(self):
+        self.lock_path.write_text('{"schema": NaN}', encoding="utf-8")
+        warnings = recipe_init.lock_warnings(self.new)
+        self.assertEqual(1, len(warnings), warnings)
+        self.assertIn("(NaN is not a valid JSON number); the components", warnings[0])
+
     @needs_symlink
     def test_lock_that_is_too_big_or_a_link_is_unreadable(self):
         with patch.object(recipe_init, "LOCK_MAX", 5):
