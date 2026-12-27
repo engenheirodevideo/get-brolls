@@ -57,12 +57,14 @@ cli.main(sys.argv[3:])
 """
 
 
-def _prepared(tmp):
-    """Project with a cut approved and permitted, ready for `fetch`: (folder, id, arguments)."""
+def _prepared(tmp, *options):
+    """Project with a cut approved and permitted, ready for `fetch`: (folder, id, arguments).
+
+    `options` go to `resolve`, which imports the original."""
     root = Path(tmp)
     src = root / "original.mp4"
     synth_video(src, size="160x90", duration=3, rate=10)
-    cid = run_cli("resolve", "--file", src, project=root)["id"]
+    cid = run_cli("resolve", "--file", src, *options, project=root)["id"]
     base = ["--candidate", cid, "--project", str(root)]
     run_cli("preview", *base, "--start", "0", "--end", "1")
     run_cli("approve", *base, "--start", "0", "--end", "1", "--by", "reviewer", "--statement", STATEMENT)
@@ -107,6 +109,19 @@ class MovedOriginalTests(unittest.TestCase):
             self.assertEqual("approved", found["state"])
             run_cli("fetch", "--candidate", cid, project=new)
             self.assertTrue(_item(new, cid)["output"]["verified"])
+
+    def test_the_advice_of_fetch_reconnects_a_renamed_file_imported_with_options(self):
+        options = ("--shot", "c01", "--source-url", "https://example.org/video")
+        with tempfile.TemporaryDirectory() as tmp:
+            root, cid, base = _prepared(tmp, *options)
+            renamed = (root / "original.mp4").rename(root / "renamed.mp4")
+            message = run_cli("fetch", *base, expect=1)["message"]
+            self.assertIn("same options as the first time", message)
+            self.assertIn("--title", message)
+            found = run_cli("resolve", "--file", renamed, *options, "--title", "original.mp4", project=root)
+            self.assertEqual((cid, "approved"), (found["id"], found["state"]))
+            run_cli("fetch", *base)
+            self.assertTrue(_item(root, cid)["output"]["verified"])
 
 
 @skip_unless_ffmpeg

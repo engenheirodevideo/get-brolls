@@ -44,7 +44,8 @@ def _fetch_local_source(c):
         found = digest(src)
     except FileNotFoundError as exc:
         fix = (
-            "if you moved the file or renamed its folder, run `resolve --file` with the new path and the same --shot"
+            "if you moved it, run `resolve --file` with the new path and the same options as the first time, such as "
+            "--shot and --source-url; if the file has a new name and had no --title, add --title with the old name"
             if c["provider"] == "local"
             else "run `preview` again to bring the working copy back"
         )
