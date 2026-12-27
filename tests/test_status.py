@@ -602,6 +602,15 @@ class ProgressSummaryTests(unittest.TestCase):
         self.assertIn("permitted", lines["permit"])
         self.assertIn("3 decisions", lines["import-review"])
 
+    def test_import_review_says_which_shots_were_skipped(self):
+        rows = [{"id": "local:a", "reason": "invalid_item"}, {"id": "local:b", "reason": "stale_epoch"}]
+        one = with_summary("import-review", {"imported": 2, "by": "reviewer", "skipped": rows[:1]})["summary"]["line"]
+        two = with_summary("import-review", {"imported": 1, "by": "reviewer", "skipped": rows})["summary"]["line"]
+        self.assertIn("1 shot skipped: local:a.", one)
+        self.assertIn("2 shots skipped: local:a, local:b.", two)
+        clean = with_summary("import-review", {"imported": 1, "by": "reviewer", "skipped": []})["summary"]["line"]
+        self.assertNotIn("skipped", clean)
+
     def test_unknown_and_already_summarised_results_are_untouched(self):
         self.assertEqual({"a": 1}, with_summary("doctor", {"a": 1}))
         self.assertEqual({"summary": {"line": "x"}}, with_summary("status", {"summary": {"line": "x"}}))
