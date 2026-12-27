@@ -275,7 +275,10 @@ Copy the folder to your agent's skills location:
 |---|---|---|---|
 | Codex | `~/.agents/skills/get-brolls/` | `.agents/skills/get-brolls/` | `$get-brolls` |
 | Claude Code | `~/.claude/skills/get-brolls/` | `.claude/skills/get-brolls/` | `/get-brolls` |
+| Gemini CLI | import `SKILL.md` in `~/.gemini/GEMINI.md` | the same import in the project folder's `GEMINI.md` | through the context, already imported |
 | Other agents | the agent's skills folder | the project's skills folder, if any | by name, `get-brolls` |
+
+With Gemini CLI you do not copy the folder: add the line `@/absolute/path/to/get-brolls/SKILL.md` to your `GEMINI.md`, as in [GEMINI.md](GEMINI.md).
 
 When copying, leave out `.venv/`, `.tools/`, caches, projects and private files. In the final folder, run your system's installer and check with that folder's own script (a `getbrolls` on the `PATH`, if any, may be another installation).
 

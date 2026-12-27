@@ -275,7 +275,10 @@ Copie a pasta para o lugar de skills do seu agente:
 |---|---|---|---|
 | Codex | `~/.agents/skills/get-brolls/` | `.agents/skills/get-brolls/` | `$get-brolls` |
 | Claude Code | `~/.claude/skills/get-brolls/` | `.claude/skills/get-brolls/` | `/get-brolls` |
+| Gemini CLI | importe o `SKILL.md` no `~/.gemini/GEMINI.md` | a mesma importação no `GEMINI.md` da pasta do projeto | pelo contexto, já importado |
 | Outros agentes | a pasta de skills do agente | a pasta de skills do projeto, se houver | pelo nome, `get-brolls` |
+
+No Gemini CLI não se copia a pasta: acrescente ao seu `GEMINI.md` a linha `@/caminho/absoluto/para/get-brolls/SKILL.md`, como em [GEMINI.md](GEMINI.md) (em inglês).
 
 Ao copiar, deixe de fora `.venv/`, `.tools/`, caches, projetos e arquivos privados. Na pasta final, rode o instalador do seu sistema e confira com o script da própria pasta (o `getbrolls` do `PATH`, se houver, pode ser outra instalação).
 
