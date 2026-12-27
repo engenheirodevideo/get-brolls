@@ -306,7 +306,7 @@
    "binary": true
   },
   "work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/ORIGEM.md": {
-   "bytes": 1142,
+   "bytes": 1148,
    "lines": [
     "---",
     "type: delivery-origin",
@@ -332,17 +332,17 @@
     "- sha256 of the collected file: `<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>`",
     "- Canonical original: `brolls/clips/a4460786097b5b2c-r1.mp4`",
     "",
-    "**Editing here is editing the original.** These files are the same files as in `brolls/` under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
+    "**Editing here is editing the original.** These files are the collected originals under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
     "",
-    "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is `brolls/`."
+    "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is the collected original."
    ],
-   "sha256": "27e298345a05bb997a409180ef9fe17e763f833456aed405d86f31a0c0d98bf3"
+   "sha256": "cd7b95af59997edcfd7f43a4063ca00f8e2df4e0a230b49512a5755bb8eead03"
   },
   "work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/contact-sheet.jpg": {
    "binary": true
   },
   "work/proj/entrega/README.md": {
-   "bytes": 1054,
+   "bytes": 1047,
    "lines": [
     "---",
     "type: delivery-index",
@@ -356,7 +356,7 @@
     "",
     "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` into your editor; the `ORIGEM.md` next to it says where it came from and what you said about being allowed to use it.",
     "",
-    "**Editing here is editing the original.** These files are the same files as in `brolls/` under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
+    "**Editing here is editing the original.** These files are the collected originals under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
     "",
     "| Beat | Narration | Target | File | State | Rights |",
     "|---|---|---|---|---|---|",
@@ -366,7 +366,7 @@
     "",
     "All done: every approved shot is collected, permitted, checked and organized in `entrega/`."
    ],
-   "sha256": "81441db1eb4c829b0aa5e4992de74678fd63c425309f83161c3545ff06ee84dc"
+   "sha256": "648d349f20671a5269d68b9a6e53888d63744a1eb8f1405db8f036715cccab59"
   }
  },
  "stderr": null,

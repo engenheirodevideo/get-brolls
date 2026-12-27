@@ -305,7 +305,7 @@
    "sha256": "4532be7da9f7371091b47ddfe572443e2287b7a2d52194de9820ff1e1336f717"
   },
   "work/layout0/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/ORIGEM.md": {
-   "bytes": 1120,
+   "bytes": 1130,
    "lines": [
     "---",
     "type: delivery-origin",
@@ -331,14 +331,14 @@
     "- sha256 of the collected file: `<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>`",
     "- Canonical original: `brolls/clips/61dd9e68d8fe00a4-r1.mp4`",
     "",
-    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not allow a link). Edit it freely: the original in `brolls/` does not change. Running `deliver` again does not touch a copy that you edited: it stops and tells you its name.",
+    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not allow a link). Edit it freely: the collected original does not change. Running `deliver` again does not touch a copy that you edited: it stops and tells you its name.",
     "",
-    "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is `brolls/`."
+    "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is the collected original."
    ],
-   "sha256": "87c350d252598034c63098644ba88c66f8c363ae193629009d4dd9c25d79058c"
+   "sha256": "fe05daa13a34fc782dce2f6239e12027fb0872e9ef51dae950da1192cf0251f5"
   },
   "work/layout0/proj/entrega/README.md": {
-   "bytes": 1024,
+   "bytes": 1021,
    "lines": [
     "---",
     "type: delivery-index",
@@ -352,7 +352,7 @@
     "",
     "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` into your editor; the `ORIGEM.md` next to it says where it came from and what you said about being allowed to use it.",
     "",
-    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not allow a link). Edit it freely: the original in `brolls/` does not change. Running `deliver` again does not touch a copy that you edited: it stops and tells you its name.",
+    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not allow a link). Edit it freely: the collected original does not change. Running `deliver` again does not touch a copy that you edited: it stops and tells you its name.",
     "",
     "| Beat | Narration | Target | File | State | Rights |",
     "|---|---|---|---|---|---|",
@@ -362,7 +362,7 @@
     "",
     "All done: every approved shot is collected, permitted, checked and organized in `entrega/`."
    ],
-   "sha256": "7b9270f03944766eb4ab564948388a6c5f7ecc837b1f99cd2f8502e8d9af0dd5"
+   "sha256": "d2efc3ea04e63e201ee3944d021a045e2a6149e9aa771f635f526f4a04b3958d"
   }
  },
  "stderr": null,

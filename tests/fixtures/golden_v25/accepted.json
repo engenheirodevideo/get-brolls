@@ -315,7 +315,7 @@
    "id": "brief-md",
    "list": "brief-md",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "29b581f386fd19a53b1aa84c2203e15116ef11686ed13de824281a548d3992aa",
+   "differences_sha256": "c2e137bc8c2efe827863588a1f4776e75bacaf1d15f48f35e8da0da9146e268a",
    "match": [
     {
      "case": "fluxo/init_brief",
@@ -786,15 +786,15 @@
    "id": "storyboard-reason",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "e87fd527ce3b4570ecd2b2b5f3787a70c9ce1e44f12f295c57ac67a557b5b5fd",
+   "differences_sha256": "1c4ebf9d427a7ce7b1a6c37ea7b14e7222c39f674db8f50f9548b4e595407585",
    "match": [
     {
      "case": "fluxo/preview",
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83038,
-      "sha256": "db2ae9b5ab247116b5b5e7a97d9c754b1cd1aa1293fc5cf4d29704ba03fd5617"
+      "bytes": 83015,
+      "sha256": "aa217bce81cca5b54dc4a8bb0cc3a3959b2387ee88de894b77fd219817d959d8"
      }
     },
     {
@@ -802,8 +802,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83039,
-      "sha256": "f138683bd5e2d01c0570003296ccbc6647555dd248abb44b83f1e40e19b74b21"
+      "bytes": 83016,
+      "sha256": "5a461b94e36c1a94bebecc0436efbc67f405bf8ea27de31831c4e3ec66c1febc"
      }
     },
     {
@@ -811,8 +811,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83053,
-      "sha256": "f9fe826ec1797cf5ae7ac531468b0556d963af026059d63106f1f317f8240f4a"
+      "bytes": 83030,
+      "sha256": "4ada6c9b37200bfaf10f73a557baf54072950583f653a80cdbac01101fcafe24"
      }
     },
     {
@@ -820,8 +820,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83205,
-      "sha256": "be47b46fca2f0c47e2426276707360f6cc92a54521fb9bac048a3efc43b16560"
+      "bytes": 83182,
+      "sha256": "27a4c074f4b6a1bd8dbdeccb7074003ba5fd5f6b28cff5ef918230f62955ddfb"
      }
     },
     {
@@ -829,8 +829,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 86532,
-      "sha256": "510dfa912126ab145f12b487b3f2e3642a57b2edb2b7da85c677e389a844777a"
+      "bytes": 86509,
+      "sha256": "94c4126f2ae2849acd03b31d429bb4d46b1007aab7825dac0be0f0b2f09f2e28"
      }
     },
     {
@@ -838,8 +838,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83055,
-      "sha256": "ec78bad6405432d6ed3e4990255b475905ac01237d122b4b263d779bc85c4253"
+      "bytes": 83032,
+      "sha256": "01d5f0b08b44682afb7177ef743260c7304b0e88c72799cec1f8bd5d726ed33b"
      }
     }
    ]
@@ -961,7 +961,7 @@
    "id": "sample-beat-opening",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "9dd162583535758795f897db31de8062f8e9148db2c341a614095326cb3eddd4",
+   "differences_sha256": "1172e4efb5d6bfba71401198592463235f5e7119bd0b85084c0d59cf56e55c1e",
    "match": [
     {
      "case": [
@@ -1362,7 +1362,7 @@
    "id": "english-text",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "a18666398fb6c5113c74bfb8a78ae057e330d82deb77e6954e9b765a7a83ec08",
+   "differences_sha256": "4cae1a099f853855ffc84a7e499ee1e2c4244345b2287782abac9fffda416939",
    "match": [
     {
      "case": [

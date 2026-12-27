@@ -18,7 +18,7 @@
  "exit": 0,
  "files": {
   "work/proj/BRIEF.md": {
-   "bytes": 6561,
+   "bytes": 6590,
    "lines": [
     "---",
     "type: brief",
@@ -97,13 +97,13 @@
     "",
     "When the suggested `search --shot` finds nothing, the project keeps that (`empty_searches` in `manifest.json`). The next command, in `brief` and in `status`, moves to the next allowed source (it skips one with a missing API key) and then to the next search in `queries`. A new search counts whether you add it at the start or at the end of the list. When all of them are empty, the `commands` of the beat lose `search` and the `note` explains what happened. `status` first takes the approved items all the way to the delivery. Then it stops at the `brief-exhausted` step (with no command) and asks the person whether to widen the search (`queries`) or the sources (`allowed_sources`), bring their own material or remove the beat. It never repeats a command that already found nothing. If the beat also accepts a source with no API search, the sentence says “every source that I can search” and shows the `resolve --url`/`--file` for it. If only sources without an API key are left, the step is `brief-unavailable`, which says which key to set.",
     "",
-    "`--beat ID` shows a single beat. `--validate` only checks the file and, when something is left to solve, does not call the brief valid.",
+    "`--beat ID` shows a single beat. `--validate` only checks the file. When something is left to solve, the summary lists it instead of saying that the brief is valid.",
     "",
     "No other command requires BRIEF.md: it guides the collection, it does not block it. The only restriction applies to a search linked to a beat: `search --shot <beat.id>` queries only the `allowed_sources` of that beat. A `--provider` outside the list is refused with the right list, and `--provider auto` stays inside it. A `--shot` that is not a beat of the brief, a missing brief or an invalid brief goes on without this check.",
     "",
     "`GB_BRIEF_FILE` points to another file when the brief is not in the project folder."
    ],
-   "sha256": "f56e8ef6cba0acbbed7243fff8f08424f5216ac343f8bded2b5cac82d6f406a9"
+   "sha256": "943feb42114265eb8585d76e8eae6efa4f44576043272beb0399a593a678162d"
   }
  },
  "stderr": null,
