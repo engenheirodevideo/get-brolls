@@ -522,7 +522,7 @@ def _execute_resolve(args, rules, ledger):
     if not allowed(c, rules):
         raise ValueError("This source or asset type is blocked by your rules.")
     c["format"] = format_report(c, rules)
-    c = ledger.add(c)
+    c = ledger.add(c, creator_given=bool(args.creator))
     ledger.save("resolve", c)
     logs.event(
         _log,

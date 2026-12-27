@@ -450,13 +450,13 @@ Diagnostics: `getbrolls providers`. A credential failure does not trigger scrapi
 
 ## Source: Wikimedia Commons
 
-The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
+The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file, with the address of the license as `https://`. An Ogg video (`.ogv`) counts as a video; Ogg sound does not. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
 
 Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
 ## Source: NASA
 
-The public Images API queries videos (MP4 assets) and photos (JPG/PNG/TIFF); a photo gets the same still preview with no range as on Commons. Third-party authorship and conditions must be checked before permit. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
+The public Images API queries videos (MP4 assets) and photos (JPG/PNG/TIFF); a photo gets the same still preview with no range as on Commons. The creator is who the archive credits, with the NASA center that publishes the item: `Author (CENTER)`; the center alone appears only when the archive names nobody. Third-party authorship and conditions must be checked before permit. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
 
 Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 

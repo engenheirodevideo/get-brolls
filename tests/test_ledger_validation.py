@@ -15,7 +15,7 @@ import _paths  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # 
 from _cli import run_cli
 
 from getbrolls.ledger import Ledger, validate_manifest
-from getbrolls.models import candidate
+from getbrolls.models import approve, candidate, set_segment, signature
 
 _DROP = object()
 
@@ -118,6 +118,60 @@ class AddTests(unittest.TestCase):
                 self.ledger.add(other)
         self.assertEqual([self.first], self.ledger.data["items"])
         self.assertEqual("One", self.ledger.get("local:a")["title"])
+
+    def remote(self, ident, *, provider="nasa", **creator):
+        """The same item of a source, as one resolve reads it."""
+        c = candidate(provider, ident, "Launch", source_url=f"https://example.org/{ident}")
+        c["creator"].update(creator)
+        c["rights"]["attribution"] = c["creator"]["name"]
+        return c
+
+    def decided(self, c):
+        """`c` with a range and the approval of a person."""
+        approve(set_segment(c, 1, 4), "reviewer")
+        return json.loads(json.dumps(c))
+
+    def test_the_better_name_of_a_nasa_item_enters_only_while_nothing_was_decided(self):
+        fresh = self.ledger.add(self.remote("new", name="KSC"))
+        self.assertIs(fresh, self.ledger.add(self.remote("new", name="Rocket Lab (KSC)")))
+        self.assertEqual("Rocket Lab (KSC)", fresh["creator"]["name"])
+        self.assertEqual("Rocket Lab (KSC)", fresh["rights"]["attribution"])
+        for label, prepare in (("approved", self.decided), ("on the open page", lambda c: set_segment(c, 1, 4))):
+            with self.subTest(label):
+                stored = self.ledger.add(self.remote(label, name="Third Party "))
+                prepare(stored)
+                before = json.loads(json.dumps(stored))
+                self.assertIs(stored, self.ledger.add(self.remote(label, name="Third Party (KSC)")))
+                self.assertEqual(before, stored, "the signature of the approval or of the page is still good")
+        with self.assertRaisesRegex(ValueError, "different metadata"):
+            self.ledger.add(self.remote("new", name="Other (KSC)"))
+        with self.assertRaisesRegex(ValueError, "different metadata"):
+            self.ledger.add(self.remote("approved", name="Third Party Films"), creator_given=True)
+
+    def test_a_creator_that_was_missing_enters_only_while_nothing_was_decided(self):
+        stored = self.ledger.add(self.remote("reel", provider="instagram"))
+        set_segment(stored, 1, 4)
+        given = self.remote("reel", provider="instagram", name="reviewer")
+        self.assertIs(stored, self.ledger.add(given, creator_given=True))
+        self.assertEqual("reviewer", stored["creator"]["name"])
+        # Asking for the same link again, without the name, does not take it away.
+        self.assertIs(stored, self.ledger.add(self.remote("reel", provider="instagram")))
+        self.assertEqual("reviewer", stored["creator"]["name"])
+        other = self.ledger.add(self.remote("other", provider="instagram"))
+        before = self.decided(other)
+        with self.assertRaisesRegex(ValueError, "Use another --shot"):
+            self.ledger.add(self.remote("other", provider="instagram", name="reviewer"), creator_given=True)
+        self.assertEqual(before, other)
+
+    def test_the_account_number_of_an_older_version_gives_way_to_the_handle(self):
+        stored = self.ledger.add(self.remote("clip", provider="tiktok", name="reviewer", handle="53279706535428096"))
+        approval = self.decided(stored)["approval"]
+        self.ledger.add(self.remote("clip", provider="tiktok", name="reviewer", handle="@reviewer"))
+        self.assertEqual("@reviewer", stored["creator"]["handle"])
+        self.assertEqual(approval, stored["approval"])
+        self.assertEqual(approval["signature"], signature(stored))
+        with self.assertRaisesRegex(ValueError, "different metadata"):
+            self.ledger.add(self.remote("clip", provider="tiktok", name="reviewer", handle="@other"))
 
     def test_a_moved_file_takes_the_new_path_only_when_the_hash_is_the_same(self):
         files = ("local", "context_image", "full_preview")

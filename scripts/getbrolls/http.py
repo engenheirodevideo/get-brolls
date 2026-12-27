@@ -28,6 +28,7 @@ from pathlib import Path
 from . import __version__, effects, labels, logs
 from .config import cache_root
 from .errors import ProviderError
+from .redaction import strict_secret_key as _strict_secret_key
 from .runtime import record_warning, redact, secret_name, stderr_tail
 
 _logger = logs.get("http")
@@ -55,67 +56,6 @@ SECRET_NAMES = {
     "signature",
     "sig",
 }
-
-
-def _normalize_key(name):
-    """`name` in lowercase, without "-"/"_"/space/any separator, to compare
-    `access_token`, `accessToken` and `X-Api-Key` as the SAME name. Matching only
-    exact snake_case would let `accessToken`, `x-api-key`,
-    `aws_secret_access_key`, `x-amz-security-token`, `jwt` and `credentials` through:
-    the real format of an API is not always snake_case."""
-    return re.sub(r"[^a-z0-9]", "", name.lower())
-
-
-# JSON key names dropped only in the
-# strict scrub (`_scrub(strict=True)`, only the plugin path), on top of
-# `SECRET_NAMES` above (which already applies to everyone). Each item here is used with
-# `str.endswith` on `_normalize_key(k)`, which covers exact EQUALITY (the normalized
-# name matches the whole marker, e.g. `jwt`, `secret`, `credentials`) AND
-# a real compound name (`aws_secret_access_key` normalized ends in
-# `secretaccesskey`; `x-api-key` ends in `apikey`; `x-amz-security-token`
-# ends in `securitytoken`). An explicit list, not `runtime.SECRET_NAME_RE`
-# (the broad regex used for a URL QUERY name, in `_secret_query_name`): that
-# regex matches any name that merely ENDS in "key"/"token"/"policy", which
-# dropped a pagination key or a plugin id that was no credential at all
-# (`next_page_token`, `page_token`, `continuation_token`, `sort_key`,
-# `cursor_key`, `cursor`...). That is why no marker here is a generic suffix
-# like "key"/"token" alone, only strong credential combinations.
-STRICT_JSON_SECRET_KEY_MARKERS = (
-    "accesstoken",
-    "refreshtoken",
-    "idtoken",
-    "authtoken",
-    "sessiontoken",
-    "securitytoken",
-    "bearertoken",
-    "apikey",
-    "apitoken",
-    "apisecret",
-    "clientsecret",
-    "secretkey",
-    "secretaccesskey",
-    "privatekey",
-    "signingkey",
-    "encryptionkey",
-    "password",
-    "passwd",
-    "credentials",
-    "jwt",
-    "secret",
-)
-
-
-# Names too short to count as a suffix (`pwd` would match anything that
-# ends that way; `hmac` in `sha256hmac`, legitimate or not): only the WHOLE
-# normalized name counts.
-STRICT_JSON_SECRET_EXACT = frozenset({"pwd", "hmac"})
-
-
-def _strict_secret_key(name):
-    if not isinstance(name, str):
-        return False
-    normalized = _normalize_key(name)
-    return normalized in STRICT_JSON_SECRET_EXACT or normalized.endswith(STRICT_JSON_SECRET_KEY_MARKERS)
 
 
 # Label that an IPv4 reader in the style of `inet_aton` would accept: decimal, octal (`0177`) or hexadecimal (`0x7f`).
@@ -430,21 +370,30 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _EMBEDDED_URL = re.compile(r"(?i)https?://[^\s\"'<>]+")
 
 
+def _https_license(field):
+    """The `LicenseUrl` field of Commons with an `https://` address: it publishes many licenses as `http://` (every
+    CC0 file) or without a scheme (`//`), and a plain `public_url` would drop them. The page is only cited, not read."""
+    value = field.get("value") if isinstance(field, dict) else None
+    if not isinstance(value, str):
+        return field
+    return {**field, "value": re.sub(r"(?i)^(?:http:)?//([^/:?#]+)(?::80)?(?=[/?#]|$)", r"https://\1", value.strip())}
+
+
 def _scrub(value, keep_signed=False, strict=False):
     """Clean the JSON response: a secret key disappears, a signed/unsafe URL becomes `None`.
 
     `strict=True` (only the plugin path, `PluginApi.get_json`) goes further, without changing
     anything for the built-ins: it matches the scheme in any case (`HTTPS://`),
     replaces with "[URL omitted]" a signed URL that comes in the middle of a text and
-    drops every JSON key whose normalized name (`_normalize_key`: lowercase,
+    drops every JSON key whose normalized name (`redaction._normalize_key`: lowercase,
     without "-"/"_"/space) equals or ends in a strong credential marker
-    (`STRICT_JSON_SECRET_KEY_MARKERS`: `refresh_token`/`refreshToken`,
+    (`redaction.STRICT_JSON_SECRET_KEY_MARKERS`: `refresh_token`/`refreshToken`,
     `client_secret`, `x-api-key`, `aws_secret_access_key`, `password`...), not only
     the exact names of `SECRET_NAMES`. A pagination/id key (`next_page_token`,
     `sort_key`, `cursor_key`, `cursor`...) is not a credential and survives."""
     if isinstance(value, dict):
         return {
-            k: _scrub(v, keep_signed, strict)
+            k: _scrub(_https_license(v) if k == "LicenseUrl" and not strict else v, keep_signed, strict)
             for k, v in value.items()
             if k.lower() not in SECRET_NAMES and not (strict and _strict_secret_key(k))
         }

@@ -37,6 +37,68 @@ def secret_name(name):
     return isinstance(name, str) and SECRET_NAME_RE.fullmatch(name) is not None
 
 
+def _normalize_key(name):
+    """`name` in lowercase, without "-"/"_"/space/any separator, to compare
+    `access_token`, `accessToken` and `X-Api-Key` as the SAME name. Matching only
+    exact snake_case would let `accessToken`, `x-api-key`,
+    `aws_secret_access_key`, `x-amz-security-token`, `jwt` and `credentials` through:
+    the real format of an API is not always snake_case."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+# JSON key names dropped only in the
+# strict scrub (`http._scrub(strict=True)`, only the plugin path), on top of
+# `http.SECRET_NAMES` (which already applies to everyone). Each item here is used with
+# `str.endswith` on `_normalize_key(k)`, which covers exact EQUALITY (the normalized
+# name matches the whole marker, e.g. `jwt`, `secret`, `credentials`) AND
+# a real compound name (`aws_secret_access_key` normalized ends in
+# `secretaccesskey`; `x-api-key` ends in `apikey`; `x-amz-security-token`
+# ends in `securitytoken`). An explicit list, not `runtime.SECRET_NAME_RE`
+# (the broad regex used for a URL QUERY name, in `http._secret_query_name`): that
+# regex matches any name that merely ENDS in "key"/"token"/"policy", which
+# dropped a pagination key or a plugin id that was no credential at all
+# (`next_page_token`, `page_token`, `continuation_token`, `sort_key`,
+# `cursor_key`, `cursor`...). That is why no marker here is a generic suffix
+# like "key"/"token" alone, only strong credential combinations.
+STRICT_JSON_SECRET_KEY_MARKERS = (
+    "accesstoken",
+    "refreshtoken",
+    "idtoken",
+    "authtoken",
+    "sessiontoken",
+    "securitytoken",
+    "bearertoken",
+    "apikey",
+    "apitoken",
+    "apisecret",
+    "clientsecret",
+    "secretkey",
+    "secretaccesskey",
+    "privatekey",
+    "signingkey",
+    "encryptionkey",
+    "password",
+    "passwd",
+    "credentials",
+    "jwt",
+    "secret",
+)
+
+
+# Names too short to count as a suffix (`pwd` would match anything that
+# ends that way; `hmac` in `sha256hmac`, legitimate or not): only the WHOLE
+# normalized name counts.
+STRICT_JSON_SECRET_EXACT = frozenset({"pwd", "hmac"})
+
+
+def strict_secret_key(name):
+    """The JSON key `name` names a credential, by the strict rule (only for what a plugin reads)."""
+    if not isinstance(name, str):
+        return False
+    normalized = _normalize_key(name)
+    return normalized in STRICT_JSON_SECRET_EXACT or normalized.endswith(STRICT_JSON_SECRET_KEY_MARKERS)
+
+
 # Line break or control character: what lets a value "escape" from its own line
 # in generated Markdown (ORIGEM.md, credits.md) and forge another line.
 _LINE_BREAKING = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")

@@ -132,6 +132,11 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
     return data
 
 
+_OTHER_METADATA = (
+    "This insert already exists with different metadata. Use another --shot to record the new origin/context."
+)
+
+
 def _default_title(c):
     """The title of `c` for comparison: the Portuguese default of a direct link (2.6.x) reads as the English one."""
     from .providers import DIRECT_LABELS
@@ -154,6 +159,42 @@ def _follow_moved_files(old, new):
     for path, sha256 in _HASHED_FILES:
         if new.get(path) and new.get(sha256) and new[sha256] == old.get(sha256):
             old[path] = new[path]
+
+
+def _undecided(c):
+    """Nobody approved, rejected or commented on this item: what the approval signs may still change."""
+    return c["approval"].get("status") == "pending" and not c.get("review")
+
+
+def _same_creator(old, new, given):
+    """`new` names the creator that `old` has; `old` then gets what it did not have. `False` for another creator.
+
+    A file of the person is compared whole. A source may leave a field out, which says nothing about the creator, and
+    versions up to 2.6.5 read less of it: only one part of the NASA name, and the number of the TikTok account as the
+    handle. `given`: the person typed the name (`--creator`), so it is never read as a better spelling of the old one.
+    """
+    was, found = old["creator"], new["creator"]
+    if was == found or old["provider"] == "local":
+        return was == found
+    name, said = was.get("name"), found.get("name")
+    if said and said != name:
+        from .providers import names_part
+
+        better = not given and old["provider"] == "nasa" and names_part(said, str(name).strip())
+        if not (better if name else _undecided(old)):
+            return False
+    if str(was.get("handle") or "").isdigit():
+        was.pop("handle")
+    if any(was.get(field) and found.get(field) not in (None, was[field]) for field in ("url", "handle")):
+        return False
+    was.update({field: found[field] for field in ("url", "handle") if found.get(field)})
+    # The approval signs the name, and so does the page that is open: with a preview on show, only a missing one enters.
+    on_show = old["segment"]["start_s"] is not None or old["preview"].get("poster_path")
+    if said and _undecided(old) and not (name and on_show):
+        was["name"] = said
+        if old["rights"].get("attribution") == name:
+            old["rights"]["attribution"] = new["rights"].get("attribution")
+    return True
 
 
 class Ledger:
@@ -194,7 +235,7 @@ class Ledger:
                 return c
         raise ValueError("Candidate not found in this project.")
 
-    def add(self, c):
+    def add(self, c, *, creator_given=False):
         if any(x["id"] == c["id"] for x in self.data["items"]):
             old = self.get(c["id"])
             # An import rerun must not silently discard new provenance.
@@ -203,15 +244,13 @@ class Ledger:
                 "title",
                 "asset_type",
                 "captured_at",
-                "creator",
                 "context_image_sha256",
                 "full_preview_sha256",
             ):
                 if c.get(field) != old.get(field) and (field != "title" or _default_title(c) != _default_title(old)):
-                    raise ValueError(
-                        "This insert already exists with different metadata. Use another --shot to "
-                        "record the new origin/context."
-                    )
+                    raise ValueError(_OTHER_METADATA)
+            if not _same_creator(old, c, creator_given):
+                raise ValueError(_OTHER_METADATA)
             _follow_moved_files(old, c)
             return old
         self.data["items"].append(c)
