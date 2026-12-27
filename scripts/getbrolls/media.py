@@ -321,15 +321,16 @@ def probe(path):
 EVEN_SIZE = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 
 
-# MPEG-TS, also from AVCHD cameras: a seek at the input lands after the keyframe and loses the start of the range.
-_MPEGTS_SUFFIXES = (".ts", ".mts", ".m2ts")
+# MPEG streams (TS and PS), as cameras and DVDs record: a seek at the input lands after the keyframe and loses the
+# start of the range.
+_MPEG_SUFFIXES = (".ts", ".mts", ".m2ts", ".m2t", ".tod", ".mpg", ".mpeg", ".vob", ".mod")
 # So it seeks this much earlier and decodes the rest up to `start`, frame-accurate.
 SEEK_MARGIN_S = 30.0
 
 
 def _coarse_start(src, start):
     """Where to seek at the input of FFmpeg: near `start`, or earlier when the container does not seek well."""
-    return max(0.0, start - SEEK_MARGIN_S) if Path(src).suffix.lower() in _MPEGTS_SUFFIXES else start
+    return max(0.0, start - SEEK_MARGIN_S) if Path(src).suffix.lower() in _MPEG_SUFFIXES else start
 
 
 def _range_input(src, start, span):

@@ -32,7 +32,7 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 - An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays, and `preview` and `fetch` say what to run.
 - `deliver` works in projects with 100 beats or more.
 - A vertical video or photo from a phone is registered as vertical.
-- A clip cut from a `.ts`, `.mts` or `.m2ts` file, as cameras record, keeps the start of the range. `fetch` used to refuse it.
+- A clip cut from an MPEG file, as cameras and DVDs record (`.ts`, `.mts`, `.m2ts`, `.m2t`, `.mpg`, `.vob` and similar), keeps the start of the range. `fetch` used to refuse it.
 - When you change FFmpeg, the answer about `drawtext` is read again. The old one used to stay until you deleted a file.
 - A `.tif` file is registered as an image, and HEIC and AVIF photos are refused with the advice to convert them.
 - **Storyboard:** the reason for a refused save shows on phones, a double click on a card counts once, a comment written after a decision survives **Undo**, the keyboard focus follows the shot, and saving twice from the same tab works.

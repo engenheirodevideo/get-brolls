@@ -173,6 +173,25 @@ class ProbeAndCutRefusalTests(TempCase):
                 self.assertAlmostEqual(3, media.probe(final)["duration_s"], delta=0.05)
 
     @skip_unless_ffmpeg
+    def test_cut_of_every_mpeg_file_of_a_camera_or_a_dvd_has_the_whole_range(self):
+        """A program stream (.mpg, .vob) loses the start of the range in the same way as a transport stream."""
+        source, program = self.root / "camera.mp4", self.root / "camera.mpg"
+        synth_video(source, duration=12, rate=25, pattern="testsrc2")
+        convert = ["ffmpeg", "-v", "error", "-i", str(source), "-c:v", "mpeg2video", "-g", "50", str(program)]
+        subprocess.run(convert, check=True)
+        transport = self.root / "camera.ts"
+        remux = ["ffmpeg", "-v", "error", "-i", str(source), "-c", "copy", "-f", "mpegts", str(transport)]
+        subprocess.run(remux, check=True)
+        for original, suffixes in ((program, (".mpg", ".mpeg", ".vob", ".mod")), (transport, (".m2t", ".tod"))):
+            for suffix in suffixes:
+                with self.subTest(suffix=suffix):
+                    named = self.root / f"named{suffix}"
+                    named.write_bytes(original.read_bytes())
+                    final = self.root / f"final{suffix}.mp4"
+                    media.cut(named, final, 4.6, 7.6)
+                    self.assertAlmostEqual(3, media.probe(final)["duration_s"], delta=0.05)
+
+    @skip_unless_ffmpeg
     def test_the_previews_of_a_transport_stream_show_the_same_frames_as_the_mp4(self):
         source, stream = self.root / "camera.mp4", self.root / "camera.m2ts"
         synth_video(source, duration=40, rate=10, pattern="testsrc2")
