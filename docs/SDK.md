@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-23
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, sdk, plugins]
 ---
 
@@ -452,8 +452,9 @@ The provenance record that the person reads to decide (`ORIGEM.md`,
   (`https\://`, `www\.`): an `<img>`, a `[link](url)`, a `**bold**`, an Obsidian
   `%%comment%%`/`==highlight==`, a `~~strikethrough~~`, a `#tag`, a `$math$` or
   a loose address comes out as text. Periods, commas, hyphens and colons stay
-  as they are, so an ordinary title comes out identical. A built-in source comes
-  out as always.
+  as they are, so an ordinary title comes out identical. In the text of a
+  built-in source, only what opens an image, a link or a tag is escaped
+  (`` \ [ ] < ``).
 
 An exception raised inside `search`, `resolve`, `refresh` or `Route.prepare` never takes down
 the CLI: it becomes a `ProviderError` with the message `Plugin <id>: ...`, and the search

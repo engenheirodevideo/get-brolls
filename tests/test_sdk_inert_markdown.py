@@ -1,9 +1,12 @@
-"""ORIGEM.md, credits.md and the delivery README never interpret plugin text as
-Markdown/HTML: a remote image, a link and emphasis come out as text. A built-in source does not change."""
+"""ORIGEM.md, credits.md and the delivery README never interpret collected text as Markdown/HTML.
+
+In plugin text a remote image, a link and emphasis come out as text. In the text of a built-in source only
+what opens an image, a link or a tag is escaped: an ordinary title does not change."""
 
 import re
 import tempfile
 import unittest
+from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_delivery import fetched, project
@@ -76,19 +79,52 @@ class InertPluginMarkdownTests(unittest.TestCase):
             render(ledger)
             assert_inert(self, (ledger.root / "credits.md").read_text(encoding="utf-8"))
 
-    def test_builtin_text_is_unchanged(self):
-        c = fetched("a", HOSTILE_TITLE + OBSIDIAN_EXTRAS)
-        c["rights"]["license_name"] = HOSTILE_LICENSE
+    def test_builtin_text_never_opens_an_image_a_link_or_a_tag(self):
+        c = fetched("a", HOSTILE_TITLE)
+        c["creator"]["name"] = "A ![x](https://tracker.example/a.png) \\[y](https://evil.example/)"
+        c["rights"]["license_name"] = "[CC0](https://evil.example/)"
+        c["rights"]["license_url"] = "HTTPS://example.org/![x](https://tracker.example/a.png)"
+        c["rights"]["evidence"] = [c["rights"]["license_url"], "I saw the [source page]"]
+        c["source_url"] = "https://example.org/<img/src=//tracker.example/a.png>"
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = project(tmp, [c])
+            render(ledger)
+            credit_text = (ledger.root / "credits.md").read_text(encoding="utf-8")
+        origin = delivery.render_origin(c, "a.mp4")
+        for text in (origin, credit_text):
+            live = re.sub(r"\\.", "", text)
+            for raw in ("<img", "](", "!["):
+                self.assertNotIn(raw, live, raw)
+            self.assertIn(r"- Creator: A !\[x\](https://tracker.example/a.png) \\\[y\](https://evil.example/)", text)
+            self.assertIn(r"- License: \[CC0\](https://evil.example/)", text)
+            # What the person said comes out as they said it.
+            self.assertIn("; I saw the [source page]", text)
+        self.assertIn(r'- Title at the source: Clip \<img src="https://tracker.example/p.gif"> \[Verified', origin)
+
+    def test_ordinary_builtin_text_is_unchanged(self):
+        title = "Título (oficial) | parte #2 ~ 100% *live* `a_b` = $5 {x} > y! www.example.org"
+        c = fetched("a", title)
+        c["rights"]["license_name"] = "CC BY-SA 4.0 (attribution)"
+        c["rights"]["license_url"] = "https://creativecommons.org/licenses/by-sa/4.0/"
         lines = delivery.render_origin(c, "a.mp4").splitlines()
-        self.assertIn("- Title at the source: " + HOSTILE_TITLE + OBSIDIAN_EXTRAS, lines)
-        self.assertIn("- License: " + HOSTILE_LICENSE, lines)
+        self.assertIn("- Title at the source: " + title, lines)
+        self.assertIn("- License: CC BY-SA 4.0 (attribution)", lines)
+        self.assertIn("- License URL: https://creativecommons.org/licenses/by-sa/4.0/", lines)
         self.assertIn("- Source: https://example.org/a", lines)
         self.assertIn("- Evidence: " + c["rights"]["evidence"][0], lines)
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project(tmp, [c])
             render(ledger)
             credit_lines = (ledger.root / "credits.md").read_text(encoding="utf-8").splitlines()
-        self.assertIn("- License: " + HOSTILE_LICENSE, credit_lines)
+        self.assertIn("- License: CC BY-SA 4.0 (attribution)", credit_lines)
+
+    def test_a_builtin_title_used_as_the_target_is_inert_in_the_delivery_index(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project(tmp, [fetched("a", HOSTILE_TITLE, shot="opening")])
+            delivery.build_delivery(tmp)
+            index = (Path(tmp) / "entrega/README.md").read_text(encoding="utf-8")
+        row = next(line for line in index.splitlines() if line.startswith("| opening"))
+        self.assertIn(r'Clip \<img src="https://tracker.example/p.gif"> \[Verified CC0 license\](https://evil', row)
 
 
 class ReadablePluginTextTests(unittest.TestCase):
