@@ -284,8 +284,8 @@ _LOGIN_ADVICE_RE = re.compile(r"^ERROR.*--cookies", re.IGNORECASE | re.MULTILINE
 _RATE_RE = re.compile(r"http error 429|429[:\s]+too many requests|rate.?limit", re.IGNORECASE)
 _GEO_RE = re.compile(r"available (?:in|from) your (?:country|location)|geo.?restrict", re.IGNORECASE)
 _FORBIDDEN_RE = re.compile(r"http error 403|\b403[:\s]+forbidden", re.IGNORECASE)
-# Sentences about the post itself: the bare words are also in a path (`/private/tmp`), in "Service Unavailable" and
-# in yt-dlp's own "removed temporary file".
+# Sentences about the post itself: the bare words are also in a path (macOS has a `/private` folder), in "Service
+# Unavailable" and in yt-dlp's own "removed temporary file".
 _UNAVAILABLE_RE = re.compile(
     r"\bprivate video\b|\b(?:video|post|account|content) (?:(?:is|was|has been|currently) )*"
     r"(?:private|unavailable|not available|no longer available|removed|deleted)\b",

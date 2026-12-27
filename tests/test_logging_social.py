@@ -388,6 +388,7 @@ class InstagramPairsBatchIntegrationTests(unittest.TestCase):
             max_per_run = 25
             summary_json = None
             continue_on_error = False
+            fail_on_duplicate_audio = False
             project = None
 
         pairs = [("creatorname_01_ABCDEF", Path("v.conf"), Path("a.conf"))]
