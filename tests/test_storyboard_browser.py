@@ -461,5 +461,64 @@ class SaveTests(BrowserCase):
         self.assertEqual(("alternative", "https://example.com/better"), (first["state"], first["suggestion"]))
 
 
+class NarrowWindowTests(BrowserCase):
+    """Up to 650 px the routine hint gives its room to the shot; what stops a save is always on the screen."""
+
+    STATUS = '{ text: page.text("[data-storage-status]"), shown: page.shown("[data-storage-status]") }'
+
+    def test_the_reason_of_a_refused_save_shows_at_every_width_and_leaves_with_the_next_change(self):
+        for width, hint in ((375, False), (640, False), (1000, True)):
+            with self.subTest(width=width):
+                seen = self.steps(
+                    f"""
+                    page.click('[data-decision="changes"]');
+                    page.click("[data-alternative]");
+                    page.type("[data-comment]", "Another video");
+                    page.type("[data-suggestion]", "http://example.com/clip");
+                    page.click(".confirm-review");
+                    const hint = {self.STATUS};
+                    page.click("#export-review");
+                    const refused = {self.STATUS};
+                    page.click(page.card(2, "approved"));
+                    return {{ hint, refused, after: {self.STATUS} }};
+                    """,
+                    width=width,
+                    height=667,
+                )
+                self.assertIn("public https address", seen["refused"]["text"])
+                self.assertTrue(seen["refused"]["shown"])
+                self.assertEqual((hint, hint), (seen["hint"]["shown"], seen["after"]["shown"]))
+
+    def test_the_server_reason_and_a_tab_that_cannot_store_show_on_a_phone(self):
+        (self.ledger.root / "reviews").write_text("a file in the place of the folder", encoding="utf-8")
+        seen = self.steps(
+            f"""
+            page.click('[data-decision="approved"]');
+            page.click("#export-review");
+            await page.until(() => page.text("[data-storage-status]").includes("Reason: "));
+            const server = {self.STATUS};
+            page.win.Storage.prototype.setItem = () => {{ throw new Error("full"); }};
+            page.click('[data-decision="approved"]');
+            return {{ server, storage: {self.STATUS} }};
+            """,
+            width=375,
+            height=667,
+        )
+        self.assertTrue(seen["server"]["shown"])
+        self.assertIn("cannot keep your choices", seen["storage"]["text"])
+        self.assertTrue(seen["storage"]["shown"])
+
+    def test_the_end_of_the_review_still_shows_what_to_do_next_on_a_phone(self):
+        seen = self.steps(
+            f"""
+            for (const index of [0, 1, 2, 3]) page.click(page.card(index, "approved"));
+            return {self.STATUS};
+            """,
+            width=375,
+            height=667,
+        )
+        self.assertEqual((True, True), ("Everything is decided" in seen["text"], seen["shown"]))
+
+
 if __name__ == "__main__":
     unittest.main()

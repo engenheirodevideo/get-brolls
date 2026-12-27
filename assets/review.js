@@ -197,6 +197,13 @@
     const next = document.querySelector("#next-pending");
     if (next) next.disabled = c.pending === 0;
   }
+  // An alert says why the decisions may not get to the project: a narrow window hides the routine hint, never this.
+  function note(text, alert = false) {
+    document.querySelectorAll("[data-storage-status]").forEach((el) => {
+      el.textContent = text;
+      el.toggleAttribute("data-alert", alert);
+    });
+  }
   function persist() {
     try {
       localStorage.setItem(key, JSON.stringify(decisions));
@@ -205,14 +212,9 @@
     }
     // A new decision makes the notice of the last save out of date.
     summary.querySelector(".export-done").textContent = "";
-    document.querySelectorAll("[data-storage-status]").forEach(
-      (el) =>
-        (el.textContent = available
-          ? counts().pending === 0
-            ? "Everything is decided. Click “Save decisions” and go back to the chat."
-            : "Your choices are kept in this tab. Click “Save decisions” when you finish."
-          : "This tab cannot keep your choices. Click “Save decisions” as soon as you finish."),
-    );
+    if (!available) note("This tab cannot keep your choices. Click “Save decisions” as soon as you finish.", true);
+    else if (counts().pending === 0) note("Everything is decided. Click “Save decisions” and go back to the chat.");
+    else note("Your choices are kept in this tab. Click “Save decisions” when you finish.");
     paintGallery();
     paintPlayer();
   }
@@ -499,13 +501,11 @@
   persist();
 
   function exportReview() {
-    const note = (text) =>
-      document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
     for (const item of data.items) {
       const d = decisions[item.id],
         link = linkOf(d);
       if (["changes", "alternative"].includes(d.state) && !d.comment.trim()) {
-        note(`The shot “${item.title}” still needs a note on what to change. Open it and write one line.`);
+        note(`The shot “${item.title}” still needs a note on what to change. Open it and write one line.`, true);
         return;
       }
       if (link) {
@@ -528,6 +528,7 @@
           note(
             `The link to another video in the shot “${item.title}” must be a public https address, ` +
               "with no password or access code. Fix the link or delete it.",
+            true,
           );
           return;
         }
@@ -577,15 +578,13 @@
           // when the server gave it (a network error from the browser has no `reason`).
           download(result);
           const fallback = "Could not save to the project, so the file was downloaded instead.";
-          note(error.reason ? fallback + " Reason: " + error.reason : fallback);
+          note(error.reason ? fallback + " Reason: " + error.reason : fallback, true);
         });
       return;
     }
     download(result);
   }
   function download(result) {
-    const note = (text) =>
-      document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
     );

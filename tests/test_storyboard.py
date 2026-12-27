@@ -222,7 +222,7 @@ class PanelStringsSnapshotTest(unittest.TestCase):
         self.assertIn('status.textContent = "Say in one line what you wanted.";', js)
         self.assertIn('wanted() === "changes" ? "Confirm the change request" : "Confirm: find another video"', js)
         self.assertIn('const fallback = "Could not save to the project, so the file was downloaded instead.";', js)
-        self.assertIn('note(error.reason ? fallback + " Reason: " + error.reason : fallback);', js)
+        self.assertIn('note(error.reason ? fallback + " Reason: " + error.reason : fallback, true);', js)
         self.assertIn('"Decisions saved to getbrolls-review.json (in your Downloads folder). "', js)
         self.assertIn('"Now go back to the chat and say where you saved it."', js)
         self.assertIn('copy.textContent = "Copy path";', js)
