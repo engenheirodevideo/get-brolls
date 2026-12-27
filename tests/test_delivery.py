@@ -437,6 +437,24 @@ class Build(unittest.TestCase):
             self.assertNotIn("organize the checked clips", index)
             self.assertIn("All done", index)
 
+    def test_the_summary_of_a_dry_run_does_not_say_that_a_link_was_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = project(tmp, [fetched("a", "Stage", shot="opening")])
+            Path(tmp, "RULES.md").write_text((ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"), encoding="utf-8")
+            delivery.build_delivery(tmp)
+            ledger.data["items"][0]["shot"] = "closing"
+            ledger.save_many("fixture", ledger.data["items"])
+            args = types.SimpleNamespace(command="deliver", project=tmp, env_file=None, confirm_format_change=False)
+            lines = {}
+            for dry_run in (True, False):
+                args.dry_run = dry_run
+                report = audited(args, execute)
+                self.assertTrue(report["removed"])
+                lines[dry_run] = report["summary"]["line"]
+            self.assertRegex(lines[True], r" Would remove \d+ orphan links?\.")
+            self.assertNotIn("removed", lines[True])
+            self.assertRegex(lines[False], r" \d+ orphan links? removed\.")
+
     def test_the_index_never_points_at_a_candidate_the_human_never_saw(self):
         """Regression: a new README told the person to inspect a discarded candidate."""
 

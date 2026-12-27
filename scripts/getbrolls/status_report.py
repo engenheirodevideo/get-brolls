@@ -385,7 +385,8 @@ def deliver_report(ledger, rules, dry_run=False):
         + f" inside {labels.shown(report['delivery'])}."
     )
     if report["removed"]:
-        line += " " + _count(len(report["removed"]), "orphan link removed", "orphan links removed") + "."
+        orphans = _count(len(report["removed"]), "orphan link", "orphan links")
+        line += f" Would remove {orphans}." if dry_run else f" {orphans} removed."
     if report["kept"]:
         line += " What you created there was left untouched: " + ", ".join(report["kept"]) + "."
     if conflicts:
