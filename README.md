@@ -5,7 +5,7 @@
   <p><strong>Find the exact B-roll for each line of your script.</strong></p>
   <p><strong>The video engineer's AI video editing tool. Works with any AI agent and any editor.</strong></p>
   <p>An open source toolkit for AI agents. It finds the real shots each line talks about, cuts only the exact moment and files every clip in the right folder, with source and credits.<br>It feels like magic because of what is under the hood: versioned data schemas that keep scripts, clips, clients and projects organized, so your agent knows what exists, where it is and what comes next.</p>
-  <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a></p>
+  <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira 🇧🇷 (@zbrunomoreira)</strong></a></p>
   <p align="center">
     <img src="https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple&logoColor=white" alt="Platform: macOS">
     <img src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square" alt="Platform: Windows">

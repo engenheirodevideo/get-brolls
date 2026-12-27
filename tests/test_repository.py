@@ -244,7 +244,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertNotIn("badge/agents-", header)
             self.assertNotIn("<br>\n    <img", header)
             self.assertNotIn("badge/platform-macOS%20", header)
-        profile = '<a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a>'
+        author = "Bruno Moreira 🇧🇷 (@zbrunomoreira)"
+        profile = f'<a href="https://www.instagram.com/zbrunomoreira/"><strong>{author}</strong></a>'
         for readme, credit in ((portuguese, "Criado por"), (english, "Created by")):
             before_badges = readme.split("https://img.shields.io/", 1)[0]
             self.assertIn(f"<p>{credit} {profile}</p>", before_badges)

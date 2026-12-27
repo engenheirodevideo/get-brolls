@@ -5,7 +5,7 @@
   <p><strong>Ache o B-roll exato para cada fala do seu roteiro.</strong></p>
   <p><strong>A ferramenta de edição de vídeo com IA do engenheiro de vídeo. Funciona com qualquer agente de IA e qualquer editor.</strong></p>
   <p>Um kit open source para agentes de IA. Ele acha os cortes reais de que cada fala trata, recorta só o trecho exato e põe cada clipe na pasta certa, com fonte e créditos.<br>Parece mágica por causa do que está debaixo do capô: schemas de dados versionados que mantêm roteiros, clipes, clientes e projetos organizados. O seu agente sabe o que existe, onde está e o que vem depois.</p>
-  <p>Criado por <a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a></p>
+  <p>Criado por <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira 🇧🇷 (@zbrunomoreira)</strong></a></p>
   <p align="center">
     <img src="https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple&logoColor=white" alt="Plataforma: macOS">
     <img src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square" alt="Plataforma: Windows">
