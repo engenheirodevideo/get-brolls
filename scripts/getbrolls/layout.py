@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import effects, labels, logs, renamed, versioning
-from ._paths import quote_arg, strict_exists, strict_is_dir, strict_is_file, strict_lexists
+from ._paths import strict_exists, strict_is_dir, strict_is_file, strict_lexists
 from .models import now
 from .roteiro_frontmatter import SLUG_MAX, SLUG_RE
 from .sdk import files, schemas
@@ -261,9 +261,7 @@ def refuse_existing(project, typed, refuse, *, files_kept=()):
         )
     if strict_lexists(project / "brolls" / "manifest.json"):
         then = (
-            "init --recipe only creates new projects."
-            if files_kept
-            else renamed.adopt_hint("--project", quote_arg(typed))
+            "init --recipe only creates new projects." if files_kept else renamed.adopt_hint("--project", str(project))
         )
         raise refuse(
             "manifest_exists",

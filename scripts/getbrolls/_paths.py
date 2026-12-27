@@ -912,6 +912,17 @@ def cli_prefix_text(os_name: str | None = None) -> str:
     return " ".join(quote_arg(arg, os_name) for arg in cli_command(os_name))
 
 
+def program_in(text: str) -> str | None:
+    """The program of the suggested commands (`cli_prefix_text`), when `text` names it; never raises."""
+    if "gb.py" not in text and "getbrolls" not in text:
+        return None  # the common case, without looking for the installation
+    try:
+        program = cli_prefix_text()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return program if program in text else None
+
+
 def _quote_nt(value: str) -> str:
     if value and all(char.isalnum() or char in _NT_SAFE for char in value):
         return value
@@ -936,9 +947,12 @@ def quote_arg(value: str, os_name: str | None = None) -> str:
 
 
 def cli_hint(*args: str) -> str:
-    """Command to cite in prose, without a machine path."""
-    base = "python3 scripts/gb.py" if origin() == "checkout" else "getbrolls"
-    return " ".join((base, *args))
+    """Command to suggest, with each argument quoted: it runs as written, from any folder.
+
+    In a checkout it names the whole path of `scripts/gb.py`, which a message keeps (`labels.message_of`) and a log
+    line replaces by a label. For a text that leaves this machine (a README), name the subcommand alone.
+    """
+    return " ".join((cli_prefix_text(), *(quote_arg(arg) for arg in args)))
 
 
 def installer_hint() -> str:

@@ -57,8 +57,9 @@ The formats of the files that the CLI writes are in [SCHEMAS.md](SCHEMAS.md).
   client folder or `$GB_HOME` is outside the home folder. The exception is the path that the
   person typed, given back as they typed it: the `--project` of a refusal (a project that
   does not exist, that already exists or that is not a folder), the `--root` of `client add` (plus
-  `/<client>`), `GB_RULES_FILE` and the suggested command lines, which repeat
-  `--project`. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
+  `/<client>`) and `GB_RULES_FILE`. A suggested command line, in a message or in a field, is the other
+  exception: it names the program of this installation and the whole folder of `--project`, each argument quoted,
+  so that it runs as written from any folder; a log line keeps neither path. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
   which are data that the machine uses (to open, to pass back as an argument), and the pinned paths of a
   plugin (`roots_resolved`, the resolved `permissions.paths` of `plugins --action install` and of
   `enable`). `plugins.json` still
@@ -99,7 +100,7 @@ Each field is named by its path in the output JSON (`[]` is each item of a list)
 | `queue add` | `queue` |
 | `queue mark` | `queue` |
 | `queue next` | `queue` |
-| `queue resume` | `queue` |
+| `queue resume` | `queue`, `summary.do.command` |
 | `queue status` | `queue` |
 | `recipe show` | `path` |
 | `reject` | `local_path` |

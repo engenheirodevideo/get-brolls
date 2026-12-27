@@ -11,6 +11,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _offline import OFFLINE_YTDLP
+from _paths import command_text, suggested_argv
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
@@ -64,7 +65,7 @@ class PluginCommandCliTests(LoaderTestCase):
                 "plugin": "demo",
                 "command": "count",
                 "help": "Counts the candidates of the project",
-                "run": "x demo count",
+                "run": command_text("x", "demo", "count"),
             },
             out["commands"][0],
         )
@@ -75,7 +76,8 @@ class PluginCommandCliTests(LoaderTestCase):
         self.install(COMMAND_MANIFEST, code=broken)
         out = run_cli("x", "--list", env=self.env())
         self.assertEqual(
-            ["x demo count", "x demo crash", "x demo listing", "x demo peek"], [row["run"] for row in out["commands"]]
+            [["x", "demo", name] for name in ("count", "crash", "listing", "peek")],
+            [suggested_argv(row["run"]) for row in out["commands"]],
         )
         self.assertEqual({None}, {row["help"] for row in out["commands"]})
 

@@ -333,7 +333,9 @@ def _update_target(plugin_id, origin, action="update"):
                 "renamed",
                 ValueError(
                     f"The plugin {plugin_id} was renamed to {current} in the marketplace {name}, and the update never "
-                    f"changes the id. To follow the new id, run plugins --action remove --id {plugin_id} and then "
+                    "changes the id. To follow the new id, run "
+                    + _paths.cli_hint("plugins", "--action", "remove", "--id", plugin_id)
+                    + " and then "
                     + _paths.cli_hint("plugins", "--action", "install", "--id", f"{current}@{name}")
                     + "."
                 ),

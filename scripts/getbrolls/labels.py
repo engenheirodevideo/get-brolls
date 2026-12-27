@@ -25,6 +25,8 @@ OUTSIDE = "<folder outside the project>"
 _TYPED: list[tuple[str, tuple[Path, ...]]] = []
 # Mark of the typed path during redaction: with no slash, no folder pattern touches it.
 _TYPED_MARK = "\x00typed\x00"
+# The start of the same for the `--project` of a suggested command, which is whole and quoted (`_commanded`).
+_COMMAND_MARK = "\x00command"
 # The typed `--project` only as a whole path and with nothing inside it (`at /x/proj;`, `'~/x'`): never
 # `/x/proj2` nor `/x/proj/brolls`, which are other paths and go out by their label.
 _TYPED_END = r"(?=$|[\s;,'\")\]:]|\.(?:$|\s))"
@@ -91,15 +93,25 @@ def shown(path, *, project=None, extra=()) -> str:
     return f"{OUTSIDE}/{name}" if name else OUTSIDE
 
 
-def text(value, *, project=None, extra=()) -> str:
+def around_program(value, redacted) -> str:
+    """`redacted` applied to `value` around each mention of the program of the suggested commands
+    (`_paths.cli_prefix_text`), which stays as it is: with a label in its place, the command would not run."""
+    program = _paths.program_in(value)
+    return program.join(redacted(part) for part in value.split(program)) if program else redacted(value)
+
+
+def text(value, *, project=None, extra=(), commands=False) -> str:
     """`value` (free text: the reason of an `OSError`, a log line) with each spelling of the
     folders of `anchors` replaced by its label, only as a whole path; the absolute path that none of them
     held (the sibling `Project 2` of `Project`, a folder on another disk) goes out through `outside`, with the
     hash of the name: nothing that goes through here has the machine path. The path that the person
-    typed and that the message gives back as it came does not go through here."""
+    typed and that the message gives back as it came does not go through here. `commands=True`, only for a message:
+    a suggested command keeps its program, so that it still runs."""
     result = bounded(value)
     if result != str(value):
         return result  # omitted whole: nothing to redact
+    if commands:
+        return around_program(result, lambda part: text(part, project=project, extra=extra))
     result = _tokens.hide_labelled(_tokens.hide(result))  # credentials first: no folder or path rule ever sees one
     if "/" not in result and "\\" not in result and "%" not in result:
         return result  # no path in it, not even URL-encoded (once or twice): the common case of a log value
@@ -145,6 +157,17 @@ def as_typed(path) -> str | None:
     return None
 
 
+def _commanded(value, typed) -> tuple[str, dict[str, str]]:
+    """`value` with the `--project FOLDER` of each suggested command as a mark, and the text of each mark: the
+    folder of the run goes whole there, as in `summary.do.command`, or the command would run from one folder only."""
+    marks = {}
+    for index, root in enumerate(typed[1] if typed else ()):
+        whole, mark = "--project " + _paths.quote_arg(str(root)), f"{_COMMAND_MARK}{index}\x00"
+        marks[mark] = redaction.redact(whole, limit=None)
+        value = re.sub(re.escape(whole) + r"(?![\w/\\-])", lambda _found, mark=mark: mark, value)
+    return value, marks
+
+
 def message_of(exc, limit=None, *, project=None) -> str:
     """The text of an error for the command's message: redacted (`redaction.redact`), with the folders by their label
     and the file of an `OSError` inside the `--project` (or above it) as the person typed it; only then the cut."""
@@ -155,16 +178,20 @@ def message_of(exc, limit=None, *, project=None) -> str:
     if isinstance(exc, OSError) and typed is None:
         value = _known_names(exc, value, project)  # before the typed project: that one is given back as typed
     name = redaction.redact(exc.filename, limit=None) if typed is not None else ""
+    asked = next(iter(_TYPED), None)  # the typed `--project`, read once (see `anchors`)
+    value, commands = _commanded(value, asked)
     if typed is not None and name in value:
         value = value.replace(name, _TYPED_MARK)
-    elif _TYPED:
+    elif asked is not None:
         # The refusal that repeats the `--project` (`Project not found at /x/proj;`) keeps it as typed.
-        typed = _TYPED[0][0]
+        typed = asked[0]
         value = re.sub(r"(?<![\w/\\.~-])" + re.escape(typed) + _TYPED_END, lambda _found: _TYPED_MARK, value)
     else:
         typed = None
     echoed = redaction.redact(typed, limit=None) if typed is not None else _TYPED_MARK
-    result = for_log(value, project=project).replace(_TYPED_MARK, echoed)
+    result = around_program(value, lambda part: for_log(part, project=project)).replace(_TYPED_MARK, echoed)
+    for mark, whole in commands.items():
+        result = result.replace(mark, whole)
     return result if limit is None else result[:limit]
 
 
@@ -469,7 +496,7 @@ def reason(exc, *, project=None) -> str:
     (`strerror`), which does not repeat the file path; for another error, `text(exc)`."""
     if isinstance(exc, OSError):
         return exc.strerror or type(exc).__name__
-    return text(exc, project=project)
+    return text(exc, project=project, commands=True)
 
 
 # Reason in plain English for each known `errno`; the others fall back to the system's text.

@@ -830,7 +830,7 @@ class MissingProbeTests(ExportPlanTestCase):
         self.assertEqual(1, result["warnings"].count(export_plan.NO_FFPROBE))
         self.assertEqual(
             "ffprobe not found: install FFmpeg/ffprobe or set GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
-            "check with python3 scripts/gb.py doctor; the durations are estimated",
+            "check with `doctor`; the durations are estimated",
             export_plan.NO_FFPROBE,
         )
         self.assertFalse(any("could not read" in w for w in result["warnings"]), result["warnings"])

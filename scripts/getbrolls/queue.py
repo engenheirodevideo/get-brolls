@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import effects, json_read, labels, logs, versioning
-from ._paths import cli_prefix_text, strict_is_file
+from ._paths import cli_hint, strict_is_file
 from .sdk import jsonschema, schemas
 
 log = logs.get("queue")
@@ -831,9 +831,11 @@ def _mark_line(result):
     return f"Marked {item.get('id')} as {item.get('status')}.{extra}"
 
 
-def _resume_summary(result):
-    provider = result.get("provider")
-    command = f"{cli_prefix_text()} queue --action next --provider {provider} --project PROJECT"
+def _resume_summary(provider, project):
+    command = cli_hint(
+        *("queue", "--action", "next", "--provider", str(provider)),
+        *("--project", str(Path(project).expanduser().absolute())),
+    )
     return {
         "line": (
             f"Resumed the {provider} queue: only the stop was removed; cooldown, counts and pacing stay as they were. "
@@ -862,8 +864,6 @@ def summary_line(result):
         return _next_line(result)
     if action == "mark":
         return _mark_line(result)
-    if action == "resume":
-        return _resume_summary(result)
     counts = result.get("counts") or {}
     return f"Queue: {counts.get('pending', 0)} pending, {counts.get('done', 0)} done, {counts.get('failed', 0)} failed."
 
@@ -906,6 +906,7 @@ def execute(args, rules=None):
             raise ValueError("queue resume: give --provider instagram, tiktok or youtube.")
         result = resume(data, args.provider, by=args.by, statement=args.statement, expect=args.expect)
         save(path, data)
+        result = {**result, "summary": _resume_summary(args.provider, args.project)}
     else:
         result = report(data, rules=rules)
     return {"action": action, "queue": str(path), **result}

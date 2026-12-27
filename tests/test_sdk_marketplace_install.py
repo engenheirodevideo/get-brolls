@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
+from _paths import suggested_argv
 from test_sdk_install import git, head, write_plugin
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
 from test_sdk_marketplace_client import MarketplaceTestCase, build_entry
@@ -63,7 +64,10 @@ class InstallTests(MarketInstallCase):
         )
         self.assertNotEqual(entry["content_sha256"], preview["expect"], "the plugin asks for permissions")
         self.assertEqual(entry["content_sha256"], preview["plugin"]["sha256"])
-        self.assertIn(f"--id {REF} --yes --expect {preview['expect']}", preview["next"])
+        self.assertEqual(
+            ["plugins", "--action", "install", "--id", REF, "--yes", "--expect", preview["expect"]],
+            suggested_argv(preview["next"]),
+        )
         self.assertIn("to the person", preview["note"])
 
     def test_yes_without_expect_refused(self):
@@ -377,7 +381,10 @@ class UpdateTests(MarketUpdateCase):
         self.assertFalse(preview["updated"])
         self.assertEqual({"from": "0.1.0", "to": "0.2.0"}, preview["diff"]["version"])
         self.assertEqual(entry["content_sha256"], preview["expect"])
-        self.assertIn(f"--id demo --yes --expect {entry['content_sha256']}", preview["next"])
+        self.assertEqual(
+            ["plugins", "--action", "update", "--id", "demo", "--yes", "--expect", entry["content_sha256"]],
+            suggested_argv(preview["next"]),
+        )
         self.assertEqual("0.1.0", loader.read_state()["enabled"]["demo"]["version"], "a preview changes nothing")
         done = mki.update("demo", confirm=True, expect=preview["expect"])
         self.assertTrue(done["updated"])
@@ -542,8 +549,7 @@ class UpdateAllTests(MarketUpdateCase):
         self.assertEqual(("0.1.0", "0.2.0", "verified"), (row["from"], row["to"], row["tier"]))
         self.assertTrue(row["permissions_increased"])
         self.assertFalse(row["auto_update_eligible"], "a new permission is never automatic")
-        self.assertIn("plugins --action update --id demo", row["command"])
-        self.assertNotIn("--yes", row["command"])
+        self.assertEqual(["plugins", "--action", "update", "--id", "demo"], suggested_argv(row["command"]))
         self.assertEqual(["loose"], result["outside_marketplace"])
         for confirm, expect in ((True, None), (True, "a" * 64), (False, "a" * 64)):
             with self.assertRaises(UsageError):

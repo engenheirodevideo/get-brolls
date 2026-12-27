@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from . import __version__, _paths, assets, delivery
+from . import __version__, assets, delivery
 from .export_voice import ProbeMissingError, probe_voice, timed_words
 from .roteiro import END_ANCHOR, fold
 from .roteiro_plan import plan_version
@@ -39,9 +39,10 @@ SLOT_KEYS = ("slot", "role", "text", "beat_id", "take", "prompt")
 _LAYER_COMPONENT = {"SFX": "sfx", "MUSICA": "musica", "COMP": "composicao", "LETTERING": "lettering"}
 _EXPECTED_VIDEO = "(" + "|".join(ext.lstrip(".") for ext in assets.VIDEO) + ")"
 _ID_HASH_CHARS = 12
+# It goes into the exported plan, which leaves this machine: the subcommand alone, never the path of the program.
 NO_FFPROBE = (
     "ffprobe not found: install FFmpeg/ffprobe or set GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
-    f"check with {_paths.cli_hint('doctor')}; the durations are estimated"
+    "check with `doctor`; the durations are estimated"
 )
 # Absolute path in plugin text (POSIX, `~/`, `C:\`, `\\server`, `file:`): it becomes `<path>`.
 _ABS_PATH_RE = re.compile(r"file:/+[^\s\"'<>|]*|(?<![\w.~:/\\-])(?:~?/|[A-Za-z]:[\\/]|\\\\)[^\s\"'<>|]+")

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 # The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT, command_text, split_command
+from _paths import ROOT, command_text, split_command, suggested_argv
 
 from getbrolls import _paths as paths
 from getbrolls import install_report, runtime_parts
@@ -483,10 +483,14 @@ class QuotingTests(unittest.TestCase):
         self.assertEqual('"tail\\\\"', paths.quote_arg("tail\\", "nt"))
         self.assertEqual('"say \\"hi\\""', paths.quote_arg('say "hi"', "nt"))
 
-    def test_hint_is_path_free(self):
-        self.assertEqual("python3 scripts/gb.py doctor", paths.cli_hint("doctor"))
+    def test_hint_runs_from_any_folder_with_its_arguments_quoted(self):
+        self.assertEqual(command_text("doctor"), paths.cli_hint("doctor"))
+        self.assertEqual(
+            ["check", "--path", "/a b/it's"], suggested_argv(paths.cli_hint("check", "--path", "/a b/it's"))
+        )
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, "install", return_value=_fake_wheel(Path(tmp))):
-            self.assertEqual("getbrolls doctor", paths.cli_hint("doctor"))
+            self.assertEqual(paths.cli_prefix_text() + " doctor", paths.cli_hint("doctor"))
+            self.assertTrue(paths.cli_hint("doctor").endswith("getbrolls doctor"))
 
     def test_installer_hint_by_origin(self):
         hint = paths.installer_hint()

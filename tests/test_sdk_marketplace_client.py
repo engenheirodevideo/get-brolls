@@ -12,6 +12,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _logs import events
+from _paths import suggested_argv
 from test_sdk_install import HAS_GIT, InstallTestCase, git, head, write_plugin
 from test_sdk_loader import MANIFEST
 
@@ -520,7 +521,7 @@ class SearchTests(MarketplaceTestCase):
         self.assertEqual({"version": "0.1.0", "marketplace": "alpha"}, demo["installed"])
         self.assertEqual("community", demo["tier"])
         self.assertFalse(demo["yanked"])
-        self.assertIn("plugins --action install --id demo@alpha", demo["install"])
+        self.assertEqual(["plugins", "--action", "install", "--id", "demo@alpha"], suggested_argv(demo["install"]))
         self.assertEqual({"version": "0.1.0", "marketplace": "alpha"}, rows[("demo", "beta")]["installed"])
         self.assertIsNone(rows[("zeta", "beta")]["installed"])
         extra = rows[("extra", "alpha")]
@@ -532,7 +533,7 @@ class SearchTests(MarketplaceTestCase):
         self.assertEqual(
             ("old", "alpha", "demo"), (renamed[0]["id"], renamed[0]["marketplace"], renamed[0]["renamed_to"])
         )
-        self.assertIn("--id demo@alpha", renamed[0]["install"])
+        self.assertEqual(demo["install"], renamed[0]["install"])
 
     def test_search_never_touches_network(self):
         self.two_marketplaces()

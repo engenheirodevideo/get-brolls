@@ -87,6 +87,7 @@ ALLOWED_FIELDS = frozenset(
         ("queue mark", "stdout.json.queue"),
         ("queue next", "stdout.json.queue"),
         ("queue resume", "stdout.json.queue"),
+        ("queue resume", "stdout.json.summary.do.command"),
         ("queue status", "stdout.json.queue"),
         ("recipe show", "stdout.json.path"),
         ("reject", "stdout.json.local_path"),
