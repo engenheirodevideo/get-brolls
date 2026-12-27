@@ -73,8 +73,20 @@ def still_sources():
     )
 
 
-# The `target` talks about a still frame, not about a video: the search has to ask for an image.
-STILL_WORDS = ("foto", "fotografia", "imagem", "print", "still", "captura de tela", "screenshot", "retrato")
+# The `target` talks about a still frame, not about a video: the search has to ask for an image. No English word
+# holds one of these, so they also count inside another word (`fotos`, `fotográfico`).
+STILL_WORDS = ("foto", "fotografia", "imagem", "captura de tela", "screenshot", "retrato")
+# `print` and `still` are nouns for it in Portuguese, but English has them inside other words (footprints, distillery)
+# and uses `still` as an adverb (man still walking): `print` counts as a whole word and `still` only as a noun.
+_PRINT_OR_STILL = re.compile(
+    r"\bprint(?:s|screens?|ad[oa]s?)?\b"
+    r"|\bstills\b"
+    r"|\bstill (?:of|from|de|da|das|dos|frames?|shots?|life)\b"
+    r"|\b(?:um|o) still\b"
+    r"|\b(?:a|one) still (?:with|showing|in|on|is|works|would|will)\b"
+    r"|(?:^|\b(?:a|one|the|film|movie|video|production) )still(?=$|[^\w\s,]| do\b)",
+    re.MULTILINE,
+)
 # The English nouns count only as whole words (`imagens` and `photoshop` hold one of them), and not when the phrase
 # is about footage: a motion picture, picture in picture, a photo shoot, a portrait video.
 STILL_NOUNS = ("photo", "photograph", "image", "picture", "portrait", "screen shot", "screen grab", "screen capture")
@@ -487,8 +499,10 @@ def wants_a_still(beat):
     """Does the beat ask for a still frame? `target`/`notes` say so, and the asset_type confirms it."""
     if str(beat.get("asset_type") or "").startswith("image"):
         return True
-    haystack = " ".join(str(beat.get(key) or "") for key in ("target", "notes")).lower()
-    return any(word in haystack for word in STILL_WORDS) or _STILL_NOUN.search(haystack) is not None
+    haystack = "\n".join(str(beat.get(key) or "") for key in ("target", "notes")).lower()
+    return any(word in haystack for word in STILL_WORDS) or any(
+        pattern.search(haystack) for pattern in (_PRINT_OR_STILL, _STILL_NOUN)
+    )
 
 
 def missing_provider_keys(beat):

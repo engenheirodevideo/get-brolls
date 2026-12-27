@@ -475,6 +475,10 @@ PORTUGUESE_TARGETS = (
     ),
     ("tela do Photoshop com as camadas", "tela Photoshop camadas", False),
     ("pessoa editando vídeo no notebook por horas", "pessoa editando vídeo notebook horas", False),
+    ("still do produto sobre fundo branco", "still produto fundo branco", True),
+    ("um still colorido da entrevista", "still colorido entrevista", True),
+    ("prints do aplicativo no celular", "prints aplicativo celular", True),
+    ("tela printada do aplicativo", "tela printada aplicativo", True),
 )
 ENGLISH_STILLS = (
     "photo of the rocket on the pad",
@@ -485,6 +489,13 @@ ENGLISH_STILLS = (
     "screen capture of the pricing page",
     "screen grab of the news story",
     "screenshot of the pricing page",
+    "print of the pricing page",
+    "a still of the launch",
+    "film still from the first launch",
+    "video still",
+    "still frame of the interview",
+    "still life with fruit",
+    "production stills of the set",
 )
 ENGLISH_MOVING = (
     "rocket on the pad",
@@ -496,6 +507,16 @@ ENGLISH_MOVING = (
     "picture in picture of the app demo",
     "portrait video of a runner",
     "a photo-realistic render of the city",
+    "man still walking",
+    "the engine is still running",
+    "people still do this by hand",
+    "movie still playing in the theater",
+    "a still lake at dawn",
+    "footprints in the sand",
+    "printing press running",
+    "3D printer finishing a part",
+    "sprinter crossing the line",
+    "whisky distillery at night",
 )
 
 
@@ -512,7 +533,9 @@ class SearchWordTests(unittest.TestCase):
         for target in ENGLISH_STILLS:
             with self.subTest(target=target):
                 self.assertTrue(brief.wants_a_still({"target": target}))
-        self.assertTrue(brief.wants_a_still({"target": "the founder", "notes": "an old photo is fine"}))
+        for notes in ("an old photo is fine", "a still is fine"):
+            with self.subTest(notes=notes):
+                self.assertTrue(brief.wants_a_still({"target": "the founder", "notes": notes}))
 
     def test_english_moving_footage_is_not_a_still(self):
         for target in ENGLISH_MOVING:
