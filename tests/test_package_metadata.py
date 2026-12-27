@@ -187,8 +187,9 @@ class InstallerFfmpegTests(unittest.TestCase):
     """`install.sh --check` reads the whole list of filters before it says that `drawtext` is missing."""
 
     def check(self, first_filter):
-        # More output than a pipe holds after the first filter: a reader that stops at the match ends this process early.
-        ffmpeg = f"echo ' T. {first_filter} V->V'\ni=0\nwhile [ $i -lt 5000 ]; do echo ' .. other V->V {'x' * 40}'; i=$((i+1)); done"
+        # More output than a pipe holds after the first filter: a reader that stops at the match ends this one early.
+        more = f"while [ $i -lt 5000 ]; do echo ' .. other V->V {'x' * 40}'; i=$((i+1)); done"
+        ffmpeg = f"echo ' T. {first_filter} V->V'\ni=0\n{more}"
         stubs = {"python3": f'exec "{sys.executable}" "$@"', "ffmpeg": ffmpeg, "node": "echo v22.0.0"}
         with tempfile.TemporaryDirectory() as tmp:
             for tool in ("python3", "ffmpeg", "ffprobe", "curl", "node", "npm", "npx"):
