@@ -273,6 +273,27 @@ Dependency updates must come in through a PR, with a full installation and tests
 
 If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
 
+### Uninstall
+
+There is no uninstall command: the tool that installed getbrolls removes it, and what getbrolls keeps outside the package stays until you delete it. Run `getbrolls setup --where` before you start, because it names the folders of this machine.
+
+| Installation | How to remove it |
+|---|---|
+| uv | `uv tool uninstall getbrolls` |
+| pipx | `pipx uninstall getbrolls` |
+| Claude Code plugin | `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo` |
+| Clone or skill | Delete the `get-brolls` folder; a `.env` you created in it goes too. In Gemini CLI, also remove the import from your `GEMINI.md` |
+
+What stays, for you to delete if no other installation on the machine uses it:
+
+- **`$GB_HOME` (default `~/.getbrolls`):** `runtime/` and `logs/` can go without loss. The rest is yours: the library, the client registry, the installed plugins and their data, the global `RULES.md` and, if you created it, a `.env` with your keys.
+- **`$GB_CACHE_DIR` (default `~/.cache/getbrolls`):** saved answers of the sources. getbrolls builds it again.
+- **`$GB_RUNTIME_DIR`:** only if you set it; it holds `.venv/` and `.tools/`.
+
+The video projects and the client folders live where you created them, outside the package, so removing it does not touch them.
+
+An update that changes the dependencies makes `setup` use a new folder in `$GB_HOME/runtime/`, and the earlier one stays. The folders in use are in `venv.in_use` and `tools.in_use` of `setup --where`; the others can be deleted once no other installation uses them.
+
 ## Compatibility
 
 - Python 3.11 to 3.14, FFmpeg/ffprobe; yt-dlp[default]/EJS and a JS runtime for social sources. Browser/Playwright and curl in the Instagram process.

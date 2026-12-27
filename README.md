@@ -347,6 +347,16 @@ If you have never opened a terminal, this is the whole list. Every step is a con
 8. **Receive.** The clips come out in `entrega/`, one folder per shot, with an `ORIGEM.md` saying where each one came from.
 9. **Lost track?** Ask for `/get-brolls:get-brolls-status`: it tells you where things stand and what the next step is.
 
+### Uninstall
+
+First run `getbrolls setup --where` and note the folders it shows. Then remove GET B-ROLLS the way you installed it:
+
+- **Terminal command:** `uv tool uninstall getbrolls` (with pipx, `pipx uninstall getbrolls`).
+- **Claude Code plugin:** `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo`.
+- **Skill:** delete the `get-brolls` folder in your agent's skills location. In Gemini CLI, also remove the import from your `GEMINI.md`.
+
+Your video folders are not touched, and two folders of GET B-ROLLS stay: `~/.getbrolls` (or `$GB_HOME`) and `~/.cache/getbrolls`. Delete them if no other installation uses them. Look inside the first one before you do: next to the runtime and the logs, it holds your library, client registry, plugins and `RULES.md`, and it may have a `.env` with your keys. [Uninstall in detail.](docs/GUIDE.md#uninstall)
+
 ## What goes where in the video folder
 
 In a project created with `init`:

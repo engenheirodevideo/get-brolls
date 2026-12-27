@@ -347,6 +347,16 @@ Se você nunca abriu um terminal, esta é a lista inteira. Todos os passos são 
 8. **Receba.** Os cortes saem em `entrega/`, uma pasta por trecho, com um `ORIGEM.md` dizendo de onde veio cada um.
 9. **Perdeu o fio?** Peça `/get-brolls:get-brolls-status`: ele diz em que pé está e qual é o próximo passo.
 
+### Desinstalar
+
+Antes, rode `getbrolls setup --where` e anote as pastas que ele mostra. Depois, remova o GET B-ROLLS pelo mesmo caminho em que instalou:
+
+- **Comando no terminal:** `uv tool uninstall getbrolls` (com o pipx, `pipx uninstall getbrolls`).
+- **Plugin do Claude Code:** `/plugin uninstall get-brolls@engenheirodevideo` e `/plugin marketplace remove engenheirodevideo`.
+- **Skill:** apague a pasta `get-brolls` do lugar de skills do seu agente. No Gemini CLI, tire também a importação do seu `GEMINI.md`.
+
+As pastas dos seus vídeos não são tocadas, e duas pastas do GET B-ROLLS ficam: `~/.getbrolls` (ou `$GB_HOME`) e `~/.cache/getbrolls`. Apague as duas se nenhuma outra instalação as usa. Olhe a primeira por dentro antes: ao lado do runtime e dos logs, ela guarda a sua biblioteca, o registro de clientes, os plugins e o `RULES.md`, e pode ter um `.env` com as suas chaves. [Desinstalação em detalhe.](docs/GUIDE.md#uninstall)
+
 ## O que vai onde, na pasta do vídeo
 
 Num projeto criado com `init`:
