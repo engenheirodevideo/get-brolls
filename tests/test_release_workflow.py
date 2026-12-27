@@ -332,7 +332,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist", smoke)
         self.assertIn("GB_REQUIRE_WHEEL_TESTS: '1'", smoke)
         self.assertEqual(1, assets_job.count("uv build"))
-        self.assertIn('uv build -o "$RUNNER_TEMP/dist" .', assets_job)
+        self.assertIn('--require-hashes -o "$RUNNER_TEMP/dist" .', assets_job)
         # No other installation of the wheel outside the smoke test itself.
         self.assertNotIn("uv pip install", assets_job)
         self.assertNotIn("GB_TEST_WHEEL_PYTHON", assets_job)

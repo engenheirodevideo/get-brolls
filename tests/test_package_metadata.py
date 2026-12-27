@@ -6,12 +6,14 @@ import unittest
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
+from test_requirements_hashes import entries
 
 from getbrolls import __version__
 
 REPO = "https://github.com/engenheirodevideo/get-brolls"
 GUIDE = "https://engenheirodevideo.com.br/get-brolls/?lang=en"
 LONG_DESCRIPTION = "packaging/PYPI.md"
+BUILD_CONSTRAINTS = "packaging/build-constraints.txt"
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
 
 
@@ -88,6 +90,25 @@ class ProjectMetadataTests(unittest.TestCase):
         self.assertIn(LONG_DESCRIPTION, allowlist)
         self.assertIn("packaging/data_manifest.txt", allowlist)
         self.assertNotIn("packaging", allowlist)
+
+
+class BuildConstraintsTests(unittest.TestCase):
+    """The sdist and the wheel are built with a fixed set of tools, checked by sha256."""
+
+    def test_the_build_tools_are_pinned_to_one_version_with_hashes(self):
+        # `entries` refuses a line without an exact version and a sha256. The list of packages is not repeated here:
+        # with `--require-hashes`, uv refuses the build when a tool is missing from the file.
+        pinned = entries(BUILD_CONSTRAINTS)
+        self.assertIn("hatchling", pinned)
+        self.assertEqual({""}, {marker for _version, marker, _hashes in pinned.values()})
+
+    def test_every_build_in_the_workflows_requires_the_pinned_tools(self):
+        for name in ("release.yml", "test.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            builds = re.findall(r"uv build\b[^\n]*", text)
+            with self.subTest(workflow=name):
+                self.assertEqual(1, len(builds), builds)
+                self.assertIn(f"--build-constraints {BUILD_CONSTRAINTS} --require-hashes ", builds[0])
 
 
 class InstallDocsTests(unittest.TestCase):
