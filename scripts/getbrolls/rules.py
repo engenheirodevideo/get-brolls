@@ -24,6 +24,16 @@ TYPES = {"video", "image", "news_screenshot", "web_screenshot"}
 log = logs.get("rules")
 
 
+BLOCK_SYNTAX = (
+    "The json block in RULES.md has a typing mistake (an extra comma or quote). "
+    "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+BLOCK_NOT_OBJECT = (
+    "The json block in RULES.md must be an object in braces. "
+    "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+
+
 def read_rules_block(path):
     """The only ```json block of a RULES.md, already validated as an object."""
     return read_json_block(
@@ -32,14 +42,8 @@ def read_rules_block(path):
             "RULES.md must have exactly one ```json block. Delete the extra blocks, "
             "or rename the file and run `init-rules --project PROJECT` to create a clean one."
         ),
-        syntax=(
-            "The json block in RULES.md has a typing mistake (an extra comma or quote). "
-            "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
-        ),
-        not_object=(
-            "The json block in RULES.md must be an object in braces. "
-            "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
-        ),
+        syntax=BLOCK_SYNTAX,
+        not_object=BLOCK_NOT_OBJECT,
     )
 
 

@@ -63,7 +63,7 @@ class AssetRouteTests(unittest.TestCase):
         self._put(self.project, "assets/composicao", "opening.licenca.json", "{}")
         self.assertEqual(assets.resolve(self.project, "composicao", "opening")["status"], "pending")
 
-    def test_old_composicoes_folder_warns_with_the_migrate_command(self):
+    def test_old_composicoes_folder_warns_with_the_rename_and_not_with_migrate(self):
         renamed.reset_old_shape_warnings()
         self.addCleanup(renamed.reset_old_shape_warnings)
         self._put(self.project, "assets/composicoes", "opening.html", "<p/>")

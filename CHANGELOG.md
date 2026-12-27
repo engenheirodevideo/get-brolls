@@ -41,6 +41,13 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 - A broken image or video is refused when it is imported, not later in the flow.
 - The installers stop with a clear message on a Python above 3.14, and no longer report a missing `drawtext` when FFmpeg has it.
 - The `npx getbrolls` launcher recognizes the project folder in any letter case.
+- A shot in English such as "man still walking" or "footprints in the sand" searches for a video, not for an image.
+- `inspect` of a file of yours no longer reads the page in `--source-url`, which could fail or bring another duration.
+- `search --provider` with a source that does not exist says so and lists the ones that do.
+- A profile with its own `home` works after a marketplace is added.
+- `init-rules --force` gives a clear message when the json block of `RULES.md` is a list or has a typing mistake.
+- `status` says that approvals are lost only when there are any, and `deliver --dry-run` no longer says that it removed a link.
+- `x --list` shows the help sentence of each plugin command.
 
 ### Security
 

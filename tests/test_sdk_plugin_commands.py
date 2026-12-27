@@ -57,13 +57,27 @@ class PluginCommandCliTests(LoaderTestCase):
         pin_plugins("demo")
         return {"GB_HOME": str(self.home), "GB_PLUGINS": "demo"}
 
-    def test_list_reads_the_manifest_without_running_code(self):
-        broken = COMMAND_CODE + "\nraise SystemExit('should not run')\n"
+    def test_list_shows_the_help_that_each_command_registers(self):
+        out = run_cli("x", "--list", env=self.env())
+        self.assertEqual(
+            {
+                "plugin": "demo",
+                "command": "count",
+                "help": "Counts the candidates of the project",
+                "run": "x demo count",
+            },
+            out["commands"][0],
+        )
+        self.assertEqual("Always fails", out["commands"][1]["help"])
+
+    def test_list_keeps_the_commands_of_a_plugin_that_does_not_load(self):
+        broken = COMMAND_CODE + "\nraise SystemExit('does not load')\n"
         self.install(COMMAND_MANIFEST, code=broken)
         out = run_cli("x", "--list", env=self.env())
         self.assertEqual(
             ["x demo count", "x demo crash", "x demo listing", "x demo peek"], [row["run"] for row in out["commands"]]
         )
+        self.assertEqual({None}, {row["help"] for row in out["commands"]})
 
     def test_command_returns_json_and_reads_the_project_by_copy(self):
         run_cli(
@@ -89,7 +103,7 @@ class PluginCommandCliTests(LoaderTestCase):
         run_cli("x", "demo", "count", project=self.project, env=self.env())
         self.assertFalse((self.project / "brolls").exists())
 
-    def test_failing_command_is_exit_2_with_the_plugin_id(self):
+    def test_failing_command_is_exit_1_with_the_plugin_id(self):
         err = run_cli("x", "demo", "crash", expect=1, env=self.env())
         self.assertIn("Plugin demo", err["error"])
         self.assertIn("RuntimeError", err["error"])
@@ -150,14 +164,14 @@ class ArgParsingNeverEchoesTheValueTests(unittest.TestCase):
             plugin_commands.parse_pairs(["s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("is missing", message)
+        self.assertIn("NAME=VALUE; the '=' is missing", message)
 
     def test_empty_key_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
             plugin_commands.parse_pairs(["=s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("name is empty", message)
+        self.assertIn("NAME=VALUE; the name is empty", message)
 
     def test_invalid_key_charset_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:

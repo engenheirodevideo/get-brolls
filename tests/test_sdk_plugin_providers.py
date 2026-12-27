@@ -208,11 +208,15 @@ class PluginProviderTests(PluginTestCase):
         self.assertIn("failed", message)
         self.assertIn("plugins --action list", message)
 
-    def test_search_on_a_truly_unknown_source_keeps_the_original_message(self):
+    def test_search_on_an_unknown_source_lists_the_ones_that_search(self):
         self.enable()
         with self.assertRaises(ProviderError) as caught:
             providers.search("nonexistent", "sea", 1)
-        self.assertIn("This source has no search", str(caught.exception))
+        message = str(caught.exception)
+        self.assertIn("Source nonexistent does not exist", message)
+        self.assertIn("youtube", message)
+        self.assertIn("demo", message)
+        self.assertNotIn("instagram", message)
 
     def test_refresh_only_takes_media_url_from_plugin(self):
         self.enable()

@@ -266,7 +266,7 @@ def _add_template_arguments(p):
         "--action",
         required=True,
         choices=["freeze", "list", "show"],
-        help="Old actions, which now only name the new command: freeze, list and show → recipe",
+        help="Old actions, which now only refuse: list and show → recipe; freeze has no replacement yet",
     )
     # The whole old line (`template --action freeze --from P --slug S …`) reaches the refusal, never "unrecognized
     # arguments": its flags stay accepted and hidden.

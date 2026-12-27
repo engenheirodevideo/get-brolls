@@ -193,6 +193,18 @@ class InitTests(RecipeInitCase):
         self.assertFalse((self.new / "project.json").exists())
         self.assertFalse((self.new / "ROTEIRO.md").exists())
 
+    def test_two_problems_of_a_recipe_read_as_two_sentences(self):
+        version = self.slug_dir() / "1"
+        self.writable(version / "assets" / "sfx" / "whoosh.wav").write_bytes(b"changed")
+        version.chmod(0o755)
+        (version / "extra.txt").write_text("x", encoding="utf-8")
+        refused = self.init(expect=1)["error"]
+        self.assertIn("extra.txt", refused)
+        self.assertIn("whoosh.wav", refused)
+        self.assertNotIn(".;", refused)
+        self.assertTrue(refused.endswith("."), refused)
+        self.assertNotIn("..", refused)
+
     def test_edited_recipe_json_is_refused_and_nothing_is_created(self):
         path = self.writable(self.slug_dir() / "1" / recipes.RECIPE_FILE)
         doc = json.loads(path.read_text(encoding="utf-8"))

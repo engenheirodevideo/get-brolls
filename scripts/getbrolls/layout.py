@@ -422,7 +422,8 @@ def _clip_folders(project):
         if not strict_is_dir(broll):
             return legacy, (legacy,), None
         # Broken `project.json` next to `broll/`: there is no way to know which folder counts.
-        refusal = f"{found.problem} Fix {PROJECT_FILE} before you write clips: {CLIP_FOLDER}/ already exists here."
+        reason = (found.problem or "").rstrip(".")
+        refusal = f"{reason}. Fix {PROJECT_FILE} before you write clips: {CLIP_FOLDER}/ already exists here."
         return None, (broll, legacy) if strict_is_dir(legacy) else (broll,), refusal
     return broll, (broll, legacy) if strict_is_dir(legacy) else (broll,), None
 

@@ -326,7 +326,7 @@ def _reserved_directive(head):
     # A reserved name without the colon (`[RITMO — fast]`): the name plus a one-word value.
     # A longer phrase (`[ritmo picks up here]`) is still a scene note.
     words = [word.upper() for word in re.findall(r"\w+", fold(head))]
-    if words and words[0] in RESERVED_DIRECTIVES and len(words) <= 2:  # noqa: PLR2004 - name + value  # pylint: disable=line-too-long
+    if words and words[0] in RESERVED_DIRECTIVES and len(words) <= 2:  # noqa: PLR2004 - name + value
         return words[0]
     return None
 
@@ -612,7 +612,7 @@ def parse(text, plugins=None):
     warnings += [
         f'line {s.line}: the scene "{s.title}" is over {int(MAX_HINT_S)} s; split the scene'
         for s in scenes
-        if s.over_cap  # pylint: disable=line-too-long  # message for the person, on its own line
+        if s.over_cap
     ]
     total = round(sum(s.duration_s for s in scenes), 1)
     target = meta.get("duracao_alvo_s")

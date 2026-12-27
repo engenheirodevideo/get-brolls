@@ -404,5 +404,19 @@ class BeatQueryIsEntityAndAction(unittest.TestCase):
         self.assertEqual("exatamente o que eu quero buscar aqui agora", search_query(beat))
 
 
+class UnknownSourceTests(unittest.TestCase):
+    def test_a_source_that_does_not_exist_is_not_a_source_without_search(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, said, unsaid in (
+                ("nonexistent", "Source nonexistent does not exist", "has no search"),
+                ("instagram", "This source has no search", "does not exist"),
+            ):
+                with self.subTest(provider=name):
+                    refused = run_cli("search", "--provider", name, "--query", "sea", project=tmp, expect=1)
+                    self.assertEqual("INVALID_DATA", refused["error_code"])
+                    self.assertIn(said, refused["error"])
+                    self.assertNotIn(unsaid, refused["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

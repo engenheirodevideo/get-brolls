@@ -118,8 +118,9 @@ def _recording_client(project):
     client, problem = project_client(project)
     if problem:
         raise ValueError(
-            f"The client of this project could not be read from project.json or ROTEIRO.md ({problem}). Fix it "
-            "before you save to the library: without it there is no way to know which client the entry belongs to."
+            f"The client of this project could not be read from project.json or ROTEIRO.md ({problem.rstrip('.')}). "
+            "Fix it before you save to the library: without it there is no way to know which client the entry "
+            "belongs to."
         )
     return client
 

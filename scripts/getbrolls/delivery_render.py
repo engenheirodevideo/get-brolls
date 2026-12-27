@@ -175,7 +175,6 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
     approval = c.get("approval") or {}
     plugin = plugin_label(c)
     lines = _frontmatter("delivery-origin", created, ["get-brolls", "entrega"])
-    # pylint: disable-next=fixme
     # Every value that comes from the candidate goes through `one_line`: a title/license/evidence
     # with a line break (a plugin, or a ledger edited by hand) never forges another
     # "- Rights:"/"- Approved by:" line in this record. Normal text comes out identical.

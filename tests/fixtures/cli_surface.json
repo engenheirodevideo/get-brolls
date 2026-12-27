@@ -3607,7 +3607,7 @@
       ]
     },
     "template": {
-      "help": "Old command for the recipes (now recipe): freeze, list and show only name the new command",
+      "help": "Old command for the recipes: list and show name the new one (recipe); freeze has no replacement yet",
       "options": [
         {
           "action": "_HelpAction",
@@ -3643,7 +3643,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "Old actions, which now only name the new command: freeze, list and show → recipe",
+          "help": "Old actions, which now only refuse: list and show → recipe; freeze has no replacement yet",
           "nargs": null,
           "option_strings": [
             "--action"

@@ -291,7 +291,7 @@ def recipe_parts(text: str) -> tuple[str | None, str, int | None]:
     """`(owner or None, slug, version or None)` of `<slug>[@N]`, `<owner>.<slug>[@N]` or of the canonical ref.
 
     Without an owner, the caller uses the client of the project; without `@N`, the version it chooses. The canonical
-    ref is checked after decoding (SPEC2 §2): `%2E` counts as the dot between owner and slug
+    ref is checked after decoding: `%2E` counts as the dot between owner and slug
     (`a%2Ex` is `a.x`), but `%2F` never becomes a piece of a path, because owner and slug go through the
     slug rule.
     """

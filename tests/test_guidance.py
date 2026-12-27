@@ -15,6 +15,7 @@ from _paths import CLI_ARGV, suggested_argv
 from getbrolls.cli import build_parser
 from getbrolls.commands import STATUS_LADDER, status_next
 from getbrolls.guidance import STEPS, command_for, leftovers, next_action
+from getbrolls.summaries import summary_next
 
 # The command passes `--project` on as it came, without resolving symbolic links: this way
 # `do.command` and the `project` of the report name the same path.
@@ -139,6 +140,30 @@ class Guidance(unittest.TestCase):
         # With something already approved, the same conflict becomes the format rung.
         decided = dict(state, counts=full(candidates=2, previews=2, approved=2))
         self.assertEqual("format", next_action(decided)["step"])
+
+    def test_the_format_rung_speaks_of_lost_approvals_only_when_there_are_any(self):
+        conflict = "The brief format differs from RULES.md."
+        cases = {
+            "approved": (3, 1, [], "old approvals are no longer valid", "will invalidate 1 approval."),
+            "nothing approved": (3, 0, [], "no approval is lost", "no approval is lost"),
+            "only the conflict": (0, 2, [conflict], "approvals already given are still valid", "conflict to settle"),
+        }
+        for name, (pending, approved, conflicts, human, agent) in cases.items():
+            state = base_state(
+                format_pending=pending,
+                counts=full(candidates=3, previews=3, approved=approved),
+                brief={"beats": 1, "covered": 1, "missing": [], "conflicts": conflicts},
+            )
+            with self.subTest(name):
+                action = next_action(state)
+                self.assertEqual(("format", True), (action["step"], action["blocking_human"]))
+                self.assertIn(human, action["for_human"])
+                self.assertIn(agent, summary_next(action, state))
+                if name != "approved":
+                    self.assertNotIn("no longer valid", action["for_human"])
+                    self.assertNotIn("invalidate", summary_next(action, state))
+                for text in conflicts:
+                    self.assertIn(text, action["for_human"])
 
     def test_preview_rung_carries_an_interval_and_points_at_inspect_first(self):
         action = next_action(LADDER_STATES["preview"])
