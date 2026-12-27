@@ -54,6 +54,7 @@
   const decisions = {},
     held = {}, // the versions of each shot that this tab already had
     mine = new Set(), // the shots that the person decided in this tab
+    untimed = new Set(), // the shots that 2.6.5 kept without a time: nothing says if somebody decided them
     rivals = new Map(); // the shots with two decisions, until the person chooses one
   const atLoad = stored();
   for (const item of data.items) {
@@ -65,6 +66,7 @@
       if (kept && kept.updatedAt >= decisions[id].updatedAt) decisions[id] = kept;
     // It also forgot the time when the page was loaded again: without one, any other version would win.
     if (!decisions[id].updatedAt && !same(decisions[id], record)) decisions[id].updatedAt = new Date().toISOString();
+    if (!decisions[id].updatedAt && decisions[id] !== record) untimed.add(id);
     held[id] = new Set(["", decisions[id].updatedAt]);
   }
   const select = document.querySelector("#select"),
@@ -811,7 +813,9 @@
       items: data.items.map((i) => {
         const { state, comment, updatedAt } = decisions[i.id];
         sent[i.id] = updatedAt;
-        return { ...i, state, comment, suggestion: linkOf(decisions[i.id]), ...(updatedAt && { updatedAt }) };
+        // `null` says that nobody touched the shot; with no `updatedAt` at all, the import cannot know it.
+        const time = updatedAt ? { updatedAt } : untimed.has(i.id) ? {} : { updatedAt: null };
+        return { ...i, state, comment, suggestion: linkOf(decisions[i.id]), ...time };
       }),
     };
     if (save && save.url && save.token) {

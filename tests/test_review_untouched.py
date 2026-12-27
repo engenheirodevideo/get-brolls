@@ -222,6 +222,15 @@ class RepeatedImportTests(UntouchedCase):
         result = import_review(ledger, self.save(ledger, second), "reviewer")
         self.assertEqual([("local:one", "stale_epoch")], [(row["id"], row["reason"]) for row in result["skipped"]])
 
+    def test_a_shot_that_nobody_touched_is_passed_over_when_another_save_decided_it(self):
+        ledger = project_with(self.folder, "one", "two")
+        page = self.page(ledger)
+        import_review(ledger, self.save(ledger, self.decide(page, one={"state": "approved"})), "reviewer")
+        other = self.decide(page, one={"state": "pending", "updatedAt": None}, two={"state": "approved"})
+        result = import_review(ledger, self.save(ledger, other), "reviewer-2")
+        self.assertEqual((1, 1, []), (result["imported"], result["unchanged"], result["skipped"]))
+        self.assertEqual("reviewer", self.stored("one")["approval"]["by"])
+
 
 class PagesOf265Tests(UntouchedCase):
     """A page of 2.6.5 showed a shot rejected in the chat as pending, and may still be open or saved."""
@@ -258,6 +267,22 @@ class PagesOf265Tests(UntouchedCase):
         self.assertEqual(1, import_review(ledger, path, "reviewer")["imported"])
         self.assertEqual("approved", self.stored("two")["approval"]["status"])
         self.assertNotIn("rejection", self.stored("two"))
+
+    def test_a_decision_taken_back_without_a_time_is_not_passed_over(self):
+        """That page forgot the time when it was loaded again, so the file cannot say that nobody touched the shot."""
+        for decided in ({"state": "approved"}, {"state": "changes", "comment": "Later"}):
+            with self.subTest(decided), tempfile.TemporaryDirectory() as folder:
+                self.folder = folder
+                ledger = project_with(folder, "one", "two")
+                page = self.page(ledger)
+                import_review(ledger, self.save(ledger, self.decide(page, one=decided)), "reviewer")
+                before = self.stored("one")
+                second = self.decide(page, one={"state": "pending", "comment": ""}, two={"state": "approved"})
+                result = import_review(ledger, self.save(ledger, second), "reviewer")
+                self.assertEqual(
+                    [("local:one", "stale_epoch")], [(row["id"], row["reason"]) for row in result["skipped"]]
+                )
+                self.assertEqual(before, self.stored("one"))
 
     def test_the_new_page_does_not_take_the_pending_that_the_browser_kept(self):
         """The browser gives back what it kept only while the epoch is the same."""

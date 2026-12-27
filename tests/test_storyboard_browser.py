@@ -534,6 +534,37 @@ class SaveTests(BrowserCase):
             (result["imported"], [(row["id"], row["reason"]) for row in result["skipped"]]),
         )
 
+    def test_a_decision_undone_before_a_reload_is_still_named_after_the_import(self):
+        save = 'page.click("#export-review"); await page.until(() => page.text(".export-done"));'
+        self.steps(f"""
+            page.click(page.card(0, "approved"));
+            page.click(page.card(1, "approved"));
+            {save}
+            page.click(page.card(0, "approved"));
+            await page.load();
+        """)
+        import_review(Ledger(self.folder), None, "reviewer")
+        self.steps(f"""page.click(page.card(2, "approved")); {save}""", same_tab=True)
+        result = import_review(Ledger(self.folder), None, "reviewer")
+        self.assertEqual(
+            (1, [("local:one", "stale_epoch"), ("local:two", "already_imported")]),
+            (result["imported"], [(row["id"], row["reason"]) for row in result["skipped"]]),
+        )
+
+    def test_the_file_says_which_shots_nobody_touched(self):
+        """`null` for those; nothing for what 2.6.5 kept in the browser without a time, touched or not."""
+        self.steps("""
+            const { id, signature, reviewEpoch } = page.win.GETBROLLS_REVIEW.items[1];
+            const old = { signature, reviewEpoch, state: "pending", comment: "", suggestion: "" };
+            await page.reopen(JSON.stringify({ [id]: old }));
+            page.click(page.card(0, "approved"));
+            await page.save();
+        """)
+        one, two, three, four = self.saved()["items"]
+        self.assertTrue(one["updatedAt"])
+        self.assertNotIn("updatedAt", two)
+        self.assertEqual([None, None], [row["updatedAt"] for row in (three, four)])
+
     def test_each_download_has_its_own_name_and_the_page_says_that_name(self):
         (self.ledger.root / "reviews").write_text("a file in the place of the folder", encoding="utf-8")
         seen = self.steps("""

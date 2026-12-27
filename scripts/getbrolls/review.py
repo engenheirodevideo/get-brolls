@@ -440,12 +440,25 @@ def _given(item, c):
     return {**shown_review(c), "state": "pending"} if item.get("state") == "pending" else shown_review(c)
 
 
+def _recorded_over(item, c):
+    """Did an import record, after this page was made, a decision that is still the one in force for the same shot?"""
+    review = c.get("review") or {}
+    return (
+        item.get("signature") == signature(c)
+        and not _on_this_version(item, c)
+        and _fields(review) == _fields(shown_review(c))
+        and c["approval"].get("channel") != "chat"
+    )
+
+
 def _untouched(item, c):
     """True if the person decided nothing about this shot on the page: it comes back as the page got it.
 
     Every saved item carries in `review` what the page was given. A decision made and then taken back in the
     same tab comes back like that too, but with a time (`updatedAt`): if an import recorded it in between, the
-    shot is not passed over, so that the person hears that the record still has it.
+    shot is not passed over, so that the person hears that the record still has it. The page says `null` when nobody
+    touched the shot. Up to 2.6.5 it forgot the time when it was loaded again: a file with no `updatedAt` at all does
+    not say which of the two it is, so the shot is not passed over either when an import decided it meanwhile.
     """
     given = _given(item, c)
     state, comment, link = _fields(given)
@@ -453,7 +466,9 @@ def _untouched(item, c):
     # A page of 2.6.5 sends the stored link back in every state.
     if saved not in ((state, comment, link), (state, comment, given.get("suggestion"))):
         return False
-    return not item.get("updatedAt") or (state, comment, link) == _fields(shown_review(c))
+    if (state, comment, link) == _fields(shown_review(c)):
+        return True
+    return not item.get("updatedAt") and ("updatedAt" in item or not _recorded_over(item, c))
 
 
 def _apply_decision(c, state, by, rules):
