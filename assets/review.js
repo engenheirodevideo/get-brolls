@@ -263,7 +263,9 @@
   function settled(previous) {
     remember(Number(select.value), previous);
     // The shot was pending: open the next one that still needs a decision. The heading takes the focus and says it.
-    if (previous.state !== "pending" || !nextPending(true)) return;
+    if (previous.state === "pending" && nextPending(true)) focusHeading();
+  }
+  function focusHeading() {
     const heading = dock.querySelector("h2");
     if (heading) {
       heading.tabIndex = -1;
@@ -277,12 +279,15 @@
   }
   function undo() {
     if (!last) return;
-    const { index, id, previous } = last;
+    const { index, id, previous } = last,
+      held = document.activeElement === undoButton;
     // Only the decision goes back: the comment and the link may have been written after it.
     Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });
     forget();
     persist();
     open(index);
+    // The button has just been hidden, and the focus would go with it.
+    if (held) focusHeading();
   }
   undoButton.onclick = undo;
   function paintPlayer() {

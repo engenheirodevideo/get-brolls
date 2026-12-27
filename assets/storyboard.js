@@ -103,12 +103,14 @@
     // after the review script has put the controls back.
     queueMicrotask(() => {
       if (held === select) select.focus({ preventScroll: true });
-      else if (held === prev || held === next) keepFocus(held);
+      else if (!held.isConnected || held.disabled) keepFocus(held);
     });
   }
-  function keepFocus(arrow) {
-    const heading = document.querySelector(".review-panel h2");
-    if (!arrow.disabled || !heading) return;
+  function keepFocus(held) {
+    const heading = document.querySelector(".review-panel h2"),
+      now = document.activeElement;
+    // Whoever opened the shot may have moved the focus already, as Ask for changes does.
+    if (!heading || (now !== held && now !== document.body)) return;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }

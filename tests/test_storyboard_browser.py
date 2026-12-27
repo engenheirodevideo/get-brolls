@@ -521,6 +521,36 @@ class KeyboardAndScreenReaderTests(BrowserCase):
                 """)
                 self.assertEqual({"opened": str(way[1]), "focus": "H2", "heading": True}, seen)
 
+    def test_a_shortcut_or_undo_that_changes_the_shot_leaves_the_focus_on_its_decision(self):
+        approve = """page.click('[data-decision="approved"]'); await page.tick();"""
+        for name, before, control, act, opened in (
+            ("arrow key", "", '[data-decision="approved"]', 'page.press("ArrowRight")', "1"),
+            ("next pending", "", '[data-decision="approved"]', 'page.press("n")', "1"),
+            ("arrow key after a decision", approve, ".review-panel h2", 'page.press("ArrowRight")', "2"),
+            ("undo", approve, "#undo-decision", 'page.click("#undo-decision")', "0"),
+        ):
+            with self.subTest(name):
+                seen = self.steps(f"""
+                    {before}
+                    page.one('{control}').focus();
+                    {act};
+                    await page.tick();
+                    return {{ opened: page.one("#select").value,
+                              heading: page.doc.activeElement === page.one(".review-panel h2") }};
+                """)
+                self.assertEqual({"opened": opened, "heading": True}, seen)
+
+    def test_asking_for_changes_on_a_card_keeps_the_focus_on_the_comment(self):
+        seen = self.steps(f"""
+            page.click('[data-decision="approved"]');
+            await page.tick();
+            const before = {self.FOCUS};
+            page.click(page.card(2, "changes"));
+            await page.tick();
+            return {{ before, comment: page.doc.activeElement === page.one("[data-comment]") }};
+        """)
+        self.assertEqual({"before": "H2", "comment": True}, seen)
+
     def test_an_arrow_in_the_middle_keeps_the_focus_and_says_the_shot(self):
         seen = self.steps(f"""
             page.one("#next").focus();
