@@ -91,7 +91,7 @@ getbrolls search --provider nasa --query "Artemis launch" --media video --limit 
 # PASSO 2 · PRÉVIA: um GIF do segundo 0 ao 4 e uma folha de quadros em brolls/previews/.
 getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-video
 
-# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em Aprovar e em "Salvar decisões".
+# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Aprovar) e em "Salvar decisões".
 getbrolls review --project /caminho/meu-video
 getbrolls serve --background --project /caminho/meu-video
 
@@ -210,6 +210,9 @@ getbrolls resolve --url "URL_PUBLICA" --project /caminho/meu-video
 # resolve --referer · no link direto, manda junto a página de origem do vídeo.
 getbrolls resolve --url "https://cdn.videos.example/aula/master.m3u8" --referer "https://pagina.example/aula" --project /caminho/meu-video
 
+# --context-image · um quadro da sua gravação: o Storyboard mostra a cena, B-roll em cima e você embaixo.
+getbrolls resolve --url "URL_PUBLICA" --shot abertura --context-image quadro.jpg --project /caminho/meu-video
+
 # resolve --file · registra um arquivo seu. --creator e --source-url anotam a origem.
 getbrolls resolve --file "/caminho/arquivo.mp4" --creator "Autor" --source-url "https://link.da.fonte" --project /caminho/meu-video
 
@@ -250,7 +253,7 @@ getbrolls preview --candidate "<ID>" --reference-only --project /caminho/meu-vid
 getbrolls review --project /caminho/meu-video
 
 # serve · abre o Storyboard. Use o link que aparecer em "urls" (normalmente a porta 8767).
-#   Em cada trecho: Aprovar · Pedir ajuste · Reprovar. No fim: "Salvar decisões".
+#   Em cada trecho: ✕ (Reprovar) · Pedir ajuste · ✓ (Aprovar). No fim: "Salvar decisões".
 getbrolls serve --background --project /caminho/meu-video
 getbrolls serve --background --port 8893 --project /caminho/meu-video
 getbrolls serve --stop --project /caminho/meu-video

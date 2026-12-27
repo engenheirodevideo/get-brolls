@@ -2840,7 +2840,7 @@
           "choices": null,
           "default": null,
           "dest": "context_image",
-          "help": "Print opcional da pessoa; permanece estático",
+          "help": "Quadro da pessoa (PNG/JPG/WebP) para a cena montada no Storyboard",
           "nargs": null,
           "option_strings": [
             "--context-image"

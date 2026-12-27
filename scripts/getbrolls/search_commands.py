@@ -414,8 +414,9 @@ def _resolve_context_files(c, args):
     ):
         if not argument:
             continue
-        if not args.file:
-            raise ValueError("Contexto/composição exigem um B-roll local em --file.")
+        # O quadro da pessoa serve a qualquer fonte; a composição pronta tem de casar com o arquivo local.
+        if field == "full_preview" and not args.file:
+            raise ValueError("A composição pronta exige um B-roll local em --file.")
         auxiliary = Path(argument).expanduser().resolve()
         if not _paths.strict_is_file(auxiliary):
             raise ValueError("Arquivo de contexto/composição não encontrado.")

@@ -5,7 +5,7 @@
   const key = "getbrolls-v2:" + data.project;
   const STATES = ["pending", "approved", "changes", "rejected", "alternative"];
   const LABELS = {
-    pending: "Você ainda não disse",
+    pending: "Pendente",
     approved: "Aprovado",
     changes: "Pedi ajuste",
     rejected: "Não serve",
@@ -40,20 +40,63 @@
     cards = [...document.querySelectorAll(".shot")];
   const current = () => data.items[Number(select.value)];
 
-  // Summary bar: counters, export, print, storage status.
+  // Summary bar: progress, counters, last decision with undo, export, print, storage status.
   const summary = document.createElement("div");
   summary.className = "review-summary";
   summary.innerHTML =
-    '<p data-summary></p><div class="summary-actions"><button type="button" id="next-pending">Próximo pendente →</button><button type="button" id="export-review" title="Baixa um arquivo com tudo o que você decidiu. É o que você manda de volta pro agente.">Salvar decisões</button><button type="button" id="print-review">Imprimir / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
+    '<div class="review-progress" role="progressbar" aria-label="Trechos decididos" aria-valuemin="0"><span></span></div><p data-summary></p><p class="last-decision"><span role="status"></span><button type="button" id="undo-decision" aria-keyshortcuts="Z" hidden>Desfazer</button></p><div class="summary-actions"><button type="button" id="next-pending">Próximo pendente →</button><button type="button" id="export-review" title="Baixa um arquivo com tudo o que você decidiu. É o que você manda de volta pro agente.">Salvar decisões</button><button type="button" id="print-review">Imprimir / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
   document.querySelector(".review-toolbar")?.remove();
+  viewer.before(summary);
+  const lastText = summary.querySelector(".last-decision [role=status]"),
+    undoButton = summary.querySelector("#undo-decision");
+  let last = null;
+  // One bar at the bottom of the window: previous, the decision of the open shot, next.
+  // The arrows never leave it, so they keep their place and the focus while the shots pass.
+  const dock = document.createElement("div"),
+    slot = document.createElement("div");
+  dock.className = "decision-dock";
+  slot.className = "decision-slot";
+  dock.innerHTML = '<div class="decision-bar"></div>';
+  dock.firstElementChild.append(
+    ...[document.querySelector("#prev"), slot, document.querySelector("#next")].filter(Boolean),
+  );
+  viewer.after(dock);
 
   // Gallery: status tag per card, pending filter.
-  cards.forEach((card) => {
+  // Each card also decides by itself, without opening the shot; an adjustment opens it, to be written.
+  cards.forEach((card, i) => {
     const tag = document.createElement("span");
     tag.className = "status-tag";
     card.append(tag);
+    const box = document.createElement("div");
+    box.className = "card";
+    card.replaceWith(box);
+    const quick = document.createElement("div");
+    quick.className = "card-actions";
+    quick.setAttribute("role", "group");
+    quick.setAttribute("aria-label", `Decidir: ${data.items[i].title}`);
+    for (const [state, label, path] of [
+      ["rejected", "Reprovar", "m6.5 6.5 11 11m0-11-11 11"],
+      ["changes", "Pedir ajuste", "M5 19h3L18.5 8.5l-3-3L5 16zM13.5 7.5l3 3"],
+      ["approved", "Aprovar", "m5 12.5 4.5 4.5L19 7.5"],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.cardDecision = state;
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+      button.onclick = () => decideCard(i, state);
+      quick.append(button);
+    }
+    box.append(card, quick);
   });
   const pendingOnly = document.querySelector("#pending-only");
+  const galleryEmpty = document.createElement("p");
+  galleryEmpty.className = "gallery-empty";
+  galleryEmpty.textContent = "Nenhum trecho pendente.";
+  galleryEmpty.hidden = true;
+  document.querySelector(".gallery")?.append(galleryEmpty);
 
   // Storyboard animation modes: static / hover / on.
   const thumbs = [...document.querySelectorAll("[data-animated-thumb]")];
@@ -100,10 +143,20 @@
     };
   });
 
+  // "Pedir ajuste" covers both an adjustment and the request for another video.
+  function pressed(decision, state) {
+    return decision === state || (decision === "changes" && state === "alternative");
+  }
   function counts() {
     const all = Object.values(decisions);
     const n = (s) => all.filter((d) => d.state === s).length;
-    return { approved: n("approved"), pending: n("pending"), other: all.length - n("approved") - n("pending") };
+    return {
+      total: all.length,
+      approved: n("approved"),
+      pending: n("pending"),
+      rejected: n("rejected"),
+      changes: n("changes") + n("alternative"),
+    };
   }
   function paintGallery() {
     cards.forEach((card, i) => {
@@ -111,10 +164,27 @@
       const tag = card.querySelector(".status-tag");
       tag.textContent = LABELS[d.state];
       tag.dataset.state = d.state;
-      card.hidden = !!pendingOnly?.checked && d.state !== "pending";
+      card.dataset.state = d.state;
+      const box = card.parentElement;
+      box.hidden = !!pendingOnly?.checked && d.state !== "pending";
+      box.querySelectorAll("[data-card-decision]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(pressed(b.dataset.cardDecision, d.state))),
+      );
     });
-    const c = counts();
-    const text = `${c.approved} aprovados · ${c.other} com pedidos · ${c.pending} pendentes`;
+    const c = counts(),
+      done = c.total - c.pending;
+    const plural = (n, one, many) => (n ? ` · ${n} ${n === 1 ? one : many}` : "");
+    const text =
+      `${done} de ${c.total} ${c.total === 1 ? "decidido" : "decididos"}` +
+      plural(c.approved, "aprovado", "aprovados") +
+      plural(c.changes, "com ajuste", "com ajuste") +
+      plural(c.rejected, "reprovado", "reprovados");
+    galleryEmpty.hidden = !pendingOnly?.checked || c.pending > 0;
+    const bar = summary.querySelector(".review-progress");
+    bar.setAttribute("aria-valuemax", String(c.total));
+    bar.setAttribute("aria-valuenow", String(done));
+    bar.firstElementChild.style.width = `${(100 * done) / c.total}%`;
+    summary.classList.toggle("all-done", c.pending === 0);
     document.querySelectorAll("[data-summary]").forEach((el) => (el.textContent = text));
     const next = document.querySelector("#next-pending");
     if (next) next.disabled = c.pending === 0;
@@ -125,15 +195,85 @@
     } catch {
       available = false;
     }
+    // Uma decisão nova deixa o aviso do último salvamento desatualizado.
+    summary.querySelector(".export-done").textContent = "";
     document.querySelectorAll("[data-storage-status]").forEach(
       (el) =>
         (el.textContent = available
-          ? "Suas escolhas ficam guardadas nesta aba. Clique em “Salvar decisões” quando terminar."
+          ? counts().pending === 0
+            ? "Tudo decidido. Clique em “Salvar decisões” e volte à conversa."
+            : "Suas escolhas ficam guardadas nesta aba. Clique em “Salvar decisões” quando terminar."
           : "Esta aba não consegue guardar suas escolhas. Clique em “Salvar decisões” assim que terminar."),
     );
     paintGallery();
     paintPlayer();
   }
+  function open(index) {
+    window.getbrollsGo?.(index);
+    mount();
+    // Quem decidiu lá embaixo, na galeria, volta a ver o trecho que acabou de abrir.
+    const { top } = viewer.getBoundingClientRect();
+    if (top < 0 || top > innerHeight / 2) viewer.scrollIntoView({ block: "start" });
+  }
+  function nextPending() {
+    const start = Number(select.value);
+    const n = data.items.length;
+    for (let step = 1; step <= n; step++) {
+      const i = (start + step) % n;
+      if (decisions[data.items[i].id].state === "pending") {
+        open(i);
+        return true;
+      }
+    }
+    return false;
+  }
+  function remember(index, previous) {
+    // Guarda a decisão para o "Desfazer".
+    const item = data.items[index];
+    last = { index, id: item.id, previous };
+    lastText.textContent = `${LABELS[decisions[item.id].state]}: ${item.title}`;
+    undoButton.hidden = false;
+  }
+  function decideCard(index, state) {
+    const d = decisions[data.items[index].id],
+      previous = { ...d },
+      active = pressed(state, d.state);
+    if (state === "changes") {
+      open(index);
+      dock.querySelector(active ? ".comment-toggle" : '[data-decision="changes"]')?.click();
+      return;
+    }
+    d.state = active ? "pending" : state;
+    d.updatedAt = new Date().toISOString();
+    persist();
+    if (active) forget();
+    else remember(index, previous);
+    if (index === Number(select.value)) window.getbrollsGo?.(index);
+  }
+  function settled(previous) {
+    remember(Number(select.value), previous);
+    // O trecho estava pendente: abre o próximo que falta decidir.
+    if (previous.state !== "pending" || !nextPending()) return;
+    const heading = dock.querySelector("h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+  function forget() {
+    last = null;
+    lastText.textContent = "";
+    undoButton.hidden = true;
+  }
+  function undo() {
+    if (!last) return;
+    const { index, id, previous } = last;
+    decisions[id] = previous;
+    forget();
+    persist();
+    open(index);
+  }
+  undoButton.onclick = undo;
   function paintPlayer() {
     const box = viewer.querySelector(".presenter .image-box");
     if (!box) return;
@@ -177,10 +317,12 @@
   }
   function mountPanel() {
     const panel = viewer.querySelector(".review-panel");
-    if (!panel || panel.dataset.mounted) return;
-    panel.dataset.mounted = "1";
-    const material = viewer.querySelector(".material");
-    if (material && !material.contains(summary)) material.prepend(summary);
+    if (!panel) return;
+    slot.replaceChildren(panel);
+    const position = document.createElement("span");
+    position.className = "position";
+    position.textContent = `${Number(select.value) + 1} de ${data.items.length}`;
+    panel.querySelector("h2").append(" ", position);
     const item = current(),
       d = decisions[item.id];
     const comment = panel.querySelector("[data-comment]"),
@@ -219,13 +361,7 @@
     }
     function paint() {
       panel.querySelectorAll("[data-decision]").forEach((b) =>
-        b.setAttribute(
-          "aria-pressed",
-          String(
-            b.dataset.decision === d.state ||
-              (b.dataset.decision === "changes" && d.state === "alternative"),
-          ),
-        ),
+        b.setAttribute("aria-pressed", String(pressed(b.dataset.decision, d.state))),
       );
       status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · guardado nesta aba" : "");
     }
@@ -240,9 +376,12 @@
       checkComment();
     };
     panel.querySelectorAll("[data-decision]").forEach((b) => {
-      b.onclick = () => {
-        const state = b.dataset.decision;
-        if (state === d.state || (state === "changes" && d.state === "alternative")) {
+      b.onclick = (event) => {
+        // O segundo clique de um clique duplo cairia no trecho seguinte, já aberto.
+        if (event.detail > 1) return;
+        const state = b.dataset.decision,
+          previous = { ...d };
+        if (pressed(state, d.state)) {
           // Clicking the active decision undoes it.
           d.state = "pending";
           d.updatedAt = new Date().toISOString();
@@ -251,6 +390,7 @@
           reveal(false);
           paint();
           persist();
+          forget();
           return;
         }
         if (state === "changes") {
@@ -268,6 +408,7 @@
         d.updatedAt = new Date().toISOString();
         paint();
         persist();
+        settled(previous);
       };
     });
     confirm.onclick = () => {
@@ -276,6 +417,7 @@
         comment.focus();
         return;
       }
+      const previous = { ...d };
       d.state = wanted();
       d.updatedAt = new Date().toISOString();
       pending = null;
@@ -283,6 +425,7 @@
       reveal(false);
       paint();
       persist();
+      settled(previous);
     };
     comment.oninput = () => {
       d.comment = comment.value;
@@ -301,17 +444,7 @@
     const next = document.querySelector("#next-pending");
     if (next && !next.dataset.wired) {
       next.dataset.wired = "1";
-      next.onclick = () => {
-        const start = Number(select.value);
-        const n = data.items.length;
-        for (let step = 1; step <= n; step++) {
-          const i = (start + step) % n;
-          if (decisions[data.items[i].id].state === "pending") {
-            window.getbrollsGo?.(i);
-            return;
-          }
-        }
-      };
+      next.onclick = nextPending;
     }
     const exportButton = document.querySelector("#export-review");
     if (exportButton && !exportButton.dataset.wired) {
@@ -333,6 +466,20 @@
   }
   new MutationObserver(mount).observe(viewer, { childList: true });
   if (pendingOnly) pendingOnly.onchange = paintGallery;
+  document.addEventListener("keydown", (e) => {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))
+      return;
+    const letter = e.key.toLowerCase();
+    if (letter === "n") nextPending();
+    else if (letter === "z") undo();
+    else {
+      const button = dock.querySelector(`[data-key="${CSS.escape(letter.toUpperCase())}"]`);
+      // O atalho só decide: desfazer a decisão ativa fica no clique ou no "Desfazer".
+      if (!button || button.getAttribute("aria-pressed") === "true") return;
+      button.click();
+    }
+    e.preventDefault();
+  });
   mount();
   persist();
 

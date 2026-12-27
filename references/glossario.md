@@ -30,7 +30,7 @@ conversa, Storyboard, mensagem de erro, README de entrega.
 | `rights.status: unknown` | **ainda não conferido** | unknown, a confirmar |
 | `rights.status: permitted` | **você anotou que pode** | permitted |
 | `rights.status: restricted` | **uso restrito** | restricted |
-| `state: pending` (revisão) | **você ainda não disse** | pending |
+| `state: pending` (revisão) | **pendente** | pending |
 | `alternative` (decisão) | **pedi outro vídeo** | alternative, outra fonte |
 
 ## Três termos que não são sinônimos

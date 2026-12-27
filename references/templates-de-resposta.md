@@ -19,7 +19,7 @@ seguem o [glossário](glossario.md).
 > **Sua página de escolhas está pronta:** <URL>
 >
 > Clique no link (ou cole no navegador). Você vai ver <N> trechos; em cada um, diz
-> **Aprovar**, **Pedir ajuste** ou **Reprovar**. Dentro de "Pedir ajuste" tem uma
+> **✕ reprovar**, **Pedir ajuste** ou **✓ aprovar**. Dentro de "Pedir ajuste" tem uma
 > caixinha pra dizer "não é esse vídeo, procure outro".
 >
 > Quando terminar, tem dois jeitos de me devolver isso — escolha um:

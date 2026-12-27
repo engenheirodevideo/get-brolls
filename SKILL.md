@@ -41,7 +41,7 @@ Escreva o `BRIEF.md` com `python3 "scripts/gb.py" init-brief --project PROJETO`,
 
 ## Passo 3 — Busque fonte literal
 
-`python3 "scripts/gb.py" brief --beat ID --project PROJETO` devolve o comando pronto do beat. Todo material entra com `resolve --shot BEAT_ID`. Consulte `library --search "termo"` antes: lembra o que rendeu, sem aprovar nem permitir. Fontes e lotes: [`references/providers.md`](references/providers.md). Plugins: `install|update`, inclusive `x@marketplace`, e `enable` de plugin suspenso: `plugins --yes --expect SHA256` da prévia mostrada à pessoa. **Reel do Instagram: leia [`references/instagram.md`](references/instagram.md) antes de tocar no navegador** — é a rota que quebra primeiro.
+`python3 "scripts/gb.py" brief --beat ID --project PROJETO` devolve o comando pronto do beat. Todo material entra com `resolve --shot BEAT_ID`; já gravou? `--context-image QUADRO` monta a cena. Consulte `library --search "termo"` antes: lembra o que rendeu, sem aprovar nem permitir. Fontes e lotes: [`references/providers.md`](references/providers.md). Plugins: `install|update`, inclusive `x@marketplace`, e `enable` de plugin suspenso: `plugins --yes --expect SHA256` da prévia mostrada à pessoa. **Reel do Instagram: leia [`references/instagram.md`](references/instagram.md) antes de tocar no navegador** — é a rota que quebra primeiro.
 
 **Checkpoint C2.** Liste 5 a 8 candidatos, uma linha cada: título, canal, duração e a janela do `inspect`. Feche com "sigo com estes?".
 

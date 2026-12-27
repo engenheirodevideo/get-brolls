@@ -993,14 +993,28 @@ Entregável de revisão independente da landing page. `getbrolls review` gera `b
 
 1. Resolva o original autorizado e use um `--shot` distinto por insert.
 2. Execute `preview` com intervalo, `--narration` (fala exata, quando fornecida; omita se ausente) e `--reason` (motivo da fonte).
-3. O topo mostra o insert em sua proporção; à direita, fonte e ações de revisão. Galeria sempre estática. O GIF anima só no quadro selecionado; clique para alternar estático/animação. A preferência de movimento reduzido é respeitada.
-4. Revisor aprova, pede ajuste ou sugere fonte; ajustes exigem comentário. Exporte JSON para devolver decisões. O botão PDF gera versão estática dos quadros com fontes/comentários.
+3. O topo mostra o insert em sua proporção; à direita, a fala e a fonte com os quadros do trecho; embaixo, a barra de decisão. Com o quadro da pessoa (veja [A cena montada](#a-cena-montada)), o topo e a galeria mostram a cena: o B-roll em cima e a pessoa embaixo. A galeria começa estática. O GIF anima só no quadro selecionado; clique para alternar estático/animação. A preferência de movimento reduzido é respeitada.
+4. A barra fixa no pé da tela tem as setas nas pontas e a decisão no meio: ✕ reprova, **Pedir ajuste** abre o comentário (obrigatório) e a sugestão de outra fonte, ✓ aprova. Cada cartão da galeria tem os mesmos três botões, para decidir sem abrir o trecho. Cada decisão na barra abre o próximo trecho pendente, e **Desfazer** volta à última. Pelo teclado: `A` aprova, `J` pede ajuste, `R` reprova, `N` abre o próximo pendente, `Z` desfaz, `←` e `→` trocam de trecho. Quando não sobra pendente, **Salvar decisões** fica em destaque. Exporte JSON para devolver decisões. O botão PDF gera versão estática dos quadros com fontes/comentários.
 5. Importe com `import-review --by`. Projeto, IDs, assinatura do intervalo/fonte e versão da decisão (`reviewEpoch`) são validados. Mudança de intervalo ou substituição da decisão invalida a exportação anterior. Em caso de revisão desatualizada, regenere o Storyboard, confira e exporte novamente; não altere assinaturas manualmente. Um board exportado antes da 2.4 continua sendo aceito pela época antiga (`legacy_review_epoch`), mas só enquanto o item não mudou: se a aprovação ou o intervalo mudou depois do export, o trecho é recusado como `stale_epoch` (ou `signature_mismatch`) e a decisão antiga nunca é reaplicada por cima da nova.
 6. Só colete o corte final depois de aprovação humana e registro da permissão. Clips MP4 ficam separados do storyboard.
 
 Configurações, presets e limitações estão no [README](../README.pt-BR.md). `preview` obtém mídia de trabalho remota nas rotas de aquisição implementadas; no Instagram por navegador, importe primeiro o MP4 unido. Um poster isolado, inclusive com `--reference-only`, não comprova movimento.
 
-Configuração padrão: `GB_GIF_SCOPE=broll`. O print opcional da pessoa permanece estático. Para revisar composição pronta do mesmo insert, escolha `full` e forneça `--full-preview-file`. O objetivo continua ser decidir a direção da coleta; nenhuma montagem adicional é exigida.
+### A cena montada
+
+Para revisar o B-roll no lugar em que ele entra, passe em `resolve` um quadro da gravação no momento da fala:
+
+```bash
+ffmpeg -ss 12.4 -i gravacao.mp4 -frames:v 1 quadro.jpg
+```
+
+```bash
+getbrolls resolve --url "https://…" --shot abertura --context-image quadro.jpg --project /caminho/meu-video
+```
+
+O Storyboard monta a cena em 9:16, com o B-roll em cima e a pessoa embaixo. O botão **Só o B-roll** mostra o trecho inteiro, sem corte. O quadro da pessoa é estático (PNG, JPG ou WebP) e vale para qualquer fonte, da internet ou local. A montagem é só da página: nenhum vídeo é renderizado e o clipe entregue não muda. Trocar o quadro pede outro `--shot`.
+
+Configuração padrão: `GB_GIF_SCOPE=broll`. Para revisar composição pronta do mesmo insert, escolha `full` e forneça `--full-preview-file`. O objetivo continua ser decidir a direção da coleta; nenhuma montagem adicional é exigida.
 
 ## Apêndice — utilitários legados
 

@@ -676,7 +676,7 @@ def _add_resolve_args(p, name):
     """Flags de `resolve`."""
     if name != "resolve":
         return
-    p.add_argument("--context-image", help="Print opcional da pessoa; permanece estático")
+    p.add_argument("--context-image", help="Quadro da pessoa (PNG/JPG/WebP) para a cena montada no Storyboard")
     p.add_argument(
         "--full-preview-file",
         help="Composição pronta contendo apenas este insert, usada em GB_GIF_SCOPE=full",
