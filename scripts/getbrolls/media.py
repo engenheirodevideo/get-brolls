@@ -276,7 +276,7 @@ def _first_frame(path):
         entries = "frame=width:frame_side_data=rotation"
         args = ["ffprobe", "-v", "error", "-read_intervals", "%+#1", "-show_entries", entries, "-of", "json", str(path)]
         return (json.loads(run(args, op="probe_frame")).get("frames") or [None])[0]
-    # lenient: only the orientation is missing; the size of the stream is still right for a photo without the mark
+    # Only the orientation is missing: the size of the stream is still right for a photo without the mark.
     except ValueError:
         return None
 
