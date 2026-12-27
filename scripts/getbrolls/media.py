@@ -309,6 +309,10 @@ HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
 UNREADABLE = "The picture or video cannot be read. Check that the file opens, or use another one."
 
 
+class NoVideoError(ValueError):
+    """The file opens and has no picture: only sound, or nothing."""
+
+
 def displayed_size(stream, frame=None):
     """(width, height) as people see them: a phone stores a vertical picture lying down, with a rotation mark that
     FFmpeg and the players apply. `stream` is a video stream of ffprobe; `frame`, its first frame."""
@@ -340,7 +344,7 @@ def probe(path):
     d = json.loads(answer)
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
     if not v:
-        raise ValueError("The file has no video.")
+        raise NoVideoError("The file has no video.")
     if not (v.get("width") and v.get("height")):
         # ffprobe goes by the extension: for a broken picture it answers 0x0 instead of failing.
         raise ValueError(UNREADABLE)
@@ -500,7 +504,10 @@ def _window(src, start, end, *, limits=(), whole=True):
         )
     first = times[0] if shown is None else shown
     marks = [first, *(at for at in times if start + _SAME_FRAME_S < at < end - _SAME_FRAME_S), end]
-    if max(after - before for before, after in itertools.pairwise(marks)) <= _HELD_FRAME_S + _SAME_FRAME_S:
+    longest = max(after - before for before, after in itertools.pairwise(marks))
+    # A very short range at the end of the video may start after its last frame: that frame is held too.
+    begins_inside = any(start - _SAME_FRAME_S <= at < end - _SAME_FRAME_S for at in times)
+    if longest <= _HELD_FRAME_S + _SAME_FRAME_S and begins_inside:
         return _Window(seek, start - seek, end - start, late=late)
     # The frame on screen at `start` begins before it: a direct seek goes back to it.
     seek = min(seek, max(0.0, first - _HELD_FRAME_S / 2))
@@ -517,6 +524,13 @@ def _range_input(window, src):
     )
 
 
+_PICTURE_LOST = (
+    "The picture of the clip does not cover the approved range, so the clip was not saved. "
+    "Convert the file to MP4 with H.264 and import it again, or choose another range."
+)
+_NO_WHOLE_FRAME = "The range has no whole frame of the video. Choose a longer range."
+
+
 def check_picture(path, window, limits=()):
     """Refuse a clip whose picture starts late or ends early: the length of the file alone may be that of the sound."""
     answer = json.loads(run(["ffprobe", "-v", "error", *limits, "-show_streams", "-of", "json", str(path)], op="probe"))
@@ -526,10 +540,7 @@ def check_picture(path, window, limits=()):
     begins = float(video.get("start_time") or 0)
     ends = begins + float(video.get("duration") or window.span)
     if begins > window.late + max(_HELD_FRAME_S, frames) or ends < window.span - max(_END_SLACK_S, frames):
-        raise ValueError(
-            "The picture of the clip does not cover the approved range, so the clip was not saved. "
-            "Convert the file to MP4 with H.264 and import it again, or choose another range."
-        )
+        raise ValueError(_PICTURE_LOST)
 
 
 def encode_range(  # noqa: PLR0913 - the range of `cut` plus what a downloaded file needs
@@ -560,7 +571,11 @@ def cut(src, dst, start, end):
     tmp = dst.with_suffix(".part.mp4")
     try:
         window = encode_range(src, tmp, start, end)
-        info = probe(tmp)
+        try:
+            info = probe(tmp)
+        except NoVideoError as exc:
+            short = end - start < 2 * _HELD_FRAME_S
+            raise ValueError(_NO_WHOLE_FRAME if short else _PICTURE_LOST) from exc
         if abs(info["duration_s"] - (end - start)) > max(0.25, 2 / (info["fps"] or 10)):
             raise ValueError("The duration of the cut does not match the approved range.")
         check_picture(tmp, window)
@@ -775,7 +790,7 @@ def check_whole(path, info):
     """Refuse a photo or a video of the person that is broken or cut short; `info` is its `probe`."""
     if file_kind(path) == "image":
         decode_photo(path)
-    elif sniff_suffix(path, None) is None and _is_other_photo(path):
+    elif sniff_suffix(path, None) is None and info["duration_s"] <= _STILL_S and _is_other_photo(path):
         raise ValueError(UNSUPPORTED_PHOTO)
     elif cut_short(path):
         duration = info["duration_s"]
@@ -791,6 +806,10 @@ def check_whole(path, info):
             raise ValueError(
                 "The video is cut short: the file ends before the video does. Use a complete copy of the file."
             )
+
+
+# FFmpeg gives a still picture no duration, or that of one frame.
+_STILL_S = 0.1
 
 
 def _is_other_photo(path):

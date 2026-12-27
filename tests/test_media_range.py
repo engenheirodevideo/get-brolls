@@ -196,6 +196,28 @@ class LabelsTests(RangeCase):
 
 
 @skip_unless_ffmpeg
+class ShortRangeTests(RangeCase):
+    def test_two_frames_give_a_preview_and_a_clip_anywhere_in_the_video(self):
+        previews = self.root / "previews"
+        previews.mkdir()
+        for name, rate, codec in (("a.mp4", 25, ()), ("b.mkv", 25, ()), ("c.ts", 25, ()), ("d.mp4", 10, ())):
+            source = numbered(self.root / name, *codec, seconds=4, rate=rate)
+            end, frame = media.probe(source)["duration_s"], 1 / rate
+            for start in (0, frame / 2, 1, 1 + frame / 2, 1 + frame * 0.9, end - 2 * frame, end - 1.5 * frame):
+                with self.subTest(name=name, start=start):
+                    shown = frames(self.cut(source, start, start + 2 * frame))
+                    self.assertIn(len(shown), (1, 2, 3))
+                    self.assertAlmostEqual(min(start * rate, 4 * rate - 1), shown[0], delta=1.01)
+                    media.review_preview(source, previews, "x", start, start + 2 * frame, PreviewLookTests.SETTINGS)
+
+    def test_a_range_without_a_whole_frame_says_so(self):
+        source = numbered(self.root / "a.mp4", seconds=3, rate=25)
+        with self.assertRaisesRegex(ValueError, "no whole frame of the video. Choose a longer range"):
+            self.cut(source, 1.02, 1.06)
+        self.assertEqual([], list(self.root.glob("clip*")))
+
+
+@skip_unless_ffmpeg
 class PictureGuardTests(RangeCase):
     """The length of a clip may be the length of its sound: its picture is measured too."""
 
@@ -226,7 +248,7 @@ class PictureGuardTests(RangeCase):
         lost = media._Window(4.6, 0.0, 6.0)
         with (
             patch.object(media, "_window", return_value=lost),
-            self.assertRaisesRegex(ValueError, "does not cover the approved range|has no video"),
+            self.assertRaisesRegex(ValueError, "does not cover the approved range"),
         ):
             media.cut(source, self.root / "clip.mp4", 4.6, 10.6)
         self.assertEqual([source], list(self.root.iterdir()))

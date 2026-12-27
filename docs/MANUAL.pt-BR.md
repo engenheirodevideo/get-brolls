@@ -241,6 +241,7 @@ O link direto só aceita HTTPS público, sem usuário e senha, fora da rede loca
 
 ```bash
 # preview · GIF, pôster e folha de quadros do trecho, até 10 s por padrão (GB_PREVIEW_MAX_SECONDS, até 30).
+#   O menor trecho é de dois quadros do vídeo (0,08 s a 25 quadros por segundo).
 #   --narration (a fala) e --reason (por que escolheu) aparecem no Storyboard.
 getbrolls preview --candidate "<ID>" --start 10 --end 15 --narration "Fala exata do roteiro" --reason "Motivo da escolha" --project /caminho/meu-video
 

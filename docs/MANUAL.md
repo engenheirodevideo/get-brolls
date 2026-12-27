@@ -241,6 +241,7 @@ A direct link must be public HTTPS, with no user name or password, and outside t
 
 ```bash
 # preview · GIF, poster and contact sheet of the range, up to 10 s by default (GB_PREVIEW_MAX_SECONDS, up to 30).
+#   The shortest range is two frames of the video (0.08 s at 25 frames per second).
 #   --narration (the line) and --reason (why you chose it) appear in the Storyboard.
 getbrolls preview --candidate "<ID>" --start 10 --end 15 --narration "Exact line from the script" --reason "Why you chose it" --project /path/my-video
 
