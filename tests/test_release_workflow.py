@@ -368,6 +368,13 @@ class CheckWorkflowsTests(unittest.TestCase):
         group = "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
         self.assertIn(f"\nconcurrency:\n  group: {group}\n  cancel-in-progress: true\n", triggers)
 
+    def test_code_scanning_covers_python_javascript_and_the_workflows(self):
+        workflow = (ROOT / ".github/workflows/codeql.yml").read_text(encoding="utf-8")
+        self.assertIn("\n        language: [actions, javascript-typescript, python]\n", workflow)
+        _checkout, init, analyze = workflow_steps(ROOT / ".github/workflows/codeql.yml")["analyze"]
+        self.assertEqual("${{ matrix.language }}", init.with_["languages"])
+        self.assertEqual("/language:${{ matrix.language }}", analyze.with_["category"])
+
 
 @unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
 class ReleaseWorkflowSimulationTests(unittest.TestCase):
