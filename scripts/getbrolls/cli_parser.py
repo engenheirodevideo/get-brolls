@@ -259,6 +259,7 @@ TO_FILL_IN = {
     "declaration_text": _WORDS_TO_FILL_IN,
     "evidence": ("REAL_EVIDENCE",),
     "query": ("SEARCH_TERMS",),
+    "narration": ("NARRATION",),
 }
 
 

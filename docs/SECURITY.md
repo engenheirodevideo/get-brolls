@@ -41,6 +41,8 @@ The text of a source (title, creator, license, reason) is data that somebody els
 
 What the person writes on the page can reach a command that `status` suggests: the link of another video goes into `resolve --url`. It goes as an address only, with every character that a terminal can read in its `%` form, inside quotes. The comment never goes into a command.
 
+A project that somebody else made also gives words to the suggested commands: the searches and the lines of BRIEF.md, the ids and the times of the manifest, the name of the folder. On macOS and Linux they go between single quotes, where a shell reads nothing. On Windows no quotes are safe in PowerShell, cmd and Git Bash at the same time, so what one of them could read never goes into the command. A time in the manifest that is not a number is refused.
+
 File permissions: on macOS and Linux, getbrolls writes private files with mode 0600 and private folders with 0700. On Windows this POSIX mode has no equivalent: getbrolls applies the equivalent ACL when it creates each private file and folder, with the limits described in [Private files and folders](#private-files-and-folders).
 
 ## Where the data goes

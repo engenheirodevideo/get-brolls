@@ -75,7 +75,8 @@ class SuggestedCommandQuotingTests(unittest.TestCase):
     def test_an_unsafe_id_is_quoted_whatever_its_source(self):
         for provider, ident in (("inj", "inj:a1$(touch x)"), ("nasa", "nasa:Ultimate Saturn V:shot:space")):
             c = {"id": ident, "provider": provider, "media": {"kind": "video"}}
-            for os_name, quoted in (("posix", f"'{ident}'"), ("nt", f'"{ident}"')):
+            # On Windows no quotes keep `$(` out of PowerShell and Git Bash: it never goes into the command.
+            for os_name, quoted in (("posix", f"'{ident}'"), ("nt", f'"{ident.replace("$(", "?(")}"')):
                 with (
                     self.subTest(provider=provider, os_name=os_name),
                     patch.object(_paths, "_os_name", return_value=os_name),

@@ -80,6 +80,14 @@ def _read_state(path, refusal, non_finite=None) -> Any:
         raise ValueError(non_finite if non_finite and exc.reason == "non_finite" else refusal) from None
 
 
+_MOST_SECONDS = 1e9
+
+
+def _is_seconds(value):
+    """A real, finite number: neither `true`, nor a text, nor the NaN that `json` accepts."""
+    return type(value) in (int, float) and -_MOST_SECONDS < value < _MOST_SECONDS
+
+
 def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator with one check per manifest field
     # A manifest from before the field loads (missing = 1); one of a newer version is refused with its
     # own message, and any other value with the generic one.
@@ -125,6 +133,10 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
             for field in ("start_s", "end_s", "revision"):
                 if field not in c["segment"]:
                     raise ValueError
+            # They go into a suggested command, into FFmpeg and into sums: a text or a NaN there is a damaged manifest.
+            times = [c["segment"]["start_s"], c["segment"]["end_s"], c.get("local_start_s"), c.get("local_duration_s")]
+            if not all(value is None or _is_seconds(value) for value in times):
+                raise ValueError
             if type(c["segment"]["revision"]) is not int or c["segment"]["revision"] < 0:
                 raise ValueError
             if not isinstance(c["rights"].get("evidence"), list) or any(

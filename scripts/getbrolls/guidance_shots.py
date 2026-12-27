@@ -3,12 +3,16 @@
 import re
 import urllib.parse
 
+from ._paths import quote_arg
 from .runtime import one_line
 
 # What a link keeps when it goes into a command. The rest of what a URL may hold (`$ ' ( ) ; !`) and everything that
 # it may not (quotes, a backtick, a space) can mean something to a terminal, inside double quotes too, and has a
 # percent form that names the same page.
 LINK_KEEPS = "-._~:/?#[]@&*+,=%"
+# `%DATABASE_URL%` survives that, because `%DA` looks like one more percent form, and cmd would put the value of the
+# variable in the address. With the next character in its percent form too, no name is left between the two `%`.
+_LINK_VARIABLE = re.compile(r"(%[A-Fa-f][0-9A-Fa-f])([A-Za-z0-9_.-])(?=[^%]*%)")
 
 # Why no command takes an approved shot further: (for the agent, for the person).
 STOPPED_REASONS = {
@@ -31,7 +35,7 @@ def shot_name(row):
 
 def with_range(command, start, end):
     """The ready `preview` command with a range that this video has, in place of the one of the template."""
-    return command.replace("--start 0 --end 5", f"--start {start} --end {end}")
+    return command.replace("--start 0 --end 5", f"--start {quote_arg(str(start))} --end {quote_arg(str(end))}")
 
 
 def link_for_command(link):
@@ -44,7 +48,8 @@ def link_for_command(link):
         host = urllib.parse.urlsplit(link).netloc
         if not host.isascii():
             link = link.replace(host, host.encode("idna").decode("ascii"), 1)
-        return urllib.parse.quote(re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", link), safe=LINK_KEEPS)
+        link = urllib.parse.quote(re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", link), safe=LINK_KEEPS)
+        return _LINK_VARIABLE.sub(lambda found: f"{found[1]}%{ord(found[2]):02X}", link)
     except ValueError:
         return None
 

@@ -15,7 +15,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import shutil
 import stat
 import sys
@@ -24,7 +23,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, json_read, versioning
+from . import __version__, json_read, quoting, versioning
 from .errors import DataRootError, UsageError
 
 # What `stat` answers when the path is proven not to be there: it does not exist, one part of it
@@ -239,8 +238,6 @@ DATA_REINSTALL = f"{REINSTALL_HINT}, or run it from the repository (`python3 scr
 _DATA_ROOT_MISSING = f"The getbrolls data files are not next to the package. {DATA_REINSTALL}"
 _ENV_FLAG_MISSING = "The file given in --env-file does not exist. Check the path."
 _ENV_VAR_MISSING = "GB_ENV_FILE points to a file that does not exist. Check the path or remove the variable."
-# On Windows, only what no shell (Git Bash, PowerShell, cmd) reinterprets goes without quotes.
-_NT_SAFE = frozenset("_-.:/=+")
 
 
 @dataclass(frozen=True)
@@ -946,27 +943,20 @@ def program_in(text: str) -> str | None:
     return program if program in text else None
 
 
-def _quote_nt(value: str) -> str:
-    if value and all(char.isalnum() or char in _NT_SAFE for char in value):
-        return value
-    out = ['"']
-    backslashes = 0
-    for char in value:
-        if char == "\\":
-            backslashes += 1
-            continue
-        if char == '"':
-            out.append("\\" * (2 * backslashes + 1) + '"')
-        else:
-            out.append("\\" * backslashes + char)
-        backslashes = 0
-    out.append("\\" * (2 * backslashes) + '"')
-    return "".join(out)
-
-
 def quote_arg(value: str, os_name: str | None = None) -> str:
-    """One argument ready to paste in the system's terminal."""
-    return _quote_nt(value) if _os_name(os_name) == "nt" else shlex.quote(value)
+    """One argument ready to paste in the system's terminal; `?` marks what Windows has no quotes for (`quoting`)."""
+    return quoting.quote(value, windows=_os_name(os_name) == "nt")
+
+
+def quote_words(value: str, os_name: str | None = None) -> str:
+    """The same for the words of a search, where a space can take the place of what the terminal would read."""
+    windows = _os_name(os_name) == "nt"
+    return quoting.quote(" ".join(quoting.without_active(value, " ", windows=windows).split()), windows=windows)
+
+
+def quotes_keep(value: str, os_name: str | None = None) -> bool:
+    """Does `quote_arg` give back exactly this value to the command?"""
+    return quoting.without_active(value, "?", windows=_os_name(os_name) == "nt") == value
 
 
 def cli_hint(*args: str) -> str:

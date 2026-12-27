@@ -221,7 +221,7 @@ def _inspect_command(state):
     )
     query = state.get("inspect_query")
     if command and query:
-        command = command.replace("--query NARRATION_OR_TARGET", "--query " + _paths.quote_arg(query))
+        command = command.replace("--query NARRATION_OR_TARGET", "--query " + _paths.quote_words(query))
     return command
 
 
@@ -369,7 +369,7 @@ def _change_request_command(state, row):
         return command if row.get("start_s") is None else with_range(command, row["start_s"], row["end_s"])
     command = command_for("resolve" if row.get("suggestion") else "search", state["project"]) or ""
     link = link_for_command(row["suggestion"]) if row.get("suggestion") else None
-    if link:
+    if link and _paths.quotes_keep(link):
         command = command.replace("PUBLIC_URL", _paths.quote_arg(link))
     return command + (f" --shot {_paths.quote_arg(row['shot'])}" if row.get("shot") and not row.get("retired") else "")
 

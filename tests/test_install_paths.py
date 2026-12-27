@@ -467,7 +467,7 @@ class WindowsConsoleScriptTests(unittest.TestCase):
 
 
 class QuotingTests(unittest.TestCase):
-    CASES = ("a b", r"C:\Program Files\x y\gb.py", "it's", 'say "hi"', "", "ação", "tail\\", r"C:\a\b")
+    CASES = ("a b", r"C:\Program Files\x y\gb.py", "it's", "", "ação", "tail\\", r"C:\a\b")
 
     def setUp(self):
         paths.install.cache_clear()
@@ -484,12 +484,16 @@ class QuotingTests(unittest.TestCase):
                 text = command_text(*self.CASES, os_name=os_name)
                 self.assertEqual(list(self.CASES), split_command(text, os_name)[len(prefix) :])
 
+    def test_a_double_quote_only_goes_where_a_terminal_keeps_it(self):
+        text = command_text('say "hi"', os_name="posix")
+        self.assertEqual('say "hi"', split_command(text, "posix")[-1])
+
     def test_nt_quotes_any_backslash_for_bash(self):
         self.assertEqual('"C:\\a\\b"', paths.quote_arg(r"C:\a\b", "nt"))
         self.assertEqual("plain-name_1.txt", paths.quote_arg("plain-name_1.txt", "nt"))
         self.assertEqual('""', paths.quote_arg("", "nt"))
         self.assertEqual('"tail\\\\"', paths.quote_arg("tail\\", "nt"))
-        self.assertEqual('"say \\"hi\\""', paths.quote_arg('say "hi"', "nt"))
+        self.assertEqual('"say ?hi?"', paths.quote_arg('say "hi"', "nt"))
 
     def test_hint_runs_from_any_folder_with_its_arguments_quoted(self):
         self.assertEqual(command_text("doctor"), paths.cli_hint("doctor"))

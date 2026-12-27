@@ -1,0 +1,158 @@
+"""No text of a project becomes a command of the terminal where somebody pastes the line that getbrolls suggests."""
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _cli import run_cli
+from _paths import split_command
+from test_brief import VALID
+
+from getbrolls import _paths, quoting
+from getbrolls.brief import beat_commands, validate_brief
+from getbrolls.guidance_shots import link_for_command, with_range
+from getbrolls.ledger import Ledger, validate_manifest
+from getbrolls.models import candidate
+
+# What ends the double quotes or runs inside them, in PowerShell, in cmd or in Git Bash.
+HOSTILE = (
+    "$(touch marker)",
+    "`touch marker`",
+    '"; touch marker; "',
+    "\u201d; touch marker; \u201c",
+    '" & touch marker & "',
+    "${x:-$(touch marker)}",
+    "one\ntouch marker\n",
+    "one\r\ntouch marker\r\n",
+    "$HOME and $env:SECRET",
+    "%DATABASE_URL%",
+    "%PATH:~0,3%",
+    "a%b%ProgramFiles(x86)%",
+    "tail\\",
+    'tail\\"; touch marker; \\"',
+    "again!touch",
+    "\x03touch marker\x1b[2K",
+)
+KEPT = (
+    "Olá! Custa 50% menos: R$ 20, à vista (só hoje).",
+    "100% of the 5% that was left",
+    "Rock & roll <live> | part 2^3, 'quoted' @home #1",
+    "C:\\Users\\Ana Maria\\vídeo 1\\",
+    "https://example.com/caf%C3%A9?a=1&b=2",
+)
+
+
+def _windows():
+    return patch.object(_paths, "_os_name", return_value="nt")
+
+
+class QuoteTests(unittest.TestCase):
+    def test_on_windows_nothing_that_a_terminal_reads_is_left(self):
+        with patch.dict(os.environ, {"DATABASE_URL": "secret"}):
+            for value in HOSTILE:
+                with self.subTest(value=value):
+                    quoted = _paths.quote_arg(value, "nt")
+                    inside = quoted.removeprefix('"').removesuffix('"')
+                    self.assertNotRegex(inside, '["`\u201c\u201d\u201e\x00-\x1f]')
+                    self.assertNotRegex(inside, r"\$[\w({]")
+                    self.assertNotRegex(inside, r"%[A-Za-z][\w()]*(?::[^%]*)?%")
+                    self.assertEqual(value == "tail\\", _paths.quotes_keep(value, "nt"))
+
+    def test_common_text_and_paths_stay_as_they_are(self):
+        for value in KEPT:
+            with self.subTest(value=value):
+                self.assertTrue(_paths.quotes_keep(value, "nt"))
+                self.assertEqual([value], split_command(_paths.quote_arg(value, "nt"), "nt"))
+
+    @unittest.skipIf(os.name == "nt", "it needs a POSIX shell")
+    def test_a_real_shell_runs_nothing_of_the_value(self):
+        """Git Bash reads the line for Windows; `sh` reads the one for macOS and Linux."""
+        for os_name in ("nt", "posix"):
+            for value in HOSTILE + KEPT:
+                with self.subTest(os_name=os_name, value=value), tempfile.TemporaryDirectory() as folder:
+                    line = f"printf %s {_paths.quote_arg(value, os_name)}"
+                    done = subprocess.run(["/bin/bash", "-c", line], cwd=folder, capture_output=True, check=False)
+                    self.assertEqual((0, b""), (done.returncode, done.stderr))
+                    self.assertEqual([], list(Path(folder).iterdir()), "the value ran a command")
+                    if os_name == "posix":
+                        shown = quoting.without_active(value, "?", windows=False)
+                        self.assertEqual(shown, done.stdout.decode())
+
+    def test_macos_and_linux_keep_everything_but_control_characters(self):
+        for value in HOSTILE[:-1] + KEPT:
+            with self.subTest(value=value):
+                self.assertEqual("\r" not in value, _paths.quotes_keep(value, "posix"))
+        self.assertFalse(_paths.quotes_keep(HOSTILE[-1], "posix"))
+
+    def test_the_two_letters_of_a_percent_form_count_only_as_the_name_of_a_real_variable(self):
+        with patch.dict(os.environ, {"DB": "secret"}):
+            self.assertTrue(_paths.quotes_keep("https://example.com/%C3%A9", "nt"))
+            self.assertFalse(_paths.quotes_keep("https://example.com/%DB%80", "nt"))
+        self.assertFalse(_paths.quotes_keep("https://example.com/%CD%BE", "nt"), "cmd makes up CD by itself")
+
+
+class SuggestedCommandTests(unittest.TestCase):
+    def commands(self, **beat):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = json.loads(json.dumps(VALID))
+            data["beats"][0].update(beat)
+            return beat_commands(tmp, validate_brief(data)[0]["beats"][0]["resolved"])
+
+    def test_a_line_that_the_terminal_cannot_take_is_left_for_the_person(self):
+        line = 'He said "$(touch marker)" and left'
+        with _windows():
+            commands = self.commands(narration=line)
+        self.assertTrue(commands["preview"].endswith(" --narration NARRATION"), commands["preview"])
+        self.assertIn('--query "He said (touch marker) and left"', commands["inspect"])
+        self.assertTrue(self.commands(narration="A plain line")["preview"].endswith("'A plain line'"))
+
+    def test_the_place_to_fill_in_is_never_recorded_as_the_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            error = run_cli(
+                "preview", "--candidate", "local:x", "--narration", "NARRATION", project=Path(tmp), expect=2
+            )
+        self.assertIn("NARRATION is a place to fill in", error["error"])
+
+    def test_no_variable_of_the_machine_goes_into_the_address_of_a_link(self):
+        host = "https://example.com"
+        cases = {
+            f"{host}/%DATABASE_URL%": f"{host}/%DA%54ABASE_URL%25",
+            f"{host}/?q=%DB_PASSWORD%20": f"{host}/?q=%DB%5FPASSWORD%20",
+            f"{host}/%C3%ADDRESS%20": f"{host}/%C3%AD%44RESS%20",
+            f"{host}/caf%C3%A9.html": f"{host}/caf%C3%A9.html",
+        }
+        names = {"DATABASE_URL": "secret", "DB_PASSWORD": "secret", "ADDRESS": "secret"}
+        with patch.dict(os.environ, names):
+            for link, address in cases.items():
+                with self.subTest(link=link):
+                    self.assertEqual(address, link_for_command(link))
+                    self.assertTrue(_paths.quotes_keep(address, "nt"))
+        self.assertFalse(_paths.quotes_keep(link_for_command(f"{host}/%CD%") or "", "nt"))
+
+    def test_a_range_is_quoted_too(self):
+        command = with_range("preview --start 0 --end 5", "1; touch marker", 2.5)
+        self.assertEqual(["preview", "--start", "1; touch marker", "--end", "2.5"], split_command(command))
+
+
+class ManifestTimesTests(unittest.TestCase):
+    def test_a_time_that_is_not_a_number_is_a_damaged_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Ledger(tmp)
+            c = candidate("local", "one", "", "A cup")
+            ledger.data["items"] = [c]
+            validate_manifest(ledger.data)
+            for place, field in ((c["segment"], "start_s"), (c["segment"], "end_s"), (c, "local_start_s")):
+                for value in ("1; touch marker", "3", True, [1], float("nan"), float("inf"), 10**400):
+                    with self.subTest(field=field, value=str(value)[:20]), patch.dict(place, {field: value}):
+                        self.assertRaisesRegex(ValueError, "manifest", validate_manifest, ledger.data)
+                with patch.dict(place, {field: 3}):
+                    validate_manifest(ledger.data)
+
+
+if __name__ == "__main__":
+    unittest.main()
