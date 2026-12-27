@@ -408,12 +408,13 @@ class ReviewFlowTest(unittest.TestCase):
 
 
 class GalleryThumbnailFallbackTest(unittest.TestCase):
-    """Without an image, the thumbnail says only the badge; the long sentence stays in the detail."""
+    """Without an image, the thumbnail says only that; the long sentence stays in the detail."""
 
-    def test_the_gallery_fallback_is_the_badge_text_and_the_panel_keeps_the_long_one(self):
+    def test_the_gallery_fallback_is_short_and_the_panel_keeps_the_long_one(self):
         page = render_page([{"title": "No image", "content": "<p>x</p>", "no_preview": True}])
-        self.assertIn('<div class="thumbs"><span class="placeholder">image only</span>', page)
-        self.assertIn('<span class="preview-badge">image only</span>', page)
+        self.assertIn('<div class="thumbs"><span class="placeholder">no preview yet</span></div>', page)
+        # There is no image to say "image only" about.
+        self.assertNotIn("image only", page)
         # The gallery card does not repeat the long explanation.
         gallery = page.split('<div class="gallery">')[1].split("<template")[0]
         self.assertNotIn("No moving preview", gallery)
@@ -423,6 +424,44 @@ class GalleryThumbnailFallbackTest(unittest.TestCase):
         panel = page[page.index("<template") :]
         self.assertIn("No moving preview. See the original at the link.", panel)
         self.assertNotIn("no image from the source", page)
+
+
+class LabelTests(unittest.TestCase):
+    """The words next to an image, or in its place, are about what the page really has."""
+
+    def page(self, kind="video", source=None, **preview):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Ledger(Path(tmp))
+            c = candidate("local", "a", "Shot a")
+            c["media"]["kind"] = kind
+            c["source_url"] = source
+            c["preview"].update(preview)
+            ledger.add(c)
+            return Path(render(ledger)).read_text(encoding="utf-8")
+
+    def test_a_photo_is_called_a_still_image_and_only_once(self):
+        page = self.page("image", poster_path="previews/a.jpg")
+        self.assertIn("<figcaption><span>Still image</span><span></span></figcaption>", page)
+        self.assertIn('<div class="time">Still image</div>', page)
+        self.assertNotIn("Shot from the video", page)
+        self.assertNotIn("moving preview", page)
+
+    def test_a_video_still_has_its_caption_and_its_range(self):
+        page = self.page(poster_path="previews/a.jpg")
+        self.assertIn("<figcaption><span>Shot from the video</span><span>whole video</span></figcaption>", page)
+
+    def test_without_a_link_and_an_image_nobody_is_sent_to_a_link(self):
+        page = self.page()
+        self.assertIn('<span class="source-thumbnail placeholder">No preview yet.</span>', page)
+        self.assertIn("<figcaption><span>No preview yet</span>", page)
+        self.assertNotIn("See the original at the link", page)
+        self.assertNotIn("image only", page)
+        self.assertNotIn("Only the source's image is available here", page)
+
+    def test_a_photo_with_only_a_link_never_talks_about_a_moving_preview(self):
+        page = self.page("image", source="https://example.com/photo")
+        self.assertIn("No preview yet. See the original at the link.", page)
+        self.assertNotIn("moving preview", page)
 
 
 if __name__ == "__main__":
