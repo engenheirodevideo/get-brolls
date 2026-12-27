@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, guide, installation, providers, storyboard]
 ---
 
@@ -856,10 +856,6 @@ Use the local ID that was returned and a range that fits in the video. Check the
 
 `python3 scripts/getbrolls/instagram_pairs.py --help` on macOS or `python scripts/getbrolls/instagram_pairs.py --help` on Windows must work from the skill folder. The suite tests distinct local pairs, real joining, path confinement, pinning to public DNS addresses and detection of duplicate audio. A local test does not prove live capture, login or CDN; [Quality and evidence](QUALITY.md) identifies that evidence separately.
 
-### Live evidence (2026-09-15, 2.4.0)
-
-On 2026-09-15, the Chrome session named by the person opened the Reel `DcMXl1IPNtB`. Video and audio shared the asset `1474399414721222`; the collector in this folder downloaded both with curl, merged them and verified an MP4 of 50.226009 s, 1076×1912, H.264/yuv420p and AAC. The complete FFmpeg decoding passed, a frame was inspected visually and the CLI generated a 5 s preview with the decision pending. Signed URLs and configs stayed only in a private temporary folder, outside the skill.
-
 ## Instagram: recovery and audit
 
 Download and organize Reels in the getbrolls workflow: capture direct CDN URLs as pairs of `*_video.conf` + `*_audio.conf`, download the separate parts, merge them with `ffmpeg` and validate that the final MP4 has the right video and audio.
@@ -991,7 +987,7 @@ Do not read or print cookies, `.env`, browser credential stores or tokens. Use s
 
 ## Storyboard
 
-A review deliverable, separate from the landing page. `getbrolls review` generates `brolls/review.html` with its own CSS and JavaScript embedded; the typography uses system fonts; images and GIFs are in `previews/`.
+`getbrolls review` generates `brolls/review.html` with its own CSS and JavaScript embedded; the typography uses system fonts; images and GIFs are in `previews/`.
 
 1. Resolve the authorized original and use a distinct `--shot` for each insert.
 2. Run `preview` with a range, `--narration` (the exact line, when provided; leave it out if there is none) and `--reason` (the reason for the source).
