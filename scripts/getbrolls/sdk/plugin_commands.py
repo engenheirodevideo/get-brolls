@@ -61,11 +61,11 @@ def listing():
 
 
 def parse_pairs(pairs):
-    """`--arg name=value` (repeatable) → dict of text.
+    """`--arg key=value` (repeatable) → dict of text.
 
-    It never echoes the raw pair or the value in the error messages: only the name, and only
+    It never echoes the raw pair or the value in the error messages: only the key, and only
     after it passed the validation (a-z, 0-9, _). An `--arg` without `=`, or
-    with a name that is empty or outside the charset, can carry a pasted secret (`token=x`
+    with a key that is empty or outside the charset, can carry a pasted secret (`token=x`
     typed without `--arg`, or `=secret`); the message then describes only the defect
     in the format and never repeats the text it received.
     """
@@ -73,13 +73,13 @@ def parse_pairs(pairs):
     for pair in pairs or []:
         key, sep, value = pair.partition("=")
         if not sep:
-            raise UsageError("--arg needs NAME=VALUE; the '=' is missing in --arg.")
+            raise UsageError("--arg needs KEY=VALUE; the '=' is missing in --arg.")
         if not key:
-            raise UsageError("--arg needs NAME=VALUE; the name is empty in --arg.")
+            raise UsageError("--arg needs KEY=VALUE; the key is empty in --arg.")
         if not ARG_KEY_RE.fullmatch(key):
-            raise UsageError("--arg needs a name in lowercase (a-z, 0-9, _).")
+            raise UsageError("--arg needs a key in lowercase (a-z, 0-9, _).")
         if key in values:
-            raise UsageError(f"--arg {key} is repeated; pass each name once.")
+            raise UsageError(f"--arg {key} is repeated; pass each key once.")
         values[key] = value
     return values
 
@@ -204,7 +204,7 @@ def run(args):
             raise UsageError("Use x --list alone, or x <plugin> <command>.")
         return {"commands": listing()}
     if not args.plugin_id or not args.plugin_command:
-        raise UsageError("Give the plugin and the command: x <plugin> <command> [--project P] [--arg NAME=VALUE].")
+        raise UsageError("Give the plugin and the command: x <plugin> <command> [--project P] [--arg KEY=VALUE].")
     plugin_id, name = args.plugin_id, args.plugin_command
     # Validate the form of the id/name BEFORE touching the registry: `get_registry()` builds
     # the registry of enabled plugins on the first lookup of the process (it really runs

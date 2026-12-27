@@ -164,14 +164,14 @@ class ArgParsingNeverEchoesTheValueTests(unittest.TestCase):
             plugin_commands.parse_pairs(["s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("is missing", message)
+        self.assertIn("KEY=VALUE; the '=' is missing", message)
 
     def test_empty_key_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
             plugin_commands.parse_pairs(["=s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("name is empty", message)
+        self.assertIn("KEY=VALUE; the key is empty", message)
 
     def test_invalid_key_charset_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
