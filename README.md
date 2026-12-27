@@ -315,7 +315,7 @@ getbrolls review --project /path/my-video
 getbrolls serve --background --project /path/my-video
 ```
 
-Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ (reject), **Ask for changes** and ✓ (approve). Click ✓ on each shot, then **Save decisions**. Always open it through the link: over `file://` saving may not work.
+Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ (reject), **Ask for changes** and ✓ (approve). Click ✓ on the shot you previewed, then **Save decisions**. Leave the other results without a decision: they have no range yet, and only a shot with a preview can be approved. Always open it through the link: over `file://` saving may not work.
 
 ```sh
 getbrolls import-review --by "Your name" --project /path/my-video

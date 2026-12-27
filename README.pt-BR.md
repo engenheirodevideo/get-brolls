@@ -315,7 +315,7 @@ getbrolls review --project /caminho/meu-video
 getbrolls serve --background --project /caminho/meu-video
 ```
 
-Abra o link que o `serve` devolveu. A barra de baixo tem as setas nas pontas e a decisão no meio: ✕ reprova, **Ask for changes** pede ajuste e ✓ aprova. Clique em ✓ em cada trecho e depois em **Save decisions** (salvar decisões). Abra sempre pelo link: por `file://` o salvamento pode não funcionar.
+Abra o link que o `serve` devolveu. A barra de baixo tem as setas nas pontas e a decisão no meio: ✕ reprova, **Ask for changes** pede ajuste e ✓ aprova. Clique em ✓ no trecho que tem prévia e depois em **Save decisions** (salvar decisões). Deixe os outros resultados sem decisão: eles ainda não têm intervalo, e só dá para aprovar um trecho com prévia. Abra sempre pelo link: por `file://` o salvamento pode não funcionar.
 
 ```sh
 getbrolls import-review --by "Seu nome" --project /caminho/meu-video

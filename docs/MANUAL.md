@@ -93,7 +93,8 @@ getbrolls search --provider nasa --query "Artemis launch" --media video --limit 
 # STEP 2 · PREVIEW: a GIF from second 0 to 4 and a contact sheet in brolls/previews/.
 getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /path/my-video
 
-# STEP 3 · STORYBOARD: builds the page and returns a link. Open it, click ✓ (Approve) and then "Save decisions".
+# STEP 3 · STORYBOARD: builds the page and returns a link. Open it, click ✓ (Approve) on the shot
+#   you previewed and then "Save decisions". Leave the other two without a decision: they have no range yet.
 getbrolls review --project /path/my-video
 getbrolls serve --background --project /path/my-video
 

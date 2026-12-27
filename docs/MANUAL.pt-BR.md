@@ -93,7 +93,8 @@ getbrolls search --provider nasa --query "Artemis launch" --media video --limit 
 # PASSO 2 · PRÉVIA: um GIF do segundo 0 ao 4 e uma folha de quadros em brolls/previews/.
 getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-video
 
-# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Approve) e depois em "Save decisions" (salvar decisões).
+# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Approve) no trecho que tem
+#   prévia e depois em "Save decisions" (salvar decisões). Deixe os outros dois sem decisão: ainda não têm intervalo.
 getbrolls review --project /caminho/meu-video
 getbrolls serve --background --project /caminho/meu-video
 
