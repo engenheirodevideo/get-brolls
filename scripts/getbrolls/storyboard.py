@@ -35,6 +35,22 @@ def brand_logo():
     return f'<img class="brand-logo" src="data:image/png;base64,{encoded}" alt="Engenheiro de vídeo">'
 
 
+# Troca só a imagem da esquerda: a cena montada ou o B-roll inteiro, sem corte.
+SCENE_VIEWS = (
+    '<div class="scene-views" role="group" aria-label="Enquadramento da prévia">'
+    '<button type="button" data-scene-view="scene" aria-pressed="true">Na cena</button>'
+    '<button type="button" data-scene-view="broll" aria-pressed="false">Só o B-roll</button></div>'
+)
+
+
+def scene(broll, person):
+    """The assembled scene: the B-roll on top and the person's own frame below it."""
+    return (
+        f'<div class="scene"><div class="scene-broll">{broll}</div>'
+        f'<img class="scene-person" src="{escape(person, quote=True)}" alt="Você em cena"></div>'
+    )
+
+
 def render_page(
     items,
     title="Storyboard da coleta",
@@ -74,10 +90,14 @@ def render_page(
         )
         if item.get("gif"):
             left = f'<button class="gif-preview" data-gif="{esc(item["gif"])}" data-poster="{esc(presenter)}" aria-label="Assistir trecho: {esc(item["title"])}" aria-pressed="false">{left}<span>▶ Assistir trecho</span></button>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+        person = item.get("person") if presenter else None
+        if person:
+            left = scene(left, person)
+        views = SCENE_VIEWS if person else ""
         has_preview = bool(presenter) and not item.get("no_preview")
         caption = f'<div class="caption-content"><blockquote>“{narration}”</blockquote></div>' if narration else ""
         templates.append(
-            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{esc(item.get("presenterLabel", "Gravação"))}</span><span>{time}</span></figcaption><div class="image-box">{left}</div></figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{esc(item.get("presenterLabel", "Gravação"))}</span><span>{time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         )
         if item.get("gif"):
             thumbnail = f'<img loading="lazy" src="{esc(presenter)}" data-still="{esc(presenter)}" data-animated-thumb="{esc(item["gif"])}" alt="{name}">'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
@@ -86,11 +106,13 @@ def render_page(
                 presenter or item.get("poster"),
                 ("Miniatura da fonte — " if item.get("no_preview") else "Prévia — ") + item["title"],
             )
+        if person:
+            thumbnail = scene(thumbnail, person)
         badge = '<span class="preview-badge">só imagem</span>' if item.get("no_preview") else ""
         gallery.append(
             f'<button class="shot" data-index="{i}" aria-current="false"><div class="thumbs">{thumbnail}{badge}</div><h3>{name}</h3><div class="time">{time}</div></button>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         )
-        options.append(f'<option value="{i}">{name}</option>')
+        options.append(f'<option value="{i}">{i + 1} de {len(items)} · {name}</option>')
     logo = brand_logo()
     count = len(items)
     quadros = f"{count} quadro" if count == 1 else f"{count} quadros"
@@ -102,7 +124,7 @@ def render_page(
         '<label><input type="checkbox" id="pending-only"> Só pendentes</label></div>'
     )
     board = (
-        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Quadro anterior">←</button><select id="select" aria-label="Escolher quadro">{"".join(options)}</select><button id="next" aria-label="Próximo quadro">→</button></div><div class="modes" role="group" aria-label="Visualização"><button data-mode="side" aria-pressed="true">Lado a lado</button><button data-mode="material" aria-pressed="false">Só material</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Quadro anterior" aria-keyshortcuts="ArrowLeft">←</button><select id="select" aria-label="Escolher quadro">{"".join(options)}</select><button id="next" aria-label="Próximo quadro" aria-keyshortcuts="ArrowRight">→</button></div><div class="modes" role="group" aria-label="Visualização"><button data-mode="side" aria-pressed="true">Lado a lado</button><button data-mode="material" aria-pressed="false">Só material</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         if items
         else '<p class="empty-board">Nada aqui ainda. Volte pra conversa e peça os trechos — eu preencho essa página.</p>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
     )

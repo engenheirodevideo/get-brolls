@@ -1,12 +1,30 @@
 (() => {
   const templates = [...document.querySelectorAll("template[data-shot]")];
   const select = document.getElementById("select"),
-    viewer = document.getElementById("viewer");
+    viewer = document.getElementById("viewer"),
+    // Held by reference: the review script moves these controls, and `replaceChildren` takes
+    // whatever lives in the viewer out of the document until it is mounted again.
+    prev = document.getElementById("prev"),
+    next = document.getElementById("next");
   if (!templates.length) return;
   // Open on the first frame that has a real preview (issue #16, finding 3).
   const firstPreview = templates.findIndex((t) => t.dataset.preview === "1");
   let index = firstPreview >= 0 ? firstPreview : 0,
-    mode = "side";
+    mode = "side",
+    sceneView = "scene";
+  // The assembled scene is vertical; a landscape B-roll on its own needs a wider column.
+  function fit() {
+    const scene = viewer.querySelector(".scene"),
+      image = viewer.querySelector(".presenter .image-box img");
+    viewer.classList.toggle("broll-only", !!scene && sceneView === "broll");
+    viewer.classList.toggle(
+      "wide",
+      !!image && image.naturalWidth > image.naturalHeight && (!scene || sceneView === "broll"),
+    );
+    viewer.querySelectorAll("[data-scene-view]").forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.dataset.sceneView === sceneView)),
+    );
+  }
   function stop() {}
   function wire() {
     viewer.querySelectorAll("[data-gif]").forEach((button) =>
@@ -35,6 +53,15 @@
         material.insertBefore(caption, viewer.querySelector(".review-panel"));
       else captionBox.replaceChildren(caption);
     } else captionBox.replaceChildren();
+    viewer.querySelector(".presenter .image-box img")?.addEventListener("load", fit);
+    viewer.querySelectorAll("[data-scene-view]").forEach(
+      (button) =>
+        (button.onclick = () => {
+          sceneView = button.dataset.sceneView;
+          fit();
+        }),
+    );
+    fit();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       viewer.querySelectorAll("[data-gif]").forEach((button) => {
         const img = button.querySelector("img");
@@ -45,8 +72,8 @@
         if (label) label.textContent = "■ Parar GIF";
       });
     select.value = String(index);
-    document.getElementById("prev").disabled = index === 0;
-    document.getElementById("next").disabled = index === templates.length - 1;
+    prev.disabled = index === 0;
+    next.disabled = index === templates.length - 1;
     document.getElementById("position").textContent =
       `${String(index + 1).padStart(2, "0")} / ${String(templates.length).padStart(2, "0")}`;
     document
@@ -59,14 +86,14 @@
       );
     wire();
   }
-  function go(next) {
-    index = Math.max(0, Math.min(templates.length - 1, next));
+  function go(target) {
+    index = Math.max(0, Math.min(templates.length - 1, target));
     render();
   }
   window.getbrollsGo = go;
   select.addEventListener("change", () => go(Number(select.value)));
-  document.getElementById("prev").onclick = () => go(index - 1);
-  document.getElementById("next").onclick = () => go(index + 1);
+  prev.onclick = () => go(index - 1);
+  next.onclick = () => go(index + 1);
   document.querySelectorAll("[data-index]").forEach(
     (b) =>
       (b.onclick = () => {

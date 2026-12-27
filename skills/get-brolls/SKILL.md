@@ -3,11 +3,11 @@ name: get-brolls
 description: 'Coleta, pré-visualiza e entrega B-rolls com revisão humana e origem registrada. Use quando alguém pedir b-roll, vídeos de apoio, imagens de apoio, cutaways, inserts, footage, "um corte do X falando Y", um print da tela de um site ou de uma notícia, ou material para ilustrar um vídeo, Reel ou aula — buscando em YouTube, Instagram, TikTok, Wikimedia Commons, NASA ou bancos (Pexels, Pixabay), gerando prévias para revisão humana e entregando os trechos com origem e condições de uso. Também escreve e organiza roteiros de reels (`ROTEIRO.md`) com revisão humana e exporta o projeto para editores por exporters de plugin. Also in English: collect B-roll, cutaways, inserts, supporting footage, stock video, screen grabs. Also writes reels scripts (ROTEIRO.md) and exports them to editors via plugin. Não renderiza nem edita o vídeo final. Does not render or edit the finished video.'
 license: AGPL-3.0-only
 metadata:
-  version: "2.6.4"
+  version: "2.6.5"
   type: "skill"
   status: "current"
   created: "2026-09-15"
-  updated: "2026-12-17"
+  updated: "2026-12-27"
   tags: "b-roll, youtube, instagram, tiktok, storyboard"
 ---
 
@@ -41,7 +41,7 @@ Escreva o `BRIEF.md` com `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-bri
 
 ## Passo 3 — Busque fonte literal
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --beat ID --project PROJETO` devolve o comando pronto do beat. Todo material entra com `resolve --shot BEAT_ID`. Consulte `library --search "termo"` antes: lembra o que rendeu, sem aprovar nem permitir. Fontes e lotes: [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md). Plugins: `install|update`, inclusive `x@marketplace`, e `enable` de plugin suspenso: `plugins --yes --expect SHA256` da prévia mostrada à pessoa. **Reel do Instagram: leia [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) antes de tocar no navegador** — é a rota que quebra primeiro.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --beat ID --project PROJETO` devolve o comando pronto do beat. Todo material entra com `resolve --shot BEAT_ID`; já gravou? `--context-image QUADRO` monta a cena. Consulte `library --search "termo"` antes: lembra o que rendeu, sem aprovar nem permitir. Fontes e lotes: [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md). Plugins: `install|update`, inclusive `x@marketplace`, e `enable` de plugin suspenso: `plugins --yes --expect SHA256` da prévia mostrada à pessoa. **Reel do Instagram: leia [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) antes de tocar no navegador** — é a rota que quebra primeiro.
 
 **Checkpoint C2.** Liste 5 a 8 candidatos, uma linha cada: título, canal, duração e a janela do `inspect`. Feche com "sigo com estes?".
 

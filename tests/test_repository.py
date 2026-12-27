@@ -61,6 +61,7 @@ TRACKED_TOP_LEVEL = frozenset(
         "PLUGIN_EXCEPTION.md",
         "README.en.md",
         "README.md",
+        "README.pt-BR.md",
         "SKILL.md",
         "THIRD_PARTY_NOTICES.md",
         "TRADEMARKS.md",
@@ -142,7 +143,7 @@ HUB_TARGETS = (
     "CONTRIBUTING.md",
     "docs/SECURITY.md",
     "README.md",
-    "README.en.md",
+    "README.pt-BR.md",
 )
 
 # Acionamento por agente: o hub nomeia o comando real de cada instalação.
@@ -177,7 +178,7 @@ class AgentsHubTests(unittest.TestCase):
         self.assertIn("eval/README.md", links, "hub sem link para a medição editorial")
 
     def test_agent_routers_point_to_the_hub(self):
-        for name in ("CLAUDE.md", "GEMINI.md", "README.md", "README.en.md"):
+        for name in ("CLAUDE.md", "GEMINI.md", "README.pt-BR.md", "README.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("(AGENTS.md)", text, f"{name} não referencia AGENTS.md")
 
@@ -210,15 +211,15 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertEqual([], problems, "\n".join(problems))
 
     def test_official_repository_clone_is_documented(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         self.assertIn("https://github.com/engenheirodevideo/get-brolls", readme)
         self.assertIn("git clone", readme)
 
     def test_readmes_have_reciprocal_language_switch_and_author_credit(self):
-        portuguese = (ROOT / "README.md").read_text(encoding="utf-8")
-        english = (ROOT / "README.en.md").read_text(encoding="utf-8")
-        self.assertIn('href="README.en.md">English</a>', portuguese)
-        self.assertIn('href="README.md">Português</a>', english)
+        portuguese = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
+        english = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn('href="README.md">English</a>', portuguese)
+        self.assertIn('href="README.pt-BR.md">Português</a>', english)
         self.assertIn("<h1>GET B-ROLLS</h1>", portuguese)
         self.assertIn("<h1>GET B-ROLLS</h1>", english)
         for readme in (portuguese, english):
@@ -256,6 +257,12 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertEqual(len(section), 2)
             self.assertIn("utm_content=versao-comunidade", section[1].split("\n## ", 1)[0])
 
+    def test_the_old_english_readme_address_leads_to_the_main_page(self):
+        """Páginas já publicadas apontam para `README.en.md#getting-started`: endereço e âncora continuam valendo."""
+        old = (ROOT / "README.en.md").read_text(encoding="utf-8")
+        self.assertIn("\n## Getting started\n", old)
+        self.assertIn("(README.md#getting-started)", old)
+
     def test_native_windows_entrypoints_are_present_and_documented(self):
         installer = ROOT / "scripts/install.ps1"
         playwright = ROOT / "scripts/playwright.ps1"
@@ -267,7 +274,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             # O PowerShell 5.1 interpreta UTF-8 sem BOM na página de código local.
             self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path)
         self.assertIn("Invoke-Native", installer.read_text(encoding="utf-8"))
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         self.assertIn("Plataforma: Windows", readme)
         self.assertIn("scripts/install.ps1", readme)
 
@@ -605,8 +612,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
             if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", item)
         }
         for name, heading in (
-            ("README.md", "### 0. Instale a stack inteira"),
-            ("README.en.md", "### 0. Install the whole stack"),
+            ("README.pt-BR.md", "### 0. Instale a stack inteira"),
+            ("README.md", "### 0. Install the whole stack"),
         ):
             readme = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn(heading, readme)
@@ -824,8 +831,8 @@ class LicenseDeclarationTests(unittest.TestCase):
     def test_both_readmes_license_the_whole_project(self):
         # A licença vale para o projeto inteiro, não só para o pacote de código; PT e EN dizem o mesmo.
         for name, sentence in (
-            ("README.md", "O GET B-ROLLS é distribuído sob a [licença AGPL-3.0-only](LICENSE)."),
-            ("README.en.md", "GET B-ROLLS is distributed under the [AGPL-3.0-only license](LICENSE)."),
+            ("README.pt-BR.md", "O GET B-ROLLS é distribuído sob a [licença AGPL-3.0-only](LICENSE)."),
+            ("README.md", "GET B-ROLLS is distributed under the [AGPL-3.0-only license](LICENSE)."),
         ):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn(sentence, text, name)
@@ -855,8 +862,8 @@ class LicenseDeclarationTests(unittest.TestCase):
 
     def test_project_notices_declare_the_current_license(self):
         sections = {
-            "README.md": "## Autor",
-            "README.en.md": "## Author",
+            "README.pt-BR.md": "## Autor",
+            "README.md": "## Author",
             "CONTRIBUTING.md": "## Licença",
             "THIRD_PARTY_NOTICES.md": "# Avisos de terceiros",
             "NOTICE": "Get B-rolls",

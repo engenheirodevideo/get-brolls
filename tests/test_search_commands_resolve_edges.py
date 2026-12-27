@@ -53,10 +53,18 @@ class ContextFileTests(ResolveFixtureCase):
         search_commands._resolve_context_files(item, _args())  # pylint: disable=protected-access
         self.assertEqual(_candidate(), item)
 
-    def test_a_context_file_without_a_local_broll_is_refused(self):
-        shot = self._file("print.png")
-        with self.assertRaisesRegex(ValueError, "exigem um B-roll local"):
-            search_commands._resolve_context_files(_candidate(), _args(context_image=str(shot)))  # pylint: disable=protected-access
+    def test_a_ready_composition_without_a_local_broll_is_refused(self):
+        composition = self._file("composicao.mp4")
+        with self.assertRaisesRegex(ValueError, "exige um B-roll local"):
+            search_commands._resolve_context_files(_candidate(), _args(full_preview_file=str(composition)))  # pylint: disable=protected-access
+
+    def test_the_person_frame_is_accepted_for_a_remote_source(self):
+        shot = self._file("quadro.png")
+        item = _candidate()
+        with patch.object(search_commands, "probe", return_value={"width": 10}):
+            search_commands._resolve_context_files(item, _args(context_image=str(shot)))  # pylint: disable=protected-access
+        self.assertEqual(str(shot.resolve()), item["context_image_path"])
+        self.assertEqual(64, len(item["context_image_sha256"]))
 
     def test_a_missing_context_file_is_refused(self):
         args = _args(file=str(self._file("a.mp4")), full_preview_file=str(self.base / "ausente.mp4"))

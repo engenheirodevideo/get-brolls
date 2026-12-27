@@ -8,7 +8,7 @@ tags: [get-brolls, manual, tutorial, commands]
 
 # getbrolls: manual e tutorial
 
-Versão 2.6.4. Feito para **videomaker que está começando a mexer com código**.
+Versão 2.6.5. Feito para **videomaker que está começando a mexer com código**.
 
 Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** vira corte final, com a fonte anotada. O getbrolls não edita nem renderiza o vídeo: ele coleta, mostra e entrega os clipes com origem e condições de uso. Quem monta é o seu editor (ou o HyperFrames).
 
@@ -49,9 +49,9 @@ Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** vira cor
 
 ## Instalar
 
-São três jeitos. O passo a passo completo, com a lista de ferramentas do sistema (Python 3.11 a 3.14, recomendado 3.13 ou 3.14; FFmpeg, Node 22+, curl, Git) e o jeito de conseguir o `uv`, está no [README](../README.md#comece-aqui).
+São três jeitos. O passo a passo completo, com a lista de ferramentas do sistema (Python 3.11 a 3.14, recomendado 3.13 ou 3.14; FFmpeg, Node 22+, curl, Git) e o jeito de conseguir o `uv`, está no [README](../README.pt-BR.md#comece-aqui).
 
-**No Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4`, depois `/plugin install get-brolls@engenheirodevideo` e `/get-brolls:get-brolls-setup`. Nada mais: o agente roda os comandos por você.
+**No Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5`, depois `/plugin install get-brolls@engenheirodevideo` e `/get-brolls:get-brolls-setup`. Nada mais: o agente roda os comandos por você.
 
 **Como comando no terminal:**
 
@@ -63,7 +63,7 @@ getbrolls doctor
 
 O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Para só experimentar, sem instalar o comando de forma permanente, `npx getbrolls <comando>` precisa apenas do `uvx` (que vem com o `uv`) no `PATH`: o `uvx` baixa o pacote e o guarda em cache e, se faltar, baixa também o Python, e o `setup` guarda o runtime em `$GB_HOME`; para o uso diário, prefira a instalação acima.
 
-**Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.md#como-skill-codex-claude-code-e-outros-agentes).
+**Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.pt-BR.md#como-skill-codex-claude-code-e-outros-agentes).
 
 - Em todo este manual, o comando é `getbrolls …`. Num clone, sem instalar o pacote, `python3 scripts/gb.py …` roda os mesmos comandos (no Windows, `python scripts/gb.py …`; de outra pasta, use o caminho absoluto de `scripts/gb.py`).
 - **`getbrolls: command not found` depois de instalar?** Rode `uv tool update-shell` (ou `pipx ensurepath`), abra um terminal novo e confira com `getbrolls --version`.
@@ -91,7 +91,7 @@ getbrolls search --provider nasa --query "Artemis launch" --media video --limit 
 # PASSO 2 · PRÉVIA: um GIF do segundo 0 ao 4 e uma folha de quadros em brolls/previews/.
 getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-video
 
-# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em Aprovar e em "Salvar decisões".
+# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Aprovar) e em "Salvar decisões".
 getbrolls review --project /caminho/meu-video
 getbrolls serve --background --project /caminho/meu-video
 
@@ -210,6 +210,9 @@ getbrolls resolve --url "URL_PUBLICA" --project /caminho/meu-video
 # resolve --referer · no link direto, manda junto a página de origem do vídeo.
 getbrolls resolve --url "https://cdn.videos.example/aula/master.m3u8" --referer "https://pagina.example/aula" --project /caminho/meu-video
 
+# --context-image · um quadro da sua gravação: o Storyboard mostra a cena, B-roll em cima e você embaixo.
+getbrolls resolve --url "URL_PUBLICA" --shot abertura --context-image quadro.jpg --project /caminho/meu-video
+
 # resolve --file · registra um arquivo seu. --creator e --source-url anotam a origem.
 getbrolls resolve --file "/caminho/arquivo.mp4" --creator "Autor" --source-url "https://link.da.fonte" --project /caminho/meu-video
 
@@ -250,7 +253,7 @@ getbrolls preview --candidate "<ID>" --reference-only --project /caminho/meu-vid
 getbrolls review --project /caminho/meu-video
 
 # serve · abre o Storyboard. Use o link que aparecer em "urls" (normalmente a porta 8767).
-#   Em cada trecho: Aprovar · Pedir ajuste · Reprovar. No fim: "Salvar decisões".
+#   Em cada trecho: ✕ (Reprovar) · Pedir ajuste · ✓ (Aprovar). No fim: "Salvar decisões".
 getbrolls serve --background --project /caminho/meu-video
 getbrolls serve --background --port 8893 --project /caminho/meu-video
 getbrolls serve --stop --project /caminho/meu-video
@@ -659,7 +662,7 @@ O primeiro mostra o que ele fixaria e o `sha256`; o segundo confirma. Editou o a
 # Lista todos os comandos
 getbrolls --help
 
-# Mostra a versão, o Python e de onde vêm os dados: getbrolls 2.6.4 (Python 3.12.4; dados: wheel)
+# Mostra a versão, o Python e de onde vêm os dados: getbrolls 2.6.5 (Python 3.12.4; dados: wheel)
 # (num clone, o script dele diz dados: checkout)
 getbrolls --version
 
@@ -874,8 +877,8 @@ Reinstalar não mexe nos seus projetos. Refaça a instalação pelo mesmo caminh
 
 - **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls` (com o pipx, `pipx install --force --python python3 getbrolls`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`, e com `--force` mantém o Python do ambiente que já existe; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). O comando traz a versão mais nova do PyPI e serve também para quem instalou pelo Git.
 - **Atualizar para a versão mais nova:** `uv tool upgrade getbrolls` (com o pipx, `pipx upgrade getbrolls`). Uma instalação feita pelo Git não vê o PyPI: `uv tool upgrade getbrolls` e um `uv tool install getbrolls` simples a deixam na versão que estava; use o comando de reinstalar acima. Não fixe a versão (`getbrolls==<versão>`): o `uv tool` guarda a fixação e o `uv tool upgrade` não sai dela.
-- **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4` e `/plugin install get-brolls@engenheirodevideo`.
-- **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
+- **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5` e `/plugin install get-brolls@engenheirodevideo`.
+- **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
 
 Depois, rode o `setup` de novo (o que já está pronto não é refeito) e confira com o `doctor`.
 

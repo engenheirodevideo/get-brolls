@@ -59,7 +59,7 @@ class BumpFixture(unittest.TestCase):
         self.put(".claude-plugin/plugin.json", _dump({"name": "x", "version": OLD}))
         self.put(".claude-plugin/marketplace.json", _dump({"plugins": [{"name": "x", "version": OLD}]}))
         self.put("SKILL.md", SKILL_TEXT)
-        for name, word in (("README.md", "Versão"), ("README.en.md", "Version")):
+        for name, word in (("README.pt-BR.md", "Versão"), ("README.md", "Version")):
             self.put(
                 name,
                 f'![badge](https://img/badge/version-{OLD}-blue) <img alt="{word} {OLD}">\n'
@@ -124,9 +124,9 @@ class BumpWriteTests(BumpFixture):
         skill = self.get("SKILL.md")
         self.assertIn(f'version: "{NEW}"', skill)
         self.assertIn(f'updated: "{DATE}"', skill)
-        self.assertIn(f"badge/version-{NEW}-blue", self.get("README.md"))
-        self.assertIn(f'alt="Versão {NEW}"', self.get("README.md"))
-        self.assertIn(f'alt="Version {NEW}"', self.get("README.en.md"))
+        self.assertIn(f"badge/version-{NEW}-blue", self.get("README.pt-BR.md"))
+        self.assertIn(f'alt="Versão {NEW}"', self.get("README.pt-BR.md"))
+        self.assertIn(f'alt="Version {NEW}"', self.get("README.md"))
         self.assertIn(f"GET B-ROLLS {NEW}\n", self.get("docs/QUALITY.md"))
         self.assertIn(f"\nVersão {NEW}.\n", self.get("docs/MANUAL.md"))
         schema_id = f"{bump_version.SCHEMA_ID_BASE}/v{NEW}/schemas/a.schema.json"
@@ -145,7 +145,7 @@ class BumpWriteTests(BumpFixture):
                 self.assertIn(NEW, text)
         self.assertIn(f'requires = "=={NEW}"', self.get("docs/GUIDE.md"))
         self.assertIn(f"getbrolls {NEW} (Python 3.12.4; dados: wheel)", self.get("docs/MANUAL.md"))
-        self.assertIn(f"git clone --branch v{NEW} --depth 1 {CLONE_URL}", self.get("README.md"))
+        self.assertIn(f"git clone --branch v{NEW} --depth 1 {CLONE_URL}", self.get("README.pt-BR.md"))
 
     def test_versions_of_other_projects_and_other_keys_stay_byte_identical(self):
         unrelated = (
@@ -232,8 +232,8 @@ class BumpCheckTests(BumpFixture):
             ".claude-plugin/plugin.json",
             ".claude-plugin/marketplace.json",
             "SKILL.md",
+            "README.pt-BR.md",
             "README.md",
-            "README.en.md",
             "docs/QUALITY.md",
             "docs/MANUAL.md",
             "schemas/a.schema.json",
@@ -280,7 +280,7 @@ class BumpCheckTests(BumpFixture):
     def test_check_treats_missing_markers_as_divergence(self):
         self.put("scripts/getbrolls/__init__.py", "sem versão\n")
         self.put("SKILL.md", "---\nname: x\n---\n<!-- c -->\n")
-        self.put("README.md", "sem badge\n")
+        self.put("README.pt-BR.md", "sem badge\n")
         self.put("docs/QUALITY.md", "# outro título\n")
         self.put("docs/MANUAL.md", "sem linha\n")
         self.put(".claude-plugin/marketplace.json", _dump({"plugins": []}))
@@ -291,7 +291,7 @@ class BumpCheckTests(BumpFixture):
         for name in (
             "scripts/getbrolls/__init__.py",
             "SKILL.md",
-            "README.md",
+            "README.pt-BR.md",
             ".claude-plugin/marketplace.json",
             "docs/QUALITY.md",
             "docs/MANUAL.md",
@@ -359,10 +359,10 @@ class BumpRefusalTests(BumpFixture):
         )
 
     def test_readme_without_badge_url(self):
-        self.assert_write_refused("README.md", 'alt="Versão 1.0.0"\n', "badge de versão não encontrado")
+        self.assert_write_refused("README.pt-BR.md", 'alt="Versão 1.0.0"\n', "badge de versão não encontrado")
 
     def test_readme_without_alt(self):
-        self.assert_write_refused("README.en.md", f"badge/version-{OLD}-blue\n", "alt=.Version X.Y.Z. não encontrado")
+        self.assert_write_refused("README.md", f"badge/version-{OLD}-blue\n", "alt=.Version X.Y.Z. não encontrado")
 
     def test_quality_without_title(self):
         self.assert_write_refused("docs/QUALITY.md", "# outro\n", "título de versão não encontrado")

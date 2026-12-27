@@ -59,12 +59,12 @@ RELEASE_HISTORY_LINE = re.compile(r"^\s*- \*\*\d+\.\d+")
 STORYBOARD_BRAND_LABEL = re.compile(r'class="edition"')
 
 # Documentos de entrada: uma nota de instalação cada (num clone sem o pacote, o script roda os mesmos comandos).
-INSTALL_NOTES = ("README.md", "README.en.md", "docs/MANUAL.md", "docs/GUIDE.md")
+INSTALL_NOTES = ("README.pt-BR.md", "README.md", "docs/MANUAL.md", "docs/GUIDE.md")
 # Seções dos documentos de entrada que são procedimentos pela pasta da instalação (clone ou plugin): rodam o
 # script dela, nunca o `getbrolls` do PATH, que pode ser outra instalação. Fora delas, só a nota de instalação.
 CHECKOUT_SECTIONS = {
-    "README.md": ("Como skill (Codex, Claude Code e outros agentes)",),
-    "README.en.md": ("As a skill (Codex, Claude Code and other agents)",),
+    "README.pt-BR.md": ("Como skill (Codex, Claude Code e outros agentes)",),
+    "README.md": ("As a skill (Codex, Claude Code and other agents)",),
     # Clone como skill (Codex, Claude Code e outros agentes), pelo caminho absoluto da pasta; o plugin, pela raiz
     # dele; e a permissão opcional, que escreve o caminho da instalação.
     "docs/GUIDE.md": (
@@ -83,8 +83,8 @@ PACKAGE_COMMAND = re.compile(rf"(?<![\w./:@-])getbrolls (?:{SUBCOMMANDS})\b")
 HEADING = re.compile(r"^#{1,6} +(.+?) *$")
 # Seções que rodam o instalador do clone: a busca abaixo tem que achar pelo menos estas.
 INSTALLER_SECTIONS = (
-    ("README.md", "Como skill (Codex, Claude Code e outros agentes)"),
-    ("README.en.md", "As a skill (Codex, Claude Code and other agents)"),
+    ("README.pt-BR.md", "Como skill (Codex, Claude Code e outros agentes)"),
+    ("README.md", "As a skill (Codex, Claude Code and other agents)"),
     ("docs/GUIDE.md", "macOS"),
     ("docs/GUIDE.md", "Windows"),
 )

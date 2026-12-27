@@ -117,6 +117,33 @@ class SecurityHeadersTests(unittest.TestCase):
                 self.assertIn("frame-ancestors 'none'", headers.get("Content-Security-Policy", ""))
 
 
+class ConnectionBurstTests(unittest.TestCase):
+    """The Storyboard asks for dozens of pictures at once; none of them may be dropped."""
+
+    def test_connections_that_arrive_together_are_all_answered(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server, port = serve.start(_project_with_review(Path(tmp)), port=0)
+            waiting = []
+            try:
+                # Nobody accepts yet: every connection has to fit in the listen queue.
+                for _ in range(60):
+                    waiting.append(http.client.HTTPConnection("127.0.0.1", port, timeout=10))
+                    waiting[-1].connect()
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    for connection in waiting:
+                        connection.request("GET", "/review.html")
+                    self.assertEqual({200}, {connection.getresponse().status for connection in waiting})
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=5)
+            finally:
+                for connection in waiting:
+                    connection.close()
+                server.server_close()
+
+
 def _post_save(server, port):
     """POST de decisões com o token da sessão; devolve (status, corpo JSON)."""
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)

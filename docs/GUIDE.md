@@ -106,7 +106,7 @@ python scripts/gb.py doctor
 
 Uma pasta que veio de um zip baixado pode precisar de `Unblock-File -Path scripts\*.ps1` uma vez; esse passo é da pessoa, não do agente, e nada aqui altera a política de execução da máquina. Se a política recusar `.ps1`, `python scripts/gb.py setup --check` e `setup` rodam sem executar script. O instalador delega ao `python scripts/gb.py setup`, com o runtime em `$GB_HOME\runtime` (layout `.venv\Scripts`), e o launcher `.cmd` do Playwright; não exige Git Bash nem WSL. Se a política local já permite scripts, também é possível executar `& .\scripts\install.ps1`. Os helpers `.sh` de YouTube são opcionais; no Windows, use `search`, `preview`, `fetch` e `verify` pela CLI principal.
 
-Linux continua compatível como plataforma secundária. Em Ubuntu/Debian, instale `python3` (3.11 a 3.14), `python3-venv`, `ffmpeg` e `curl`, além de Node 22+, e use `scripts/install.sh` como no macOS. Quando o apt traz um Node mais velho, o [README](../README.md#0-instale-a-stack-inteira) mostra como instalar pelo nvm.
+Linux continua compatível como plataforma secundária. Em Ubuntu/Debian, instale `python3` (3.11 a 3.14), `python3-venv`, `ffmpeg` e `curl`, além de Node 22+, e use `scripts/install.sh` como no macOS. Quando o apt traz um Node mais velho, o [README](../README.pt-BR.md#0-instale-a-stack-inteira) mostra como instalar pelo nvm.
 
 `doctor` lista executáveis e transporte e confere a venv que a CLI usa — a do runtime, a `.venv` antiga do checkout enquanto o runtime compartilhado não existe, ou a de `GB_VENV_PATH` — contra os pinos de `requirements-bootstrap.txt` e `requirements.txt`: venv quebrada ou com versão diferente (por exemplo, código atualizado por `git pull` ou `/plugin update` sem rodar o `setup` de novo) aparece em `summary.missing` como `venv`, e `summary.do` traz o conserto (o `setup`; com `GB_VENV_PATH`, atualizar essa venv ou remover a variável). O bloco `venv` do JSON só aparece quando há venv em uso (não com `GB_YTDLP_PATH`). Não certifica login, acesso a cada site ou extração ao vivo. `doctor --live` faz buscas remotas explicitamente e pode consumir quota dos bancos configurados.
 
@@ -208,7 +208,7 @@ GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg getbrolls doctor
 Em vez de um script que exporta `GB_HOME`, `GB_CACHE_DIR`, `GB_VENV_PATH`, `GB_YTDLP_PATH`, `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` e `GB_PLUGINS`, um `getbrolls.toml` na raiz do workspace fixa os mesmos valores para quem trabalha ali:
 
 ```toml
-requires = "==2.6.4"
+requires = "==2.6.5"
 home = ".getbrolls"
 cache_dir = ".cache/getbrolls"
 plugins = []
@@ -234,7 +234,7 @@ O modelo de ameaça (quem pode confiar, onde a confiança mora, o que os process
 
 ### Codex, Claude Code e outros agentes
 
-Use o repositório oficial [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.4 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone ou copie a pasta completa da skill para **um** dos destinos abaixo. Escolha instalação pessoal ou por projeto para evitar duplicatas com o mesmo nome. Exclua `.venv/`, `.tools/`, `__pycache__/`, projetos e arquivos privados ao copiar uma árvore de desenvolvimento. Execute o instalador no destino final; não mova uma venv entre pastas:
+Use o repositório oficial [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone ou copie a pasta completa da skill para **um** dos destinos abaixo. Escolha instalação pessoal ou por projeto para evitar duplicatas com o mesmo nome. Exclua `.venv/`, `.tools/`, `__pycache__/`, projetos e arquivos privados ao copiar uma árvore de desenvolvimento. Execute o instalador no destino final; não mova uma venv entre pastas:
 
 | Agente | Pessoal | Projeto | Invocação |
 |---|---|---|---|
@@ -283,7 +283,7 @@ Se `--check` falhar, instale o executável/versão apontado. Se a extração fal
 O repositório também é um marketplace de plugin do Claude Code (`.claude-plugin/plugin.json` e `.claude-plugin/marketplace.json`). A instalação usa dois comandos na sessão do Claude Code:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -993,14 +993,28 @@ Entregável de revisão independente da landing page. `getbrolls review` gera `b
 
 1. Resolva o original autorizado e use um `--shot` distinto por insert.
 2. Execute `preview` com intervalo, `--narration` (fala exata, quando fornecida; omita se ausente) e `--reason` (motivo da fonte).
-3. O topo mostra o insert em sua proporção; à direita, fonte e ações de revisão. Galeria sempre estática. O GIF anima só no quadro selecionado; clique para alternar estático/animação. A preferência de movimento reduzido é respeitada.
-4. Revisor aprova, pede ajuste ou sugere fonte; ajustes exigem comentário. Exporte JSON para devolver decisões. O botão PDF gera versão estática dos quadros com fontes/comentários.
+3. O topo mostra o insert em sua proporção; à direita, a fala e a fonte com os quadros do trecho; embaixo, a barra de decisão. Com o quadro da pessoa (veja [A cena montada](#a-cena-montada)), o topo e a galeria mostram a cena: o B-roll em cima e a pessoa embaixo. A galeria começa estática. O GIF anima só no quadro selecionado; clique para alternar estático/animação. A preferência de movimento reduzido é respeitada.
+4. A barra fixa no pé da tela tem as setas nas pontas e a decisão no meio: ✕ reprova, **Pedir ajuste** abre o comentário (obrigatório) e a sugestão de outra fonte, ✓ aprova. Cada cartão da galeria tem os mesmos três botões, para decidir sem abrir o trecho. Cada decisão na barra abre o próximo trecho pendente, e **Desfazer** volta à última. Pelo teclado: `A` aprova, `J` pede ajuste, `R` reprova, `N` abre o próximo pendente, `Z` desfaz, `←` e `→` trocam de trecho. Quando não sobra pendente, **Salvar decisões** fica em destaque. Exporte JSON para devolver decisões. O botão PDF gera versão estática dos quadros com fontes/comentários.
 5. Importe com `import-review --by`. Projeto, IDs, assinatura do intervalo/fonte e versão da decisão (`reviewEpoch`) são validados. Mudança de intervalo ou substituição da decisão invalida a exportação anterior. Em caso de revisão desatualizada, regenere o Storyboard, confira e exporte novamente; não altere assinaturas manualmente. Um board exportado antes da 2.4 continua sendo aceito pela época antiga (`legacy_review_epoch`), mas só enquanto o item não mudou: se a aprovação ou o intervalo mudou depois do export, o trecho é recusado como `stale_epoch` (ou `signature_mismatch`) e a decisão antiga nunca é reaplicada por cima da nova.
 6. Só colete o corte final depois de aprovação humana e registro da permissão. Clips MP4 ficam separados do storyboard.
 
-Configurações, presets e limitações estão no [README](../README.md). `preview` obtém mídia de trabalho remota nas rotas de aquisição implementadas; no Instagram por navegador, importe primeiro o MP4 unido. Um poster isolado, inclusive com `--reference-only`, não comprova movimento.
+Configurações, presets e limitações estão no [README](../README.pt-BR.md). `preview` obtém mídia de trabalho remota nas rotas de aquisição implementadas; no Instagram por navegador, importe primeiro o MP4 unido. Um poster isolado, inclusive com `--reference-only`, não comprova movimento.
 
-Configuração padrão: `GB_GIF_SCOPE=broll`. O print opcional da pessoa permanece estático. Para revisar composição pronta do mesmo insert, escolha `full` e forneça `--full-preview-file`. O objetivo continua ser decidir a direção da coleta; nenhuma montagem adicional é exigida.
+### A cena montada
+
+Para revisar o B-roll no lugar em que ele entra, passe em `resolve` um quadro da gravação no momento da fala:
+
+```bash
+ffmpeg -ss 12.4 -i gravacao.mp4 -frames:v 1 quadro.jpg
+```
+
+```bash
+getbrolls resolve --url "https://…" --shot abertura --context-image quadro.jpg --project /caminho/meu-video
+```
+
+O Storyboard monta a cena em 9:16, com o B-roll em cima e a pessoa embaixo. O botão **Só o B-roll** mostra o trecho inteiro, sem corte. O quadro da pessoa é estático (PNG, JPG ou WebP) e vale para qualquer fonte, da internet ou local. A montagem é só da página: nenhum vídeo é renderizado e o clipe entregue não muda. Trocar o quadro pede outro `--shot`.
+
+Configuração padrão: `GB_GIF_SCOPE=broll`. Para revisar composição pronta do mesmo insert, escolha `full` e forneça `--full-preview-file`. O objetivo continua ser decidir a direção da coleta; nenhuma montagem adicional é exigida.
 
 ## Apêndice — utilitários legados
 

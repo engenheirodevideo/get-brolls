@@ -1,6 +1,6 @@
 {
   "name": "getbrolls",
-  "version": "2.6.4",
+  "version": "2.6.5",
   "description": "Launcher for the getbrolls Python package: runs the PyPI release of the same version through uvx.",
   "license": "AGPL-3.0-only",
   "author": "Bruno Moreira",

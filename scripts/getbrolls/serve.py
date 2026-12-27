@@ -90,7 +90,7 @@ class _ExclusiveServer(ThreadingHTTPServer):
     queda para porta livre nunca aconteceria."""
 
     allow_reuse_address = False
-
+    request_queue_size = 128  # o Storyboard pede dezenas de imagens juntas; a fila padrão (5) derruba as que sobram
     # Sorteados em `start()`; declarados aqui porque o handler também os lê.
     # `None` de propósito: um `""` faria `compare_digest("", "")` valer como token
     # correto, e um servidor ainda não inicializado aceitaria gravação sem segredo.

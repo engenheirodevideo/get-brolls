@@ -27,15 +27,20 @@ def safe_preview_url(value):
 
 # Três botões: "outra fonte" virou opção dentro de "Pedir ajuste" — o valor exportado
 # (`alternative`) continua o mesmo, só o caminho até ele ficou mais curto.
+# Reprovar à esquerda e Aprovar à direita, só ícone; o nome fica no `aria-label` e na dica do mouse.
+ICON_APPROVE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+ICON_REJECT = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg>'
 REVIEW_PANEL = (
     '<section class="review-panel"><h2>Esse trecho serve?</h2>'
     '<div class="review-actions">'
-    '<button class="approve" data-decision="approved" aria-pressed="false"'
-    ' title="Marca o trecho como aprovado. Depois eu baixo ele pra sua pasta.">Aprovar</button>'
-    '<button data-decision="changes" aria-pressed="false"'
+    '<button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false"'
+    ' aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele.">'
+    f"{ICON_REJECT}</button>"
+    '<button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false"'
     ' title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button>'
-    '<button data-decision="rejected" aria-pressed="false"'
-    ' title="Descarta o trecho. Eu não baixo ele.">Reprovar</button>'
+    '<button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false"'
+    ' aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta.">'
+    f"{ICON_APPROVE}</button>"
     "</div>"
     '<button class="comment-toggle" type="button" aria-expanded="false">Comentar</button>'
     '<div class="review-fields" hidden>'
@@ -217,14 +222,25 @@ def _render_credit_lines(c, out):
     ]
 
 
+def _person_in_scene(c):
+    """O quadro da pessoa que entra na cena montada, ou None.
+
+    Uma composição pronta (`full`) já traz a pessoa na imagem, e sem prévia local não
+    há B-roll para montar: nesses casos o quadro fica só como contexto.
+    """
+    if c["preview"].get("scope") == "full" or not c["preview"].get("poster_path"):
+        return None
+    return safe_preview_url(c["preview"].get("context_path"))
+
+
 def _render_item_content(c, esc):
-    """HTML do card de fonte deste item: card base, contexto, contact sheet, aviso e fala."""
+    """HTML do painel deste item: fala, fonte com o contact sheet e, embaixo, a decisão."""
     p = safe_preview_url(c["preview"].get("poster_path") or c["preview"].get("poster_url"))
     sheet = safe_preview_url(c["preview"].get("contact_sheet_path"))
     source = safe_preview_url(c["source_url"])
     context = safe_preview_url(c["preview"].get("context_path"))
     content = source_card(c, source, sheet, p, esc)
-    if context:
+    if context and not _person_in_scene(c):
         content += (
             f'<figure class="context-still"><img src="{esc(context)}" alt="Print da pessoa '
             'para contexto" loading="lazy"><figcaption>Você em cena (contexto)</figcaption></figure>'
@@ -238,9 +254,12 @@ def _render_item_content(c, esc):
             '<p class="source-note">Aqui só tenho a imagem da fonte: pra gerar o movimento '
             "eu precisaria do arquivo original no seu computador.</p>"
         )
-    content = f'<section class="review-source"><h2>Fonte coletada</h2>{content}</section>'
-    content += script_bubble(c.get("narration"), esc)
-    return content
+    # A decisão fica por último: o `review.js` a prende no pé da tela, sempre à mão.
+    return (
+        script_bubble(c.get("narration"), esc)
+        + f'<section class="review-source"><h2>Fonte coletada</h2>{content}</section>'
+        + REVIEW_PANEL
+    )
 
 
 def _render_item_record(c, source, p, context):
@@ -283,11 +302,11 @@ def _render_item(c, esc):
     context = safe_preview_url(c["preview"].get("context_path"))
     content = _render_item_content(c, esc)
     record = _render_item_record(c, source, p, context)
-    content += REVIEW_PANEL
     story_item = {
         "title": c["title"],
         "content": content,
         "presenter": p,
+        "person": _person_in_scene(c),
         "presenterLabel": "Trecho do vídeo" if has_preview else "Imagem da fonte · sem prévia em movimento",
         "no_preview": not has_preview,
         "gif": gif,

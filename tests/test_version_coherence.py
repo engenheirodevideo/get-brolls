@@ -3,7 +3,7 @@
 Fontes (as duas ocorrências do `package-lock.json` contam separado):
 `scripts/getbrolls/__init__.py`, `package.json`, `package-lock.json` (raiz e
 `packages[""]`), `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
-`SKILL.md`, `skills/get-brolls/SKILL.md`, `README.md`, `README.en.md`,
+`SKILL.md`, `skills/get-brolls/SKILL.md`, `README.pt-BR.md`, `README.md`,
 `docs/QUALITY.md` e o `$id` de cada `schemas/*.schema.json`. As listas de
 "Atualizações" dos READMEs são prosa humana e ficam fora deste teste.
 """
@@ -71,23 +71,23 @@ class VersionCoherenceTest(unittest.TestCase):
         self.assertEqual(match.group(1), __version__)
 
     def test_readme_badge(self):
-        text = _text("README.md")
+        text = _text("README.pt-BR.md")
         url_match = re.search(r"badge/version-(\d+\.\d+\.\d+)-blue", text)
         alt_match = re.search(r'alt="Vers[ãa]o (\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.md")
+        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.pt-BR.md")
         assert url_match is not None
-        self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.md")
+        self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.pt-BR.md")
         assert alt_match is not None
         self.assertEqual(url_match.group(1), __version__)
         self.assertEqual(alt_match.group(1), __version__)
 
     def test_readme_en_badge(self):
-        text = _text("README.en.md")
+        text = _text("README.md")
         url_match = re.search(r"badge/version-(\d+\.\d+\.\d+)-blue", text)
         alt_match = re.search(r'alt="Version (\d+\.\d+\.\d+)"', text)
-        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.en.md")
+        self.assertIsNotNone(url_match, "badge de versão não encontrado em README.md")
         assert url_match is not None
-        self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.en.md")
+        self.assertIsNotNone(alt_match, "alt de versão não encontrado em README.md")
         assert alt_match is not None
         self.assertEqual(url_match.group(1), __version__)
         self.assertEqual(alt_match.group(1), __version__)

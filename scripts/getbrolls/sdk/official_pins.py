@@ -5,5 +5,5 @@ da CI) falha quando uma pasta mudou e este arquivo não foi gerado de novo.
 """
 
 PINS = {
-    "hyperframes": "749b2fd17fbc44d3ed854614c956d347500dd19ab20a38cae6a911bf91c2489d",
+    "hyperframes": "a7dadd7cfa5a93bf87e791dee6886b72408013ca728b75cbb431647e05c320f3",
 }

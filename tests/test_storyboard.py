@@ -9,7 +9,7 @@ from _paths import ROOT
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
-from getbrolls.rendering import render
+from getbrolls.rendering import REVIEW_PANEL, render
 from getbrolls.storyboard import render_page
 
 
@@ -154,7 +154,7 @@ class StoryboardV2Test(unittest.TestCase):
         self.assertNotIn('data-decision="alternative"', page)
         self.assertIn("<h2>Esse trecho serve?</h2>", page)
         self.assertIn("data-alternative", page)
-        self.assertIn('title="Descarta o trecho. Eu não baixo ele."', page)
+        self.assertIn('title="Reprovar: descarta o trecho. Eu não baixo ele."', page)
         self.assertIn('class="comment-toggle"', page)
         # Presenter interval in MM:SS.ff and the first frame with a preview flagged.
         self.assertIn("00:59.00–01:05.00", page)
@@ -203,13 +203,19 @@ class PanelStringsSnapshotTest(unittest.TestCase):
 
     def test_the_three_decision_buttons_say_what_each_one_causes(self):
         page = self.page()
-        self.assertIn('title="Marca o trecho como aprovado. Depois eu baixo ele pra sua pasta.">Aprovar</button>', page)
+        self.assertIn(
+            'aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta.">'
+            '<svg class="icon"',
+            page,
+        )
         self.assertIn(
             'title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">'
             "Pedir ajuste</button>",
             page,
         )
-        self.assertIn('title="Descarta o trecho. Eu não baixo ele.">Reprovar</button>', page)
+        self.assertIn(
+            'aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon"', page
+        )
 
     def test_review_js_error_and_confirm_strings_are_exactly_these(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
@@ -221,7 +227,7 @@ class PanelStringsSnapshotTest(unittest.TestCase):
         self.assertIn('"Agora volte à conversa e diga onde salvou."', js)
         self.assertIn('copy.textContent = "Copiar caminho";', js)
         for state, label in (
-            ("pending", "Você ainda não disse"),
+            ("pending", "Pendente"),
             ("approved", "Aprovado"),
             ("changes", "Pedi ajuste"),
             ("rejected", "Não serve"),
@@ -259,6 +265,141 @@ class PanelStringsSnapshotTest(unittest.TestCase):
         css = (self.ASSETS / "review.css").read_text(encoding="utf-8")
         for value in re.findall(r"(?:^|[;{])\s*(?:min-)?width:\s*(\d+)px", css):
             self.assertLessEqual(int(value), 375, f"largura fixa de {value}px estoura a tela de 375 px")
+
+
+class AssembledSceneTest(unittest.TestCase):
+    """With the person's frame, the hero and the card show the scene: B-roll on top, person below."""
+
+    def local(self, **overrides):
+        return {
+            "poster_path": "previews/a-poster.jpg",
+            "gif_path": "previews/a.gif",
+            "contact_sheet_path": "previews/a-sheet.jpg",
+            "context_path": "previews/a-context-poster.jpg",
+            **overrides,
+        }
+
+    def split(self, page):
+        gallery = page.split('<div class="gallery">')[1].split("<template")[0]
+        return gallery, page[page.index("<template") :].split("</template>")[0]
+
+    def test_the_hero_and_the_card_draw_the_same_scene(self):
+        for part in self.split(render_one(**self.local())):
+            self.assertEqual(1, part.count('<div class="scene">'))
+            self.assertLess(part.index('class="scene-broll"'), part.index('class="scene-person"'))
+            self.assertIn('src="previews/a-context-poster.jpg" alt="Você em cena"', part)
+
+    def test_the_hero_can_go_back_to_the_whole_broll(self):
+        gallery, panel = self.split(render_one(**self.local()))
+        self.assertIn('data-scene-view="scene" aria-pressed="true">Na cena</button>', panel)
+        self.assertIn('data-scene-view="broll" aria-pressed="false">Só o B-roll</button>', panel)
+        self.assertNotIn("data-scene-view", gallery)
+
+    def test_the_frame_is_not_repeated_as_a_loose_context_picture(self):
+        self.assertNotIn("context-still", self.split(render_one(**self.local()))[1])
+
+    def test_without_the_person_there_is_no_scene_and_no_toggle(self):
+        page = render_one(**self.local(context_path=None))
+        self.assertNotIn('class="scene"', page)
+        self.assertNotIn('data-scene-view="', page.split("<script")[0])
+
+    def test_a_ready_composition_is_shown_as_it_is(self):
+        gallery, panel = self.split(render_one(**self.local(scope="full")))
+        self.assertNotIn('class="scene"', gallery + panel)
+        self.assertIn('class="context-still"', panel)
+
+    def test_a_remote_poster_alone_does_not_make_a_scene(self):
+        page = render_one(poster_url="https://i.ytimg.com/vi/abc/hq.jpg", context_path="previews/a-context-poster.jpg")
+        gallery, panel = self.split(page)
+        self.assertNotIn('class="scene"', gallery + panel)
+        self.assertIn('class="context-still"', panel)
+
+
+class ReviewFlowTest(unittest.TestCase):
+    """The decision stays at the bottom, has a key, moves on by itself and can be undone."""
+
+    ASSETS = ROOT / "assets"
+
+    def test_line_then_source_then_decision(self):
+        with tempfile.TemporaryDirectory() as d:
+            ledger = Ledger(d)
+            c = candidate("youtube", "abc", "Foguete decolando")
+            c["source_url"] = "https://www.youtube.com/watch?v=abc"
+            c["narration"] = "e o foguete saiu do chão"
+            set_segment(c, 7, 12)
+            c["preview"].update(poster_path="previews/a-poster.jpg", contact_sheet_path="previews/a-sheet.jpg")
+            ledger.data["items"].append(c)
+            page = Path(render(ledger)).read_text(encoding="utf-8")
+        panel = page[page.index("<template") :].split("</template>")[0]
+        order = [
+            panel.index(mark)
+            for mark in ("e o foguete saiu do chão", "source-link-card", "contact-sheet", 'data-decision="approved"')
+        ]
+        self.assertEqual(sorted(order), order)
+
+    def test_each_decision_announces_its_key(self):
+        page = render_one(poster_path="previews/a-poster.jpg")
+        for state, key in (("approved", "A"), ("changes", "J"), ("rejected", "R")):
+            self.assertIn(f'data-decision="{state}" data-key="{key}" aria-keyshortcuts="{key}"', page)
+
+    def test_the_selector_says_the_position(self):
+        page = render_page([{"title": "Um", "content": ""}, {"title": "Dois", "content": ""}])
+        self.assertIn('<option value="0">1 de 2 · Um</option>', page)
+        self.assertIn('<option value="1">2 de 2 · Dois</option>', page)
+
+    def test_navigation_keeps_working_after_the_controls_move_into_the_viewer(self):
+        """`review.js` moves prev/select/next; looking them up again by id after the viewer was
+        emptied found nothing, and the page stopped halfway through the change."""
+        js = (self.ASSETS / "storyboard.js").read_text(encoding="utf-8")
+        for control in ("prev", "next"):
+            self.assertEqual(1, js.count(f'document.getElementById("{control}")'))
+        self.assertLess(js.index('document.getElementById("next")'), js.index("viewer.replaceChildren"))
+
+    def test_shortcuts_are_ignored_while_typing(self):
+        js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
+        handler = js[js.index('document.addEventListener("keydown"') :]
+        guard = handler[: handler.index("const letter")]
+        self.assertIn("/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)", guard)
+        for modifier in ("e.repeat", "e.altKey", "e.ctrlKey", "e.metaKey"):
+            self.assertIn(modifier, guard)
+
+    def test_the_decision_is_docked_at_the_bottom_of_the_window(self):
+        js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
+        css = (self.ASSETS / "review.css").read_text(encoding="utf-8")
+        self.assertIn("viewer.after(dock);", js)
+        self.assertIn("slot.replaceChildren(panel);", js)
+        self.assertIn(".decision-dock{position:sticky;bottom:0;", css)
+
+    def test_the_arrows_sit_on_both_sides_of_the_decision(self):
+        js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
+        css = (self.ASSETS / "review.css").read_text(encoding="utf-8")
+        self.assertIn('[document.querySelector("#prev"), slot, document.querySelector("#next")]', js)
+        self.assertIn('"prev title actions toggle next"', css)
+        self.assertIn('"prev actions next"', css)
+
+    def test_reject_is_on_the_left_and_approve_on_the_right(self):
+        """Light red and light green, no letters on the buttons and no brand orange."""
+        page = REVIEW_PANEL
+        order = [page.index(f'data-decision="{state}"') for state in ("rejected", "changes", "approved")]
+        self.assertEqual(sorted(order), order)
+        js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
+        cards = [js.index(f'["{state}", "') for state in ("rejected", "changes", "approved")]
+        self.assertEqual(sorted(cards), cards)
+        css = (self.ASSETS / "review.css").read_text(encoding="utf-8")
+        self.assertNotIn("attr(data-key)", css)
+        self.assertNotRegex(css, r"-actions[^{}]*\{[^}]*--orange")
+
+    def test_every_card_has_its_own_named_decision_buttons(self):
+        js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
+        for state, label in (("approved", "Aprovar"), ("changes", "Pedir ajuste"), ("rejected", "Reprovar")):
+            self.assertIn(f'["{state}", "{label}", ', js)
+        self.assertIn('button.setAttribute("aria-label", label);', js)
+        self.assertIn('quick.setAttribute("aria-label", `Decidir: ${data.items[i].title}`);', js)
+
+    def test_the_last_decision_can_be_undone(self):
+        js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
+        self.assertIn('id="undo-decision" aria-keyshortcuts="Z" hidden>Desfazer</button>', js)
+        self.assertIn("decisions[id] = previous;", js)
 
 
 class GalleryThumbnailFallbackTest(unittest.TestCase):
