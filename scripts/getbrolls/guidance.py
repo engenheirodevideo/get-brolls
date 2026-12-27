@@ -125,6 +125,7 @@ def flow_complete(state, counts):
         and counts["delivered"] >= approved
         and counts["verified"] >= counts["delivered"]
         and not state.get("undelivered")
+        and not state.get("broken_clip")
     )
 
 
@@ -360,7 +361,7 @@ def _approved_work(state, counts):
         counts["permitted"] < approved
         or counts["delivered"] < counts["permitted"]
         or counts["verified"] < counts["delivered"]
-        or bool(state.get("undelivered"))
+        or bool(state.get("undelivered") or state.get("broken_clip"))
     )
 
 
@@ -629,6 +630,40 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     return None
 
 
+def _check_action(state):
+    """Step for the collected clips: `verify`, or `fetch` for one that is missing or that `verify` found changed."""
+    broken = state.get("broken_clip")
+    if not broken:
+        return _action(
+            "verify",
+            "Some collected files have not been checked for integrity yet.",
+            "I collected the cuts. Now I will check that every file opens and is intact.",
+            state,
+        )
+    # `verify` has already said it, or would say it, and has nothing else to offer: `fetch` brings the clip back.
+    name, changed = broken["file"], broken["state"] == "changed"
+    return _action(
+        "fetch",
+        (
+            f"The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
+            "changed file next to it, under another name."
+            if changed
+            else f"The collected clip `{name}` is missing from the project: `fetch` brings it back."
+        ),
+        (
+            f"The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
+            "back? Your file stays next to it, under another name."
+            if changed
+            else f"The clip `{name}` is no longer in the project. I will bring it back now. If you have the file "
+            "somewhere else and prefer it, put it back in its place first."
+        ),
+        state,
+        command=command_for("fetch", state["project"], broken["id"]),
+        # A changed file may be the person's work: the choice is theirs.
+        blocking_human=changed,
+    )
+
+
 def _approved_chain_action(state, counts):
     """Steps permit/fetch/verify/deliver for a project that already has approved shots."""
     if not counts["approved"]:
@@ -655,13 +690,8 @@ def _approved_chain_action(state, counts):
             "Everything is decided and permitted. I will collect the final cuts now.",
             state,
         )
-    if counts["verified"] < counts["delivered"]:
-        return _action(
-            "verify",
-            "Some collected files have not been checked for integrity yet.",
-            "I collected the cuts. Now I will check that every file opens and is intact.",
-            state,
-        )
+    if state.get("broken_clip") or counts["verified"] < counts["delivered"]:
+        return _check_action(state)
     if state.get("undelivered"):
         # `brolls/` stores by hash; whoever opens the folder needs names made for people.
         return _action(

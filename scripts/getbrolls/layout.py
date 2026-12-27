@@ -531,6 +531,42 @@ def output_file(project, rel, *, sha256=None):
     return _project_root(project) / "brolls" / rel
 
 
+def clip_label(project, path):
+    """`path` relative to the project (`broll/<file>`), for a message."""
+    return _label(project, Path(path))
+
+
+def clip_shown(project, rel):
+    """Where the logical clip `rel` is, or would be, relative to the project, for a message."""
+    with logs.handled():
+        return clip_label(project, next(iter(clip_copies(project, rel)), clip_roots(project)[0] / _clip_tail(rel)))
+
+
+def clip_copies(project, rel):
+    """The files of the logical clip `rel` that are on disk, one for each clip folder that has it."""
+    tail = _clip_tail(rel)
+    return [root / tail for root in clip_roots(project) if strict_exists(root / tail)]
+
+
+def clip_state(project, output, *, compare=True):
+    """`missing`, `changed` or `intact`: the collected file of `output` against its record, only reading.
+
+    `None` when there is nothing to say: no clip recorded, or a file that cannot be read (whoever uses it reports
+    the reason). `compare=False` only looks for the file, without reading it: present counts as `intact`.
+    """
+    rel, sha256 = output.get("path"), output.get("sha256")
+    if not isinstance(rel, str) or not rel.startswith(CLIPS_PREFIX):
+        return None
+    try:
+        with logs.handled():  # an unusable clip folder is no answer here, not a refusal
+            copies = clip_copies(project, rel)
+        if not copies:
+            return "missing"
+        return "intact" if not compare or any(_digest(path) == sha256 for path in copies) else "changed"
+    except (OSError, ValueError):
+        return None
+
+
 def clip_taken(project, rel):
     """Logical path of a copy of `rel` that already exists in any clip folder, or `None`."""
     tail = _clip_tail(rel)

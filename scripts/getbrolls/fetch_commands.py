@@ -45,8 +45,59 @@ def _fetch_local_source(c):
     return c["local_path"]
 
 
+def _changed_clips(ledger, c):
+    """Files in the place of the clip of `c` that `verify` found changed: a new `fetch` moves them aside.
+
+    Empty while the record still says `verified` (only `verify` reports a change), and when a copy has the
+    recorded sha256 (the person put the file back): then the clip is there, and `fetch` refuses as always.
+    """
+    output, project = c["output"], ledger.root.parent
+    if output["verified"] or layout.clip_state(project, output) != "changed":
+        return []
+    return layout.clip_copies(project, output["path"])
+
+
+def _set_aside(project, path):
+    """Rename a changed clip to `<name>-changed[-N].<ext>`, in the same folder: it may be the person's edit."""
+    number, kept = 1, path.with_name(f"{path.stem}-changed{path.suffix}")
+    while _paths.strict_lexists(kept):
+        number += 1
+        kept = path.with_name(f"{path.stem}-changed-{number}{path.suffix}")
+    effects.rename(path, kept)
+    record_warning(
+        "CLIP_KEPT_ASIDE",
+        f"`{layout.clip_label(project, path)}` had changed after it was collected (it may be your edit), so it was "
+        f"not overwritten: it is now `{layout.clip_label(project, kept)}`, and the clip was collected again under "
+        "its own name.",
+    )
+
+
+def _taken(ledger, rel, changed):
+    """Does a collected clip already have the name `rel`? One of the `changed` clips is about to leave it."""
+    if any(layout.CLIPS_PREFIX + path.name == rel for path in changed):
+        return False
+    return bool(layout.clip_taken(ledger.root.parent, rel))
+
+
+def _delivered_copy(ledger, c, changed):
+    """The file of `entrega/` that still has the bytes recorded for this clip, when the clip is missing or `changed`."""
+    if not changed and layout.clip_state(ledger.root.parent, c["output"], compare=False) != "missing":
+        return None
+    delivered = (c.get("delivery") or {}).get("path")
+    if not isinstance(delivered, str) or not delivered:
+        return None
+    path = ledger.root.parent / delivered
+    try:
+        return path if _paths.strict_is_file(path) and digest(path) == c["output"]["sha256"] else None
+    # A delivered file that cannot be read is not offered: the clip is collected from its source.
+    except OSError:
+        return None
+
+
 def _fetch_routed_check_existing(ledger, c):
     """Refuse the plugin route if the current revision was already collected (without spending license/quota)."""
+    if _changed_clips(ledger, c):
+        return
     stem = id_stem(c["id"]) + f"-r{c['segment']['revision']}"
     project = ledger.root.parent
     if c.get("media", {}).get("kind") == "image":
@@ -189,7 +240,7 @@ def _fetch_image_output(ledger, c, source):
             suffix = image_suffix(src)
         rel = "clips/" + id_stem(c["id"]) + f"-r{c['segment']['revision']}" + suffix
         dest = layout.clip_file(ledger.root.parent, rel, for_write=True)
-        if layout.clip_taken(ledger.root.parent, rel):
+        if _taken(ledger, rel, source["changed"]):
             raise ValueError(_already_collected(rel))
         staged = _staged_clip(dest)
         copy_image(src, staged)
@@ -228,14 +279,21 @@ def _drop_staged_leftovers(ledger, c):
             effects.unlink(leftover, missing_ok=True)
 
 
-def _publish_clip(ledger, c, staged):
+def _publish_clip(ledger, c, staged, changed=()):
     """Write the `fetch` journal with the final name of the clip; the ledger renames the provisional file.
+
+    The files in `changed` (`_changed_clips`) leave that name first, kept under another one. What is in `entrega/`
+    is from before this clip: with no `method` in its record, `status` asks for `deliver` again.
 
     The rename runs inside the transaction, after the journal and before the manifest. A SIGKILL at any
     point leaves the journal for the next command to finish: the manifest never names a clip that does not
     exist. If it stops before the journal, the manifest does not know the cut and the provisional file goes away.
     """
+    if c.get("delivery"):
+        c["delivery"]["method"] = None
     try:
+        for path in changed:
+            _set_aside(ledger.root.parent, path)
         ledger.save("fetch", c, publish=[c["output"]["path"]])
     except BaseException:
         # lenient: inside except BaseException of a failed save; must not mask that error
@@ -247,7 +305,7 @@ def _publish_clip(ledger, c, staged):
 def _fetch_finish_image(ledger, c, source, fetch_started_at):
     """Write and log the `fetch` of an image; return the candidate (early return of the pipeline)."""
     staged, dest = _fetch_image_output(ledger, c, source)
-    _publish_clip(ledger, c, staged)
+    _publish_clip(ledger, c, staged, source["changed"])
     render(ledger)
     logs.event(
         _log,
@@ -275,7 +333,7 @@ def _fetch_video_output(ledger, c, source):
     # The delivered file is born read-only (delivery_files._freeze freezes the shared
     # inode): without this check, ffmpeg would fail on permissions without saying
     # why. Refusing here, before spending the source, explains what to do.
-    if layout.clip_taken(ledger.root.parent, rel):
+    if _taken(ledger, rel, source["changed"]):
         if temp:
             effects.unlink(temp, missing_ok=True)
         raise ValueError(_already_collected(rel))
@@ -303,7 +361,7 @@ def _fetch_video_output(ledger, c, source):
 def _fetch_finish_video(ledger, c, source, fetch_started_at):
     """Cut, write and log the `fetch` of a video; return the candidate."""
     staged, _ = _fetch_video_output(ledger, c, source)
-    _publish_clip(ledger, c, staged)
+    _publish_clip(ledger, c, staged, source["changed"])
     render(ledger)
     with contextlib.suppress(Exception):  # logging must never break a command
         logs.event(
@@ -321,15 +379,70 @@ def _fetch_finish_video(ledger, c, source, fetch_started_at):
     return c
 
 
+def _fetch_from_delivery(ledger, c, delivered, changed, fetch_started_at):
+    """Bring the clip back from its intact copy in `entrega/`: the same bytes, without the source or a new cut."""
+    dest = layout.clip_file(ledger.root.parent, c["output"]["path"], for_write=True)
+    staged = _staged_clip(dest)
+    # A copy, never a link: the file in `entrega/` may be an independent one, made to be edited.
+    effects.copy_file(delivered, staged)
+    c["output"]["verified"] = True
+    c["state"] = "verified"
+    _publish_clip(ledger, c, staged, changed)
+    render(ledger)
+    logs.event(
+        _log,
+        logging.INFO,
+        "fetch",
+        candidate=c["id"],
+        kind="delivered",
+        bytes=_safe_size(dest),
+        sha256_prefix=_sha256_prefix(c["output"]["sha256"]),
+        ms=round((time.monotonic() - fetch_started_at) * 1000),
+    )
+    return c
+
+
 def _apply_fetch(args, ledger, c):
     """Apply `fetch` in full (local/plugin/download route, cut, hash) and return the saved candidate."""
     fetch_started_at = time.monotonic()
     require_fetch(c)
     _drop_staged_leftovers(ledger, c)
-    source = _fetch_source(args, ledger, c)
+    changed = _changed_clips(ledger, c)
+    delivered = _delivered_copy(ledger, c, changed)
+    if delivered is not None:
+        return _fetch_from_delivery(ledger, c, delivered, changed, fetch_started_at)
+    source = {**_fetch_source(args, ledger, c), "changed": changed}
     if c.get("media", {}).get("kind") == "image":
         return _fetch_finish_image(ledger, c, source, fetch_started_at)
     return _fetch_finish_video(ledger, c, source, fetch_started_at)
+
+
+def _clip_changed(c, name):
+    """What `verify` says of a file that is no longer the collected one, with the way back to the clip."""
+    return (
+        f"File changed after collection: {c['id']} (`{name}`). It may be your edit, so it was left as it is. "
+        f"To have the collected clip back, run `fetch --candidate {candidate_arg(c)}`: it collects the clip again and "
+        "keeps this file next to it, under another name. If you have the original file, you can also put it back in "
+        "its place and run `verify`."
+    )
+
+
+def _clip_missing(c, name):
+    """The same for a clip that is no longer on disk."""
+    return (
+        f"The clip of {c['id']} is missing: `{name}` was collected, but the file is not there. "
+        f"Run `fetch --candidate {candidate_arg(c)}` to bring it back. If you have the file somewhere else, you can "
+        "also put it back in its place and run `verify`."
+    )
+
+
+def _clip_unreadable(c, name, exc):
+    """The same for a file with the right bytes that does not play: a problem of the installation, or of the cut."""
+    return (
+        f"The clip `{name}` of {c['id']} is the file that was collected, but it does not play. {labels.reason(exc)} "
+        f"If `doctor` finds nothing wrong, move that file out of the project and run "
+        f"`fetch --candidate {candidate_arg(c)}` to collect it again."
+    )
 
 
 def _verify_failure_result(exc, existed):
@@ -371,6 +484,18 @@ def _verify_clip_success(ledger, c, info):
     return {"id": c["id"], "media": info, "hd": is_hd}
 
 
+def _play(c, path, name):
+    """`probe` of the clip after it decodes from beginning to end; the refusal names the clip."""
+    try:
+        info = probe(path)
+        run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
+    except PrerequisiteError:
+        raise
+    except ValueError as exc:
+        raise ValueError(_clip_unreadable(c, name, exc)) from exc
+    return info
+
+
 def _verify_one_clip(ledger, c):
     """Check a collected clip again: return (entry for `checked`, failure exception); at most one is not None."""
     if not c["output"]["path"]:
@@ -383,16 +508,20 @@ def _verify_one_clip(ledger, c):
         _verify_clip_failure(ledger, c, exc, True)
         return None, exc
     existed = _paths.strict_exists(path)
+    name = layout.clip_label(ledger.root.parent, path)
     try:
-        info = probe(path)
+        # The file and its bytes come before the tools: for a missing or changed clip, the text of ffprobe says
+        # nothing about what happened to it.
+        if not existed:
+            raise ValueError(_clip_missing(c, name))
         if digest(path) != c["output"]["sha256"]:
-            raise ValueError("File changed after collection: " + c["id"])
-        run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
+            raise ValueError(_clip_changed(c, name))
+        info = _play(c, path, name)
     except PrerequisiteError:
         # A missing ffprobe/ffmpeg is a fault of the installation, not of the clip: never
         # drop `verified` from a clip that nobody was able to check.
         raise
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:  # OSError: a file that cannot be read cannot be trusted either
         _verify_clip_failure(ledger, c, exc, existed)
         return None, exc
     return _verify_clip_success(ledger, c, info), None

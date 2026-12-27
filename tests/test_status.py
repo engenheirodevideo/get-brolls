@@ -305,6 +305,7 @@ class StatusCommandTests(unittest.TestCase):
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
             done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
             done["state"] = "verified"
+            (ledger.root / "clips" / "b.mp4").write_bytes(b"clip")
             # A rejected item without a preview must not hold the ladder at "generate previews".
             out = candidate("local", "c", "Rejected")
             set_segment(out, 0, 1)
@@ -327,6 +328,7 @@ class StatusCommandTests(unittest.TestCase):
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
             done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
             done["state"] = "verified"
+            (ledger.root / "clips" / "b.mp4").write_bytes(b"clip")
             # A candidate that the agent left along the way: no preview, no duration, no decision.
             leftover = candidate("youtube", "leftover", "Livestream 24/7")
             leftover["source_url"] = "https://www.youtube.com/watch?v=leftoverXYZ"

@@ -247,6 +247,9 @@ _DELIVER_HINT = (
     "The items without a conflict were already delivered (state_committed=true). Resolve the files in "
     "conflict that the message names and run deliver again."
 )
+# `verify` writes which clips did not pass; the message names the clip and how to bring it back, and the Storyboard
+# has no part in that.
+_VERIFY_HINT = "The result of the check was already written (state_committed=true): run status for the next step."
 # Only without `state_committed`: it says that the project state (the manifest) was not written, not that
 # nothing went to disk (previews and GIFs are written before the journal).
 _RECOVERED_HINT = (
@@ -260,7 +263,8 @@ def _error_hint(command, event):
 
     `roteiro` never gets the `review` one: that hint is about the B-roll Storyboard and gets confused
     with `roteiro --action review`. Neither does the `deliver` that failed naming files in conflict:
-    it already wrote the items without a conflict, and its hint is about the conflict.
+    it already wrote the items without a conflict, and its hint is about the conflict. Nor `verify`:
+    a page generated again does not bring a clip back.
     A `deliver` refused earlier (invalid BRIEF.md) after writing the format change gets the
     `review` one, like the others. A command that wrote its own state never gets the
     `recovered` one, not even when it also finished the write of another command.
@@ -270,6 +274,8 @@ def _error_hint(command, event):
     if event.get("state_committed"):
         if command == "deliver" and event.get("delivery_conflicts"):
             return _DELIVER_HINT
+        if command == "verify":
+            return _VERIFY_HINT
         return None if command == "roteiro" else _REVIEW_HINT
     if event.get("recovered"):
         return _RECOVERED_HINT

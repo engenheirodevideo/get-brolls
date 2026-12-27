@@ -208,7 +208,7 @@ Any other error comes out as **one JSON line on stderr**. The fields:
 | `log` | Path of the `diagnostics.jsonl` that kept the event, or `null`. |
 | `app_log` | Path of the `getbrolls.log` that receives the lines of the command: the project's or, for a command that changes the installation (with `--project` or not), the installation's (`$GB_HOME/logs/getbrolls.log`). A command that does not write a log points to the project's or, without a project, to the installation's. `null` when the file does not exist, cannot be checked or is a link. |
 | `suggested_route` | Only when `resolve` (or `inspect --url`, the preview and the `fetch` of the open route) has no route for the URL: the next step for automation, described right below the table. Absent in the other errors. |
-| `hint` | Only when there is something to do besides fixing the problem and running the command again: with `recovery_pending`, with `state_committed` (run `review`; never in `roteiro`; in a `deliver` that failed and named files in conflict, resolve those files and run `deliver` again) or with `recovered` without `state_committed` (the resumed write belonged to another command; this one failed without writing the project state). |
+| `hint` | Only when there is something to do besides fixing the problem and running the command again: with `recovery_pending`, with `state_committed` (run `review`; never in `roteiro`; in `verify`, run `status`; in a `deliver` that failed and named files in conflict, resolve those files and run `deliver` again) or with `recovered` without `state_committed` (the resumed write belonged to another command; this one failed without writing the project state). |
 
 `suggested_route` is an object with four fields, and `error_code` is still the usual one (`INVALID_DATA`, exit `1`):
 
@@ -361,6 +361,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `CACHE_UNAVAILABLE` | The local HTTP cache could not be read; the search went to the source. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
+| `CLIP_KEPT_ASIDE` | `fetch` brought back a clip that `verify` had found changed: the changed file was not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |
 | `DELIVERY_FREEZE_FAILED` | The delivered file could not be made read-only. |

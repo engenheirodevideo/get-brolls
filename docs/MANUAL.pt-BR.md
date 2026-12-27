@@ -314,6 +314,8 @@ getbrolls fetch --candidate "<ID>" --reacquire --project /caminho/meu-video
 getbrolls verify --project /caminho/meu-video
 ```
 
+Um corte mudou ou sumiu? O `verify` diz qual foi, e o `fetch` com o ID dele traz o corte de volta. O arquivo mudado pode ser uma edição sua, então nunca se perde: ele fica ao lado do corte, com `-changed` no nome.
+
 ### 8 Entregar
 
 ```bash

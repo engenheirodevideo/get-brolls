@@ -116,10 +116,12 @@ class VerifyTamperTests(unittest.TestCase):
 
             error = run_cli("verify", project=root, expect=1)
             self.assertEqual(error["error_code"], "INVALID_DATA")
-            # A missing file fails inside ffprobe (probe() runs before the sha comparison),
-            # so the message names the tool and the path, not the tamper wording.
+            # A missing file is noticed before any tool runs: the message says so and names the
+            # step that brings the clip back, not the tamper wording and not the text of ffprobe.
             self.assertNotIn("File changed after collection", error["message"])
-            self.assertIn("ffprobe", error["message"])
+            self.assertIn("is missing", error["message"])
+            self.assertNotIn("ffprobe", error["message"])
+            self.assertIn(f"`fetch --candidate {cid}`", error["message"])
             # Compare by file name: on Windows `tempfile` may hand out the 8.3 short form of the
             # folder while the tool reports the long one, so the full path text can differ.
             self.assertIn(clip.name, error["message"])

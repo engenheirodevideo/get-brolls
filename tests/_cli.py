@@ -24,7 +24,7 @@ import subprocess
 
 # The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
-from _paths import CLI_ARGV
+from _paths import CLI_ARGV, suggested_argv
 
 # Commands whose result with `"ready": false` exits with 4, not with 0.
 READY_COMMANDS = ("doctor", "setup")
@@ -58,5 +58,20 @@ def run_cli(*args, project=None, expect=0, env=None):
         payload = json.loads(done.stdout)
         assert ready_exit(payload) == NOT_READY, done.stdout
         return payload
+    assert done.returncode == expect, done.stderr or done.stdout
+    return json.loads(done.stdout if expect == 0 else done.stderr)
+
+
+def run_suggested(command, cwd, env=None, expect=0):
+    """Run a command that the CLI suggested, as written, with `cwd` as the current folder (not the checkout)."""
+    done = subprocess.run(
+        [*CLI_ARGV, *suggested_argv(command)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=cwd,
+        env={**os.environ, **(env or {})},
+        check=False,
+    )
     assert done.returncode == expect, done.stderr or done.stdout
     return json.loads(done.stdout if expect == 0 else done.stderr)

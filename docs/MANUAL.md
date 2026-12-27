@@ -313,6 +313,8 @@ getbrolls fetch --candidate "<ID>" --reacquire --project /path/my-video
 getbrolls verify --project /path/my-video
 ```
 
+Did a clip change or disappear? `verify` says which one, and `fetch` with its ID brings it back. A changed file may be your edit, so it is never lost: it stays next to the clip, with `-changed` in the name.
+
 ### 8 Deliver
 
 ```bash

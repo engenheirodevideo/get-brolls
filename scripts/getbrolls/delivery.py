@@ -26,7 +26,7 @@ import os
 from pathlib import Path
 
 from . import delivery_files, delivery_render, delivery_sweep, effects, labels, logs
-from ._paths import strict_exists, strict_is_dir, strict_is_file
+from ._paths import quote_arg, strict_exists, strict_is_dir, strict_is_file
 from .delivery_sweep import INDEX, Pristine, confined
 from .delivery_sweep import sweep as _sweep
 from .delivery_sweep import unlink_keeping_mode as _unlink_keeping_mode
@@ -86,6 +86,11 @@ def _brief_beats(project, rules=None):
     return [b["resolved"] for b in data["beats"]]
 
 
+def _id_arg(c):
+    """The id of the clip as it goes into a suggested command."""
+    return quote_arg(str(c.get("id")))
+
+
 RETIRED_REASON = "beat retired by the script"
 
 
@@ -135,8 +140,9 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                 {
                     "id": c["id"],
                     "reason": (
-                        "the original no longer matches what was collected: restore the original, or delete "
-                        "that file and run `fetch` again; then run `verify`."
+                        "the clip in the project is missing or is no longer the file that was collected: run "
+                        f"`fetch --candidate {_id_arg(c)}` to bring it back (a changed file is kept under another "
+                        "name), or put the original file back in its place and run `verify`."
                     ),
                 }
             )
@@ -246,13 +252,16 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods
 class _ClipMissingError(ValueError):
     """The manifest says that the clip was collected and checked, but the file is not on disk."""
 
-    def __init__(self, label):
+    def __init__(self, label, c):
         # A short line for the README; the whole message goes into the error of `deliver`.
-        self.note = f"the clip `{label}` is missing; run `verify` and then `fetch` again"
+        self.note = (
+            f"the clip `{label}` is missing; run `fetch --candidate {_id_arg(c)}` to bring it back (or put the file "
+            "back and run `verify`)"
+        )
         super().__init__(
             f"The clip {label} is missing: the manifest says that it was collected and checked, but the file "
-            "is not there. Restore the file, or run `verify` (it marks the clip as not checked) and then "
-            "`fetch` again."
+            f"is not there. Run `fetch --candidate {_id_arg(c)}` to bring it back (or put the file back and run "
+            "`verify`), then run `deliver` again."
         )
 
 
@@ -284,7 +293,7 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
             if not strict_is_file(source):
                 # A silent skip left the item "delivered" with `method: None` and nothing in
                 # `entrega/`: it becomes a conflict, and the delivery record stays as it was.
-                raise _ClipMissingError(_clip_label(ctx, c, source))
+                raise _ClipMissingError(_clip_label(ctx, c, source), c)
             if ctx.dry_run:
                 # The dry run only reads, but it sees the same conflict that the real run would raise,
                 # in the media and in the contact sheet (`_place_sheet` also only checks).

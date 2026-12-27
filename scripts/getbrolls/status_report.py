@@ -419,6 +419,23 @@ def _delivery_next(ledger, rules):
     return _flow_next(ledger, rules)
 
 
+def _broken_clip(ledger):
+    """First clip that `fetch` has to bring back, `{id, file, state}`: `missing`, or `changed` after `verify` said so.
+
+    A clip still marked as verified is only looked for on disk; the bytes are read only for the ones that did not
+    pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`.
+    """
+    project = ledger.root.parent
+    for c in ledger.data["items"]:
+        output = c.get("output") or {}
+        if not (output.get("path") and STAGE_TESTS["approved"](c) and STAGE_TESTS["permitted"](c)):
+            continue
+        state = layout.clip_state(project, output, compare=not output.get("verified"))
+        if state in ("missing", "changed"):
+            return {"id": c["id"], "file": layout.clip_shown(project, output["path"]), "state": state}
+    return None
+
+
 def _preview_is_image(items):
     """Is the item that the `preview` step names a photo? Then the command goes without a range."""
     chosen = _step_candidates(items)["preview"]
@@ -431,8 +448,9 @@ def _needs_preview(items):
 
 
 def _undelivered(items, retired=frozenset()):
-    """Files already verified that have not appeared in `entrega/` yet.
+    """Files already verified that have not appeared in `entrega/` yet, or that were collected again after it.
 
+    A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
     A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
     purpose: to count it here would leave the flow asking for `deliver` forever.
     """
@@ -440,7 +458,7 @@ def _undelivered(items, retired=frozenset()):
         c
         for c in items
         if STAGE_TESTS["verified"](c)
-        and not (c.get("delivery") or {}).get("path")
+        and not ((c.get("delivery") or {}).get("path") and (c.get("delivery") or {}).get("method"))
         and not (retired and c.get("shot") in retired)
     ]
 
@@ -504,6 +522,7 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
         "reference_only": _reference_only(items),
         "inspect_query": _inspect_query(items, brief_value),
         "undelivered": len(_undelivered(items, _retired_shots(ledger.root.parent))),
+        "broken_clip": _broken_clip(ledger),
         "pending_preview": len(_needs_preview(items)),
         "preview_image": _preview_is_image(items),
     }
