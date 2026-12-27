@@ -335,6 +335,8 @@ getbrolls deliver --project /caminho/meu-video
 
 Os arquivos de `entrega/` são os mesmos de `broll/` (hardlink, sem ocupar disco a mais) e nascem somente leitura. Quer cópias que você possa editar ali? Use `GB_DELIVERY_COPY=1` no `.env`.
 
+Só entra na entrega o que está aprovado. Se você pedir uma mudança, ou se a fala ou o trecho mudarem depois da aprovação, o corte continua em `broll/`, mas sai de `entrega/` até você aprovar de novo.
+
 ## O que vai onde, na pasta do vídeo
 
 ```text

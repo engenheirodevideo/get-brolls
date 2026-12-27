@@ -149,6 +149,17 @@ def set_segment(c, start, end):
     return c
 
 
+def approval_in_force(c):
+    """Does a human approval cover `c` as it is now: this source, range, narration and reason?
+
+    A record with no signature (a manifest written by hand) has nothing to compare: its status decides.
+    """
+    approval = c.get("approval") or {}
+    if approval.get("status") != "approved":
+        return False
+    return approval.get("signature") is None or approval["signature"] == signature(c)
+
+
 def shown_review(c):
     """The decision that the project holds for `c`: what the page shows, and what an import compares with.
 

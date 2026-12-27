@@ -334,6 +334,8 @@ getbrolls deliver --project /path/my-video
 
 The files in `entrega/` are the same files as in `broll/` (hardlinks, no extra disk space), and they are created read-only. Do you want copies that you can edit there? Use `GB_DELIVERY_COPY=1` in `.env`.
 
+Only an approved shot is delivered. If you ask for a change, or if the line or the range of the shot changes after you approve it, the cut stays in `broll/` but leaves `entrega/` until you approve the shot again.
+
 ## What goes where in the video folder
 
 ```text

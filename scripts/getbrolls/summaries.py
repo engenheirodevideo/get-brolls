@@ -1,6 +1,7 @@
 """Summary and next-step sentences of the commands, and the stage rules that they read."""
 
 from . import labels
+from .models import approval_in_force
 from .queue import summary_line as queue_summary_line
 
 # Stages of the flow, in the order collection → review → delivery, with singular and plural.
@@ -355,8 +356,9 @@ STAGE_TESTS = {
     # A pending decision is a decision that *can* be made: without a preview nobody decides, and
     # counting a candidate that was just found as pending inflated the number and told the
     # person to decide something that they have no way to see yet.
-    "pending": lambda c: _has_preview(c) and _stage_status(c, "approval") not in ("approved", "rejected"),
-    "approved": lambda c: _stage_status(c, "approval") == "approved",
+    # An approval of what the shot was before (another range, another narration) decides nothing about it now.
+    "pending": lambda c: _has_preview(c) and not approval_in_force(c) and _stage_status(c, "approval") != "rejected",
+    "approved": approval_in_force,
     "rejected": lambda c: _stage_status(c, "approval") == "rejected",
     "permitted": lambda c: _stage_status(c, "rights") == "permitted",
     "delivered": lambda c: bool((c.get("output") or {}).get("path")),

@@ -31,6 +31,7 @@ from ._paths import quote_arg, strict_exists, strict_is_dir, strict_is_file
 from .delivery_sweep import DELIVERY_DIR, INDEX, Pristine, confined, delivered_name
 from .delivery_sweep import sweep as _sweep
 from .delivery_sweep import unlink_keeping_mode as _unlink_keeping_mode
+from .models import approval_in_force
 from .runtime import one_line, record_delivery_conflicts
 
 # Names that used to live here and still work (the same function, the same object): whoever calls
@@ -114,6 +115,18 @@ def _drop_retired(project, collected, retired=None, log_event="deliver_skipped")
     return kept
 
 
+def _undecided(c):
+    """(reason to leave `c` out, the same for the log) while no approval covers it as it is now, or two `None`."""
+    if approval_in_force(c):
+        return None, None
+    if (c.get("approval") or {}).get("status") == "rejected":
+        return "the candidate was rejected: it is left out of the delivery.", "rejected"
+    return (
+        "no approval covers this shot as it is now, so it is left out of the delivery. Show it again in the "
+        "Storyboard (`review`), record the person's decision, and run `deliver` again; the collected file stays."
+    ), "not_approved"
+
+
 def deliverable(project, items, retired=None, log_event="deliver_skipped"):
     """(deliverable clips in manifest order, skipped ones with the reason): the predicate of `deliver`.
 
@@ -121,10 +134,10 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
     sync) is left out and, when `retired` is a list, goes into it with the reason. The file
     in `brolls/` stays as it is.
 
-    Left out: a clip without `output.path`, a clip with the key `output.verified`
+    Left out: a clip without `output.path`, a clip that no approval in force covers (rejected, or its range,
+    narration or source changed after the decision: the file stays collected), a clip with the key `output.verified`
     present with a falsy value (`False`, `0`, `None`: a sha256 check that
-    failed or never ran) and a clip rejected in the approval. `reject` already
-    clears `output` in those cases; the check here is an extra defense. An item without the key
+    failed or never ran). `reject` already clears `output`; the check here is an extra defense. An item without the key
     `verified` (old manifest) is still delivered as usual, by the same rule that
     `STAGE_TESTS["verified"]` uses in `summaries.py`. `log_event` names the log
     event of each skip (`deliver_skipped` in `deliver`, `export_skipped` in the export).
@@ -133,6 +146,11 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
     for c in items:
         output = c.get("output") or {}
         if not output.get("path"):
+            continue
+        reason, why = _undecided(c)
+        if reason:
+            skipped.append({"id": c["id"], "reason": reason})
+            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason=why)
             continue
         if "verified" in output and not output["verified"]:
             skipped.append(
@@ -146,10 +164,6 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                 }
             )
             logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
-            continue
-        if (c.get("approval") or {}).get("status") == "rejected":
-            skipped.append({"id": c["id"], "reason": "the candidate was rejected: it is left out of the delivery."})
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="rejected")
             continue
         collected.append(c)
     return _drop_retired(project, collected, retired, log_event), skipped
@@ -654,7 +668,7 @@ def _unresolved_conflicts(ctx, skipped, acc):
     kept = []
     for entry in skipped:
         c = by_id.get(entry["id"])
-        if c is None or not (c.get("output") or {}).get("path"):
+        if c is None or not approval_in_force(c):
             kept.append(entry)
             continue
         try:

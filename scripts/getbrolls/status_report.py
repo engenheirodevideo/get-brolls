@@ -495,6 +495,7 @@ def _undelivered(items, retired=frozenset()):
     """Files already verified that have not appeared in `entrega/` yet, or that were collected again after it.
 
     A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
+    A clip that no approval covers as it is now waits for the decision first: `deliver` leaves it out.
     A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
     purpose: to count it here would leave the flow asking for `deliver` forever.
     """
@@ -502,6 +503,7 @@ def _undelivered(items, retired=frozenset()):
         c
         for c in items
         if STAGE_TESTS["verified"](c)
+        and STAGE_TESTS["approved"](c)
         and not ((c.get("delivery") or {}).get("path") and (c.get("delivery") or {}).get("method"))
         and not (retired and c.get("shot") in retired)
     ]
