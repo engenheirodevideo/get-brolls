@@ -7,12 +7,14 @@ global yt-dlp in PATH, and it must not decide the result on its own.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from _paths import ROOT
 from _symlink import needs_symlink
 from test_setup_install import PYTHON_LAYOUT, YTDLP_LAYOUT, _Setup, _touch
 
@@ -182,6 +184,26 @@ class UpgradeReportingTests(_SetupCase):
         self.assertEqual("installed", self.venv_entry(result)["status"])
         self.assertIn("pip", self.runner.labels())
         self.assertEqual("already", self.tools_entry(result)["status"])
+
+    def test_setup_keeps_an_upgraded_yt_dlp_and_the_guide_says_how_to_go_back(self):
+        pins = {name: [value] for name, value in venv_check.pinned_versions().items()}
+        self.runner.upgrade_to = "2026.9.1"
+        upgraded = {**pins, "yt-dlp": ["2026.9.1"], "yt-dlp-ejs": [self.runner.ejs]}
+        with patch.object(venv_check, "installed_versions", return_value=upgraded):
+            self.install(upgrade="ytdlp")
+            self.runner.calls.clear()
+            self.assertEqual("already", self.venv_entry(self.install())["status"])
+        self.assertNotIn("pip", self.runner.labels())
+        self.assertIn("upgraded", _paths.read_marker("venv", self.root()) or {})
+        # What the guide says: delete the folder that `--where` shows and run `setup`.
+        guide = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
+        self.assertIn("delete the `.venv` folder that `getbrolls setup --where venv` shows and run", guide)
+        shown = Path(bootstrap.where("venv")["path"])
+        self.assertEqual(self.venv(), shown)
+        shutil.rmtree(shown)
+        self.assertEqual("installed", self.venv_entry(self.install())["status"])
+        self.assertIn("pip", self.runner.labels())
+        self.assertNotIn("upgraded", _paths.read_marker("venv", self.root()) or {})
 
     def test_ejs_only_upgrade_records_both_versions_and_survives_a_noop(self):
         self.runner.upgrade_ejs_to = "0.9.0"
