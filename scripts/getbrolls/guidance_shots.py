@@ -3,7 +3,6 @@
 import re
 import urllib.parse
 
-from ._paths import quote_arg
 from .runtime import one_line
 
 # What a link keeps when it goes into a command. The rest of what a URL may hold (`$ ' ( ) ; !`) and everything that
@@ -31,11 +30,6 @@ def shot_name(row):
     """The title of the shot, and its beat when it has one, in one line."""
     beat = f" (beat {one_line(row['shot'])})" if row.get("shot") else ""
     return f"“{one_line(row.get('title') or row['id'])}”{beat}"
-
-
-def with_range(command, start, end):
-    """The ready `preview` command with a range that this video has, in place of the one of the template."""
-    return command.replace("--start 0 --end 5", f"--start {quote_arg(str(start))} --end {quote_arg(str(end))}")
 
 
 def link_for_command(link):

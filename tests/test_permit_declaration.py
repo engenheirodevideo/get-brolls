@@ -165,7 +165,7 @@ class PermitDeclarationTests(unittest.TestCase):
         # `resolve` refuses `PUBLIC_URL` as it refuses any other address that is not one.
         runs_as_it_is = ("PUBLIC_URL", "NARRATION_OR_TARGET")
         for step, template in guidance.TEMPLATES.items():
-            argv = shlex.split(template.format(project="folder", candidate="id"))
+            argv = shlex.split(template.format(project="folder", candidate="id", **guidance.PLACES))
             args = vars(build_parser().parse_args(argv))
             for dest, value in args.items():
                 if isinstance(value, str) and value.isupper() and value not in runs_as_it_is:

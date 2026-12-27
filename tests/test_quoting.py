@@ -15,7 +15,8 @@ from test_brief import VALID
 
 from getbrolls import _paths, quoting
 from getbrolls.brief import beat_commands, validate_brief
-from getbrolls.guidance_shots import link_for_command, with_range
+from getbrolls.guidance import command_for
+from getbrolls.guidance_shots import link_for_command
 from getbrolls.ledger import Ledger, validate_manifest
 from getbrolls.models import candidate
 
@@ -135,8 +136,27 @@ class SuggestedCommandTests(unittest.TestCase):
         self.assertFalse(_paths.quotes_keep(link_for_command(f"{host}/%CD%") or "", "nt"))
 
     def test_a_range_is_quoted_too(self):
-        command = with_range("preview --start 0 --end 5", "1; touch marker", 2.5)
-        self.assertEqual(["preview", "--start", "1; touch marker", "--end", "2.5"], split_command(command))
+        command = command_for("preview", "p", "local:x", span=("1; touch marker", 2.5)) or ""
+        self.assertEqual(["--start", "1; touch marker", "--end", "2.5"], split_command(command)[-4:])
+
+    def test_a_value_that_holds_the_word_to_fill_in_stays_inside_its_quotes(self):
+        """The id and the folder may hold the text of the template; only the real place gets the value."""
+        text = "; touch marker #"
+        words = ("--query NARRATION_OR_TARGET", "PUBLIC_URL", "--start 0 --end 5", "{query} {url} {start}")
+        for os_name in ("posix", "nt"):
+            for word in words:
+                with (
+                    self.subTest(os_name=os_name, word=word),
+                    patch.object(_paths, "_os_name", return_value=os_name),
+                ):
+                    ident, project = f"local:x {word}{text}", f"/tmp/p {word}{text}"
+                    inspect = split_command(command_for("inspect", project, ident, query=text) or "")
+                    preview = split_command(command_for("preview", project, ident, span=(1, 2)) or "")
+                    resolve = split_command(command_for("resolve", project, url="https://example.com/a") or "")
+                    known = ["--project", project, "--candidate", ident]
+                    self.assertEqual(["inspect", *known, "--query", text.strip()], inspect[-7:])
+                    self.assertEqual(["preview", *known, "--start", "1", "--end", "2"], preview[-9:])
+                    self.assertEqual(["--project", project, "--url", "https://example.com/a"], resolve[-4:])
 
 
 class ManifestTimesTests(unittest.TestCase):

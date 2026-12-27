@@ -10,7 +10,7 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 # Legacy: occurrences that already existed in `_action` (body identical to the code before 2.6.0).
 
 from . import _paths, labels
-from .guidance_shots import link_for_command, nothing_left_texts, shot_name, stopped_texts, with_range
+from .guidance_shots import link_for_command, nothing_left_texts, shot_name, stopped_texts
 from .runtime import one_line
 
 # Steps with a command of their own, from the top of the ladder to the bottom.
@@ -30,7 +30,8 @@ STEPS = (
     "deliver",
 )
 
-# One command per step; `{project}` and `{candidate}` go in already quoted.
+# One command per step. `command_for` puts every value in at once, each one already quoted: to replace a word of a
+# ready command would also find that word inside a value, and open its quotes.
 TEMPLATES = {
     "init-brief": "init-brief --project {project}",
     "brief-invalid": "brief --validate --project {project}",
@@ -39,12 +40,14 @@ TEMPLATES = {
     # question to the person, and this is what runs after their yes.
     "format-confirmed": "review --project {project} --confirm-format-change",
     "search": "search --project {project} --query SEARCH_TERMS --intent literal",
-    "inspect": ("inspect --project {project} --candidate {candidate} --query NARRATION_OR_TARGET"),
-    # The range is where to start looking: `with_range` puts the one that this video really has.
-    "preview": ("preview --project {project} --candidate {candidate} --start 0 --end 5"),
+    "inspect": ("inspect --project {project} --candidate {candidate} --query {query}"),
+    # The range is where to start looking: the first seconds, or the one that this video really has.
+    "preview": ("preview --project {project} --candidate {candidate} --start {start} --end {end}"),
     # A source with no file for the preview (a plugin route that delivers it only in `fetch`, or view only):
     # the preview is for reference only.
-    "preview-reference": ("preview --project {project} --candidate {candidate} --start 0 --end 5 --reference-only"),
+    "preview-reference": (
+        "preview --project {project} --candidate {candidate} --start {start} --end {end} --reference-only"
+    ),
     # The same reference preview for a photo: an image has no range.
     "preview-image-reference": "preview --project {project} --candidate {candidate} --reference-only",
     # A photo has no range: the still preview takes none.
@@ -71,27 +74,35 @@ TEMPLATES = {
     # Script without a valid review: the check shows the review.sha256 that `review` asks for.
     "roteiro-check": "roteiro --action check --project {project}",
     # The other video that the person asked for in the Storyboard, by the link that they gave.
-    "resolve": "resolve --project {project} --url PUBLIC_URL",
+    "resolve": "resolve --project {project} --url {url}",
 }
 
 
-def command_for(step, project, candidate=None):
+# What a command shows where nobody gave the value: the word to replace, or the first seconds of the video.
+PLACES = {"query": "NARRATION_OR_TARGET", "url": "PUBLIC_URL", "start": "0", "end": "5"}
+
+
+def command_for(  # noqa: PLR0913 - one argument per value that a template takes
+    step, project, candidate=None, *, query=None, url=None, span=None
+):
     """Absolute command of this step: the CLI of the skill and the same `--project` that the caller uses.
 
     The path goes as it came (already absolute in `status`), without `resolve()`: that way
-    `do.command` and `payload["project"]` match even with a symbolic link in between.
+    `do.command` and `payload["project"]` match even with a symbolic link in between. `span` is `(start, end)`.
     """
     template = TEMPLATES.get(step)
     if template is None:
         return None
-    return (
-        _paths.cli_prefix_text()
-        + " "
-        + template.format(
-            project=_paths.quote_arg(str(project)),
-            candidate=_paths.quote_arg(candidate) if candidate else "ID",
-        )
-    )
+    values = dict(PLACES)
+    if query:
+        values["query"] = _paths.quote_words(query)
+    if url:
+        values["url"] = _paths.quote_arg(url)
+    if span:
+        values["start"], values["end"] = (_paths.quote_arg(str(second)) for second in span)
+    values["project"] = _paths.quote_arg(str(project))
+    values["candidate"] = _paths.quote_arg(candidate) if candidate else "ID"
+    return _paths.cli_prefix_text() + " " + template.format(**values)
 
 
 def roteiro_check_step(project):
@@ -214,15 +225,12 @@ def _action(  # noqa: PLR0913, PLR0917 - existing size; one field per key of the
 
 def _inspect_command(state):
     """`inspect` of the step; when the beat is known, `--query` already comes with its line."""
-    command = command_for(
+    return command_for(
         "inspect",
         state["project"],
         state.get("inspect_candidate") or step_candidate(state, "inspect"),
+        query=state.get("inspect_query"),
     )
-    query = state.get("inspect_query")
-    if command and query:
-        command = command.replace("--query NARRATION_OR_TARGET", "--query " + _paths.quote_words(query))
-    return command
 
 
 def _library_hint():
@@ -365,12 +373,11 @@ def _change_request_command(state, row):
     """The command that starts the work on this request; the agent changes in it what the person asked for."""
     if _same_footage(row):
         step = "preview-reference" if row.get("fetch_only") else "preview"
-        command = command_for(step, state["project"], row["id"]) or ""
-        return command if row.get("start_s") is None else with_range(command, row["start_s"], row["end_s"])
-    command = command_for("resolve" if row.get("suggestion") else "search", state["project"]) or ""
+        span = None if row.get("start_s") is None else (row["start_s"], row["end_s"])
+        return command_for(step, state["project"], row["id"], span=span) or ""
     link = link_for_command(row["suggestion"]) if row.get("suggestion") else None
-    if link and _paths.quotes_keep(link):
-        command = command.replace("PUBLIC_URL", _paths.quote_arg(link))
+    url = link if link and _paths.quotes_keep(link) else None
+    command = command_for("resolve" if row.get("suggestion") else "search", state["project"], url=url) or ""
     return command + (f" --shot {_paths.quote_arg(row['shot'])}" if row.get("shot") and not row.get("retired") else "")
 
 
@@ -861,8 +868,7 @@ def _approved_chain_action(state, counts):
 
 def _preview_command(step, state):
     """`preview` of the step, with the range that fits the video when whoever reads the state gave it."""
-    command = command_for(step, state["project"], step_candidate(state, "preview"))
-    return with_range(command, *state["preview_range"]) if state.get("preview_range") else command
+    return command_for(step, state["project"], step_candidate(state, "preview"), span=state.get("preview_range"))
 
 
 def _pending_preview_action(state):

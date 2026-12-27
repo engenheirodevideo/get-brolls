@@ -387,7 +387,7 @@ def labeled_hints():
     """(file, hint, text around it, label) of each hint of the product."""
     found = []
     for template in guidance.TEMPLATES.values():
-        text = template.format(project="PROJECT", candidate="ID")
+        text = template.format(project="PROJECT", candidate="ID", **guidance.PLACES)
         found.append(("scripts/getbrolls/guidance.py", text, text, "template"))
     for path in sorted(SOURCES.rglob("*.py")):
         found.extend(hints_in_source(path.read_text(encoding="utf-8"), path.relative_to(ROOT).as_posix()))
