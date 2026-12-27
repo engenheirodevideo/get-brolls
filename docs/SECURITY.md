@@ -16,6 +16,17 @@ Do not open a public issue about a vulnerability, and leave secrets and client d
 
 **Português:** relate uma vulnerabilidade pelo [formulário de relato privado do repositório](https://github.com/engenheirodevideo/get-brolls/security/advisories/new), com a versão usada e os passos para reproduzir. As correções saem só na versão mais nova. Não abra uma issue pública.
 
+## Check where a package came from
+
+GitHub Actions builds and publishes every version, from a tag on `main`, with the workflow [`release.yml`](../.github/workflows/release.yml). It uses trusted publishing, so no PyPI or npm token is stored in the repository. PyPI records which workflow published each file since 2.6.4, and npm records the commit and the workflow since 2.6.6. The npm versions 2.6.4 and 2.6.5 were published by hand and have no such record.
+
+```sh
+curl https://pypi.org/integrity/getbrolls/VERSION/getbrolls-VERSION-py3-none-any.whl/provenance
+curl https://registry.npmjs.org/-/npm/v1/attestations/getbrolls@VERSION
+```
+
+Replace `VERSION` with the number. If a later version answers "Not found", do not install it, and [report it](#report-a-vulnerability).
+
 ## Trust and private data
 
 Do not commit `.env`, originals, private manifests or clients' review exports. Review the tree before you publish. The example server listens on localhost only. Do not distribute `.venv/`, `.tools/`, browser profiles, cookies or signed CDN pairs. The installers get the dependencies from the official registries.
