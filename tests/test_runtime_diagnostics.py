@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -263,10 +264,38 @@ class CliEntrypointErrorEnvelopeTests(unittest.TestCase):
         self.assertEqual(cli.EXIT_PREREQUISITE, code)
         self.assertNotIn("INTERNAL_ERROR", stderr)
 
-    def test_other_oserror_on_write_is_still_internal_error(self):
+    def test_an_output_that_cannot_be_written_keeps_the_pending_exit(self):
+        code, stderr = self._closed_pipe_run(OSError(errno.EBADF, "Bad file descriptor"))
+        self.assertEqual((cli.EXIT_PREREQUISITE, ""), (code, stderr))
+
+    def test_a_full_disk_on_write_is_an_io_error_and_not_a_bug(self):
         code, stderr = self._closed_pipe_run(OSError(errno.ENOSPC, "No space left on device"))
-        self.assertEqual(cli.EXIT_INTERNAL_ERROR, code)
-        self.assertIn("INTERNAL_ERROR", stderr)
+        self.assertEqual(cli.EXIT_OPERATION_ERROR, code)
+        payload = json.loads(stderr)
+        self.assertEqual("IO_ERROR", payload["error_code"])
+        self.assertIn("its result could not be written to the output", payload["error"])
+
+    def test_a_closed_stream_is_replaced_and_nothing_goes_to_the_other_one(self):
+        # Python sets a closed standard stream to `None`, on Windows too (a program without a console).
+        def ran(argv=None):
+            cli._RESULT_EXIT.set(cli.EXIT_PREREQUISITE)  # pylint: disable=protected-access
+            sys.stderr.write("a warning\n")
+            return {"ready": False}
+
+        for closed, other in (("stdout", "stderr"), ("stderr", "stdout")):
+            with self.subTest(closed=closed):
+                kept = io.StringIO()
+                with (
+                    patch.object(cli, "main", side_effect=ran),
+                    patch.object(sys, closed, None),
+                    patch.object(sys, other, kept),
+                ):
+                    code = cli.entrypoint()
+                    getattr(sys, closed).close()
+                self.assertEqual(cli.EXIT_PREREQUISITE, code)
+                self.assertEqual("a warning" in kept.getvalue(), closed == "stdout")
+                self.assertEqual("ready" in kept.getvalue(), closed == "stderr")
+                self.assertNotIn("INTERNAL_ERROR", kept.getvalue())
 
     def test_einval_from_the_command_itself_is_still_internal_error(self):
         # Only writing the result to stdout is treated as a closed pipe.

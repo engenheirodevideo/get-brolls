@@ -145,7 +145,10 @@ If you automate, you can treat `1` with `LOCKED` as "try again later" and `4` as
 "run `getbrolls setup`".
 
 When the program that reads the output closes the pipe before the end (`| head`), the command exits with
-its own code, without a `BrokenPipeError` traceback.
+its own code, without a `BrokenPipeError` traceback. The same when the output was already closed (`>&-`, or
+a program without a console on Windows): the command runs, what it would print is discarded, and nothing of it
+goes to the other stream. When the output is a file on a full disk, the command ended but its result was not
+kept: `IO_ERROR`, exit `1`.
 
 ## Error codes
 

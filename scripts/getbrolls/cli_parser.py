@@ -4,6 +4,7 @@
 # Legacy: an occurrence in `parse_args` that was already there (same body as the code before 2.6.0).
 
 import argparse
+import contextlib
 import difflib
 import json
 import os
@@ -171,29 +172,30 @@ class GbArgumentParser(argparse.ArgumentParser):
                 found.suggestion,
                 message_en(found.old, found.new),
             )
-        if _stderr_is_tty():
-            self.print_usage(sys.stderr)
-            sys.stderr.write(f"{self.prog}: error: {shown}\n")
-            if suggestion:
-                sys.stderr.write(f"Did you mean: {suggestion}?\n")
-        else:
-            payload = {
-                "error": shown,
-                "error_en": message,
-                "error_code": "USAGE_ERROR",
-                "usage": _ANSI.sub("", self.format_usage()).strip(),
-                "suggestion": suggestion,
-                "prog": self.prog,
-            }
-            if found is not None:
-                # The envelope that the run gives to the same refusal: which command, when, and the message.
-                payload |= {
-                    "operation": self.prog.rpartition(" ")[2],
-                    "status": "error",
-                    "at": now(),
-                    "message": shown,
+        with contextlib.suppress(OSError):  # nobody reads the errors: the exit code still tells what happened
+            if _stderr_is_tty():
+                self.print_usage(sys.stderr)
+                sys.stderr.write(f"{self.prog}: error: {shown}\n")
+                if suggestion:
+                    sys.stderr.write(f"Did you mean: {suggestion}?\n")
+            else:
+                payload = {
+                    "error": shown,
+                    "error_en": message,
+                    "error_code": "USAGE_ERROR",
+                    "usage": _ANSI.sub("", self.format_usage()).strip(),
+                    "suggestion": suggestion,
+                    "prog": self.prog,
                 }
-            print(json.dumps(payload, ensure_ascii=False), file=sys.stderr)
+                if found is not None:
+                    # The envelope that the run gives to the same refusal: which command, when, and the message.
+                    payload |= {
+                        "operation": self.prog.rpartition(" ")[2],
+                        "status": "error",
+                        "at": now(),
+                        "message": shown,
+                    }
+                print(json.dumps(payload, ensure_ascii=False), file=sys.stderr)
         self.exit(EXIT_USAGE_ERROR)
 
 

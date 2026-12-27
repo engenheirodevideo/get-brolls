@@ -396,6 +396,42 @@ class OperationExitTests(unittest.TestCase):
         self.assertNotIn(TRACEBACK, stderr)
         self.assertNotIn("BrokenPipeError", stderr)
 
+    @unittest.skipIf(os.name == "nt", "the shell of the test closes the streams (`>&-`)")
+    def test_closed_streams_end_quietly_with_the_exit_of_the_command(self):
+        no_ffmpeg = {"GB_FFMPEG_PATH": str(self.project / "no-ffmpeg")}
+        cases = [
+            (["providers"], ">&-", 0, {}),
+            (["providers"], "1</dev/null", 0, {}),
+            (["doctor"], ">&-", 4, no_ffmpeg),
+            (["doctor"], "<&- >&- 2>&-", 4, no_ffmpeg),
+            (["status", "--project", str(self.project / "nothing")], "2>&-", 1, {}),
+            (["status", "--project", str(self.project / "nothing")], "2</dev/null", 1, {}),
+            (["status", "--bad"], "2>&-", 2, {}),
+            (["--help"], "| true", 0, {}),
+            (["--version"], "| true", 0, {}),
+            (["status", "--bad"], "2>&1 | true", 2, {}),
+            (["status", "--project", str(self.project / "nothing")], "2>&1 | true", 1, {}),
+        ]
+        for argv, streams, expected, env in cases:
+            with self.subTest(argv=argv, streams=streams):
+                # The exit of the command itself, also in front of a pipe, goes to a file.
+                code = self.project / "exit-code"
+                script = f'code="$1"; shift; {{ "$@"; echo $? >"$code"; }} {streams}'
+                done = subprocess.run(
+                    ["/bin/sh", "-c", script, "sh", code, *CLI_ARGV, *argv],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    env={**os.environ, **env},
+                    timeout=120,
+                    check=False,
+                )
+                self.assertEqual(expected, int(code.read_text(encoding="utf-8")), done.stderr)
+                if "2>&-" in streams:
+                    self.assertEqual("", done.stdout)  # the error does not go to the output of the result
+                self.assertNotIn("Exception ignored", done.stderr)
+                self.assertNotIn("INTERNAL_ERROR", done.stderr + done.stdout)
+
     def test_broken_pipe_keeps_the_pending_result_exit(self):
         """`doctor` with `ready: false` on a closed pipe exits 4, not 0: the verdict does not go away with the pipe."""
         env = {**os.environ, "GB_FFMPEG_PATH": str(self.project / "no-ffmpeg")}
