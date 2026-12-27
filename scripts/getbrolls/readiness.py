@@ -245,7 +245,8 @@ def doctor_contact_sheet(ffmpeg_present):
                 "note": (
                     "This FFmpeg does not have the drawtext filter (libfreetype), so the contact sheet has no number "
                     "or timecode in the cells; the Storyboard prints the list of frame times. "
-                    "Reinstall FFmpeg with freetype (Homebrew: brew reinstall ffmpeg; "
+                    "Install an FFmpeg with freetype (Homebrew: brew install ffmpeg-full, then put its bin folder "
+                    "first on the PATH; "
                     "Windows: gyan.dev/BtbN build; Ubuntu: apt install ffmpeg)."
                 ),
             }
