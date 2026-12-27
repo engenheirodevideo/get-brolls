@@ -3483,7 +3483,7 @@
           "choices": null,
           "default": null,
           "dest": "port",
-          "help": "Local port for the server (default 8767; if it is in use, a free port is used)",
+          "help": "Local port for the server (default: the last one of this project, or 8767; if in use, another one)",
           "nargs": null,
           "option_strings": [
             "--port"

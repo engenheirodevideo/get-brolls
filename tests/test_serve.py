@@ -5,6 +5,8 @@ import json
 # Reimport with an alias only to isolate the setup of the test that needs it
 # (same reason as redefined-outer-name in tests/pylintrc).
 import json as _json  # pylint: disable=reimported
+import os
+import signal
 import socket
 import subprocess
 
@@ -17,7 +19,9 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -30,7 +34,7 @@ from _paths import (  # noqa: F401  (import side effect: puts scripts/ on sys.pa
 )
 from _timing import best_of
 
-from getbrolls import serve
+from getbrolls import saved_decisions, serve
 
 
 class ServeStartTests(unittest.TestCase):
@@ -98,6 +102,228 @@ class ServeStartTests(unittest.TestCase):
                     second.server_close()
             finally:
                 first.server_close()
+
+
+def _project_with_page(root, page="<html><head></head><body>storyboard</body></html>"):
+    (root / "brolls").mkdir(parents=True)
+    (root / "brolls" / "review.html").write_text(page, encoding="utf-8")
+    return root
+
+
+@contextmanager
+def _served(root, port: int | None = 0):
+    """The server of this project, in a thread."""
+    server, bound = serve.start(root, port=port)
+    # It looks for the end of the test often: each of these tests raises several servers.
+    thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+    thread.start()
+    try:
+        yield server, bound
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+
+
+def _free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class SameAddressTests(unittest.TestCase):
+    """The browser keeps the choices that were not saved by address, so a restart goes back to the same port."""
+
+    def _log(self, root, port, name=serve.LOG_FILE):
+        line = _json.dumps({"port": port, "session": "s", "urls": []})
+        (root / "brolls" / name).write_text(f"noise\n{line}\n", encoding="utf-8")
+
+    def _open(self, port):
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
+            response.read()
+
+    @unittest.skipIf(sys.platform == "win32", "Windows gives the port back without the option that this test is about")
+    def test_a_restart_takes_back_the_port_that_it_has_just_left(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            with _served(root) as (_, port):
+                # The side that closes a connection first keeps the port held for up to a minute.
+                self._open(port)
+            for _ in range(2):
+                with _served(root, port) as (_, again):
+                    self._open(again)
+                self.assertEqual(port, again)
+
+    def test_when_the_port_is_taken_the_last_port_of_the_project_comes_before_a_free_one(self):
+        for name in (serve.LOG_FILE, serve.LOG_ROTATE_FILE):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                other = _project_with_page(Path(tmp) / "other")
+                root = _project_with_page(Path(tmp) / "p")
+                last = _free_port()
+                self._log(root, last, name)
+                with _served(other) as (_, taken), _served(root, taken) as (_, port):
+                    self.assertEqual(last, port)
+
+    def test_without_a_port_in_the_command_the_last_port_of_the_project_comes_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            default, last = _free_port(), _free_port()
+            with patch.object(serve, "DEFAULT_PORT", default):
+                with _served(root, None) as (_, port):
+                    self.assertEqual(default, port)
+                self._log(root, last)
+                with _served(root, None) as (_, port):
+                    self.assertEqual(last, port)
+                # Whoever asks for a port gets that one.
+                with _served(root, default) as (_, port):
+                    self.assertEqual(default, port)
+
+    def test_a_log_without_a_port_that_can_be_used_gives_a_free_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            other = _project_with_page(Path(tmp) / "other")
+            root = _project_with_page(Path(tmp) / "p")
+            with _served(other) as (_, taken):
+                for wrong in (0, -1, 65536, True, "80", None, 8767.5, taken):
+                    with self.subTest(wrong):
+                        self._log(root, wrong)
+                        with _served(root, taken) as (_, port):
+                            self.assertNotIn(port, (taken, 0))
+                (root / "brolls" / serve.LOG_FILE).write_bytes(b"\xff\xfe not a log")
+                with _served(root, taken) as (_, port):
+                    self.assertNotEqual(taken, port)
+
+    @unittest.skipIf(sys.platform == "win32", "there the bind alone tells: it has no shared port")
+    def test_a_port_with_another_program_on_every_address_is_never_shared(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as other:
+            root = _project_with_page(Path(tmp) / "p")
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            other.bind(("0.0.0.0", 0))  # noqa: S104 - the program that this server must not share a port with
+            other.listen()
+            taken = other.getsockname()[1]
+            with _served(root, taken) as (_, port):
+                self.assertNotEqual(taken, port)
+
+
+class LastSaveTests(unittest.TestCase):
+    """Two browsers, or two addresses: the page gets the last save, and never covers one that it did not see."""
+
+    CARDS = tuple({"id": f"local:{name}", "signature": f"s-{name}", "reviewEpoch": f"e-{name}"} for name in "abc")
+
+    def _page(self, cards=CARDS, project="p"):
+        data = _json.dumps({"project": project, "items": list(cards)}).replace("<", "\\u003c")
+        return f"<html><head></head><body><script>window.GETBROLLS_REVIEW={data};</script></body></html>"
+
+    def _body(self, *rows, project="p"):
+        kept = {row["id"]: row for row in rows}
+        items = [{**card, "state": "pending", "comment": "", **kept.get(card["id"], {})} for card in self.CARDS]
+        when = "2026-01-02T00:00:00.000Z"
+        return {"type": "getbrolls-review", "project": project, "exportedAt": when, "items": items}
+
+    def _row(self, name, state="approved", **extra):
+        return {"id": f"local:{name}", "state": state, "updatedAt": "2026-01-01T00:00:00.000Z", **extra}
+
+    def _post(self, server, port, body, seen=None):
+        """The status and the answer of a save."""
+        query = "" if seen is None else "?seen=" + urllib.parse.quote(seen)
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}{serve.SAVE_PATH}{query}",
+            data=_json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", serve.TOKEN_HEADER: server.save_token},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, _json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, _json.loads(error.read())
+
+    def _last(self, port):
+        """What the page receives as the last save."""
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
+            page = response.read().decode("utf-8")
+        return _json.loads(page.partition("window.GETBROLLS_SAVE=")[2].partition(";</script>")[0])["last"]
+
+    @contextmanager
+    def _serving(self, page=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p", page or self._page())
+            with _served(root) as (server, port):
+                yield root / "brolls", server, port
+
+    def test_a_save_that_does_not_know_the_last_one_gets_it_back_and_writes_nothing(self):
+        with self._serving() as (brolls, server, port):
+            first = self._post(server, port, self._body(self._row("a")), seen="")[1]["name"]
+            for body in (self._body(self._row("b")), self._body(self._row("a", "rejected")), {"items": "none"}):
+                code, answer = self._post(server, port, body, seen="")
+                self.assertEqual((409, first), (code, answer["newer"]["name"]))
+                self.assertEqual("approved", answer["newer"]["items"]["local:a"]["state"])
+            self.assertEqual(1, len(list((brolls / "reviews").iterdir())))
+            # The person saw the other decision and kept this one.
+            self.assertEqual(200, self._post(server, port, self._body(self._row("a", "rejected")), seen=first)[0])
+
+    def test_a_save_with_the_same_decisions_and_more_goes_in(self):
+        with self._serving() as (_, server, port):
+            self._post(server, port, self._body(self._row("a")), seen="")
+            both = self._body(self._row("a", updatedAt="2026-01-05T00:00:00.000Z"), self._row("b"))
+            self.assertEqual(200, self._post(server, port, both, seen="")[0])
+
+    def test_a_page_of_2_6_5_saves_as_before(self):
+        with self._serving() as (_, server, port):
+            self._post(server, port, self._body(self._row("a")))
+            self.assertEqual(200, self._post(server, port, self._body(self._row("b")))[0])
+
+    def test_the_page_receives_only_what_somebody_decided_about_its_own_shots(self):
+        gone = {**self._row("a"), "signature": "of another range"}
+        with self._serving() as (brolls, server, port):
+            self.assertEqual({"name": "", "items": {}}, self._last(port))
+            untouched = {"id": "local:c", "comment": ""}
+            body = self._body(gone, self._row("b", "alternative", suggestion="https://example.com/"), untouched)
+            body["items"].append({**self._row("z"), "signature": "s", "reviewEpoch": "e"})
+            name = self._post(server, port, body)[1]["name"]
+            last = self._last(port)
+            self.assertEqual((name, ["local:b"]), (last["name"], list(last["items"])))
+            self.assertEqual("https://example.com/", last["items"]["local:b"]["suggestion"])
+            # A save of 2.6.5 may have a decision without its time.
+            self._post(server, port, self._body(self._row("a", updatedAt=None)))
+            self.assertEqual("2026-01-02T00:00:00.000Z", self._last(port)["items"]["local:a"]["updatedAt"])
+            (brolls / "review.html").write_text(self._page(project="another"), encoding="utf-8")
+            self.assertEqual({}, self._last(port)["items"])
+
+    def test_a_comment_never_ends_the_script_that_carries_it(self):
+        text = "</script><script>alert(1)</script><!-- & \u2028"
+        with self._serving() as (_, server, port):
+            self._post(server, port, self._body(self._row("a", comment=text)))
+            self.assertEqual(text, self._last(port)["items"]["local:a"]["comment"])
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
+                self.assertNotIn(b"alert(1)</script>", response.read())
+
+    def test_a_file_that_cannot_be_read_never_stops_the_page_or_the_save(self):
+        broken = (b"", b"{", b"\xff\xfe", b"[]", b"null", b'{"project": "p", "items": {"a": 1}}')
+        broken += (b'{"project": "p", "items": [1, null, {"id": 3}, {"id": "local:a"}]}', b"[" * 100000)
+        for content in broken:
+            with self.subTest(content[:40]), self._serving() as (brolls, server, port):
+                (brolls / "reviews").mkdir()
+                (brolls / "reviews" / "20260101-000000.json").write_bytes(content)
+                self.assertEqual({}, self._last(port)["items"])
+                self.assertEqual(200, self._post(server, port, self._body(self._row("a")), seen="")[0])
+
+    def test_two_saves_at_the_same_moment_never_drop_one_of_them(self):
+        with self._serving() as (brolls, server, port):
+            answers = []
+            threads = [
+                threading.Thread(
+                    target=lambda name: answers.append(self._post(server, port, self._body(self._row(name)), seen="")),
+                    args=(name,),
+                )
+                for name in "abc"
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=10)
+            self.assertEqual([200, 409, 409], sorted(code for code, _ in answers))
+            self.assertEqual(1, len(list((brolls / "reviews").iterdir())))
 
 
 class ServeMissingStoryboardEnvelopeTests(unittest.TestCase):
@@ -309,6 +535,43 @@ class BackgroundServeTests(unittest.TestCase):
             self.assertFalse((root / "brolls" / ".serve.pid").exists())
             self.assertFalse(serve.state(root)["running"])
 
+    def test_a_start_that_cannot_write_the_pid_file_leaves_no_server_running(self):
+        for error in (PermissionError(13, "Permission denied"), KeyboardInterrupt()):
+            with self.subTest(type(error).__name__), tempfile.TemporaryDirectory() as tmp:
+                root = self._project(Path(tmp))
+
+                def refuse(path, text, write=serve._write_private_text, error=error):
+                    if path.name == serve.PID_FILE:
+                        raise error
+                    write(path, text)
+
+                with (
+                    patch.object(serve, "_write_private_text", refuse),
+                    patch.object(serve, "_wait_for_urls", wraps=serve._wait_for_urls) as waited,
+                    self.assertRaises(type(error)),
+                ):
+                    serve.start_background(root, port=0)
+                child = waited.call_args.args[0]
+                left = child.poll() is None
+                if left:
+                    child.kill()
+                # Already gone: whoever reads the error has nothing left to stop.
+                self.assertFalse(left)
+
+    def test_two_starts_at_the_same_time_share_one_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._project(Path(tmp))
+            command = [*CLI_ARGV, "serve", "--background", "--port", str(_free_port()), "--project", str(root)]
+            with ThreadPoolExecutor(3) as pool:
+                starts = pool.map(lambda _: subprocess.run(command, capture_output=True, timeout=90, check=True), "abc")
+                answers = [_json.loads(start.stdout) for start in starts]
+            stopped = serve.stop(root)["pid"]
+            extra = {answer["pid"] for answer in answers} - {stopped}
+            for pid in extra:
+                os.kill(pid, signal.SIGTERM)
+            self.assertEqual(set(), extra)
+            self.assertEqual([False, True, True], sorted(answer["already_running"] for answer in answers))
+
     def test_stop_without_a_server_cleans_a_stale_pid_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
@@ -486,10 +749,10 @@ class SaveWriteHardeningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             brolls = root / "brolls"
-            (brolls / serve.REVIEWS_DIR).mkdir(parents=True)
+            (brolls / saved_decisions.REVIEWS_DIR).mkdir(parents=True)
             target = root / "outside-the-project.json"
             name = time.strftime("%Y%m%d-%H%M%S") + ".json"
-            (brolls / serve.REVIEWS_DIR / name).symlink_to(target)
+            (brolls / saved_decisions.REVIEWS_DIR / name).symlink_to(target)
             with self.assertRaises(ValueError):
                 serve.save_review(brolls, {"items": []})
             self.assertFalse(target.exists())
@@ -501,7 +764,7 @@ class SaveWriteHardeningTests(unittest.TestCase):
             brolls.mkdir(parents=True)
             elsewhere = root / "elsewhere"
             elsewhere.mkdir()
-            (brolls / serve.REVIEWS_DIR).symlink_to(elsewhere)
+            (brolls / saved_decisions.REVIEWS_DIR).symlink_to(elsewhere)
             with self.assertRaises(ValueError):
                 serve.save_review(brolls, {"items": []})
             self.assertEqual([], list(elsewhere.iterdir()))

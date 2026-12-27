@@ -322,6 +322,7 @@ as the project marker and must not go down into `broll/` or `analysis/`.
 | `$GB_HOME/logs/.getbrolls.log.lock` | Lock for the rotation of the installation log: held only around each line, by the process that writes it. |
 | `.getbrolls-setup.lock` | Lock of `setup` in the runtime folder. |
 | `$GB_HOME/library/index.lock` | Lock of the personal library index: one write at a time; `learn` waits up to 10 s for it before it refuses with `LOCKED`. The `event=library` and `event=library_lock` lines of `getbrolls.log` are described in [CLI_CONTRACT.md](CLI_CONTRACT.md#eventlibrary-and-eventlibrary_lock-lines). |
+| `brolls/.serve.lock` | Lock of `serve --background`: held only while the server starts, so that two starts at the same time give one server. |
 | `brolls/.serve.pid`, `brolls/.serve.log` (and `.serve.log.1`) | Background server of `serve --background`: PID, and the log of the current run and of the previous one. |
 
 The JSONL files have no version per line: each line is an independent object, and

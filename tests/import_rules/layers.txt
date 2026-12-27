@@ -56,6 +56,7 @@ sdk.safe_copy 2
 install_report 2
 delivery_files 2
 delivery_render 2
+serve_port 2
 # L3
 sdk 3
 sdk.contracts 3
@@ -83,6 +84,7 @@ recipe_init 4
 analysis_contract 4
 analysis 4
 review 4
+saved_decisions 4
 profile 4
 profile_load 4
 profile_trust 4

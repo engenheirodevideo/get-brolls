@@ -161,7 +161,7 @@ WRITERS: dict[str, str | tuple[str, ...]] = {
     "sdk.marketplace_install:check_compatible": "marketplace_index",
     "sdk.scaffold:_manifest": "plugin_manifest",
     "sdk.scaffold:new": "plugin_manifest",
-    "serve:save_review": "review_decisions",
+    "saved_decisions:save_review": "review_decisions",
 }
 
 _ENVELOPE = "error or command output on stdout/stderr: the contract is in CLI_CONTRACT.md, it is not a file"
@@ -199,13 +199,12 @@ EXCLUDED: dict[str, str] = {
     "sdk.marketplace_install:_permissions_token": _HASH,
     "sdk.plugin_commands:_within_result_limits": "size limit on the plugin result, not persisted",
     "sdk.plugin_commands:run": _ENVELOPE,
-    "serve:_NoCacheHandler._refuse": _HTTP,
+    "serve:_NoCacheHandler._answer": _HTTP,
     "serve:_NoCacheHandler._head_error": _HTTP,
-    "serve:_NoCacheHandler._save_and_answer": _HTTP,
     "serve:_NoCacheHandler.send_head": _HTTP,
     "serve:_inject_token": "injects the token into the HTML page, writes no JSON data",
     "serve:run": _ENVELOPE,
-    "serve:start_background": ".serve.pid: process state with no data contract",
+    "serve:_spawn": ".serve.pid: process state with no data contract",
 }
 
 # Schemas that the core does not write by itself (the person or the plugin produces the file).
