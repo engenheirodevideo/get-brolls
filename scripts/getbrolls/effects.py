@@ -3,7 +3,7 @@
 A side effect is anything that changes the world outside this process: a file written,
 replaced, renamed or deleted, a folder created, a subprocess run or killed, a network
 request, a local HTTP server, plugin or toolchain code loaded. Each goes through a helper
-here (`run`, `kill`, `replace`, `rename`, `unlink`, `rmdir`, `rmtree`, `mkdir`, `mkdtemp`, `temp_dir`,
+here (`run`, `kill`, `replace`, `rename`, `move_new`, `unlink`, `rmdir`, `rmtree`, `mkdir`, `mkdtemp`, `temp_dir`,
 `write_text`, `write_bytes`, `write_atomic`, `copy_file`, `copytree`, `link`, `open_url`,
 `import_module`, `load_plugin`, `serve`) or, when one operation needs several calls
 (temporary file + fsync + replace, a process and the file its output goes to), inside a
@@ -607,6 +607,26 @@ def rename(src, dst, *, operation="fs.rename", target=None, fallback=()):
     """`Path(src).rename(dst)` (refuses an existing `dst` on Windows); the target is `dst`."""
     with op(operation, dst if target is None else target, fallback=fallback):
         return Path(src).rename(dst)
+
+
+def move_new(src, dst, *, operation="fs.rename", target=None):
+    """Give the file `src` the name `dst`, never over what already has that name (`FileExistsError`), on any system.
+
+    `Path.rename` replaces a file on macOS and Linux. The hardlink refuses the taken name in one step; a disk without
+    hardlinks (and a folder, which has none) gets the check followed by the rename.
+    """
+    src, dst = Path(src), Path(dst)
+    with op(operation, dst if target is None else target):
+        try:
+            os.link(src, dst, follow_symlinks=False)
+        except FileExistsError:
+            raise
+        except (OSError, NotImplementedError):
+            if os.path.lexists(dst):
+                raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst)) from None
+            src.rename(dst)
+        else:
+            src.unlink()
 
 
 def unlink(path, *, missing_ok=False, operation="fs.unlink", target=None, fallback=()):

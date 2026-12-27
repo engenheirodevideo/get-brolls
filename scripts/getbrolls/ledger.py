@@ -340,14 +340,17 @@ class Ledger:
             return
         effects.mkdir(folder, parents=True, exist_ok=True)
 
-    def _publish_clips(self, names):
-        """Give each provisional cut the final name that the journal recorded.
+    def _publish_clips(self, names, data):
+        """Give each provisional cut the final name that the journal recorded, never over a file that is there.
 
-        It redoes without error what a SIGKILL left halfway: without a provisional file, the replacement was
-        already done (or the clip is gone, and `verify` drops the item).
+        It redoes without error what a SIGKILL left halfway: without a provisional file, the new name was
+        already given (or the clip is gone, and `verify` drops the item); with both, the final file is the cut when
+        it has the digest that `data`, the manifest of the journal, records. Any other file with that name is not
+        ours to replace: it stays, with the cut and the journal, until the person moves it.
         """
         from . import layout
 
+        digests = {c["output"]["path"]: c["output"]["sha256"] for c in data["items"]}
         for name in names:
             final = layout.clip_file(self.root.parent, name, for_write=True)
             staged = layout.staged_clip(final)
@@ -359,7 +362,19 @@ class Ledger:
                     "file (it is a link or something else). Keep .pending-transaction.json, restore "
                     "the project and run the command again."
                 )
-            effects.replace(staged, final)
+            if strict_is_file(final, follow_symlinks=False) and digest(final) == digests.get(name):
+                effects.unlink(staged)
+                continue
+            try:
+                effects.move_new(staged, final, operation="fs.replace")
+            except FileExistsError:
+                shown = layout.clip_label(self.root.parent, final)
+                raise ValueError(
+                    f"An interrupted write has to give the name `{shown}` to the clip that it collected, but another "
+                    f"file has that name now. Nothing was overwritten. Move `{shown}` to another folder, or give it "
+                    f"another name, and run the command again. Leave `{staged.name}` and .pending-transaction.json "
+                    "where they are: they are the collected clip and the rest of the write."
+                ) from None
 
     def _finish_transaction(self):
         transaction = _read_state(self.pending, _INVALID_JOURNAL)
@@ -382,9 +397,9 @@ class Ledger:
                 raise ValueError
         except (KeyError, ValueError, TypeError):
             raise ValueError(_INVALID_JOURNAL) from None
-        # The final name of the clip comes before the manifest and outside `ledger.commit`: the replacement writes
+        # The final name of the clip comes before the manifest and outside `ledger.commit`: the new name writes
         # its own `fs.replace` line, and a failure in it does not go into the `count` of the batch.
-        self._publish_clips(publish)
+        self._publish_clips(publish, data)
         # One `ledger.commit` line for the manifest, the candidates, the events and the end of the journal
         # (`count` = files written and deleted): a large project rewrites every candidate.
         with effects.batch("ledger.commit", self.path):
