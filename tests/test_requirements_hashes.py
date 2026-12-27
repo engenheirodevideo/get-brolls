@@ -1,7 +1,7 @@
 """The pip of the venv and the runtime set with hashes: the pip pin and the real `setup`, without network.
 
-`tests/test_setup_hashes.py` checks the form of `requirements.txt`; here are `requirements-bootstrap.txt`
-(the pip that PyPI publishes) and the real `setup` refusing, on a local index, the file whose sha256 does not match.
+`tests/test_setup_hashes.py` checks the form of `requirements.txt`; here are the form of `requirements-bootstrap.txt`
+(the pip of the venv) and the real `setup` refusing, on a local index, the file whose sha256 does not match.
 """
 
 import base64
@@ -40,21 +40,15 @@ def entries(name):
 
 
 class BootstrapPinTests(unittest.TestCase):
-    def test_the_bootstrap_pins_the_pip_that_pypi_publishes(self):
-        # sha256 from https://pypi.org/pypi/pip/26.3.1/json (wheel and sdist), checked when it was adopted.
-        self.assertEqual(
-            {
-                "pip": (
-                    "26.3.1",
-                    "",
-                    [
-                        "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb",
-                        "ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79",
-                    ],
-                )
-            },
-            entries("requirements-bootstrap.txt"),
-        )
+    def test_the_bootstrap_pins_one_exact_pip_with_the_hashes_of_its_two_files(self):
+        # Only the shape: the CI test jobs install this file with `--require-hashes`, which checks the real sha256. A
+        # copy of the version and of the hashes here would check nothing more and would break each update of pip.
+        pinned = entries("requirements-bootstrap.txt")
+        self.assertEqual(["pip"], list(pinned))
+        version, marker, hashes = pinned["pip"]
+        self.assertRegex(version, r"\A\d+(\.\d+){1,2}\Z")
+        self.assertEqual("", marker)
+        self.assertEqual((2, 2), (len(hashes), len(set(hashes))), hashes)
 
 
 def build_wheel(folder, project, modules, script=None):
