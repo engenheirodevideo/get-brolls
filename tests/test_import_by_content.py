@@ -1,9 +1,11 @@
 """`resolve --file` and `fetch` go by the content of the file: broken files, files cut short and names that lie."""
 
 import json
+import random
 import shutil
 import subprocess
 import tempfile
+import tracemalloc
 import unittest
 from pathlib import Path
 
@@ -164,6 +166,50 @@ class BrokenFileTests(ImportCase):
                 path = self.root / "short.gif"
                 path.write_bytes(content)
                 self.assertIs(expected, file_type.cut_short(path))
+
+    def test_a_gif_with_a_wrong_color_size_is_refused_without_asking_for_memory(self):
+        """The byte says how many colors the picture has: 26 asked for 658 MB, and 255 stopped the command."""
+        # 10 x 10 pixels, no colors, one image with one block of data and no end mark.
+        screen, image = b"GIF89a\x0a\0\x0a\0\0\0\0", b"\x2c\0\0\0\0\x0a\0\x0a\0\0"
+        path = self.root / "a.gif"
+        for size in (0, 9, 26, 30, 255):
+            with self.subTest(size=size):
+                path.write_bytes(screen + image + bytes([size]) + b"\x02\x44\x01\0")
+                tracemalloc.start()
+                self.addCleanup(tracemalloc.stop)
+                self.assertTrue(file_type.cut_short(path))
+                self.assertLess(tracemalloc.get_traced_memory()[1], 2_000_000)
+                self.assertIn("cut short", self.refused(path))
+
+    def test_a_gif_of_two_colors_without_its_end_mark_is_accepted(self):
+        """Some programs write 1 as the size of the colors, below what the format says."""
+        # Clear, nine pixels of the color 0 (1 + 1 + 2 + 2 + 3), and end.
+        packed = 0
+        for code, place in ((2, 0), (0, 2), (0, 4), (4, 7), (5, 10), (6, 13), (3, 16)):
+            packed |= code << place
+        path = self.root / "two.gif"
+        for wide, expected in ((9, False), (40, True)):
+            with self.subTest(wide=wide):
+                screen = b"GIF89a" + bytes([wide, 0, 1, 0, 0x80, 0, 0]) + bytes(6)
+                image = b"\x2c" + bytes([0, 0, 0, 0, wide, 0, 1, 0, 0, 1, 3]) + packed.to_bytes(3, "little") + b"\0"
+                path.write_bytes(screen + image)
+                self.assertIs(expected, file_type.cut_short(path))
+
+    def test_bytes_that_mean_nothing_never_break_the_reading(self):
+        """A size or a position inside a file may be any number, and the file may end anywhere."""
+        chance = random.Random(4)
+        path = self.root / "noise"
+        starts = [b"\0\0\0\x18ftyp", b"\0\0\0\x01free", b"RIFF\xff\xff\xff\xffWEBP", b"RIFF\x10\0\0\0AVI "]
+        starts += [b"GIF89a", b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"\x1a\x45\xdf\xa3", b"FLV\x01", b"\0\0\x01"]
+        starts += [b"\0\0\0\x01", file_type._ASF + file_type._ASF_FILE, file_type._MXF, b""]
+        likely = (0, 1, 2, 8, 0x21, 0x2C, 0x3B, 0x80, 0xDA, 0xFF)
+        for start in starts:
+            for size in (0, 0, 1, 2, 5, 9, 17, 40, 120, 700):
+                for body in (chance.randbytes(size), bytes(chance.choices(likely, k=size))):
+                    path.write_bytes(start + body)
+                    with self.subTest(content=path.read_bytes().hex()[:80]):
+                        self.assertIsInstance(file_type.cut_short(path), bool)
+                        self.assertIn(file_type.container(path), ("indexed", "raw", "loose"))
 
     def test_formats_that_keep_the_old_length_are_refused_when_cut_short(self):
         """FFmpeg gives a cut FLV, WMV or MXF the length of the whole one, and the scan would label frames that are not
