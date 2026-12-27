@@ -60,9 +60,7 @@ from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tes
     PIP_NETWORK_FAILED,
     PIP_VERSION_FAILED,
     PROBE_FAILED,
-    PYTHON_ON_PATH,
-    PYTHON_REINSTALL,
-    PYTHON_UNSUPPORTED,
+    PYTHON_NO_RUNTIME,
     RUNTIME_STEPS,
     STEP_IDS,
     STEP_TIMEOUT_S,
@@ -511,14 +509,11 @@ def _hold_failed(steps: list[dict], entries: list[dict]) -> None:
 
 
 def _require_supported_python() -> None:
-    """Refuse a Python outside 3.11–3.14 before touching the runtime (`uv` ignores the upper bound of the package)."""
-    major, minor = sys.version_info[:2]
-    if (3, 11) <= (major, minor) <= (3, 14):
-        return
-    in_checkout = _paths.origin() == "checkout"
-    fix = PYTHON_ON_PATH if in_checkout else PYTHON_REINSTALL.format(command=_paths.REINSTALL_COMMAND)
-    message = PYTHON_UNSUPPORTED.format(version=f"{major}.{minor}", fix=fix)
-    raise _refused("python_unsupported", UsageError(message))
+    """Refuse a Python outside 3.11–3.14 before touching the runtime."""
+    row = readiness.python_problem()
+    if row:
+        what, _, advice = row["note"].partition(").")
+        raise _refused("python_unsupported", UsageError(f"{what}).{PYTHON_NO_RUNTIME}{advice}"))
 
 
 def install(upgrade: str | None = None) -> dict:
@@ -609,6 +604,20 @@ def _system_fix(name, problem):
     return {"note": problem or readiness.SYSTEM_TOOLS, "hint": system_hint(name)}
 
 
+def _blocked_steps(steps: list[dict]) -> list[dict]:
+    """`steps` with the rows that `doctor` also puts in `summary.missing`, for what stops every other command.
+
+    A Python that `setup` refuses comes first: nothing else can be built with it. A profile that cannot be used is last.
+    """
+
+    def step(name: str, found: str | None, row: dict) -> dict:
+        return {"id": name, "ok": False, "found": found, "commands": [row["fix"]], "note": row["note"]}
+
+    python = readiness.python_problem()
+    first = [step("python", sys.executable, python)] if python else []
+    return [*first, *steps, *(step("profile", None, row) for row in profile.doctor_problems(profile.current()))]
+
+
 def check() -> dict:
     """What is missing in the runtime of this installation and how to fix it; it installs nothing."""
     found = _resolved()
@@ -643,11 +652,7 @@ def check() -> dict:
             entry.update({} if path else _system_fix(name, detail.get("problem")))
         steps.append(entry)
     steps.append(_data_step())
-    # The same rows that `doctor` puts in `summary.missing`: a profile that stops every other command is not "ready".
-    steps += [
-        {"id": "profile", "ok": False, "found": None, "commands": [row["fix"]], "note": row["note"]}
-        for row in profile.doctor_problems(profile.current())
-    ]
+    steps = _blocked_steps(steps)
     summary = _summary(steps)
     return {
         "ready": not summary["missing"],

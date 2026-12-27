@@ -10,6 +10,7 @@ from .readiness import (
     doctor_plugin_problems,
     doctor_resolved,
     doctor_summary,
+    python_problem,
     readiness_probe,
 )
 
@@ -109,6 +110,15 @@ def _doctor_venv(result):
         result["venv"] = venv
 
 
+def _doctor_python(result):
+    """A Python that `setup` refuses is the first item, and the next step: no other fix can be made before this one."""
+    python = python_problem()
+    if python:
+        result["summary"]["missing"].insert(0, python)
+        result["summary"]["do"] = python["fix"]
+        result["ready"] = False
+
+
 def _doctor_report(config, providers_result, live, env_flag=None):
     """Build the full `doctor` report: executables, social engine, plugins and installation."""
     from getbrolls import profile
@@ -150,6 +160,7 @@ def _doctor_report(config, providers_result, live, env_flag=None):
         "install": install,
     }
     _doctor_venv(result)
+    _doctor_python(result)
     _doctor_plugin_inventory(result, summary)
     _doctor_marketplaces(result)
     if live:

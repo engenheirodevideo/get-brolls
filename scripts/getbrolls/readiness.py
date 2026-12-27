@@ -4,10 +4,19 @@ and the human verdict. There is only one probe (`readiness_probe`), so that both
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from . import _paths, effects, venv_state
-from .bootstrap_messages import MIN_NODE_MAJOR, NODE_TOO_OLD, STEP_TIMEOUT_S
+from .bootstrap_messages import (
+    MIN_NODE_MAJOR,
+    NODE_TOO_OLD,
+    PYTHON_FOR_PATH,
+    PYTHON_ON_PATH,
+    PYTHON_OUT_OF_RANGE,
+    PYTHON_REINSTALL,
+    STEP_TIMEOUT_S,
+)
 from .bootstrap_steps import _install_env
 from .errors import DataRootError
 
@@ -189,6 +198,19 @@ def _pinned_fixes(pins):
     """{executable: fix} where installing changes nothing: with a wrong pin of yt-dlp, the pin still wins."""
     fixes = [pin["fix"] for pin in pins if pin["item"] in ("GB_YTDLP_PATH", "GB_VENV_PATH")]
     return {"yt-dlp": fixes[0]} if fixes else {}
+
+
+def python_problem():
+    """The row of a Python outside 3.11–3.14 (`uv` ignores the upper bound of the package), or None.
+
+    `setup` refuses this Python, so `doctor` and `setup --check` cannot call the installation ready."""
+    major, minor = sys.version_info[:2]
+    if (3, 11) <= (major, minor) <= (3, 14):
+        return None
+    in_checkout = _paths.origin() == "checkout"
+    command, advice = (PYTHON_FOR_PATH, PYTHON_ON_PATH) if in_checkout else (_paths.REINSTALL_COMMAND, PYTHON_REINSTALL)
+    note = PYTHON_OUT_OF_RANGE.format(version=f"{major}.{minor}")
+    return {"item": "python", "fix": command, "note": note + advice.format(command=command)}
 
 
 def doctor_summary(executables, pins=(), data_missing=(), data_unreadable=(), problems=None):

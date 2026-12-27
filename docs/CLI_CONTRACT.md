@@ -706,6 +706,8 @@ the other commands. `doctor` still answers and says what to reinstall.
 In `setup` and in `setup --check`, each item of `steps[].commands` is a single command that runs
 as is in the terminal; the alternative (reinstall with pipx) and what depends on a choice
 (clone again or reinstall the plugin) stay in the text of `note`.
+A Python outside 3.11 to 3.14 is an item named `python`, the first of `steps` and of `summary.missing` in
+`doctor`: `ready` is false, because `setup` refuses to build the runtime with it.
 With a venv in use (`GB_VENV_PATH`, `GB_RUNTIME_DIR`) and without those files, the `venv` block of `doctor` carries `status: "skipped"` and `reason: "install_data_missing"`: without the pins there is nothing to compare, and the "installation data" item of `summary.missing` is the one that counts.
 
 ## Environment variables

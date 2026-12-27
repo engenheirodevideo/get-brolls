@@ -48,15 +48,14 @@ PIP_VERSION_FAILED = (
     "on Python 3.11–3.14. Run getbrolls with a Python in that range, or update requirements.txt "
     "and review the whole set."
 )
-PYTHON_UNSUPPORTED = (
-    "getbrolls is running on Python {version}, which is outside the supported range (3.11 to 3.14); `setup` did not "
-    "build the runtime. {fix}"
-)
-PYTHON_REINSTALL = "Reinstall with a Python in that range: `{command}`."
+PYTHON_OUT_OF_RANGE = "getbrolls is running on Python {version}, which is outside the supported range (3.11 to 3.14)."
+PYTHON_NO_RUNTIME = " `setup` did not build the runtime."
+PYTHON_REINSTALL = " Reinstall with a Python in that range: `{command}`."
 # A clone or a plugin runs with the `python3` of the PATH: a reinstall would make another copy and change nothing here.
+PYTHON_FOR_PATH = "uv python install 3.13 --default"
 PYTHON_ON_PATH = (
-    "Put a `python3` in that range first on the PATH (for example, `uv python install 3.13 --default`) and run "
-    "`setup` again in a new terminal."
+    " Put a `python3` in that range first on the PATH (for example, `{command}`) and run `setup` again in a new "
+    "terminal."
 )
 PIP_NETWORK_FAILED = (
     "Could not download the Python dependencies: no access to the network or to the package index (PyPI, proxy, "
