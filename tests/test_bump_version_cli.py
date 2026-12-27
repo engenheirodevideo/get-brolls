@@ -71,14 +71,15 @@ class BumpFixture(unittest.TestCase):
             f"/plugin marketplace add {REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
             f'requires = "=={OLD}"\n',
         )
-        self.put("docs/QUALITY.md", f"# Qualidade e evidências — GET B-ROLLS {OLD}\n\ntexto\n")
-        self.put(
-            "docs/MANUAL.md",
-            (
-                f"# Manual\n\nVersão {OLD}.\n{REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
-                f"# getbrolls {OLD} (Python 3.12.4; dados: wheel)\n"
-            ),
-        )
+        self.put("docs/QUALITY.md", f"# Quality and evidence: GET B-ROLLS {OLD}\n\ntexto\n")
+        for name, word in (("docs/MANUAL.md", "Version"), ("docs/MANUAL.pt-BR.md", "Versão")):
+            self.put(
+                name,
+                (
+                    f"# Manual\n\n{word} {OLD}.\n{REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
+                    f"# getbrolls {OLD} (Python 3.12.4; data: wheel)\n"
+                ),
+            )
         self.put("schemas/a.schema.json", '{\n  "$id": "https://old.example/x/schemas/a.schema.json"\n}\n')
         shutil.copy(ROOT / "scripts" / "gen_skill_mirror.py", self.root / "scripts" / "gen_skill_mirror.py")
 
@@ -127,13 +128,14 @@ class BumpWriteTests(BumpFixture):
         self.assertIn(f"badge/version-{NEW}-blue", self.get("README.pt-BR.md"))
         self.assertIn(f'alt="Versão {NEW}"', self.get("README.pt-BR.md"))
         self.assertIn(f'alt="Version {NEW}"', self.get("README.md"))
-        self.assertIn(f"GET B-ROLLS {NEW}\n", self.get("docs/QUALITY.md"))
-        self.assertIn(f"\nVersão {NEW}.\n", self.get("docs/MANUAL.md"))
+        self.assertIn(f"# Quality and evidence: GET B-ROLLS {NEW}\n", self.get("docs/QUALITY.md"))
+        self.assertIn(f"\nVersion {NEW}.\n", self.get("docs/MANUAL.md"))
+        self.assertIn(f"\nVersão {NEW}.\n", self.get("docs/MANUAL.pt-BR.md"))
         schema_id = f"{bump_version.SCHEMA_ID_BASE}/v{NEW}/schemas/a.schema.json"
         self.assertEqual('{\n  "$id": "' + schema_id + '"\n}\n', self.get("schemas/a.schema.json"))
         # o espelho foi gerado pelo script copiado: prefixo e comentário fixo
         mirror = self.get("skills/get-brolls/SKILL.md")
-        self.assertIn("<!-- Gerado a partir do SKILL.md da raiz", mirror)
+        self.assertIn("<!-- Generated from the root SKILL.md", mirror)
         self.assertIn(f'version: "{NEW}"', mirror)
 
     def test_the_install_references_move_with_the_version_and_nothing_else(self):
@@ -144,7 +146,8 @@ class BumpWriteTests(BumpFixture):
                 self.assertNotIn(OLD, text)
                 self.assertIn(NEW, text)
         self.assertIn(f'requires = "=={NEW}"', self.get("docs/GUIDE.md"))
-        self.assertIn(f"getbrolls {NEW} (Python 3.12.4; dados: wheel)", self.get("docs/MANUAL.md"))
+        for manual in ("docs/MANUAL.md", "docs/MANUAL.pt-BR.md"):
+            self.assertIn(f"getbrolls {NEW} (Python 3.12.4; data: wheel)", self.get(manual), manual)
         self.assertIn(f"git clone --branch v{NEW} --depth 1 {CLONE_URL}", self.get("README.pt-BR.md"))
 
     def test_versions_of_other_projects_and_other_keys_stay_byte_identical(self):
@@ -236,6 +239,7 @@ class BumpCheckTests(BumpFixture):
             "README.md",
             "docs/QUALITY.md",
             "docs/MANUAL.md",
+            "docs/MANUAL.pt-BR.md",
             "schemas/a.schema.json",
         ):
             self.assertIn(f"  - {name}\n", err)
@@ -243,7 +247,7 @@ class BumpCheckTests(BumpFixture):
 
     def test_check_flags_a_single_stale_source_only(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
-        self.put("docs/MANUAL.md", self.get("docs/MANUAL.md").replace(f"Versão {NEW}.", f"Versão {OLD}."))
+        self.put("docs/MANUAL.md", self.get("docs/MANUAL.md").replace(f"Version {NEW}.", f"Version {OLD}."))
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
         self.assertEqual(f"fora de sincronia com a versão {NEW}:\n  - docs/MANUAL.md\n", err)

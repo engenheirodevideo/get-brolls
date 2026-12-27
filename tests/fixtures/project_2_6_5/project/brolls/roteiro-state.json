@@ -1,0 +1,40 @@
+{
+  "next_id": 6,
+  "scenes": {
+    "c01": {
+      "args": [],
+      "layout": "A-ROLL",
+      "title": "Gancho"
+    },
+    "c02": {
+      "args": [
+        "cápsulas de café usadas numa pia"
+      ],
+      "layout": "BROLL",
+      "title": "Problema"
+    },
+    "c03": {
+      "args": [
+        "água quente caindo no coador de pano",
+        "A-ROLL"
+      ],
+      "layout": "SPLIT",
+      "title": "Prova"
+    },
+    "c04": {
+      "args": [
+        "3 minutos, 1 coador"
+      ],
+      "layout": "FULL",
+      "title": "Resumo"
+    },
+    "c05": {
+      "args": [
+        "logo"
+      ],
+      "layout": "FULL",
+      "title": "CTA"
+    }
+  },
+  "schema_version": 1
+}

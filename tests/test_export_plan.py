@@ -392,7 +392,9 @@ class SlotAndClipTests(ExportPlanTestCase):
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
         self.assertIn("c02: clipe pexels:1 fora do export (caminho fora de clips/)", result["warnings"])
-        self.assertIn("c02: clipe pixabay:2 fora do export (é um link)", result["warnings"])
+        self.assertIn("c02: clipe pixabay:2 fora do export (is a link)", result["warnings"])
+        problems = {name: result["media"][name]["problem"] for name in ("clip:pexels:1", "clip:pixabay:2")}
+        self.assertEqual({"clip:pexels:1": "changed", "clip:pixabay:2": "link"}, problems)
 
     def test_retired_beat_clip_is_skipped_with_the_export_event(self):
         plan, items = full_project(self.root)
@@ -490,7 +492,7 @@ class LayoutOneClipTests(ExportPlanTestCase):
             (result["media"]["clip:pexels:123"]["available"], result["media"]["clip:pexels:123"]["problem"]),
         )
         self.assertNotIn("clip:pexels:123", sources)
-        self.assertIn("c02: clipe pexels:123 fora do export (a pasta broll/ é um link)", result["warnings"])
+        self.assertIn("c02: clipe pexels:123 fora do export (the folder broll/ is a link)", result["warnings"])
 
     def test_same_name_in_both_folders_without_a_matching_hash_is_left_out(self):
         plan, items = self.layout_one()
@@ -701,7 +703,7 @@ class LinkedFolderTests(ExportPlanTestCase):
         result, sources = self.linked("brolls")
         self.assert_link(result, sources, "clip:pexels:1")
         self.assert_link(result, sources, "clip:pixabay:2")
-        self.assertIn("c02: clipe pexels:1 fora do export (a pasta brolls/ é um link)", result["warnings"])
+        self.assertIn("c02: clipe pexels:1 fora do export (the folder brolls/ is a link)", result["warnings"])
 
     def test_linked_asset_kind_folder_is_not_followed(self):
         result, sources = self.linked("assets/sfx")
@@ -714,7 +716,7 @@ class LinkedFolderTests(ExportPlanTestCase):
     def test_linked_clips_folder_is_not_followed(self):
         result, sources = self.linked("brolls/clips")
         self.assert_link(result, sources, "clip:pexels:1")
-        self.assertIn("c02: clipe pexels:1 fora do export (a pasta brolls/clips/ é um link)", result["warnings"])
+        self.assertIn("c02: clipe pexels:1 fora do export (the folder brolls/clips/ is a link)", result["warnings"])
 
     def test_personal_library_may_be_a_link_and_is_cloned(self):
         disk = Path(tempfile.mkdtemp(prefix="gb-export-disk-"))

@@ -165,8 +165,9 @@ def plain_line(text, limit=MESSAGE_MAX_CHARS):
 
 
 EVIDENCE_MAX_CHARS = 300
-PRESET_EVIDENCE_LABEL = "Condições informadas pelo plugin"
-LICENSE_EVIDENCE_LABEL = "Licença registrada pelo plugin"
+# `delivery_render` escapes what follows these labels, by the same text: change both together.
+PRESET_EVIDENCE_LABEL = "Conditions reported by the plugin"
+LICENSE_EVIDENCE_LABEL = "License recorded by the plugin"
 
 
 def plugin_evidence(label, owner, text):

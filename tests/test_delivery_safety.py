@@ -32,6 +32,10 @@ from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, invalidate_approval, now, set_segment
 
+# The advice of a file the person can recreate ("Rename or delete it"), in either language: never given when the
+# file in `entrega/` may be the only copy.
+SUGGESTS_DELETING = r"\bapague\b|\bor delete\b"
+
 
 def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet: str | None = "previews/x.jpg"):
     """Same shape `tests/test_delivery.py` uses: an approved, verified, collected candidate."""
@@ -257,11 +261,11 @@ class ForeignSymlinksSurviveSweep(unittest.TestCase):
 
 
 class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
-    """Regressão: um `OSError` ao comparar virava "parece edição sua"."""
+    """Regressão: um `OSError` ao comparar virava "it looks like your edit"."""
 
     def test_link_or_copy_reports_the_os_error_instead_of_blaming_an_edit(self):
         """Wiring test: `link_or_copy` must translate `_CompareError` into an IO message,
-        never into the "parece edição sua" content-mismatch message."""
+        never into the "it looks like your edit" content-mismatch message."""
 
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "src.mp4"
@@ -276,7 +280,7 @@ class ComparisonIOFailureIsNotAnEditClaim(unittest.TestCase):
             ):
                 delivery.link_or_copy(src, dest)
             message = str(caught.exception)
-            self.assertNotIn("parece edição sua", message)
+            self.assertNotIn("it looks like your edit", message)
             self.assertIn(str(dest), message)
             self.assertIn("Permission denied", message)
 
@@ -364,7 +368,7 @@ class MissingClip(unittest.TestCase):
 
 
 def _brief_with_target(tmp, target):
-    """BRIEF.md válido com um beat só (o `abertura` do modelo), com o alvo dado."""
+    """BRIEF.md válido com um beat só (o `opening` do modelo), com o alvo dado."""
     raw = (ROOT / "docs" / "BRIEF.md").read_text(encoding="utf-8")
     block = re.findall(r"```json\s*\n(.*?)\n```", raw, re.DOTALL)[0]
     data = json.loads(block)
@@ -399,7 +403,7 @@ class SweepKeepsEditedCopies(unittest.TestCase):
                 delivery.build_delivery(tmp)
             self.assertIn(media.relative_to(Path(tmp) / "entrega").as_posix(), str(caught.exception))
             # Sem fonte que confira, a mensagem não sugere apagar nada.
-            self.assertNotRegex(str(caught.exception), r"\bapague\b")
+            self.assertNotRegex(str(caught.exception), SUGGESTS_DELETING)
             self.assertEqual(b"MEU CORTE EDITADO", media.read_bytes())
             # O ORIGEM.md da cópia editada fica com ela: origem e condições de uso não somem.
             self.assertIn("Candidato:", (media.parent / "ORIGEM.md").read_text(encoding="utf-8"))
@@ -410,7 +414,7 @@ class SweepKeepsEditedCopies(unittest.TestCase):
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
             conflicts = index.split("## Conflitos", 1)[1]
             self.assertIn(media.name, conflicts)
-            self.assertNotRegex(conflicts, r"\bapague\b")
+            self.assertNotRegex(conflicts, SUGGESTS_DELETING)
             # O ensaio vê o mesmo conflito e também não apaga nada.
             dry = delivery.build_delivery(tmp, dry_run=True)
             self.assertEqual([str(caught.exception)], dry["conflicts"])
@@ -547,8 +551,8 @@ class SweepKnowsEveryRevision(unittest.TestCase):
             self.assertIn(media.relative_to(Path(tmp) / "entrega").as_posix(), message)
             self.assertIn("brolls/clips/a.mp4", message)
             self.assertIn("única cópia", message)
-            self.assertNotIn("edição sua", message)
-            self.assertNotRegex(message, r"\bapague\b")
+            self.assertNotRegex(message, r"edição sua|\byour edit\b")
+            self.assertNotRegex(message, SUGGESTS_DELETING)
             self.assertEqual(b"conteudo de clips/a.mp4", media.read_bytes())
             self.assertTrue((media.parent / "ORIGEM.md").is_file())
             conflicts = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8").split("## Conflitos", 1)[1]

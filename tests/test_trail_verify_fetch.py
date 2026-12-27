@@ -96,8 +96,9 @@ class VerifyTamperTests(unittest.TestCase):
 
             error = run_cli("verify", project=root, expect=1)
             self.assertEqual(error["error_code"], "INVALID_DATA")
-            self.assertIn("Arquivo alterado após coleta", error["message"])
-            self.assertIn(cid, error["message"])
+            self.assertIn(f"File changed after collection: {cid}", error["message"])
+            log = (root / "brolls" / "getbrolls.log").read_text(encoding="utf-8")
+            self.assertRegex(log, r"event=verify candidate=\S+ result=mismatch")
 
             # A failed re-check clears the stale `verified: True` before raising, so a
             # later `deliver` cannot ship the tampered clip claiming it is still good.
@@ -117,7 +118,7 @@ class VerifyTamperTests(unittest.TestCase):
             self.assertEqual(error["error_code"], "INVALID_DATA")
             # A missing file fails inside ffprobe (probe() runs before the sha comparison),
             # so the message names the tool and the path, not the tamper wording.
-            self.assertNotIn("Arquivo alterado após coleta", error["message"])
+            self.assertNotIn("File changed after collection", error["message"])
             self.assertIn("ffprobe", error["message"])
             # Compare by file name: on Windows `tempfile` may hand out the 8.3 short form of the
             # folder while the tool reports the long one, so the full path text can differ.

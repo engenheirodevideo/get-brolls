@@ -40,41 +40,41 @@ class LabelTests(unittest.TestCase):
 
     def test_a_path_under_an_anchor_gets_its_tag_and_the_relative_rest(self):
         project = self.tmp / "video"
-        self.assertEqual("<projeto>/assets/sfx", _paths.label(project / "assets" / "sfx", [(project, "<projeto>")]))
-        self.assertEqual("<projeto>", _paths.label(project, [(project, "<projeto>")]))
+        self.assertEqual("<project>/assets/sfx", _paths.label(project / "assets" / "sfx", [(project, "<project>")]))
+        self.assertEqual("<project>", _paths.label(project, [(project, "<project>")]))
 
     def test_the_deepest_anchor_that_holds_the_path_wins_in_any_order_and_none_roots_are_skipped(self):
         client = self.tmp / "Clientes" / "acme"
         project = client / "videos" / "v1"
         (project / "assets").mkdir(parents=True)
-        anchors = [(None, "<projeto>"), (self.tmp, "$GB_HOME"), (client, "<cliente>"), (project, "<projeto>")]
+        anchors = [(None, "<project>"), (self.tmp, "$GB_HOME"), (client, "<client>"), (project, "<project>")]
         for order in (anchors, list(reversed(anchors))):
             with self.subTest(order=[tag for _, tag in order]):
-                self.assertEqual("<cliente>/templates", _paths.label(client / "templates", order))
-                self.assertEqual("<projeto>/assets", _paths.label(project / "assets", order))
+                self.assertEqual("<client>/templates", _paths.label(client / "templates", order))
+                self.assertEqual("<project>/assets", _paths.label(project / "assets", order))
                 self.assertEqual("$GB_HOME/outra", _paths.label(self.tmp / "outra", order))
 
     def test_two_anchors_on_the_same_folder_keep_the_first_tag(self):
         project = self.tmp / "video"
         project.mkdir()
-        anchors = [(project, "<projeto>"), (project, "<cliente>")]
-        self.assertEqual("<projeto>/x", _paths.label(project / "x", anchors))
-        self.assertEqual("<cliente>/x", _paths.label(project / "x", list(reversed(anchors))))
+        anchors = [(project, "<project>"), (project, "<client>")]
+        self.assertEqual("<project>/x", _paths.label(project / "x", anchors))
+        self.assertEqual("<client>/x", _paths.label(project / "x", list(reversed(anchors))))
 
     def test_a_sibling_that_only_shares_the_text_prefix_is_not_inside(self):
         project = self.tmp / "video"
         project.mkdir()
         (self.tmp / "video2").mkdir()
-        self.assertIsNone(_paths.label(self.tmp / "video2" / "x", [(project, "<projeto>")]))
-        self.assertIsNone(_paths.label(Path(f"{project}-copia"), [(project, "<projeto>")]))
+        self.assertIsNone(_paths.label(self.tmp / "video2" / "x", [(project, "<project>")]))
+        self.assertIsNone(_paths.label(Path(f"{project}-copia"), [(project, "<project>")]))
 
     def test_dot_dot_that_leaves_every_anchor_gets_no_label(self):
         project = self.tmp / "gb" / "video"
         project.mkdir(parents=True)
-        anchors = [(project, "<projeto>"), (self.tmp / "gb", "$GB_HOME")]
+        anchors = [(project, "<project>"), (self.tmp / "gb", "$GB_HOME")]
         self.assertIsNone(_paths.label(project / ".." / ".." / "fora", anchors))
         self.assertEqual("$GB_HOME/outro", _paths.label(project / ".." / "outro", anchors))
-        self.assertEqual("<projeto>/assets", _paths.label(project / "x" / ".." / "assets", anchors))
+        self.assertEqual("<project>/assets", _paths.label(project / "x" / ".." / "assets", anchors))
 
     def test_a_link_from_outside_that_points_inside_gets_no_label(self):
         if not _can_symlink(self.tmp):
@@ -83,8 +83,8 @@ class LabelTests(unittest.TestCase):
         (project / "assets").mkdir(parents=True)
         link = self.tmp / "fora-link"
         link.symlink_to(project / "assets", target_is_directory=True)
-        self.assertIsNone(_paths.label(link, [(project, "<projeto>")]))
-        self.assertIsNone(_paths.label(link / "sfx", [(project, "<projeto>")]))
+        self.assertIsNone(_paths.label(link, [(project, "<project>")]))
+        self.assertIsNone(_paths.label(link / "sfx", [(project, "<project>")]))
 
     def test_nested_clients_with_mixed_spellings_pick_the_deepest_real_folder(self):
         if not _can_symlink(self.tmp):
@@ -106,10 +106,10 @@ class LabelTests(unittest.TestCase):
         swapped = self.tmp / "vIDEO"
         if not swapped.exists():
             self.skipTest("disco sensível a maiúsculas")
-        self.assertEqual("<projeto>/assets", _paths.label(swapped / "assets", [(project, "<projeto>")]))
+        self.assertEqual("<project>/assets", _paths.label(swapped / "assets", [(project, "<project>")]))
 
     def test_outside_every_anchor_is_none(self):
-        self.assertIsNone(_paths.label(self.tmp / "x", [(self.tmp / "y", "<projeto>")]))
+        self.assertIsNone(_paths.label(self.tmp / "x", [(self.tmp / "y", "<project>")]))
         self.assertIsNone(_paths.label(self.tmp, []))
 
     def test_a_link_spelling_on_either_side_still_matches(self):
@@ -119,8 +119,8 @@ class LabelTests(unittest.TestCase):
         (real / "assets").mkdir(parents=True)
         link = self.tmp / "link"
         link.symlink_to(real, target_is_directory=True)
-        self.assertEqual("<projeto>/assets", _paths.label(link / "assets", [(real, "<projeto>")]))
-        self.assertEqual("<projeto>/assets", _paths.label(real / "assets", [(link, "<projeto>")]))
+        self.assertEqual("<project>/assets", _paths.label(link / "assets", [(real, "<project>")]))
+        self.assertEqual("<project>/assets", _paths.label(real / "assets", [(link, "<project>")]))
 
 
 class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
@@ -152,10 +152,10 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         (self.client / "recipes").symlink_to(elsewhere, target_is_directory=True)
         found = run_cli("recipe", "--action", "list")
         problem = found["clients_with_problems"][0]["problem"]
-        self.assertTrue(problem.startswith("<cliente>/recipes é um link"), problem)
+        self.assertTrue(problem.startswith("<client>/recipes é um link"), problem)
         self.assert_no_machine_path(json.dumps(found, ensure_ascii=False))
         error = run_cli("recipe", "--action", "show", "--ref", init_tests.REF, expect=1)
-        self.assertIn("<cliente>/recipes é um link", error["error"])
+        self.assertIn("<client>/recipes é um link", error["error"])
         self.assert_no_machine_path(error["error"])
 
     def test_init_through_a_project_folder_that_is_a_link_is_named_under_the_project(self):
@@ -184,7 +184,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         with self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
         self.assertEqual(
-            "<projeto>/assets/sfx é um link; o getbrolls não lê nem grava receitas através de links.",
+            "<project>/assets/sfx é um link; o getbrolls não lê nem grava receitas através de links.",
             str(ctx.exception),
         )
         self.assertEqual([], list((self.tmp / "fora").iterdir()))
@@ -205,7 +205,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         with patch.object(recipe_init, "_make_folders", side_effect=then_link), self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
         self.assertEqual(
-            "<projeto>/assets/sfx é um link; o getbrolls não lê nem grava receitas através de links.",
+            "<project>/assets/sfx é um link; o getbrolls não lê nem grava receitas através de links.",
             str(ctx.exception),
         )
         self.assertEqual([], list((self.tmp / "fora").iterdir()))
@@ -213,25 +213,25 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
     def test_a_component_already_in_the_new_project_is_named_under_the_project(self):
         self.put(self.new / "assets" / "sfx", "whoosh.wav", b"RIFF-outro")
         error = self.init(expect=1)
-        self.assertEqual("<projeto>/assets/sfx/whoosh.wav já existe; nada foi sobrescrito.", error["error"])
+        self.assertEqual("<project>/assets/sfx/whoosh.wav já existe; nada foi sobrescrito.", error["error"])
         self.assert_no_machine_path(error["error"])
         self.assertEqual(b"RIFF-outro", (self.new / "assets" / "sfx" / "whoosh.wav").read_bytes())
 
     def test_a_component_already_in_the_project_is_named_under_it_also_outside_a_command(self):
         # In-process (no command running, so no project for `labels` to fall back on): only the
-        # `project=` that `_install` passes to `copy_hashed` gives the `<projeto>` label.
+        # `project=` that `_install` passes to `copy_hashed` gives the `<project>` label.
         plan = self.plan()
         self.put(self.new / "assets" / "sfx", "whoosh.wav", b"RIFF-outro")
         with self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
-        self.assertEqual("<projeto>/assets/sfx/whoosh.wav já existe; nada foi sobrescrito.", str(ctx.exception))
+        self.assertEqual("<project>/assets/sfx/whoosh.wav já existe; nada foi sobrescrito.", str(ctx.exception))
 
     def test_an_ambiguous_client_component_is_named_under_the_client(self):
         self.init()
         self.put(self.client / "assets" / "marca", "logo.png", b"png")
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn('"logo" é ambíguo em <cliente>/assets/marca: logo.png, logo.svg.', warnings[0])
+        self.assertIn('"logo" é ambíguo em <client>/assets/marca: logo.png, logo.svg.', warnings[0])
         self.assert_no_machine_path(warnings[0])
 
     @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "chmod 000 POSIX, sem root")
@@ -251,7 +251,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         self.put(self.project / "assets" / "sfx", "whoosh.mp3", b"ID3")
         with self.assertRaises(ValueError) as ctx:
             assets.resolve(self.project, "sfx", "whoosh")
-        self.assertIn("é ambíguo em <projeto>/assets/sfx:", str(ctx.exception))
+        self.assertIn("é ambíguo em <project>/assets/sfx:", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
     def test_a_project_only_kind_never_looks_up_the_client_and_keeps_its_own_error(self):
@@ -261,7 +261,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
             self.assertRaises(ValueError) as ctx,
         ):
             assets.resolve(self.project, "aroll", "c01")
-        self.assertEqual('"c01" é ambíguo em <projeto>/aroll: c01.mov, c01.mp4. Deixe só um.', str(ctx.exception))
+        self.assertEqual('"c01" é ambíguo em <project>/aroll: c01.mov, c01.mp4. Deixe só um.', str(ctx.exception))
 
     def test_an_ambiguous_personal_component_is_named_under_gb_home(self):
         personal = Path(os.environ["GB_HOME"]) / "assets" / "sfx"
@@ -280,10 +280,10 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         outside = self.put(self.tmp / "fora", "boom.wav", b"RIFF")
         (self.project / "assets" / "sfx" / "boom.wav").symlink_to(outside)
         rows = [row for row in assets.listing(self.project, "sfx") if row["name"] == "boom"]
-        self.assertEqual("boom.wav aponta para fora de <projeto>/assets/sfx.", rows[0]["error"])
+        self.assertEqual("boom.wav aponta para fora de <project>/assets/sfx.", rows[0]["error"])
         with self.assertRaises(ValueError) as ctx:
             assets.resolve(self.project, "sfx", "boom")
-        self.assertIn("aponta para fora de <projeto>/assets/sfx:", str(ctx.exception))
+        self.assertIn("aponta para fora de <project>/assets/sfx:", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
 
@@ -341,7 +341,7 @@ class GbHomeOutsideHomeTests(unittest.TestCase):
         with patch("getbrolls.logs.project_root", return_value=project):
             shown = marketplace.portable_text(f"a {project}/x b {loose} c {self.home}/plugins d {outside}")
         self.assertIn(
-            "a <projeto>/x b $TMPDIR/gb-solto/plugin.json c $GB_HOME/plugins d <pasta fora do projeto>/#", shown
+            "a <project>/x b $TMPDIR/gb-solto/plugin.json c $GB_HOME/plugins d <folder outside the project>/#", shown
         )
         self.assertTrue(shown.endswith(".json"), shown)  # the folder outside runs to the end of the line
         self.assertNotIn("Externo", shown)

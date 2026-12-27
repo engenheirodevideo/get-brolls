@@ -114,7 +114,7 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
         media, mine, _ = self.user_link()
         with self.assertRaises(ValueError) as caught:
             delivery.build_delivery(self.tmp)
-        self.assertIn("parece edição sua", str(caught.exception))
+        self.assertIn("it looks like your edit", str(caught.exception))
         self.assertTrue(media.is_symlink())
         self.assertEqual(mine.resolve(), media.resolve())
         self.assertEqual(b"minha edicao", mine.read_bytes())
@@ -122,7 +122,7 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
     def test_dry_run_reports_the_same_conflict_without_touching_the_link(self):
         media, _, _ = self.user_link()
         planned = delivery.build_delivery(self.tmp, dry_run=True)
-        self.assertTrue(any("parece edição sua" in c for c in planned["conflicts"]), planned.get("conflicts"))
+        self.assertTrue(any("it looks like your edit" in c for c in planned["conflicts"]), planned.get("conflicts"))
         self.assertTrue(media.is_symlink())
 
     def test_a_link_to_an_older_clip_inside_brolls_is_still_replaced(self):

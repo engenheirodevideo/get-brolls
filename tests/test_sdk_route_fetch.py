@@ -171,7 +171,7 @@ class LicenseConsumedOnceTests(FetchRouteCase):
             self.assertEqual(["demo:1"], self.calls_made())
             stored = self.manifest_item(ident)
             self.assertEqual(
-                1, stored["rights"]["evidence"].count("Licença registrada pelo plugin demo: Standard License #42")
+                1, stored["rights"]["evidence"].count("License recorded by the plugin demo: Standard License #42")
             )
             self.assertIsInstance(stored["acquisition"].get("route_consumed_at"), str)
         self.approve_range(ident, 0, 2)
@@ -179,7 +179,7 @@ class LicenseConsumedOnceTests(FetchRouteCase):
         self.assertTrue(done["output"]["verified"])
         self.assertEqual(["demo:1"], self.calls_made())
         self.assertEqual(
-            1, done["rights"]["evidence"].count("Licença registrada pelo plugin demo: Standard License #42")
+            1, done["rights"]["evidence"].count("License recorded by the plugin demo: Standard License #42")
         )
         self.assertEqual([], sorted((self.project / ".getbrolls-sources").glob("plugin-demo-*")))
         self.assertEqual([], sorted((self.project / "brolls" / "previews").glob("download-*")))
@@ -226,7 +226,7 @@ class RoutedImageExtensionTests(FetchRouteCase):
         self.assertEqual(["demo:1"], self.calls_made())  # a rota rodou uma vez só
         stored = self.manifest_item(ident)
         self.assertEqual(
-            1, stored["rights"]["evidence"].count("Licença registrada pelo plugin demo: Standard License #42")
+            1, stored["rights"]["evidence"].count("License recorded by the plugin demo: Standard License #42")
         )
         self.assertIsInstance(stored["acquisition"].get("route_consumed_at"), str)
         self.assertEqual([], sorted((self.project / "brolls" / "clips").glob("*")))
@@ -290,7 +290,7 @@ class LockedWorkdirCleanupTests(FetchRouteCase):
         self.assertTrue(done["output"]["verified"])
         self.assertEqual(["demo:1"], self.calls_made())  # a rota rodou uma vez só
         self.assertEqual(
-            1, done["rights"]["evidence"].count("Licença registrada pelo plugin demo: Standard License #42")
+            1, done["rights"]["evidence"].count("License recorded by the plugin demo: Standard License #42")
         )
         self.assertIsInstance(self.manifest_item(ident)["acquisition"].get("route_consumed_at"), str)
         # workdir (e a pasta `locked` de dentro) limpos: nada sobra em .getbrolls-sources/

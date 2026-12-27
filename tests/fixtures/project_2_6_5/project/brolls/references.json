@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "local:bbdecd2f2fecf3f0:shot:c02",
+      "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05",
+      "source_url": null,
+      "title": "Cápsulas usadas na pia",
+      "asset_type": "video",
+      "format": {
+        "target": "reels",
+        "source_width": 90,
+        "source_height": 160,
+        "fit": "matches",
+        "transform": "preserve_native"
+      },
+      "narration": "Cada cápsula custa caro e vira lixo em trinta segundos.",
+      "decision": "approved",
+      "reason": "Pia de verdade, com luz de janela.",
+      "by": "reviewer",
+      "at": "2026-12-27T09:18:16.598660+00:00"
+    },
+    {
+      "id": "local:18a686f55b360d9b:shot:c02",
+      "signature": "4813cfd874ad75f8fc92e9115eadaccc644f629d90142b8424c0dfa135c0ec86",
+      "source_url": null,
+      "title": "pia.mp4",
+      "asset_type": "video",
+      "format": {
+        "target": "reels",
+        "source_width": 90,
+        "source_height": 160,
+        "fit": "matches",
+        "transform": "preserve_native"
+      },
+      "narration": null,
+      "decision": "rejected",
+      "reason": "Cozinha com cara de estúdio.",
+      "by": "reviewer",
+      "at": "2026-12-27T09:18:16.983650+00:00"
+    }
+  ]
+}

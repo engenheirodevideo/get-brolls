@@ -91,27 +91,32 @@ class SetupCommandTests(unittest.TestCase):
     def test_setup_command_reads_the_whole_doctor_verdict(self):
         """O doctor sai 4 com pendências e o JSON em stdout: o comando não para ali."""
         body = SETUP_COMMAND.read_text(encoding="utf-8")
-        for marker in ("código 4", "faltam itens", "`summary`", "não pare", "$GB_HOME/.env"):
+        for marker in ("code 4", "items are missing", "`summary`", "do not stop", "$GB_HOME/.env"):
             self.assertIn(marker, body, f"setup sem a leitura do código 4: {marker}")
-        self.assertNotIn("pare no primeiro que falhar", body)
+        self.assertNotRegex(body, r"(?i)\bstop at the first\b|\bstop (?:if|when) (?:one|any)[^.]* fails\b")
 
     def test_setup_command_uses_the_shared_runtime(self):
         """O runtime vive em $GB_HOME/runtime: o `/plugin update` não pede reinstalação."""
         body = SETUP_COMMAND.read_text(encoding="utf-8")
         self.assertIn("$GB_HOME/runtime", body)
-        self.assertIn("sobrevive ao `/plugin update`", body)
-        self.assertIn("rode de novo só se o `doctor` apontar", body)
+        self.assertIn("survives `/plugin update`", body)
+        self.assertIn("run it again only if `doctor` reports", body)
         self.assertIn("$GB_HOME", frontmatter_field(SETUP_COMMAND, "description") or "")
-        for stale in ("dentro da pasta do plugin", "repita `/get-brolls-setup` após cada", "install.sh"):
+        for stale in (
+            "inside the plugin folder",
+            "after each `/plugin update`",
+            "after every `/plugin update`",
+            "install.sh",
+        ):
             self.assertNotIn(stale, body)
 
     def test_skill_environment_names_the_doctor_exit_code(self):
         for skill in (ROOT / "SKILL.md", ROOT / "skills" / "get-brolls" / "SKILL.md"):
             body = skill.read_text(encoding="utf-8")
-            section = body.split("## Ambiente", 1)[1].split("\n## ", 1)[0]
-            for marker in ("código 4", "`summary.missing`", "`ready`"):
+            section = body.split("## Environment\n", 1)[1].split("\n## ", 1)[0]
+            for marker in ("code 4", "`summary.missing`", "`ready`"):
                 self.assertIn(marker, section, f"{skill.name}: {marker}")
-            self.assertIn("getbrolls", body.split("## Passo 2", 1)[1].split("\n## ", 1)[0])
+            self.assertIn("getbrolls", body.split("## Step 2", 1)[1].split("\n## ", 1)[0])
 
     def test_every_command_is_discoverable(self):
         """Todo comando do plugin traz name/description e roda pela raiz do plugin."""
@@ -134,7 +139,7 @@ class SetupCommandTests(unittest.TestCase):
         body = (COMMANDS / "get-brolls-status.md").read_text(encoding="utf-8")
         self.assertIn('"${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project', body)
         self.assertIn("summary.do.for_human", body)
-        self.assertIn("sem parafrasear", body)
+        self.assertIn("without dropping or adding anything", body)
 
     def test_review_command_serves_then_imports(self):
         body = (COMMANDS / "get-brolls-review.md").read_text(encoding="utf-8")
@@ -173,8 +178,8 @@ class ReferencesTests(unittest.TestCase):
 
     def test_providers_reference_keeps_the_two_editorial_guards(self):
         body = (REFERENCES / "providers.md").read_text(encoding="utf-8")
-        self.assertIn("Literal primeiro", body)
-        self.assertIn("pedir stock explicitamente", body)
+        self.assertIn("Literal first", body)
+        self.assertIn("explicitly asks for stock", body)
 
     def test_instagram_reference_keeps_the_two_stream_procedure(self):
         body = (REFERENCES / "instagram.md").read_text(encoding="utf-8")
@@ -193,10 +198,10 @@ class ReferencesTests(unittest.TestCase):
         """Cada reference é lida sozinha: a regra de caminho vai em cada uma."""
         for name in ("providers.md", "instagram.md", "rights.md"):
             body = (REFERENCES / name).read_text(encoding="utf-8")
-            self.assertIn("caminho absoluto da instalação da skill", body, name)
+            self.assertIn("absolute path of the skill installation", body, name)
             self.assertIn("${CLAUDE_PLUGIN_ROOT}/scripts/gb.py", body, name)
             self.assertIn("--project", body, name)
-            self.assertIn("No Windows, use `python`", body, name)
+            self.assertIn("On Windows, use `python`", body, name)
 
     def test_providers_reference_keeps_the_scan_fallback(self):
         body = (REFERENCES / "providers.md").read_text(encoding="utf-8")
@@ -210,8 +215,8 @@ class ReferencesTests(unittest.TestCase):
 
     def test_response_templates_cover_both_approval_routes(self):
         body = (REFERENCES / "reply-templates.md").read_text(encoding="utf-8")
-        self.assertIn("Salvar decisões", body)
-        self.assertIn("aprovei todos", body)
+        self.assertIn("Save decisions", body)
+        self.assertIn("approved all", body)
         self.assertIn("--channel chat", body)
 
 

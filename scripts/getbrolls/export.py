@@ -162,7 +162,7 @@ def _machine_paths(project, registry, sources):
             if len(trimmed) > 1:
                 found.setdefault(trimmed, (label, tag))
 
-    add(project, "a pasta do projeto", "<projeto>")
+    add(project, "a pasta do projeto", "<project>")
     for source in sources.values():
         add(source["path"], "o caminho de uma mídia", "<mídia>")
     for kind in RESOLVER_KINDS:
@@ -171,7 +171,7 @@ def _machine_paths(project, registry, sources):
                 add(root, "uma pasta de permissions.paths", "<permissions.paths>")
     _, client_root = assets.project_client(project)
     if client_root is not None:
-        add(client_root, "a pasta do cliente", "<cliente>")
+        add(client_root, "a pasta do cliente", "<client>")
     add(home_dir(), "a pasta do getbrolls (GB_HOME)", "<GB_HOME>")
     with contextlib.suppress(RuntimeError):
         add(Path.home(), "a pasta pessoal", "<pasta pessoal>")
@@ -254,7 +254,7 @@ def _machine_hits(value, machine, where):
 
 
 def _scrub(text, machine):
-    """Troca cada caminho concreto desta máquina pela marca dele (`<projeto>`, `<pasta pessoal>`…).
+    """Troca cada caminho concreto desta máquina pela marca dele (`<project>`, `<pasta pessoal>`…).
 
     Sobrou caminho numa grafia alternativa (URI, percent-encoded, NFD, `\\`): o texto sai na grafia
     normalizada, com a marca no lugar do caminho."""

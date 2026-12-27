@@ -233,9 +233,9 @@ def _refuse_missing_project(project):
 
 
 # Erro que veio de um plugin: "Plugin <id>: …" (todo erro do core sobre código de
-# plugin usa esse prefixo) ou "Fonte X é do plugin Y, …" (fonte de plugin fora do
+# plugin usa esse prefixo) ou "Source X belongs to the plugin Y, …" (fonte de plugin fora do
 # ar, que já traz a própria dica). RULES.md não tem nada a ver com nenhum dos dois.
-_PLUGIN_ERROR_RE = re.compile(r"Plugin [A-Za-z0-9_-]+: |Fonte \S+ é do plugin ")
+_PLUGIN_ERROR_RE = re.compile(r"Plugin [A-Za-z0-9_-]+: |Source \S+ belongs to the plugin |Fonte \S+ é do plugin ")
 PLUGIN_ERROR_HINT = "Veja plugins --action list / doctor e docs/SDK.md."
 
 
@@ -282,7 +282,7 @@ def provider_error_message(text):
     quando já traz a dele), com a frase fechada antes."""
     if not _PLUGIN_ERROR_RE.match(text):
         return text + " Confira docs/RULES.md."
-    if text.startswith("Fonte "):
+    if text.startswith(("Source ", "Fonte ")):
         return text
     closed = text if text.rstrip().endswith((".", "!", "?")) else text.rstrip() + "."
     return f"{closed} {PLUGIN_ERROR_HINT}"

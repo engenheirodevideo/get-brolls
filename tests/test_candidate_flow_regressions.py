@@ -278,12 +278,12 @@ class FormatConflictIsActionable(unittest.TestCase):
     def test_the_interview_reference_tells_the_agent_to_align_first(self):
         body = (ROOT / "references/interview.md").read_text(encoding="utf-8")
         self.assertIn("init-rules --format reels --force", body)
-        self.assertIn("antes** de você validar", body)
+        self.assertIn("before** you validate", body)
 
     def test_the_skill_and_mirror_say_it_too(self):
         for path in SKILLS:
             text = path.read_text(encoding="utf-8")
-            self.assertIn("alinhe o `video_format` do RULES.md antes de validar", text)
+            self.assertIn("align `video_format` in RULES.md before validating", text)
 
 
 class StillBeatsAskForImages(unittest.TestCase):
@@ -384,8 +384,7 @@ class QualityDeclaresTheGuards(unittest.TestCase):
     def test_quality_declares_the_provenance_guards_and_no_version_log(self):
         text = (ROOT / "docs/QUALITY.md").read_text(encoding="utf-8")
         # QUALITY.md descreve como a versão atual é conferida: sem log de QA de versão antiga.
-        self.assertNotIn("## QA da versão", text)
-        self.assertNotIn("Histórico — QA", text)
+        self.assertNotRegex(text, r"(?im)^#+ .*\b(?:QA|history|changelog)\b")
         for guard in ("require_fetch", "signature", "validate_manifest"):
             self.assertIn(guard, text)
 

@@ -15,10 +15,10 @@ ROTEIRO = (ROOT / "references" / "roteiro.md").read_text(encoding="utf-8")
 
 class ReservationDocsTests(unittest.TestCase):
     def test_guide_names_brolls_as_the_state_folder(self):
-        self.assertIn("`brolls/` é a pasta de estado do getbrolls no projeto", GUIDE)
+        self.assertIn("`brolls/` is the state folder of getbrolls in the project", GUIDE)
 
     def test_roteiro_reference_covers_frontmatter_and_reserved_directives(self):
-        for fragment in ("`cliente`", "`estilo`", "slug", "`tags`", "ignorada", "reservad"):
+        for fragment in ("`cliente`", "`estilo`", "slug", "`tags`", "ignored", "reserved"):
             self.assertIn(fragment, ROTEIRO)
         for name in RESERVED_DIRECTIVES:
             self.assertIn(f"[{name}:", ROTEIRO)

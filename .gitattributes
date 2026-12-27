@@ -13,3 +13,5 @@ docs/BRIEF.md text eol=lf
 
 # Ouro da 2.5: bytes exatos em todo sistema (sem conversão de fim de linha).
 tests/fixtures/golden_v25/** -text
+# A project made by 2.6.5: the same rule.
+tests/fixtures/project_2_6_5/** -text

@@ -74,7 +74,7 @@ class ContactSheetRenderingTest(unittest.TestCase):
         )
         self.assertIn('<figure class="contact-sheet">', page)
         self.assertIn('<img src="previews/a-sheet.jpg"', page)
-        self.assertIn("1 = 7,0 s · 2 = 8,3 s · 3 = 9,5 s · 4 = 10,8 s", page)
+        self.assertIn("1 = 7.0 s · 2 = 8.3 s · 3 = 9.5 s · 4 = 10.8 s", page)
         self.assertIn("Os quadros do trecho (4) · grade 4×1 · corte 0:07.0–0:12.0", page)
         self.assertIn("Trecho do vídeo", page)
         self.assertNotIn("Contact sheet", page)

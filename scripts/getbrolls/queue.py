@@ -42,17 +42,23 @@ DEFAULT_MAX_PER_HOUR = 20
 DEFAULT_MAX_PER_DAY = 60
 COOLDOWN_BASE_S = 30 * 60
 COOLDOWN_CAP_S = 4 * 60 * 60
+# What `mark --reason` gets is often a message of `social.py` pasted back, in English today and in Portuguese from
+# 2.6.x: the patterns below read both. A new wording there needs its phrase here, or the batch goes on after a refusal.
 # Anchored on word boundaries and full phrases: a bare "rate" false-positives on
 # "bitrate"/"inaccurate"; require "rate limit" or "too many requests" instead.
 RATE_LIMIT_RE = re.compile(
-    r"\b(?:429|rate[\s-]?limit|too\s+many\s+requests|limite\s+de\s+requisi[çc][õo]es)\b",
+    r"\b(?:429|rate[\s-]?limit|request\s+limit|too\s+many\s+requests|limite\s+de\s+requisi[çc][õo]es)\b",
     re.IGNORECASE,
 )
+# `The source blocked the IP of this network`, `IP blocked`, `Your IP address is blocked`; the Portuguese of 2.6.x.
+_IP_BLOCK = r"blocked\s+(?:the|this|your)\s+ip|ip\s+(?:address\s+)?(?:is\s+)?blocked|bloqueou\s+o\s+ip|ip\s+bloqueado"
+# `The source requires a signed-in session`. The word "session" is needed: a local message may name a signed-in browser.
+_SIGNED_OUT = r"signed-in\s+session|sess[ãa]o\s+de\s+acesso"
 # A login wall, a challenge, a 401/403 (cause unknown until someone looks) or an explicit refusal.
 # No "recusado" or "bloqueado" alone: our own local refusals use those words and are not an access wall.
 ACCESS_REFUSED_RE = re.compile(
     r"\b(?:401|403|challenge|checkpoint|captcha|login|unauthori[sz]ed|forbidden|access\s+denied|acesso\s+negado"
-    r"|sess[ãa]o\s+de\s+acesso|bloqueou\s+o\s+ip|ip\s+bloqueado)\b",
+    rf"|{_SIGNED_OUT}|{_IP_BLOCK})\b",
     re.IGNORECASE,
 )
 # Category for the `reason_class` log field and the `stopped.class` field: a coarse bucket, never
@@ -61,13 +67,16 @@ _REFUSAL_CATEGORIES = (
     (re.compile(r"\b403\b"), "http_403"),
     (re.compile(r"\b401\b"), "http_401"),
     (re.compile(r"\bchallenge\b|\bcheckpoint\b|\bcaptcha\b", re.IGNORECASE), "challenge"),
-    (re.compile(r"\blogin\b|sess[ãa]o\s+de\s+acesso", re.IGNORECASE), "login"),
-    (re.compile(r"bloqueou\s+o\s+ip|ip\s+bloqueado", re.IGNORECASE), "ip_block"),
+    (re.compile(rf"\blogin\b|{_SIGNED_OUT}", re.IGNORECASE), "login"),
+    (re.compile(_IP_BLOCK, re.IGNORECASE), "ip_block"),
 )
 _RATE_CATEGORIES = (
     (re.compile(r"\b429\b"), "http_429"),
     (
-        re.compile(r"rate[\s-]?limit|too\s+many\s+requests|limite\s+de\s+requisi[çc][õo]es", re.IGNORECASE),
+        re.compile(
+            r"rate[\s-]?limit|request\s+limit|too\s+many\s+requests|limite\s+de\s+requisi[çc][õo]es",
+            re.IGNORECASE,
+        ),
         "rate_limit",
     ),
 )

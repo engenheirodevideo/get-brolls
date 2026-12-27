@@ -621,6 +621,13 @@ def _resolve_builtin(url, read_pages=True, referer=None):  # noqa: C901
 DIRECT_SUFFIXES = (".m3u8", ".mp4")
 
 
+# Default title of a direct link, `<label> · <host>`: (what is written now, what 2.6.x wrote). `ledger.add` reads both.
+DIRECT_LABELS = {
+    "direct_stream": ("Direct video", "Vídeo direto"),
+    "embedded_player": ("embedded player", "player embutido"),
+}
+
+
 def _direct_item(url, provider="direct_stream", ident=None, referer=None):
     """Link de vídeo num host público vira candidato do yt-dlp; `referer` é a página de onde ele veio."""
     try:
@@ -633,7 +640,7 @@ def _direct_item(url, provider="direct_stream", ident=None, referer=None):
         raise
     host = (urlsplit(url).hostname or "").lower()
     ident = ident or hashlib.sha256(url.encode()).hexdigest()[:16]
-    label = "player embutido" if provider == "embedded_player" else "Vídeo direto"
+    label = DIRECT_LABELS[provider][0]
     item = _base(provider, ident, f"{label} · {urlsplit(referer).hostname if referer else host}", url)
     item["media"]["kind"] = "video"
     item["state"] = "candidate"

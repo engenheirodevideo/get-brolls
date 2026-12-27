@@ -36,6 +36,14 @@ GENERIC_NAMES = (
     "pessoa",
     "responsável",
     "responsavel",
+    "client",
+    "customer",
+    "person",
+    "someone",
+    "you",
+    "i",
+    "owner",
+    "responsible",
 )
 
 

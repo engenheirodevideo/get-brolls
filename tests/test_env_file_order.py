@@ -403,7 +403,7 @@ class UnreadableEnvFileTests(unittest.TestCase):
         refused.assert_called_once_with(args, "IO_ERROR", "io")
         payload = caught.exception.payload
         self.assertEqual("IO_ERROR", payload["error_code"])
-        self.assertRegex(payload["message"], r"<pasta fora do projeto>/#[0-9a-f]{8} \(")
+        self.assertRegex(payload["message"], r"<folder outside the project>/#[0-9a-f]{8} \(")
         self.assertNotIn(Path(folder).name, payload["message"])
         self.assertIn("Confira as permissões e repita", payload["message"])
         self.assertNotIn("arquivo", payload["message"])

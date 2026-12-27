@@ -84,7 +84,7 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertEqual("INTERNAL_ERROR", event["error_code"])
 
     def _logged_path(self, payload):
-        """O diagnostics.jsonl que a mensagem do erro interno cita, pela marca (`$GB_HOME/…`, `<projeto>/…`),
+        """O diagnostics.jsonl que a mensagem do erro interno cita, pela marca (`$GB_HOME/…`, `<project>/…`),
         de volta ao caminho do arquivo: o `log` do envelope é que leva o caminho absoluto."""
         found = re.search(r"\(([^()]*diagnostics\.jsonl)\)\.$", payload["message"])
         self.assertIsNotNone(found, payload["message"])
@@ -95,7 +95,7 @@ class InternalErrorClassificationTests(unittest.TestCase):
     def test_error_message_names_the_log_that_was_written(self):
         # `init` numa pasta nova: a pasta nunca chega a existir, e o evento vai para o
         # diagnostics.jsonl de $GB_HOME. A mensagem tem que citar esse arquivo, não um
-        # `<projeto>/brolls/diagnostics.jsonl` que ninguém gravou.
+        # `<project>/brolls/diagnostics.jsonl` que ninguém gravou.
         def boom(args):
             raise KeyError("x")
 

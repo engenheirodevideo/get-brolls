@@ -1,0 +1,158 @@
+{
+  "type": "getbrolls-review",
+  "templateVersion": 2,
+  "project": "216515cc-93fc-45d2-8750-c920f68dc4c3",
+  "items": [
+    {
+      "id": "local:bbdecd2f2fecf3f0:shot:c02",
+      "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05",
+      "state": "approved",
+      "title": "Cápsulas usadas na pia",
+      "segment": {
+        "start_s": 0.5,
+        "end_s": 2.5,
+        "revision": 1
+      },
+      "asset_type": "video",
+      "captured_at": null,
+      "source": null,
+      "narration": "Cada cápsula custa caro e vira lixo em trinta segundos.",
+      "collection_reason": "Mostra o lixo de verdade, sem encenação.",
+      "creator": "Equipe do canal",
+      "poster": "previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg",
+      "context_poster": null,
+      "review": {
+        "state": "pending"
+      },
+      "reviewEpoch": "259c1cc82505369cd6eb410f4b68c5e2ad63c83169b43f7621b4e9e48a9c5f88",
+      "comment": "",
+      "suggestion": ""
+    },
+    {
+      "id": "local:c8c06451953218d1:shot:abertura",
+      "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa",
+      "state": "approved",
+      "title": "Xícara fumegando na cozinha",
+      "segment": {
+        "start_s": 0.0,
+        "end_s": 2.0,
+        "revision": 1
+      },
+      "asset_type": "video",
+      "captured_at": null,
+      "source": null,
+      "narration": "Você não precisa de máquina para tomar um café bom.",
+      "collection_reason": null,
+      "creator": null,
+      "poster": "previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg",
+      "context_poster": "previews/82363b07637094b8-r1-ff8e3a2b-context-poster.jpg",
+      "review": {
+        "state": "pending"
+      },
+      "reviewEpoch": "259c1cc82505369cd6eb410f4b68c5e2ad63c83169b43f7621b4e9e48a9c5f88",
+      "comment": "",
+      "suggestion": ""
+    },
+    {
+      "id": "local:18a686f55b360d9b:shot:c02",
+      "signature": "4813cfd874ad75f8fc92e9115eadaccc644f629d90142b8424c0dfa135c0ec86",
+      "state": "rejected",
+      "title": "pia.mp4",
+      "segment": {
+        "start_s": 0.0,
+        "end_s": 2.0,
+        "revision": 1
+      },
+      "asset_type": "video",
+      "captured_at": null,
+      "source": null,
+      "narration": null,
+      "collection_reason": null,
+      "creator": null,
+      "poster": "previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg",
+      "context_poster": null,
+      "review": {
+        "state": "pending"
+      },
+      "reviewEpoch": "259c1cc82505369cd6eb410f4b68c5e2ad63c83169b43f7621b4e9e48a9c5f88",
+      "comment": "Não parece uma cozinha de casa.",
+      "suggestion": ""
+    },
+    {
+      "id": "local:1c1b377f3812a279:shot:c03-a",
+      "signature": "82a861e7f351fcbb3270312570698109a3a57699cbcdca468db366dbacd438a8",
+      "state": "changes",
+      "title": "Água caindo no coador de pano",
+      "segment": {
+        "start_s": 0.0,
+        "end_s": 2.0,
+        "revision": 1
+      },
+      "asset_type": "video",
+      "captured_at": null,
+      "source": null,
+      "narration": null,
+      "collection_reason": null,
+      "creator": null,
+      "poster": "previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg",
+      "context_poster": null,
+      "review": {
+        "state": "pending"
+      },
+      "reviewEpoch": "259c1cc82505369cd6eb410f4b68c5e2ad63c83169b43f7621b4e9e48a9c5f88",
+      "comment": "Começa um segundo depois, quando a água já está caindo.",
+      "suggestion": ""
+    },
+    {
+      "id": "direct_stream:aed936d9896cd22e:shot:encerramento",
+      "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef",
+      "state": "approved",
+      "title": "Vídeo direto · videos.example.com",
+      "segment": {
+        "start_s": 1.0,
+        "end_s": 3.0,
+        "revision": 1
+      },
+      "asset_type": "video",
+      "captured_at": null,
+      "source": "https://videos.example.com/garrafa-termica.mp4",
+      "narration": null,
+      "collection_reason": null,
+      "creator": null,
+      "poster": null,
+      "context_poster": null,
+      "review": {
+        "state": "pending"
+      },
+      "reviewEpoch": "259c1cc82505369cd6eb410f4b68c5e2ad63c83169b43f7621b4e9e48a9c5f88",
+      "comment": "",
+      "suggestion": ""
+    },
+    {
+      "id": "youtube:gbFixture01:shot:passo-a-passo",
+      "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f",
+      "state": "approved",
+      "title": "Como moer café em casa",
+      "segment": {
+        "start_s": 5.0,
+        "end_s": 8.0,
+        "revision": 1
+      },
+      "asset_type": "video",
+      "captured_at": null,
+      "source": "https://www.youtube.com/watch?v=gbFixture01",
+      "narration": null,
+      "collection_reason": "Candidato de busca: correspondência visual deve ser revisada.",
+      "creator": "Canal de exemplo",
+      "poster": null,
+      "context_poster": null,
+      "review": {
+        "state": "pending"
+      },
+      "reviewEpoch": "259c1cc82505369cd6eb410f4b68c5e2ad63c83169b43f7621b4e9e48a9c5f88",
+      "comment": "",
+      "suggestion": ""
+    }
+  ],
+  "exportedAt": "2026-12-27T09:18:12.000Z"
+}

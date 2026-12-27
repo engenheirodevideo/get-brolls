@@ -118,7 +118,7 @@ class DoctorProxyTests(unittest.TestCase):
     def test_the_cli_contract_documents_the_field(self):
         text = (ROOT / "docs" / "CLI_CONTRACT.md").read_text(encoding="utf-8")
         self.assertIn("`install.proxy`", text)
-        self.assertIn("só aparece quando há variável de proxy no ambiente", text)
+        self.assertIn("appears only when there is a proxy variable in the environment", text)
         self.assertIn(HINT, text)
 
 

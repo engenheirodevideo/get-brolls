@@ -51,20 +51,20 @@ class SdkDocTests(unittest.TestCase):
         for marker in (
             "keep_signed=True",  # download_url assinado (Envato)
             "PluginError",  # a única exceção cujo texto chega à pessoa
-            "nunca vai para o cache",  # resposta de plugin fora do cache em disco
+            "never goes to the cache",  # resposta de plugin fora do cache em disco
             "C:\\",  # raízes recusadas
-            "pasta de controle de versão aninhada",
+            "nested version control folder",
             "dont_write_bytecode",
-            "tempo limite",  # sem timeout nas chamadas de plugin
+            "time limit",  # sem timeout nas chamadas de plugin
             "GIT_SSL_CAINFO",
             "route_consumed_at",
             "preview.route_stage",
             "rights.evidence",
-            "declaração auditável, não um sandbox",  # project_write roda in-process
+            "auditable declaration, not a sandbox",  # project_write roda in-process
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
-        self.assertNotIn("URL assinada dentro do JSON some.", text)
+        self.assertNotRegex(text, r"(?i)signed\s+URL\s+inside\s+the\s+JSON\s+(?:is\s+(?:removed|dropped)|disappears)\.")
 
     def test_sdk_doc_lists_every_plugin_marketplace_and_git_log_event(self):
         """Evento novo de plugin, marketplace ou fonte git só entra no código junto com o nome no SDK.md."""

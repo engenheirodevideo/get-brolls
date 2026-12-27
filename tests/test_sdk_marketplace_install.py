@@ -166,7 +166,7 @@ class InstallTests(MarketInstallCase):
     def test_the_reason_does_not_carry_the_location_prefix(self):
         self.market(self.odd_entry)
         reason = marketplace.load_index("exemplo")[1]["incompatible"][0]["reason"]
-        self.assertNotIn("Índice", reason)
+        self.assertNotIn("Index", reason)
         self.assertNotIn("plugins[", reason)
 
     @staticmethod

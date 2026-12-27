@@ -54,7 +54,7 @@ class InitBySlugRefusalTests(RecipeInitCase):
             link.symlink_to(target, target_is_directory=True)
             refused = self.init_slug()
             self.assertEqual(
-                "<cliente>/projetos/s2 é um link; o getbrolls não cria projeto através de links.", refused["error"]
+                "<client>/projetos/s2 é um link; o getbrolls não cria projeto através de links.", refused["error"]
             )
             self.assertEqual([], list(elsewhere.iterdir()))
             self.assertFalse((self.tmp / "nao-existe").exists())
@@ -64,7 +64,7 @@ class InitBySlugRefusalTests(RecipeInitCase):
         (self.client / "projetos").rmdir()
         (self.client / "projetos").write_text("x", encoding="utf-8")
         refused = self.init_slug()
-        self.assertEqual("<cliente>/projetos existe e não é uma pasta.", refused["error"])
+        self.assertEqual("<client>/projetos existe e não é uma pasta.", refused["error"])
 
     @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")
     def test_a_read_only_projetos_or_client_folder_is_a_labelled_io_error(self):
@@ -79,7 +79,7 @@ class InitBySlugRefusalTests(RecipeInitCase):
             self.assertEqual("IO_ERROR", refused["error_code"])
             self.assertNotIn(str(self.tmp), refused["error"])
             self.assertNotIn("Errno", refused["error"])
-            self.assertIn("<cliente>/projetos/s2", refused["error"])
+            self.assertIn("<client>/projetos/s2", refused["error"])
             locked.chmod(0o700)
 
 

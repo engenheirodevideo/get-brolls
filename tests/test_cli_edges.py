@@ -319,35 +319,22 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class PortugueseHelpTests(unittest.TestCase):
-    ENGLISH = ("usage:", "options:", "positional arguments:", "show this help message and exit", "show program")
+class EnglishHelpTests(unittest.TestCase):
+    PORTUGUESE = ("uso:", "opções:", "argumentos posicionais:", "mostra esta ajuda e sai")
 
-    def test_help_of_every_command_has_no_english_argparse_chrome(self):
+    def test_help_of_every_command_keeps_the_argparse_chrome(self):
         parser = cli.build_parser()
         commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
         self.assertGreaterEqual(len(commands), 40)
         for name, sub in (("", parser), *commands.items()):
             with self.subTest(command=name):
                 text = sub.format_help()
-                self.assertTrue(text.startswith("uso: "), text[:40])
-                for chrome in self.ENGLISH:
+                self.assertTrue(text.startswith(f"usage: {sub.prog} "), text[:40])
+                self.assertTrue(text.startswith(sub.format_usage()), text[:200])
+                for chrome in self.PORTUGUESE:
                     self.assertNotIn(chrome, text)
-                self.assertIn("mostra esta ajuda e sai", text)
-
-    def test_the_continuation_lines_of_the_usage_follow_the_shorter_prefix(self):
-        parser = cli.build_parser()
-        commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices
-        wrapped = 0
-        for name, sub in (("", parser), *commands.items()):
-            with self.subTest(command=name):
-                usage = sub.format_help().split("\n\n", 1)[0].split("\n")
-                if len(usage) > 1:
-                    wrapped += 1
-                    prefix = len("uso: ") + len(sub.prog) + 1
-                    self.assertEqual(usage[0].index("["), prefix)
-                    for line in usage[1:]:
-                        self.assertEqual(prefix, len(line) - len(line.lstrip()), line)
-        self.assertGreater(wrapped, 10)
+                self.assertIn("\noptions:\n", text)
+                self.assertIn("show this help message and exit", text)
 
     def test_the_usage_line_of_a_usage_error_stays_as_in_2_5(self):
         code, _, err = entry(["migrate"])

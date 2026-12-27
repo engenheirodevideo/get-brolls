@@ -107,7 +107,7 @@ class ApproveChatTests(unittest.TestCase):
 
     def test_guide_states_that_approve_needs_a_preview(self):
         guide = " ".join((ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8").split())
-        self.assertIn("`approve` recusa candidato sem prévia gerada", guide)
+        self.assertIn("`approve` refuses a candidate with no generated preview", guide)
 
     def test_single_approve_with_a_new_interval_needs_a_new_preview(self):
         """Mudar o intervalo no `approve` derruba a prévia: o trecho novo ninguém viu."""

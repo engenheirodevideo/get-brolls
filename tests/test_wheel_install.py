@@ -67,7 +67,7 @@ def versao(args, ctx):
 
 def register(api):
     done = subprocess.run([*api.cli_argv(), "--version"], capture_output=True, text=True, check=False)
-    if done.returncode != 0 or "dados: wheel" not in done.stdout:
+    if done.returncode != 0 or "data: wheel" not in done.stdout:
         raise PluginError(f"api.cli_argv() não rodou o wheel: {done.returncode} {done.stdout!r}")
     api.command("versao", versao, "Confere a CLI desta instalação")
 """
@@ -307,7 +307,7 @@ class WheelInstallTests(unittest.TestCase):
             done = self.run_argv(argv)
             self.assertEqual(0, done.returncode, _tail(done))
             self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
-            self.assertIn("dados: wheel", done.stdout)
+            self.assertIn("data: wheel", done.stdout)
 
     def test_the_hyphenated_command_is_the_same_program(self):
         script = self.venv_bin / ("get-brolls.exe" if os.name == "nt" else "get-brolls")

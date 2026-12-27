@@ -23,7 +23,7 @@ class TemplateLeftovers(unittest.TestCase):
         summary = payload["summary"]
         self.assertNotIn("válido", summary["line"])
         self.assertTrue(any("video.title" in problem for problem in summary["problems"]), summary["problems"])
-        self.assertTrue(any('"abertura"' in problem for problem in summary["problems"]), summary["problems"])
+        self.assertTrue(any('"opening"' in problem for problem in summary["problems"]), summary["problems"])
         self.assertIn("Resolva os pontos", summary["next"])
 
     def test_one_placeholder_left_behind_is_named(self):

@@ -189,7 +189,7 @@ class EveryRegexCostTests(unittest.TestCase):
             "path: reasons": fill("/Users/a: "),
             "path: reasons and parentheses": fill("(/Users/a: "),
             "path: colon joined": fill("/bin:"),
-            "path: climbs out of a label": fill("<projeto>/../a "),
+            "path: climbs out of a label": fill("<project>/../a "),
             "path: climbs out of a home": fill("~/a/../../b "),
             "path: climbs from where the text stands": fill("..\\"),
             "path: json slashes": fill("\\/a"),

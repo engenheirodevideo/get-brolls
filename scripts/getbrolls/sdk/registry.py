@@ -26,6 +26,8 @@ from .kinds import SUPPORTED_SINGULAR
 
 KINDS = SUPPORTED_SINGULAR
 HELP_MAX_CHARS = 200
+# How the text of a preset ends, before `: <url>`: the documented form first, then the one of plugins written for 2.6.x.
+PRESET_ENDINGS = ("check the source page", "verifique a página da fonte")
 
 
 def _check_name(kind: str, name: object) -> None:
@@ -185,8 +187,8 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         _check_name("preset", name)
         if type(url) is not str:
             raise RegistryError(f"Preset {name!r}: url tem que ser texto.")
-        if type(text) is not str or not text.rstrip().endswith(f"verifique a página da fonte: {url}"):
-            raise RegistryError(f'Preset {name!r}: o texto tem que terminar em "verifique a página da fonte: {url}".')
+        if type(text) is not str or not text.rstrip().endswith(tuple(f"{end}: {url}" for end in PRESET_ENDINGS)):
+            raise RegistryError(f'Preset {name!r}: o texto tem que terminar em "{PRESET_ENDINGS[0]}: {url}".')
         self._claim("preset", name, owner)
         self._items["preset"][name] = Preset(name, url, text)
         self._owners["preset"][name] = owner

@@ -29,7 +29,7 @@ WARNING_LITERAL = re.compile(r'"code":\s*"([A-Z][A-Z0-9_]*)"')
 ERROR_LITERAL = re.compile(r'"error_code":\s*"([A-Z][A-Z0-9_]*)"')
 # `Refusal("…", reason_code="NOME")`: o motivo é sempre um argumento nomeado e literal.
 REASON_LITERAL = re.compile(r'reason_code="([A-Z][A-Z0-9_]*)"')
-REASON_SECTION = "Motivos de recusa (`reason_code`)"
+REASON_SECTION = "Refusal reasons (`reason_code`)"
 # Motivo do `command_refused` de um `.env`: o `reason=` de um `UsageError` ou o que
 # `_log_early_refusal` recebe direto.
 ENV_REASON = re.compile(r'(?:reason=|_log_early_refusal\(args, "[A-Z_]+", )"(env_[a-z_]+)"')
@@ -125,7 +125,7 @@ class ExitAndErrorCodes(unittest.TestCase):
     def test_every_exit_code_has_its_row_and_no_row_is_invented(self):
         rows = {
             (match[1], match[2])
-            for match in re.finditer(r"^\| `(\d+)` \| `([a-z]+)` \|", section("Códigos de saída"), re.MULTILINE)
+            for match in re.finditer(r"^\| `(\d+)` \| `([a-z]+)` \|", section("Exit codes"), re.MULTILINE)
         }
         expected = {(str(code), name) for code, name, _meaning in cli.EXIT_CODES}
         self.assertEqual(expected, rows)
@@ -133,7 +133,7 @@ class ExitAndErrorCodes(unittest.TestCase):
     def test_every_error_code_has_its_row_with_the_right_exit(self):
         rows = {
             match[1]: int(match[2])
-            for match in re.finditer(r"^\| `([A-Z_]+)` \| `(\d+)` \|", section("Códigos de erro"), re.MULTILINE)
+            for match in re.finditer(r"^\| `([A-Z_]+)` \| `(\d+)` \|", section("Error codes"), re.MULTILINE)
         }
         self.assertEqual(set(capabilities.ERROR_CODES), set(rows))
         for code, exit_code in rows.items():
@@ -149,16 +149,16 @@ class ExitAndErrorCodes(unittest.TestCase):
 
 class Warnings(unittest.TestCase):
     def test_every_warning_code_in_the_code_is_documented(self):
-        documented = set(code_cells(section("Avisos (`warnings`)")))
+        documented = set(code_cells(section("Warnings (`warnings`)")))
         missing = sorted(warning_codes_in_code() - documented)
         self.assertEqual([], missing)
 
     def test_no_documented_warning_is_invented(self):
-        documented = set(code_cells(section("Avisos (`warnings`)")))
+        documented = set(code_cells(section("Warnings (`warnings`)")))
         self.assertEqual([], sorted(documented - warning_codes_in_code()))
 
     def test_analysis_problem_codes_are_named(self):
-        text = section("Avisos (`warnings`)")
+        text = section("Warnings (`warnings`)")
         for code in ANALYSIS_PROBLEMS:
             with self.subTest(code=code):
                 self.assertIn(f"`{code}`", text)
@@ -174,7 +174,7 @@ class EnvRefusalReasons(unittest.TestCase):
         for name in ENV_REASON_SOURCES:
             reasons.update(ENV_REASON.findall((SOURCES / name).read_text(encoding="utf-8")))
         self.assertIn("env_missing", reasons)
-        text = section("Saída: stdout e stderr")
+        text = section("Output: stdout and stderr")
         for reason in sorted(reasons):
             with self.subTest(reason=reason):
                 self.assertIn(f"`{reason}`", text)
@@ -185,7 +185,7 @@ class RealErrors(unittest.TestCase):
         result = run_cli("status", "--projetc", "x")
         self.assertEqual(cli.EXIT_USAGE_ERROR, result.returncode)
         payload = json.loads(result.stderr.strip().splitlines()[-1])
-        example = re.search(r"```json\n(.+?)\n\s*```", section("Erro de uso"), re.DOTALL)
+        example = re.search(r"```json\n(.+?)\n\s*```", section("Usage error"), re.DOTALL)
         assert example is not None
         documented = json.loads(example[1])
         self.assertEqual(set(documented), set(payload))
@@ -199,7 +199,7 @@ class RealErrors(unittest.TestCase):
         self.assertEqual(cli.EXIT_USAGE_ERROR, result.returncode)
         payload = json.loads(result.stderr.strip().splitlines()[-1])
         sentence = re.search(
-            r"antes do comando começar \(.*?\) sai com exatamente (.+?)\.\s", section("Erro de operação"), re.DOTALL
+            r"before the command starts \(.*?\) comes out with exactly (.+?)\.\s", section("Operation error"), re.DOTALL
         )
         self.assertIsNotNone(sentence, "frase do erro antes do comando")
         assert sentence is not None
@@ -210,7 +210,7 @@ class RealErrors(unittest.TestCase):
             result = run_cli("approve", "--candidate", "nope", "--by", "x", "--project", Path(tmp) / "p")
         self.assertEqual(cli.EXIT_OPERATION_ERROR, result.returncode)
         payload = json.loads(result.stderr.strip().splitlines()[-1])
-        documented = set(code_cells(section("Erro de operação")))
+        documented = set(code_cells(section("Operation error")))
         self.assertLessEqual(set(payload), documented)
         self.assertNotIn("traceback", payload)
         self.assertNotIn("repr", payload)
@@ -219,13 +219,13 @@ class RealErrors(unittest.TestCase):
 
 class ReadOnlyAndQuiet(unittest.TestCase):
     def test_every_read_only_command_is_listed(self):
-        text = section("O que só lê")
+        text = section("Read-only commands")
         for command in runtime.READ_ONLY_COMMANDS:
             with self.subTest(command=command):
                 self.assertRegex(text, rf"(?m)^\| `{re.escape(command)}` \|", command)
 
     def test_every_read_only_action_is_listed_under_its_command(self):
-        text = section("O que só lê")
+        text = section("Read-only commands")
         for command, action in sorted(runtime.READ_ONLY_ACTIONS):
             with self.subTest(command=command, action=action):
                 row = re.search(rf"^\| `{re.escape(command)}` \| (.+) \|$", text, re.MULTILINE)
@@ -234,7 +234,7 @@ class ReadOnlyAndQuiet(unittest.TestCase):
                 self.assertIn(f"`{action}`", row[1])
 
     def test_quiet_error_commands_are_named(self):
-        text = section("Erro de operação")
+        text = section("Operation error")
         for command in runtime.QUIET_ERROR_COMMANDS:
             with self.subTest(command=command):
                 self.assertIn(f"`{command}`", text)
@@ -242,7 +242,7 @@ class ReadOnlyAndQuiet(unittest.TestCase):
 
 class EnvironmentAndCapabilities(unittest.TestCase):
     def test_every_core_variable_is_listed(self):
-        text = section("Variáveis de ambiente")
+        text = section("Environment variables")
         for key in sorted(config.KEYS | config.PROCESS_ONLY_KEYS):
             with self.subTest(key=key):
                 self.assertIn(f"`{key}`", text)
@@ -259,10 +259,10 @@ class EnvironmentAndCapabilities(unittest.TestCase):
                 self.assertIn(f"`{key}`", text)
 
     def test_env_file_order_and_alias_prefix_are_stated(self):
-        text = section("Precedência: `.env`, perfil e padrão")
+        text = section("Precedence: `.env`, profile and default")
         order = [text.index(marker) for marker in ("`--env-file", "`GB_ENV_FILE`", "checkout", "`$GB_HOME/.env`")]
         self.assertEqual(sorted(order), order)
-        variables = section("Variáveis de ambiente")
+        variables = section("Environment variables")
         self.assertNotIn("`GETBROLLS_X`", variables)
         self.assertIn("`GETBROLLS_CACHE_DIR`", variables)
 
@@ -301,7 +301,7 @@ class ReasonCodes(unittest.TestCase):
             self.assertEqual({"cli.py": [1], "sdk/errors.py": [1]}, loose_refusals_under(root))
 
     def test_the_operation_error_table_names_reason_code(self):
-        self.assertIn("| `reason_code` |", section("Erro de operação"))
+        self.assertIn("| `reason_code` |", section("Operation error"))
         self.assertIn("INVALID_DATA", section(REASON_SECTION))
 
 

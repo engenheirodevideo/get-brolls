@@ -708,8 +708,8 @@ class BriefDocumentationTests(unittest.TestCase):
         case = ROOT / "eval/corpus/brief-lazy-interview.md"
         self.assertTrue(case.is_file())
         body = case.read_text(encoding="utf-8")
-        self.assertIn("## Roteiro", body)
-        self.assertIn("## Gabarito", body)
+        self.assertIn("## Script", body)
+        self.assertIn("## Answer key", body)
         self.assertIn("stock", body)
 
 

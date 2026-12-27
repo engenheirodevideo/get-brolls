@@ -228,13 +228,13 @@ def _outside(path, root):
 
 
 def _place(project, origin, root):
-    """Pasta de componentes para uma mensagem: `<projeto>/…`, `<cliente>/…` ou `$GB_HOME/…`.
+    """Pasta de componentes para uma mensagem: `<project>/…`, `<client>/…` ou `$GB_HOME/…`.
 
-    A origem diz de quem é a pasta (`component_roots`): a do cliente é `<cliente>/assets/<tipo>`,
+    A origem diz de quem é a pasta (`component_roots`): a do cliente é `<client>/assets/<tipo>`,
     sem consultar o cliente de novo; nada aqui lê arquivo nem troca o erro de quem chama."""
     from . import labels  # local, como em `project_client`
 
-    extra = [(root.parent.parent, "<cliente>")] if origin == "client" else []
+    extra = [(root.parent.parent, "<client>")] if origin == "client" else []
     return labels.shown(root, project=project, extra=extra)
 
 

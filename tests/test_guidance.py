@@ -153,7 +153,7 @@ class Guidance(unittest.TestCase):
         self.assertEqual("inspect", action["step"])
         self.assertIn("inspect --project", action["command"])
         self.assertIn("youtube:abc", action["command"])
-        self.assertIn("--query NARRACAO_OU_ALVO", action["command"])
+        self.assertIn("--query NARRATION_OR_TARGET", action["command"])
         self.assertFalse(action["blocking_human"])
         # Com a duração conhecida, a escada volta ao degrau da prévia.
         known = dict(LADDER_STATES["inspect"], duration_unknown=0)

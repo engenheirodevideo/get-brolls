@@ -102,8 +102,14 @@ _MARKDOWN_SIGNIFICANT = re.compile(r"([\\`*_\[\]()<>!|%~=#${}])")
 # Autolink sem `<>`: só o gatilho é quebrado (`https\://`, `www\.`).
 _AUTOLINK_SCHEME = re.compile(r"://")
 _AUTOLINK_WWW = re.compile(r"(?i)\b(www)\.")
-# Prefixos que o core escreve na frente de um texto de plugin guardado como evidência.
-_PLUGIN_EVIDENCE_PREFIXES = ("Licença registrada pelo plugin ", "Condições informadas pelo plugin ")
+# Prefixes that the core writes in front of a plugin text stored as evidence (the labels of `sdk.guard`), then the ones
+# that 2.6.x wrote, read forever. What follows any of them is escaped.
+_PLUGIN_EVIDENCE_PREFIXES = (
+    "License recorded by the plugin ",
+    "Conditions reported by the plugin ",
+    "Licença registrada pelo plugin ",
+    "Condições informadas pelo plugin ",
+)
 
 
 def inert(value, plugin):

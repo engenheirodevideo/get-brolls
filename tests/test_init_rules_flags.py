@@ -125,8 +125,8 @@ class InitRulesFlagTests(unittest.TestCase):
                 tmp,
             )
             raw = (Path(tmp) / "RULES.md").read_text(encoding="utf-8")
-            self.assertIn("# Regras do usuário", raw)
-            self.assertIn("## O que você decide", raw)
+            self.assertIn("# User rules", raw)
+            self.assertIn("## What you decide", raw)
             self.assertEqual(1, raw.count("```json"))
             rules = load_rules(tmp)
             self.assertEqual("user_declaration", rules["copyright"]["mode"])

@@ -13,12 +13,13 @@ escreve, numa passada só, a versão nova em:
 - `.claude-plugin/marketplace.json` (`plugins[0].version`);
 - `SKILL.md` (`metadata.version` e `metadata.updated`);
 - `README.pt-BR.md` / `README.md` (badge: URL e `alt`);
-- `docs/QUALITY.md` (título `# Qualidade e evidências — GET B-ROLLS <v>`);
-- `docs/MANUAL.md` (linha `Versão <v>.` do começo);
+- `docs/QUALITY.md` (título `# Quality and evidence: GET B-ROLLS <v>`);
+- `docs/MANUAL.md` (linha `Version <v>.` do começo) e `docs/MANUAL.pt-BR.md` (linha `Versão <v>.`; a nota
+  "conferida com a versão" dele fica como está: quem revisa a tradução é que a muda);
 - as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.pt-BR.md`,
-  `README.md`, `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`,
+  `README.md`, `AGENTS.md`, `docs/GUIDE.md`, `docs/MANUAL.md` e `docs/MANUAL.pt-BR.md`,
   o `requires = "==<v>"` do exemplo do `docs/GUIDE.md` e a saída
-  `getbrolls <v> (Python …` de exemplo do `docs/MANUAL.md`;
+  `getbrolls <v> (Python …` de exemplo dos dois manuais;
 - `schemas/*.schema.json` (`$id` de cada schema publicado, apontando para a tag
   `v<v>` em `SCHEMA_ID_BASE`; todo arquivo que casar com o glob entra);
 - `skills/get-brolls/SKILL.md`, regerado chamando `gen_skill_mirror.py`;
@@ -238,8 +239,8 @@ def _write_readme_en(root: Path, version: str, _date_str: str) -> None:
 # -- docs/QUALITY.md --------------------------------------------------
 
 
-_QUALITY_TITLE_RE = re.compile(r"^# Qualidade e evidências — GET B-ROLLS (\d+\.\d+\.\d+)$", re.MULTILINE)
-_QUALITY_TITLE_SUB_RE = re.compile(r"^(# Qualidade e evidências — GET B-ROLLS )\d+\.\d+\.\d+$", re.MULTILINE)
+_QUALITY_TITLE_RE = re.compile(r"^# Quality and evidence: GET B-ROLLS (\d+\.\d+\.\d+)$", re.MULTILINE)
+_QUALITY_TITLE_SUB_RE = re.compile(r"^(# Quality and evidence: GET B-ROLLS )\d+\.\d+\.\d+$", re.MULTILINE)
 
 
 def _quality_md_path(root: Path) -> Path:
@@ -260,26 +261,33 @@ def _write_quality_md(root: Path, version: str, _date_str: str) -> None:
     _write(path, text)
 
 
-_MANUAL_VERSION_RE = re.compile(r"^Versão (\d+\.\d+\.\d+)\.", re.MULTILINE)
-_MANUAL_VERSION_SUB_RE = re.compile(r"^(Versão )\d+\.\d+\.\d+(\.)", re.MULTILINE)
+_MANUAL_VERSION_RE = re.compile(r"^(?:Version|Versão) (\d+\.\d+\.\d+)\.", re.MULTILINE)
+_MANUAL_VERSION_SUB_RE = re.compile(r"^((?:Version|Versão) )\d+\.\d+\.\d+(\.)", re.MULTILINE)
 
 
-def _manual_md_path(root: Path) -> Path:
-    return root / "docs" / "MANUAL.md"
-
-
-def _check_manual_md(root: Path, version: str) -> bool:
-    match = _MANUAL_VERSION_RE.search(_read(_manual_md_path(root)))
+def _check_manual(path: Path, version: str) -> bool:
+    match = _MANUAL_VERSION_RE.search(_read(path))
     return bool(match) and match.group(1) == version
 
 
-def _write_manual_md(root: Path, version: str, _date_str: str) -> None:
-    path = _manual_md_path(root)
+def _write_manual(path: Path, version: str) -> None:
     text = _read(path)
     text, count = _MANUAL_VERSION_SUB_RE.subn(rf"\g<1>{version}\g<2>", text)
     if count != 1:
         raise ValueError(f"linha de versão não encontrada em {path}")
     _write(path, text)
+
+
+def manual_targets() -> list[Target]:
+    """O manual em inglês e a versão dele em português."""
+    return [
+        Target(
+            rel,
+            lambda r, v, rel=rel: _check_manual(r / rel, v),
+            lambda r, v, _d, rel=rel: _write_manual(r / rel, v),
+        )
+        for rel in ("docs/MANUAL.md", "docs/MANUAL.pt-BR.md")
+    ]
 
 
 # -- referências de instalação presas à versão (plugin, clone, exemplos) ---------------------
@@ -303,6 +311,7 @@ REFERENCE_FILES = {
     "AGENTS.md": ("plugin",),
     "docs/GUIDE.md": ("plugin", "clone", "requires"),
     "docs/MANUAL.md": ("plugin", "clone", "saida"),
+    "docs/MANUAL.pt-BR.md": ("plugin", "clone", "saida"),
 }
 
 
@@ -496,7 +505,7 @@ TARGETS: list[Target] = [
     Target("README.pt-BR.md", _check_readme_pt, _write_readme_pt),
     Target("README.md", _check_readme_en, _write_readme_en),
     Target("docs/QUALITY.md", _check_quality_md, _write_quality_md),
-    Target("docs/MANUAL.md", _check_manual_md, _write_manual_md),
+    *manual_targets(),
     *reference_targets(),
 ]
 # A regeneração do espelho depende do SKILL.md já escrito; roda por último tanto na

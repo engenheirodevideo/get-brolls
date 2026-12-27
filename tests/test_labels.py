@@ -51,8 +51,8 @@ class LabelsTests(unittest.TestCase):
         client = self.tmp / "clientes" / "acme"
         client.mkdir(parents=True)
         cases = {
-            self.project / "brolls" / "review.html": "<projeto>/brolls/review.html",
-            client / "templates": "<cliente>/templates",
+            self.project / "brolls" / "review.html": "<project>/brolls/review.html",
+            client / "templates": "<client>/templates",
             self.gbhome / "clients.json": "$GB_HOME/clients.json",
             self.gbhome / "cache" / "x": "$GB_CACHE_DIR/x",
             self.temp / "gb-digest-1": "$TMPDIR/gb-digest-1",
@@ -60,46 +60,46 @@ class LabelsTests(unittest.TestCase):
         }
         for path, expected in cases.items():
             with self.subTest(path=path.name):
-                self.assertEqual(expected, labels.shown(path, project=self.project, extra=[(client, "<cliente>")]))
+                self.assertEqual(expected, labels.shown(path, project=self.project, extra=[(client, "<client>")]))
 
     def test_outside_every_folder_only_the_name_is_left(self):
         elsewhere = Path(self.tmp.anchor) / "gb-disco-externo" / "clip.mp4"
         # The name of a file outside every known folder can be a client's: a hash and the extension.
         shown = labels.shown(elsewhere, project=self.project)
-        self.assertRegex(shown, r"^<pasta fora do projeto>/#[0-9a-f]{8}\.mp4$")
+        self.assertRegex(shown, r"^<folder outside the project>/#[0-9a-f]{8}\.mp4$")
         self.assertEqual(shown, labels.shown(elsewhere, project=self.project))
-        self.assertEqual("<pasta fora do projeto>", labels.shown(Path(self.tmp.anchor)))
+        self.assertEqual("<folder outside the project>", labels.shown(Path(self.tmp.anchor)))
 
     def test_what_is_not_a_path_comes_back_as_it_came(self):
         self.assertEqual("None", labels.shown(None))
         self.assertEqual("", labels.shown(""))
-        self.assertIsNone(labels._paths.label("a\0b", [(self.project, "<projeto>")]))
-        self.assertIsNone(labels._paths.label(None, [(self.project, "<projeto>")]))
+        self.assertIsNone(labels._paths.label("a\0b", [(self.project, "<project>")]))
+        self.assertIsNone(labels._paths.label(None, [(self.project, "<project>")]))
 
     def test_a_folder_that_neither_stats_nor_resolves_is_compared_as_written(self):
         missing = self.tmp / "ainda-nao-existe"
         with patch.object(Path, "resolve", side_effect=RuntimeError("symlink loop")):
-            self.assertEqual("<projeto>/x", labels._paths.label(missing / "x", [(missing, "<projeto>")]))
+            self.assertEqual("<project>/x", labels._paths.label(missing / "x", [(missing, "<project>")]))
 
     def test_the_project_of_the_running_command_is_the_default(self):
         with patch("getbrolls.logs.project_root", return_value=self.project):
-            self.assertEqual("<projeto>/brolls", labels.shown(self.project / "brolls"))
+            self.assertEqual("<project>/brolls", labels.shown(self.project / "brolls"))
 
     def test_free_text_gets_every_folder_replaced_at_path_boundaries(self):
         real = Path(os.path.realpath(self.project))
         message = f"falhou em {real}/brolls/x.json e {self.gbhome}/plugins.json; {real}2 fica"
         out = labels.text(message, project=self.project)
-        # `video2` is another folder, not `<projeto>2`: outside every anchor, so hidden to the end of the line.
-        expected = r"^falhou em <projeto>/brolls/x\.json e \$GB_HOME/plugins\.json; "
-        self.assertRegex(out, expected + r"<pasta fora do projeto>/#[0-9a-f]{8}$")
+        # `video2` is another folder, not `<project>2`: outside every anchor, so hidden to the end of the line.
+        expected = r"^falhou em <project>/brolls/x\.json e \$GB_HOME/plugins\.json; "
+        self.assertRegex(out, expected + r"<folder outside the project>/#[0-9a-f]{8}$")
 
     def test_free_text_names_a_folder_inside_another_by_the_deeper_one(self):
-        # `$GB_HOME` inside the project: replacing the project first would leave `<projeto>/gbh/a`.
+        # `$GB_HOME` inside the project: replacing the project first would leave `<project>/gbh/a`.
         nested = self.project / "gbh"
         nested.mkdir()
         with patch.dict(os.environ, {"GB_HOME": str(nested)}):
             self.assertEqual(
-                "$GB_HOME/a e <projeto>/b", labels.text(f"{nested}/a e {self.project}/b", project=self.project)
+                "$GB_HOME/a e <project>/b", labels.text(f"{nested}/a e {self.project}/b", project=self.project)
             )
 
     def test_free_text_with_the_unresolved_spelling_of_a_resolved_folder(self):
@@ -108,7 +108,7 @@ class LabelsTests(unittest.TestCase):
         if not str(real).startswith(("/private/var/", "/private/tmp/")):
             self.skipTest("só no macOS a pasta temporária passa por /private")
         typed = str(real).removeprefix("/private")
-        self.assertEqual("em <projeto>/x", labels.text(f"em {typed}/x", project=real))
+        self.assertEqual("em <project>/x", labels.text(f"em {typed}/x", project=real))
 
     def test_a_name_that_goes_on_past_the_folder_is_another_folder(self):
         gbh = self.gbhome
@@ -118,7 +118,7 @@ class LabelsTests(unittest.TestCase):
                     # Another folder, not `$GB_HOME 2026/outro`: outside every anchor, so by its hash.
                     out = labels.text(f"falhou em {other}")
                     self.assertNotIn("$GB_HOME", out)
-                    self.assertTrue(out.startswith("falhou em <pasta fora do projeto>/#"), out)
+                    self.assertTrue(out.startswith("falhou em <folder outside the project>/#"), out)
                     self.assert_no_machine_path(out)
             for text, expected in (
                 (f"{gbh}: Permission denied", "$GB_HOME: Permission denied"),
@@ -132,28 +132,28 @@ class LabelsTests(unittest.TestCase):
     def test_an_existing_sibling_whose_name_starts_with_the_folder_is_left_alone(self):
         sibling = Path(f"{self.project} 2")
         sibling.mkdir()
-        # Not `<projeto> 2`: the sibling is another folder, outside every anchor here, so only its hash shows.
+        # Not `<project> 2`: the sibling is another folder, outside every anchor here, so only its hash shows.
         for text in (f"em {sibling}", f"em {sibling}, e"):
             with self.subTest(text=text):
                 out = labels.text(text, project=self.project)
-                self.assertNotIn("<projeto>", out)
-                self.assertTrue(out.startswith("em <pasta fora do projeto>/#"), out)
+                self.assertNotIn("<project>", out)
+                self.assertTrue(out.startswith("em <folder outside the project>/#"), out)
                 self.assert_no_machine_path(out)
-        self.assertEqual("em <projeto>, e", labels.text(f"em {self.project}, e", project=self.project))
+        self.assertEqual("em <project>, e", labels.text(f"em {self.project}, e", project=self.project))
 
     def test_a_name_in_nfd_matches_the_same_name_in_nfc(self):
         import unicodedata  # pylint: disable=import-outside-toplevel
 
         nfc = self.tmp / unicodedata.normalize("NFC", "Vídeos-novos")  # not created: compared as text
         nfd = str(self.tmp / unicodedata.normalize("NFD", "Vídeos-novos"))
-        self.assertEqual("<projeto>/x", labels._paths.label(nfd + "/x", [(nfc, "<projeto>")]))
-        self.assertEqual("em <projeto>/x", labels.text(f"em {nfd}/x", project=nfc))
+        self.assertEqual("<project>/x", labels._paths.label(nfd + "/x", [(nfc, "<project>")]))
+        self.assertEqual("em <project>/x", labels.text(f"em {nfd}/x", project=nfc))
 
     def test_reason_of_an_os_error_is_the_system_text_only(self):
         error = PermissionError(errno.EACCES, "Permission denied", str(self.project / "x"))
         self.assertEqual("Permission denied", labels.reason(error))
         self.assertEqual("OSError", labels.reason(OSError()))
-        self.assertEqual("<projeto>/x ruim", labels.reason(ValueError(f"{self.project}/x ruim"), project=self.project))
+        self.assertEqual("<project>/x ruim", labels.reason(ValueError(f"{self.project}/x ruim"), project=self.project))
 
     def test_os_message_gives_the_reason_in_portuguese_and_the_advice_of_the_errno(self):
         cases = {
@@ -169,7 +169,7 @@ class LabelsTests(unittest.TestCase):
             with self.subTest(errno=code):
                 strerror = os.strerror(code)
                 named = labels.os_message(OSError(code, strerror, str(self.project / "x")), project=self.project)
-                self.assertEqual(f"Não consegui acessar <projeto>/x ({reason or strerror}). {advice} e repita.", named)
+                self.assertEqual(f"Não consegui acessar <project>/x ({reason or strerror}). {advice} e repita.", named)
                 bare = labels.os_message(OSError(code, strerror))
                 self.assertEqual(f"Erro de E/S ({reason or strerror}). {advice} e repita.", bare)
 
@@ -220,8 +220,8 @@ class LinkedSpellingTests(unittest.TestCase):
     def test_the_project_is_recognised_in_both_spellings(self):
         for label, held, named in self.pairings("video"):
             with self.subTest(label):
-                self.assertEqual("<projeto>/a.mp4", labels.shown(named / "a.mp4", project=held))
-                self.assertEqual("em <projeto>/a.mp4", labels.text(f"em {named}/a.mp4", project=held))
+                self.assertEqual("<project>/a.mp4", labels.shown(named / "a.mp4", project=held))
+                self.assertEqual("em <project>/a.mp4", labels.text(f"em {named}/a.mp4", project=held))
                 self.assertNotIn("gb-linked-", labels.for_log(f"em {named}/a.mp4", project=held))
                 self.assertNotIn(
                     "gb-linked-", labels.message_of(FileNotFoundError(2, "x", str(named / "a.mp4")), project=held)
@@ -230,10 +230,10 @@ class LinkedSpellingTests(unittest.TestCase):
 
 class TypedSpellingTests(unittest.TestCase):
     """The folder the person typed for `--project` can be another spelling of the same folder (a link, or on
-    Windows the 8.3 short name of a long folder): it is still `<projeto>`, and the rest of the sentence survives."""
+    Windows the 8.3 short name of a long folder): it is still `<project>`, and the rest of the sentence survives."""
 
     SENTENCE = "Projeto não encontrado em {}; nenhum arquivo foi criado."
-    EXPECTED = "Projeto não encontrado em <projeto>; nenhum arquivo foi criado."
+    EXPECTED = "Projeto não encontrado em <project>; nenhum arquivo foi criado."
 
     def setUp(self):
         self.addCleanup(labels.forget_typed_project)
@@ -279,7 +279,7 @@ class TypedSpellingTests(unittest.TestCase):
         with patch.object(os.path, "realpath", expand):
             labels.note_typed_project(str(short), short)
             self.assertEqual(self.EXPECTED, labels.text(self.SENTENCE.format(short), project=long_))
-            self.assertEqual("<projeto>/a.mp4", labels.text(f"{short}/a.mp4", project=long_))
+            self.assertEqual("<project>/a.mp4", labels.text(f"{short}/a.mp4", project=long_))
             self.assertEqual(self.EXPECTED, labels.for_log(self.SENTENCE.format(short), project=long_))
 
     def test_a_typed_folder_that_is_another_folder_is_not_the_project(self):
@@ -288,7 +288,7 @@ class TypedSpellingTests(unittest.TestCase):
         project.mkdir()
         labels.note_typed_project(str(other), other)
         shown = labels.text(self.SENTENCE.format(other), project=project)
-        self.assertNotIn("<projeto>", shown)
+        self.assertNotIn("<project>", shown)
         self.assertNotIn("outra", shown)
 
     def test_a_typed_folder_under_the_home_that_is_not_the_project_is_shown_with_the_tilde(self):
@@ -304,7 +304,7 @@ class TypedSpellingTests(unittest.TestCase):
     def test_without_a_typed_project_nothing_changes(self):
         project = self.tmp / "video"
         project.mkdir()
-        self.assertEqual("<projeto>/a.mp4", labels.text(f"{project}/a.mp4", project=project))
+        self.assertEqual("<project>/a.mp4", labels.text(f"{project}/a.mp4", project=project))
 
 
 class OutsideStopsAtASemicolonTests(unittest.TestCase):
@@ -417,29 +417,29 @@ class WindowsSpellingTests(unittest.TestCase):
     PROJECT = r"C:\Dados\reviewer\proj"
 
     def swapped(self, text, **options):
-        return labels._paths.replace_spellings(text, {self.PROJECT}, "<projeto>", slashes=True, **options)
+        return labels._paths.replace_spellings(text, {self.PROJECT}, "<project>", slashes=True, **options)
 
     def test_the_names_after_a_windows_folder_follow_the_label_with_a_slash(self):
-        self.assertEqual("em <projeto>/brolls", self.swapped(r"em C:\Dados\reviewer\proj\brolls"))
+        self.assertEqual("em <project>/brolls", self.swapped(r"em C:\Dados\reviewer\proj\brolls"))
         self.assertEqual(
-            "em <projeto>/brolls e <projeto>/a/b.mp4.",
+            "em <project>/brolls e <project>/a/b.mp4.",
             self.swapped(r"em C:\Dados\reviewer\proj\brolls e C:\Dados\reviewer\proj\a\b.mp4."),
         )
-        self.assertEqual("(<projeto>/a/b)", self.swapped(r"(C:\Dados\reviewer\proj\a/b)"))
-        self.assertEqual("<projeto>", self.swapped(self.PROJECT))
-        self.assertEqual("<projeto>\\", self.swapped(self.PROJECT + "\\"))  # no name after it: nothing to follow
+        self.assertEqual("(<project>/a/b)", self.swapped(r"(C:\Dados\reviewer\proj\a/b)"))
+        self.assertEqual("<project>", self.swapped(self.PROJECT))
+        self.assertEqual("<project>\\", self.swapped(self.PROJECT + "\\"))  # no name after it: nothing to follow
 
     def test_the_tail_is_found_in_the_json_and_slash_spellings_too(self):
         self.assertEqual(
-            '{"p": "<projeto>/brolls"}', self.swapped('{"p": "C:\\\\Dados\\\\reviewer\\\\proj\\\\brolls"}')
+            '{"p": "<project>/brolls"}', self.swapped('{"p": "C:\\\\Dados\\\\reviewer\\\\proj\\\\brolls"}')
         )
-        self.assertEqual("<projeto>/brolls", self.swapped(r"C:/Dados/reviewer/proj\brolls"))
+        self.assertEqual("<project>/brolls", self.swapped(r"C:/Dados/reviewer/proj\brolls"))
 
     def test_a_tail_stops_at_a_blank_a_quote_or_a_separator_that_is_not_a_backslash(self):
-        self.assertEqual("<projeto>/pasta com espaço", self.swapped(r"C:\Dados\reviewer\proj\pasta com espaço"))
-        self.assertEqual("'<projeto>/a'", self.swapped(r"'C:\Dados\reviewer\proj\a'"))
-        self.assertEqual("<projeto>/a: falhou", self.swapped(r"C:\Dados\reviewer\proj\a: falhou"))
-        self.assertEqual("<projeto>/a/b", self.swapped(r"C:\Dados\reviewer\proj\a/b"))
+        self.assertEqual("<project>/pasta com espaço", self.swapped(r"C:\Dados\reviewer\proj\pasta com espaço"))
+        self.assertEqual("'<project>/a'", self.swapped(r"'C:\Dados\reviewer\proj\a'"))
+        self.assertEqual("<project>/a: falhou", self.swapped(r"C:\Dados\reviewer\proj\a: falhou"))
+        self.assertEqual("<project>/a/b", self.swapped(r"C:\Dados\reviewer\proj\a/b"))
 
     def test_another_folder_with_the_same_start_is_left_alone(self):
         for other in (
@@ -451,35 +451,35 @@ class WindowsSpellingTests(unittest.TestCase):
                 self.assertEqual(other, self.swapped(other))
 
     def test_a_windows_folder_in_another_case_is_found_when_asked(self):
-        self.assertEqual("<projeto>/Brolls", self.swapped(r"c:\dados\REVIEWER\Proj\Brolls", ignore_case=True))
+        self.assertEqual("<project>/Brolls", self.swapped(r"c:\dados\REVIEWER\Proj\Brolls", ignore_case=True))
 
     def test_a_posix_folder_followed_by_a_backslash_is_not_a_windows_tail(self):
-        out = labels._paths.replace_spellings(r"/x/proj\a", {"/x/proj"}, "<projeto>")
-        self.assertEqual(r"<projeto>\a", out)
+        out = labels._paths.replace_spellings(r"/x/proj\a", {"/x/proj"}, "<project>")
+        self.assertEqual(r"<project>\a", out)
 
     def test_a_json_escape_after_the_folder_is_not_a_path_name(self):
         """In JSON text a `\\n`, `\\t`, `\\"` or `\\u00e9` after the path is an escape, not a folder."""
         for after in ("\nsecond line", "\tcol", ' "q"', "\u00e9x", "fim\n"):
             with self.subTest(after=after):
                 line = json.dumps({"e": self.PROJECT + "\\brolls\\a.mp4" + after})
-                expected = json.dumps({"e": "<projeto>/brolls/a.mp4" + after})
+                expected = json.dumps({"e": "<project>/brolls/a.mp4" + after})
                 self.assertEqual(expected, self.swapped(line))
 
     def test_a_plain_windows_folder_named_like_an_escape_is_still_a_folder(self):
-        self.assertEqual("em <projeto>/new/tmp/a", self.swapped(r"em C:\Dados\reviewer\proj\new\tmp\a"))
-        self.assertEqual("<projeto>/nome/uni", self.swapped(r"C:\Dados\reviewer\proj\nome\uni"))
+        self.assertEqual("em <project>/new/tmp/a", self.swapped(r"em C:\Dados\reviewer\proj\new\tmp\a"))
+        self.assertEqual("<project>/nome/uni", self.swapped(r"C:\Dados\reviewer\proj\nome\uni"))
 
     def test_a_folder_whose_name_starts_with_u_is_a_folder_not_a_unicode_escape(self):
         project = r"C:\Dados\usuarios\reviewer"
-        out = labels._paths.replace_spellings(project + r"\x.mp4", {project}, "<projeto>", slashes=True)
-        self.assertEqual("<projeto>/x.mp4", out)
+        out = labels._paths.replace_spellings(project + r"\x.mp4", {project}, "<project>", slashes=True)
+        self.assertEqual("<project>/x.mp4", out)
         out = labels._paths.replace_spellings(
-            r"C:\Dados\reviewer\proj\usuarios\x.mp4", {self.PROJECT}, "<projeto>", slashes=True
+            r"C:\Dados\reviewer\proj\usuarios\x.mp4", {self.PROJECT}, "<project>", slashes=True
         )
-        self.assertEqual("<projeto>/usuarios/x.mp4", out)
+        self.assertEqual("<project>/usuarios/x.mp4", out)
         escaped = json.dumps(project + r"\x.mp4")
-        out = labels._paths.replace_spellings(escaped, {project}, "<projeto>", slashes=True)
-        self.assertEqual('"<projeto>/x.mp4"', out)
+        out = labels._paths.replace_spellings(escaped, {project}, "<project>", slashes=True)
+        self.assertEqual('"<project>/x.mp4"', out)
 
     def test_the_escaped_forms_of_a_posix_folder_take_no_tail(self):
         spelling = "/srv/reviewer/proj"
@@ -489,16 +489,16 @@ class WindowsSpellingTests(unittest.TestCase):
             (r"\\/srv\\/reviewer\\/proj\\/brolls", r"\\/brolls"),
         ):
             with self.subTest(text=text):
-                out = labels._paths.replace_spellings(text, {spelling}, "<projeto>", slashes=True)
-                self.assertEqual("<projeto>" + kept, out)
+                out = labels._paths.replace_spellings(text, {spelling}, "<project>", slashes=True)
+                self.assertEqual("<project>" + kept, out)
 
     def test_a_unc_folder_takes_its_tail_raw_and_escaped(self):
         unc = r"\\servidor\pasta\proj"
-        out = labels._paths.replace_spellings(unc + r"\brolls\a", {unc}, "<projeto>", slashes=True)
-        self.assertEqual("<projeto>/brolls/a", out)
+        out = labels._paths.replace_spellings(unc + r"\brolls\a", {unc}, "<project>", slashes=True)
+        self.assertEqual("<project>/brolls/a", out)
         escaped = json.dumps(unc + r"\brolls") + json.dumps("\n")
-        out = labels._paths.replace_spellings(escaped, {unc}, "<projeto>", slashes=True)
-        self.assertEqual('"<projeto>/brolls"' + json.dumps("\n"), out)
+        out = labels._paths.replace_spellings(escaped, {unc}, "<project>", slashes=True)
+        self.assertEqual('"<project>/brolls"' + json.dumps("\n"), out)
 
     def test_without_slashes_the_tail_is_left_as_it_came(self):
         # `runtime.scrub_home` (a diagnostics line nobody acts on) keeps the system's own separators.
@@ -507,12 +507,12 @@ class WindowsSpellingTests(unittest.TestCase):
 
     def test_a_folder_label_takes_the_tail_of_a_windows_folder(self):
         with patch.object(labels._paths, "_lexical", return_value=self.PROJECT):
-            out = labels._paths.replace_folder(r"em C:\Dados\reviewer\proj\brolls\a.mp4", self.PROJECT, "<projeto>")
-        self.assertEqual("em <projeto>/brolls/a.mp4", out)
+            out = labels._paths.replace_folder(r"em C:\Dados\reviewer\proj\brolls\a.mp4", self.PROJECT, "<project>")
+        self.assertEqual("em <project>/brolls/a.mp4", out)
 
     def test_a_long_run_of_backslashes_is_linear(self):
         text = "C:\\Dados\\reviewer\\proj" + "\\a" * 20_000 + "\\\\" * 20_000
-        self.assertEqual("<projeto>" + "/a" * 20_000 + "\\\\" * 20_000, self.swapped(text))
+        self.assertEqual("<project>" + "/a" * 20_000 + "\\\\" * 20_000, self.swapped(text))
 
     def test_a_drive_alone_names_no_folder(self):
         for drive in ("C:\\", "c:/", "D:", "Z:\\\\"):

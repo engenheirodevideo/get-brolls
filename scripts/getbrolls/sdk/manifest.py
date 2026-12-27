@@ -112,7 +112,7 @@ REQUIREMENT_RE = re.compile(
     rf"(?P<spec>{_VERSION_CLAUSE}(?:,{_VERSION_CLAUSE})*)?"
 )
 REQUIRES_KEYS = ("python", "binaries", "runtimes", "services")
-ENGINES_RETIRED = "engines foi substituído por requires (requires.runtimes); veja docs/SDK.md#manifesto."
+ENGINES_RETIRED = "engines foi substituído por requires (requires.runtimes); veja docs/SDK.md#manifest."
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 ENTRY_RE = re.compile(r"[A-Za-z0-9_]{1,64}\.py")
 HOST_RE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")

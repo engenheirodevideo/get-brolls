@@ -89,14 +89,14 @@ class PublishedSchemas(unittest.TestCase):
 
     def test_the_version_rule_names_the_registry_call(self):
         text = doc_text()
-        self.assertIn("A versão mora no schema", text)
+        self.assertIn("The version lives in the schema", text)
         self.assertIn("getbrolls.sdk.schemas.version", text)
         self.assertIn("tests/test_schema_registry.py", text)
 
     def test_the_id_host_constant_is_the_documented_one(self):
         text = doc_text()
         self.assertIn("`SCHEMA_ID_BASE`", text)
-        self.assertIn(f"{bump_version.SCHEMA_ID_BASE}/v<versão>/schemas/<arquivo>", text)
+        self.assertIn(f"{bump_version.SCHEMA_ID_BASE}/v<version>/schemas/<file>", text)
 
 
 class ReservedNamesAndVocabulary(unittest.TestCase):
@@ -107,7 +107,7 @@ class ReservedNamesAndVocabulary(unittest.TestCase):
                 row = re.search(rf"(?m)^\| `{status}` \| (.+) \|$", text)
                 self.assertIsNotNone(row, status)
                 assert row is not None
-                self.assertEqual(status in vocab.ANALYSIS_STATUSES_WITH_REASON, "exige `reason`" in row[1])
+                self.assertEqual(status in vocab.ANALYSIS_STATUSES_WITH_REASON, "requires `reason`" in row[1])
 
     def test_every_asset_folder_is_listed(self):
         text = doc_text()

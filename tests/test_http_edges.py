@@ -339,7 +339,7 @@ class DownloadEdgeTests(unittest.TestCase):
         # Outside every known folder, only the name is left: never the machine path.
         # Outside every known folder, neither the folder nor the name: a hash and the extension.
         with self.assertRaisesRegex(
-            ProviderError, rf"errno {errno.ENOSPC}\): <pasta fora do projeto>/#[0-9a-f]{{8}}\.mp4$"
+            ProviderError, rf"errno {errno.ENOSPC}\): <folder outside the project>/#[0-9a-f]{{8}}\.mp4$"
         ):
             http._download_write_body(FakeResponse(b"dados"), FullDisk(), self.target, 1024, lambda size=None: None)
 

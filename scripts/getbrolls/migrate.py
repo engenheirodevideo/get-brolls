@@ -120,12 +120,12 @@ def _client_notes(client):
     try:
         registered = clients.client_root(client) is not None
     except ValueError as exc:
-        return [f"Não deu para conferir se o cliente {client} está registrado: {labels.reason(exc)}"]
+        return [f"Could not check whether the client {client} is registered: {labels.reason(exc)}"]
     if registered:
         return []
     message = (
-        f'O cliente "{client}" não está registrado em clients.json; o project.json o guarda assim mesmo. '
-        "Rode client --action add para registrá-lo."
+        f'The client "{client}" is not registered in clients.json; project.json keeps it anyway. '
+        "Run client --action add to register it."
     )
     return [message]
 
@@ -195,7 +195,7 @@ def run(args):
             "summary": {"line": f"Plano do migrate: gravaria só {layout.PROJECT_FILE}; nenhum arquivo é movido."},
         }
     for note in notes:
-        if "registrad" in note:
+        if "registered" in note:  # both texts of `_client_notes`, and no other note
             record_warning("CLIENT_NOT_REGISTERED", note)
     for note in _broll_notes(project):
         record_warning("MIGRATE_BROLL_EXISTS", note)

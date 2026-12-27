@@ -1,7 +1,7 @@
 """Mensagens, avisos e linhas de log dizem a pasta pela marca, módulo por módulo.
 
 Regra (`docs/CLI_CONTRACT.md`, "Sem caminho da máquina"): toda pasta desta máquina num texto para
-a pessoa vira `<projeto>/…`, `<cliente>/…`, `$GB_HOME/…`, `~/…` ou `<pasta fora do projeto>/…`; só
+a pessoa vira `<project>/…`, `<client>/…`, `$GB_HOME/…`, `~/…` ou `<folder outside the project>/…`; só
 o caminho que a pessoa digitou volta como ela o digitou. Cada teste provoca a falha de verdade
 (um `chmod` negado, uma trava ocupada, um arquivo ilegível) com o projeto, o `$GB_HOME` e a pasta
 pessoal em pastas irmãs, e confere que o texto não leva nenhuma grafia da pasta da rodada.
@@ -141,7 +141,7 @@ class DeliveryTests(LabelCase):
         self.assertEqual(1, len(warnings), warnings)
         self.assertTrue(
             warnings[0].startswith(
-                "Não consegui deixar <projeto>/entrega/01_abertura/clip.mp4 somente-leitura (Permission denied)"
+                "Não consegui deixar <project>/entrega/01_abertura/clip.mp4 somente-leitura (Permission denied)"
             ),
             warnings,
         )
@@ -156,7 +156,7 @@ class DeliveryTests(LabelCase):
             warnings = self.warnings_of(delivery_files, lambda: delivery_files._writable(path, shown=final))
         self.assertTrue(
             warnings[0].startswith(
-                "Não consegui deixar a cópia <projeto>/entrega/01_abertura/clip.mp4 editável (Permission denied)"
+                "Não consegui deixar a cópia <project>/entrega/01_abertura/clip.mp4 editável (Permission denied)"
             ),
             warnings,
         )
@@ -178,7 +178,7 @@ class DeliveryTests(LabelCase):
             for name, call in cases.items():
                 with self.subTest(name=name), self.assertRaises((ValueError, OSError)) as ctx:
                     call()
-                self.assertIn("<projeto>/entrega/01_abertura/clip.mp4", str(ctx.exception))
+                self.assertIn("<project>/entrega/01_abertura/clip.mp4", str(ctx.exception))
                 self.assert_no_machine_path(str(ctx.exception))
 
     def test_a_comparison_that_fails_to_read_keeps_only_the_system_reason(self):
@@ -202,7 +202,7 @@ class DeliveryTests(LabelCase):
             self.assertRaises(OSError) as ctx,
         ):
             delivery.link_or_copy(src, dest)
-        self.assertIn("<projeto>/brolls/clips/clip.mp4 para <projeto>/entrega/01_abertura/clip.mp4", str(ctx.exception))
+        self.assertIn("<project>/brolls/clips/clip.mp4 para <project>/entrega/01_abertura/clip.mp4", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
     def test_sweep_warnings_are_named_under_the_project(self):
@@ -214,7 +214,7 @@ class DeliveryTests(LabelCase):
             delivery_sweep._restore_mode(src, 0o444)
         message = warn.call_args.args[1]
         self.assertTrue(
-            message.startswith("Não consegui devolver o modo somente-leitura de <projeto>/brolls/clips/clip.mp4 ("),
+            message.startswith("Não consegui devolver o modo somente-leitura de <project>/brolls/clips/clip.mp4 ("),
             message,
         )
         self.assert_no_machine_path(message)
@@ -228,7 +228,7 @@ class CommandsTests(LabelCase):
 
     def test_review_and_deliver_lines_name_the_project_files_by_label(self):
         line = commands.with_summary("review", {"review": str(self.project / "brolls" / "review.html")})
-        self.assertEqual({"line": "Gerei o Storyboard em <projeto>/brolls/review.html."}, line["summary"])
+        self.assertEqual({"line": "Gerei o Storyboard em <project>/brolls/review.html."}, line["summary"])
 
     def test_queue_with_unreadable_rules_keeps_only_the_reason(self):
         args = argparse.Namespace(project=str(self.project))
@@ -333,14 +333,14 @@ class ProjectFileTests(LabelCase):
             path.write_text(text, encoding="utf-8")
             with self.subTest(text=text), self.assertRaises(ValueError) as ctx:
                 queue.load(path)
-            self.assertIn("<projeto>/work/queue.json", str(ctx.exception))
+            self.assertIn("<project>/work/queue.json", str(ctx.exception))
             self.assert_no_machine_path(str(ctx.exception))
 
     def test_a_roteiro_that_is_a_broken_link_or_a_folder_is_named_under_the_project(self):
         path = self.project / "ROTEIRO.md"
         path.mkdir()
         self.assertEqual(
-            "<projeto>/ROTEIRO.md é uma pasta, não um arquivo: renomeie a pasta e repita.", roteiro.path_problem(path)
+            "<project>/ROTEIRO.md é uma pasta, não um arquivo: renomeie a pasta e repita.", roteiro.path_problem(path)
         )
         path.rmdir()
         try:
@@ -348,7 +348,7 @@ class ProjectFileTests(LabelCase):
         except (OSError, NotImplementedError):
             self.skipTest("sem permissão para criar link simbólico")
         problem = roteiro.path_problem(path) or ""
-        self.assertTrue(problem.startswith("<projeto>/ROTEIRO.md é um link quebrado: aponta para "), problem)
+        self.assertTrue(problem.startswith("<project>/ROTEIRO.md é um link quebrado: aponta para "), problem)
         self.assert_no_machine_path(problem)
 
     def test_a_brief_that_is_not_utf8_is_named_under_the_project(self):
@@ -356,7 +356,7 @@ class ProjectFileTests(LabelCase):
         with self.assertRaises(ValueError) as ctx:
             brief_source.read_utf8(path)
         self.assertEqual(
-            "<projeto>/BRIEF.md não está em UTF-8; salve o arquivo como UTF-8 e repita.", str(ctx.exception)
+            "<project>/BRIEF.md não está em UTF-8; salve o arquivo como UTF-8 e repita.", str(ctx.exception)
         )
 
     def test_migrate_of_something_that_is_not_a_folder_echoes_it_as_typed(self):
@@ -445,7 +445,7 @@ class InitTests(LabelCase):
         (self.project / "ROTEIRO.md").write_text("x", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             recipe_init.plan_instance(self.project, "reels@1", "acme", "Tema")
-        self.assertEqual("ROTEIRO.md já existe em <projeto>; init --recipe não sobrescreve nada.", str(ctx.exception))
+        self.assertEqual("ROTEIRO.md já existe em <project>; init --recipe não sobrescreve nada.", str(ctx.exception))
 
 
 class CliAndServerTests(LabelCase):
@@ -458,7 +458,7 @@ class CliAndServerTests(LabelCase):
         )
         other = denied(self.project / "brolls")
         self.assertEqual(
-            "Não consegui acessar <projeto>/brolls (sem permissão). Confira as permissões e repita.",
+            "Não consegui acessar <project>/brolls (sem permissão). Confira as permissões e repita.",
             cli.io_error_message(other),
         )
 
@@ -479,7 +479,7 @@ class CliAndServerTests(LabelCase):
                 )
         # Above what the person typed, or outside it: the label, as for any other file.
         self.assertIn("$TMPDIR/", cli.io_error_message(denied(self.tmp)))
-        self.assertIn("<pasta fora do projeto>/#", cli.io_error_message(denied("/Volumes/Externo/travada")))
+        self.assertIn("<folder outside the project>/#", cli.io_error_message(denied("/Volumes/Externo/travada")))
         self.assertIn("$GB_HOME/x", cli.io_error_message(denied(self.gbhome / "x")))
         # The same in the error of a command (`audited`): the same message, never the raw `[Errno N]`.
         event = {}
@@ -587,7 +587,7 @@ class CliAndServerTests(LabelCase):
         with self.assertRaises(ValueError) as ctx:
             serve.start_background(self.project, port=0)
         self.assertEqual(
-            "Storyboard não encontrado em <projeto>/brolls/review.html. Gere-o antes com o comando `review`.",
+            "Storyboard não encontrado em <project>/brolls/review.html. Gere-o antes com o comando `review`.",
             str(ctx.exception),
         )
 
@@ -601,7 +601,7 @@ class CliAndServerTests(LabelCase):
         with self.assertRaises(http.ProviderError) as ctx:
             http._download_write_body(io.BytesIO(b"abc"), Full(), target, 10, ValueError)
         self.assertEqual(
-            f"Falha ao gravar arquivo (errno {errno.ENOSPC}): <projeto>/brolls/previews/x.mp4", str(ctx.exception)
+            f"Falha ao gravar arquivo (errno {errno.ENOSPC}): <project>/brolls/previews/x.mp4", str(ctx.exception)
         )
 
     def test_a_project_file_that_does_not_read_is_a_layout_problem_without_its_path(self):
@@ -621,7 +621,7 @@ class HashKeyTests(LabelCase):
 
     def test_an_outside_name_in_a_message_never_creates_the_key(self):
         first = labels.shown("/Volumes/Externo/Projetos/video.mp4")
-        self.assertRegex(first, r"^<pasta fora do projeto>/#[0-9a-f]{8}\.mp4$")
+        self.assertRegex(first, r"^<folder outside the project>/#[0-9a-f]{8}\.mp4$")
         self.assertEqual(first, labels.shown("/Volumes/Externo/Projetos/video.mp4"))
         self.assertIn(first, labels.text("erro em /Volumes/Externo/Projetos/video.mp4"))
         self.assertFalse((self.gbhome / ".log-salt").exists())
@@ -631,7 +631,7 @@ class HashKeyTests(LabelCase):
         (self.gbhome / ".log-salt").chmod(0o600)
         # The message first: it must read the key from the file, not find it cached by a log line.
         shown = labels.shown("/Volumes/Externo/video.mp4")
-        self.assertEqual("<pasta fora do projeto>/" + effects._hashed("video.mp4"), shown)
+        self.assertEqual("<folder outside the project>/" + effects._hashed("video.mp4"), shown)
 
 
 class ToolOutputTests(LabelCase):
@@ -651,7 +651,7 @@ class ToolOutputTests(LabelCase):
     def test_a_tool_stderr_names_the_project_file_by_label(self):
         stderr = f"[mov,mp4 @ 0x1] moov atom not found\n{self.project}/aroll/c01.mp4: Invalid data found\n"
         tail = runtime.stderr_tail(stderr)
-        self.assertEqual("[mov,mp4 @ 0x1] moov atom not found | <projeto>/aroll/c01.mp4: Invalid data found", tail)
+        self.assertEqual("[mov,mp4 @ 0x1] moov atom not found | <project>/aroll/c01.mp4: Invalid data found", tail)
         self.assert_no_machine_path(tail)
 
     def test_the_tail_cut_never_leaves_the_start_of_a_folder(self):
@@ -673,7 +673,7 @@ class ToolOutputTests(LabelCase):
             self.assertRaises(ValueError) as caught,
         ):
             media.run(["ffprobe", str(broken)])
-        self.assertIn("stderr: <projeto>/aroll/c01.mp4: Invalid data found", str(caught.exception))
+        self.assertIn("stderr: <project>/aroll/c01.mp4: Invalid data found", str(caught.exception))
         self.assert_no_machine_path(str(caught.exception))
 
     def test_a_yt_dlp_warning_names_the_folder_by_label(self):
@@ -710,7 +710,7 @@ class LogAndDiagnosticsTests(LabelCase):
     def test_a_diagnostics_line_names_every_known_folder_by_label(self):
         event = {"repr": f"ValueError('{self.project}/x')", "count": 1, "warnings": [f"{self.gbhome}/y"], "ok": None}
         line = runtime.diagnostic_line(event)
-        self.assertIn("ValueError('<projeto>/x')", line)
+        self.assertIn("ValueError('<project>/x')", line)
         self.assertIn('"$GB_HOME/y"', line)
         self.assertIn('"count": 1', line)
         self.assert_no_machine_path(line)
@@ -737,7 +737,7 @@ class LogAndDiagnosticsTests(LabelCase):
 
     def test_a_path_outside_every_known_folder_keeps_only_a_hash_in_logs(self):
         outside = "/Volumes/Externo/Contrato-ClienteX/video.mp4"
-        hashed = r"<pasta fora do projeto>/#[0-9a-f]{8}\.mp4"
+        hashed = r"<folder outside the project>/#[0-9a-f]{8}\.mp4"
         line = runtime.diagnostic_line({"repr": f"FileNotFoundError(2, 'No such file', '{outside}')"})
         self.assertRegex(line, "'" + hashed + "'")
         self.assertRegex(logs._format_value(outside), hashed)
@@ -749,9 +749,9 @@ class LogAndDiagnosticsTests(LabelCase):
             self.assertNotIn("ClienteX", text)
             self.assertNotIn("video", text)
         self.assertRegex(
-            labels.outside("em C:\\Dados\\Vídeo\\x.mp4."), r"^em <pasta fora do projeto>/#[0-9a-f]{8}\.mp4\.$"
+            labels.outside("em C:\\Dados\\Vídeo\\x.mp4."), r"^em <folder outside the project>/#[0-9a-f]{8}\.mp4\.$"
         )
-        for kept in ("<projeto>/x", "$GB_HOME/x", "~/x", "https://host/a/b", "brolls/x.json", "1/2", "a / b"):
+        for kept in ("<project>/x", "$GB_HOME/x", "~/x", "https://host/a/b", "brolls/x.json", "1/2", "a / b"):
             with self.subTest(kept=kept):
                 self.assertEqual(f"em {kept}", labels.outside(f"em {kept}"))
 
@@ -787,7 +787,7 @@ class LogAndDiagnosticsTests(LabelCase):
         return record.msg
 
     def test_a_log_value_and_a_log_message_name_known_folders_by_label(self):
-        self.assertEqual("<projeto>/brolls", logs._format_value(str(self.project / "brolls")))
+        self.assertEqual("<project>/brolls", logs._format_value(str(self.project / "brolls")))
         record = logs.logging.LogRecord("getbrolls", logs.logging.INFO, __file__, 1, "em %s", (str(self.gbhome),), None)
         self.assertTrue(logs.RedactingFilter().filter(record))
         self.assertEqual("em $GB_HOME", record.msg)

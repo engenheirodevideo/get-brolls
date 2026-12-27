@@ -61,7 +61,7 @@ class _CompareError(Exception):
     """Raised when a comparison could not complete because of an OSError.
 
     Kept distinct from a real content difference: `link_or_copy` must never report
-    "parece edição sua" when it simply failed to read one of the two files.
+    "it looks like your edit" when it simply failed to read one of the two files.
     """
 
 
@@ -293,9 +293,8 @@ class EditedError(ValueError):
 def _edited(dest):
     """O erro de um `dest` que a pessoa mudou: o mesmo texto na rodada real e no ensaio."""
     return EditedError(
-        f"{labels.shown(dest)} já existe com conteúdo diferente do arquivo coletado: parece edição "
-        "sua e eu não sobrescrevo. Renomeie ou apague esse arquivo e rode `deliver` "
-        "de novo."
+        f"{labels.shown(dest)} already exists and differs from the collected file: it looks like your edit, "
+        "so it was not overwritten. Rename or delete it and run `deliver` again."
     )
 
 

@@ -8,7 +8,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -100,7 +100,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -241,7 +241,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -330,7 +330,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -408,7 +408,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -474,7 +474,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -504,7 +504,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -587,7 +587,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -653,7 +653,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -707,7 +707,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -751,7 +751,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -817,7 +817,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -895,7 +895,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -973,7 +973,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1099,7 +1099,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1153,7 +1153,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1274,7 +1274,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1376,7 +1376,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1529,7 +1529,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1607,7 +1607,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1676,7 +1676,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -1802,7 +1802,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2019,7 +2019,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2157,7 +2157,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2261,7 +2261,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2291,7 +2291,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2497,7 +2497,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2554,7 +2554,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2608,7 +2608,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2686,7 +2686,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2791,7 +2791,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -2997,7 +2997,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3051,7 +3051,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3211,7 +3211,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3265,7 +3265,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3410,7 +3410,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3500,7 +3500,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3572,7 +3572,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3614,7 +3614,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3744,7 +3744,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3798,7 +3798,7 @@
           "choices": null,
           "default": "==SUPPRESS==",
           "dest": "help",
-          "help": "mostra esta ajuda e sai",
+          "help": "show this help message and exit",
           "nargs": 0,
           "option_strings": [
             "--help",
@@ -3883,7 +3883,7 @@
       "choices": null,
       "default": "==SUPPRESS==",
       "dest": "help",
-      "help": "mostra esta ajuda e sai",
+      "help": "show this help message and exit",
       "nargs": 0,
       "option_strings": [
         "--help",

@@ -60,7 +60,7 @@ class SocialErrorClassificationTests(unittest.TestCase):
     def test_429_rate_limit_is_detectable_by_queue_cooldown_wording(self):
         msg = self._run_with_stderr("ERROR: HTTP Error 429: Too Many Requests")
         self.assertIn("429", msg)
-        self.assertIn("limite de requisições da fonte (429); aguarde e tente de novo", msg)
+        self.assertIn("the source's request limit (429); wait and try again", msg)
 
         self.assertTrue(queue.is_cooldown_reason(msg))
 
@@ -86,9 +86,9 @@ class SocialErrorClassificationTests(unittest.TestCase):
 
     def test_login_phrase_matches_only_specific_wording(self):
         msg = self._run_with_stderr("ERROR: Sign in to confirm your age")
-        self.assertIn("sessão de acesso", msg.lower())
+        self.assertIn("signed-in session", msg.lower())
         msg2 = self._run_with_stderr("ERROR: [debug] login flow trace for plugin xyz")
-        self.assertNotIn("sessão de acesso", msg2.lower())
+        self.assertNotIn("signed-in session", msg2.lower())
 
     def test_stderr_tail_is_appended_and_redacted(self):
         stderr = "\n".join([f"line {i}" for i in range(10)] + ["https://secret.example/token=abc"])
@@ -488,7 +488,7 @@ class RateAndUnavailableRegexTests(unittest.TestCase):
 
     def test_ffmpeg_frame_counter_is_not_a_rate_limit(self):
         msg = self._run_with_stderr("frame=  120 fps= 429 fps q=-1.0 size= 100kB time=00:00:04")
-        self.assertNotIn("limite de requisições", msg)
+        self.assertNotIn("request limit", msg)
 
     def test_removed_temporary_file_is_not_unavailable(self):
         msg = self._run_with_stderr("Deleting original file (pass -k to keep) removed temporary file")
@@ -496,11 +496,11 @@ class RateAndUnavailableRegexTests(unittest.TestCase):
 
     def test_real_429_is_still_detected(self):
         msg = self._run_with_stderr("ERROR: HTTP Error 429: Too Many Requests")
-        self.assertIn("limite de requisições", msg)
+        self.assertIn("request limit", msg)
 
     def test_real_rate_limit_phrase_is_still_detected(self):
         msg = self._run_with_stderr("ERROR: rate limit exceeded, try again later")
-        self.assertIn("limite de requisições", msg)
+        self.assertIn("request limit", msg)
 
 
 class LoginBeforeUnavailableTests(unittest.TestCase):
@@ -511,7 +511,7 @@ class LoginBeforeUnavailableTests(unittest.TestCase):
             self.assertRaises(ProviderError) as ctx,
         ):
             social.run(["--dummy"])
-        self.assertIn("sessão de acesso", str(ctx.exception))
+        self.assertIn("signed-in session", str(ctx.exception))
 
 
 class MultilineWarningsTests(unittest.TestCase):

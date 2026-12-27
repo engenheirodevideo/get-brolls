@@ -829,8 +829,8 @@ class NormalizerTests(unittest.TestCase):
 
     def test_masks_versions_interpreter_and_log_stamps(self):
         self.assertEqual(
-            "getbrolls <VERSION> (Python <PYV>; dados: checkout)",
-            self.norm.text("getbrolls 2.6.0 (Python 3.11.15; dados: checkout)"),
+            "getbrolls <VERSION> (Python <PYV>; data: checkout)",
+            self.norm.text("getbrolls 2.6.0 (Python 3.11.15; data: checkout)"),
         )
         self.assertEqual(
             '<PYNAME> "<CODE>/scripts/gb.py" status', self.norm.text('python "/repo/getbrolls/scripts/gb.py" status')

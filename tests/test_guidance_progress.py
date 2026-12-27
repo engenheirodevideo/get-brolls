@@ -229,7 +229,7 @@ class FollowingDoFinishesTheFlow(unittest.TestCase):
 
 
 class InspectCommandCarriesTheBeat(unittest.TestCase):
-    """L-3: o `inspect` do degrau saía com `--query NARRACAO_OU_ALVO` mesmo com o beat no brief."""
+    """L-3: o `inspect` do degrau saía com `--query NARRATION_OR_TARGET` mesmo com o beat no brief."""
 
     def test_the_inspect_rung_uses_the_narration_of_the_candidates_beat(self):
 
@@ -248,7 +248,7 @@ class InspectCommandCarriesTheBeat(unittest.TestCase):
             ledger.save_many("fixture", [ledger.add(item)])
             action = run_cli("status", project=root)["summary"]["do"]
         self.assertEqual("inspect", action["step"])
-        self.assertNotIn("NARRACAO_OU_ALVO", action["command"])
+        self.assertNotIn("NARRATION_OR_TARGET", action["command"])
         argv = suggested_argv(action["command"])
         parsed = build_parser().parse_args(argv)
         self.assertEqual(LOCAL_BRIEF["beats"][0]["narration"], parsed.query)
@@ -256,7 +256,7 @@ class InspectCommandCarriesTheBeat(unittest.TestCase):
     def test_without_a_beat_the_placeholder_stays_for_the_agent_to_fill(self):
         state = with_brief_state(candidates=1)
         state.update(duration_unknown=1, inspect_candidate="youtube:abcdefghijk", pending_preview=1)
-        self.assertIn("NARRACAO_OU_ALVO", next_action(state)["command"])
+        self.assertIn("NARRATION_OR_TARGET", next_action(state)["command"])
 
 
 if __name__ == "__main__":

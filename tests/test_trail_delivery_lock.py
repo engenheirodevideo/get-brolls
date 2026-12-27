@@ -116,7 +116,7 @@ class DeliveryDestinationConflictTests(unittest.TestCase):
             self.assertEqual([], plan["items"])
             self.assertEqual(1, len(plan["conflicts"]))
             self.assertIn(dest.name, plan["conflicts"][0])
-            self.assertIn("parece edição sua", plan["conflicts"][0])
+            self.assertIn("it looks like your edit", plan["conflicts"][0])
             self.assertEqual(b"corte que a pessoa mexeu na mao", dest.read_bytes())
             self.assertFalse((Path(tmp) / "entrega" / "README.md").exists())
             self.assertEqual(manifest_before, (ledger.root / "manifest.json").read_bytes())

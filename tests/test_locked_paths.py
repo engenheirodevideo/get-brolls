@@ -36,7 +36,7 @@ class LockedFolderMessageTests(LockedCase):
         refused = run_cli("init", "--client", OWNER, "--slug", "s9", expect=1)
         self.assert_labelled_io_error(refused)
         self.assertNotIn(str(self.tmp), refused["error"])
-        self.assertIn("<cliente>/projetos/s9", refused["error"])
+        self.assertIn("<client>/projetos/s9", refused["error"])
 
     def test_a_project_inside_a_locked_projetos_folder_is_labelled_for_status(self):
         projetos = self.client / "projetos"

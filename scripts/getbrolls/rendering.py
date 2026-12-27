@@ -146,8 +146,8 @@ def script_bubble(narration, esc):
 
 
 def format_seconds(value):
-    """Seconds as a short pt-BR label: 7 → "7,0 s", 7.417 → "7,4 s"."""
-    return f"{value:.1f}".replace(".", ",") + " s"
+    """Seconds as a short label: 7 → "7.0 s", 7.417 → "7.4 s"."""
+    return f"{value:.1f} s"
 
 
 def cut_label(candidate):

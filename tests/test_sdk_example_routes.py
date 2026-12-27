@@ -114,7 +114,7 @@ class BancoHttpExampleTests(LoaderTestCase):
         self.assertTrue(done["output"]["verified"])
         self.assertTrue((self.project / "brolls" / done["output"]["path"]).is_file())
         self.assertIn(
-            "Licença registrada pelo plugin banco_http: Licença padrão Banco Exemplo, pedido L-1",
+            "License recorded by the plugin banco_http: Licença padrão Banco Exemplo, pedido L-1",
             done["rights"]["evidence"],
         )
         self.assertEqual(["search", "videos/1/license", "videos/1/file"], self.api.paths())

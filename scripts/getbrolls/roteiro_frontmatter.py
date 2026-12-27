@@ -20,16 +20,27 @@ GENRES = {
     "reels": {
         "aspecto": "9:16",
         "cenas": (
-            ("Gancho", "[A-ROLL]", "{gancho: a frase que segura nos 3 primeiros segundos}"),
-            ("Problema", "[BROLL: {o que a pessoa vê enquanto você fala}]", "{a dor, em uma frase}"),
-            ("Prova", "[SPLIT: {tela ou b-roll} | A-ROLL]", "{o que prova que funciona}"),
-            ("CTA", "[FULL: logo]", "{o que a pessoa faz agora}"),
+            ("Hook", "[A-ROLL]", "{hook: the line that holds people in the first 3 seconds}"),
+            ("Problem", "[BROLL: {what the person sees while you talk}]", "{the pain, in one sentence}"),
+            ("Proof", "[SPLIT: {screen or b-roll} | A-ROLL]", "{what proves that it works}"),
+            ("CTA", "[FULL: logo]", "{what the person does now}"),
         ),
     },
 }
 # Fonte única do texto de esqueleto: cada `{...}` que `roteiro new` grava (alvo de BROLL/SPLIT e fala).
 # `roteiro_commands.skeleton` escreve estas linhas; `check`, `review` e `sync` reconhecem o mesmo texto.
-SKELETON_FRAGMENTS = frozenset(
+# The starter text of 2.6.x: frozen, so an untouched script made by it is still "not filled in".
+_OLD_SKELETON_FRAGMENTS = frozenset(
+    {
+        "{gancho: a frase que segura nos 3 primeiros segundos}",
+        "{o que a pessoa vê enquanto você fala}",
+        "{a dor, em uma frase}",
+        "{tela ou b-roll}",
+        "{o que prova que funciona}",
+        "{o que a pessoa faz agora}",
+    }
+)
+SKELETON_FRAGMENTS = _OLD_SKELETON_FRAGMENTS | frozenset(
     fragment
     for spec in GENRES.values()
     for _title, directive, speech in spec["cenas"]

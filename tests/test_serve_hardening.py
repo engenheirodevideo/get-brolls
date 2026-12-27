@@ -696,7 +696,7 @@ class MissingStoryboardMessageTests(unittest.TestCase):
             for call in (serve.start, serve.start_background):
                 with self.subTest(call=call.__name__), self.assertRaises(ValueError) as caught:
                     call(root)
-                self.assertIn("<projeto>/brolls/review.html", str(caught.exception))
+                self.assertIn("<project>/brolls/review.html", str(caught.exception))
                 self.assertNotIn(str(root), str(caught.exception))
 
 
@@ -732,7 +732,7 @@ class ServeLogRedactionTests(unittest.TestCase):
         raw = io.StringIO()
         stream = serve.RedactedStream(raw)
         stream.write("x" * (serve.labels.INPUT_MAX + 1))
-        self.assertIn("<texto omitido:", raw.getvalue())
+        self.assertIn("<text omitted:", raw.getvalue())
         self.assertNotIn("xxxx", raw.getvalue())
 
     def test_the_urls_line_stays_readable_for_the_parent_and_names_the_folder_by_label(self):

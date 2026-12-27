@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "id": "local:c8c06451953218d1:shot:abertura",
+  "provider": "local",
+  "source_id": "c8c06451953218d1",
+  "source_url": null,
+  "title": "Xícara fumegando na cozinha",
+  "creator": {
+    "name": null,
+    "url": null
+  },
+  "query": null,
+  "collected_at": "2026-12-27T09:18:06.033546+00:00",
+  "match": {
+    "kind": "literal",
+    "reason": null
+  },
+  "media": {
+    "duration_s": 3.0,
+    "width": 90,
+    "height": 160,
+    "fps": 10.0,
+    "kind": "video"
+  },
+  "preview": {
+    "embed_url": null,
+    "seek_mode": "local",
+    "poster_path": "previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg",
+    "contact_sheet_path": "previews/82363b07637094b8-r1-ff8e3a2b-sheet.jpg",
+    "gif_path": "previews/82363b07637094b8-r1-ff8e3a2b.gif",
+    "frame_times_s": [
+      0.0
+    ],
+    "sheet_grid": [
+      1,
+      1
+    ],
+    "sheet_labels": false,
+    "config": {
+      "scope": "broll",
+      "mode": "gif",
+      "width": 360,
+      "fps": 4,
+      "colors": 32,
+      "max_mb": 5,
+      "max_seconds": 10,
+      "frames": 1,
+      "scan_max_seconds": 900
+    },
+    "warning": null,
+    "gif_bytes": 2432,
+    "context_path": "previews/82363b07637094b8-r1-ff8e3a2b-context-poster.jpg",
+    "scope": "broll"
+  },
+  "segment": {
+    "start_s": 0.0,
+    "end_s": 2.0,
+    "revision": 1
+  },
+  "rights": {
+    "status": "permitted",
+    "license_name": null,
+    "license_url": null,
+    "evidence": [
+      "Material próprio, gravado para este vídeo."
+    ],
+    "attribution": null,
+    "basis": "per_item_evidence"
+  },
+  "acquisition": {
+    "status": "available",
+    "method": "local",
+    "evidence": []
+  },
+  "approval": {
+    "status": "approved",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542358+00:00",
+    "revision": 1,
+    "channel": "storyboard",
+    "statement": null,
+    "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa"
+  },
+  "output": {
+    "path": null,
+    "sha256": null,
+    "verified": false
+  },
+  "state": "approved",
+  "errors": [],
+  "local_path": "<PROJECT>/material/xicara.mp4",
+  "local_sha256": "c8c06451953218d1ca72edf2be96391d77e2a38629c2f6c50736a89bc2c7cec6",
+  "context_image_path": "<PROJECT>/material/quadro.png",
+  "context_image_sha256": "d24f7b6731c6682a7cecdd5b74750339d403f4af75fcf7e4ee668e01addb7103",
+  "context_image_media": {
+    "duration_s": 0.0,
+    "width": 90,
+    "height": 160,
+    "fps": 25.0
+  },
+  "asset_type": "video",
+  "shot": "abertura",
+  "format": {
+    "target": "reels",
+    "source_width": 90,
+    "source_height": 160,
+    "fit": "matches",
+    "transform": "preserve_native"
+  },
+  "preview_scope": "broll",
+  "narration": "Você não precisa de máquina para tomar um café bom.",
+  "review": {
+    "state": "approved",
+    "comment": "",
+    "suggestion": "",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542347+00:00",
+    "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa"
+  }
+}

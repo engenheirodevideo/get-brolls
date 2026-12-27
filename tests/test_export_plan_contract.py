@@ -99,13 +99,13 @@ class PublishedSchemaTests(unittest.TestCase):
     def test_description_states_the_evolution_policy(self):
         text = published()["description"]
         for fragment in (
-            "ignora chave desconhecida",
-            "em qualquer nível",
+            "ignores unknown keys",
+            "at any level",
             "PluginError",
-            "recusa export_version que não conhece",
+            "refuses an export_version that it does not know",
             "plan_version",
-            "aditiv",
-            "fora de required",
+            "additive",
+            "outside required",
         ):
             self.assertIn(fragment, text)
 
@@ -183,7 +183,7 @@ class CatalogReservationTests(unittest.TestCase):
         self.assertIn("direction", scene["required"])
         self.assertEqual("array", scene["properties"]["direction"]["type"])
         for node in (origin, layer["properties"]["ref"], scene["properties"]["direction"]):
-            self.assertIn("reservad", node["description"].lower())
+            self.assertIn("reserved", node["description"].lower())
 
     def test_core_output_leaves_them_empty(self):
         plan = example_plan()
@@ -291,7 +291,7 @@ class EvolutionDocTests(unittest.TestCase):
     def _doc_exporter_blocks(self):
         """Todo bloco ```python``` da seção Exportadores do SDK.md, na ordem em que aparecem."""
         text = (ROOT / "docs" / "SDK.md").read_text(encoding="utf-8")
-        section = text.split("## Exportadores", 1)[1].split("\n## ", 1)[0]
+        section = text.split("## Exporters\n", 1)[1].split("\n## ", 1)[0]
         return [block.split("```", 1)[0] for block in section.split("```python\n")[1:]]
 
     def doc_exporter(self, index=0):
@@ -308,7 +308,7 @@ class EvolutionDocTests(unittest.TestCase):
         testing.check_exporter(ExporterSpec("demo_html", "Exporta", exporta))
         with self.assertRaises(PluginError) as caught:
             exporta({**sample_plan(), "export_version": 3}, {"args": {}})
-        self.assertIn("export_version 3 não é suportado", str(caught.exception))
+        self.assertIn("export_version 3 is not supported", str(caught.exception))
 
     def test_the_second_doc_example_registers_under_the_manifest_id(self):
         """O segundo exemplo ('Com mídia') roda como está — dentro de `def register(api):`, sem
@@ -334,15 +334,15 @@ class EvolutionDocTests(unittest.TestCase):
 
     def test_sdk_doc_states_the_policy(self):
         text = (ROOT / "docs" / "SDK.md").read_text(encoding="utf-8")
-        self.assertIn("### Evolução do plano de export", text)
-        section = " ".join(text.split("### Evolução do plano de export", 1)[1].split("\n## ", 1)[0].split())
+        self.assertIn("### Export plan evolution\n", text)
+        section = " ".join(text.split("### Export plan evolution\n", 1)[1].split("\n## ", 1)[0].split())
         for fragment in (
-            "ignora chave desconhecida",
-            "em qualquer nível",
+            "ignores unknown keys",
+            "at any level",
             "PluginError",
-            "recusa `export_version` que não conhece",
-            "fora de `required`",
-            "Os testes do core",
+            "refuses an `export_version` that it does not know",
+            "outside `required`",
+            "The core tests",
             "export_version",
             "plan_version",
             "examples/plans/reels.plan.json",

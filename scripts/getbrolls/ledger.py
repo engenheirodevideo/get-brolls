@@ -133,6 +133,17 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
     return data
 
 
+def _default_title(c):
+    """The title of `c` for comparison: the Portuguese default of a direct link (2.6.x) reads as the English one."""
+    from .providers import DIRECT_LABELS
+
+    title = c.get("title")
+    labels = DIRECT_LABELS.get(c.get("provider"))
+    if labels is None or not isinstance(title, str) or not title.startswith(f"{labels[1]} · "):
+        return title
+    return labels[0] + title.removeprefix(labels[1])
+
+
 class Ledger:
     def __init__(self, project, recover=True):
         """recover=False abre o manifesto sem criar pastas nem concluir pendências."""
@@ -186,7 +197,7 @@ class Ledger:
                 "context_image_sha256",
                 "full_preview_sha256",
             ):
-                if c.get(field) != old.get(field):
+                if c.get(field) != old.get(field) and (field != "title" or _default_title(c) != _default_title(old)):
                     raise ValueError(
                         "Este insert já existe com metadados diferentes. Use outro --shot para "
                         "registrar a nova origem/contexto."

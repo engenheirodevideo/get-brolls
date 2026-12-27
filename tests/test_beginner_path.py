@@ -89,7 +89,7 @@ class BeginnerPathTests(CliCase):
         made = self.cli("init-brief")
         data = _json_block(Path(made["brief"]))
         self.assertEqual("native", data["video"]["delivery"]["format"])
-        self.assertEqual("abertura", data["beats"][0]["id"])
+        self.assertEqual("opening", data["beats"][0]["id"])
 
     def test_status_do_walks_check_review_sync_without_editing_json(self):
         self.cli("init")

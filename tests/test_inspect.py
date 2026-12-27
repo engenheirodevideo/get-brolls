@@ -1138,21 +1138,21 @@ class LanguageMismatchTests(unittest.TestCase):
 
     def test_the_skill_and_its_mirror_ask_for_the_query_in_the_source_language(self):
         for path in SKILLS:
-            self.assertIn("no idioma da fonte", path.read_text(encoding="utf-8"))
+            self.assertIn("in the source's language", path.read_text(encoding="utf-8"))
 
     def test_the_skill_states_the_per_preview_cap_and_one_call_each(self):
         for path in SKILLS:
             text = path.read_text(encoding="utf-8")
             self.assertIn("GB_PREVIEW_MAX_SECONDS", text)
-            self.assertIn("10 s por prévia", text)
-            self.assertIn("um `preview` por chamada", text)
+            self.assertIn("10 s per preview", text)
+            self.assertIn("one `preview` per call", text)
 
     def test_the_skill_locates_the_contact_sheet_in_the_manifest_too(self):
         for path in SKILLS:
             text = path.read_text(encoding="utf-8")
             self.assertIn("files.contact_sheet", text)
             self.assertIn("preview.contact_sheet_path", text)
-            self.assertIn("relativo a `brolls/`", text)
+            self.assertIn("relative to `brolls/`", text)
 
 
 class PreviewFilesOnEveryBranchTests(unittest.TestCase):
@@ -1176,27 +1176,27 @@ class PreviewFilesOnEveryBranchTests(unittest.TestCase):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
         self.assertIn("`contact_sheet`", body)
         self.assertIn("preview.contact_sheet_path", body)
-        self.assertIn("relativo a `brolls/`", body)
+        self.assertIn("relative to `brolls/`", body)
         self.assertIn("`--reference-only`, `--scan`", body)
 
     def test_providers_reference_says_one_preview_per_call(self):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
-        self.assertIn("Um `preview` por chamada", body)
-        self.assertIn("teto de tempo da ferramenta", body)
+        self.assertIn("One `preview` per call", body)
+        self.assertIn("the tool's time limit", body)
 
     def test_providers_reference_covers_consent_banners_before_capture(self):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
-        self.assertIn("Aviso de cookies antes de capturar", body)
-        self.assertIn("mais\npreservadora de privacidade", body)
-        self.assertIn("Rejeitar tudo", body)
-        self.assertIn("não existe código na skill que dispense banner sozinho", body)
+        self.assertIn("Cookie notice before you capture", body)
+        self.assertIn("most privacy-preserving", body)
+        self.assertIn("Reject all", body)
+        self.assertIn("there is no code in the skill that dismisses a banner on its own", body)
 
     def test_providers_reference_covers_the_desktop_app_screen(self):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
-        self.assertIn("Tela de um aplicativo de desktop", body)
-        self.assertIn("screenshot do seu computador", body)
-        self.assertIn("tutorial ou demonstração no YouTube", body)
-        self.assertIn("recriar a interface de memória", body)
+        self.assertIn("Screen of a desktop app", body)
+        self.assertIn("screenshot of their computer", body)
+        self.assertIn("tutorial or demo on YouTube", body)
+        self.assertIn("recreate the interface from memory", body)
 
 
 if __name__ == "__main__":

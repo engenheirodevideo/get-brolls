@@ -516,7 +516,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "PyPI",
             "npm ci --ignore-scripts",
             "yt-dlp/curl",
-            "Sem telemetria",
+            "No telemetry",
         ):
             self.assertIn(marker, security, marker)
 
@@ -657,7 +657,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for path in (bug, config, pull_request):
             self.assertTrue(path.is_file(), str(path))
         report = bug.read_text(encoding="utf-8")
-        for marker in ("Sistema operacional", "python3 --version", "gb.py doctor"):
+        for marker in ("Operating system", "python3 --version", "gb.py doctor"):
             self.assertIn(marker, report, marker)
         self.assertIn("brolls/getbrolls.log", report)
         settings = config.read_text(encoding="utf-8")
@@ -681,7 +681,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("https://github.com/engenheirodevideo/get-brolls/security/advisories/new", text)
         self.assertIn("(docs/SECURITY.md)", text)
         self.assertNotRegex(text, r"[\w.+-]+@[\w-]+\.[\w.]+|mailto:")
-        self.assertIn("[Código de conduta](CODE_OF_CONDUCT.md)", (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8"))
+        self.assertIn("[Code of conduct](CODE_OF_CONDUCT.md)", (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8"))
         self.assertIn("(CODE_OF_CONDUCT.md)", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
 
     def test_tracked_top_level_entries_are_known(self):
@@ -864,8 +864,8 @@ class LicenseDeclarationTests(unittest.TestCase):
         sections = {
             "README.pt-BR.md": "## Autor",
             "README.md": "## Author",
-            "CONTRIBUTING.md": "## Licença",
-            "THIRD_PARTY_NOTICES.md": "# Avisos de terceiros",
+            "CONTRIBUTING.md": "## License",
+            "THIRD_PARTY_NOTICES.md": "# Third-party notices",
             "NOTICE": "Get B-rolls",
             "PLUGIN_EXCEPTION.md": "# Plugin exception",
         }

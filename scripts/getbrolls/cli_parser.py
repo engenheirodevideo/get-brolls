@@ -84,48 +84,13 @@ def _suggest_missing_required(parser, args):
     return found
 
 
-# Mensagens comuns do argparse em pt-BR. O original (inglês) continua em `error_en`.
-# Padrões das versões 3.11–3.14; mensagem que nenhum casa sai como veio.
-_PT_BR_USAGE = (
-    (re.compile(r"^the following arguments are required: (?P<a>.+)$"), "faltam argumentos obrigatórios: {a}"),
-    (re.compile(r"^one of the arguments (?P<a>.+) is required$"), "um destes argumentos é obrigatório: {a}"),
-    (re.compile(r"^unrecognized arguments: (?P<a>.+)$"), "argumentos não reconhecidos: {a}"),
-    (
-        re.compile(r"^argument (?P<a>.+?): invalid choice: (?P<v>.+?) \(choose from (?P<c>.+)\)$"),
-        "argumento {a}: opção inválida: {v} (escolha entre {c})",
-    ),
-    (re.compile(r"^argument (?P<a>.+?): expected one argument$"), "argumento {a}: falta o valor (esperava um)"),
-    (
-        re.compile(r"^argument (?P<a>.+?): expected at least one argument$"),
-        "argumento {a}: esperava pelo menos um valor",
-    ),
-    (
-        re.compile(r"^argument (?P<a>.+?): not allowed with argument (?P<b>.+)$"),
-        "argumento {a}: não vale junto com {b}",
-    ),
-    (
-        re.compile(r"^argument (?P<a>.+?): invalid (?P<t>\S+) value: (?P<v>.+)$"),
-        "argumento {a}: valor {t} inválido: {v}",
-    ),
-    (re.compile(r"^ambiguous option: (?P<a>\S+) could match (?P<m>.+)$"), "opção ambígua: {a} pode ser {m}"),
-)
-
-
-def usage_pt_br(message):
-    """A mensagem de uso do argparse em pt-BR (nomes, valores e escolhas ficam como vieram)."""
-    for pattern, template in _PT_BR_USAGE:
-        found = pattern.match(message)
-        if found:
-            return template.format(**found.groupdict())
-    return message
-
-
 class GbArgumentParser(argparse.ArgumentParser):
     """ArgumentParser cujo erro de uso sai em JSON fora do terminal e sugere o nome parecido.
 
-    A mensagem (`error`) sai em pt-BR (`usage_pt_br`); a do argparse, byte a byte, fica em
-    `error_en` para ferramentas. O código de saída é 2. Num terminal, sai o `usage` e
-    `prog: erro: …` em pt-BR e, quando há nome parecido, uma linha "Você quis dizer: …?".
+    `error` and `error_en` both carry the argparse message, byte for byte; `error_en` stays for the tools
+    that read it. Only the refusal of a renamed command or flag has its own text in each (`renamed`). The exit
+    code is 2. On a terminal, the `usage` and `prog: error: …` come out and, when a name is close, a line
+    "Did you mean: …?".
     """
 
     _bad_choice: tuple[str, tuple[str, ...]] | None = None
@@ -133,22 +98,6 @@ class GbArgumentParser(argparse.ArgumentParser):
     # Gancho do subcomando: forma antiga reconhecida nos tokens (sem o valor de cada flag que o tem)
     # → o `renamed.Rename` dela. Quem recusa é `renamed`, nunca o parser.
     renamed: Callable[[tuple[str, ...]], Rename | None] | None = None
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Os títulos dos grupos e o texto do `-h` que o argparse traz em inglês (`--help` sai em pt-BR por inteiro).
-        self._positionals.title = "argumentos posicionais"
-        self._optionals.title = "opções"
-        self._option_string_actions["-h"].help = "mostra esta ajuda e sai"
-
-    def format_help(self):
-        """A ajuda inteira em pt-BR. A linha `usage:` do erro de uso fica como na 2.5 (o ouro pina os bytes dela)."""
-        text = super().format_help().removeprefix("usage: ")
-        # "uso: " tem 2 caracteres a menos que "usage: ": o recuo das linhas que continuam o uso acompanha.
-        head, sep, rest = text.partition("\n\n")
-        first, newline, tail = head.partition("\n")
-        shifted = "\n".join(line.removeprefix("  ") for line in tail.split("\n")) if newline else ""
-        return "uso: " + first + newline + shifted + sep + rest
 
     def parse_known_args(self, args=None, namespace=None):  # pyright: ignore[reportIncompatibleMethodOverride]
         """Guarda os tokens recebidos para o erro de opção obrigatória sugerir a opção quase digitada."""
@@ -214,22 +163,22 @@ class GbArgumentParser(argparse.ArgumentParser):
         if suggestion is None and message.startswith(gettext("the following arguments are required: %s") % ""):
             suggestion = _suggest_missing_required(self, self._args)
         self._bad_choice = None
-        translated = usage_pt_br(message)
+        shown = message
         if found is not None:
             # Mesma recusa e mesmo `renamed_refused` da execução: o parser só passa o `Rename` adiante.
-            translated, suggestion, message = (
+            shown, suggestion, message = (
                 str(refuse_at_parse(found)),
                 found.suggestion,
                 message_en(found.old, found.new),
             )
         if _stderr_is_tty():
             self.print_usage(sys.stderr)
-            sys.stderr.write(f"{self.prog}: erro: {translated}\n")
+            sys.stderr.write(f"{self.prog}: error: {shown}\n")
             if suggestion:
-                sys.stderr.write(f"Você quis dizer: {suggestion}?\n")
+                sys.stderr.write(f"Did you mean: {suggestion}?\n")
         else:
             payload = {
-                "error": translated,
+                "error": shown,
                 "error_en": message,
                 "error_code": "USAGE_ERROR",
                 "usage": _ANSI.sub("", self.format_usage()).strip(),
@@ -242,17 +191,17 @@ class GbArgumentParser(argparse.ArgumentParser):
                     "operation": self.prog.rpartition(" ")[2],
                     "status": "error",
                     "at": now(),
-                    "message": translated,
+                    "message": shown,
                 }
             print(json.dumps(payload, ensure_ascii=False), file=sys.stderr)
         self.exit(EXIT_USAGE_ERROR)
 
 
 def version_line():
-    """`getbrolls <versão> (Python <x.y.z>; dados: wheel|checkout|ausentes)`."""
+    """`getbrolls <version> (Python <x.y.z>; data: wheel|checkout|missing)`."""
     origin = _paths.origin()
-    label = "ausentes" if origin == "unknown" else origin
-    return f"getbrolls {__version__} (Python {platform.python_version()}; dados: {label})"
+    label = "missing" if origin == "unknown" else origin
+    return f"getbrolls {__version__} (Python {platform.python_version()}; data: {label})"
 
 
 class _VersionAction(argparse.Action):
@@ -698,13 +647,15 @@ def _check_project_alternatives(args):
     parser = cast("GbArgumentParser", _SUBPARSERS[args.command])
     project = getattr(args, "project", None)
     if project == "":
-        parser.error("argumento --project: não pode ser vazio (diga a pasta do projeto)", suggestion="--project")
+        parser.error("argument --project: must not be empty (give the project folder)", suggestion="--project")
     # lenient: dynamic getattr over argparse flag names, not an existence check on a path
     if project is None and not any(all(getattr(args, dest, None) for dest in group) for group in groups):
-        named = " ou ".join(" e ".join(f"--{dest.replace('_', '-')}" for dest in group) for group in groups)
-        parser.error(f"faltam argumentos obrigatórios: --project (ou {named})", suggestion="--project")
+        named = " or ".join(" and ".join(f"--{dest.replace('_', '-')}" for dest in group) for group in groups)
+        parser.error(f"the following arguments are required: --project (or {named})", suggestion="--project")
     if project is not None and getattr(args, "slug", None):
-        parser.error("argumento --slug: não vale junto com --project (com --project, a pasta já é o projeto)")
+        parser.error(
+            "argument --slug: not allowed with argument --project (with --project, the folder is already the project)"
+        )
 
 
 def parse_args(argv=None):

@@ -334,7 +334,7 @@ def _verify_failure_result(exc, existed):
     """Classifica a falha de verificação (missing/mismatch/undecodable) para o log."""
     if not existed:
         return "missing"
-    if "Arquivo alterado após coleta" in str(exc):
+    if "File changed after collection" in str(exc):
         return "mismatch"
     return "undecodable"
 
@@ -384,7 +384,7 @@ def _verify_one_clip(ledger, c):
     try:
         info = probe(path)
         if digest(path) != c["output"]["sha256"]:
-            raise ValueError("Arquivo alterado após coleta: " + c["id"])
+            raise ValueError("File changed after collection: " + c["id"])
         run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
     except PrerequisiteError:
         # Faltar ffprobe/ffmpeg é defeito da instalação, não do clipe: nada de

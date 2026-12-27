@@ -323,7 +323,7 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
         elif isinstance(exc, _ClipMissingError):
             kind = "clip_missing"
         else:
-            kind = "foreign_file" if "parece edição sua" in conflict else "io_error"
+            kind = "foreign_file" if "it looks like your edit" in conflict else "io_error"
         logs.event(log, logging.WARNING, "deliver_conflict", beat=group["beat"] or "no_beat", kind=kind)
         return method, conflict, getattr(exc, "note", None), None
     return method, None, None, sheet_sha

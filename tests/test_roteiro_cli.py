@@ -54,12 +54,12 @@ class CliCase(unittest.TestCase):
         path = path or self.project / "ROTEIRO.md"
         text = path.read_text(encoding="utf-8")
         for old, new in (
-            ("{gancho: a frase que segura nos 3 primeiros segundos}", "Você não precisa editar 4 horas."),
-            ("{o que a pessoa vê enquanto você fala}", "timeline cheia"),
-            ("{a dor, em uma frase}", "Todo mundo trava."),
-            ("{tela ou b-roll}", "tela do app"),
-            ("{o que prova que funciona}", "Ele acha e corta."),
-            ("{o que a pessoa faz agora}", "Comenta BROLL."),
+            ("{hook: the line that holds people in the first 3 seconds}", "Você não precisa editar 4 horas."),
+            ("{what the person sees while you talk}", "timeline cheia"),
+            ("{the pain, in one sentence}", "Todo mundo trava."),
+            ("{screen or b-roll}", "tela do app"),
+            ("{what proves that it works}", "Ele acha e corta."),
+            ("{what the person does now}", "Comenta BROLL."),
         ):
             text = text.replace(old, new)
         # `newline="\n"`: no Windows o modo texto gravaria CRLF, e o review/sync preservam o CRLF da pessoa.
@@ -396,7 +396,7 @@ class TargetGateSummaryTests(CliCase):
     def test_refused_plan_says_refused_and_never_zero_beats(self):
         self.ready()
         self.approved("c03-a", source_id="prova")
-        self.edit("## Prova <!-- c03 -->\n[SPLIT: tela do app | A-ROLL]", "## Prova\n[SPLIT: tela nova | A-ROLL]")
+        self.edit("## Proof <!-- c03 -->\n[SPLIT: tela do app | A-ROLL]", "## Proof\n[SPLIT: tela nova | A-ROLL]")
         planned = self.cli("roteiro", "--action", "plan")
         self.assertIsNone(planned["beats"])
         self.assertIsNone(planned["total_s"])
@@ -537,7 +537,7 @@ class SkeletonGateTests(CliCase):
         refused = self.cli("roteiro", "--action", "review", *REVIEW, "--expect", sha, expect=1)
         self.assertIn("esqueleto", refused["error"])
         self.assertIn("linha ", refused["error"])
-        self.assertIn("o que a pessoa vê enquanto você fala", refused["error"])
+        self.assertIn("what the person sees while you talk", refused["error"])
         self.assertIn("conteúdo real", refused["error"])
         synced = self.cli("roteiro", "--action", "sync", expect=1)
         self.assertIn("esqueleto", synced["error"])
@@ -546,9 +546,9 @@ class SkeletonGateTests(CliCase):
 
     def test_one_leftover_placeholder_still_blocks(self):
         self.fill_skeleton()
-        self.edit("timeline cheia", "{o que a pessoa vê enquanto você fala}")
+        self.edit("timeline cheia", "{what the person sees while you talk}")
         self.assertIn("esqueleto", self.cli("roteiro", "--action", "sync", expect=1)["error"])
-        self.edit("{o que a pessoa vê enquanto você fala}", "timeline cheia")
+        self.edit("{what the person sees while you talk}", "timeline cheia")
         self.review()
         self.assertEqual([], self.cli("roteiro", "--action", "sync")["problems"])
 

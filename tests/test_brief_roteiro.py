@@ -149,24 +149,29 @@ class DocsAndSchemaTests(unittest.TestCase):
     def test_roteiro_guide_and_manual_match_the_behaviour(self):
         guide = (ROOT / "references" / "roteiro.md").read_text(encoding="utf-8")
         fragments = (
-            "**Caminhos.**",
-            "sem aviso de placeholder",
+            "**Paths.**",
+            "without a placeholder warning",
             "%%",
-            "`a-` ou `b-`",
+            "`a-` or `b-`",
             "type: roteiro",
-            "não pede b-roll",
-            "qualquer arquivo que não seja o `BRIEF.md` da pasta do projeto",
+            "does not ask for B-roll",
+            "any file other than the `BRIEF.md` of the project folder",
         )
         for fragment in fragments:
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, guide)
         manual = (ROOT / "docs" / "MANUAL.md").read_text(encoding="utf-8")
-        self.assertNotIn("BRIEF é o roteiro", manual)
-        self.assertNotIn("o roteiro de B-rolls", manual)
+        self.assertNotRegex(manual, r"(?i)`?BRIEF(?:\.md)?`? is the script\b")
+        self.assertNotRegex(manual, r"(?i)\bthe (?:script (?:of|for) (?:the )?B-rolls?|B-roll script)\b")
+        portuguese = (ROOT / "docs" / "MANUAL.pt-BR.md").read_text(encoding="utf-8")
+        self.assertNotIn("BRIEF é o roteiro", portuguese)
+        self.assertNotIn("o roteiro de B-rolls", portuguese)
         for command in ("roteiro --action new", "roteiro --action sync", "assets --action where"):
             with self.subTest(command=command):
                 self.assertIn(command, manual)
-        self.assertNotIn("até o primeiro sync", (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8").lower())
+        self.assertNotRegex(
+            (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), r"(?i)\buntil the first\s+`?sync\b"
+        )
 
 
 RETIRED_REASON = "beat aposentado pelo roteiro"

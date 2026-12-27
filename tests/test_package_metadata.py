@@ -89,7 +89,7 @@ class ProjectMetadataTests(unittest.TestCase):
 
 
 class InstallDocsTests(unittest.TestCase):
-    DOCS = ("README.pt-BR.md", "README.md", "docs/GUIDE.md", "docs/MANUAL.md")
+    DOCS = ("README.pt-BR.md", "README.md", "docs/GUIDE.md", "docs/MANUAL.md", "docs/MANUAL.pt-BR.md")
 
     def read(self, relative):
         return (ROOT / relative).read_text(encoding="utf-8")
@@ -111,12 +111,16 @@ class InstallDocsTests(unittest.TestCase):
             self.assertRegex(text, r"git clone --branch v\d+\.\d+\.\d+ --depth 1", relative)
 
     def test_update_and_reinstall_use_the_index_not_a_git_url(self):
-        manual = self.read("docs/MANUAL.md")
-        self.assertIn("uv tool upgrade getbrolls", manual)
-        self.assertIn("pipx upgrade getbrolls", manual)
-        self.assertIn("`uv tool install --reinstall --python 3.13 getbrolls`", manual)
-        self.assertIn("`pipx install --force --python python3 getbrolls`", manual)
-        self.assertIn("Uma instalação feita pelo Git", manual)
+        for relative, from_git in (
+            ("docs/MANUAL.md", "An installation made from Git"),
+            ("docs/MANUAL.pt-BR.md", "Uma instalação feita pelo Git"),
+        ):
+            manual = self.read(relative)
+            self.assertIn("uv tool upgrade getbrolls", manual, relative)
+            self.assertIn("pipx upgrade getbrolls", manual, relative)
+            self.assertIn("`uv tool install --reinstall --python 3.13 getbrolls`", manual, relative)
+            self.assertIn("`pipx install --force --python python3 getbrolls`", manual, relative)
+            self.assertIn(from_git, manual, relative)
         for relative in (*self.DOCS, "docs/SDK.md"):
             self.assertNotRegex(self.read(relative), r"(?:uv tool install|pipx install)[^\n]*git\+", relative)
         for relative in (*self.DOCS, "docs/SDK.md", "packaging/PYPI.md", "packaging/npm/README.md"):

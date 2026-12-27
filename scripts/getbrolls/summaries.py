@@ -181,10 +181,10 @@ STATUS_LADDER = (
 
 def provider_error_text(name, error):
     """`<fonte>: <erro>`, sem repetir o nome quando o erro de plugin já vem como
-    "Plugin <fonte>: …" ou "Fonte <fonte> é do plugin …" (dava "pasta_local:
-    Plugin pasta_local: …" e "pasta_local: Fonte pasta_local …")."""
+    "Plugin <fonte>: …" ou "Source <fonte> belongs to the plugin …" (dava "pasta_local:
+    Plugin pasta_local: …" e "pasta_local: Source pasta_local …")."""
     text = str(error)
-    return text if text.startswith((f"Plugin {name}:", f"Fonte {name} ")) else f"{name}: {text}"
+    return text if text.startswith((f"Plugin {name}:", f"Source {name} ", f"Fonte {name} ")) else f"{name}: {text}"
 
 
 def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):

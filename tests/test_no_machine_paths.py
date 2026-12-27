@@ -362,12 +362,12 @@ class NoMachinePathTests(unittest.TestCase):
         # A guarda não deixa passar campo que o contrato não lista: pôr `message` ou `warnings` aqui sem
         # mudar a tabela de docs/CLI_CONTRACT.md (e o contrato com a pessoa) falha.
         text = (ROOT / "docs" / "CLI_CONTRACT.md").read_text(encoding="utf-8")
-        table = text.split("<!-- campos-absolutos -->", 1)[1].split("<!-- /campos-absolutos -->", 1)[0]
+        table = text.split("<!-- absolute-fields -->", 1)[1].split("<!-- /absolute-fields -->", 1)[0]
         fields, errors = set(), set()
         for line in table.splitlines()[3:]:
             command, cells = (cell.strip() for cell in line.strip("|").split("|"))
             names = re.findall(r"`([^`]+)`", cells)
-            if command == "qualquer comando, no erro":
+            if command == "any command, on error":
                 errors |= {name.removeprefix("stderr.") for name in names}
             else:
                 fields |= {(command.strip("`"), "stdout.json." + name) for name in names}
@@ -592,8 +592,8 @@ class FreeTextPathTests(unittest.TestCase):
     def test_a_climb_out_of_a_label_is_an_unanchored_path(self):
         # The `..` leaves the folder the label stands for: what follows is the name of another folder.
         for text in (
-            "<projeto>/../Clientes Reservados/filme.mp4",
-            "<cliente>/pasta/../../Outra Pessoa/filme.mp4",
+            "<project>/../Clientes Reservados/filme.mp4",
+            "<client>/pasta/../../Outra Pessoa/filme.mp4",
             "~/../Outra Pessoa/filme.mp4",
             "$TMPDIR/../Reservado/a.mp4",
             "$GB_HOME/../Reservado/a.mp4",
@@ -602,7 +602,7 @@ class FreeTextPathTests(unittest.TestCase):
             self.assert_hidden(
                 f"falhou em {text}: sem acesso", "^falhou em " + self.HASH + r"\.mp4: sem acesso$", "Reservad"
             )
-        for kept in ("<projeto>/../", "<projeto>/a/../b/y.mp4", "~/a/b/../c.mp4", "<projeto>/./y.mp4"):
+        for kept in ("<project>/../", "<project>/a/../b/y.mp4", "~/a/b/../c.mp4", "<project>/./y.mp4"):
             with self.subTest(kept=kept):
                 self.assertEqual(kept, labels.outside(kept))
 

@@ -139,7 +139,7 @@ class MigrateCommandTests(unittest.TestCase):
 
     def test_unregistered_client_is_a_warning_not_an_error(self):
         plan = run_cli("migrate", "--action", "plan", "--client", "ghost-co", project=self.project)
-        self.assertTrue(any("ghost-co" in note and "registr" in note for note in plan["notes"]))
+        self.assertTrue(any("ghost-co" in note and "not registered" in note for note in plan["notes"]))
 
     def test_bad_client_slug_is_a_usage_error(self):
         refused = run_cli("migrate", "--action", "plan", "--client", "ACME", project=self.project, expect=2)

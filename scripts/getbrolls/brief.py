@@ -75,7 +75,16 @@ def still_sources():
 
 # O `target` fala de um quadro parado, não de um vídeo: a busca tem que pedir imagem.
 STILL_WORDS = ("foto", "fotografia", "imagem", "print", "still", "captura de tela", "screenshot", "retrato")
+# The English nouns count only as whole words (`imagens` and `photoshop` hold one of them), and not when the phrase
+# is about footage: a motion picture, picture in picture, a photo shoot, a portrait video.
+STILL_NOUNS = ("photo", "photograph", "image", "picture", "portrait", "screen shot", "screen grab", "screen capture")
+_STILL_NOUN = re.compile(
+    r"(?<!motion )(?<!moving )(?<!picture in )(?<!picture-in-)\b(?:" + "|".join(STILL_NOUNS) + r")s?\b"
+    r"(?!-)(?! in picture\b)(?! (?:shoot|session|video|clip|footage|format|mode|orientation)s?\b)"
+)
 # Palavras que não estreitam busca nenhuma; sair com elas só gasta espaço do teto.
+# Left out on purpose, because they do narrow some searches: `by` (CC BY), `if` (IF, a school), `about` (the About
+# page) and `how` (how to).
 QUERY_STOPWORDS = frozenset(
     [
         "a",
@@ -135,6 +144,16 @@ QUERY_STOPWORDS = frozenset(
         "an",
         "to",
         "from",
+        "without",
+        "that",
+        "which",
+        "but",
+        "where",
+        "when",
+        "between",
+        "until",
+        "during",
+        "into",
     ]
 )
 
@@ -412,13 +431,20 @@ def beat_sources(project, shot, rules=None):
 
 
 # Textos de exemplo do modelo (`docs/BRIEF.md`): quem os deixou não preencheu o campo.
+# Each field: the text of the template now, then the one that 2.6.x copied into the project.
 TEMPLATE_VIDEO_TEXT = {
-    "title": "Troque pelo nome real do vídeo",
-    "objective": "O que este vídeo precisa provar para quem assiste",
+    "title": ("Replace with the real name of the video", "Troque pelo nome real do vídeo"),
+    "objective": (
+        "What this video has to prove to whoever watches it",
+        "O que este vídeo precisa provar para quem assiste",
+    ),
 }
 TEMPLATE_BEAT_TEXT = {
-    "narration": "Cole aqui a fala exata deste trecho, ou deixe null.",
-    "target": "O que precisa aparecer na tela neste trecho",
+    "narration": (
+        "Paste the exact line for this beat here, or leave null.",
+        "Cole aqui a fala exata deste trecho, ou deixe null.",
+    ),
+    "target": ("What must appear on screen in this beat", "O que precisa aparecer na tela neste trecho"),
 }
 
 
@@ -430,12 +456,12 @@ def template_leftovers(data):
     """
     found = [
         f"video.{key} ainda está com o texto de exemplo do modelo: troque pelo real."
-        for key, text in TEMPLATE_VIDEO_TEXT.items()
-        if data["video"].get(key) == text
+        for key, texts in TEMPLATE_VIDEO_TEXT.items()
+        if data["video"].get(key) in texts
     ]
     for beat in data["beats"]:
-        for key, text in TEMPLATE_BEAT_TEXT.items():
-            if beat["resolved"].get(key) == text:
+        for key, texts in TEMPLATE_BEAT_TEXT.items():
+            if beat["resolved"].get(key) in texts:
                 found.append(f'O beat "{beat["id"]}" ainda está com o {key} de exemplo do modelo: troque pelo real.')
     return found
 
@@ -460,7 +486,7 @@ def wants_a_still(beat):
     if str(beat.get("asset_type") or "").startswith("image"):
         return True
     haystack = " ".join(str(beat.get(key) or "") for key in ("target", "notes")).lower()
-    return any(word in haystack for word in STILL_WORDS)
+    return any(word in haystack for word in STILL_WORDS) or _STILL_NOUN.search(haystack) is not None
 
 
 def missing_provider_keys(beat):

@@ -217,10 +217,10 @@ def _classify_ytdlp_error(exc):
     detail = stderr.lower()
     if _RATE_RE.search(detail):
         category = "rate_limit"
-        message = "limite de requisições da fonte (429); aguarde e tente de novo"
+        message = "the source's request limit (429); wait and try again"
     elif "ip address is blocked" in detail:
         category = "ip_blocked"
-        message = "A fonte bloqueou o IP desta rede para esse post; download não concluído."
+        message = "The source blocked the IP of this network for this post; the download did not finish."
     elif "not available in your country" in detail:
         category = "geo_block"
         message = "Vídeo bloqueado geograficamente (geo-block) para esta região."
@@ -232,7 +232,10 @@ def _classify_ytdlp_error(exc):
         message = "URL não suportada por yt-dlp."
     elif _LOGIN_RE.search(detail):
         category = "login_required"
-        message = "A fonte exige uma sessão de acesso. Use o navegador autorizado conforme o guia da plataforma."
+        message = (
+            "The source requires a signed-in session. "
+            "Use the authorized browser, following the guide for this platform."
+        )
     elif _UNAVAILABLE_RE.search(detail):
         category = "unavailable"
         message = "Vídeo indisponível, privado ou removido."

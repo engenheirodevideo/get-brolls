@@ -396,8 +396,12 @@ class ToleranceTests(unittest.TestCase):
         self.assertNotIn("\x1b", reason)
         self.assertNotIn("\x07", reason)
         self.assertIn("vermelho", reason)
-        self.assertNotIn("Índice", reason)
+        self.assertNotIn("Index", reason)
         self.assertNotIn("plugins[", reason)
+
+    def test_an_error_names_the_place_in_the_index(self):
+        with self.assertRaisesRegex(mi.MarketplaceIndexError, r"^Index demo/plugins\[0\]: "):
+            mi.validate_entry(entry(extra=1), "demo/plugins[0]")
 
     def test_a_credential_in_the_reason_is_hidden(self):
         bad = entry(source={**entry()["source"], "repo": "https://user:SECRETTOKEN@evil.com/x.git"})

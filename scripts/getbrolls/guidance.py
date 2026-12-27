@@ -34,7 +34,7 @@ TEMPLATES = {
     "brief-invalid": "brief --validate --project {project}",
     "format": "review --project {project}",
     "search": "search --project {project} --query TERMOS_DA_BUSCA --intent literal",
-    "inspect": ("inspect --project {project} --candidate {candidate} --query NARRACAO_OU_ALVO"),
+    "inspect": ("inspect --project {project} --candidate {candidate} --query NARRATION_OR_TARGET"),
     "preview": ("preview --project {project} --candidate {candidate} --start 0 --end 5"),
     # Fonte de plugin que só entrega o arquivo no `fetch` (rota `stage="fetch"`):
     # a prévia é só referência; o arquivo vem depois de approve e permit.
@@ -199,7 +199,7 @@ def _inspect_command(state):
     )
     query = state.get("inspect_query")
     if command and query:
-        command = command.replace("--query NARRACAO_OU_ALVO", "--query " + _paths.quote_arg(query))
+        command = command.replace("--query NARRATION_OR_TARGET", "--query " + _paths.quote_arg(query))
     return command
 
 

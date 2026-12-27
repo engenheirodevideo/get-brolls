@@ -33,10 +33,10 @@ def _nfc(text):
 
 
 def _place(path, *, project=None, client_root=None):
-    """Caminho para uma mensagem: `<projeto>/…`, `<cliente>/…` (a pasta que quem chama já tem)
+    """Caminho para uma mensagem: `<project>/…`, `<client>/…` (a pasta que quem chama já tem)
     ou outra marca de `labels.shown`; nunca o caminho da máquina. Não lê o registro de clientes:
     uma mensagem de erro não pode depender de outro arquivo nem trocar o erro por outro."""
-    return labels.shown(path, project=project, extra=[(client_root, "<cliente>")])
+    return labels.shown(path, project=project, extra=[(client_root, "<client>")])
 
 
 def _refused(action, reason, exc, **fields):

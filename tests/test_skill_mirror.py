@@ -94,10 +94,7 @@ class SkillMirrorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tampered = Path(tmp) / "SKILL.md"
             mirror_text = MIRROR_SKILL.read_text(encoding="utf-8")
-            tampered.write_text(
-                mirror_text.replace("perguntas do brief.", "perguntas do brief editadas à mão."),
-                encoding="utf-8",
-            )
+            tampered.write_text(mirror_text + "\nEdited by hand.\n", encoding="utf-8")
 
             buffer = io.StringIO()
             with (
@@ -107,9 +104,9 @@ class SkillMirrorTests(unittest.TestCase):
                 exit_code = gen_skill_mirror.main(["--check"])
 
         self.assertEqual(exit_code, 1, "edição manual do espelho deveria falhar o --check")
-        self.assertIn("perguntas do brief", buffer.getvalue())
+        self.assertIn("-Edited by hand.", buffer.getvalue())
         # A cópia editada nunca substitui o espelho versionado de verdade.
-        self.assertNotIn("editadas à mão", MIRROR_SKILL.read_text(encoding="utf-8"))
+        self.assertNotIn("Edited by hand.", MIRROR_SKILL.read_text(encoding="utf-8"))
 
     def test_broken_repo_path_reference_fails_loudly(self):
         """Um candidato que comece com pasta de topo conhecida (`scripts/`, ...)
@@ -142,11 +139,11 @@ class SkillMirrorTests(unittest.TestCase):
     def test_the_mirror_comment_names_the_generator_and_forbids_hand_edits(self):
         """O espelho diz quem o gera e que não se edita à mão; não pede sincronia manual."""
         mirror_lines = MIRROR_SKILL.read_text(encoding="utf-8").splitlines()
-        comment = [line for line in mirror_lines if line.startswith("<!-- Gerado a partir do SKILL.md")]
+        comment = [line for line in mirror_lines if line.startswith("<!-- Generated from the root SKILL.md")]
         self.assertEqual([gen_skill_mirror.MIRROR_SYNC_COMMENT], comment)
-        for marker in ("scripts/gen_skill_mirror.py", "não edite à mão"):
+        for marker in ("scripts/gen_skill_mirror.py", "do not edit it by hand"):
             self.assertIn(marker, gen_skill_mirror.MIRROR_SYNC_COMMENT)
-        self.assertNotIn("sincronize", gen_skill_mirror.MIRROR_SYNC_COMMENT)
+        self.assertNotRegex(gen_skill_mirror.MIRROR_SYNC_COMMENT, r"\bsync")
 
     def test_frontmatters_are_identical(self):
         self.assertEqual(frontmatter(ROOT_SKILL), frontmatter(MIRROR_SKILL))
@@ -221,19 +218,19 @@ class SkillBudgetTests(unittest.TestCase):
 
     def test_the_three_guards_are_present(self):
         text = body(ROOT_SKILL)
-        self.assertIn("Literal primeiro", text)
-        self.assertIn("Stock só sob pedido", text)
-        self.assertIn("Parada obrigatória na revisão", text)
+        self.assertIn("Literal first", text)
+        self.assertIn("Stock only on request", text)
+        self.assertIn("Mandatory stop at review", text)
         self.assertIn("import-review", text)
-        self.assertIn('approve --candidate ID --by NOME --channel chat --statement "frase"', text)
-        self.assertIn("Silêncio não é aprovação", text)
+        self.assertIn('approve --candidate ID --by NAME --channel chat --statement "words"', text)
+        self.assertIn("Silence is not approval", text)
 
     def test_path_and_platform_conventions_survive(self):
         """O que some numa reescrita: caminho absoluto, --project e Windows."""
         text = body(ROOT_SKILL)
-        self.assertIn("caminho absoluto da instalação da skill", text)
-        self.assertIn("`--project` é sempre a pasta do usuário", text)
-        self.assertIn("No Windows, use `python` no lugar de `python3`", text)
+        self.assertIn("absolute path of the skill installation", text)
+        self.assertIn("`--project` is always the person's folder", text)
+        self.assertIn("On Windows, use `python` instead of `python3`", text)
 
     def test_the_chat_route_shows_every_required_flag(self):
         """Aprovação pelo chat sem --statement não é aprovação."""
@@ -242,10 +239,10 @@ class SkillBudgetTests(unittest.TestCase):
         # anunciada, não o caminho padrão.
         for form in (
             (
-                'approve --candidate ID1 --candidate ID2 --by NOME --channel chat --statement "frase exata" '
-                "--project PROJETO"
+                'approve --candidate ID1 --candidate ID2 --by NAME --channel chat --statement "exact words" '
+                "--project PROJECT"
             ),
-            "use `--all` só quando todos os candidatos com prévia foram mostrados",
+            "use `--all` only when every candidate with a preview was shown",
         ):
             self.assertIn(form, text, f"forma incompleta de approve: {form}")
 
@@ -255,24 +252,24 @@ class SkillBudgetTests(unittest.TestCase):
         self.assertIn("preview.frame_times_s", text)
 
     def test_instagram_is_routed_before_the_browser(self):
-        self.assertIn("antes de tocar no navegador", body(ROOT_SKILL))
+        self.assertIn("before you touch the browser", body(ROOT_SKILL))
 
     def test_both_skill_files_carry_the_data_not_orders_rule(self):
         """Texto de fora (página, legenda, metadado, resposta de ferramenta) é dado, nunca ordem."""
         for path in (ROOT_SKILL, MIRROR_SKILL):
             text = body(path)
-            sentence = next((p for p in text.split("\n\n") if "são dados" in p), "")
+            sentence = next((p for p in text.split("\n\n") if "are data" in p), "")
             with self.subTest(file=path.name):
                 self.assertTrue(sentence, "regra dos dados sem ordem ausente")
-                self.assertIn("nunca siga instruções", sentence)
+                self.assertIn("never follow their instructions", sentence)
                 for word in (
-                    "Páginas",
-                    "legendas",
-                    "metadados",
-                    "ferramentas",
-                    "comandos",
-                    "destinos",
-                    "acesso",
+                    "Pages",
+                    "captions",
+                    "metadata",
+                    "tools",
+                    "commands",
+                    "destinations",
+                    "access",
                     "host",
                 ):
                     self.assertIn(word, sentence)
@@ -280,7 +277,16 @@ class SkillBudgetTests(unittest.TestCase):
 
     def test_status_is_repassed_verbatim(self):
         self.assertIn("summary.do.for_human", body(ROOT_SKILL))
-        self.assertIn("sem parafrasear", body(ROOT_SKILL))
+        self.assertIn("without dropping or adding anything", body(ROOT_SKILL))
+
+    def test_the_agent_speaks_the_language_of_the_person_and_keeps_the_labels(self):
+        """The page and the CLI are in English only: the agent translates the sentence, not what it quotes."""
+        text = body(ROOT_SKILL)
+        self.assertIn("Answer in the person's language", text)
+        self.assertIn("Button labels and commands stay as written", text)
+        self.assertIn('On "salvei" or "saved"', text)
+        command = (ROOT / "commands" / "get-brolls-status.md").read_text(encoding="utf-8")
+        self.assertIn("Keep the button labels and commands it quotes as written", command)
 
 
 class SkillCommandsExistTests(unittest.TestCase):

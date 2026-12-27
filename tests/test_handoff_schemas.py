@@ -343,7 +343,7 @@ class PublishedTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn("hyperframes", text.replace('"hyperframes"', ""))
         description = schemas.load("handoff")["description"]
-        for part in ("handoffs/<ambiente>/<NNN>/", "handoff.json", "project/", "return/", "<ambiente>/"):
+        for part in ("handoffs/<bridge>/<NNN>/", "handoff.json", "project/", "return/", "<bridge>/"):
             self.assertIn(part, description)
 
     def test_review_never_carries_the_spoken_sentence(self):
@@ -377,7 +377,7 @@ class PublishedTests(unittest.TestCase):
         self.assertIn("canvas", handoff["properties"]["timeline"]["description"])
         self.assertIn("null", handoff["properties"]["timeline"]["properties"]["fps"]["description"])
         self.assertIn(
-            "pendente",
+            "pending",
             handoff["properties"]["media_files"]["additionalProperties"]["properties"]["licence_ref"]["description"],
         )
         self.assertIn("media_id", handoff["properties"]["media_files"]["description"])

@@ -19,7 +19,7 @@ from .errors import DataRootError
 INSTALLER = _paths.installer_hint()
 # O que fazer quando os arquivos de dados existem mas não abrem: nenhum reinstalar resolve.
 DATA_PERMISSION_FIX = "Confira as permissões da pasta de dados do getbrolls (`install.data_root`) e repita."
-SYSTEM_TOOLS = "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação"
+SYSTEM_TOOLS = "instale pelo gerenciador do sistema; veja docs/GUIDE.md#installation"
 
 # Executável obrigatório → (comando que resolve, impacto real da ausência).
 REQUIRED_EXECUTABLES = {

@@ -317,6 +317,12 @@ class SearchPluginErrorTests(LoaderTestCase):
         self.assertNotIn("demo: Plugin demo:", json.dumps(err["warnings"], ensure_ascii=False))
 
 
+def _unavailable(name):
+    """The error of `providers` for the source `name` of a plugin that is not loaded now."""
+    with patch.object(loader, "declared_by", return_value={"id": name, "status": "failed", "reason": None}):
+        return providers._source_unavailable_error(name)
+
+
 class PluginErrorHintTests(LoaderTestCase):
     """Erro de plugin não leva o "Confira docs/RULES.md." genérico; built-in igual."""
 
@@ -345,8 +351,13 @@ class PluginErrorHintTests(LoaderTestCase):
 
     def test_unavailable_plugin_source_keeps_its_own_hint_only(self):
 
-        text = "Fonte demo é do plugin demo, que está failed. Rode plugins --action list / doctor."
+        text = "Source demo belongs to the plugin demo, que está failed. Rode plugins --action list / doctor."
         self.assertEqual(text, self._message(ProviderError(text)))
+
+    def test_the_message_that_providers_writes_keeps_its_own_hint_only(self):
+
+        error = _unavailable("demo")
+        self.assertEqual(str(error), self._message(error))
 
     def test_builtin_message_is_unchanged(self):
 
@@ -571,7 +582,7 @@ class StatusNextAgreesWithDoTests(FetchRouteCase):
             ),
             encoding="utf-8",
         )
-        self.gb("search", "--provider", "demo", "--query", "mar", "--shot", "abertura")
+        self.gb("search", "--provider", "demo", "--query", "mar", "--shot", "opening")
         summary = run_cli("status", project=self.project, env=self.env)["summary"]
         self.assertEqual("preview", summary["do"]["step"])
         self.assertIn("--reference-only", summary["do"]["command"])
@@ -664,14 +675,14 @@ class DocsGapsTests(LoaderTestCase):
         for relative in ("SKILL.md", "skills/get-brolls/SKILL.md"):
             text = self.read(relative)
             self.assertIn("plugins --yes --expect SHA256", text, relative)
-            self.assertIn("plugin suspenso", text, relative)
+            self.assertIn("suspended plugin", text, relative)
 
     def test_guide_and_sdk_cover_reenable_gb_plugins_and_live(self):
         for relative in ("docs/GUIDE.md", "docs/SDK.md"):
             text = self.read(relative)
             with self.subTest(relative=relative):
-                self.assertIn("desligado por GB_PLUGINS", text)
-                self.assertIn("no_media_url (fonte", text)
+                self.assertIn("turned off by GB_PLUGINS", text)
+                self.assertIn("no_media_url (metadata-only source", text)
                 self.assertIn('refresh: "route"', text)
                 self.assertIn("diff", text)
         self.assertIn("`enable` × `install`/`update`", self.read("docs/SDK.md"))
@@ -680,8 +691,8 @@ class DocsGapsTests(LoaderTestCase):
         text = self.read("plugins/examples/pasta_local/README.md")
         self.assertIn("GB_HOME", text)
         self.assertNotIn("cp -r plugins/examples/pasta_local ~/.getbrolls/plugins/", text)
-        self.assertIn("a **busca funciona**", text)
-        self.assertIn("a **prévia é recusada**", text)
+        self.assertIn("the **search works**", text)
+        self.assertIn("the **preview is refused**", text)
 
     def test_scaffold_readme_says_to_run_tests_from_the_plugin_folder(self):
 
@@ -778,8 +789,11 @@ class MessageFollowUpTests(LoaderTestCase):
 
     def test_search_does_not_prefix_the_source_name_to_an_unavailable_plugin_message(self):
 
-        text = "Fonte pasta_local é do plugin pasta_local, que está suspended. Rode plugins --action list / doctor."
-        self.assertEqual(text, provider_error_text("pasta_local", text))
+        for text in (
+            "Source pasta_local belongs to the plugin pasta_local, que está suspended. Rode plugins --action list.",
+            str(_unavailable("pasta_local")),
+        ):
+            self.assertEqual(text, provider_error_text("pasta_local", text))
         self.assertEqual("youtube: falhou", provider_error_text("youtube", "falhou"))
 
     def test_expect_help_mentions_the_suspended_enable(self):
@@ -806,8 +820,8 @@ class MessageFollowUpTests(LoaderTestCase):
         self.assertFalse(preview["installed"])
         self.assertFalse((fresh / "plugins" / "pasta_local").exists())
         sha = preview["plugin"]["sha256"]
-        self.assertIn("--yes --expect <sha256 da prévia>", confirm_line)
-        done = run_cli(*argv(confirm_line.replace("<sha256 da prévia>", sha)), env=env)
+        self.assertIn("--yes --expect <sha256 from the preview>", confirm_line)
+        done = run_cli(*argv(confirm_line.replace("<sha256 from the preview>", sha)), env=env)
         self.assertTrue(done["installed"])
         plugins = fresh / "plugins"
         self.assertTrue((plugins / "pasta_local" / "getbrolls-plugin.json").is_file())

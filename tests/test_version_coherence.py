@@ -94,17 +94,18 @@ class VersionCoherenceTest(unittest.TestCase):
 
     def test_quality_md_title(self):
         text = _text("docs/QUALITY.md")
-        match = re.search(r"^# Qualidade e evidências — GET B-ROLLS (\d+\.\d+\.\d+)$", text, re.MULTILINE)
+        match = re.search(r"^# Quality and evidence: GET B-ROLLS (\d+\.\d+\.\d+)$", text, re.MULTILINE)
         self.assertIsNotNone(match, "título de versão não encontrado em docs/QUALITY.md")
         assert match is not None
         self.assertEqual(match.group(1), __version__)
 
     def test_manual_md_version(self):
-        text = _text("docs/MANUAL.md")
-        match = re.search(r"^Versão (\d+\.\d+\.\d+)\.", text, re.MULTILINE)
-        self.assertIsNotNone(match, "linha de versão não encontrada em docs/MANUAL.md")
-        assert match is not None
-        self.assertEqual(match.group(1), __version__)
+        for relative, word in (("docs/MANUAL.md", "Version"), ("docs/MANUAL.pt-BR.md", "Versão")):
+            with self.subTest(relative=relative):
+                match = re.search(rf"^{word} (\d+\.\d+\.\d+)\.", _text(relative), re.MULTILINE)
+                self.assertIsNotNone(match, f"linha de versão não encontrada em {relative}")
+                assert match is not None
+                self.assertEqual(match.group(1), __version__)
 
     def test_every_published_schema_id_points_to_the_release_tag(self):
         schemas = sorted((ROOT / "schemas").glob("*.schema.json"))

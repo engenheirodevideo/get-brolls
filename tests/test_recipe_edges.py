@@ -809,7 +809,7 @@ class RecipesRootRaceTests(RecipeCase):
 
 
 class LabelTests(RecipeCase):
-    """A pasta numa mensagem da loja sai pela marca (`<cliente>/…`, `<projeto>/…`), nunca pelo caminho da máquina."""
+    """A pasta numa mensagem da loja sai pela marca (`<client>/…`, `<project>/…`), nunca pelo caminho da máquina."""
 
     @needs_symlink
     def test_a_recipes_folder_link_is_named_without_reading_the_registry(self):
@@ -823,7 +823,7 @@ class LabelTests(RecipeCase):
         ):
             recipes.refuse_link(root, client_root=self.client)
         self.assertEqual(
-            "<cliente>/recipes é um link; o getbrolls não lê nem grava receitas através de links.", str(ctx.exception)
+            "<client>/recipes é um link; o getbrolls não lê nem grava receitas através de links.", str(ctx.exception)
         )
 
     def test_a_target_that_exists_is_named_by_its_label(self):
@@ -833,10 +833,10 @@ class LabelTests(RecipeCase):
         source = self.put(self.tmp, "origem.bin", b"x")
         with self.assertRaises(ValueError) as ctx:
             recipes.copy_hashed(source, target, project=self.tmp / "p")
-        self.assertEqual("<projeto>/copia.bin já existe; nada foi sobrescrito.", str(ctx.exception))
+        self.assertEqual("<project>/copia.bin já existe; nada foi sobrescrito.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             recipes.copy_hashed(source, target, client_root=self.tmp / "p")
-        self.assertEqual("<cliente>/copia.bin já existe; nada foi sobrescrito.", str(ctx.exception))
+        self.assertEqual("<client>/copia.bin já existe; nada foi sobrescrito.", str(ctx.exception))
 
 
 class ListEdgeTests(RecipeCase):
@@ -994,7 +994,7 @@ class ListEdgeTests(RecipeCase):
         self.assertEqual([], found["recipes"])
         self.assertEqual([OWNER], [row["owner"] for row in found["clients_with_problems"]])
         problem = found["clients_with_problems"][0]["problem"]
-        self.assertTrue(problem.startswith("<cliente>/recipes é um link"), problem)
+        self.assertTrue(problem.startswith("<client>/recipes é um link"), problem)
         self.assertNotIn(str(self.tmp), problem.replace(str(elsewhere), ""))
         self.assertEqual([], list(elsewhere.iterdir()))
 
@@ -1141,7 +1141,7 @@ class LockEdgeTests(RecipeInitCase):
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
         self.assertTrue(warnings[0].startswith('marca "logo" da receita: '), warnings)
-        self.assertIn("ambíguo em <cliente>/assets/marca", warnings[0])
+        self.assertIn("ambíguo em <client>/assets/marca", warnings[0])
         self.assertNotIn(str(self.tmp), warnings[0])
 
     def test_component_that_cannot_be_stat_ed_is_not_the_same_one(self):

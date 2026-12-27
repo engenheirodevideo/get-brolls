@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "youtube:gbFixture01:shot:passo-a-passo",
+  "provider": "youtube",
+  "source_id": "gbFixture01",
+  "source_url": "https://www.youtube.com/watch?v=gbFixture01",
+  "title": "Como moer café em casa",
+  "creator": {
+    "name": "Canal de exemplo",
+    "url": null
+  },
+  "query": "moer café em casa",
+  "collected_at": "2026-12-27T09:18:08.081308+00:00",
+  "match": {
+    "kind": "literal",
+    "reason": "Candidato de busca: correspondência visual deve ser revisada."
+  },
+  "media": {
+    "duration_s": 42,
+    "width": null,
+    "height": null,
+    "fps": null
+  },
+  "preview": {
+    "embed_url": "https://www.youtube-nocookie.com/embed/gbFixture01",
+    "seek_mode": "native",
+    "poster_url": null,
+    "warning": "Somente referência estática; o trecho animado requer original local autorizado."
+  },
+  "segment": {
+    "start_s": 5.0,
+    "end_s": 8.0,
+    "revision": 1
+  },
+  "rights": {
+    "status": "permitted",
+    "license_name": null,
+    "license_url": null,
+    "evidence": [
+      "Condições gerais do YouTube: cada vídeo pode estar sob a licença padrão (todos os direitos reservados) ou Creative Commons CC BY; a licença real aparece na página do próprio vídeo — verifique a página da fonte: https://www.youtube.com/t/terms"
+    ],
+    "attribution": null,
+    "basis": "per_item_evidence"
+  },
+  "acquisition": {
+    "status": "available",
+    "method": "yt-dlp",
+    "evidence": []
+  },
+  "approval": {
+    "status": "approved",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542535+00:00",
+    "revision": 1,
+    "channel": "storyboard",
+    "statement": null,
+    "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f"
+  },
+  "output": {
+    "path": null,
+    "sha256": null,
+    "verified": false
+  },
+  "state": "approved",
+  "errors": [],
+  "format": {
+    "target": "reels",
+    "source_width": null,
+    "source_height": null,
+    "fit": "unknown",
+    "transform": "preserve_native"
+  },
+  "shot": "passo-a-passo",
+  "review": {
+    "state": "approved",
+    "comment": "",
+    "suggestion": "",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542520+00:00",
+    "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f"
+  }
+}

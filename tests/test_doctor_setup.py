@@ -220,6 +220,7 @@ class SetupCheckTests(unittest.TestCase):
         ffmpeg = next(s for s in result["steps"] if s["id"] == "ffmpeg")
         self.assertEqual([], ffmpeg["commands"])
         self.assertEqual(commands.SYSTEM_TOOLS, ffmpeg["note"])
+        self.assertTrue(ffmpeg["note"].endswith("docs/GUIDE.md#installation"), ffmpeg["note"])
 
     def test_setup_check_in_a_wheel_install_points_at_the_shared_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:

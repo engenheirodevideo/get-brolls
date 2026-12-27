@@ -62,7 +62,7 @@ class HelpContractTests(unittest.TestCase):
         )
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertTrue(done.stdout.startswith(f"getbrolls {__version__} (Python "), done.stdout)
-        self.assertIn("dados: wheel" if WHEEL_MODE else "dados: checkout", done.stdout)
+        self.assertIn("data: wheel" if WHEEL_MODE else "data: checkout", done.stdout)
 
 
 class DoctorVerdictTests(unittest.TestCase):

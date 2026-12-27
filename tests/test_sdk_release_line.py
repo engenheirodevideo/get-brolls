@@ -140,15 +140,15 @@ class DocumentedLineRulesTests(unittest.TestCase):
         spec = f">={LINE},<{NEXT_MAJOR}"
         problem = manifest.line_problem(spec)
         assert problem is not None
-        template = problem.replace(spec, "<faixa>", 1).replace(__version__, "<versão>", 1)
+        template = problem.replace(spec, "<range>", 1).replace(__version__, "<version>", 1)
         quickstart = (ROOT / "docs" / "PLUGIN_DEV_QUICKSTART.md").read_text(encoding="utf-8")
         self.assertIn(template, quickstart)
 
     def test_sdk_says_this_line_has_no_remote_official_index(self):
         self.assertEqual((), marketplace.OFFICIAL_INDEX_REPOS)
         sdk = " ".join((ROOT / "docs" / "SDK.md").read_text(encoding="utf-8").split())
-        self.assertIn("não tem índice oficial remoto", sdk)
-        self.assertIn("plugins do pacote, fixados por hash", sdk)
+        self.assertIn("has no remote official index", sdk)
+        self.assertIn("plugins in the package, pinned by hash", sdk)
 
 
 if __name__ == "__main__":

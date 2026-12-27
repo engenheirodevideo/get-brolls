@@ -301,10 +301,10 @@ class ClientRouteTests(unittest.TestCase):
                 return []
 
         machine = export._machine_paths(self.project, _Registry(), {})  # pylint: disable=protected-access
-        self.assertEqual(("a pasta do cliente", "<cliente>"), machine[str(root)])
+        self.assertEqual(("a pasta do cliente", "<client>"), machine[str(root)])
         text = export._scrub(f"arquivo em {root}/assets/sfx/whoosh.wav", machine)  # pylint: disable=protected-access
         self.assertNotIn(str(root), text)
-        self.assertIn("<cliente>", text)
+        self.assertIn("<client>", text)
 
     def test_export_plan_names_the_client_origin(self):
         root = self._register()

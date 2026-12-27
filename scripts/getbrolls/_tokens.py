@@ -112,7 +112,8 @@ _QUERY_SECRET = re.compile(
 _LABEL = re.compile(r"(?i)(?<![A-Za-z0-9])(api[_-]?key|token|secret|password|passwd|pwd|senha)\s*:\s*" + _VALUE)
 _PASSWORDS = frozenset({"password", "passwd", "pwd", "senha", "secret"})
 _PROSE = frozenset(
-    {"is", "required", "invalid", "missing", "expired", "empty", "wrong", "not"}
+    {"is", "required", "invalid", "missing", "expired", "empty", "wrong", "incorrect", "absent", "not"}
+    | {"must", "cannot", "never", "should", "use", "expected"}
     | {"obrigatória", "obrigatório", "inválida", "inválido", "incorreta", "vazia", "vazio", "não", "ausente", "expirou"}
 )
 _SECRET_MIN = 8

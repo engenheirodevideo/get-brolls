@@ -2,7 +2,7 @@
 projeto é aberto, travado ou registrado, e nenhum `brolls/` é criado.
 
 Fora de um terminal (como aqui, com stdout capturado) o erro de uso sai em JSON
-em stderr; `error_en` guarda a mensagem do argparse byte a byte e `error`, a mesma em pt-BR."""
+em stderr; `error` e `error_en` guardam a mensagem do argparse byte a byte."""
 
 import argparse
 import contextlib
@@ -57,7 +57,7 @@ class UnknownPresetTests(unittest.TestCase):
         self.assertEqual("USAGE_ERROR", payload["error_code"])
         self.assertIn("usage: getbrolls permit", payload["usage"])
         self.assertIn("invalid choice: 'naoexiste'", payload["error_en"])
-        self.assertIn("opção inválida: 'naoexiste'", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
         self.assertEqual("", done.stdout)
         self.assertEqual([], sorted(p.name for p in folder.iterdir()))
 

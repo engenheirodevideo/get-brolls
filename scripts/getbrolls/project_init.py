@@ -89,7 +89,7 @@ def _labelled_lookup(path, root):
     try:
         yield
     except OSError as exc:
-        where = labels.shown(path, extra=[(root, "<cliente>")])
+        where = labels.shown(path, extra=[(root, "<client>")])
         raise OSError(f"Não consegui criar {where} ({labels.reason(exc)}). Confira as permissões e repita.") from exc
 
 
@@ -118,17 +118,17 @@ def _target(args):
         raise _refused(
             "projects_link",
             ValueError(
-                f"{labels.shown(projects, extra=[(root, '<cliente>')])} é um link; "
+                f"{labels.shown(projects, extra=[(root, '<client>')])} é um link; "
                 "o getbrolls não cria projeto através de links."
             ),
         )
     if projects_odd:
         raise _refused(
             "projects_not_a_folder",
-            ValueError(f"{labels.shown(projects, extra=[(root, '<cliente>')])} existe e não é uma pasta."),
+            ValueError(f"{labels.shown(projects, extra=[(root, '<client>')])} existe e não é uma pasta."),
         )
     target = projects / args.slug
-    typed = labels.shown(target, extra=[(root, "<cliente>")])
+    typed = labels.shown(target, extra=[(root, "<client>")])
     if target_linked:  # também o link pendurado: criar o projeto seguiria o link para fora do cliente
         raise _refused(
             "project_link",
@@ -139,7 +139,7 @@ def _target(args):
 
 @contextlib.contextmanager
 def _labelled_io(args, typed):
-    """Com `--client --slug`, o `OSError` de criar o projeto sai com a marca `<cliente>/…`, sem o caminho da máquina."""
+    """Com `--client --slug`, o `OSError` de criar o projeto sai com a marca `<client>/…`, sem o caminho da máquina."""
     try:
         yield
     except OSError as exc:

@@ -219,7 +219,7 @@ class _Collector:
         except ValueError:
             # A pasta de clipes do layout 1 recusada: `broll/` é link.
             linked = self._linked_dir(layout.CLIP_FOLDER)
-            return None, None, f"a pasta {linked}/ é um link" if linked else "caminho fora de clips/"
+            return None, None, f"the folder {linked}/ is a link" if linked else "caminho fora de clips/"
         return path, next(root for root in roots if path.is_relative_to(root)), None
 
     def _clip_problem(self, c):
@@ -235,10 +235,10 @@ class _Collector:
         """O que impede o export de usar `path` (dentro da pasta de clipes `root`), ou None."""
         linked = self._linked_dir(path.parent.relative_to(self.project))
         if linked:
-            return f"a pasta {linked}/ é um link"
+            return f"the folder {linked}/ is a link"
         # lenient: link refusal: the export never follows links; reading the clip raises if locked
         if path.is_symlink():
-            return "é um link"
+            return "is a link"
         try:
             real = path.resolve(strict=True)
             info = path.lstat()
@@ -266,7 +266,7 @@ class _Collector:
             if problem or path is None:
                 self.warnings.append(f"{shot or 'sem beat'}: clipe {c['id']} fora do export ({problem})")
                 self.media[media_id] = _row(
-                    "video", "clip", problem="link" if problem and problem.endswith("é um link") else "changed"
+                    "video", "clip", problem="link" if problem and problem.endswith("is a link") else "changed"
                 )
                 changed.setdefault(shot, []).append(media_id)
                 continue

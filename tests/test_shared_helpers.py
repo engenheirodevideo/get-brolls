@@ -187,8 +187,8 @@ class CliArgvTests(unittest.TestCase):
         self.assertIn("GB_TEST_WHEEL_PYTHON", done.stderr)
 
     def test_wheel_origin_reads_the_reported_data_origin(self):
-        self.assertEqual("wheel", wheel_origin("getbrolls 2.6.0 (dados: wheel)"))
-        self.assertEqual("checkout", wheel_origin("getbrolls 2.6.0 (dados: checkout)"))
+        self.assertEqual("wheel", wheel_origin("getbrolls 2.6.0 (data: wheel)"))
+        self.assertEqual("checkout", wheel_origin("getbrolls 2.6.0 (data: checkout)"))
         self.assertIsNone(wheel_origin("getbrolls 2.6.0"))
 
     def test_wheel_mode_runs_the_installed_package_isolated_from_the_checkout(self):

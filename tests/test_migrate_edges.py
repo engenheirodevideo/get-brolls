@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import unittest
 import uuid
+from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -81,6 +82,26 @@ class MigrateEdgeTests(unittest.TestCase):
         self.assertIn("CLIENT_NOT_REGISTERED", [w["code"] for w in result["warnings"]])
         written = json.loads((self.project / "project.json").read_text(encoding="utf-8"))
         self.assertEqual("ghost-co", written["client"])
+
+    def client_warnings(self):
+        """The messages `apply` records as `CLIENT_NOT_REGISTERED`, in a project where every kind of note comes up."""
+        self.user_folder.joinpath("a.mp4").write_bytes(b"clip")
+        self.write_manifest(json.dumps({"schema_version": 1, "project_id": "video-antigo", "items": []}))
+        args = Namespace(command="migrate", action="apply", project=str(self.project), client="ghost-co")
+        with patch.object(migrate, "record_warning") as recorded:
+            notes = migrate.run(args)["notes"]
+        self.assertGreaterEqual(len(notes), 3)
+        return [call.args[1] for call in recorded.call_args_list if call.args[0] == "CLIENT_NOT_REGISTERED"]
+
+    def test_only_the_client_note_becomes_the_client_warning(self):
+        warned = self.client_warnings()
+        self.assertEqual(1, len(warned))
+        self.assertIn('The client "ghost-co" is not registered in clients.json', warned[0])
+
+    def test_a_registry_that_cannot_be_checked_is_the_client_warning_too(self):
+        with patch.object(clients, "client_root", side_effect=ValueError("clients.json: broken")):
+            warned = self.client_warnings()
+        self.assertEqual(["Could not check whether the client ghost-co is registered: clients.json: broken"], warned)
 
 
 if __name__ == "__main__":

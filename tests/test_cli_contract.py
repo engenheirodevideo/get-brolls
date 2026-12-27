@@ -2,7 +2,7 @@
 
 Erro de uso sai com código 2. O erro vai para stderr: com stderr fora de um
 terminal (agente, script, `2>` para arquivo), sai em JSON; num terminal, sai em
-texto como o do argparse, mais "Você quis dizer: …?" quando há um nome parecido.
+texto como o do argparse, mais "Did you mean: …?" quando há um nome parecido.
 
 Códigos: 0 ok, 1 operação/dados, 2 uso, 3 interno, 4 pré-requisito, 130
 interrompido. Nenhum erro mostra traceback nem repr para a pessoa: os detalhes
@@ -86,17 +86,17 @@ class VersionTests(unittest.TestCase):
         line = done.stdout.strip()
         self.assertTrue(line.startswith(f"getbrolls {__version__} (Python "), line)
         expected = "wheel" if WHEEL_MODE else "checkout"
-        self.assertIn(f"dados: {expected})", line)
+        self.assertIn(f"data: {expected})", line)
         self.assertEqual(expected, wheel_origin(line))
 
     def test_version_line_uses_this_install(self):
         with mock.patch.object(_paths, "origin", return_value="wheel"):
             self.assertEqual(
-                f"getbrolls {__version__} (Python {platform.python_version()}; dados: wheel)", cli_parser.version_line()
+                f"getbrolls {__version__} (Python {platform.python_version()}; data: wheel)", cli_parser.version_line()
             )
 
     def test_the_manual_shows_what_the_package_command_prints(self):
-        # O `getbrolls` do PATH só existe no pacote instalado, que imprime `dados: wheel`.
+        # O `getbrolls` do PATH só existe no pacote instalado, que imprime `data: wheel`.
         lines = (ROOT / "docs" / "MANUAL.md").read_text(encoding="utf-8").splitlines()
         above = lines[: lines.index("getbrolls --version")]
         sample = next(line for line in reversed(above) if "(Python " in line)
@@ -106,12 +106,12 @@ class VersionTests(unittest.TestCase):
         for num in (__version__, platform.python_version()):
             shape = shape.replace(re.escape(num), r"\d+\.\d+\.\d+")
         self.assertRegex(sample, shape)
-        self.assertNotIn("dados: checkout", sample)
+        self.assertNotIn("data: checkout", sample)
 
     def test_version_line_without_data_says_they_are_missing(self):
         with mock.patch.object(_paths, "origin", return_value="unknown"):
             line = cli_parser.version_line()
-        self.assertTrue(line.endswith("; dados: ausentes)"), line)
+        self.assertTrue(line.endswith("; data: missing)"), line)
         self.assertIsNone(wheel_origin(line))
 
 
@@ -135,12 +135,12 @@ class UsageErrorJsonTests(unittest.TestCase):
         self.assertEqual("getbrolls", payload["prog"])
         self.assertTrue(payload["usage"].startswith("usage: getbrolls"), payload["usage"])
         self.assertIn("invalid choice: 'serch'", payload["error_en"])
-        self.assertIn("opção inválida: 'serch' (escolha entre ", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
 
     def test_unknown_flag_suggests_the_close_option(self):
         payload = self.usage_error("search", "--project", self.project, "--query", "x", "--limt", "3")
         self.assertEqual("unrecognized arguments: --limt 3", payload["error_en"])
-        self.assertEqual("argumentos não reconhecidos: --limt 3", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
         self.assertEqual("--limit", payload["suggestion"])
 
     def test_subcommand_choice_error_names_the_subcommand(self):
@@ -156,7 +156,7 @@ class UsageErrorJsonTests(unittest.TestCase):
     def test_misspelled_required_flag_suggests_the_flag(self):
         payload = self.usage_error("status", "--projct", self.project)
         self.assertEqual("the following arguments are required: --project", payload["error_en"])
-        self.assertEqual("faltam argumentos obrigatórios: --project", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
         self.assertEqual("--project", payload["suggestion"])
 
     def test_flag_of_another_command_suggests_the_missing_required_one(self):
@@ -164,15 +164,33 @@ class UsageErrorJsonTests(unittest.TestCase):
         self.assertIn("--search", payload["error"])
         self.assertEqual("--search", payload["suggestion"])
 
-    def test_common_argparse_messages_are_pt_br(self):
+    def test_argparse_messages_come_out_as_argparse_wrote_them(self):
         payload = self.usage_error("search", "--project", self.project, "--query")
-        self.assertEqual("argumento --query: falta o valor (esperava um)", payload["error"])
-        self.assertEqual("argument --query: expected one argument", payload["error_en"])
+        self.assertEqual("argument --query: expected one argument", payload["error"])
+        self.assertEqual(payload["error"], payload["error_en"])
         payload = self.usage_error("inspect", "--project", self.project)
-        self.assertTrue(payload["error"].startswith("um destes argumentos é obrigatório: "), payload)
+        self.assertRegex(payload["error"], r"^one of the arguments .+ is required$")
+        self.assertEqual(payload["error"], payload["error_en"])
         payload = self.usage_error("inspect", "--project", self.project, "--candidate", "a", "--url", "b")
-        self.assertIn("não vale junto com", payload["error"])
-        self.assertEqual("mensagem nova do argparse", cli_parser.usage_pt_br("mensagem nova do argparse"))
+        self.assertIn("not allowed with argument", payload["error"])
+        self.assertEqual(payload["error"], payload["error_en"])
+
+    def test_the_project_alternatives_of_init_use_the_argparse_wording(self):
+        for args, expected in (
+            ((), "the following arguments are required: --project (or --client and --slug)"),
+            (("--project", ""), "argument --project: must not be empty (give the project folder)"),
+            (
+                ("--project", self.project, "--slug", "x"),
+                (
+                    "argument --slug: not allowed with argument --project "
+                    "(with --project, the folder is already the project)"
+                ),
+            ),
+        ):
+            with self.subTest(args=args):
+                payload = self.usage_error("init", *args)
+                self.assertEqual(expected, payload["error"])
+                self.assertEqual(expected, payload["error_en"])
 
     def test_missing_required_option_is_a_usage_error(self):
         payload = self.usage_error("search", "--project", self.project)
@@ -185,27 +203,27 @@ class UsageErrorTerminalTests(unittest.TestCase):
         code, stderr = parse_in_process(["serch"], tty=True)
         self.assertEqual(2, code)
         self.assertIn("usage: getbrolls", stderr)
-        self.assertIn("getbrolls: erro: argumento command: opção inválida: 'serch'", stderr)
-        self.assertTrue(stderr.endswith("Você quis dizer: search?\n"), stderr)
+        self.assertIn("getbrolls: error: argument command: invalid choice: 'serch'", stderr)
+        self.assertTrue(stderr.endswith("Did you mean: search?\n"), stderr)
         with self.assertRaises(json.JSONDecodeError):
             json.loads(stderr)
 
     def test_unknown_flag_on_a_tty_suggests_the_option(self):
         code, stderr = parse_in_process(["search", "--project", "p", "--query", "x", "--limt", "3"], tty=True)
         self.assertEqual(2, code)
-        self.assertIn("argumentos não reconhecidos: --limt 3", stderr)
-        self.assertIn("Você quis dizer: --limit?", stderr)
+        self.assertIn("unrecognized arguments: --limt 3", stderr)
+        self.assertIn("Did you mean: --limit?", stderr)
 
     def test_misspelled_required_flag_on_a_tty_suggests_the_flag(self):
         code, stderr = parse_in_process(["status", "--projct", "x"], tty=True)
         self.assertEqual(2, code)
-        self.assertIn("faltam argumentos obrigatórios: --project", stderr)
-        self.assertTrue(stderr.endswith("Você quis dizer: --project?\n"), stderr)
+        self.assertIn("the following arguments are required: --project", stderr)
+        self.assertTrue(stderr.endswith("Did you mean: --project?\n"), stderr)
 
     def test_tty_without_a_close_name_prints_no_suggestion(self):
         code, stderr = parse_in_process(["zzzzzz"], tty=True)
         self.assertEqual(2, code)
-        self.assertNotIn("Você quis dizer", stderr)
+        self.assertNotIn("Did you mean", stderr)
 
     def test_off_a_tty_the_same_error_is_one_json_line(self):
         code, stderr = parse_in_process(["serch"], tty=False)
@@ -225,7 +243,7 @@ class UsageErrorTerminalTests(unittest.TestCase):
     def test_stderr_on_a_terminal_is_text_even_with_stdout_piped(self):
         code, stderr = parse_in_process(["serch"], tty=True, stdout_tty=False)
         self.assertEqual(2, code)
-        self.assertIn("Você quis dizer: search?", stderr)
+        self.assertIn("Did you mean: search?", stderr)
 
     def test_a_stale_choice_error_does_not_leak_into_the_next_error(self):
         parser = cli.build_parser()
@@ -422,7 +440,7 @@ class Utf8StdioTests(unittest.TestCase):
                 return cli.entrypoint()
 
         text = self._help_bytes(entry).decode("utf-8")
-        self.assertIn("uso:", text)
+        self.assertIn("usage:", text)
 
 
 class ErrorHintTests(unittest.TestCase):

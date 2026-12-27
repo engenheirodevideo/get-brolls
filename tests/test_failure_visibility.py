@@ -436,7 +436,7 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             with self.assertRaises(runtime.OperationError) as caught:
                 runtime.audited(args, boom)
             # Docs/CLI_CONTRACT.md, "Sem caminho da máquina": a mensagem diz a pasta pela marca, não o caminho.
-            self.assertEqual("arquivo ausente em <projeto>/x.mp4", caught.exception.payload["message"])
+            self.assertEqual("arquivo ausente em <project>/x.mp4", caught.exception.payload["message"])
             logged = (project / "brolls" / "diagnostics.jsonl").read_text(encoding="utf-8")
             self.assertNotIn(self.home, logged)
             self.assertIn("~", logged)

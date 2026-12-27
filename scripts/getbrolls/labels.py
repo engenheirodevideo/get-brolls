@@ -1,10 +1,10 @@
 """Caminhos da máquina em texto para a pessoa: cada pasta conhecida vira a marca dela.
 
 Uma mensagem, um aviso ou uma linha de log nunca leva o caminho absoluto desta máquina
-(`docs/CLI_CONTRACT.md`, "Sem caminho da máquina"). A pasta é dita pela marca: `<projeto>/…`
-(o projeto do comando), `<cliente>/…` (quando quem chama sabe a pasta do cliente),
+(`docs/CLI_CONTRACT.md`, "Sem caminho da máquina"). A pasta é dita pela marca: `<project>/…`
+(o projeto do comando), `<client>/…` (quando quem chama sabe a pasta do cliente),
 `$GB_HOME/…`, `$GB_CACHE_DIR/…`, `$GB_RUNTIME_DIR/…`, `$TMPDIR/…` e `~/…`. Fora de todas,
-sobra `<pasta fora do projeto>/<nome>`, nunca o caminho inteiro. O caminho que a pessoa
+sobra `<folder outside the project>/<nome>`, nunca o caminho inteiro. O caminho que a pessoa
 digitou e o comando devolve como veio não passa por aqui.
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path, PurePath
 
 from . import _paths, _tokens, redaction
 
-OUTSIDE = "<pasta fora do projeto>"
+OUTSIDE = "<folder outside the project>"
 # O `--project` como a pessoa o digitou e a pasta que ele vale (`note_typed_project`): o erro de E/S de um
 # arquivo dentro dele (ou de uma pasta acima, como a pasta travada) o devolve nas palavras dela (`as_typed`).
 _TYPED: list[tuple[str, tuple[Path, ...]]] = []
@@ -28,7 +28,7 @@ _TYPED_MARK = "\x00digitado\x00"
 # O `--project` digitado só como caminho inteiro e sem nada dentro dele (`em /x/proj;`, `'~/x'`): nunca
 # `/x/proj2` nem `/x/proj/brolls`, que são outros caminhos e vão pela marca.
 _TYPED_END = r"(?=$|[\s;,'\")\]:]|\.(?:$|\s))"
-# Teto da entrada da redação (64 KiB): um texto maior sai inteiro como `<texto omitido: N caracteres>`. Nunca
+# Teto da entrada da redação (64 KiB): um texto maior sai inteiro como `<text omitted: N characters>`. Nunca
 # é cortado antes de redigido: um caminho ou um token cortado no meio não casaria com o padrão e sobraria
 # cru. O corte de tamanho de quem chama (o valor de log, a mensagem) vem DEPOIS da redação.
 INPUT_MAX = 65_536
@@ -43,8 +43,8 @@ def anchors(project=None, extra=()):
     found = [(root, tag) for root, tag in extra if root is not None]
     project = project if project is not None else logs.project_root()
     if project is not None:
-        found.append((Path(project).expanduser(), "<projeto>"))
-        found.extend((spelling, "<projeto>") for spelling in _typed_spellings(project))
+        found.append((Path(project).expanduser(), "<project>"))
+        found.extend((spelling, "<project>") for spelling in _typed_spellings(project))
     with contextlib.suppress(OSError, RuntimeError, ValueError):
         found.append((_paths.gb_home(), "$GB_HOME"))
     with contextlib.suppress(OSError, RuntimeError, ValueError):
@@ -81,7 +81,7 @@ def _typed_spellings(project):
 
 def shown(path, *, project=None, extra=()) -> str:
     """`path` para uma mensagem: a marca da pasta mais funda que o guarda, ou
-    `<pasta fora do projeto>/#<hash>.<ext>` (`_hidden_name`). Nunca o caminho absoluto; nunca levanta."""
+    `<folder outside the project>/#<hash>.<ext>` (`_hidden_name`). Nunca o caminho absoluto; nunca levanta."""
     if not isinstance(path, (str, os.PathLike)) or not str(path):
         return str(path)  # nothing that names a folder (`None`): as it came
     found = _paths.label(path, anchors(project, extra))
@@ -188,9 +188,9 @@ def _known_names(exc, value, project):
 
 
 def bounded(value, limit=INPUT_MAX) -> str:
-    """`value` como veio até `limit` caracteres; além disso, nada dele: `<texto omitido: N caracteres>`."""
+    """`value` como veio até `limit` caracteres; além disso, nada dele: `<text omitted: N characters>`."""
     result = str(value)
-    return result if len(result) <= limit else f"<texto omitido: {len(result)} caracteres>"
+    return result if len(result) <= limit else f"<text omitted: {len(result)} characters>"
 
 
 _DRIVE_LETTER = re.compile(r"[A-Za-z]:")
@@ -216,7 +216,7 @@ def _hidden_name(path) -> str:
 # com uma barra invertida só (`\Users\x\a.mp4`: dois nomes ou mais, o primeiro, de até quatro palavras, com duas
 # letras ou mais e não um escape `\u00e9`/`\x1b`: `\n`, `\d+` e `\w+\.mp4` são texto), escapado em JSON
 # (`\/Users\/x`), subindo de pastas (`..\..\Users\x`), `file://` (maiúsculas ou minúsculas) ou a subida para fora
-# de uma marca (`<projeto>/../Outro/a.mp4`, `~/../Outro`, `$TMPDIR/../Outro`): a marca só vale para dentro da pasta
+# de uma marca (`<project>/../Outro/a.mp4`, `~/../Outro`, `$TMPDIR/../Outro`): a marca só vale para dentro da pasta
 # dela, então o que vem depois do `..` é o nome de outra pasta. Um só quantificador sobre uma classe: linear, sem
 # nada para voltar atrás; onde o caminho acaba é `_Ends`.
 _LABEL_HEAD = r"(?:<[^<>\s/]{1,40}>|\$[A-Z_]{2,20}|~)"
@@ -335,7 +335,7 @@ def _decoded_path(run):
 
 
 def _marked(path) -> str | None:
-    """O caminho `path` (sem a pontuação do fim) como `<pasta fora do projeto>/<nome>`, ou `None` quando não é
+    """O caminho `path` (sem a pontuação do fim) como `<folder outside the project>/<nome>`, ou `None` quando não é
     caminho de disco: uma barra solta, uma rota ou uma fração."""
     name = re.split(r"[/\\]", path.rstrip("/\\"))[-1]
     if not name or not any(char.isalnum() for char in name) or not _a_path(path):
@@ -412,9 +412,9 @@ class _Ends:  # pylint: disable=too-few-public-methods
 
 def outside(value) -> str:
     """`value` (uma linha de log ou do diagnostics.jsonl, já com `text`) com cada caminho absoluto que
-    nenhuma pasta conhecida guardou trocado por `<pasta fora do projeto>/<nome>`: no log, nem a
+    nenhuma pasta conhecida guardou trocado por `<folder outside the project>/<nome>`: no log, nem a
     pasta de fora fica (`docs/CLI_CONTRACT.md`). A pontuação do fim volta depois do nome. A troca pode
-    alongar o texto (`/a` vira `<pasta fora do projeto>/#…`): o resultado passa de novo pelo teto."""
+    alongar o texto (`/a` vira `<folder outside the project>/#…`): o resultado passa de novo pelo teto."""
 
     def encoded(found):
         decoded = _decoded_path(found.group(0))

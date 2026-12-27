@@ -112,7 +112,7 @@ def _refused(reason, exc, **fields):
 
 
 def _fail(where, message) -> NoReturn:
-    raise MarketplaceIndexError(f"Índice {where}: {message}")
+    raise MarketplaceIndexError(f"Index {where}: {message}")
 
 
 def _depth(value):
@@ -357,7 +357,7 @@ def _entry_api_floor():
 def validate_entry(raw: object, where: str) -> dict:
     """Uma entrada de `plugins[]` validada e normalizada, com as chaves na ordem de `ENTRY_KEYS`.
 
-    `where` nomeia a entrada nas mensagens (`Índice <where>: ...`)."""
+    `where` nomeia a entrada nas mensagens (`Index <where>: ...`)."""
     _exact_keys(where, "a entrada", raw, ENTRY_KEYS)
     assert isinstance(raw, dict)  # noqa: S101  # _exact_keys já recusou o que não é objeto
     ident = _plugin_id(raw["id"], where)
@@ -424,7 +424,7 @@ def _read_entry(item, position, name):
         return validate_entry(item, where), None
     except MarketplaceIndexError as exc:
         readable = label if label is not None and NAME_RE.fullmatch(label) else None
-        said = plain_line(str(exc).removeprefix(f"Índice {where}: "), limit=DETAIL_MAX_CHARS * 4)
+        said = plain_line(str(exc).removeprefix(f"Index {where}: "), limit=DETAIL_MAX_CHARS * 4)
         # O motivo cita texto do índice (chave, URL com credencial): sai pelo redator de toda mensagem.
         reason = plain_line(redact(said, limit=None), limit=DETAIL_MAX_CHARS)
         return None, {"position": position, "id": readable, "reason": reason}

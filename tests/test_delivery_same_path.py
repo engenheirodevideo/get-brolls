@@ -45,7 +45,7 @@ class SamePathKnowsEveryRevision(unittest.TestCase):
 
     Depois de um corte novo, o arquivo planejado ainda é o link (ou a cópia intocada) do
     clipe antigo, que continua em `brolls/`: ele dá lugar à revisão nova em vez de virar
-    "parece edição sua". O contact sheet, que o `preview` regrava no mesmo caminho com
+    "it looks like your edit". O contact sheet, que o `preview` regrava no mesmo caminho com
     inode novo, também é trocado. Só uma cópia que a pessoa editou continua em conflito.
     """
 
@@ -78,7 +78,7 @@ class SamePathKnowsEveryRevision(unittest.TestCase):
             dry = delivery.build_delivery(tmp, dry_run=True)
             with self.assertRaises(ValueError) as caught:
                 delivery.build_delivery(tmp)
-            self.assertIn("parece edição sua", str(caught.exception))
+            self.assertIn("it looks like your edit", str(caught.exception))
             self.assertEqual([str(caught.exception)], dry["conflicts"])
             self.assertEqual(b"MEU CORTE EDITADO", media.read_bytes())
 
@@ -119,7 +119,7 @@ class EditedContactSheetIsKept(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             delivery.build_delivery(tmp)
         msg = str(caught.exception)
-        self.assertIn("parece edição sua", msg)
+        self.assertIn("it looks like your edit", msg)
         self.assertIn(sheet.relative_to(Path(tmp) / "entrega").as_posix(), msg)
         self.assertEqual([msg], dry["conflicts"])
         return msg
@@ -311,7 +311,7 @@ class LockedPlannedFileIsAConflict(unittest.TestCase):
             msg = str(caught.exception)
             self.assertIn(media_a.name, msg)
             self.assertIn("feche", msg)
-            self.assertNotIn("parece edição sua", msg)
+            self.assertNotIn("it looks like your edit", msg)
             # O outro beat recebeu a revisão nova; o item preso fica como estava, e congelado.
             self.assertEqual(b"bytes de b na revisao 2", media_b.read_bytes())
             self.assertTrue(media_a.samefile(old))

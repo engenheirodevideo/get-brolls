@@ -59,7 +59,7 @@ RELEASE_HISTORY_LINE = re.compile(r"^\s*- \*\*\d+\.\d+")
 STORYBOARD_BRAND_LABEL = re.compile(r'class="edition"')
 
 # Documentos de entrada: uma nota de instalação cada (num clone sem o pacote, o script roda os mesmos comandos).
-INSTALL_NOTES = ("README.pt-BR.md", "README.md", "docs/MANUAL.md", "docs/GUIDE.md")
+INSTALL_NOTES = ("README.pt-BR.md", "README.md", "docs/MANUAL.md", "docs/MANUAL.pt-BR.md", "docs/GUIDE.md")
 # Seções dos documentos de entrada que são procedimentos pela pasta da instalação (clone ou plugin): rodam o
 # script dela, nunca o `getbrolls` do PATH, que pode ser outra instalação. Fora delas, só a nota de instalação.
 CHECKOUT_SECTIONS = {
@@ -70,11 +70,12 @@ CHECKOUT_SECTIONS = {
     "docs/GUIDE.md": (
         "macOS",
         "Windows",
-        "Codex, Claude Code e outros agentes",
-        "Plugin do Claude Code",
-        "Permissões (opcional)",
+        "Codex, Claude Code and other agents",
+        "Claude Code plugin",
+        "Permissions (optional)",
     ),
     "docs/MANUAL.md": (),
+    "docs/MANUAL.pt-BR.md": (),
 }
 # Um bloco de código que roda o instalador do clone; o resto da seção confere o resultado com o script do clone.
 CLONE_INSTALLER = re.compile(r"scripts[/\\]install\.(?:sh|ps1)\b")
@@ -269,22 +270,24 @@ class ReportsNameTheInstallationUnderTestTests(unittest.TestCase):
         for name in ("bug_report.md", "question.md"):
             with self.subTest(template=name):
                 lines = (ROOT / ".github" / "ISSUE_TEMPLATE" / name).read_text(encoding="utf-8").splitlines()
-                install = next(line for line in lines if line.startswith("- Instalação:"))
-                self.assertIn("pacote", install)
+                install = next(line for line in lines if line.startswith("- Installation:"))
+                self.assertIn("package", install)
                 doctor = next(line for line in lines if "`getbrolls doctor`" in line)
                 # A escolha é pela instalação usada, não por ter ou não o pacote na máquina.
-                self.assertIn("da instalação", doctor)
-                self.assertNotIn("sem o pacote instalado", doctor)
+                self.assertRegex(doctor, r"\bof the installation (?:where|you used)\b")
+                self.assertNotRegex(
+                    doctor, r"(?i)without the package|package is not installed|do(?:es)? not have the package"
+                )
                 self.assertRegex(doctor, OLD_INVOCATION)
 
     def test_the_eval_docs_collect_the_status_the_executor_runs(self):
         command = (ROOT / "commands" / "get-brolls-eval.md").read_text(encoding="utf-8")
-        self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project PROJETO', command)
+        self.assertIn('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project PROJECT', command)
         for relative in ("eval/README.md", "eval/runs/TEMPLATE.md"):
             with self.subTest(relative=relative):
                 text = (ROOT / relative).read_text(encoding="utf-8")
-                self.assertIn("status --project <projeto>", text)
-                self.assertIn("instalação em teste", text)
+                self.assertIn("status --project <project>", text)
+                self.assertIn("installation under test", text)
                 self.assertNotRegex(text, PACKAGE_COMMAND)
 
 
@@ -327,7 +330,7 @@ class ProjectFilesNameTheBareSubcommandTests(unittest.TestCase):
             run_cli("init-rules", "--project", tmp)
             for name, command in (("BRIEF.md", "init-brief"), ("RULES.md", "init-rules")):
                 text = (Path(tmp) / name).read_text(encoding="utf-8")
-                self.assertIn(f"`{command} --project ./video-01` do getbrolls", text)
+                self.assertIn(f"`{command} --project ./video-01` command of getbrolls", text)
                 self.assert_names_no_installation(name, text)
 
     def test_the_storyboard_notice_names_the_bare_subcommand(self):

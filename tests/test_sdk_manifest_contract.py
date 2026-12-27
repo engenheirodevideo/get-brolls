@@ -128,6 +128,7 @@ class OptionalFieldsTests(unittest.TestCase):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "engines": {"hyperframes": ">=0.8"}})
         self.assertIn("engines foi substituído por requires (requires.runtimes)", str(caught.exception))
+        self.assertIn("docs/SDK.md#manifest.", str(caught.exception))
         self.assertEqual("acme_drive", _read({**BASE, "engines": {}})["id"])
 
     def test_homepage_refuses_http_and_credentials(self):

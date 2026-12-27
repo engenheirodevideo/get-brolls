@@ -2,7 +2,7 @@
 
 Um preset **não é licença**: ele grava o que a fonte costuma dizer e obriga quem
 assina a conferir a página do item, porque só ela diz a condição real daquele
-vídeo. Por isso todo texto termina em "verifique a página da fonte: <url>" e
+vídeo. Por isso todo texto termina em "check the source page: <url>" e
 `fetch` continua exigindo a aprovação humana separada.
 """
 
@@ -12,7 +12,7 @@ PERMIT_PRESETS = {
         "text": (
             "Condições gerais do YouTube: cada vídeo pode estar sob a licença padrão "
             "(todos os direitos reservados) ou Creative Commons CC BY; a licença real "
-            "aparece na página do próprio vídeo — verifique a página da fonte: "
+            "aparece na página do próprio vídeo — check the source page: "
             "https://www.youtube.com/t/terms"
         ),
     },
@@ -21,7 +21,7 @@ PERMIT_PRESETS = {
         "text": (
             "Condições gerais da NASA: o material costuma ser de domínio público para "
             "uso não comercial, mas há exceções (logotipos, marcas, imagens de pessoas "
-            "e material de terceiros) — verifique a página da fonte: "
+            "e material de terceiros) — check the source page: "
             "https://www.nasa.gov/nasa-brand-center/images-and-media/"
         ),
     },
@@ -30,7 +30,7 @@ PERMIT_PRESETS = {
         "text": (
             "Condições gerais do Wikimedia Commons: cada arquivo tem sua própria "
             "licença livre (CC BY, CC BY-SA, domínio público) com exigência de crédito "
-            "e, às vezes, de compartilhar igual — verifique a página da fonte: "
+            "e, às vezes, de compartilhar igual — check the source page: "
             "https://commons.wikimedia.org/wiki/Commons:Licensing"
         ),
     },
@@ -39,7 +39,7 @@ PERMIT_PRESETS = {
         "text": (
             "Condições gerais do Pexels: uso gratuito, inclusive comercial, sem crédito "
             "obrigatório, mas proibido revender o arquivo como está ou usar pessoas e "
-            "marcas identificáveis de forma ofensiva — verifique a página da fonte: "
+            "marcas identificáveis de forma ofensiva — check the source page: "
             "https://www.pexels.com/license/"
         ),
     },
@@ -48,7 +48,7 @@ PERMIT_PRESETS = {
         "text": (
             "Condições gerais do Pixabay: uso gratuito, inclusive comercial, sem crédito "
             "obrigatório, mas proibido redistribuir o arquivo como está ou usar pessoas e "
-            "marcas identificáveis de forma ofensiva — verifique a página da fonte: "
+            "marcas identificáveis de forma ofensiva — check the source page: "
             "https://pixabay.com/service/license-summary/"
         ),
     },

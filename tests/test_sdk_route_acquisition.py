@@ -321,7 +321,7 @@ class RouteAcquisitionTests(LoaderTestCase):
         self.assertTrue(done["output"]["verified"])
         self.assertTrue((self.project / "brolls" / done["output"]["path"]).is_file())
         self.assertEqual(
-            ["Plano anual da conta Demo", "Licença registrada pelo plugin demo: Licença padrão Demo, pedido L-1"],
+            ["Plano anual da conta Demo", "License recorded by the plugin demo: Licença padrão Demo, pedido L-1"],
             done["rights"]["evidence"],
         )
         self.assertEqual(["demo:1"], self.calls_made())
