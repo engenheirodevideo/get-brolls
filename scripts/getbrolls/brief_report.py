@@ -203,7 +203,7 @@ def _brief_next_action_state(ctx, args, ledger, coverage):
     delivered, which shots still need a preview, the pending format, the review of the script):
     `brief` said "All done" while `status` told the person to run `deliver`.
     """
-    from getbrolls.brief import search_plan
+    from getbrolls.brief import search_plan, template_leftovers
 
     manifest = ledger.data
     beats = ctx.data["beats"]
@@ -221,6 +221,7 @@ def _brief_next_action_state(ctx, args, ledger, coverage):
         ],
         "blocked": coverage["blocked"],
         "conflicts": ctx.conflicts,
+        "template": template_leftovers(ctx.data),
         # The same signals of the script that `status` reads (sync, starter text, review).
         **_roteiro_flags(roteiro_sync_needed(args.project, beats), beats, args.project),
     }

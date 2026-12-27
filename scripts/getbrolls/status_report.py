@@ -197,7 +197,7 @@ def brief_state(project, rules, items, data=None):
     Returns `None` when there is no readable BRIEF.md: that is the step at the top of the ladder.
     `data` is the manifest, for the search step to skip the source that already came back empty.
     """
-    from getbrolls.brief import beat_progress
+    from getbrolls.brief import beat_progress, beat_query, template_leftovers
 
     manifest = data
     data, conflicts, early = _brief_or_none(project, rules)
@@ -216,8 +216,10 @@ def brief_state(project, rules, items, data=None):
         "missing": missing,
         "blocked": blocked,
         "conflicts": conflicts,
+        # The same check as `brief --validate`: a field with the example text of the template.
+        "template": template_leftovers(data),
         # What `inspect` of a candidate of the beat looks for: the narration, or the target.
-        "beat_queries": {b["id"]: b["resolved"].get("narration") or b["resolved"]["target"] for b in beats},
+        "beat_queries": {b["id"]: beat_query(b["resolved"]) for b in beats},
         # Only with a getbrolls ROTEIRO.md: out of sync, the ladder sends the person to sync;
         # in sync and with no active beat, `status` says that the script asks for no b-roll and goes on.
         **_roteiro_flags(roteiro_sync_needed(project, beats), beats, project),
@@ -531,7 +533,8 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
 def _inspect_query(items, brief):
     """Ready `--query` for the `inspect` of the step: the narration (or the target) of the beat of the candidate.
 
-    Without a beat in the brief, the place stays in UPPERCASE for whoever knows the line to fill in.
+    Without a beat in the brief, or with the example text of the template, the place stays in UPPERCASE for whoever
+    knows the line to fill in.
     """
     first = next(iter(_uninspected(items)), None)
     queries = (brief or {}).get("beat_queries") or {}

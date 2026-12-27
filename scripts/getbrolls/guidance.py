@@ -56,6 +56,8 @@ TEMPLATES = {
     "fetch": "fetch --project {project} --candidate {candidate}",
     "verify": "verify --project {project}",
     "deliver": "deliver --project {project}",
+    # Outside STEPS: it only shows while BRIEF.md still has the example text of the template.
+    "brief-template": "brief --validate --project {project}",
     # Outside STEPS: it only shows when a getbrolls ROTEIRO.md is out of sync with BRIEF.md.
     "roteiro-sync": "roteiro --action sync --project {project}",
     # Script without a valid review: the check shows the review.sha256 that `review` asks for.
@@ -518,6 +520,21 @@ def _format_pending_action(state, counts, conflicts):
     return _action("format", why, for_human, state, blocking_human=True)
 
 
+def _brief_template_action(state, count):
+    """The brief still has text of the template: a search with it looks for the example, not for the video."""
+    points = "1 field" if count == 1 else f"{count} fields"
+    return _action(
+        "brief-template",
+        f"BRIEF.md still has the example text of the template in {points}: fill it in before you search, "
+        "because a search with it looks for the example.",
+        f"The plan of the video still has the example text of the template in {points} of BRIEF.md, so I do not know "
+        "what to search for yet. Run `/get-brolls:get-brolls-brief` and I will ask you the questions, or replace that "
+        "text by hand. Then I will check the brief.",
+        state,
+        blocking_human=True,
+    )
+
+
 def _missing_beat_action(state, missing, busy):
     """First beat of the brief without a candidate (skips the exhausted and, while busy, those that need the person)."""
     for entry in missing:
@@ -611,7 +628,11 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     # The same goes for a beat whose remaining sources only answer with an API key:
     # the generic `search` left there comes back with an error and traps the ladder in the same way.
     busy = _approved_work(state, counts)
-    action = _missing_beat_action(state, missing, busy)
+    unfilled = len(brief.get("template") or []) if missing else 0
+    if not unfilled:
+        action = _missing_beat_action(state, missing, busy)
+    elif not busy:  # approved shots on their way go first, and nothing searches for the example text
+        action = _brief_template_action(state, unfilled)
     if action is not None:
         return action
     exhausted = [entry for entry in missing if entry.get("exhausted")]
@@ -788,7 +809,7 @@ def next_action(state):
     rights_mode, candidate, duration_unknown, inspect_candidate}. `board_url` only
     comes filled in when the Storyboard server is up. `brief` is None
     when the file does not even exist, `{"error": "..."}` when it exists but does not pass
-    validation, and {beats, covered, missing[{id, search}], conflicts[]} when
+    validation, and {beats, covered, missing[{id, search}], conflicts[], template[]} when
     it is valid.
     """
     counts = _counts(state)
