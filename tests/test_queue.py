@@ -215,7 +215,7 @@ class QueueStateTests(unittest.TestCase):
             self.assertEqual(until, report["providers"]["instagram"]["next_allowed_at"])
 
     def test_record_cooldown_stamps_active_items_at_now_not_at_cooldown_until(self):
-        # Finding 56: writing finished_at=cooldown["until"] (the future) inflated the hour/day
+        # Writing finished_at=cooldown["until"] (the future) inflated the hour/day
         # counts; the item failed now, not 30 min from now.
         with tempfile.TemporaryDirectory() as tmp:
             path = queue.queue_path(tmp)

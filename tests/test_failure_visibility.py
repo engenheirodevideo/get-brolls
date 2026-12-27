@@ -30,7 +30,7 @@ from getbrolls.http import ProviderError
 skip_on_windows = unittest.skipIf(os.name == "nt", "POSIX permission bits do not exist on Windows")
 
 
-# --- Item 2: http.download() must not reclassify programming bugs -----------------
+# --- http.download() must not reclassify programming bugs -------------------------
 
 
 class DownloadDoesNotMisclassifyBugsTests(unittest.TestCase):
@@ -74,7 +74,7 @@ class DownloadDoesNotMisclassifyBugsTests(unittest.TestCase):
         self.assertIn("ConnectionResetError", str(ctx.exception))
 
 
-# --- Item 3: library.hints() must surface a corrupted index, not swallow it -------
+# --- library.hints() must surface a corrupted index, not swallow it ---------------
 
 
 class LibraryHintsCorruptedIndexTests(unittest.TestCase):
@@ -117,7 +117,7 @@ class LibraryHintsCorruptedIndexTests(unittest.TestCase):
         self.assertEqual([], event["warnings"])
 
 
-# --- Item 4: health.live_checks() must distinguish bugs from provider failures ----
+# --- health.live_checks() must distinguish bugs from provider failures ------------
 
 
 class LiveChecksClassificationTests(unittest.TestCase):
@@ -169,7 +169,7 @@ class LiveChecksClassificationTests(unittest.TestCase):
                 self.assertIn(entry["status"], ("search_ok", "search_ok_empty"))
 
 
-# --- Item 5: POSIX permissions on the private sources cache and diagnostics log ---
+# --- POSIX permissions on the private sources cache and diagnostics log -----------
 
 
 class PrivateSourcesCachePermissionTests(unittest.TestCase):
@@ -235,7 +235,7 @@ class DiagnosticsLogPermissionTests(unittest.TestCase):
             self.assertEqual(0o600, stat.S_IMODE(log.stat().st_mode))
 
 
-# --- Item 6: runtime.redact() extended scrubbing ----------------------------------
+# --- runtime.redact() extended scrubbing ------------------------------------------
 
 
 class RedactExtendedScrubbingTests(unittest.TestCase):

@@ -68,7 +68,7 @@ def _start_background(test, root):
 
 
 class SecurityHeadersTests(unittest.TestCase):
-    """Item 1: clickjacking/sniff/referrer protection on every response."""
+    """Clickjacking/sniff/referrer protection on every response."""
 
     def test_html_response_carries_the_framing_and_sniff_headers(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -228,7 +228,7 @@ def _project_with_previewed_candidate(tmp):
 
 
 class AllowlistTests(unittest.TestCase):
-    """Item 2: only what review.html really references can be reached."""
+    """Only what review.html really references can be reached."""
 
     @skip_unless_ffmpeg
     def test_every_referenced_asset_loads_and_everything_else_404s(self):
@@ -437,7 +437,7 @@ class SymlinkEscapeTests(unittest.TestCase):
 
 
 class PrivateFileModeTests(unittest.TestCase):
-    """Item 3: `.serve.pid` and `.serve.log` are never readable by other users."""
+    """`.serve.pid` and `.serve.log` are never readable by other users."""
 
     @unittest.skipIf(os.name == "nt", "permission bits are a POSIX concept")
     def test_pid_and_log_files_are_created_owner_only(self):
@@ -471,7 +471,7 @@ class PrivateFileModeTests(unittest.TestCase):
 
 
 class LogRotationTests(unittest.TestCase):
-    """Item 6: `.serve.log.1` is created private (never world-readable, never a
+    """`.serve.log.1` is created private (never world-readable, never a
     symlink target) instead of written-then-chmod'd."""
 
     @unittest.skipIf(os.name == "nt", "permission bits are a POSIX concept")
@@ -556,7 +556,7 @@ class PrivateTextLinkTests(unittest.TestCase):
 
 
 class BackgroundEnvironmentTests(unittest.TestCase):
-    """Item 4: API keys and secrets never reach the child, which never uses them."""
+    """API keys and secrets never reach the child, which never uses them."""
 
     def test_provider_keys_and_secret_shaped_variables_are_stripped_from_the_child(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -770,7 +770,7 @@ class ServeLogRedactionTests(unittest.TestCase):
 
 
 class PingTargetValidationTests(unittest.TestCase):
-    """Item 5: the `urlopen` of the ping only opens a local http target, never another scheme/host."""
+    """The `urlopen` of the ping only opens a local http target, never another scheme/host."""
 
     def test_only_local_http_targets_are_accepted(self):
         self.assertTrue(serve._valid_ping_target("http://127.0.0.1:8767/__ping"))
@@ -788,7 +788,7 @@ class PingTargetValidationTests(unittest.TestCase):
 
 
 class SessionComparisonTests(unittest.TestCase):
-    """Item 6: the session check of the ping is a constant-time comparison."""
+    """The session check of the ping is a constant-time comparison."""
 
     def test_ping_treats_a_non_string_session_as_a_mismatch_not_a_crash(self):
         with tempfile.TemporaryDirectory() as tmp:

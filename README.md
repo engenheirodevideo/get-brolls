@@ -34,7 +34,7 @@
     <a href="https://argusic.com/subject/get-brolls"><img src="https://img.shields.io/badge/Tested%20by%20Argusic-100%2F100-16a34a?style=flat-square" alt="Tested by Argusic, 100/100" height="20" align="middle"></a>
     <a href="https://viralagent.si/agents/get-brolls/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://viralagent.si/badge/get-brolls/featured-dark.svg"><img src="https://viralagent.si/badge/get-brolls/featured-light.svg" alt="Featured on Viral Agent" width="170" height="36" align="middle"></picture></a>
     <a href="https://dedupedai.com/use-cases/engenheirodevideo-get-brolls/?utm_source=github&amp;utm_medium=badge&amp;utm_campaign=engenheirodevideo-get-brolls"><img src="https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg" alt="Use cases on Deduped" height="20" align="middle"></a>
-    <br><sub>#9 of 33 in Deduped's <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a>, as of December 2026.</sub>
+    <br><sub>#9 of 33 in Deduped's <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a>, as of December 2026. Argusic tested version 2.5.2 in November 2026.</sub>
   </p>
   <p>
     <a href="https://engenheirodevideo.com.br/get-brolls/?lang=en&amp;utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=guia-visual"><img src="https://img.shields.io/badge/Open%20the%20visual%20guide-FF6A21?style=for-the-badge" alt="Open the visual guide" height="36"></a>
@@ -210,9 +210,11 @@ macOS (Homebrew). On a Mac without Homebrew, install it first with the official 
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first: open a new terminal and check with `python3 --version`.
+Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first. Homebrew's regular `ffmpeg` comes without `drawtext`; the last two lines install the build that has it and put it first on the `PATH`. Open a new terminal and check with `python3 --version`.
 
 Windows (winget, PowerShell 5.1 is enough):
 
@@ -275,7 +277,10 @@ Copy the folder to your agent's skills location:
 |---|---|---|---|
 | Codex | `~/.agents/skills/get-brolls/` | `.agents/skills/get-brolls/` | `$get-brolls` |
 | Claude Code | `~/.claude/skills/get-brolls/` | `.claude/skills/get-brolls/` | `/get-brolls` |
+| Gemini CLI | import `SKILL.md` in `~/.gemini/GEMINI.md` | the same import in the project folder's `GEMINI.md` | through the context, already imported |
 | Other agents | the agent's skills folder | the project's skills folder, if any | by name, `get-brolls` |
+
+With Gemini CLI you do not copy the folder: add the line `@/absolute/path/to/get-brolls/SKILL.md` to your `GEMINI.md`, as in [GEMINI.md](GEMINI.md).
 
 When copying, leave out `.venv/`, `.tools/`, caches, projects and private files. In the final folder, run your system's installer and check with that folder's own script (a `getbrolls` on the `PATH`, if any, may be another installation).
 
@@ -301,7 +306,7 @@ python scripts/gb.py doctor
 
 It is ready when `doctor` answers `ready: true` and exits with `0`. When something is missing, it exits with `4` and lists it in `summary.missing`, each item with the command that fixes it.
 
-With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype: on macOS, `brew reinstall ffmpeg`.
+With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype. On macOS, run the two `ffmpeg-full` lines of [step 0](#0-install-the-whole-stack) and open a new terminal; reinstalling the regular `ffmpeg` does not bring the filter. `doctor` remembers the earlier answer: delete the `drawtext-*.json` files in `~/.cache/getbrolls/` and run it again.
 
 ### First B-roll in 5 minutes
 
@@ -315,7 +320,7 @@ getbrolls review --project /path/my-video
 getbrolls serve --background --project /path/my-video
 ```
 
-Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ (reject), **Ask for changes** and ✓ (approve). Click ✓ on each shot, then **Save decisions**. Always open it through the link: over `file://` saving may not work.
+Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ (reject), **Ask for changes** and ✓ (approve). Click ✓ on the shot you previewed, then **Save decisions**. Leave the other results without a decision: they have no range yet, and only a shot with a preview can be approved. Always open it through the link: over `file://` saving may not work.
 
 ```sh
 getbrolls import-review --by "Your name" --project /path/my-video
@@ -341,6 +346,16 @@ If you have never opened a terminal, this is the whole list. Every step is a con
 7. **Say who owns the material.** The agent records the conditions of use with what you tell it. You are responsible for those conditions.
 8. **Receive.** The clips come out in `entrega/`, one folder per shot, with an `ORIGEM.md` saying where each one came from.
 9. **Lost track?** Ask for `/get-brolls:get-brolls-status`: it tells you where things stand and what the next step is.
+
+### Uninstall
+
+First run `getbrolls setup --where` and note the folders it shows. The plugin and the skill do not bring the `getbrolls` command: there, ask your agent to do it. Then remove GET B-ROLLS the way you installed it:
+
+- **Terminal command:** `uv tool uninstall getbrolls` (with pipx, `pipx uninstall getbrolls`).
+- **Claude Code plugin:** `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo`.
+- **Skill:** delete the `get-brolls` folder in your agent's skills location. In Gemini CLI, also remove the import from your `GEMINI.md`.
+
+Your video folders are not touched, and two folders of GET B-ROLLS stay: `~/.getbrolls` (or `$GB_HOME`) and `~/.cache/getbrolls`. Delete them if no other installation uses them. Look inside the first one before you do: next to the runtime and the logs, it holds your library, client registry, plugins and `RULES.md`, and it may have a `.env` with your keys. [Uninstall in detail.](docs/GUIDE.md#uninstall)
 
 ## What goes where in the video folder
 

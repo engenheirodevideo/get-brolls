@@ -2,11 +2,21 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls]
 ---
 
 # Security and privacy
+
+## Report a vulnerability
+
+Send it through the repository's [private reporting form](https://github.com/engenheirodevideo/get-brolls/security/advisories/new). Say which version you used (`getbrolls --version`), what happens and how to reproduce it. The supported version is the latest release: fixes go into it, not into older ones.
+
+Do not open a public issue about a vulnerability, and leave secrets and client data out of the report. That form is the only private channel; there is no contact address.
+
+**Português:** relate uma vulnerabilidade pelo [formulário de relato privado do repositório](https://github.com/engenheirodevideo/get-brolls/security/advisories/new), com a versão usada e os passos para reproduzir. As correções saem só na versão mais nova. Não abra uma issue pública.
+
+## Trust and private data
 
 Do not commit `.env`, originals, private manifests or clients' review exports. Review the tree before you publish. The example server listens on localhost only. Do not distribute `.venv/`, `.tools/`, browser profiles, cookies or signed CDN pairs. The installers get the dependencies from the official registries.
 
@@ -40,7 +50,7 @@ What remains: a server that answers differently on the second read can still swa
 
 The `.env` that counts is, in this order: `--env-file`, `GB_ENV_FILE` (only in the process environment, never inside a `.env`), the `.env` in the installation folder (checkout) and, last, `$GB_HOME/.env`. Only one is read; they are never mixed. Whoever writes to any of them chooses executables and runtime folders: `GB_VENV_PATH` and the `GB_*_PATH` variables point to yt-dlp/ffmpeg/ffprobe, and `GB_RUNTIME_DIR` points to the folder with `.venv/` and `.tools/` that yt-dlp and Playwright come from. `GB_RUNTIME_DIR` can come from `GB_ENV_FILE` or from the checkout's `.env`, the same vector as `GB_VENV_PATH`: treat those files (and the installation folder) with the same trust as the executables themselves. Without `GB_RUNTIME_DIR`, the runtime (of the package, the checkout and the plugin; the installers only call `setup`) lives in `$GB_HOME/runtime/<dependency version>/`: that folder has the same trust as one of your own executables.
 
-`setup` runs `pip install --require-hashes --only-binary :all:` and `npm ci --ignore-scripts` with fixed arguments, never through a shell. `requirements.txt` pins each Python dependency, transitive ones included, by its version and by the sha256 of the files that PyPI publishes. `setup` installs only wheels, with no build step: pip refuses a wheel whose hash is not in the list, and the `--only-binary` option (which wins over `PIP_NO_BINARY` and `pip.conf`) blocks the sdist, whose build tools pip does not check by hash. On Linux, macOS and Windows with Python 3.11 to 3.14 there is a wheel for every package; on a platform without a wheel (Python 3.15, Windows ARM64, 32-bit Linux) `setup` fails early, with the usual pip message, instead of building. The pip and setuptools of the venv come from Python's `ensurepip`, and the trust in them is the trust in the Python installer, outside the list of hashes. `setup --upgrade ytdlp` is the explicit way out: it asks the index for the newest version, with no hash and no `--only-binary`. Use it only when you want to leave the reviewed set. `npm` has the equivalent lock in `package-lock.json` with `npm ci`. The hashes prove that the file is the one PyPI published when the set was reviewed, not that the package is harmless. The environment of these child processes does not carry variables that end in `_API_KEY`, `_TOKEN` or `_SECRET`, nor `PYTHONPATH`/`PYTHONHOME`; the only exception is `NPM_TOKEN`, given only to `npm ci` (the `.npmrc` of a private registry reads it). A `runtime/<version>` folder that is a symbolic link or a junction is refused: `setup` does not install into the target of the link.
+`setup` runs `pip install --require-hashes --only-binary :all:` and `npm ci --ignore-scripts` with fixed arguments, never through a shell. `requirements.txt` pins each Python dependency, transitive ones included, by its version and by the sha256 of the files that PyPI publishes. `setup` installs only wheels, with no build step: pip refuses a wheel whose hash is not in the list, and the `--only-binary` option (which wins over `PIP_NO_BINARY` and `pip.conf`) blocks the sdist, whose build tools pip does not check by hash. On Linux, macOS and Windows with Python 3.11 to 3.14 there is a wheel for every package; on a platform without a wheel (Python 3.15, Windows ARM64, 32-bit Linux) `setup` fails early, with the usual pip message, instead of building. A new venv starts with the pip of Python's `ensurepip` (and its setuptools, on Python 3.11), and the trust in those two is the trust in the Python installer. That first pip only installs the pip pinned in `requirements-bootstrap.txt`, checked by sha256, which then installs the rest; `setup` does not use that setuptools. `setup --upgrade ytdlp` is the explicit way out: it asks the index for the newest version, with no hash and no `--only-binary`. Use it only when you want to leave the reviewed set. `npm` has the equivalent lock in `package-lock.json` with `npm ci`. The hashes prove that the file is the one PyPI published when the set was reviewed, not that the package is harmless. The environment of these child processes does not carry variables that end in `_API_KEY`, `_TOKEN` or `_SECRET`, nor `PYTHONPATH`/`PYTHONHOME`; the only exception is `NPM_TOKEN`, given only to `npm ci` (the `.npmrc` of a private registry reads it). A `runtime/<version>` folder that is a symbolic link or a junction is refused: `setup` does not install into the target of the link.
 
 ## Private files and folders
 
@@ -54,7 +64,7 @@ If the ACL cannot be applied (no `icacls.exe` in the system folder, a link in pl
 
 Only `icacls` is looked up by the absolute path of the system folder. The other external tools run by their plain name (`curl`, `ffmpeg` and `ffprobe`, when no `GB_FFMPEG_PATH`/`GB_FFPROBE_PATH` points to an executable) or are found with `shutil.which` (`git`, `npm`, `node`, `yt-dlp`, `deno`). On Windows, `CreateProcess` with a plain name and `shutil.which` look at the **current folder before** the `PATH`: a `curl.exe`, `ffmpeg.exe` or `git.exe` placed in the folder where you run the command wins over the system one. On macOS and Linux the current folder is not part of the search.
 
-This is documented as a residual risk, not as a protection: projects are trusted local data (see the start of this page), and exploiting it requires that someone has already written an executable to the folder where you run the command. Until 2.7, which will resolve each tool once to an absolute path without the current folder, run getbrolls from a folder that only you control (not from a downloaded or shared folder), or point `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_YTDLP_PATH` to the executable you installed. The other tools have no path variable: check that there is no `curl.exe`, `git.exe` or `npm.cmd` in the current folder.
+This is documented as a residual risk, not as a protection: projects are trusted local data (see [Trust and private data](#trust-and-private-data)), and exploiting it requires that someone has already written an executable to the folder where you run the command. Until 2.7, which will resolve each tool once to an absolute path without the current folder, run getbrolls from a folder that only you control (not from a downloaded or shared folder), or point `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_YTDLP_PATH` to the executable you installed. The other tools have no path variable: check that there is no `curl.exe`, `git.exe` or `npm.cmd` in the current folder.
 
 ## `getbrolls.toml` profile
 
@@ -172,5 +182,3 @@ of rights either: `ORIGEM.md` and `credits.md` carry only what the human recorde
 `permit` and the license that the core noted from the `fetch` route, each field on one
 line. A plugin call has no time limit: a plugin that hangs holds the
 command until Ctrl+C.
-
-To report vulnerabilities, look for **Security → Report a vulnerability** on GitHub. If the option is available, send the report privately. Otherwise, open a public issue with no technical detail, asking for a private channel for the report. Keep technical details, secrets and client data out of public issues. No contact address is assumed in this package.

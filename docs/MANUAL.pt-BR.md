@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-23
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, manual, tutorial, commands]
 ---
 
@@ -93,7 +93,8 @@ getbrolls search --provider nasa --query "Artemis launch" --media video --limit 
 # PASSO 2 · PRÉVIA: um GIF do segundo 0 ao 4 e uma folha de quadros em brolls/previews/.
 getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-video
 
-# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Approve) e depois em "Save decisions" (salvar decisões).
+# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Approve) no trecho que tem
+#   prévia e depois em "Save decisions" (salvar decisões). Deixe os outros dois sem decisão: ainda não têm intervalo.
 getbrolls review --project /caminho/meu-video
 getbrolls serve --background --project /caminho/meu-video
 
@@ -884,6 +885,8 @@ Reinstalar não mexe nos seus projetos. Refaça a instalação pelo mesmo caminh
 - **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
 
 Depois, rode o `setup` de novo (o que já está pronto não é refeito) e confira com o `doctor`.
+
+Para remover o getbrolls, com as pastas que ele deixa, veja [Uninstall](GUIDE.md#uninstall) (em inglês).
 
 ---
 

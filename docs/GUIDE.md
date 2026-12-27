@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, guide, installation, providers, storyboard]
 ---
 
@@ -47,6 +47,8 @@ Install the whole stack before you run the installer: Python 3.11 to 3.14 (recom
 | Bash and awk | Only the optional helpers in `scripts/getbrolls/tools/youtube/`; the main CLI does not depend on them |
 | FFmpeg with `drawtext` (libfreetype) + a DejaVu, Liberation or Arial font | Number on each cell and banner (title, ID, time range) in the contact sheet of the CLI and of the Bash helpers; use `GB_FONT_FILE` to point to another TrueType font. Without `drawtext`, the sheet comes out without labels and the Storyboard prints the list of frame times; `doctor` shows the state in `contact_sheet` |
 
+The minimum versions in the table are about compatibility, not security: keep Node on the latest patch of a supported LTS line, and Deno on its latest release.
+
 ### Install as a package
 
 Besides the checkout and the plugin, getbrolls installs as a command: `uv tool install --python 3.13 getbrolls` (or `pipx install --python python3 getbrolls`), followed by `getbrolls setup` and `getbrolls doctor`. To just try it, without installing the command permanently, `npx getbrolls <command>` needs only `uvx` (it comes with `uv`) on the `PATH`: `uvx` downloads the package and caches it and, if it is missing, also downloads Python; `setup` keeps the runtime in `$GB_HOME`, so the next calls find it, but for daily use prefer the installation above. `--python 3.13` picks a Python in the validated range, 3.11 to 3.14, and `uv` downloads that Python if it is missing; pipx does not download a Python by itself and uses the `python3` on the `PATH`, which must be in the range (on Windows, use `--python 3.13` instead, which pipx finds through `py`). `uv tool` and `pipx` install the package in an isolated environment, with its own Python: the global Python cannot import `getbrolls` or `getbrolls.instagram_pairs`. To run a module, use the Python of that environment, which `doctor` shows in `install.cli.argv[0]` (with `jq`: `getbrolls doctor | jq -r '.install.cli.argv[0]'`), for example `"<that path>" -P -m getbrolls.instagram_pairs --help` (in PowerShell, the line starts with `&`). The examples in this guide use the `getbrolls …` command. In a clone, without installing the package, `python3 scripts/gb.py …` runs the same commands (on Windows, `python scripts/gb.py …`; from another folder, use the absolute path of `scripts/gb.py`). In the Claude Code plugin nothing changes: the agent runs the CLI from the plugin root. The package has no checkout `.env`: use `$GB_HOME/.env`. The runtime (yt-dlp and Playwright) lives in `$GB_RUNTIME_DIR` or, when that is not set, in `$GB_HOME/runtime/<dependency version>/`.
@@ -78,9 +80,13 @@ Install Python, FFmpeg, curl and Node with the system's package manager. On macO
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first: open a new terminal and check with `python3 --version`.
+Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first. Homebrew's regular `ffmpeg` is built without libfreetype, so it has no `drawtext`, and reinstalling it changes nothing. `ffmpeg-full` has the filter, but Homebrew does not put it on the `PATH`: the last line does. Open a new terminal and check with `python3 --version`.
+
+The answer about `drawtext` stays in `~/.cache/getbrolls/drawtext-*.json` (or in `$GB_CACHE_DIR`). If `doctor` ran before you changed FFmpeg, delete those files and run it again.
 
 Inside the `get-brolls/` skill folder:
 
@@ -266,6 +272,27 @@ The reference set is yt-dlp 2026.10.26, EJS 0.8.0 and Playwright CLI 0.1.21. Sin
 Dependency updates must come in through a PR, with a full installation and tests; Dependabot is configured to propose those changes weekly. Save your private settings before you update the skill and, if the dependencies change, test the route you use again. If you customized the runtime's `.tools/node_modules`, `npm ci` replaces that tree with the version recorded in the lockfile; keep your own tools outside the skill's managed folder.
 
 If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
+
+### Uninstall
+
+There is no uninstall command: the tool that installed getbrolls removes it, and what getbrolls keeps outside the package stays until you delete it. Run `getbrolls setup --where` before you start, because it names the folders of this machine. The plugin and the skill do not bring the `getbrolls` command: there, ask the agent to run it from the installation folder.
+
+| Installation | How to remove it |
+|---|---|
+| uv | `uv tool uninstall getbrolls` |
+| pipx | `pipx uninstall getbrolls` |
+| Claude Code plugin | `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo` |
+| Clone or skill | Delete the `get-brolls` folder; a `.env` you created in it goes too. In Gemini CLI, also remove the import from your `GEMINI.md` |
+
+What stays, for you to delete if no other installation on the machine uses it:
+
+- **`$GB_HOME` (default `~/.getbrolls`):** `runtime/` and `logs/` can go without loss. The rest is yours: the library, the client registry, the installed plugins and their data, the global `RULES.md` and, if you created it, a `.env` with your keys.
+- **`$GB_CACHE_DIR` (default `~/.cache/getbrolls`):** saved answers of the sources. getbrolls builds it again.
+- **`$GB_RUNTIME_DIR`:** only if you set it; it holds `.venv/` and `.tools/`.
+
+The video projects and the client folders live where you created them, outside the package, so removing it does not touch them.
+
+An update that changes the dependencies makes `setup` use a new folder in `$GB_HOME/runtime/`, and the earlier one stays. The folders in use are in `venv.in_use` and `tools.in_use` of `setup --where`; the others can be deleted once no other installation uses them.
 
 ## Compatibility
 
@@ -856,10 +883,6 @@ Use the local ID that was returned and a range that fits in the video. Check the
 
 `python3 scripts/getbrolls/instagram_pairs.py --help` on macOS or `python scripts/getbrolls/instagram_pairs.py --help` on Windows must work from the skill folder. The suite tests distinct local pairs, real joining, path confinement, pinning to public DNS addresses and detection of duplicate audio. A local test does not prove live capture, login or CDN; [Quality and evidence](QUALITY.md) identifies that evidence separately.
 
-### Live evidence (2026-09-15, 2.4.0)
-
-On 2026-09-15, the Chrome session named by the person opened the Reel `DcMXl1IPNtB`. Video and audio shared the asset `1474399414721222`; the collector in this folder downloaded both with curl, merged them and verified an MP4 of 50.226009 s, 1076×1912, H.264/yuv420p and AAC. The complete FFmpeg decoding passed, a frame was inspected visually and the CLI generated a 5 s preview with the decision pending. Signed URLs and configs stayed only in a private temporary folder, outside the skill.
-
 ## Instagram: recovery and audit
 
 Download and organize Reels in the getbrolls workflow: capture direct CDN URLs as pairs of `*_video.conf` + `*_audio.conf`, download the separate parts, merge them with `ffmpeg` and validate that the final MP4 has the right video and audio.
@@ -991,7 +1014,7 @@ Do not read or print cookies, `.env`, browser credential stores or tokens. Use s
 
 ## Storyboard
 
-A review deliverable, separate from the landing page. `getbrolls review` generates `brolls/review.html` with its own CSS and JavaScript embedded; the typography uses system fonts; images and GIFs are in `previews/`.
+`getbrolls review` generates `brolls/review.html` with its own CSS and JavaScript embedded; the typography uses system fonts; images and GIFs are in `previews/`.
 
 1. Resolve the authorized original and use a distinct `--shot` for each insert.
 2. Run `preview` with a range, `--narration` (the exact line, when provided; leave it out if there is none) and `--reason` (the reason for the source).

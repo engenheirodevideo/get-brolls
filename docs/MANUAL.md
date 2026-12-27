@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-23
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, manual, tutorial, commands]
 ---
 
@@ -93,7 +93,8 @@ getbrolls search --provider nasa --query "Artemis launch" --media video --limit 
 # STEP 2 · PREVIEW: a GIF from second 0 to 4 and a contact sheet in brolls/previews/.
 getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /path/my-video
 
-# STEP 3 · STORYBOARD: builds the page and returns a link. Open it, click ✓ (Approve) and then "Save decisions".
+# STEP 3 · STORYBOARD: builds the page and returns a link. Open it, click ✓ (Approve) on the shot
+#   you previewed and then "Save decisions". Leave the other two without a decision: they have no range yet.
 getbrolls review --project /path/my-video
 getbrolls serve --background --project /path/my-video
 
@@ -883,6 +884,8 @@ Reinstalling does not touch your projects. Install again by the same route you u
 - **Skill (clone):** the clone stays on the tag, with no branch to pull. Clone again into a new folder with `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copy it to the skills folder and run the installer for your system.
 
 Then run `setup` again (what is already in place is not redone) and check with `doctor`.
+
+To remove getbrolls instead, and the folders it leaves behind, see [Uninstall](GUIDE.md#uninstall).
 
 ---
 

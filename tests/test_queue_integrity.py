@@ -88,7 +88,7 @@ def queue_args(project, action, **extra):
 
 
 class LoadIntegrityTests(unittest.TestCase):
-    """Finding 1: `load()` calls `_check()` and refuses an inconsistent queue.json."""
+    """`load()` calls `_check()` and refuses an inconsistent queue.json."""
 
     def _write(self, tmp, data):
         path = queue.queue_path(tmp)
@@ -197,13 +197,13 @@ class FinishedSinceCountsMissingAsNowTests(unittest.TestCase):
 
 
 class ClaimNextRenameTests(unittest.TestCase):
-    """Finding 7: `claim_next` is the current name; `next_item` still works as an alias."""
+    """`claim_next` is the current name; `next_item` still works as an alias."""
 
     def test_next_item_is_an_alias_of_claim_next(self):
         self.assertIs(queue.next_item, queue.claim_next)
 
     def test_report_and_hint_do_not_mutate_provider_state(self):
-        # Finding 7: _provider_state did a setdefault on read-only paths.
+        # _provider_state did a setdefault on read-only paths.
         data = queue.empty_state()
         queue.add(data, "instagram", [REEL], at=T0)
         self.assertNotIn("instagram", data["providers"])
@@ -212,7 +212,7 @@ class ClaimNextRenameTests(unittest.TestCase):
 
 
 class MarkTerminalTransitionTests(unittest.TestCase):
-    """Finding 8: mark() refuses a transition out of a final state."""
+    """mark() refuses a transition out of a final state."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -233,7 +233,7 @@ class MarkTerminalTransitionTests(unittest.TestCase):
 
 
 class SkippedDoesNotConsumeQuotaTests(unittest.TestCase):
-    """Finding 17: `skipped` items do not count towards the hour/day limits."""
+    """`skipped` items do not count towards the hour/day limits."""
 
     def setUp(self):
         patcher = patch.dict(
@@ -257,7 +257,7 @@ class SkippedDoesNotConsumeQuotaTests(unittest.TestCase):
 
 
 class ActiveItemNextTests(unittest.TestCase):
-    """Finding 18: next on an active item returns reason=active, wait 0, without touching timestamps."""
+    """Next on an active item returns reason=active, wait 0, without touching timestamps."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -323,7 +323,7 @@ class ActiveItemNextTests(unittest.TestCase):
 
 
 class MultiProviderClaimNextTests(unittest.TestCase):
-    """Finding 16: instagram in cooldown must not block a free tiktok."""
+    """Instagram in cooldown must not block a free tiktok."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -342,7 +342,7 @@ class MultiProviderClaimNextTests(unittest.TestCase):
 
 
 class CorruptedTimestampPropagatesTests(unittest.TestCase):
-    """Finding 32: a corrupted timestamp becomes a queue error, not a silent "allowed now"."""
+    """A corrupted timestamp becomes a queue error, not a silent "allowed now"."""
 
     def test_report_raises_instead_of_masking_the_hold(self):
         data = queue.empty_state()
@@ -375,7 +375,7 @@ class CorruptedTimestampPropagatesTests(unittest.TestCase):
 
 
 class Schema99StatusStaysExit0Tests(unittest.TestCase):
-    """Finding 14: a queue.json with an odd schema does not bring `status` down, hint only reports the error."""
+    """A queue.json with an odd schema does not bring `status` down, hint only reports the error."""
 
     def test_status_exit_0_and_hint_returns_error_without_rewriting(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -399,7 +399,7 @@ class Schema99StatusStaysExit0Tests(unittest.TestCase):
 
 
 class HintMinOverFreeProvidersTests(unittest.TestCase):
-    """Finding 57: hint() uses the MIN among pending and free providers, not the MAX of the blocked ones."""
+    """hint() uses the MIN among pending and free providers, not the MAX of the blocked ones."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -456,7 +456,7 @@ class HintMinOverFreeProvidersTests(unittest.TestCase):
 
 
 class HintConsultsRulesTests(unittest.TestCase):
-    """Finding 51: hint() reads RULES.md (load_rules, read only) for the pacing."""
+    """hint() reads RULES.md (load_rules, read only) for the pacing."""
 
     def setUp(self):
         patcher = patch.dict(os.environ, clean_env(), clear=True)
@@ -486,7 +486,7 @@ class HintConsultsRulesTests(unittest.TestCase):
 
 
 class QueueActionReadOnlyTests(unittest.TestCase):
-    """Finding 61: `queue --action status` must not take the exclusive lock of the project."""
+    """`queue --action status` must not take the exclusive lock of the project."""
 
     def test_queue_status_is_registered_as_read_only(self):
         self.assertIn(("queue", "status"), READ_ONLY_ACTIONS)
@@ -507,7 +507,7 @@ class QueueActionReadOnlyTests(unittest.TestCase):
 
 
 class RulesPacingReachesQueueTests(unittest.TestCase):
-    """Finding 19/5: an invalid RULES.md raises; a valid RULES.md reaches `next`;
+    """An invalid RULES.md raises; a valid RULES.md reaches `next`;
     a broken RULES.md read by the `queue` command falls back to the defaults with a warning."""
 
     def setUp(self):
