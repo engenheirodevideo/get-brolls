@@ -229,7 +229,7 @@ def ytdlp_delivering(duration):
 
 class HelperRuntimeTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
-    def test_original_helper_enables_node_without_deno(self):
+    def test_original_helper_enables_node_with_and_without_deno(self):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -252,6 +252,30 @@ class HelperRuntimeTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--js-runtimes\nnode\n", result.stdout)
+            # yt-dlp keeps Deno enabled by default: a Deno that it does not support must not hide Node.
+            (bindir / "deno").symlink_to(bindir / "node")
+            with_deno = subprocess.run(
+                ["/bin/bash", str(helpers / "search.sh"), "literal", "1"],
+                env={"PATH": str(bindir)},
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(with_deno.returncode, 0, with_deno.stderr)
+            self.assertIn("--js-runtimes\nnode\n", with_deno.stdout)
+
+    def test_node_is_enabled_whether_or_not_deno_is_present(self):
+        # yt-dlp keeps Deno enabled by default, so only Node needs the option.
+        for present, expected in ((("deno", "node"), ["node"]), (("node",), ["node"]), (("deno",), []), ((), [])):
+            with (
+                self.subTest(present=present),
+                patch.object(social, "ytdlp_in_use", return_value=(Path("yt-dlp"), "path")),
+                patch.object(social.shutil, "which", side_effect=lambda name, p=present: name if name in p else None),
+            ):
+                args = social.command()
+            enabled = [args[i + 1] for i, arg in enumerate(args) if arg == "--js-runtimes"]
+            self.assertEqual(expected, enabled)
 
     @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_contact_helper_uses_portable_mktemp_and_linux_font(self):
