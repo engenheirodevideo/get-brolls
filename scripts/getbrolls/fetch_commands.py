@@ -342,6 +342,8 @@ def _verify_failure_result(exc, existed):
     """Classify the verification failure (missing/mismatch/undecodable) for the log."""
     if not existed:
         return "missing"
+    if isinstance(exc, OSError):
+        return "unreadable"
     if "File changed after collection" in str(exc):
         return "mismatch"
     return "undecodable"
@@ -359,6 +361,10 @@ def _verify_clip_failure(ledger, c, exc, existed):
         if c["state"] == "verified":
             c["state"] = "approved"
         ledger.save("verify", c)
+    _log_verify_failure(c, exc, existed)
+
+
+def _log_verify_failure(c, exc, existed):
     with contextlib.suppress(Exception):  # logging must never break a command
         logs.event(_log, logging.WARNING, "verify", candidate=c["id"], result=_verify_failure_result(exc, existed))
 
@@ -388,20 +394,42 @@ def _verify_one_clip(ledger, c):
     except ValueError as exc:
         _verify_clip_failure(ledger, c, exc, True)
         return None, exc
-    existed = _paths.strict_exists(path)
+    existed = True
     try:
-        info = probe(path)
+        existed = _paths.strict_exists(path)
+        if not existed:
+            raise ValueError(f"The clip {labels.shown(path)} is missing ({c['id']}). {_CLIP_GONE}")
         if digest(path) != c["output"]["sha256"]:
             raise ValueError("File changed after collection: " + c["id"])
-        run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
+        info = _play_through(path, c["id"])
     except PrerequisiteError:
         # A missing ffprobe/ffmpeg is a fault of the installation, not of the clip: never
         # drop `verified` from a clip that nobody was able to check.
         raise
+    except OSError as exc:
+        # The same for a clip that the system did not let anybody read (permission, disk).
+        _log_verify_failure(c, exc, existed)
+        return None, exc
     except ValueError as exc:
         _verify_clip_failure(ledger, c, exc, existed)
         return None, exc
     return _verify_clip_success(ledger, c, info), None
+
+
+_CLIP_GONE = "Put the file back, or run `fetch` again."
+_CLIP_BROKEN = "Put a good copy in its place, or move the file out of its folder and run `fetch` again."
+
+
+def _play_through(path, ident):
+    """Probe and decode a collected clip to its end; a refusal names the clip, not the words of the tool."""
+    try:
+        info = probe(path)
+        run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "null", "-"])
+    except PrerequisiteError:
+        raise
+    except ValueError as exc:
+        raise ValueError(f"The clip {labels.shown(path)} does not play to its end ({ident}). {_CLIP_BROKEN}") from exc
+    return info
 
 
 def reference_poster(ledger, c):

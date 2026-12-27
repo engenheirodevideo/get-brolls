@@ -2,6 +2,7 @@
 # pylint: disable=too-many-positional-arguments,too-many-locals
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
+import errno
 import hashlib
 import itertools
 import json
@@ -30,6 +31,32 @@ from .file_type import (  # pylint: disable=unused-import
 from .runtime import record_warning, stderr_tail
 
 _logger = logs.get("media")
+
+# What FFmpeg prints, at the end of a line, when the system refuses to open or to write a file.
+_REFUSED = (
+    (": Permission denied", errno.EACCES),
+    (": Operation not permitted", errno.EPERM),
+    (": Read-only file system", errno.EROFS),
+)
+_FULL = (": No space left on device", ": Disk quota exceeded")
+
+
+def _system_error(args, stderr):
+    """The `OSError` behind a failure of FFmpeg (disk full, no permission), or `None` when the media is the problem."""
+    lines = [line.strip() for line in str(stderr or "").splitlines()]
+    # The output comes last. It is often a provisional file: the person looks at its folder.
+    last = Path(args[-1])
+    if any(line.endswith(_FULL) for line in lines):
+        return OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(last.parent))
+    code = next((code for text, code in _REFUSED if any(line.endswith(text) for line in lines)), None)
+    if code is None:
+        return None
+    # FFmpeg names the file that it could not open: an input (after `-i`, or the only file of ffprobe) or the output.
+    inputs = [Path(args[at + 1]) for at, arg in enumerate(args[:-1]) if arg == "-i"]
+    if last.is_absolute() and any(str(last) in line for line in lines):
+        return OSError(code, os.strerror(code), str(last.parent if inputs else last))
+    named = next((path for path in inputs if any(str(path) in line for line in lines)), None)
+    return OSError(code, os.strerror(code), str(named)) if named else None
 
 
 def run(args, *, op=None):
@@ -91,6 +118,9 @@ def run(args, *, op=None):
             status="error",
             exit=e.returncode,
         )
+        refused = _system_error(args, e.stderr)
+        if refused is not None:
+            raise refused from e
         tail = stderr_tail(e.stderr)
         raise ValueError(
             f"{name} failed (exit {e.returncode}); check with {_paths.cli_hint('doctor')}."

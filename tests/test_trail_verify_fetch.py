@@ -32,10 +32,11 @@ from _media import skip_unless_ffmpeg, synth_image, synth_video
 
 # import side effect: inserts scripts/ into sys.path
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import
+from _posix import skip_unless_modes
 
 from getbrolls import cli, fetch_commands, http, providers
 from getbrolls.errors import PrerequisiteError
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 from getbrolls.models import approve, candidate, id_stem, set_segment
 from getbrolls.runtime import OperationError, exit_code_for
 
@@ -110,16 +111,15 @@ class VerifyTamperTests(unittest.TestCase):
     def test_a_deleted_output_file_fails_distinctly_from_a_byte_tamper(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
-            cid, _base, out = _collected_candidate(root, src)
+            cid, base, out = _collected_candidate(root, src)
             clip = root / "brolls" / out["output"]["path"]
             clip.unlink()
 
             error = run_cli("verify", project=root, expect=1)
             self.assertEqual(error["error_code"], "INVALID_DATA")
-            # A missing file fails inside ffprobe (probe() runs before the sha comparison),
-            # so the message names the tool and the path, not the tamper wording.
+            # The message says that the clip is missing, with its path, and not the tamper wording.
             self.assertNotIn("File changed after collection", error["message"])
-            self.assertIn("ffprobe", error["message"])
+            self.assertIn("is missing", error["message"])
             # Compare by file name: on Windows `tempfile` may hand out the 8.3 short form of the
             # folder while the tool reports the long one, so the full path text can differ.
             self.assertIn(clip.name, error["message"])
@@ -127,6 +127,43 @@ class VerifyTamperTests(unittest.TestCase):
             # Same reset as the byte-tamper case: a missing file cannot stay verified=True.
             item = _item(root, cid)
             self.assertFalse(item["output"]["verified"])
+            # The message offers `fetch`: it collects the same cut again.
+            self.assertTrue(run_cli("fetch", *base)["output"]["verified"])
+            self.assertTrue(clip.is_file())
+
+    def test_a_clip_that_does_not_play_is_named_and_can_be_collected_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, src = _project(tmp)
+            cid, base, out = _collected_candidate(root, src)
+            clip = root / "brolls" / out["output"]["path"]
+            clip.chmod(0o600)
+            clip.write_bytes(clip.read_bytes()[:900])
+            manifest = root / "brolls/manifest.json"
+            text = manifest.read_text(encoding="utf-8")
+            manifest.write_text(text.replace(out["output"]["sha256"], digest(clip)), encoding="utf-8")
+
+            error = run_cli("verify", project=root, expect=1)
+            self.assertIn("does not play to its end", error["message"])
+            self.assertIn(clip.name, error["message"])
+            self.assertIn(cid, error["message"])
+            for word in ("stderr", "doctor", "moov"):
+                self.assertNotIn(word, error["message"])
+            clip.rename(root / "broken.mp4")
+            self.assertTrue(run_cli("fetch", *base)["output"]["verified"])
+
+    @skip_unless_modes
+    def test_a_clip_that_nobody_can_read_stays_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, src = _project(tmp)
+            cid, _base, out = _collected_candidate(root, src)
+            clip = root / "brolls" / out["output"]["path"]
+            clip.chmod(0)
+            error = run_cli("verify", project=root, expect=1)
+            clip.chmod(0o400)
+            self.assertEqual("IO_ERROR", error["error_code"])
+            self.assertIn("permission denied", error["message"])
+            self.assertTrue(_item(root, cid)["output"]["verified"])
+            self.assertEqual(1, run_cli("verify", project=root)["count"])
 
     def test_verify_with_nothing_collected_yet_reports_zero_and_does_not_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
