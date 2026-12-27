@@ -653,6 +653,7 @@ def _local_input(path):
 
 def cut_local(source, output, start, end):
     """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
+    from .media import EVEN_SIZE
     from .media import run as media_run
 
     # The downloaded HLS is MPEG-TS, where a seek at the input lands after the keyframe: it seeks up to
@@ -663,7 +664,7 @@ def cut_local(source, output, start, end):
             *("ffmpeg", "-v", "error", "-ss", str(coarse)),
             *_local_input(source),
             *("-ss", str(start - coarse), "-t", str(end - start), "-map", "0:v:0", "-map", "0:a?"),
-            *("-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
+            *("-vf", EVEN_SIZE, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
             *("-movflags", "+faststart", str(output)),
         ],
         op="open_web_cut",

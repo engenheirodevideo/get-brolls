@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +13,7 @@ import _logs
 from _media import mark_hdr, skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import media
+from getbrolls import media, social
 
 
 class TempCase(unittest.TestCase):
@@ -151,6 +152,37 @@ class ProbeAndCutRefusalTests(TempCase):
         with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "Could not create the preview"):
             media.preview(self.root / "src.mp4", dst, 0, 2)
         self.assertFalse(dst.exists())
+
+
+@skip_unless_ffmpeg
+class CutSizeTests(TempCase):
+    """H.264 in 4:2:0 needs even sizes: an odd source loses one line or column instead of failing after the approval."""
+
+    CUTS = (("cut", media.cut), ("cut_local", social.cut_local))
+
+    def test_an_odd_source_is_cut_to_the_even_size_below(self):
+        for size, expected in (("161x91", (160, 90)), ("161x90", (160, 90)), ("160x91", (160, 90))):
+            source = self.root / f"{size}.mp4"
+            # 4:4:4 accepts an odd size with the encoder that every FFmpeg of the suite has.
+            pattern = f"testsrc=size={size}:duration=2:rate=10"
+            made = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", pattern, "-c:v", "libx264", "-pix_fmt", "yuv444p"]
+            subprocess.run([*made, str(source)], check=True)
+            for name, cut in self.CUTS:
+                with self.subTest(size=size, cut=name):
+                    output = self.root / f"{size}-{name}.mp4"
+                    cut(source, output, 0, 1)
+                    found = media.probe(output)
+                    self.assertEqual(expected, (found["width"], found["height"]))
+
+    def test_an_even_source_keeps_its_size(self):
+        source = self.root / "source.mp4"
+        synth_video(source, size="90x160", duration=2)
+        for name, cut in self.CUTS:
+            with self.subTest(cut=name):
+                output = self.root / f"even-{name}.mp4"
+                cut(source, output, 0, 1)
+                found = media.probe(output)
+                self.assertEqual((90, 160), (found["width"], found["height"]))
 
 
 class ScanSheetRefusalTests(TempCase):

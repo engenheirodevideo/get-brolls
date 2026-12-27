@@ -285,6 +285,10 @@ def probe(path):
     }
 
 
+# H.264 in 4:2:0 refuses an odd width or height, which VP9 and AV1 accept: drop the last line or column, no scaling.
+EVEN_SIZE = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
+
+
 def cut(src, dst, start, end):
     dst = Path(dst)
     if _paths.strict_exists(dst):
@@ -310,6 +314,8 @@ def cut(src, dst, start, end):
                 "0:v:0",
                 "-map",
                 "0:a?",
+                "-vf",
+                EVEN_SIZE,
                 "-c:v",
                 "libx264",
                 "-preset",
