@@ -228,6 +228,48 @@ def _drop_staged_leftovers(ledger, c):
             effects.unlink(leftover, missing_ok=True)
 
 
+def _set_aside(project, path):
+    """Rename a file that has the name of a clip but is not it to `<name>-changed[-N].<ext>`, in the same folder."""
+    number, kept = 1, path.with_name(f"{path.stem}-changed{path.suffix}")
+    while _paths.strict_lexists(kept):
+        number += 1
+        kept = path.with_name(f"{path.stem}-changed-{number}{path.suffix}")
+    effects.rename(path, kept)
+    old, new = (name.relative_to(project).as_posix() for name in (path, kept))
+    record_warning(
+        "CLIP_KEPT_ASIDE",
+        f"`{old}` does not match the recorded clip (it may be your edit), so it was not used and not overwritten: "
+        f"it is now `{new}`, and the clip is collected again under its own name.",
+    )
+
+
+def _rejected_clip_back(ledger, c):
+    """Put back in the record the clip that a rejection took out of it; say whether it is there again.
+
+    The person approved the same range again, so neither the source nor its license is used again. Any other file
+    with that name (changed since, or from a version that did not keep the sha256) is moved aside, because
+    it may be the person's edit, and the shot is collected again.
+    """
+    if c["output"]["path"]:
+        return False
+    project, sha256 = ledger.root.parent, c["output"]["sha256"]
+    suffix = ".*" if c.get("media", {}).get("kind") == "image" else ".mp4"
+    names = layout.existing_clips(project, id_stem(c["id"]) + f"-r{c['segment']['revision']}" + suffix)
+    copies = [(rel, root / Path(rel).name) for rel in names for root in layout.clip_roots(project)]
+    copies = [(rel, path) for rel, path in copies if _paths.strict_lexists(path)]
+    for rel, path in copies:
+        if sha256 and _paths.strict_is_file(path) and digest(path) == sha256:
+            c["output"] = {"path": rel, "sha256": sha256, "verified": True}
+            c["state"] = "verified"
+            return True
+    for _, path in copies:
+        _set_aside(project, path)
+    if copies and c.get("delivery"):
+        # What is in `entrega/` is from before the new clip: with no `method`, `status` asks for `deliver` again.
+        c["delivery"]["method"] = None
+    return False
+
+
 def _publish_clip(ledger, c, staged):
     """Write the `fetch` journal with the final name of the clip; the ledger renames the provisional file.
 
@@ -321,11 +363,30 @@ def _fetch_finish_video(ledger, c, source, fetch_started_at):
     return c
 
 
+def _fetch_finish_back(ledger, c, fetch_started_at):
+    """Write and log the `fetch` that found the clip already in the project; return the candidate."""
+    ledger.save("fetch", c)
+    render(ledger)
+    logs.event(
+        _log,
+        logging.INFO,
+        "fetch",
+        candidate=c["id"],
+        kind="rejected",
+        bytes=_safe_size(layout.clip_file(ledger.root.parent, c["output"]["path"], sha256=c["output"]["sha256"])),
+        sha256_prefix=_sha256_prefix(c["output"]["sha256"]),
+        ms=round((time.monotonic() - fetch_started_at) * 1000),
+    )
+    return c
+
+
 def _apply_fetch(args, ledger, c):
     """Apply `fetch` in full (local/plugin/download route, cut, hash) and return the saved candidate."""
     fetch_started_at = time.monotonic()
     require_fetch(c)
     _drop_staged_leftovers(ledger, c)
+    if _rejected_clip_back(ledger, c):
+        return _fetch_finish_back(ledger, c, fetch_started_at)
     source = _fetch_source(args, ledger, c)
     if c.get("media", {}).get("kind") == "image":
         return _fetch_finish_image(ledger, c, source, fetch_started_at)

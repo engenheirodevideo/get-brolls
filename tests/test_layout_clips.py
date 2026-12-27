@@ -244,7 +244,8 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(item["output"]["sha256"], digest(final))
         self.assertFalse((self.project / "brolls" / "clips").exists())
 
-    def test_layout_one_refuses_a_revision_already_in_the_legacy_folder(self):
+    def test_layout_one_keeps_a_file_of_the_legacy_folder_that_no_record_knows(self):
+        """Nothing says which clip it is: it is not used, not overwritten and not a reason to stop."""
         make_layout_one(self.project)
         legacy = self.project / "brolls" / "clips"
         # The planned name depends on the id of the candidate: resolve first, then plant the old copy.
@@ -271,10 +272,16 @@ class FetchTests(unittest.TestCase):
         stem = id_stem(c["id"]) + f"-r{revision}.mp4"
         legacy.mkdir(parents=True)
         (legacy / stem).write_bytes(b"collected in 2.5")
-        refused = run_cli("fetch", *base, project=self.project, expect=1)
-        self.assertIn("clips/" + stem, json.dumps(refused, ensure_ascii=False))
-        self.assertFalse((self.project / "broll" / stem).exists())
-        self.assertEqual(b"collected in 2.5", (legacy / stem).read_bytes())
+        done = run_cli("fetch", *base, project=self.project)
+        self.assertEqual(["CLIP_KEPT_ASIDE"], [w["code"] for w in done["warnings"]])
+        kept = legacy / stem.replace(".mp4", "-changed.mp4")
+        for path in (legacy / stem, kept):
+            self.assertIn(path.relative_to(self.project).as_posix(), done["warnings"][0]["message"])
+        self.assertEqual(b"collected in 2.5", kept.read_bytes())
+        self.assertFalse((legacy / stem).exists())
+        self.assertEqual(
+            manifest_item(self.project, c["id"])["output"]["sha256"], digest(self.project / "broll" / stem)
+        )
 
     def test_layout_one_with_a_linked_broll_refuses_to_fetch(self):
         make_layout_one(self.project)

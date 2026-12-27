@@ -311,7 +311,7 @@ class RejectionAndRulesTests(unittest.TestCase):
             self.assertEqual("rejected", fresh["state"])
             self.assertEqual("rejected", fresh["approval"]["status"])
             self.assertEqual("reviewer", fresh["approval"]["by"])
-            self.assertEqual(empty_output(), fresh["output"])
+            self.assertEqual({**empty_output(), "sha256": "a" * 64}, fresh["output"])
             rows = Rows(capture)
             self.assertEqual("rejected", rows.one("import_review_item", candidate=item["id"])["result"])
             self.assertEqual("True", rows.one("import_review")["rejected_file"])

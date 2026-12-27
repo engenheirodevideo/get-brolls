@@ -91,8 +91,17 @@ def id_stem(candidate_id):
 
 def empty_output():
     """Shape shared by every path that stops a manifest item pointing at a clip:
-    `invalidate_approval` here, and the rejection paths in candidate_commands.py/review.py."""
+    `invalidate_approval` and `rejected_output` here."""
     return {"path": None, "sha256": None, "verified": False}
+
+
+def rejected_output(c):
+    """`output` of a shot that the person rejected (candidate_commands.py/review.py): no clip in the record.
+
+    The sha256 of the clip stays, like the file itself: if the same range is approved again, `fetch` uses
+    that file, and only while it still has these bytes.
+    """
+    return {**empty_output(), "sha256": c["output"]["sha256"]}
 
 
 def invalidate_approval(c, bump_revision=False):

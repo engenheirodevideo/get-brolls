@@ -124,7 +124,8 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             self.assertEqual("rejected", item["approval"]["status"])
             self.assertEqual("rejected", item["state"])
             self.assertIsNone(item["output"]["path"])
-            self.assertIsNone(item["output"]["sha256"])
+            # Not a clip in the record: only what lets `fetch` use this file again after a new approval.
+            self.assertEqual(out["output"]["sha256"], item["output"]["sha256"])
             self.assertFalse(item["output"]["verified"])
             # The canonical clip under brolls/ is never deleted; only the manifest
             # stops pointing at it.
@@ -174,7 +175,8 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             self.assertEqual("rejected", item["approval"]["status"])
             self.assertEqual("rejected", item["state"])
             self.assertIsNone(item["output"]["path"])
-            self.assertIsNone(item["output"]["sha256"])
+            # Not a clip in the record: only what lets `fetch` use this file again after a new approval.
+            self.assertEqual(out["output"]["sha256"], item["output"]["sha256"])
             self.assertFalse(item["output"]["verified"])
 
             status = run_cli("status", project=root)

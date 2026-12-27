@@ -6,7 +6,7 @@ from . import logs
 from .config import CAP_EPSILON
 from .fetch_commands import _apply_fetch, preview_files, reference_poster
 from .inspect_commands import _validate_scan_flags, scan_candidate
-from .models import approve, change_asked, empty_output, now, pending_approval, set_segment, signature
+from .models import approve, change_asked, now, pending_approval, rejected_output, set_segment, signature
 from .rendering import render
 from .runtime import record_warning
 from .summaries import (
@@ -83,9 +83,8 @@ def mark_rejected(c, reason=None):
     # candidate had no step at all, and saying that it was undone alarms the person for no reason.
     had_review = c.pop("review", None) is not None
     # A candidate already collected cannot go on counting as delivered/verified
-    # after it is rejected: clear `output` in the same format as `invalidate_approval`,
-    # without touching the clip in brolls/ or `segment.revision`.
-    c["output"] = empty_output()
+    # after it is rejected: clear `output`, without touching the clip in brolls/ or `segment.revision`.
+    c["output"] = rejected_output(c)
     c["rejection"] = {
         "reason": (reason or "").strip() or None,
         "at": now(),

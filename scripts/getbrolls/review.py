@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from . import _paths, json_read, logs
-from .models import approve, empty_output, now, pending_approval, shown_review, signature
+from .models import approve, now, pending_approval, rejected_output, shown_review, signature
 from .sdk import jsonschema, schemas
 
 _log = logs.get(__name__.rsplit(".", 1)[-1])
@@ -372,7 +372,7 @@ def _apply_decision(c, state, by, rules):
         c["state"] = "rejected"
         # Same reset as `commands.mark_rejected`: an already-fetched candidate must
         # stop counting as delivered/verified once rejected here too.
-        c["output"] = empty_output()
+        c["output"] = rejected_output(c)
     else:
         c["approval"] = pending_approval()
         # The reason of a rejection goes away with it, as in `invalidate_approval`.
