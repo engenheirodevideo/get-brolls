@@ -275,7 +275,7 @@ If `--check` fails, install the executable or version it names. If extraction fa
 
 ### Uninstall
 
-There is no uninstall command: the tool that installed getbrolls removes it, and what getbrolls keeps outside the package stays until you delete it. Run `getbrolls setup --where` before you start, because it names the folders of this machine.
+There is no uninstall command: the tool that installed getbrolls removes it, and what getbrolls keeps outside the package stays until you delete it. Run `getbrolls setup --where` before you start, because it names the folders of this machine. The plugin and the skill do not bring the `getbrolls` command: there, ask the agent to run it from the installation folder.
 
 | Installation | How to remove it |
 |---|---|

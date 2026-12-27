@@ -349,7 +349,7 @@ If you have never opened a terminal, this is the whole list. Every step is a con
 
 ### Uninstall
 
-First run `getbrolls setup --where` and note the folders it shows. Then remove GET B-ROLLS the way you installed it:
+First run `getbrolls setup --where` and note the folders it shows. The plugin and the skill do not bring the `getbrolls` command: there, ask your agent to do it. Then remove GET B-ROLLS the way you installed it:
 
 - **Terminal command:** `uv tool uninstall getbrolls` (with pipx, `pipx uninstall getbrolls`).
 - **Claude Code plugin:** `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo`.
