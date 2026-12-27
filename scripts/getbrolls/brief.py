@@ -6,6 +6,7 @@ ready command (`search`/`resolve`/`preview`) and is tied to the candidate by `--
 """
 
 import re
+import unicodedata
 from pathlib import Path
 
 from . import _paths, brief_source, vocab
@@ -98,22 +99,87 @@ _STILL_NOUN = re.compile(
     r"(?!-)(?! in picture\b)(?! (?:shoot|session|video|clip|footage|format|mode|orientation|frame|booth|studio|album"
     r"|stabili[sz]er|stabili[sz]ation|sensor|editor|editing|photographer|painter)s?\b)"
 )
-# A photo that somebody makes on screen (`a tourist taking a photo`, `posing for a portrait`) is an action, and one
-# that the phrase denies (`footage of the launch, not a photo`) is not wanted: neither asks for a still image. The
-# words between the verb and the photo never cross a preposition (`taking off in a photo`). In English, `no` denies
-# only the English nouns: in Portuguese it means "in the" (`no print`).
+# A photo that somebody makes on screen (`a tourist taking a photo`, `posing for a portrait`) is an action, and does
+# not ask for a still image. The words between the verb and the photo never cross a preposition (`taking off in a
+# photo`).
 _NOUNS = "|".join(STILL_NOUNS)
-_NOT_ASKED = re.compile(
+_PHOTO_BEING_MADE = re.compile(
     r"\b(?:tak(?:e|es|ing)|took|shoot(?:s|ing)?|snap(?:s|ping)|captur(?:es|ing)|mak(?:es|ing)|(?:poses|posing|sits"
     r"|sitting) for) (?:(?:lots|plenty|dozens|hundreds|a lot|a couple|a series) of )?"
     r"(?:(?!(?:in|on|from|of|and|with|at|by|as|for|to|near|into)\b)(?:black and white|[\w'-]+) ){0,3}"
     rf"(?:{_NOUNS})s?\b"
-    r"|(?:\bnot|n['\u2019]t|\bwithout|\binstead of|\brather than) (?:an? |the |any )?(?:still )?"
-    rf"(?:{_NOUNS}|still|screenshot)s?\b"
-    rf"|\bno (?:still )?(?:{_NOUNS})s?\b"
     r"|\b(?:tirando|batendo|fazendo|posando para) (?:\w+ ){0,2}(?:fotos?|fotografias?|retratos?)\b"
     r"|\bfotografando\b"
-    r"|\b(?:não|sem|em vez de) (?:é )?(?:uma? |a |o )?(?:fotos?|fotografias?|retratos?|screenshots?|stills?)\b"
+)
+# `Video only` and `só vídeo` say which media the person wants, and win over a photo that the beat names elsewhere.
+# `Not only video`, `photo or video only`, `the only video` and `only video if ...` say something else.
+_VIDEO = r"(?:videos?|vídeos?|footage|clips?|filmage(?:m|ns))"
+_CLAUSE_END = r"(?=\s*(?:$|[^\w\s](?!\d)))"
+_VIDEO_ONLY = re.compile(
+    r"(?<!\bnot )(?<!\bno )(?<!\bn[aã]o )(?<!\bsem )(?<!\bor )(?<!\band )(?<!\bou )(?<!\be )"
+    r"(?<!\bthe )(?<!\ba )(?<!\bo )"
+    rf"(?:\b{_VIDEO}[ -](?:only|apenas|somente|só)(?:{_CLAUSE_END}|(?= (?:no|not|without|please|here|sem|nada|aqui)\b))"
+    r"|\b(?:only|just|strictly|só|apenas|somente|exclusivamente) "
+    r"(?:(?:use|want|accept|show|em|com|usar|usem?|quero|vale|aceito) )?(?:(?:moving|live|real) )?"
+    rf"{_VIDEO}\b(?! (?:if|when|unless|se|quando|or|ou|and|e)\b))",
+    re.MULTILINE,
+)
+# A photo that the person refuses: who denies it (`no`, `avoid`, `sem`), a verb of use (`do not use`, `não quero`), an
+# article, which photo, and one photo or a list of them; or the photo first, and then the refusal (`photos are not
+# allowed`, `foto não serve`). Any other word between them breaks the match, so that these still ask for a photo: `no
+# blurry photos`, `do not crop the photo`, `no logo in the photo`, `not only photos`, `nada além de fotos`.
+_KIND = r"(?:stock|ai|ai[ -]generated|generated|old|archive|archival|generic|black[ -]and[ -]white|colou?r|product)"
+_DENIED = (
+    rf"(?:(?:(?:still|static|frozen|fixed|single|simple|plain|other|such|video|film|press|{_KIND}) ){{0,3}}"
+    rf"(?:(?:{_NOUNS}|still|screenshot|print)s?|still (?:frames?|shots?|life)|frames)"
+    r"|(?:foto(?:s|grafias?)?|image(?:m|ns)|retratos?|capturas? de telas?)"
+    r"(?: (?:parad|est[aá]tic|fix|congelad|antig|ilustrativ)[ao]s?| em preto e branco| de (?:banco|arquivo))?"
+    r"(?! (?:borrad|desfocad|tremid|pixelad|escur|fei)[ao]s?\b))\b"
+)
+_ONE = r"(?:(?:an?|the|any|more|um|uma|as?|os?|umas|uns|nenhuma?|qualquer|quaisquer|mais) ){0,2}"
+_DENIED_LIST = (
+    rf"{_DENIED}(?:(?:, {_ONE}{_DENIED}){{0,4}},?"
+    rf"(?: ?[/&] ?| (?:or|nor|and|ou|nem|e) (?:de )?(?:any |uma? )?){_DENIED}){{0,3}}"
+)
+_USE = (
+    r"(?:(?:us(?:es?|ed|ing|ar|em|o|ando)|want(?:ed)?|need(?:ed)?|includ(?:e|ing)|add|show|accept|take|pick|get"
+    r"|(?:give|send)(?: me| us)?|bring|search for|look for|have|be|like|allow"
+    r"|utiliz(?:ar|em?)|quer(?:o|emos|ia|er)?|é|são|ser|sejam?|podem?|devem?|precis(?:a|o|amos)|aceit(?:ar|a|o|e|amos)"
+    r"|valem?|servem?|inclu(?:ir|a|am)|coloc(?:ar|a|o)|coloquem?"
+    r"|mostr(?:ar|em?)|traz(?:er)?|tragam?|busc(?:ar|a|o)|busquem?|mand(?:ar|em?)|t[eê]m|ter|há|o uso)"
+    r"(?: (?:to|de|do|of|com))? ){0,3}"
+)
+_REFUSED = re.compile(
+    rf"(?:(?:\bnot(?! an? {_KIND} )|\bcannot|n['’]t|\b(?:do|ca|wo)nt|\bnever|\bwithout|\bzero|\bneither|\bnor|\bfree of"
+    r"|\bavoid(?:ing)?|\bexclud(?:es?|ing)|\bskip(?:ping)?|\bomit(?:ting)?|\bban|\bforbid"
+    r"|\bignor(?:e|ing|ar)|\binstead of|\brather than|\bother than|\b(?:anything|everything) but"
+    r"|\bn[aã]o|\bsem|\bnem|\bnada de|\bnenhuma?|\bnunca|\bjamais|\bevit(?:ar?|em?|o|ando)|\bproibido"
+    r"|\bdispens(?:ar?|em?|o)|\bexclu(?:ir|am?|indo)|\bdescart(?:ar|em?)"
+    r"|\b(?:em vez|ao inv[eé]s|(?:no|em) lugar) d[eao]s?)"
+    rf" {_USE}{_ONE}"
+    # `Except a photo of the founder` asks for that one; `pelo menos` (at least) asks for them too.
+    r"|(?<!\bpelo )(?<!\bao )\b(?:except(?: for)?|exceto|menos) "
+    rf"|\bpref(?:er\w*|ir[oa]) (?:um )?{_VIDEO} (?:to|over|a|do que) {_ONE}"
+    # In Portuguese, `no` means "in the" (`no print do site`): it denies only what is English for sure.
+    r"|(?<!\bif there is )(?<!\bif there are )\bno[ -](?:(?:need (?:for|of)|use of|more) )?"
+    rf"(?!(?:still|print|screenshot)\b(?! (?:{_NOUNS}|frame|shot|life|n?or\b)))"
+    # `No text or images`: the photo is the last one of what the person does not want.
+    r"|\b(?:no|without|sem) (?:(?!(?:only|just|but|use|want|s[oó]|apenas|somente|mas|usar|quero|fotos?"
+    rf"|(?:{_NOUNS})s?)\b)[\w'-]+ ){{1,2}}(?:or|nor|ou|nem) {_ONE}"
+    rf"){_DENIED_LIST}"
+    rf"|(?:^|(?<=[^\w\s] )|(?<=[^\w\s]))no (?:still|screenshot)\b(?:{_CLAUSE_END}|(?= (?:please|allowed)\b))"
+    # The photo first, and then the refusal.
+    rf"|{_DENIED_LIST}(?:"
+    r"(?:(?: (?:is|are|was|were|do|does|will|wo|would|ca|could|should|must|may)(?: not|n['’]t)"
+    r"| can(?:not| not|['’]t)|(?: ?[-–,:])? (?:not|never)) (?:be )?(?:an? )?"
+    r"(?:(?:allowed|accepted|acceptable|wanted|needed|necessary|welcome|permitted|work|help|fit|serve)\b"
+    rf"|(?:ok|okay|fine|good|useful|usable|used|possible|options?|enough|valid)\b{_CLAUSE_END}))"
+    r"| (?:is|are|é|são|est[aá]|estão) (?:forbidden|banned|prohibited|excluded|out|proibid[oa]s?)\b"
+    rf"| (?:forbidden|banned|prohibited|excluded|proibid[oa]s?){_CLAUSE_END}"
+    r"| (?:n[aã]o|nunca) (?:(?:servem?|valem?|funcionam?|rolam?)\b"
+    rf"|(?:podem?|quero|queremos|precisam?|d[aá]|usem?|usar|aceit(?:o|a|amos)|ajudam?|entram?){_CLAUSE_END})"
+    rf"|(?: ?[-–,:?])? (?:no|n[aã]o|never|nunca){_CLAUSE_END})",
+    re.MULTILINE | re.IGNORECASE,
 )
 # Words that do not narrow any search; sending them only uses up room in the limit.
 # Left out on purpose, because they do narrow some searches: `by` (CC BY), `if` (IF, a school), `about` (the About
@@ -513,11 +579,14 @@ def search_query(beat, limit=QUERY_MAX_TOKENS):
     `target` describes what must appear on screen ("screen grab of the competitor's pricing
     page with the value highlighted"); sending that to the API returns zero items,
     because a video search matches by word. The first of the beat's `queries[]`, when
-    there is one, is the person's choice and passes whole.
+    there is one, is the person's choice and passes whole. A photo that the `target` refuses
+    (`rocket, no photos`) does not go either: the source would look for it.
     """
     if beat.get("queries"):
         return beat["queries"][0]
-    words = re.findall(r"[^\W_]+(?:[-'][^\W_]+)*", beat["target"], re.UNICODE)
+    target = unicodedata.normalize("NFC", beat["target"])
+    word = re.compile(r"[^\W_]+(?:[-'][^\W_]+)*")
+    words = word.findall(_REFUSED.sub(" ", target)) or word.findall(target)
     kept = [w for w in words if w.lower() not in QUERY_STOPWORDS] or words
     return " ".join(kept[:limit]) or beat["target"]
 
@@ -526,8 +595,13 @@ def wants_a_still(beat):
     """Does the beat ask for a still frame? `target`/`notes` say so, and the asset_type confirms it."""
     if str(beat.get("asset_type") or "").startswith("image"):
         return True
-    haystack = "\n".join(str(beat.get(key) or "") for key in ("target", "notes")).lower()
-    haystack = _NOT_ASKED.sub(" ", haystack)
+    haystack = "\n".join(str(beat.get(key) or "") for key in ("target", "notes"))
+    haystack = re.sub(r"[^\S\n]+", " ", unicodedata.normalize("NFC", haystack)).lower()
+    # A moving picture is a video: `sem imagem em movimento, só foto` has to read as "no video, only a photo".
+    haystack = re.sub(r"\bimage(?:m|ns) em movimento\b", "vídeo", haystack)
+    if _VIDEO_ONLY.search(haystack):
+        return False
+    haystack = _PHOTO_BEING_MADE.sub(" ", _REFUSED.sub(" ", haystack))
     return any(word in haystack for word in STILL_WORDS) or any(
         pattern.search(haystack) for pattern in (_PRINT_OR_STILL, _STILL_NOUN)
     )
