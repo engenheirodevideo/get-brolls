@@ -117,7 +117,7 @@ Each field is named by its path in the output JSON (`[]` is each item of a list)
 | `roteiro new` | `backup`, `roteiro`, `rules`, `summary.do.command` |
 | `rules` | `sources.asset_types`, `sources.blocked_domains`, `sources.browser`, `sources.copyright`, `sources.editorial_rules`, `sources.preferred_domains`, `sources.preferred_providers`, `sources.version`, `sources.video_format` |
 | `serve` | `executable`, `log`, `pid_file` |
-| `setup` | `app_log`, `gb_home`, `runtime.tools.path`, `runtime.venv.path`, `steps[].commands[]`, `steps[].found`, `tools.in_use.path`, `tools.path`, `tools.root`, `venv.in_use.path`, `venv.path`, `venv.root` |
+| `setup` | `app_log`, `gb_home`, `runtime.tools.path`, `runtime.venv.path`, `steps[].commands[]`, `steps[].found`, `tools.in_use.executable`, `tools.in_use.path`, `tools.path`, `tools.root`, `venv.in_use.executable`, `venv.in_use.path`, `venv.path`, `venv.root` |
 | `status` | `log`, `project`, `review_page`, `summary.do.command` |
 <!-- /absolute-fields -->
 

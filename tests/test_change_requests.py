@@ -28,7 +28,8 @@ class ChangeRequestCase(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory(prefix="gb change ")  # pylint: disable=consider-using-with
         self.addCleanup(folder.cleanup)
-        self.folder = folder.name
+        # The suggested command names the real folder: on macOS the temporary one is reached through a link.
+        self.folder = str(Path(folder.name).resolve())
 
     def project(self, *names, images=()):
         ledger = Ledger(self.folder)
