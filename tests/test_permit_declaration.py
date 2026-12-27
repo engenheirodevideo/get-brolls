@@ -162,11 +162,13 @@ class PermitDeclarationTests(unittest.TestCase):
             self.assertEqual(("unknown", "pending"), (c["rights"]["status"], c["approval"]["status"]))
 
     def test_every_place_to_fill_in_of_the_next_steps_is_known(self):
+        # `resolve` refuses `PUBLIC_URL` as it refuses any other address that is not one.
+        runs_as_it_is = ("PUBLIC_URL", "NARRATION_OR_TARGET")
         for step, template in guidance.TEMPLATES.items():
             argv = shlex.split(template.format(project="folder", candidate="id"))
             args = vars(build_parser().parse_args(argv))
             for dest, value in args.items():
-                if isinstance(value, str) and value.isupper() and value != "PUBLIC_URL":
+                if isinstance(value, str) and value.isupper() and value not in runs_as_it_is:
                     with self.subTest(step=step, dest=dest):
                         self.assertIn(value, TO_FILL_IN[dest])
 

@@ -246,7 +246,8 @@ def _check_preset_name(args):
         parser.error(str(exc))
 
 
-# What a suggested command leaves in UPPERCASE for the person to say, by argument.
+# What a suggested command leaves in UPPERCASE for the person to say, by argument. `NARRATION_OR_TARGET` is not here:
+# `inspect` records nothing of its `--query`, and finds the duration all the same.
 _NAMES_TO_FILL_IN = ("NAME", "YOUR NAME")
 _WORDS_TO_FILL_IN = ("THEIR EXACT WORDS", "EXACT WORDS")
 TO_FILL_IN = {
@@ -257,16 +258,16 @@ TO_FILL_IN = {
     "phrase": _WORDS_TO_FILL_IN,
     "declaration_text": _WORDS_TO_FILL_IN,
     "evidence": ("REAL_EVIDENCE",),
-    "query": ("SEARCH_TERMS", "NARRATION_OR_TARGET"),
+    "query": ("SEARCH_TERMS",),
 }
 
 
 def _check_filled_in(args):
     """A suggested command run with `NAME` or `REAL_EVIDENCE` still in it is a usage error: recorded like that, it
     would be an approval, or conditions of use, that nobody gave. It comes out before the project is opened."""
+    parser = _SUBPARSERS.get(args.command)
     for dest, words in TO_FILL_IN.items():
-        value = getattr(args, dest, None)
-        parser = _SUBPARSERS.get(args.command)
+        value = vars(args).get(dest)
         if parser is not None and isinstance(value, str) and value.strip() in words:
             flag = "--" + dest.replace("_", "-")
             parser.error(f"argument {flag}: {value.strip()} is a place to fill in; replace it with the real value")

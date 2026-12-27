@@ -440,8 +440,11 @@ def _preview_range(c):
     segment = c.get("segment") or {}
     if segment.get("start_s") is not None:
         return segment["start_s"], segment["end_s"]
-    duration = (c.get("media") or {}).get("duration_s") or FIRST_LOOK_S
-    return 0, round(min(FIRST_LOOK_S, duration, settings()["max_seconds"]), 3)
+    duration = (c.get("media") or {}).get("duration_s")
+    end = min(FIRST_LOOK_S, settings()["max_seconds"])
+    if isinstance(duration, (int, float)) and duration > 0:
+        end = min(end, duration)
+    return 0, round(end, 3)
 
 
 def serve_state(project):

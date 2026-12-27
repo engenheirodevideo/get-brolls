@@ -286,7 +286,14 @@ class SourcesThatGiveNoFile(ShotsCase):
 
 class TheRangeOfTheFirstLook(ShotsCase):
     def test_the_range_fits_the_video_and_the_limit_of_the_preview(self):
-        cases = ((60.0, "10", 5.0), (3.2, "10", 3.2), (60.0, "2", 2.0), (0.4, "10", 0.4))
+        cases = (
+            (60.0, "10", 5.0),
+            (3.2, "10", 3.2),
+            (60.0, "2", 2.0),
+            (0.4, "10", 0.4),
+            ("9", "10", 5.0),
+            (-1, "10", 5.0),
+        )
         for duration, limit, end in cases:
             with (
                 self.subTest(duration=duration, limit=limit),
