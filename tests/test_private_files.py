@@ -31,7 +31,19 @@ from unittest import mock
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
-from getbrolls import acquisition, effects, effects_salt, http, library, logs, private_files, profile, queue, serve
+from getbrolls import (
+    acquisition,
+    effects,
+    effects_salt,
+    http,
+    library,
+    logs,
+    private_files,
+    profile,
+    queue,
+    saved_decisions,
+    serve,
+)
 from getbrolls.sdk import safe_copy
 
 # pylint: disable=protected-access
@@ -490,7 +502,7 @@ class SitesTests(WindowsCase):
         self.icacls.side_effect = KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
             serve.save_review(self.tmp, {"decisions": []})
-        self.assertEqual(list((self.tmp / serve.REVIEWS_DIR).iterdir()), [])
+        self.assertEqual(list((self.tmp / saved_decisions.REVIEWS_DIR).iterdir()), [])
 
     def test_a_copy_that_asks_for_a_private_mode_is_covered_and_a_public_one_is_not(self):
         source = self.tmp / "source.bin"

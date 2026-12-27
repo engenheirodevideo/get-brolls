@@ -253,7 +253,7 @@ def _execute_serve(args):
     """`serve`: starts/stops the local Storyboard server in the background, or runs in the foreground."""
     from getbrolls import serve as serve_module
 
-    port = getattr(args, "port", None) or serve_module.DEFAULT_PORT
+    port = getattr(args, "port", None)
     if getattr(args, "stop", False):
         return serve_module.stop(args.project)
     if getattr(args, "background", False):

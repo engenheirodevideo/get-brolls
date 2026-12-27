@@ -30,7 +30,7 @@ from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys
 from _posix import without_nofollow
 from _symlink import needs_symlink
 
-from getbrolls import config, env_loader, serve
+from getbrolls import config, env_loader, saved_decisions, serve
 
 
 def _project_with_review(root):
@@ -170,7 +170,7 @@ class SaveFailureTests(unittest.TestCase):
             root = _project_with_review(Path(tmp) / "proj")
             elsewhere = Path(tmp) / "elsewhere"
             elsewhere.mkdir()
-            (root / "brolls" / serve.REVIEWS_DIR).symlink_to(elsewhere, target_is_directory=True)
+            (root / "brolls" / saved_decisions.REVIEWS_DIR).symlink_to(elsewhere, target_is_directory=True)
             with _serving(root) as (server, port):
                 status, payload = _post_save(server, port)
             self.assertEqual(409, status)
@@ -211,7 +211,7 @@ class SaveFailureTests(unittest.TestCase):
             root = _project_with_review(Path(tmp))
             with patch.object(serve.os, "fdopen", side_effect=FullDisk), self.assertRaises(OSError):
                 serve.save_review(root / "brolls", {"items": []})
-            self.assertEqual([], list((root / "brolls" / serve.REVIEWS_DIR).iterdir()))
+            self.assertEqual([], list((root / "brolls" / saved_decisions.REVIEWS_DIR).iterdir()))
 
 
 def _project_with_previewed_candidate(tmp):

@@ -2,7 +2,8 @@
 
 Serves `<project>/brolls/` read-only, bound to 127.0.0.1 (never 0.0.0.0), and accepts a single
 write over HTTP, `POST /__save`, restricted to the session token, which writes the decisions of the
-review inside the project. No cache: the Storyboard and its previews can change on any local
+review inside the project. The page also receives the decisions of the last save, so that two browsers, or two
+addresses, never drop what the other one saved. No cache: the Storyboard and its previews can change on any local
 review. It does not create the project tree or take the exclusive lock; if `brolls/review.html` does
 not exist, it fails early with a clear message instead of serving an empty directory.
 """
@@ -26,6 +27,7 @@ import re
 import secrets
 import subprocess
 import sys
+import threading
 import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -35,7 +37,11 @@ from typing import cast
 from . import _paths, effects, labels, logs, runtime
 from .config import SECRET_ENV_SUFFIXES as _SECRET_ENV_SUFFIXES
 from .config import SERVE_CHILD_ENV, SERVE_CHILD_TOKEN
+from .file_locks import exclusive_lock
+from .saved_decisions import MAX_SAVE_BYTES, last_save, save_review, unseen_save
 from .sdk.files import refuse_link
+from .serve_port import MAX_PORT, answers, last_port
+from .serve_port import payload_in as _payload_in
 
 DEFAULT_PORT = 8767
 
@@ -44,12 +50,11 @@ TOKEN_HEADER = "X-GetBrolls-Token"  # noqa: S105 - header name, not a secret val
 SAVE_PATH = "/__save"
 # Identity of the server: whoever asks finds out whether the PID in the file is still ours.
 PING_PATH = "/__ping"
-# Largest TCP port: the ping refuses anything else before it builds the URL.
-MAX_PORT = 65535
 # Same limit as `import-review`: a legitimate board does not go past it.
-MAX_SAVE_BYTES = 2000000
 DRAIN_DEADLINE_S = 5.0  # time limit to discard the body of a refused request
 PID_FILE = ".serve.pid"
+# Held while `serve --background` starts: of two starts at the same time, the second waits and finds the first server.
+START_LOCK = ".serve.lock"
 LOG_FILE = ".serve.log"
 # The log of the previous run is kept in `.serve.log.1`, cut to its last 1 MB:
 # losing the reason for the previous crash is worse than one more file, and letting the
@@ -70,7 +75,6 @@ PING_TIMEOUT_ACT_S = 1.0
 # Wait for the background server: generous on purpose, because a cold CI machine
 # takes seconds to start the interpreter and a dead child fails right away.
 BACKGROUND_TIMEOUT = 60.0
-REVIEWS_DIR = "reviews"
 # What `review.html` actually references (see `rendering.safe_preview_url` and
 # `storyboard.render_page`): posters, contact sheets, GIFs and the final clip. Everything
 # else in `brolls/` (manifest.json, .serve.pid, .serve.log, diagnostics.jsonl,
@@ -86,16 +90,21 @@ _logger = logs.get("serve")
 
 
 class _ExclusiveServer(ThreadingHTTPServer):
-    """No SO_REUSEADDR: on Windows it would allow two servers on the same port, and the
-    fallback to a free port would never happen."""
+    """One server per port.
 
-    allow_reuse_address = False
+    No SO_REUSEADDR on Windows: there it would allow two servers on the same port, and the fallback to a free port would
+    never happen. Elsewhere it only lets a restart take back the port that the last server has just left, which the
+    system holds for up to a minute; `_listen` checks first that nobody else answers on it."""
+
+    allow_reuse_address = os.name != "nt"
     request_queue_size = 128  # the Storyboard asks for dozens of images at once; the default queue (5) drops the rest
     # Drawn at random in `start()`; declared here because the handler reads them too.
     # `None` on purpose: a `""` would make `compare_digest("", "")` count as the right
     # token, and a server not yet initialized would accept a write without a secret.
     save_token: str | None = None
     session_id: str = ""
+    # One save at a time: between the look at the last save and the write, no other one goes in.
+    save_lock = threading.Lock()
 
     def handle_error(self, request, client_address):
         """A client gone in the middle of the response is not a server failure: just one DEBUG line, no traceback."""
@@ -174,10 +183,13 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         self._send_headers(code, content_type, body)
         return io.BytesIO(body)
 
-    def _refuse(self, code, message):
-        body = json.dumps({"error": message}, ensure_ascii=False).encode("utf-8")
+    def _answer(self, code, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self._send_headers(code, "application/json; charset=utf-8", body)
         self.wfile.write(body)
+
+    def _refuse(self, code, message):
+        self._answer(code, {"error": message})
 
     def _head_error(self, code, message):
         """Same JSON body as `_refuse`, returned as a file."""
@@ -330,18 +342,28 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         """Write the decisions and answer 200 with the path, or a JSON error.
 
         A write that was refused (a link in place of the folder) or that failed (a full disk) answers
-        the page with the reason; without that the connection dropped and the page had nothing to show."""
+        the page with the reason; without that the connection dropped and the page had nothing to show.
+        `import-review` reads only the newest file, so a page that does not know the last save (`seen` in the address)
+        and decides something else gets it back, in `newer`, instead of covering it."""
         try:
-            path = save_review(Path(self.directory), data)
+            with cast("_ExclusiveServer", self.server).save_lock:
+                newer = unseen_save(self.directory, self._query("seen"), data)
+                path = None if newer else save_review(Path(self.directory), data)
         except ValueError as exc:
             self._refuse(409, str(exc))
-            return
         except OSError as exc:
             self._refuse(500, f"Could not write the decisions: {exc.strerror or type(exc).__name__}.")
-            return
-        body = json.dumps({"path": str(path), "name": path.name}, ensure_ascii=False).encode("utf-8")
-        self._send_headers(200, "application/json; charset=utf-8", body)
-        self.wfile.write(body)
+        else:
+            if path:
+                self._answer(200, {"path": str(path), "name": path.name})
+            else:
+                self._answer(409, {"error": "Other decisions were saved after this page last looked.", "newer": newer})
+
+    def _query(self, name):
+        """The value of a field of the address, or `None` when the address does not have it."""
+        from urllib.parse import parse_qs, urlsplit
+
+        return parse_qs(urlsplit(self.path).query, keep_blank_values=True).get(name, [None])[0]
 
     def send_head(self):
         if not self._local_request():
@@ -360,9 +382,9 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
             page = Path(self.directory) / "review.html"
             # lenient: HTTP: absent page falls back to the default handler
             if page.is_file():
-                body = _inject_token(
-                    page.read_text(encoding="utf-8"), cast("_ExclusiveServer", self.server).save_token or ""
-                ).encode("utf-8")
+                text = page.read_text(encoding="utf-8")
+                token = cast("_ExclusiveServer", self.server).save_token or ""
+                body = _inject_token(text, token, last_save(self.directory, text)).encode("utf-8")
                 return self._head_file(200, "text/html; charset=utf-8", body)
         path_only = self.path.split("?")[0]
         if not self._served_file_allowed(path_only):
@@ -459,8 +481,11 @@ def filter_output(environ=None):
     return True
 
 
-def _inject_token(page, token):
-    """Hand the address and the token to review.js, before it runs."""
+def _inject_token(page, token, last=None):
+    """Hand the address, the token and the last save (`last_save`) to review.js, before it runs."""
+    known = json.dumps(last or {"name": "", "items": {}})
+    for sign in "<>&":  # a comment that has `</script>` in it stays text
+        known = known.replace(sign, f"\\u{ord(sign):04x}")
     script = (
         '<script>window.GETBROLLS_SAVE={"url":'
         + json.dumps(SAVE_PATH)
@@ -468,6 +493,8 @@ def _inject_token(page, token):
         + json.dumps(TOKEN_HEADER)
         + ',"token":'
         + json.dumps(token)
+        + ',"last":'
+        + known
         + "};</script>"
     )
     if "</head>" in page:
@@ -503,72 +530,22 @@ def _write_private_text(path, text):
             stream.write(text.encode("utf-8"))
 
 
-def save_review(directory, data):
-    """Write the decisions to `brolls/reviews/<timestamp>.json` and return the path.
+def _listen(directory, port, handler):
+    """The server on `port`, or on another one when it is taken. `None`: the last port of this project, then 8767.
 
-    The name comes from the clock (`%Y%m%d-%H%M%S`, with a numeric suffix on a tie):
-    nothing from the body that was sent goes into the path, so there is no way to escape the folder.
-    """
-    reviews = Path(directory) / REVIEWS_DIR
-    # lenient: link refusal; the open, copy or mkdir that follows raises the EACCES of a locked folder
-    if reviews.is_symlink():
-        raise ValueError(
-            f"{reviews} is a symbolic link; the decisions folder must be a real folder inside the project."
-        )
-    effects.mkdir(reviews, parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    body = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
-    with effects.op("server.save", reviews, bytes=len(body)) as saving:
-        # O_EXCL never follows an existing file and O_NOFOLLOW refuses a link planted in
-        # place of the name: the write creates the file or fails, it never writes through.
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        extra = 0
-        while True:
-            path = reviews / (f"{stamp}.json" if not extra else f"{stamp}-{extra}.json")
-            # `O_NOFOLLOW` does not exist on Windows (it is 0 there), so the planted link is
-            # refused before the `open`, with `lstat`, the same way on every system.
-            # lenient: link refusal; the open, copy or mkdir that follows raises the EACCES of a locked folder
-            if path.is_symlink():
-                raise ValueError(
-                    f"{labels.shown(path)} is a symbolic link. Delete that link before you save the "
-                    "decisions; the file must stay inside the project."
-                )
-            try:
-                handle = os.open(path, flags, 0o600)
-            except FileExistsError:
-                # lenient: link refusal; the open, copy or mkdir that follows raises the EACCES of a locked folder
-                if path.is_symlink():
-                    # Someone planted a link at the name about to be used: never write
-                    # through it, and never pick another name as if this were normal.
-                    raise ValueError(
-                        f"{labels.shown(path)} is a symbolic link. Delete that link before you save the "
-                        "decisions; the file must stay inside the project."
-                    ) from None
-                extra += 1
-                if extra > 50:  # noqa: PLR2004 - cap on alternative-name attempts before giving up
-                    raise
-                continue
-            except OSError as exc:
-                raise ValueError(
-                    f"Could not write the decisions in {labels.shown(path)}: {exc.strerror}. "
-                    "Check that there is no symbolic link in place of the file."
-                ) from exc
-            try:
-                with effects.owned_stream(handle) as stream:
-                    effects.make_private(path)  # inside: Ctrl-C during the wait closes it and removes it
-                    stream.write(body)
-            except BaseException:
-                # Disk full or interrupted mid-write: no truncated decisions file is left behind, and a
-                # cleanup that fails (an antivirus holding the file on Windows) must not hide the error.
-                with contextlib.suppress(OSError):
-                    effects.unlink(path, missing_ok=True)
-                raise
-            saving.target = path
-            return path
+    The browser keeps the choices that were not saved by address: on another port the page opens without them. So the
+    last port of the project comes before any free one."""
+    last = None if port == 0 else last_port(directory / LOG_FILE, directory / LOG_ROTATE_FILE)
+    ports = (last, DEFAULT_PORT) if port is None else (port, last)
+    for wanted in dict.fromkeys(ports):
+        if wanted and not answers(wanted):
+            with contextlib.suppress(OSError):  # taken: try the next one
+                return _ExclusiveServer(("127.0.0.1", wanted), handler)
+    return _ExclusiveServer(("127.0.0.1", 0), handler)
 
 
-def start(project, port: int = DEFAULT_PORT):
-    """Start the server on 127.0.0.1, trying `port` and falling back to a free port if it is taken.
+def start(project, port: int | None = None):
+    """Start the server on 127.0.0.1, trying `port` and falling back to another port if it is taken (`_listen`).
 
     Returns (server, port). The caller decides when to call `serve_forever()`/close.
     """
@@ -582,11 +559,7 @@ def start(project, port: int = DEFAULT_PORT):
         directory=str(directory),
         clip_roots=_clip_roots(Path(project).expanduser().resolve(), directory),
     )
-    try:
-        server = _ExclusiveServer(("127.0.0.1", port), handler)
-    except OSError:
-        # The requested port is taken: fall back to a free ephemeral port.
-        server = _ExclusiveServer(("127.0.0.1", 0), handler)
+    server = _listen(directory, port, handler)
     # One token per session: it is gone when the server goes down, and only the served page knows it.
     server.save_token = secrets.token_urlsafe(32)
     # Random identity: it is what tells "our server" from a reused PID.
@@ -594,7 +567,7 @@ def start(project, port: int = DEFAULT_PORT):
     return server, server.server_address[1]
 
 
-def run(project, port: int = DEFAULT_PORT) -> int:
+def run(project, port: int | None = None) -> int:
     """Start the server, print the URL as JSON and serve until Ctrl+C (clean exit, exit 0).
 
     In getbrolls.log: `server.start` when the port is bound (before the line with the URL) and
@@ -847,25 +820,13 @@ def state(project, timeout=PING_TIMEOUT_S):
     }
 
 
-def _payload_in(output: str) -> dict | None:
-    """The JSON line with the port, if it has already appeared in the log of the background server."""
-    for line in output.splitlines():
-        try:
-            candidate = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(candidate, dict) and candidate.get("port"):
-            return candidate
-    return None
-
-
 def _tail(output: str, lines: int = 20) -> str:
     """The end of the log next to the error: without it, the failure of the child is invisible."""
     text = "\n".join(output.splitlines()[-lines:]).strip()
     return f"\n\nLast lines of the log:\n{text}" if text else ""
 
 
-def start_background(project, port: int = DEFAULT_PORT):
+def start_background(project, port: int | None = None):
     """Start the server in a detached process and return the URLs once it already answers.
 
     A subprocess (never `fork`) keeps the same behavior on Windows: the child
@@ -876,18 +837,25 @@ def start_background(project, port: int = DEFAULT_PORT):
     if not _paths.strict_is_file(review):
         where = labels.shown(review, project=project)
         raise ValueError(f"Storyboard not found at {where}. Generate it first with the `review` command.")
-    # Before another server is started, the question has to be answered with time to spare: a
-    # live and busy server classified as dead would become a second instance.
-    current = state(project, timeout=PING_TIMEOUT_ACT_S)
-    if current["running"]:
-        return {"background": True, "already_running": True, **current}
+    busy = "Another `serve --background` is starting for this project. Wait a moment and run the command again."
+    with exclusive_lock(directory / START_LOCK, busy, wait_s=BACKGROUND_TIMEOUT):
+        # Before another server is started, the question has to be answered with time to spare: a
+        # live and busy server classified as dead would become a second instance.
+        current = state(project, timeout=PING_TIMEOUT_ACT_S)
+        if current["running"]:
+            return {"background": True, "already_running": True, **current}
+        return _spawn(project, directory, port)
+
+
+def _spawn(project, directory, port):
+    """The body of `start_background`, with the lock held and no server running."""
     log = directory / LOG_FILE
     _rotate_log(log)
     _write_private_text(log, "")
     command = [*_paths.cli_argv(), "serve", "--project", str(Path(project).expanduser().resolve())]
     if port:
         # Only a real port goes to the child: `--port` accepts 1 to 65535, and without it the child
-        # uses the default one (or a free one, if that is taken).
+        # uses the default one (or another, if that is taken).
         command += ["--port", str(port)]
     # The child has to find `getbrolls` and speak UTF-8 even on a legacy console:
     # none of that can depend on the working directory or on the locale of the machine.
@@ -910,40 +878,63 @@ def start_background(project, port: int = DEFAULT_PORT):
             **extra,
         )
         spawning.set(pid=process.pid)
-    payload = None
+    try:
+        payload = _wait_for_urls(process, log)
+        record = {
+            "pid": process.pid,
+            "port": payload["port"],
+            # Identity of the process: a PID alone can be reused by the operating system.
+            "session": payload.get("session"),
+            "executable": sys.executable,
+            "urls": payload.get("urls") or _urls(payload["port"]),
+            "started_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+        _write_private_text(directory / PID_FILE, json.dumps(record, ensure_ascii=False))
+    except BaseException:
+        # `--stop` only knows the server of the PID file: a start that fails, or that Ctrl+C cuts, leaves none running.
+        _end_child(process, command)
+        raise
+    return {"background": True, "already_running": False, "log": str(log), **record}
+
+
+def _wait_for_urls(process, log):
+    """The JSON line of the child, once it answers; `ValueError` when it ends or takes too long."""
     # A cold CI machine spends seconds just to start the interpreter; the wait is
     # long because a dead child is detected right away, not by running out the clock.
     deadline = time.monotonic() + BACKGROUND_TIMEOUT
     while time.monotonic() < deadline:
         output = log.read_text(encoding="utf-8", errors="replace")
         payload = _payload_in(output)
-        if process.poll() is not None and not payload:
+        if payload:
+            return payload
+        if process.poll() is not None:
             raise ValueError(
                 "The Storyboard server did not start. Run `serve` without `--background` "
                 f"to see the error; the output is in {labels.shown(log)}.{_tail(output)}"
             )
-        if payload:
-            break
         time.sleep(0.05)
-    if not payload:
-        with effects.op("proc.kill", command, pid=process.pid):
-            process.terminate()
-        raise ValueError(
-            "The Storyboard server did not answer in time. Run `serve` without "
-            f"`--background` to see what happened (output in {labels.shown(log)})."
-            f"{_tail(log.read_text(encoding='utf-8', errors='replace'))}"
-        )
-    record = {
-        "pid": process.pid,
-        "port": payload["port"],
-        # Identity of the process: a PID alone can be reused by the operating system.
-        "session": payload.get("session"),
-        "executable": sys.executable,
-        "urls": payload.get("urls") or _urls(payload["port"]),
-        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-    }
-    _write_private_text(directory / PID_FILE, json.dumps(record, ensure_ascii=False))
-    return {"background": True, "already_running": False, "log": str(log), **record}
+    raise ValueError(
+        "The Storyboard server did not answer in time. Run `serve` without "
+        f"`--background` to see what happened (output in {labels.shown(log)})."
+        f"{_tail(log.read_text(encoding='utf-8', errors='replace'))}"
+    )
+
+
+def _end_child(process, command):
+    """End a background server that nobody would be able to find, and wait for it to go."""
+    if process.poll() is not None:
+        return
+    # The caller has the error to show: one here never takes its place.
+    with (
+        contextlib.suppress(OSError, subprocess.TimeoutExpired),
+        effects.op("proc.kill", command, pid=process.pid),
+    ):
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
 
 
 def stop(project):

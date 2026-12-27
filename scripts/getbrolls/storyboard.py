@@ -68,21 +68,22 @@ def render_page(
     options = []
 
     def image(path, label):
-        # Without an image, the thumbnail says the same as the badge next to it: "image only".
         # The long explanation lives in the detail panel (`rendering.source_card`),
         # where there is room and where the person already stopped to read; in the gallery card it
-        # broke the layout and repeated the badge.
+        # broke the layout.
         return (
             f'<img loading="lazy" src="{esc(path)}" alt="{esc(label)}">'
             if path
-            else '<span class="placeholder">image only</span>'
+            else '<span class="placeholder">no preview yet</span>'
         )
 
     for i, item in enumerate(items):
         name = esc(item["title"])
         time = esc(item.get("time"))
+        label = esc(item.get("presenterLabel", "Recording"))
         narration = esc(item.get("narration"))
         presenter = item.get("presenter")
+        still = presenter or item.get("poster")
         left = (
             image(presenter, "Recording: " + item["title"])
             if presenter
@@ -97,18 +98,19 @@ def render_page(
         has_preview = bool(presenter) and not item.get("no_preview")
         caption = f'<div class="caption-content"><blockquote>“{narration}”</blockquote></div>' if narration else ""
         templates.append(
-            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{esc(item.get("presenterLabel", "Recording"))}</span><span>{time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
+            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{label}</span><span>{"" if time == label else time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
         )
         if item.get("gif"):
             thumbnail = f'<img loading="lazy" src="{esc(presenter)}" data-still="{esc(presenter)}" data-animated-thumb="{esc(item["gif"])}" alt="{name}">'  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
         else:
             thumbnail = image(
-                presenter or item.get("poster"),
+                still,
                 ("Source thumbnail: " if item.get("no_preview") else "Preview: ") + item["title"],
             )
         if person:
             thumbnail = scene(thumbnail, person)
-        badge = '<span class="preview-badge">image only</span>' if item.get("no_preview") else ""
+        # Without any image, the thumbnail itself says that there is no preview yet.
+        badge = '<span class="preview-badge">image only</span>' if still and item.get("no_preview") else ""
         gallery.append(
             f'<button class="shot" data-index="{i}" aria-current="false"><div class="thumbs">{thumbnail}{badge}</div><h3>{name}</h3><div class="time">{time}</div></button>'  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
         )

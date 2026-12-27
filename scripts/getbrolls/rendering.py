@@ -67,7 +67,7 @@ def timecode(seconds):
 def segment_label(c):
     if c["segment"]["start_s"] is not None:
         return f"{timecode(c['segment']['start_s'])}–{timecode(c['segment']['end_s'])}"
-    if c.get("media", {}).get("kind") == "image":
+    if is_still(c):
         return "Still image"
     return "whole video"
 
@@ -79,6 +79,17 @@ def source_domain(url):
     return host.removeprefix("www.")
 
 
+def is_still(c):
+    """Is this shot a photo, a screenshot or another still image? It never has a moving preview."""
+    return c.get("media", {}).get("kind") == "image"
+
+
+def no_image_text(c, source):
+    """What the source card says in the place of its image. It only sends the person to a link that is there."""
+    text = "No preview yet." if is_still(c) or not source else "No moving preview."
+    return text + (" See the original at the link." if source else "")
+
+
 def source_card(c, source, sheet, poster, esc):
     """The collected source as a card: thumbnail (sheet when it exists), identity and link."""
     # The card shows the poster; the full contact sheet follows inline below it.
@@ -86,9 +97,9 @@ def source_card(c, source, sheet, poster, esc):
     image = (
         f'<img class="source-thumbnail" src="{esc(thumb)}" alt="" loading="lazy">'
         if thumb
-        # The detail panel is where the long sentence fits: the gallery only shows the
-        # "image only" badge, and here the person learns what to do about it.
-        else ('<span class="source-thumbnail placeholder">No moving preview. See the original at the link.</span>')
+        # The detail panel is where the long sentence fits: the gallery only says "no preview yet",
+        # and here the person learns what to do about it.
+        else f'<span class="source-thumbnail placeholder">{no_image_text(c, source)}</span>'
     )
     usage = {
         "unknown": "not checked yet",
@@ -272,8 +283,10 @@ def _render_item_content(c, esc):
         content += f'<p role="status">{esc(c["preview"]["warning"])}</p>'
     if not c.get("local_path"):
         content += (
-            '<p class="source-note">Only the source\'s image is available here. '
-            "A moving preview needs the original file on your computer.</p>"
+            '<p class="source-note">'
+            + ("Only the source's image is available here." if p or sheet else "Nothing from the source is here yet.")
+            + ("" if is_still(c) else " A moving preview needs the original file on your computer.")
+            + "</p>"
         )
     # The decision comes last: `review.js` pins it to the bottom of the screen, always at hand.
     return (
@@ -305,6 +318,15 @@ def _render_item_record(c, source, p, context):
     }
 
 
+def _image_label(c, image, has_preview):
+    """What the big image of the shot is."""
+    if not image:
+        return "No preview yet"
+    if is_still(c):
+        return "Still image"
+    return "Shot from the video" if has_preview else "Source image · no moving preview"
+
+
 def _render_item(ledger, c, esc):
     """The record, the Storyboard item and the credit lines (if there is a file) of a candidate."""
     p = safe_preview_url(c["preview"].get("poster_path") or c["preview"].get("poster_url"))
@@ -319,7 +341,7 @@ def _render_item(ledger, c, esc):
         "content": content,
         "presenter": p,
         "person": _person_in_scene(c),
-        "presenterLabel": "Shot from the video" if has_preview else "Source image · no moving preview",
+        "presenterLabel": _image_label(c, p, has_preview),
         "no_preview": not has_preview,
         "gif": gif,
         "poster": None,

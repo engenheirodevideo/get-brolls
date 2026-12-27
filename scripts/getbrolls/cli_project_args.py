@@ -173,7 +173,7 @@ def _add_serve_args(p, name):
         "--port",
         type=_IntOption(_port),
         default=None,
-        help="Local port for the server (default 8767; if it is in use, a free port is used)",
+        help="Local port for the server (default: the last one of this project, or 8767; if in use, another one)",
     )
 
 

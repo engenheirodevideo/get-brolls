@@ -27,7 +27,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project PROJE
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NAME OF THE PERSON" --project PROJECT
 ```
 
-Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. `--by` is the real name of whoever decided: never yours, never "user".
+Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. If the page says that it downloaded the decisions (`getbrolls-review-<date>-<time>.json`), ask for the path of that file and add `--file "PATH"`. `--by` is the real name of whoever decided: never yours, never "user".
 
 5. `summary.line` and `applied[]` say what was recorded: the shot, its `state`, the `comment` and the `suggestion` (a link). `unchanged` counts the shots that the person left alone: they keep the decision that they had, and a shot left pending is not a decision. Then **do what they asked for before you ask for any other decision**: for `changes`, generate the preview again with the range that the comment asks for; for `alternative`, record the other video (`resolve --url` with their link, or a new `search`), preview it and `reject` the old one. `status` lists the same requests in `change_requests` until each one is answered.
 

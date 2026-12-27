@@ -120,6 +120,10 @@ A data error before the server starts also comes out as one JSON line
 `{"error", "error_code"}` on stdout (plus `reason_code` when it is a refusal with a reason), with the exit code of
 the `error_code`. Ending it with Ctrl+C exits with `0`: that is the normal way to stop the server.
 
+`--port` asks for a port. Without it, `serve` tries the last port that `serve --background` used in this project, then
+8767. A port that is taken never stops the start: the server uses the last port of the project or, when that one is taken
+too, a free one. The `port` and `urls` fields always have the real one.
+
 ## Exit codes
 
 | Code | Name | When |
@@ -534,7 +538,7 @@ in the project:
 | Command | Note |
 |---|---|
 | `status` | Opens the manifest without recovering a pending write. |
-| `serve` | Only serves files, in the foreground. `serve --background` writes `brolls/.serve.pid` and `.serve.log`, and `--stop` deletes `.serve.pid`. |
+| `serve` | Only serves files, in the foreground. `serve --background` writes `brolls/.serve.pid` and `.serve.log`, holds `brolls/.serve.lock` while it starts, and `--stop` deletes `.serve.pid`. |
 | `brief` | Reads `BRIEF.md`, `RULES.md` and the existing manifest. |
 | `doctor` | Diagnoses the installation; `--project` creates nothing. |
 | `setup` | Writes only in the runtime (`$GB_HOME/runtime` or `GB_RUNTIME_DIR`), never in a project. |
@@ -586,8 +590,8 @@ Each action has a write mark in `scripts/getbrolls/write_marks.py`: `L` (only re
 test checks that every action of the surface has one mark, and only one, and that it agrees with the runtime's
 read-only tables in both directions. `browser-plan` takes the lock and writes `brolls/` and
 `output/playwright/` (mark `G`), so it is not read-only; `serve --background` and
-`serve --stop` write and delete `brolls/.serve.pid` and `.serve.log` (`G`); `--dry-run` of `deliver`,
-`search` and `export` writes no data and no state (`L`).
+`serve --stop` write and delete `brolls/.serve.pid` and `.serve.log` (`G`), and the first one creates
+`brolls/.serve.lock`; `--dry-run` of `deliver`, `search` and `export` writes no data and no state (`L`).
 
 ## No prompts: `--yes` and `--expect`
 
