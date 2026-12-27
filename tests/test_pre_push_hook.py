@@ -1,0 +1,159 @@
+"""`scripts/pre-push.sh`: a push only goes out with content that passed the checks of the repository."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT
+
+HOOK = ROOT / "scripts/pre-push.sh"
+TOOLS = ("bash", "git", "grep")
+
+
+@unittest.skipIf(os.name == "nt", "the hook is checked by the Unix jobs")
+class PrePushHookTests(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
+        self.repo = self.base / "work"
+        self.bin = self.base / "bin"
+        self.bin.mkdir()
+        # Only these tools on the PATH: a gitleaks of the machine must not answer for the stand-in.
+        for name in TOOLS:
+            (self.bin / name).symlink_to(shutil.which(name) or name)
+        self.gitleaks(0)
+        self.env = {
+            "PATH": str(self.bin),
+            "HOME": str(self.base),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            **{f"GIT_{who}_{key}": "reviewer" for who in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")},
+        }
+        self.git("init", "-q", "--bare", str(self.base / "remote.git"), cwd=self.base)
+        self.git("init", "-q", "-b", "main", str(self.repo), cwd=self.base)
+        self.git("remote", "add", "origin", str(self.base / "remote.git"))
+        hook = self.repo / ".git/hooks/pre-push"
+        hook.parent.mkdir(exist_ok=True)
+        shutil.copyfile(HOOK, hook)
+        hook.chmod(0o755)
+
+    def gitleaks(self, code):
+        tool = self.bin / "gitleaks"
+        tool.write_text(f"#!{shutil.which('bash')}\nexit {code}\n", encoding="utf-8")
+        tool.chmod(0o755)
+
+    def git(self, *args, cwd=None, check=True):
+        return subprocess.run(
+            ["git", *args],
+            cwd=cwd or self.repo,
+            env=self.env,
+            check=check,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    def commit(self, text="one\n", message="docs: add a line"):
+        (self.repo / "file.txt").write_text(text, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def receipt(self):
+        folder = self.repo / ".git/getbrolls-checked"
+        folder.mkdir(exist_ok=True)
+        (folder / self.git("rev-parse", "HEAD^{tree}").stdout.strip()).write_text("ok\n", encoding="utf-8")
+
+    def assert_refused(self, reason, *refs):
+        done = self.git("push", "origin", *(refs or ("main",)), check=False)
+        self.assertNotEqual(0, done.returncode)
+        self.assertIn(reason, done.stderr)
+        self.assertEqual("", self.git("ls-remote", "origin").stdout)
+
+    def test_checked_content_goes_out(self):
+        self.commit()
+        self.receipt()
+        self.git("push", "origin", "main")
+        self.assertIn("refs/heads/main", self.git("ls-remote", "origin").stdout)
+
+    def test_a_finding_of_gitleaks_stops_the_push(self):
+        self.commit()
+        self.receipt()
+        self.gitleaks(1)
+        self.assert_refused("gitleaks did not pass on main")
+
+    def test_without_gitleaks_nothing_goes_out(self):
+        self.commit()
+        self.receipt()
+        (self.bin / "gitleaks").unlink()
+        self.assert_refused("gitleaks is not installed")
+
+    def test_content_that_was_not_checked_stops_the_push(self):
+        self.commit()
+        self.receipt()
+        self.commit("two\n")
+        self.assert_refused("run bash scripts/check.sh")
+
+    def test_one_unchecked_ref_stops_all_of_them(self):
+        self.commit()
+        self.receipt()
+        self.git("branch", "checked")
+        self.commit("two\n")
+        self.assert_refused("run bash scripts/check.sh", "checked", "main")
+
+    def test_a_tag_needs_the_same_checks_as_its_commit(self):
+        self.commit()
+        self.git("tag", "-a", "v1.0.0", "-m", "v1.0.0")
+        self.assert_refused("run bash scripts/check.sh", "v1.0.0")
+        self.receipt()
+        self.git("push", "origin", "v1.0.0")
+
+    def test_a_merge_that_changes_nothing_uses_the_receipt_of_the_branch(self):
+        self.commit()
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("two\n")
+        self.receipt()
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge the topic", "topic")
+        self.git("push", "origin", "main")
+
+    def test_a_machine_path_or_a_tool_signature_in_a_message_stops_the_push(self):
+        local = "/" + "Users/reviewer/notes.txt"
+        for message in (f"docs: copy {local}", "docs: add a line\n\nCo-Authored-By: tool <tool@example.org>"):
+            with self.subTest(message=message):
+                self.commit(message, message)
+                self.receipt()
+                self.assert_refused("a machine path or a tool signature")
+
+    def test_a_private_word_in_a_new_commit_stops_the_push(self):
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/private-words").write_text("acme (tv|studio)\n", encoding="utf-8")
+        self.commit("Footage of Acme Studio\n")
+        self.commit("Footage\n")  # a later commit that removes the word does not take it out of the history
+        self.receipt()
+        self.assert_refused("a private word of this machine")
+
+    def test_deleting_a_remote_branch_needs_no_check(self):
+        self.commit()
+        self.receipt()
+        self.git("push", "origin", "main:old")
+        self.gitleaks(1)
+        self.git("push", "origin", "--delete", "old")
+
+
+class CheckReceiptTests(unittest.TestCase):
+    def test_check_leaves_the_receipt_that_the_hook_reads_after_the_last_step(self):
+        check = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        self.assertIn("getbrolls-checked/", HOOK.read_text(encoding="utf-8"))
+        self.assertLess(check.index("unittest discover -s tests"), check.index("getbrolls-checked"))
+        # Uncommitted files, a missing gitleaks or a change during the run leave no receipt.
+        self.assertIn("git status --porcelain", check)
+        self.assertIn('CHECKED=""', check)
+        self.assertIn('[ "$CHECKED" = "$(content)" ]', check)
+
+
+if __name__ == "__main__":
+    unittest.main()

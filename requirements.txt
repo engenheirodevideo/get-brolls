@@ -703,13 +703,13 @@ websockets==17.4 \
     # via
     #   -r requirements.in
     #   yt-dlp
-yt-dlp==2026.10.26 \
-    --hash=sha256:a05c5b5d8562f7e8a62f5334348b406af4930d56d3a65f8021d14af0e22339ae \
-    --hash=sha256:abe5c6b94c3b2f0560500add1c42e0a97641752743a5b65588ac2007a6e23eb6
+yt-dlp==2026.12.12 \
+    --hash=sha256:76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974 \
+    --hash=sha256:972667be758bdcecc53a45bd8cadd16b90f36acc8d8e3678bda3edbb7fe44b0a
     # via -r requirements.in
-yt-dlp-ejs==0.8.0 \
-    --hash=sha256:79300e5fca7f937a1eeede11f0456862c1b41107ce1d726871e0207424f4bdb4 \
-    --hash=sha256:d5fa1639f63b5c4af8d932495f60689d5370f1a095782c944f7f62a303eb104e
+yt-dlp-ejs==0.9.0 \
+    --hash=sha256:26645e3c6ef8cf9fe1ecd99fbbc56c4e2571ee00d0e405bf042b8ceeed55659b \
+    --hash=sha256:2a2c83c142f2db31bb088bbd40eb29ea3cd4740d501d7d4d895a7d29f3582561
     # via
     #   -r requirements.in
     #   yt-dlp

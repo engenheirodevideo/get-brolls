@@ -27,6 +27,11 @@ try {
     $env:PYTHONPATH = $previousPythonPath
 }
 
+if (Get-Command gitleaks -ErrorAction SilentlyContinue) {
+    Invoke-Step 'gitleaks (every commit)' 'gitleaks' @('git', '--redact=100', '--no-banner', '--log-opts=HEAD', '.')
+} else {
+    Write-Host '==> gitleaks is not installed here; the quality job of CI runs it'
+}
 Invoke-Step 'gen_skill_mirror --check' 'python' @('scripts/gen_skill_mirror.py', '--check')
 Invoke-Step 'check_anchors' 'python' @('scripts/check_anchors.py')
 Invoke-Step 'unittest' 'python' @('-m', 'unittest', 'discover', '-s', 'tests')

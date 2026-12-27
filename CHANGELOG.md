@@ -30,6 +30,10 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 - **NASA videos come in 1080p.** They used to come in 720p even when the archive had the larger file.
 - **Instagram stops when Instagram asks.** A 401, 403 or 429 from its servers over HTTP/2 did not stop the batch or the queue.
 - When Wikimedia Commons is too busy to answer, the search says so. It used to say that nothing was found, and the plan stopped looking there.
+- YouTube works again where it failed now and then: `setup` installs yt-dlp 2026.12.12 and EJS 0.9.0.
+- The plugin no longer downloads a second copy of Playwright (18 MB) into its own folder, and an update of getbrolls alone no longer asks for a new `setup` of the browser tools.
+- In a clone or in the plugin, `setup` with a Python outside the range says how to fix the `python3` that is really used.
+- The texts and the diagram agree on the folder of the editor: import from `broll/`; `entrega/` is to check and to send.
 - **SDR before HDR.** When a source has both, the SDR version comes, and the preview shows the right colors.
 - A source with an odd width or height is now cut. It used to pass the preview and the approval and then always fail in `fetch`.
 - An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays, and `preview` and `fetch` say what to run.
@@ -56,6 +60,7 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 ### Security
 
 - The npm package is published by the release workflow, with its provenance, like the one on PyPI. [SECURITY](docs/SECURITY.md#check-where-a-package-came-from) shows how to check both.
+- CI looks for secrets in every commit before a merge, and `scripts/pre-push.sh` refuses a push of a commit that did not pass the checks. The repository, its workflows and its environments hold no token.
 - A release now waits for the tests of its commit on macOS, Windows and Linux, and [RELEASING](docs/RELEASING.md) says how a version goes out and how a bad one is taken back.
 - A profile with its own `home` refuses a `marketplaces.json` that is a link or that other users can write, as it already did with `plugins.json`. The program no longer writes these files with permission for the group.
 - `urllib3` 2.8.1, `idna` 3.22 and `pip` 26.3.1 in the managed runtime.

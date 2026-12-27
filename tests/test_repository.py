@@ -51,6 +51,7 @@ TRACKED_TOP_LEVEL = frozenset(
         ".gitattributes",
         ".github",
         ".gitignore",
+        ".gitleaksignore",
         "AGENTS.md",
         "CHANGELOG.md",
         "CITATION.cff",
@@ -74,8 +75,6 @@ TRACKED_TOP_LEVEL = frozenset(
         "eval",
         "examples",
         "llms.txt",
-        "package-lock.json",
-        "package.json",
         "packaging",
         "plugins",
         "pyproject.toml",
@@ -327,8 +326,30 @@ class RepositoryDocumentationTests(unittest.TestCase):
     def test_ci_caches_pip_and_npm_and_checks_the_skill_mirror(self):
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         self.assertIn("cache: 'pip'", workflow)
-        self.assertIn("cache: 'npm'", workflow)
+        # The npm cache needs the path of the lock file, because there is none at the root.
+        npm_cache = "cache: 'npm'\n          cache-dependency-path: assets/playwright/package-lock.json\n"
+        self.assertEqual(workflow.count("cache: 'npm'"), workflow.count(npm_cache))
+        self.assertGreater(workflow.count(npm_cache), 0)
+        self.assertTrue((ROOT / "assets/playwright/package-lock.json").is_file())
         self.assertIn("gen_skill_mirror.py --check", workflow)
+
+    def test_ci_looks_for_secrets_in_every_commit_with_a_verified_tool(self):
+        workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        quality = workflow.split("\n  quality:\n", 1)[1].split("\n  package:\n", 1)[0]
+        self.assertIn("fetch-depth: 0", quality)
+        self.assertRegex(quality, r"GITLEAKS_VERSION: '\d+\.\d+\.\d+'")
+        self.assertRegex(quality, r"GITLEAKS_SHA256: [0-9a-f]{64}\n")
+        self.assertLess(quality.index("sha256sum --check --strict"), quality.index("tar -xzf"))
+        scan = "git --redact=100 --no-banner --log-opts=HEAD ."
+        self.assertIn(scan, quality)
+        self.assertIn(scan, (ROOT / "scripts/check.sh").read_text(encoding="utf-8"))
+        self.assertNotIn("continue-on-error", quality)
+
+    def test_each_accepted_finding_of_the_secret_scan_has_a_reason_and_is_in_the_tests(self):
+        lines = (ROOT / ".gitleaksignore").read_text(encoding="utf-8").splitlines()
+        for i in (i for i, line in enumerate(lines) if line and not line.startswith("#")):
+            self.assertRegex(lines[i], r"^[0-9a-f]{40}:tests/[\w./]+:[\w-]+:\d+$")
+            self.assertTrue(lines[i - 1].startswith("# "), lines[i])
 
     def test_quality_stack_is_configured_and_runs_in_ci(self):
         # Lint and type check are part of the contribution contract: versioned config,
@@ -737,9 +758,9 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertEqual([], unknown, "top-level entry outside the known list")
         # A real machine path, not the `/Users/...` example of the rule in AGENTS.md.
         for path in tracked:
-            if path == "tests/test_repository.py":
-                continue  # the pattern itself
-            if not path or not path.endswith(LOCAL_PATH_SCAN_SUFFIXES):
+            if path == "tests/test_repository.py":  # the pattern itself
+                continue
+            if not path.endswith(LOCAL_PATH_SCAN_SUFFIXES):
                 continue
             text = (ROOT / path).read_text(encoding="utf-8", errors="replace")
             self.assertIsNone(LOCAL_PATH_PATTERN.search(text), f"local path in {path}")

@@ -8,7 +8,7 @@ tags: [get-brolls, manual, tutorial, commands]
 
 # getbrolls: manual e tutorial
 
-Esta é a versão em português do [MANUAL.md](MANUAL.md), conferida com a versão 2.6.5. O terminal, o Storyboard e os documentos de referência são em inglês: aqui, os botões e as mensagens aparecem como o programa mostra.
+Esta é a versão em português do [MANUAL.md](MANUAL.md), conferida com a versão 2.6.6. O terminal, o Storyboard e os documentos de referência são em inglês: aqui, os botões e as mensagens aparecem como o programa mostra.
 
 Versão 2.6.6. Feito para **videomaker que está começando a mexer com código**.
 
@@ -170,6 +170,7 @@ getbrolls init-rules --format reels --project /caminho/meu-video
 
 # init-rules com declaração · você assume o uso do material, em vez de juntar prova por item.
 #   Escreva a sua frase: a ferramenta nunca preenche uma declaração por você.
+#   Se o projeto já tem um RULES.md, acrescente --force: ele substitui o arquivo.
 getbrolls init-rules --mode user_declaration --responsible "Seu nome" --declaration "Frase da sua declaração" --project /caminho/meu-video
 
 # rules · mostra as regras valendo agora neste projeto.
@@ -693,7 +694,7 @@ Todo comando responde em **JSON**. Pensa como o **relatório de render**: um tex
 }
 ```
 
-- **`summary.line`** é sempre uma frase em inglês que diz o que acabou de acontecer (no exemplo: o corte final foi coletado; `clips/` é o nome no registro: no projeto criado com `init`, o arquivo fica em `broll/`). **Se for ler uma coisa só, leia essa.**
+- **`summary.line`**, nos comandos do caminho de `init` a `deliver` e em `status` e `export`, é uma frase em inglês que diz o que acabou de acontecer (no exemplo: o corte final foi coletado; `clips/` é o nome no registro: no projeto criado com `init`, o arquivo fica em `broll/`). **Se for ler uma coisa só, leia essa.**
 - No **`status`**, o **`summary.do`** traz o próximo passo: `command` (o comando pronto), `why` (o motivo) e `blocking_human` (`true` quando o próximo passo depende de **você**).
 - **Deu erro?** A mensagem sai em stderr, numa linha JSON, com `error` (o que houve) e `error_code` (o tipo); no terminal, o erro de uso sai em texto simples. Nunca sai traceback: os detalhes ficam em `brolls/diagnostics.jsonl` (sem projeto, em `~/.getbrolls/diagnostics.jsonl`).
 

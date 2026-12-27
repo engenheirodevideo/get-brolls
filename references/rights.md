@@ -44,6 +44,8 @@ It requires a real name ("user" does not count) and a text of at least 20 charac
 python3 scripts/gb.py init-rules --mode per_item_evidence --responsible "NAME" --declaration "TEXT" --project PROJECT
 ```
 
+With a `RULES.md` already in the project, add `--force`: it replaces the file.
+
 `copyright` is never inherited from a layer outside the project: responsibility and declaration are valid only in the project where the video is made.
 
 ## After the permit

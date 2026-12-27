@@ -29,8 +29,8 @@ def _fake_wheel(base):
     _touch(data / "MANIFEST", "")
     _touch(data / "requirements-bootstrap.txt", "pip==1\n")
     _touch(data / "requirements.txt", "yt-dlp==1\n")
-    _touch(data / "package.json", '{"name": "t"}\n')
-    _touch(data / "package-lock.json", "{}\n")
+    _touch(data / "assets/playwright/package.json", '{"name": "t"}\n')
+    _touch(data / "assets/playwright/package-lock.json", "{}\n")
     return paths.detect(pkg)
 
 
@@ -40,8 +40,8 @@ def _fake_checkout(base):
         _touch(root / sentinel)
     _touch(root / "requirements-bootstrap.txt", "pip==1\n")
     _touch(root / "requirements.txt", "yt-dlp==1\n")
-    _touch(root / "package.json", "{}\n")
-    _touch(root / "package-lock.json", "{}\n")
+    _touch(root / "assets/playwright/package.json", "{}\n")
+    _touch(root / "assets/playwright/package-lock.json", "{}\n")
     pkg = root / "scripts" / "getbrolls"
     pkg.mkdir(parents=True)
     return paths.detect(pkg)
@@ -92,15 +92,15 @@ class ShaTests(_Layout):
         self.assertNotEqual(venv, paths.part_sha("venv"))
         self.assertEqual(tools, paths.part_sha("tools"))
         venv = paths.part_sha("venv")
-        _touch(self.data / "package-lock.json", '{"lockfileVersion": 3}\n')
+        _touch(self.data / "assets/playwright/package-lock.json", '{"lockfileVersion": 3}\n')
         self.assertEqual(venv, paths.part_sha("venv"))
         self.assertNotEqual(tools, paths.part_sha("tools"))
         tools = paths.part_sha("tools")
-        _touch(self.data / "package.json", '{"name": "other"}\n')
+        _touch(self.data / "assets/playwright/package.json", '{"name": "other"}\n')
         self.assertNotEqual(tools, paths.part_sha("tools"))
 
     def test_part_sha_is_none_without_the_files(self):
-        (self.data / "package.json").unlink()
+        (self.data / "assets/playwright/package.json").unlink()
         self.assertIsNone(paths.part_sha("tools"))
         self.assertIsNotNone(paths.part_sha("venv"))
 

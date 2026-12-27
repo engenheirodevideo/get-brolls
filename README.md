@@ -282,6 +282,12 @@ Copy the folder to your agent's skills location:
 
 With Gemini CLI you do not copy the folder: add the line `@/absolute/path/to/get-brolls/SKILL.md` to your `GEMINI.md`, as in [GEMINI.md](GEMINI.md).
 
+For Codex, run this in the cloned folder first. The two folders it hides belong to the Claude Code plugin, and with them Codex lists the skill twice:
+
+```sh
+git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'
+```
+
 When copying, leave out `.venv/`, `.tools/`, caches, projects and private files. In the final folder, run your system's installer and check with that folder's own script (a `getbrolls` on the `PATH`, if any, may be another installation).
 
 macOS and Linux:

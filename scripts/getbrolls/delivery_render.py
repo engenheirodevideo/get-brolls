@@ -243,9 +243,11 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
         "# Your clips",
         "",
         (
-            "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` "
-            "into your editor; the `ORIGEM.md` next to it says where it came from and what you "
-            "said about being allowed to use it."
+            "Each folder is one part of the video, in the order of BRIEF.md: use it to check and to "
+            "send. In the editor, import the collected clips themselves (`broll/` in a project made "
+            "with `init`), because these folders are renumbered when the order changes. The "
+            "`ORIGEM.md` next to each clip says where it came from and what you said about being "
+            "allowed to use it."
         ),
         "",
         MIXED_NOTE if mixed else (COPY_NOTE if copies else EDIT_WARNING),

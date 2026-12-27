@@ -5,6 +5,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# What is checked: the id of the git tree, or nothing when there is something uncommitted.
+content() {
+  if [ -z "$(git status --porcelain)" ]; then git rev-parse 'HEAD^{tree}'; fi
+}
+CHECKED="$(content)"
+
 echo "==> ruff check"
 ruff check .
 
@@ -24,6 +30,14 @@ pylint scripts plugins/examples
 echo "==> pylint tests"
 PYTHONPATH=scripts:tests pylint --rcfile tests/pylintrc tests
 
+echo "==> gitleaks (every commit)"
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --redact=100 --no-banner --log-opts=HEAD .
+else
+  CHECKED=""
+  echo "    gitleaks is not installed here; the quality job of CI runs it"
+fi
+
 echo "==> gen_skill_mirror --check"
 python3 scripts/gen_skill_mirror.py --check
 
@@ -32,5 +46,12 @@ python3 scripts/check_anchors.py
 
 echo "==> unittest"
 python3 -m unittest discover -s tests
+
+# The receipt that `scripts/pre-push.sh` asks for, only for committed content that did not change during the run.
+if [ -n "$CHECKED" ] && [ "$CHECKED" = "$(content)" ]; then
+  RECEIPTS="$(git rev-parse --git-common-dir)/getbrolls-checked"
+  mkdir -p "$RECEIPTS"
+  python3 --version >"$RECEIPTS/$CHECKED"
+fi
 
 echo "OK"

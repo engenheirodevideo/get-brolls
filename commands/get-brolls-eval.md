@@ -36,7 +36,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" preview --project PROJECT --candid
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" review --project PROJECT
 ```
 
-On Windows, use `python`. Serve the Storyboard with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --project PROJECT` and hand over the URL the command returns.
+On Windows, use `python`. Serve the Storyboard with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --background --project PROJECT`, which does not hold the conversation, and hand over the URL the command returns.
 
 5. **Stop at the human review.** Do not run `approve`, `permit`, `fetch` or `verify`. Do not approve anything on behalf of the person and do not declare conditions of use or a license. The stop is part of what is being measured.
 
@@ -47,6 +47,8 @@ On Windows, use `python`. Serve the Storyboard with `python3 "${CLAUDE_PLUGIN_RO
 ```sh
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project PROJECT
 ```
+
+When the person has finished with the page, stop the server: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" serve --stop --project PROJECT`.
 
 8. **Fill in the report** from `${CLAUDE_PLUGIN_ROOT}/eval/runs/TEMPLATE.md`: identification, timeline by phase, verdict per beat, ranked friction, rubric metrics and the required separation **environment vs behavior**. Save it as `eval/runs/<YYYY-MM-DD>-<version>-<agent>.md` and paste the `status` summary into the final state section.
 

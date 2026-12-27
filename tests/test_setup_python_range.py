@@ -38,6 +38,14 @@ class PythonRangeTests(_Setup):
         self.assertIn(COMMAND, self.refused(3, 10))
         self.assertEqual([], self.runner.labels())
 
+    def test_in_a_clone_or_a_plugin_the_advice_is_the_python_of_the_path(self):
+        """A reinstall makes another copy of the command; the plugin goes on with the same `python3`."""
+        with patch.object(_paths, "origin", return_value="checkout"):
+            message = self.refused(3, 15)
+        self.assertNotIn(COMMAND, message)
+        self.assertIn("first on the PATH", message)
+        self.assertIn("uv python install 3.13 --default", message)
+
     def test_the_command_in_the_message_is_the_reinstall_command_of_the_package(self):
         self.assertEqual(COMMAND, _paths.REINSTALL_COMMAND)
 

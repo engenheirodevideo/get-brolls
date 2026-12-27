@@ -45,7 +45,8 @@ def _fake_wheel(base):
     pkg = base / "site" / "getbrolls"
     data = pkg / "_data"
     _touch(data / "MANIFEST", "")
-    for name in ("requirements-bootstrap.txt", "requirements.txt", "package.json", "package-lock.json"):
+    (data / "assets" / "playwright").mkdir(parents=True)
+    for name in (*_paths.PART_FILES["venv"], *_paths.PART_FILES["tools"]):
         shutil.copyfile(ROOT / name, data / name)
     return _paths.detect(pkg)
 
@@ -212,8 +213,8 @@ class InstallTests(_Setup):
         self.assertEqual(tools, Path(cwd))
         self.assertTrue(Path(env["npm_config_cache"]).is_relative_to(self.tools_root()))
         self.assertEqual("false", env["npm_config_update_notifier"])
-        for name in ("package.json", "package-lock.json"):
-            self.assertEqual((self.data / name).read_bytes(), (tools / name).read_bytes())
+        for name in _paths.PART_FILES["tools"]:
+            self.assertEqual((self.data / name).read_bytes(), (tools / Path(name).name).read_bytes())
         bootstrap._assert_batch_safe(argv)  # pylint: disable=protected-access
 
     def test_venv_key_is_the_sha_of_both_requirements_files(self):
@@ -226,9 +227,7 @@ class InstallTests(_Setup):
 
     def test_tools_key_is_the_sha_of_both_package_files(self):
         # The key ignores line endings (a Windows checkout may turn LF into CRLF).
-        parts = [
-            (self.data / name).read_bytes().replace(b"\r\n", b"\n") for name in ("package.json", "package-lock.json")
-        ]
+        parts = [(self.data / name).read_bytes().replace(b"\r\n", b"\n") for name in _paths.PART_FILES["tools"]]
         blob = b"\0".join(parts)
         self.assertEqual(hashlib.sha256(blob).hexdigest()[:16], self.tools_root().name)
 
@@ -690,7 +689,7 @@ class ToolsTests(_Setup):
             self.assertEqual(venv, _paths.venv_dir().path)
             self.assertEqual(tools, _paths.tools_dir().path)
             self.assertTrue(_paths.runtime_info()["tools"]["managed"])
-            lock = self.base / "after-update" / "site" / "getbrolls" / "_data" / "package-lock.json"
+            lock = self.base / "after-update/site/getbrolls/_data" / _paths.PART_FILES["tools"][1]
             lock.write_bytes(lock.read_bytes() + b"\n")
             self.assertNotEqual(tools, _paths.runtime_target("tools").path)
             self.assertFalse(_paths.runtime_info()["tools"]["managed"])

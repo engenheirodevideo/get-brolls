@@ -36,7 +36,6 @@ from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tes
     _NPM_SECRETS,
     _PIN_TOOLS,
     _PIP_FLAGS,
-    _TOOLS_FILES,
     _UPGRADE_SPECS,
     _VENV_PINS,
     ENSUREPIP_MISSING,
@@ -61,6 +60,8 @@ from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tes
     PIP_NETWORK_FAILED,
     PIP_VERSION_FAILED,
     PROBE_FAILED,
+    PYTHON_ON_PATH,
+    PYTHON_REINSTALL,
     PYTHON_UNSUPPORTED,
     RUNTIME_STEPS,
     STEP_IDS,
@@ -217,8 +218,9 @@ def _build_tools(root: Path, npm: str) -> str:
     runtime_parts.write_marker("tools", root, "building")
     _remove_part(folder)
     effects.mkdir(folder)
-    for name in _TOOLS_FILES:
-        effects.copy_file(_paths.data_path(name), folder / name)
+    for name in _paths.PART_FILES["tools"]:
+        source = _paths.data_path(name)
+        effects.copy_file(source, folder / source.name)
     env = _install_env(keep=_NPM_SECRETS, npm_config_cache=str(root / NPM_CACHE), npm_config_update_notifier="false")
     result = _step([npm, *_NPM_ARGS], cwd=folder, env=env, label="npm", kind="npm")
     if result.returncode != 0:
@@ -512,7 +514,9 @@ def _require_supported_python() -> None:
     major, minor = sys.version_info[:2]
     if (3, 11) <= (major, minor) <= (3, 14):
         return
-    message = PYTHON_UNSUPPORTED.format(version=f"{major}.{minor}", command=_paths.REINSTALL_COMMAND)
+    in_checkout = _paths.origin() == "checkout"
+    fix = PYTHON_ON_PATH if in_checkout else PYTHON_REINSTALL.format(command=_paths.REINSTALL_COMMAND)
+    message = PYTHON_UNSUPPORTED.format(version=f"{major}.{minor}", fix=fix)
     raise _refused("python_unsupported", UsageError(message))
 
 

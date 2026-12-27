@@ -23,7 +23,6 @@ MIN_NODE_MAJOR = 22
 # argv of npm: constant (with no path), so it passes the rule of the `.cmd` on Windows; the
 # folder goes in `cwd` (npm uses the `package.json` there) and the cache, through the environment.
 _NPM_ARGS = ("ci", "--ignore-scripts", "--no-audit", "--no-fund")
-_TOOLS_FILES = ("package.json", "package-lock.json")
 NPM_CACHE = ".npm-cache"
 TAIL_LINES = 40
 # `ERROR:` lines of the step (and the next line, which names the package) that survive the cut of the tail: pip lists
@@ -51,7 +50,13 @@ PIP_VERSION_FAILED = (
 )
 PYTHON_UNSUPPORTED = (
     "getbrolls is running on Python {version}, which is outside the supported range (3.11 to 3.14); `setup` did not "
-    "build the runtime. Reinstall with a Python in that range: `{command}`."
+    "build the runtime. {fix}"
+)
+PYTHON_REINSTALL = "Reinstall with a Python in that range: `{command}`."
+# A clone or a plugin runs with the `python3` of the PATH: a reinstall would make another copy and change nothing here.
+PYTHON_ON_PATH = (
+    "Put a `python3` in that range first on the PATH (for example, `uv python install 3.13 --default`) and run "
+    "`setup` again in a new terminal."
 )
 PIP_NETWORK_FAILED = (
     "Could not download the Python dependencies: no access to the network or to the package index (PyPI, proxy, "

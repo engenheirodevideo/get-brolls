@@ -5,10 +5,8 @@
 writes the new version, in one pass, in:
 
 - `scripts/getbrolls/__init__.py` (`__version__`);
-- `package.json` (`version`, round trip `json.dumps(indent=2)` + `\n`);
-- `packaging/npm/package.json` (`version` of the npm launcher, which runs the PyPI package of the same version);
-- `package-lock.json` (`version` at the root and in `packages[""]`, two
-  occurrences);
+- `packaging/npm/package.json` (`version` of the npm launcher, which runs the PyPI package of the same version;
+  round trip `json.dumps(indent=2)` + `\n`);
 - `.claude-plugin/plugin.json` (`version`);
 - `.claude-plugin/marketplace.json` (`plugins[0].version`);
 - `SKILL.md` (`metadata.version` and `metadata.updated`);
@@ -105,7 +103,7 @@ def _write_init(root: Path, version: str, _date_str: str) -> None:
     _write(path, new_text)
 
 
-# -- package.json, packaging/npm/package.json and .claude-plugin/plugin.json: a top-level "version" ------
+# -- packaging/npm/package.json and .claude-plugin/plugin.json: a top-level "version" ------
 
 
 def _json_version_target(rel: str) -> Target:
@@ -121,29 +119,6 @@ def _json_version_target(rel: str) -> Target:
         _write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
     return Target(rel, check, write)
-
-
-# -- package-lock.json ------------------------------------------------
-
-
-def _package_lock_path(root: Path) -> Path:
-    return root / "package-lock.json"
-
-
-def _check_package_lock(root: Path, version: str) -> bool:
-    data = json.loads(_read(_package_lock_path(root)))
-    root_ok = data.get("version") == version
-    packages_ok = data.get("packages", {}).get("", {}).get("version") == version
-    return root_ok and packages_ok
-
-
-def _write_package_lock(root: Path, version: str, _date_str: str) -> None:
-    path = _package_lock_path(root)
-    data = json.loads(_read(path))
-    data["version"] = version
-    if "" in data.get("packages", {}):
-        data["packages"][""]["version"] = version
-    _write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
 # -- .claude-plugin/marketplace.json -----------------------------------
@@ -492,9 +467,7 @@ def pins_targets(root: Path) -> list[Target]:
 
 TARGETS: list[Target] = [
     Target("scripts/getbrolls/__init__.py", _check_init, _write_init),
-    _json_version_target("package.json"),
     _json_version_target("packaging/npm/package.json"),
-    Target("package-lock.json", _check_package_lock, _write_package_lock),
     _json_version_target(".claude-plugin/plugin.json"),
     Target(
         ".claude-plugin/marketplace.json",

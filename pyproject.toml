@@ -92,8 +92,6 @@ only-include = ["scripts/getbrolls", "assets", "schemas", "references", "example
 "docs/BRIEF.md" = "getbrolls/_data/docs/BRIEF.md"
 "requirements-bootstrap.txt" = "getbrolls/_data/requirements-bootstrap.txt"
 "requirements.txt" = "getbrolls/_data/requirements.txt"
-"package.json" = "getbrolls/_data/package.json"
-"package-lock.json" = "getbrolls/_data/package-lock.json"
 "packaging/data_manifest.txt" = "getbrolls/_data/MANIFEST"
 
 # `uv build` builds the sdist first and the wheel from it: everything that the wheel
@@ -113,8 +111,6 @@ only-include = [
     "packaging/PYPI.md",
     "requirements-bootstrap.txt",
     "requirements.txt",
-    "package.json",
-    "package-lock.json",
     "README.md",
     "LICENSE",
     "NOTICE",

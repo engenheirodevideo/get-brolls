@@ -56,7 +56,7 @@ Besides the checkout and the plugin, getbrolls installs as a command: `uv tool i
 `getbrolls setup` installs that runtime and asks no questions:
 
 - **yt-dlp:** a venv created with the Python that runs getbrolls, with the pinned `requirements.txt`, in `.venv/`.
-- **Playwright CLI:** `npm ci --ignore-scripts` from the pinned `package.json`/`package-lock.json`, in `.tools/`; it needs Node 22+ and npm on the `PATH` (without them, this part is left out, with an installation hint).
+- **Playwright CLI:** `npm ci --ignore-scripts` from the pinned `package.json` and `package-lock.json` in `assets/playwright/`, in `.tools/`; it needs Node 22+ and npm on the `PATH` (without them, this part is left out, with an installation hint).
 - **Where:** each part in its own folder, `$GB_HOME/runtime/<version>/`, with the version computed from the dependency files of that part; with `GB_RUNTIME_DIR`, both go to that folder. `getbrolls setup --where` shows the paths and which one is in use, and installs nothing.
 - **System:** FFmpeg, ffprobe, curl and Node are only checked, and you get the command for your operating system (`brew install ffmpeg`, `sudo apt install ffmpeg`, `winget install Gyan.FFmpeg`).
 - **Idempotent:** running it again does not redo what is ready; an interrupted installation is redone the next time. It never touches the project or the installation folder.
@@ -240,7 +240,7 @@ The threat model (who can trust, where trust is stored, what child processes inh
 
 ### Codex, Claude Code and other agents
 
-Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. Run the installer in the final destination; do not move a venv between folders:
+Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. In a clone for Codex, also run `git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'` in the cloned folder: these two folders belong to the Claude Code plugin, and with them Codex lists the skill twice. Run the installer in the final destination; do not move a venv between folders:
 
 | Agent | Personal | Project | How to call it |
 |---|---|---|---|
@@ -265,7 +265,7 @@ The skill entry follows the Agent Skills standard (`name`, `description`, `licen
 
 After you install, confirm `yt-dlp` and `playwright-cli` in `doctor`. In the installed package, follow the section [Browser / Instagram](#browser--instagram) to look up `in_use.executable`. In the clone or plugin, run `bash scripts/playwright.sh --version` on macOS or `& .\scripts\playwright.ps1 --version` on Windows; both (and the YouTube helpers) find the runtime through `setup --where tools` (or `venv`). A positive status means the tool is available, not that every URL will be accessible.
 
-The reference set is yt-dlp 2026.10.26, EJS 0.8.0 and Playwright CLI 0.1.21. Since 2.3.5, `requirements.txt` also pins the transitive Python dependencies; since 2.5.1, each one comes with the sha256 of every file PyPI publishes, generated from `requirements.in`. `setup` first installs the pip from `requirements-bootstrap.txt` and then `requirements.txt`, both with `--require-hashes --only-binary :all:`: a file with a different hash is refused and no sdist is built. `package.json` and `package-lock.json` record the npm set; `setup` copies those manifests to the runtime's `.tools/` and runs `npm ci --ignore-scripts`. No library is included in the repository. You still install the Python, Node, FFmpeg and curl executables yourself.
+The reference set is yt-dlp 2026.12.12, EJS 0.9.0 and Playwright CLI 0.1.21. Since 2.3.5, `requirements.txt` also pins the transitive Python dependencies; since 2.5.1, each one comes with the sha256 of every file PyPI publishes, generated from `requirements.in`. `setup` first installs the pip from `requirements-bootstrap.txt` and then `requirements.txt`, both with `--require-hashes --only-binary :all:`: a file with a different hash is refused and no sdist is built. `package.json` and `package-lock.json` in `assets/playwright/` record the npm set; `setup` copies those manifests to the runtime's `.tools/` and runs `npm ci --ignore-scripts`. No library is included in the repository. You still install the Python, Node, FFmpeg and curl executables yourself.
 
 Dependency updates must come in through a PR, with a full installation and tests; Dependabot is configured to propose those changes weekly. Save your private settings before you update the skill and, if the dependencies change, test the route you use again. If you customized the runtime's `.tools/node_modules`, `npm ci` replaces that tree with the version recorded in the lockfile; keep your own tools outside the skill's managed folder.
 
@@ -334,7 +334,7 @@ This is your choice, not a requirement of the skill: without it, each command is
 
 ## Editorial workflow
 
-GET B-ROLLS collects B-roll guided by the editing contract. It confirms in the browser before it downloads, and it never authors video.
+GET B-ROLLS collects B-roll guided by the editing contract. It confirms in the browser before the final cut (a preview may download working media), and it never authors video.
 
 ### Workflow
 > **Literal first.** The default material is real footage, a real screenshot or a real image of the fact, person, product, news item or screen that the narration mentions. Stock libraries (Pexels/Pixabay) are used **only when the person explicitly asks for stock**, never as automatic filler for a beat without a literal source. Whoever produces the video is responsible for the conditions of use of the material. The skill is responsible for fidelity, for being literal, and for recording the origin of each asset, through `permit` and the provenance written in the ledger.

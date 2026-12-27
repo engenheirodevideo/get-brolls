@@ -151,6 +151,8 @@ def label(path, anchors) -> str | None:
 # Sorted; must be equal to the manifest (`packaging/data_manifest.txt`).
 REQUIRED_DATA: tuple[str, ...] = (
     "assets/brand-logo.png",
+    "assets/playwright/package-lock.json",
+    "assets/playwright/package.json",
     "assets/review.css",
     "assets/review.js",
     "assets/storyboard.css",
@@ -158,8 +160,6 @@ REQUIRED_DATA: tuple[str, ...] = (
     "docs/BRIEF.md",
     "docs/RULES.md",
     "examples/plans/reels.plan.json",
-    "package-lock.json",
-    "package.json",
     "plugins/bridges/hyperframes/README.md",
     "plugins/bridges/hyperframes/getbrolls-plugin.json",
     "plugins/bridges/hyperframes/plugin.py",
@@ -367,7 +367,7 @@ RUNTIME_PARTS: dict[str, str] = {"venv": ".venv", "tools": ".tools"}
 # is the pip of `requirements-bootstrap.txt` plus the set of `requirements.txt`.
 PART_FILES: dict[str, tuple[str, ...]] = {
     "venv": ("requirements-bootstrap.txt", "requirements.txt"),
-    "tools": ("package.json", "package-lock.json"),
+    "tools": ("assets/playwright/package.json", "assets/playwright/package-lock.json"),
 }
 # Marker of each part, at its root (next to `.venv`/`.tools`). The installer writes
 # `building` first and `ready` last: a reader only accepts a shared part that is `ready`.

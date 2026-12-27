@@ -170,6 +170,7 @@ getbrolls init-rules --format reels --project /path/my-video
 
 # init-rules with a declaration · you take responsibility for using the material, instead of
 #   collecting evidence per item. Write your own sentence: the tool never fills in a declaration for you.
+#   With a RULES.md already in the project, add --force: it replaces the file.
 getbrolls init-rules --mode user_declaration --responsible "Your name" --declaration "The sentence of your declaration" --project /path/my-video
 
 # rules · shows the rules in effect now in this project.
@@ -692,7 +693,7 @@ Every command answers in **JSON**. Think of it as a **render report**: organized
 }
 ```
 
-- **`summary.line`** is always one sentence in English that says what just happened (in the example, `clips/` is the name in the record: in a project created with `init`, the file is in `broll/`). **If you read only one thing, read this one.**
+- **`summary.line`**, in the commands of the path from `init` to `deliver` and in `status` and `export`, is one sentence in English that says what just happened (in the example, `clips/` is the name in the record: in a project created with `init`, the file is in `broll/`). **If you read only one thing, read this one.**
 - In **`status`**, **`summary.do`** gives the next step: `command` (the ready-made command), `why` (the reason) and `blocking_human` (`true` when the next step depends on **you**).
 - **Got an error?** The message goes to stderr, as one JSON line, with `error` (what happened) and `error_code` (the type); in a terminal, a usage error comes out as plain text. A traceback is never printed: the details are in `brolls/diagnostics.jsonl` (without a project, in `~/.getbrolls/diagnostics.jsonl`).
 

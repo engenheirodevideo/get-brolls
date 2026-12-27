@@ -61,11 +61,11 @@ class BrowserPlanCommandsTests(BrowserPlanRefusalTests):
 class BrowserPlanPinnedLauncherTests(BrowserPlanRefusalTests):
     """The plan's `npx` never downloads "whatever is there".
 
-    The version comes from the `package.json` that `setup` installs.
+    The version comes from the `package.json` in `assets/playwright` that `setup` installs.
     """
 
     def pinned_version(self):
-        manifest = json.loads(_paths.data_path("package.json").read_text(encoding="utf-8"))
+        manifest = json.loads(_paths.data_path("assets/playwright/package.json").read_text(encoding="utf-8"))
         return manifest["dependencies"]["@playwright/cli"]
 
     def test_the_version_in_package_json_is_an_exact_pin(self):

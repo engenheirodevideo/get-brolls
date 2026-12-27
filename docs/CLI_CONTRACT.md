@@ -654,7 +654,7 @@ the process environment, deprecated). In the `.env`, only the `GB_*` name is acc
 | `GB_PROFILE_SHA256` | sha256 of the profile that the parent process checked, passed on to its children. Only from the process environment. |
 | `GB_RULES_FILE`, `GB_BRIEF_FILE` | Alternative path of `RULES.md` and of `BRIEF.md`. |
 | `GB_LIBRARY` | `off` turns off the global library. |
-| `GB_PLUGINS` | List of ids that the session loads, among the enabled ones with a valid pin and the official ones; `off` turns them all off, the official bridge too (its `--env` then exits with `4`). |
+| `GB_PLUGINS` | List of ids that the session loads, among the enabled ones with a valid pin and the official ones; `off` turns them all off, the official bridge too. |
 | `GB_RUNTIME_DIR` | Folder with `.venv/` (yt-dlp) and `.tools/` (Playwright). |
 | `GB_CACHE_DIR` | Folder of the local cache (the old name `GETBROLLS_CACHE_DIR` is still read from the environment). |
 | `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH`, `GB_YTDLP_PATH`, `GB_VENV_PATH` | Pin executables and the venv: an explicit path always wins over discovery, and an invalid pin is an error. |

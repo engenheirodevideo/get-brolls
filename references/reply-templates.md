@@ -73,7 +73,8 @@ exact words.
 > |---|---|---|
 > | `<file>.mp4` | <short description> | <N> s |
 >
-> Just drag them into your editor. The files are already cut to the range you approved.
+> In your editor, import the clips from `broll/`, where the names never change; `entrega/` has the same clips by part of the
+> video, to check and to send. The files are already cut to the range you approved.
 >
 > Open **`entrega/README.md`**: it is the table of everything: which shot belongs to which
 > part of the video, the file, the state and the rights. Each folder has an **`ORIGEM.md`** (the

@@ -668,8 +668,9 @@ def _approved_chain_action(state, counts):
             "deliver",
             "A checked file is not yet in entrega/, the folder that the person opens.",
             "I will organize the checked clips in `entrega/`, one folder per beat, with the "
-            "contact sheet and the origin of each clip next to it. That is the folder that you "
-            "drag into the editor.",
+            "contact sheet and the origin of each clip next to it: use it to check and to send. "
+            "In the editor, import the collected clips themselves (`broll/` in a project made with "
+            "`init`), because their names never change.",
             state,
         )
     return None

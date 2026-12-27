@@ -48,14 +48,7 @@ class BumpFixture(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp(prefix="gb-bump-cli-")).resolve()
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.put("scripts/getbrolls/__init__.py", f'"""x."""\n__version__ = "{OLD}"\n')
-        self.put("package.json", _dump({"name": "x", "version": OLD}))
         self.put("packaging/npm/package.json", _dump({"name": "y", "version": OLD, "bin": {"y": "bin/y.js"}}))
-        self.put(
-            "package-lock.json",
-            _dump(
-                {"name": "x", "version": OLD, "packages": {"": {"version": OLD}, "node_modules/a": {"version": "9"}}}
-            ),
-        )
         self.put(".claude-plugin/plugin.json", _dump({"name": "x", "version": OLD}))
         self.put(".claude-plugin/marketplace.json", _dump({"plugins": [{"name": "x", "version": OLD}]}))
         self.put("SKILL.md", SKILL_TEXT)
@@ -111,14 +104,8 @@ class BumpWriteTests(BumpFixture):
         self.assertEqual(0, code)
         self.assertEqual(f"version updated to {NEW}.\n", out)
         self.assertIn(f'__version__ = "{NEW}"', self.get("scripts/getbrolls/__init__.py"))
-        self.assertEqual({"name": "x", "version": NEW}, json.loads(self.get("package.json")))
         self.assertEqual(
             {"name": "y", "version": NEW, "bin": {"y": "bin/y.js"}}, json.loads(self.get("packaging/npm/package.json"))
-        )
-        lock = json.loads(self.get("package-lock.json"))
-        self.assertEqual(
-            (NEW, NEW, "9"),
-            (lock["version"], lock["packages"][""]["version"], lock["packages"]["node_modules/a"]["version"]),
         )
         self.assertEqual(NEW, json.loads(self.get(".claude-plugin/plugin.json"))["version"])
         self.assertEqual(NEW, json.loads(self.get(".claude-plugin/marketplace.json"))["plugins"][0]["version"])
@@ -211,14 +198,6 @@ class BumpWriteTests(BumpFixture):
             self.assertEqual(0, self.run_main(NEW)[0])
         self.assertIn('updated: "2031-02-03"', self.get("SKILL.md"))
 
-    def test_package_lock_without_root_entry_only_bumps_the_top_level(self):
-        self.put("package-lock.json", _dump({"version": OLD, "packages": {"node_modules/a": {"version": "9"}}}))
-        (lock_target,) = (target for target in bump_version.targets(self.root) if target.name == "package-lock.json")
-        lock_target.write(self.root, NEW, DATE)
-        lock = json.loads(self.get("package-lock.json"))
-        self.assertEqual(NEW, lock["version"])
-        self.assertEqual({"node_modules/a": {"version": "9"}}, lock["packages"])
-
 
 class BumpCheckTests(BumpFixture):
     def test_check_lists_every_divergent_source_and_writes_nothing(self):
@@ -229,9 +208,7 @@ class BumpCheckTests(BumpFixture):
         self.assertTrue(err.startswith(f"out of sync with version {NEW}:\n"))
         for name in (
             "scripts/getbrolls/__init__.py",
-            "package.json",
             "packaging/npm/package.json",
-            "package-lock.json",
             ".claude-plugin/plugin.json",
             ".claude-plugin/marketplace.json",
             "SKILL.md",
@@ -303,7 +280,7 @@ class BumpCheckTests(BumpFixture):
             "schemas/list.schema.json",
         ):
             self.assertIn(f"  - {name}\n", err)
-        self.assertNotIn("  - package.json\n", err)
+        self.assertNotIn("  - packaging/npm/package.json\n", err)
 
     def test_check_schema_that_is_unreadable_is_divergent(self):
         target = bump_version.schema_targets(self.root)[0]
@@ -406,7 +383,7 @@ class BumpEntryPointTests(BumpFixture):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = bump_version.main([NEW, "--check"])
         self.assertEqual(1, code)
-        self.assertIn("  - package.json\n", err.getvalue())
+        self.assertIn("  - packaging/npm/package.json\n", err.getvalue())
 
     def test_script_runs_as_a_program(self):
         result = subprocess.run(

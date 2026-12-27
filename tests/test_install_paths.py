@@ -215,12 +215,12 @@ class HomeAndRuntimeTests(unittest.TestCase):
                 patch.dict(os.environ, _clean_env(GB_HOME=str(home)), clear=True),
             ):
                 _touch(_dir(inst.data_root) / "requirements.txt", "yt-dlp==1\n")
-                _touch(_dir(inst.data_root) / "package-lock.json", "{}\n")
+                _touch(_dir(inst.data_root) / "assets/playwright/package-lock.json", "{}\n")
                 first = paths.part_sha("venv")
                 expected = hashlib.sha256(b"requirements-bootstrap.txt" + b"\0" + b"yt-dlp==1\n").hexdigest()[:16]
                 self.assertEqual(expected, first)
                 tools = paths.part_sha("tools")
-                expected = hashlib.sha256(b"package.json" + b"\0" + b"{}\n").hexdigest()[:16]
+                expected = hashlib.sha256(b"assets/playwright/package.json" + b"\0" + b"{}\n").hexdigest()[:16]
                 self.assertEqual(expected, tools)
                 assert tools is not None
                 _touch(_dir(inst.data_root) / "requirements.txt", "yt-dlp==22\n")
@@ -272,7 +272,7 @@ class HomeAndRuntimeTests(unittest.TestCase):
             checkout = _fake_checkout(base)
             _touch(_dir(checkout.checkout_root) / "requirements-bootstrap.txt", "pip==1\n")
             _touch(_dir(checkout.checkout_root) / "requirements.txt", "yt-dlp\n")
-            _touch(_dir(checkout.checkout_root) / "package-lock.json", "{}\n")
+            _touch(_dir(checkout.checkout_root) / "assets/playwright/package-lock.json", "{}\n")
             (_dir(checkout.checkout_root) / ".venv").mkdir()
             home = base / "home"
             with (

@@ -39,12 +39,12 @@ The distribution contains instructions, commands, custom scripts and its own int
 | requests | 2.34.2 | Apache-2.0 |
 | urllib3 | 2.8.1 | MIT |
 | websockets | 17.4 | BSD-3-Clause |
-| yt-dlp | 2026.10.26 | Unlicense |
-| yt-dlp-ejs | 0.8.0 | Unlicense AND MIT AND ISC |
+| yt-dlp | 2026.12.12 | Unlicense |
+| yt-dlp-ejs | 0.9.0 | Unlicense AND MIT AND ISC |
 
 ## npm packages installed by `setup`
 
-`package-lock.json` pins the packages below, with an integrity hash. None of them is distributed with the repository: `setup` installs them from the npm registry with `npm ci`. The license column repeats the `license` field that the lock records for each package.
+`assets/playwright/package-lock.json` pins the packages below, with an integrity hash. None of them is distributed with the repository: `setup` installs them from the npm registry with `npm ci`. The license column repeats the `license` field that the lock records for each package.
 
 | Package | Version | Declared license |
 |---|---|---|

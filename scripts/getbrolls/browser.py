@@ -13,8 +13,8 @@ from .rules import domain_matches
 
 
 def playwright_spec():
-    """`@playwright/cli@<version>`: the same version that `setup` installs, read from `package.json` (single source)."""
-    manifest = json.loads(_paths.data_path("package.json").read_text(encoding="utf-8"))
+    """`@playwright/cli@<version>`: the version that `setup` installs, read from its `package.json` (one source)."""
+    manifest = json.loads(_paths.data_path("assets/playwright/package.json").read_text(encoding="utf-8"))
     return "@playwright/cli@" + manifest["dependencies"]["@playwright/cli"]
 
 

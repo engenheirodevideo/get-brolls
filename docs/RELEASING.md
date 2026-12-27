@@ -22,6 +22,8 @@ The workflow cannot protect itself: a tag runs the workflow file of its own comm
 | GitHub → Settings → Rules → Rulesets, branch `main` | No deletion, no force push, changes only through a pull request with green checks. |
 | GitHub → Settings → Rules → Rulesets, tags `v*` | No update and no deletion. |
 | GitHub → Settings → General → Releases | Release immutability on. |
+| GitHub → Settings → Secrets and variables | No secret at all, in the repository and in the two environments. |
+| GitHub → Settings → Advanced Security | Secret scanning and push protection on. |
 | PyPI → `getbrolls` → Publishing | Only this repository, `release.yml`, environment `pypi`. |
 | npm → `getbrolls` → Settings → Trusted publisher | Only this repository, `release.yml`, environment `npm`, with `npm publish` among the allowed actions. A new trusted publisher expires if its first publication does not happen within 2 days. |
 | npm → `getbrolls` → Settings → Publishing access | Two-factor authentication required and tokens disallowed. |
@@ -30,7 +32,7 @@ The workflow cannot protect itself: a tag runs the workflow file of its own comm
 
 1. On a branch, run `python3 scripts/bump_version.py X.Y.Z`, move the "Unreleased" section of [CHANGELOG](../CHANGELOG.md) under the new version and its date, and run `bash scripts/preflight.sh --version X.Y.Z`.
 2. Open the pull request. Merge it only after every check is green.
-3. Wait for the Tests workflow of the merge commit on `main`. The release stops if this run has not passed.
+3. Wait for the Tests workflow of the merge commit on `main`, about an hour. The release stops if this run has not passed. Until step 4, the install commands on `main` name a version that does not exist yet: merge only when you can stay for the tag.
 4. Tag that commit and push only that tag: `git tag vX.Y.Z COMMIT`, then `git push origin vX.Y.Z`.
 5. The release workflow checks the tag, drafts the release, builds and tests the files, attests them and publishes the GitHub release.
 6. Approve the `pypi` environment. The job uploads the tested files and checks what PyPI serves.

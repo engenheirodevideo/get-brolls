@@ -33,7 +33,7 @@ updates:
       - dependency-name: yt-dlp
       - dependency-name: yt-dlp-ejs
   - package-ecosystem: npm
-    directory: /
+    directory: /assets/playwright
     schedule:
       interval: weekly
     cooldown:

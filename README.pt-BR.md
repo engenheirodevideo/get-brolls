@@ -282,6 +282,12 @@ Copie a pasta para o lugar de skills do seu agente:
 
 No Gemini CLI não se copia a pasta: acrescente ao seu `GEMINI.md` a linha `@/caminho/absoluto/para/get-brolls/SKILL.md`, como em [GEMINI.md](GEMINI.md) (em inglês).
 
+No Codex, rode antes isto na pasta clonada. As duas pastas que o comando esconde são do plugin do Claude Code, e com elas o Codex lista a skill duas vezes:
+
+```sh
+git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'
+```
+
 Ao copiar, deixe de fora `.venv/`, `.tools/`, caches, projetos e arquivos privados. Na pasta final, rode o instalador do seu sistema e confira com o script da própria pasta (o `getbrolls` do `PATH`, se houver, pode ser outra instalação).
 
 macOS e Linux:

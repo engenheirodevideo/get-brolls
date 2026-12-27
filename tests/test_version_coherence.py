@@ -1,8 +1,6 @@
 """All the version sources of the repository agree with `__version__`.
 
-Sources (the two occurrences in `package-lock.json` count separately):
-`scripts/getbrolls/__init__.py`, `package.json`, `package-lock.json` (root and
-`packages[""]`), `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
+Sources: `scripts/getbrolls/__init__.py`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`,
 `SKILL.md`, `skills/get-brolls/SKILL.md`, `README.pt-BR.md`, `README.md`,
 `docs/QUALITY.md` and the `$id` of each `schemas/*.schema.json`. The update
 lists of the READMEs are human prose and stay out of this test.
@@ -39,15 +37,16 @@ def _json(relative: str):
 
 
 class VersionCoherenceTest(unittest.TestCase):
-    def test_package_json(self):
-        self.assertEqual(_json("package.json")["version"], __version__)
+    def test_the_browser_tools_have_no_version_of_the_program(self):
+        """These two files are the key of the shared tools: a version in them would ask for a new `setup` each time."""
+        self.assertNotIn("version", _json("assets/playwright/package.json"))
+        lock = _json("assets/playwright/package-lock.json")
+        self.assertNotIn("version", lock)
+        self.assertNotIn("version", lock["packages"][""])
 
-    def test_package_lock_json_root(self):
-        self.assertEqual(_json("package-lock.json")["version"], __version__)
-
-    def test_package_lock_json_packages_root_entry(self):
-        data = _json("package-lock.json")
-        self.assertEqual(data["packages"][""]["version"], __version__)
+    def test_no_npm_manifest_at_the_root(self):
+        """An agent that installs the repository as a plugin runs `npm install` when it finds one there."""
+        self.assertEqual([], sorted(path.name for path in ROOT.glob("package*.json")))
 
     def test_plugin_json(self):
         data = _json(".claude-plugin/plugin.json")
