@@ -515,16 +515,18 @@ def page_creator(data):
 
     YouTube gives the `@handle` in `uploader_id`. There, TikTok and Instagram give the number of the account: the
     handle is the `uploader` of TikTok and the `channel` of Instagram, which comes without an address."""
-    source = str(data.get("extractor_key") or data.get("extractor") or "").lower()
+    # A list or an object in one of these fields is not a name; a number may be the one of the account.
+    data = {field: str(value) for field, value in data.items() if value and isinstance(value, (str, int))}
+    source = (data.get("extractor_key") or data.get("extractor") or "").lower()
     url = data.get("uploader_url") or data.get("channel_url")
-    handle = str(data.get("uploader_id") or data.get("channel_id") or "")
+    handle = data.get("uploader_id") or data.get("channel_id") or ""
     if handle.isdigit():
-        account = str(data.get("channel" if source.startswith("instagram") else "uploader") or "")
-        handle = f"@{account}" if re.fullmatch(r"[\w.-]+", account) else ""
+        account = data.get("channel" if source.startswith("instagram") else "uploader") or ""
+        handle = f"@{account}" if re.fullmatch(r"[.-]*\w[\w.-]*", account) else ""
         if handle and source.startswith("instagram"):
             url = url or f"https://www.instagram.com/{account}/"
-    name = data.get("uploader") or data.get("channel")
-    return {"name": str(name) if name else None, "handle": handle or None, "url": public_url(url)}
+    name = (data.get("uploader") or data.get("channel") or "").strip()
+    return {"name": name or None, "handle": handle or None, "url": public_url(url)}
 
 
 def _sound_only(data):

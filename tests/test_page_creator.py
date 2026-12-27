@@ -20,7 +20,8 @@ from getbrolls.http import ProviderError
 from getbrolls.ledger import Ledger
 from getbrolls.runtime import OperationError
 
-REEL = "https://www.instagram.com/reel/DXVMcEqDnYS/"
+INSTAGRAM = "https://www.instagram.com/"
+REEL = f"{INSTAGRAM}reel/DXVMcEqDnYS/"
 TIKTOK = "https://www.tiktok.com/@fixture/video/7312345678901234567"
 YOUTUBE = "https://www.youtube.com/watch?v=abcdefghijk"
 # What yt-dlp says about the same facts on each page: the account is in another field on each one.
@@ -86,7 +87,13 @@ class PageCreatorTests(unittest.TestCase):
             # A number is not a handle: without the account, there is none.
             ({"extractor_key": "TikTok", "uploader_id": "532797"}, (None, None, None)),
             ({"extractor_key": "Instagram", "uploader_id": 41, "channel": "a b/../c"}, ("a b/../c", None, None)),
+            ({"extractor_key": "Instagram", "uploader_id": 41, "channel": ".."}, ("..", None, None)),
+            (
+                {"extractor_key": "Instagram", "uploader_id": 41, "channel": "_a.b"},
+                ("_a.b", "@_a.b", f"{INSTAGRAM}_a.b/"),
+            ),
             ({"uploader": "Fixture", "uploader_url": "http://127.0.0.1/x"}, ("Fixture", None, None)),
+            ({"uploader": ["Fixture"], "channel": " Studio ", "uploader_url": {"a": 1}}, ("Studio", None, None)),
             ({}, (None, None, None)),
         )
         for page, expected in cases:
