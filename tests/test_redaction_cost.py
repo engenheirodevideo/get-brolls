@@ -164,6 +164,14 @@ class EveryRegexCostTests(unittest.TestCase):
             "keyword: redacted": fill("token=[REDACTED] "),
             "keyword: api-key": fill("api-key"),
             "keyword: glued": fill("key"),
+            # `_HEADER_PATTERN` and `_BEARER_PATTERN`
+            "header: blanks after the name": fill(" ", "Cookie"),
+            "header: blanks after a quote": fill(" ", 'Cookie"'),
+            "header: blanks after the separator": fill(" ", "Cookie:"),
+            "header: line breaks after the separator": fill("\n", "Cookie:"),
+            "header: names": fill("Cookie "),
+            "bearer: blanks": fill(" ", "Bearer"),
+            "bearer: names": fill("Bearer "),
             # `_ABSOLUTE`, `_START` and the end of a free-text path
             "path: names with blanks": fill("/Users/a b "),
             "path: one long line": fill("a ", "/Users/"),

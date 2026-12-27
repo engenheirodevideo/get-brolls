@@ -247,6 +247,8 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
             ("Authorization: Bearer sekret-token-xyz", "[REDACTED]", "sekret-token-xyz"),
             ("Cookie: session=sekret-cookie-abc", "[REDACTED]", "sekret-cookie-abc"),
             ("Set-Cookie: session=sekret-cookie-abc; Path=/", "[REDACTED]", "sekret-cookie-abc"),
+            ("Cookie" + " " * 30 + ": session=sekret-cookie-abc", "[REDACTED]", "sekret-cookie-abc"),
+            ('"Cookie"' + " " * 30 + ':  "session=sekret-cookie-abc"', "[REDACTED]", "sekret-cookie-abc"),
             (joined("X-Api-Key: ", "sekret-api-key-123"), "[REDACTED]", "sekret-api-key-123"),
             ("provider call failed with token=sekret-plain-token in the body", "[REDACTED]", "sekret-plain-token"),
             ("signature sig=sekret-signature-value invalid", "[REDACTED]", "sekret-signature-value"),
