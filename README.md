@@ -5,6 +5,7 @@
   <p><strong>Find the exact B-roll for each line of your script.</strong></p>
   <p><strong>The video engineer's AI video editing tool. Works with any AI agent and any editor.</strong></p>
   <p>An open source toolkit for AI agents. It finds the real shots each line talks about, cuts only the exact moment and files every clip in the right folder, with source and credits.<br>It feels like magic because of what is under the hood: versioned data schemas that keep scripts, clips, clients and projects organized, so your agent knows what exists, where it is and what comes next.</p>
+  <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira 🇧🇷 (@zbrunomoreira)</strong></a></p>
   <p align="center">
     <img src="https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple&logoColor=white" alt="Platform: macOS">
     <img src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square" alt="Platform: Windows">
@@ -40,7 +41,6 @@
     <br><sub>Every step with screens, a live demo and all the commands. Start there, then come back here to install.</sub>
   </p>
   <p><a href="#how-to-find-b-roll-for-each-line-of-a-script">How it works</a> · <a href="#the-best-of-26-eight-things-that-change-your-editing-day">Best of 2.6</a> · <a href="#quick-start">Quick start</a> · <a href="#works-with-any-ai-agent-and-any-video-editor">Any agent, any editor</a> · <a href="#getting-started">Installation</a> · <a href="#documentation">Documentation</a> · <a href="docs/MANUAL.md">Manual and tutorial</a> · <a href="docs/GUIDE.md#instalação">Full guide</a></p>
-  <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a></p>
 </div>
 
 ## How to find B-roll for each line of a script
