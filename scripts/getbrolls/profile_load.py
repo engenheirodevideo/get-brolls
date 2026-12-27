@@ -183,6 +183,8 @@ def _read_guarded(path: Path, label: str, *, missing_ok: bool = False) -> bytes 
             "link",
             UsageError(f"{label} is a symbolic link; use the real file in place of the link."),
         )
+    if stat.S_ISDIR(info.st_mode):  # before the open: there is no file to read from a folder, and Windows denies it
+        raise _refused("read", "not_regular", UsageError(f"{label} is not a regular file."))
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     try:
         fd = os.open(path, flags)

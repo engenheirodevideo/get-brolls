@@ -2,7 +2,6 @@
 
 import logging
 import re
-from pathlib import Path
 
 from . import _paths, labels, logs
 from .errors import PrerequisiteError
@@ -396,7 +395,7 @@ def _resolve_build_candidate(args):
     from getbrolls import providers
 
     if args.file:
-        path = Path(args.file).expanduser().resolve()
+        path = labels.real_path(args.file)
         if not _paths.strict_is_file(path):
             raise ValueError(_paths.not_a_file(path, "--file") or "The local file does not exist.")
         if path.suffix.lower() in UNSUPPORTED_PHOTO_SUFFIXES:
@@ -435,7 +434,7 @@ def _resolve_context_files(c, args):
         # The frame of the person works with any source; the finished composition has to match the local file.
         if field == "full_preview" and not args.file:
             raise ValueError("The finished composition needs a local B-roll in --file.")
-        auxiliary = Path(argument).expanduser().resolve()
+        auxiliary = labels.real_path(argument)
         if not _paths.strict_is_file(auxiliary):
             raise ValueError(_paths.not_a_file(auxiliary, option) or "The context/composition file was not found.")
         if field == "context_image" and auxiliary.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
@@ -456,7 +455,7 @@ def _resolve_local_metadata(c, args):
         if args.asset_type or args.title or args.captured_at:
             raise ValueError("Local metadata needs --file.")
         return
-    path = Path(args.file).expanduser().resolve()
+    path = labels.real_path(args.file)
     suffix = path.suffix.lower()
     # A GIF moves: here it is a video, with a range, like the other clips.
     inferred = "image" if suffix in IMAGE_SUFFIXES and suffix != ".gif" else "video"

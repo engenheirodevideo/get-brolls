@@ -45,6 +45,8 @@ from .runtime import (
 # Only these commands exit 4 with the result in stdout (`"ready": false`); in the others, 4
 # is always a prerequisite error as JSON in stderr.
 PREREQUISITE_COMMANDS = ("doctor", "setup")
+# The options, besides `--project`, with a file or a folder that the person typed (`_note_typed_files`).
+_TYPED_FILES = ("file", "context_image", "full_preview_file", "path", "root", "source")
 _RESULT_EXIT: contextvars.ContextVar[int] = contextvars.ContextVar("getbrolls_result_exit", default=EXIT_OK)
 
 
@@ -159,6 +161,15 @@ def _expand_project(args):
             ) from None
 
 
+def _note_typed_files(args):
+    """An I/O error gives back as typed the file or folder of an option (`labels.as_typed`), as it does `--project`."""
+    given = vars(args)
+    for name in _TYPED_FILES:
+        typed = given.get(name)
+        if isinstance(typed, str) and typed.strip():
+            labels.note_typed_file(typed)
+
+
 def _is_link_loop(exc):
     """Windows has no `ELOOP`: a loop is `ERROR_CANT_RESOLVE_FILENAME`, with `errno` 22."""
     return exc.errno == errno.ELOOP or getattr(exc, "winerror", None) == _paths.WINERROR_CANT_RESOLVE_FILENAME
@@ -259,6 +270,7 @@ def main(argv=None):
 
     args = parse_args(argv)
     _expand_project(args)
+    _note_typed_files(args)
     logs.set_command(args.command)
     if args.command == "serve" and not (args.background or args.stop):
         # `serve` blocks in serve_forever() and owns its own stdout contract (one JSON

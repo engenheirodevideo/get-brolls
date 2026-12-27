@@ -13,7 +13,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from . import _paths, json_read, logs
+from . import _paths, json_read, labels, logs
 from .models import approve, change_asked, now, pending_approval, reject, shown_review, signature
 from .redaction import visible
 from .sdk import jsonschema, schemas
@@ -242,7 +242,11 @@ def _resolve_review_file(ledger, file):
                 "and run this command again, or point to the file with --file."
             )
         file = found
-    path = Path(file)
+    if not str(file).strip():
+        raise ValueError(
+            "--file cannot be empty: give the path of the decisions file, or leave it out to import the last one saved."
+        )
+    path = labels.expanded(file)
     if path.stat().st_size > _REVIEW_MAX_BYTES:
         raise ValueError(_TOO_LARGE)
     return path

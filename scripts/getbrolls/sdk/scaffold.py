@@ -2,9 +2,11 @@
 """`plugins --action new`: generates a minimal plugin that already passes its own test and `check`."""
 
 import json
+import os
 from pathlib import Path
 
-from .. import _paths, effects, labels
+from .. import _paths, effects
+from ..errors import UsageError
 from . import schemas
 from .contracts import CORE, NAME_RE, RESERVED_IDS, official_claim
 from .manifest import MANIFEST_NAME, RANGE_EXAMPLE, reserved_id_message
@@ -207,13 +209,20 @@ def new(plugin_id, kind, parent=None):
         raise ValueError(f"--id: {reserved_id_message(plugin_id)}")
     if kind not in KINDS:
         raise ValueError(f"--kind accepts {', '.join(KINDS)}.")
-    parent_dir = Path(parent or ".").expanduser().resolve()
+    try:
+        parent_dir = Path(os.path.realpath(Path(parent or ".").expanduser()))
+    except RuntimeError:  # `~name` of an account that does not exist here: never a folder with that name
+        raise UsageError(
+            f"--path {parent}: could not expand the `~` (unknown user, or a user without a home folder). Use the full "
+            "path of the folder."
+        ) from None
     folder = parent_dir / plugin_id
     # `strict_lexists` looks at the name itself (it never follows the link, even a broken one): nothing
     # is ever written through a link planted at `--path`/<id>, and a folder (empty or not) already
     # there is never overwritten. A folder without permission raises the EACCES.
     if _paths.strict_lexists(folder):
-        raise ValueError(f"{labels.shown(folder)} already exists; choose another --id or another --path.")
+        where = "the folder of --path" if parent else "this folder"
+        raise ValueError(f"{plugin_id} already exists in {where}; choose another --id or another --path.")
     code = {"provider": PROVIDER, "route": ROUTE, "command": COMMAND, "exporter": EXPORTER}[kind]
     env = f"{plugin_id.upper()}_TOKEN"
     effects.mkdir(folder / "tests", parents=True)

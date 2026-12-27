@@ -60,14 +60,17 @@ STDERR_TAIL_MAX_CHARS = 600
 
 
 def stderr_tail(stderr, limit=6):
-    """Last `limit` non-empty stderr/detail lines, redacted, with folders by label, joined and capped.
+    """Last `limit` non-empty stderr/detail lines, redacted, with folders by label (a file that the person typed goes
+    as typed, `labels.keeping_typed`), joined and capped.
 
     Shared helper for CLI stderr/detail text (subprocess stderr, HTTP error bodies), so callers cannot drift
     apart on secrets, URLs, machine paths or how much is surfaced; every cut comes after the redaction.
     """
     # Redacted whole, before the split: a private key spans lines, and only its first line says what it is.
     lines = [line.strip() for line in redaction.redact(stderr or "", limit=None).splitlines() if line.strip()]
-    joined = " | ".join(labels.for_log(line, redaction.REDACT_LIMIT) for line in lines[-limit:])
+    joined = " | ".join(
+        labels.keeping_typed(line, lambda part: labels.for_log(part, redaction.REDACT_LIMIT)) for line in lines[-limit:]
+    )
     return joined[:STDERR_TAIL_MAX_CHARS]
 
 

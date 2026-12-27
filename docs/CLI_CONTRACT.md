@@ -59,7 +59,8 @@ The formats of the files that the CLI writes are in [SCHEMAS.md](SCHEMAS.md).
   client folder or `$GB_HOME` is outside the home folder. The exception is the path that the
   person typed, given back as they typed it: the `--project` of a refusal (a project that
   does not exist, that already exists or that is not a folder), the `--root` of `client add` (plus
-  `/<client>`) and `GB_RULES_FILE`. A suggested command line, in a message or in a field, is the other
+  `/<client>`), and the file or folder of `--file`, `--context-image`, `--full-preview-file`, `--path`, `--source`,
+  `GB_RULES_FILE` and `GB_BRIEF_FILE` in an error. A suggested command line, in a message or in a field, is the other
   exception: it names the program of this installation and the whole folder of `--project`, each argument quoted,
   so that it runs as written from any folder; a log line keeps neither path. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
   which are data that the machine uses (to open, to pass back as an argument), and the pinned paths of a
@@ -511,7 +512,8 @@ the key already exists: naming a file never creates the key (a command that only
 `status` on a locked folder, writes nothing in `$GB_HOME`). Without the key, the process uses one
 of its own, without writing it and without a warning, and that hash changes from one run to the
 next. In an I/O error, a file inside the `--project` that was typed (or a folder above it) is
-shown as the person typed it (`~/locked/proj/brolls`, `~/locked`).
+shown as the person typed it (`~/locked/proj/brolls`, `~/locked`), and so is the file or the folder of
+another option (`--file ~/Downloads/decisions.json`); what is inside that folder goes by its label when it has one.
 
 The key is created by the first line that needs it: if `$GB_HOME` does not exist yet, that line
 creates it (0700) only to hold `.log-salt`. When the key is a link (never followed), the folder is
