@@ -103,6 +103,8 @@ class MovedOriginalTests(unittest.TestCase):
             refused = run_cli("fetch", "--candidate", cid, project=new, expect=1)
             self.assertEqual("IO_ERROR", refused["error_code"])
             self.assertIn("`resolve --file`", refused["message"])
+            again = run_cli("preview", "--candidate", cid, "--start", "0", "--end", "1", project=new, expect=1)
+            self.assertEqual(("IO_ERROR", refused["message"]), (again["error_code"], again["message"]))
             found = run_cli("resolve", "--file", new / "original.mp4", project=new)
             self.assertEqual(cid, found["id"])
             self.assertEqual(str((new / "original.mp4").resolve()), found["local_path"])

@@ -11,6 +11,21 @@ from .media import image_preview, review_preview
 from .models import id_stem
 
 
+def original_digest(c):
+    """The hash of the working file of `c`; when the file is gone, the error says how to bring it back."""
+    src = c["local_path"]
+    try:
+        return digest(src)
+    except FileNotFoundError as exc:
+        fix = (
+            "if you moved it, run `resolve --file` with the new path and the same options as the first time, such as "
+            "--shot and --source-url; if the file has a new name and had no --title, add --title with the old name"
+            if c["provider"] == "local"
+            else "run `preview` again to bring the working copy back"
+        )
+        raise FileNotFoundError(exc.errno, f"the file is no longer there; {fix}", src) from exc
+
+
 def _check_auxiliary_files(c):
     """Refuse the frame of the person or the composition of `c` when it is gone or changed since `resolve`."""
     for name, option in (("context_image", "--context-image"), ("full_preview", "--full-preview-file")):
@@ -21,7 +36,7 @@ def _check_auxiliary_files(c):
         except FileNotFoundError as error:
             raise ValueError(
                 f"The file given with {option} is no longer where it was. "
-                "Put it back, or import it with another --shot and review it again."
+                "Put it back, or run `resolve` again with the new path and the same options as the first time."
             ) from error
         if changed:
             raise ValueError("The context/composition file changed. Import it with another --shot and review it again.")
@@ -29,7 +44,7 @@ def _check_auxiliary_files(c):
 
 def prepare_preview(ledger, c, start, end, config):
     src = c["local_path"]
-    if digest(src) != c["local_sha256"]:
+    if original_digest(c) != c["local_sha256"]:
         raise ValueError("The local original changed: import it again.")
     _check_auxiliary_files(c)
     if c.get("media", {}).get("kind") != "image":

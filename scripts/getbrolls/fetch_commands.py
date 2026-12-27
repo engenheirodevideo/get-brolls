@@ -11,6 +11,7 @@ from .errors import PrerequisiteError
 from .ledger import digest
 from .media import cut, probe, run
 from .models import id_stem, now, require_fetch
+from .previewing import original_digest
 from .rendering import render
 from .runtime import record_warning
 
@@ -39,20 +40,9 @@ def _sha256_prefix(value):
 
 def _fetch_local_source(c):
     """Confirm that the imported local original still matches the recorded hash."""
-    src = c["local_path"]
-    try:
-        found = digest(src)
-    except FileNotFoundError as exc:
-        fix = (
-            "if you moved it, run `resolve --file` with the new path and the same options as the first time, such as "
-            "--shot and --source-url; if the file has a new name and had no --title, add --title with the old name"
-            if c["provider"] == "local"
-            else "run `preview` again to bring the working copy back"
-        )
-        raise FileNotFoundError(exc.errno, f"the file is no longer there; {fix}", src) from exc
-    if found != c["local_sha256"]:
+    if original_digest(c) != c["local_sha256"]:
         raise ValueError("The local original changed: import it again and approve the new version.")
-    return src
+    return c["local_path"]
 
 
 def _fetch_routed_check_existing(ledger, c):
