@@ -11,6 +11,7 @@ import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import search_commands
+from getbrolls.errors import PrerequisiteError
 
 
 def _args(**changes):
@@ -86,6 +87,15 @@ class ContextFileTests(ResolveFixtureCase):
                 self.assertRaisesRegex(ValueError, f"^{option}: The picture cannot be read"),
             ):
                 search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
+
+    def test_a_missing_ffprobe_is_not_blamed_on_the_auxiliary_file(self):
+        """A `PrerequisiteError` is a `ValueError` too, and it is what gives the command its exit code 4."""
+        args = _args(context_image=str(self._file("frame.png")))
+        with (
+            patch.object(search_commands, "probe", side_effect=PrerequisiteError("ffprobe not found")),
+            self.assertRaisesRegex(PrerequisiteError, "^ffprobe not found"),
+        ):
+            search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
 
     def test_a_valid_context_image_is_recorded_with_its_hash_and_media(self):
         picture = self._file("screenshot.PNG", b"png-bytes")

@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from . import _paths, labels, logs
+from .errors import PrerequisiteError
 from .fetch_commands import fill_remote_metadata
 from .ledger import digest
 from .media import probe
@@ -426,6 +427,8 @@ def _resolve_context_files(c, args):
         c[field + "_sha256"] = digest(auxiliary)
         try:
             c[field + "_media"] = probe(auxiliary)
+        except PrerequisiteError:
+            raise  # a missing ffprobe belongs to the installation (exit 4), not to the file
         except ValueError as error:
             raise ValueError(f"{option}: {error}") from error
 
