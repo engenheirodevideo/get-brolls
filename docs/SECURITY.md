@@ -8,6 +8,16 @@ tags: [get-brolls]
 
 # Security and privacy
 
+## Report a vulnerability
+
+Send it through the repository's [private reporting form](https://github.com/engenheirodevideo/get-brolls/security/advisories/new). Say which version you used (`getbrolls --version`), what happens and how to reproduce it. The supported version is the latest release: fixes go into it, not into older ones.
+
+Do not open a public issue about a vulnerability, and leave secrets and client data out of the report. That form is the only private channel; there is no contact address.
+
+**Português:** relate uma vulnerabilidade pelo [formulário de relato privado do repositório](https://github.com/engenheirodevideo/get-brolls/security/advisories/new), com a versão usada e os passos para reproduzir. As correções saem só na versão mais nova. Não abra uma issue pública.
+
+## Trust and private data
+
 Do not commit `.env`, originals, private manifests or clients' review exports. Review the tree before you publish. The example server listens on localhost only. Do not distribute `.venv/`, `.tools/`, browser profiles, cookies or signed CDN pairs. The installers get the dependencies from the official registries.
 
 Projects/JSON are trusted local data. Do not run the skill as a public service that accepts arbitrary URLs, paths or manifests. The internal HTTP transport for APIs/downloads resolves and checks every IP before the connection, connects to the checked IPs without a second resolution, keeps the HTTPS certificate/hostname check and blocks redirects. It does not use automatic proxies from the environment/system. This protection is not network isolation for external processes such as yt-dlp, FFmpeg or the browser.
@@ -54,7 +64,7 @@ If the ACL cannot be applied (no `icacls.exe` in the system folder, a link in pl
 
 Only `icacls` is looked up by the absolute path of the system folder. The other external tools run by their plain name (`curl`, `ffmpeg` and `ffprobe`, when no `GB_FFMPEG_PATH`/`GB_FFPROBE_PATH` points to an executable) or are found with `shutil.which` (`git`, `npm`, `node`, `yt-dlp`, `deno`). On Windows, `CreateProcess` with a plain name and `shutil.which` look at the **current folder before** the `PATH`: a `curl.exe`, `ffmpeg.exe` or `git.exe` placed in the folder where you run the command wins over the system one. On macOS and Linux the current folder is not part of the search.
 
-This is documented as a residual risk, not as a protection: projects are trusted local data (see the start of this page), and exploiting it requires that someone has already written an executable to the folder where you run the command. Until 2.7, which will resolve each tool once to an absolute path without the current folder, run getbrolls from a folder that only you control (not from a downloaded or shared folder), or point `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_YTDLP_PATH` to the executable you installed. The other tools have no path variable: check that there is no `curl.exe`, `git.exe` or `npm.cmd` in the current folder.
+This is documented as a residual risk, not as a protection: projects are trusted local data (see [Trust and private data](#trust-and-private-data)), and exploiting it requires that someone has already written an executable to the folder where you run the command. Until 2.7, which will resolve each tool once to an absolute path without the current folder, run getbrolls from a folder that only you control (not from a downloaded or shared folder), or point `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_YTDLP_PATH` to the executable you installed. The other tools have no path variable: check that there is no `curl.exe`, `git.exe` or `npm.cmd` in the current folder.
 
 ## `getbrolls.toml` profile
 
@@ -172,5 +182,3 @@ of rights either: `ORIGEM.md` and `credits.md` carry only what the human recorde
 `permit` and the license that the core noted from the `fetch` route, each field on one
 line. A plugin call has no time limit: a plugin that hangs holds the
 command until Ctrl+C.
-
-To report vulnerabilities, look for **Security → Report a vulnerability** on GitHub. If the option is available, send the report privately. Otherwise, open a public issue with no technical detail, asking for a private channel for the report. Keep technical details, secrets and client data out of public issues. No contact address is assumed in this package.
