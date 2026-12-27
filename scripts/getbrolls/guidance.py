@@ -10,6 +10,7 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 # Legacy: occurrences that already existed in `_action` (body identical to the code before 2.6.0).
 
 from . import _paths, labels
+from .runtime import one_line
 
 # Steps with a command of their own, from the top of the ladder to the bottom.
 STEPS = (
@@ -60,6 +61,8 @@ TEMPLATES = {
     "roteiro-sync": "roteiro --action sync --project {project}",
     # Script without a valid review: the check shows the review.sha256 that `review` asks for.
     "roteiro-check": "roteiro --action check --project {project}",
+    # The other video that the person asked for in the Storyboard, by the link that they gave.
+    "resolve": "resolve --project {project} --url PUBLIC_URL",
 }
 
 
@@ -322,6 +325,68 @@ def _board_phrase(url):
     )
 
 
+def change_request_text(row):
+    """What the person asked for in the Storyboard about one shot, in their own words and on one line."""
+    link = f", with the link {one_line(row['suggestion'])}" if row.get("suggestion") else ""
+    return f"“{one_line(row['comment'])}”{link}"
+
+
+def _request_line(row):
+    beat = f" (beat {one_line(row['shot'])})" if row.get("shot") else ""
+    kind = ", another video" if row["state"] == "alternative" else ""
+    return f"“{one_line(row.get('title') or row['id'])}”{beat}{kind}: {change_request_text(row)}"
+
+
+def _change_request_command(state, row):
+    """The command that starts the work on this request; the agent changes in it what the person asked for."""
+    if row["state"] == "changes" and not row.get("image"):
+        step = "preview-reference" if row.get("fetch_only") else "preview"
+        command = command_for(step, state["project"], row["id"]) or ""
+        if row.get("start_s") is None:
+            return command
+        return command.replace("--start 0 --end 5", f"--start {row['start_s']} --end {row['end_s']}")
+    command = command_for("resolve" if row.get("suggestion") else "search", state["project"]) or ""
+    if row.get("suggestion"):
+        command = command.replace("PUBLIC_URL", _paths.quote_arg(row["suggestion"]))
+    return command + (f" --shot {_paths.quote_arg(row['shot'])}" if row.get("shot") and not row.get("retired") else "")
+
+
+def _change_request_how(row):
+    """How the agent answers the request, and what takes it out of the list."""
+    if row["state"] == "changes" and not row.get("image"):
+        return (
+            "generate its preview again with the range that the request asks for (the command has the current one), "
+            "look at the contact sheet and show the shot again"
+        )
+    why = "" if row["state"] == "alternative" else "a photo has no range to change: "
+    return f"{why}record the other one, generate its preview, show it, and then `reject` this one"
+
+
+def _change_request_action(state, requests, waiting):
+    """Step of the shots that the person sent back: the work is of the agent, and it comes before any new question."""
+    first, listed = requests[0], requests[:MAX_BLOCKED_LISTED]
+    rest = len(requests) - len(listed)
+    if len(requests) == 1:
+        asked = f"You asked for a change in the shot {_request_line(first)}. I will do it and show you the result."
+    else:
+        asked = "\n".join(
+            [
+                f"You asked for changes in {len(requests)} shots:",
+                *(f"- {_request_line(row)}" for row in listed),
+                *([f"- (+{rest} more, in `change_requests` of `status`)"] if rest else []),
+                "I will do them and show you the result.",
+            ]
+        )
+    return _action(
+        "change-request",
+        f"The person asked for a change in {len(requests)} shot(s), and that comes before any new question to them. "
+        f"For {first['id']}, {change_request_text(first)}: {_change_request_how(first)}.",
+        asked + (f" {waiting} more shot(s) still wait for your decision." if waiting else ""),
+        state,
+        command=_change_request_command(state, first),
+    )
+
+
 def _approve_action(state, pending=0):
     """Step of the human decision: the board when the page exists, the chat always."""
     board = bool(state.get("review_page"))
@@ -466,7 +531,8 @@ def _brief_status(state, counts):
     brief = state.get("brief")
     conflicts = list((brief or {}).get("conflicts") or [])
     if brief is None:
-        if _brief_still_helps(counts):
+        # What the person asked for in the Storyboard comes before the plan too: they already chose the shots.
+        if _brief_still_helps(counts) and not state.get("change_requests"):
             return {}, conflicts, _init_brief_action(state, counts)
         # No brief and the choice already made: the plan no longer changes anything, and repeating
         # "Before I search for anything" after the delivery would tell the person that nothing happened.
@@ -540,6 +606,17 @@ def _missing_beat_action(state, missing, busy):
     return None
 
 
+def _person_action(state, counts):
+    """Steps `change-request`/`approve`: what the person asked for first, and only then a question to them.
+
+    A shot that they sent back already has their answer: the next move there is of the agent.
+    """
+    requests = list(state.get("change_requests") or [])
+    if requests:
+        return _change_request_action(state, requests, counts["pending"] - sum(1 for row in requests if row["preview"]))
+    return _approve_action(state, counts["pending"]) if counts["pending"] > 0 else None
+
+
 def _pending_or_blocked_action(state, counts, brief):
     """Steps `approve`/`roteiro-sync`/`brief-blocked`, in the order in which they win over the others."""
     # A pending human decision wins over every work step of the agent, including
@@ -547,8 +624,9 @@ def _pending_or_blocked_action(state, counts, brief):
     # searching for more footage pushes the person toward a bigger pile instead of the mandatory
     # stop of the review, which is the central guard of this skill. Only the format
     # conflict goes first, because it invalidates the very decision that would be made.
-    if counts["pending"] > 0:
-        return _approve_action(state, counts["pending"])
+    action = _person_action(state, counts)
+    if action is not None:
+        return action
     if brief.get("roteiro_sync") and brief.get("roteiro_skeleton"):
         # The script still has the text of `roteiro new`: review and sync refuse it, and a search with it has no target.
         scenes = ", ".join(brief["roteiro_skeleton"])

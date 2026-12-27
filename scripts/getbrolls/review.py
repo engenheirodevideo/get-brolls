@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from . import _paths, json_read, logs
-from .models import approve, empty_output, now, pending_approval, signature
+from .models import approve, empty_output, now, pending_approval, shown_review, signature
 from .sdk import jsonschema, schemas
 
 _log = logs.get(__name__.rsplit(".", 1)[-1])
@@ -24,18 +24,32 @@ _log = logs.get(__name__.rsplit(".", 1)[-1])
 EPOCH_FIELDS = ("status", "by", "at", "revision")
 
 
-def review_epoch(candidate):
-    """Bind an exported decision to the approval/review it was based on."""
+# What the page can say about a shot.
+DECISION_STATES = ("pending", "approved", "changes", "alternative", "rejected")
+
+
+def _digest(parts):
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def _epoch_parts(candidate):
     approval = candidate["approval"]
-    return hashlib.sha256(
-        json.dumps(
-            [
-                {key: approval.get(key) for key in EPOCH_FIELDS},
-                candidate.get("review"),
-            ],
-            sort_keys=True,
-        ).encode()
-    ).hexdigest()
+    return [{key: approval.get(key) for key in EPOCH_FIELDS}, candidate.get("review")]
+
+
+def review_epoch(candidate):
+    """Bind an exported decision to the approval/review it was based on.
+
+    A page of 2.6.5 showed a shot rejected in the chat as pending, and the browser keeps what a page showed for
+    as long as the epoch is the same. That shot has an epoch of its own here, so that the kept "pending" does
+    not come back over the rejection.
+    """
+    parts = _epoch_parts(candidate)
+    if candidate["approval"]["status"] == "rejected":
+        review = candidate.get("review") or {}
+        if (review.get("state"), review.get("signature")) != ("rejected", signature(candidate)):
+            parts.append("rejected")
+    return _digest(parts)
 
 
 def legacy_review_epoch(candidate):
@@ -44,9 +58,7 @@ def legacy_review_epoch(candidate):
     A board exported before 2.4 carries that value; accepting it on import avoids
     discarding human decisions already made only because the formula changed.
     """
-    return hashlib.sha256(
-        json.dumps([candidate["approval"], candidate.get("review")], sort_keys=True).encode()
-    ).hexdigest()
+    return _digest([candidate["approval"], candidate.get("review")])
 
 
 def project_id(ledger):
@@ -248,19 +260,29 @@ def _stale_item_skip(item, c):
             "Shot " + c["id"] + " changed after you decided (range or source). "
             "Run `review` again and decide this one again.",
         )
-    if item.get("reviewEpoch") not in (review_epoch(c), legacy_review_epoch(c)):
+    # In the middle, the epoch that a page of 2.6.5 has for a shot rejected in the chat.
+    if item.get("reviewEpoch") in (review_epoch(c), _digest(_epoch_parts(c)), legacy_review_epoch(c)):
+        return None
+    # The same decision, and it was an import that recorded it: this file, or another save of the same page.
+    if item.get("state") in DECISION_STATES and _fields(item) == _fields(c.get("review") or {}) == _fields(
+        shown_review(c)
+    ):
         return (
-            "stale_epoch",
-            "The decision for shot " + c["id"] + " is from an earlier version of the collection: "
-            "something changed after you decided. Nothing was lost. "
-            "Run `review` again and confirm this shot.",
+            "already_imported",
+            "Shot " + c["id"] + " already has this decision on record: it was not recorded again, "
+            "and nothing has to be confirmed.",
         )
-    return None
+    return (
+        "stale_epoch",
+        "The decision for shot " + c["id"] + " is from an earlier version of the collection: "
+        "something changed after you decided. Nothing was lost. "
+        "Run `review` again and confirm this shot.",
+    )
 
 
 def _decision_fields_skip(c, state, comment, suggestion):
     """`(reason, detail)` if the state, comment or link of the item is invalid; otherwise `None`."""
-    if state not in ("pending", "approved", "changes", "alternative", "rejected"):
+    if state not in DECISION_STATES:
         return (
             "invalid_item",
             "Unknown decision for shot " + c["id"] + ". Use the Storyboard page "
@@ -296,14 +318,36 @@ def _decision_fields_skip(c, state, comment, suggestion):
     return None
 
 
-def _left_pending(c, state, comment, suggestion):
-    """True if the person did not touch the shot: still pending, with the comment and link already stored."""
-    stored = c.get("review") or {}
-    return (
-        (state, c["approval"]["status"], stored.get("state", "pending")) == ("pending", "pending", "pending")
-        and comment == stored.get("comment", "")
-        and suggestion == stored.get("suggestion", "")
-    )
+def _fields(decision):
+    """`(state, comment, link)` of a decision, read as the page reads and saves it.
+
+    The link belongs to the request for another video: the page leaves it out of every other state.
+    """
+    state, comment, link = (decision.get(key) for key in ("state", "comment", "suggestion"))
+    state = state if state in DECISION_STATES else "pending"
+    link = link if isinstance(link, str) and state == "alternative" else ""
+    return state, comment if isinstance(comment, str) else "", link
+
+
+def _given(item, c):
+    """What the page was given for this shot; a file without it is compared with what the project holds now."""
+    return item["review"] if isinstance(item.get("review"), dict) else shown_review(c)
+
+
+def _untouched(item, c):
+    """True if the person decided nothing about this shot on the page: it comes back as the page got it.
+
+    Every saved item carries in `review` what the page was given. A decision made and then taken back in the
+    same tab comes back like that too, but with a time (`updatedAt`): if an import recorded it in between, the
+    shot is not passed over, so that the person hears that the record still has it.
+    """
+    given = _given(item, c)
+    state, comment, link = _fields(given)
+    saved = (item.get("state"), item.get("comment", ""), item.get("suggestion", ""))
+    # A page of 2.6.5 sends the stored link back in every state.
+    if saved not in ((state, comment, link), (state, comment, given.get("suggestion"))):
+        return False
+    return not item.get("updatedAt") or (state, comment, link) == _fields(shown_review(c))
 
 
 def _apply_decision(c, state, by, rules):
@@ -331,8 +375,43 @@ def _apply_decision(c, state, by, rules):
         c["output"] = empty_output()
     else:
         c["approval"] = pending_approval()
+        # The reason of a rejection goes away with it, as in `invalidate_approval`.
+        c.pop("rejection", None)
         c["state"] = "awaiting_approval"
     return None
+
+
+def _record_item(item, c, by, rules, applied):
+    """Record in `c` what the person changed about it; return `(reason, detail)` if it cannot be recorded.
+
+    Only a state chosen on the page is a decision. With just a new comment or link, the approval or the
+    rejection stays as it was given: name, words, channel and date.
+    """
+    decision = item["state"] != _fields(_given(item, c))[0]
+    said = {
+        "state": item["state"] if decision else shown_review(c)["state"],
+        "comment": item.get("comment", ""),
+        "suggestion": item.get("suggestion", ""),
+    }
+    c["review"] = {**said, "by": by, "at": now(), "signature": signature(c)}
+    refused = _apply_decision(c, item["state"], by, rules) if decision else None
+    if refused is None:
+        applied.append({"id": c["id"], **said, "decision": decision})
+    return refused
+
+
+def _refuse_empty_import(skipped):
+    """Nothing was recorded: the command fails and says, item by item, what stopped each one."""
+    refused = [entry["detail"] for entry in skipped if entry["reason"] != "already_imported"]
+    known = len(skipped) - len(refused)
+    if not refused:
+        raise ValueError(
+            "There is nothing new to import: the decisions of this file are already on record in the project. "
+            "Nothing was recorded twice, and nothing has to be confirmed again. If something else was decided on "
+            "the page after that, save the decisions there again and repeat this command."
+        )
+    tail = f" Another {known} of this file {'was' if known == 1 else 'were'} already on record." if known else ""
+    raise ValueError("No decision could be imported. " + " ".join(refused) + tail)
 
 
 def _log_import_review(file_source, item_log, skipped):
@@ -379,41 +458,37 @@ def import_review(ledger, file, by, rules=None):
     changes = []
     skipped = []
     seen = set()
-    item_log = []
+    applied = []
+    unchanged = 0
     for item in items:
         _check_item_identity(item, seen)
         c = copy.deepcopy(ledger.get(item["id"]))
-        state = item.get("state")
-        comment = item.get("comment", "")
-        suggestion = item.get("suggestion", "")
-        skip = _stale_item_skip(item, c) or _decision_fields_skip(c, state, comment, suggestion)
-        # An untouched shot stays exactly as it is: a new review would change its epoch, and the page
-        # that is still open could not save a decision for it afterwards.
-        if skip is None and not _left_pending(c, state, comment, suggestion):
-            c["review"] = {
-                "state": state,
-                "comment": comment,
-                "suggestion": suggestion,
-                "by": by,
-                "at": now(),
-                "signature": signature(c),
-            }
-            skip = _apply_decision(c, state, by, rules)
+        # An untouched shot stays exactly as it is, even if it was decided elsewhere in the meantime: what the page
+        # was given is not a decision of whoever saves it.
+        if _untouched(item, c):
+            unchanged += 1
+            continue
+        skip = (
+            _stale_item_skip(item, c)
+            or _decision_fields_skip(c, item.get("state"), item.get("comment", ""), item.get("suggestion", ""))
+            or _record_item(item, c, by, rules, applied)
+        )
         if skip is not None:
             skipped.append({"id": c["id"], "reason": skip[0], "detail": skip[1]})
             continue
-        item_log.append((c["id"], state))
         changes.append(c)
-    if not changes:
-        # Nothing applied: the command fails and says, item by item, what stopped each one.
-        raise ValueError("No decision could be imported. " + " ".join(entry["detail"] for entry in skipped))
-    # Only what passed the whole validation reaches the disk, in a single record.
-    updates = {c["id"]: c for c in changes}
-    ledger.data["items"] = [updates.get(c["id"], c) for c in ledger.data["items"]]
-    ledger.save_many("import-review", changes)
-    _log_import_review(file_source, item_log, skipped)
+    if skipped and not changes:
+        _refuse_empty_import(skipped)
+    if changes:
+        # Only what passed the whole validation reaches the disk, in a single record.
+        updates = {c["id"]: c for c in changes}
+        ledger.data["items"] = [updates.get(c["id"], c) for c in ledger.data["items"]]
+        ledger.save_many("import-review", changes)
+    _log_import_review(file_source, [(row["id"], row["state"]) for row in applied], skipped)
     return {
         "imported": len(changes),
+        "applied": applied,
+        "unchanged": unchanged,
         "skipped": skipped,
         "by": by,
         "file": str(path),

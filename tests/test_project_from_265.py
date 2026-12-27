@@ -167,7 +167,10 @@ class ReadTests(FrozenProjectCase):
         self.assertEqual({DELIVERED}, stages["delivered"])
         self.assertEqual({DELIVERED}, stages["verified"])
         self.assertEqual({"beats": 5, "covered": 5, "missing": 0, "blocked": 0}, status["summary"]["brief"])
-        self.assertEqual("approve", status["summary"]["do"]["step"])
+        # The change that the person asked for on the page of 2.6.5 is the next step, in their words.
+        self.assertEqual("change-request", status["summary"]["do"]["step"])
+        self.assertIn(self.items()[CHANGES]["review"]["comment"], status["summary"]["do"]["for_human"])
+        self.assertEqual([CHANGES], [row["id"] for row in status["change_requests"]])
         self.assertEqual({"version": 1, "source": "project.json", "problem": None}, status["layout"])
         self.assertEqual((2, None, None), (status["references"], status["references_error"], status["rules_error"]))
         brief = self.gb("brief")
@@ -264,10 +267,13 @@ class ReviewTests(FrozenProjectCase):
 
     def test_decisions_saved_in_the_old_page_are_imported(self):
         # The newest file was saved by the 2.6.5 page and 2.6.5 never imported it.
-        self.assertEqual("pending", self.items()[CHANGES]["approval"]["status"])
+        before = self.items()
+        self.assertEqual("pending", before[CHANGES]["approval"]["status"])
         result = self.gb("import-review", "--by", "reviewer")
-        self.assertEqual((6, []), (result["imported"], result["skipped"]))
+        # On that page only one shot was decided again: the file has the other five as the page got them.
+        self.assertEqual((1, 5, []), (result["imported"], result["unchanged"], result["skipped"]))
         items = self.items()
+        self.assertEqual({CHANGES}, {ident for ident, c in items.items() if c != before[ident]})
         self.assertEqual(
             {**dict.fromkeys(APPROVED | {CHANGES}, "approved"), REJECTED: "rejected"},
             {ident: c["approval"]["status"] for ident, c in items.items()},
@@ -290,7 +296,7 @@ class ReviewTests(FrozenProjectCase):
         saved = self.base / "getbrolls-review.json"
         saved.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         result = self.gb("import-review", "--by", "reviewer", "--file", saved)
-        self.assertEqual((6, []), (result["imported"], result["skipped"]))
+        self.assertEqual((4, 2, []), (result["imported"], result["unchanged"], result["skipped"]))
         items = self.items()
         for ident, (state, comment) in chosen.items():
             with self.subTest(candidate=ident):

@@ -6,7 +6,7 @@ from . import logs
 from .config import CAP_EPSILON
 from .fetch_commands import _apply_fetch, preview_files, reference_poster
 from .inspect_commands import _validate_scan_flags, scan_candidate
-from .models import approve, empty_output, now, pending_approval, set_segment, signature
+from .models import approve, change_asked, empty_output, now, pending_approval, set_segment, signature
 from .rendering import render
 from .runtime import record_warning
 from .summaries import (
@@ -151,8 +151,9 @@ def approval_gate(c, rules, *, bulk, by_id):
     - in a batch only the preview written to disk counts; with a single ID, the thumbnail or the
       embed that a plugin source showed counts too (`docs/SDK.md`);
     - an approved item is left out of the batch, so that the batch does not sign again what is already valid;
-    - a rejected item is left out only of `--all`: the explicit ID, one or several, can approve a rejected
-      item again, and the batch without IDs never approves what the person dropped.
+    - a rejected item, or one with a change request that nobody answered yet, is left out only of `--all`: the
+      explicit ID, one or several, can approve it, and the batch without IDs never approves what the person
+      dropped or sent back.
     """
     from .rules import allowed
 
@@ -166,6 +167,9 @@ def approval_gate(c, rules, *, bulk, by_id):
     ]
     if not by_id:
         checks.append((_stage_status(c, "approval") == "rejected", "it was rejected by a human decision"))
+        checks.append(
+            (change_asked(c), "the person asked for a change in it; make the change, or approve it by its ID")
+        )
     if bulk:
         checks.append(
             (
@@ -219,7 +223,7 @@ def approve_all(ledger, args, rules, only=None):
     `only` is the list of IDs that the agent said it showed to the person: it approves
     exactly those, including one that had been rejected, and an unknown id is an
     error, never silence. Without `only` (`--all`), the target is every item with a preview and
-    without a valid approval, never a rejected one.
+    without a valid approval, never a rejected one or one that the person sent back.
     """
     approved, skipped = [], []
     wanted = list(only) if only else None

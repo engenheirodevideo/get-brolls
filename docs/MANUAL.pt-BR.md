@@ -268,7 +268,8 @@ getbrolls serve --stop --project /caminho/meu-video
 > É a **aprovação do cliente**. Primeira trava: sem ela, o corte final não sai.
 
 ```bash
-# import-review · traz o que você decidiu no Storyboard. --by fica registrado como quem aprovou.
+# import-review · traz o que você decidiu no Storyboard. --by fica registrado como quem decidiu.
+#   Só entra o que você mudou na página; o trecho em que você não mexeu fica com a decisão que já tinha.
 getbrolls import-review --by "Seu nome" --project /caminho/meu-video
 getbrolls import-review --file "/caminho/decisoes.json" --by "Seu nome" --project /caminho/meu-video
 

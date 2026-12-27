@@ -282,7 +282,8 @@
     const { index, id, previous } = last,
       held = document.activeElement === undoButton;
     // Only the decision goes back: the comment and the link may have been written after it.
-    Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });
+    // Going back is a choice of now: without its time, an import made in between would pass over this shot.
+    Object.assign(decisions[id], { state: previous.state, updatedAt: new Date().toISOString() });
     forget();
     persist();
     open(index);

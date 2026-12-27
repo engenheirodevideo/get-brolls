@@ -25,9 +25,10 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
-from getbrolls import bootstrap_steps, serve
+from getbrolls import bootstrap_steps, review, serve
+from getbrolls.candidate_commands import mark_rejected
 from getbrolls.ledger import Ledger
-from getbrolls.models import candidate, set_segment
+from getbrolls.models import approve, candidate, set_segment
 from getbrolls.rendering import render
 from getbrolls.review import import_review
 
@@ -395,7 +396,8 @@ class SaveTests(BrowserCase):
         )
         self.assertEqual(received, sent)
         result = import_review(Ledger(self.folder), None, "reviewer")
-        self.assertEqual((4, []), (result["imported"], result["skipped"]))
+        # The fourth shot was left pending: that is not a decision.
+        self.assertEqual((3, 1, []), (result["imported"], result["unchanged"], result["skipped"]))
         states = [c["approval"]["status"] for c in Ledger(self.folder).data["items"]]
         self.assertEqual(["approved", "rejected", "pending", "pending"], states)
 
@@ -483,6 +485,60 @@ class SaveTests(BrowserCase):
         result = import_review(Ledger(self.folder), None, "reviewer")
         self.assertEqual((3, ["local:one"]), (result["imported"], [row["id"] for row in result["skipped"]]))
         self.assertEqual({"approved"}, {c["approval"]["status"] for c in Ledger(self.folder).data["items"]})
+
+    def test_a_decision_undone_after_the_import_is_named_and_not_passed_over(self):
+        save = 'page.click("#export-review"); await page.until(() => page.text(".export-done"));'
+        self.steps(f"""page.click('[data-decision="approved"]'); {save}""")
+        import_review(Ledger(self.folder), None, "reviewer")
+        self.steps(f"""page.click("#undo-decision"); page.click(page.card(1, "approved")); {save}""", same_tab=True)
+        result = import_review(Ledger(self.folder), None, "reviewer")
+        self.assertEqual(
+            (1, [("local:one", "stale_epoch")]),
+            (result["imported"], [(row["id"], row["reason"]) for row in result["skipped"]]),
+        )
+
+
+class ChatDecisionTests(BrowserCase):
+    """What was decided in the chat before the page was opened."""
+
+    def decided_in_the_chat(self):
+        mark_rejected(self.ledger.get("local:two"), "wrong colors")
+        approve(self.ledger.get("local:three"), "reviewer", "chat", "the scene is good")
+        self.ledger.save_many("fixture", self.ledger.data["items"])
+        render(self.ledger)
+        return {name: Ledger(self.folder).get(f"local:{name}") for name in ("two", "three")}
+
+    def save_one(self, before=""):
+        """Approve the first shot, save, import with another name; return what the page showed before that."""
+        seen = self.steps(f"""
+            {before}
+            const states = page.states();
+            page.click('[data-decision="approved"]');
+            page.click("#export-review");
+            await page.until(() => page.text(".export-done"));
+            return states;
+        """)
+        result = import_review(Ledger(self.folder), None, "reviewer-2")
+        self.assertEqual((1, 3, []), (result["imported"], result["unchanged"], result["skipped"]))
+        return seen
+
+    def test_the_page_shows_it_and_saving_another_shot_leaves_it_alone(self):
+        before = self.decided_in_the_chat()
+        self.assertEqual(["pending", "rejected", "approved", "pending"], self.save_one())
+        self.assertEqual(before, {name: Ledger(self.folder).get(f"local:{name}") for name in before})
+
+    def test_what_a_page_of_2_6_5_left_in_the_browser_does_not_hide_a_rejection(self):
+        """That page showed the shot as pending, and the browser still has it like that."""
+        before = self.decided_in_the_chat()
+        old = json.dumps(review._digest(review._epoch_parts(before["two"])))
+        seen = self.save_one(f"""
+            const key = localStorage.key(0), kept = JSON.parse(localStorage.getItem(key));
+            Object.assign(kept["local:two"], {{ state: "pending", reviewEpoch: {old} }});
+            localStorage.setItem(key, JSON.stringify(kept));
+            await page.load();
+        """)
+        self.assertEqual("rejected", seen[1])
+        self.assertEqual(before, {name: Ledger(self.folder).get(f"local:{name}") for name in before})
 
 
 class KeyboardAndScreenReaderTests(BrowserCase):

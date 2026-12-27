@@ -135,6 +135,26 @@ def set_segment(c, start, end):
     return c
 
 
+def shown_review(c):
+    """The decision that the project holds for `c`: what the page shows, and what an import compares with.
+
+    `approval` decides the state, whichever channel it came through; the review adds the comment and the link,
+    and the state of a shot that is neither approved nor rejected while it is still about this same range.
+    """
+    review = c.get("review") or {}
+    status = c["approval"]["status"]
+    if status == "rejected" or (status == "approved" and c["approval"].get("signature") == signature(c)):
+        state = status
+    else:
+        state = review.get("state", "pending") if review.get("signature") == signature(c) else "pending"
+    return {**review, "state": state}
+
+
+def change_asked(c):
+    """Did the person ask for a change in this shot, or for another video, with no decision after that?"""
+    return shown_review(c)["state"] in ("changes", "alternative")
+
+
 def approve(c, by, channel="storyboard", statement=None):
     """Record the human decision already received, saying which channel it came through."""
     if c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image":

@@ -76,8 +76,10 @@ class StoryboardJourney(JourneyCase):
         stale = self.exported({FIRST: "approved"})
         self.gb("preview", "--candidate", FIRST, "--start", 1, "--end", 3)
         self.save(stale)
-        skipped = self.gb("import-review", "--by", "reviewer")["skipped"]
-        self.assertEqual([(FIRST, "signature_mismatch")], [(row["id"], row["reason"]) for row in skipped])
+        # The other shot of the page was left pending: with the only decision out, nothing was imported.
+        refused = self.gb("import-review", "--by", "reviewer", expect=1)
+        self.assertEqual("INVALID_DATA", refused["error_code"])
+        self.assertIn(f"Shot {FIRST} changed after you decided", refused["error"])
         self.assertEqual("pending", self.item(FIRST)["approval"]["status"])
         self.permit(FIRST)
         self.assertIn("There is no valid human approval", self.gb("fetch", "--candidate", FIRST, expect=1)["error"])

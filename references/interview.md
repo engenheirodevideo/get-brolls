@@ -79,7 +79,7 @@ Each checkpoint fits in a few lines and ends in a closed question. Do not repeat
 - "Approve all, or which ones?"
 - Approve exactly the IDs that you showed: `approve --candidate ID1 --candidate ID2 --by NAME --channel chat --statement "exact words"`.
 - Use `--all` only when all the candidates with a preview were shown: it takes what is on disk, including what you dropped without rejecting.
-- A rejected ID that gets into the list comes back approved and loses the reason it was dropped; `--all` never approves a rejected one.
+- A rejected ID that gets into the list comes back approved and loses the reason it was dropped; `--all` never approves a rejected one, or one that the person sent back in the Storyboard and that was not redone yet.
 - Silence is never approval. When someone else reviews, prefer the Storyboard (`review` + `import-review --by NAME`).
 
 ## Library across projects

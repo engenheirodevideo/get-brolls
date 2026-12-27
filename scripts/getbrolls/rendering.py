@@ -8,7 +8,7 @@ import html
 from datetime import date
 from pathlib import Path
 
-from .models import signature
+from .models import shown_review, signature
 from .review import review_epoch
 from .runtime import one_line
 
@@ -277,16 +277,8 @@ def _render_item_record(c, source, p, context):
         "creator": c.get("creator", {}).get("name"),
         "poster": p,
         "context_poster": context,
-        "review": (
-            {**c.get("review", {}), "state": "approved"}
-            if c["approval"]["status"] == "approved" and c["approval"].get("signature") == signature(c)
-            else {
-                **c.get("review", {}),
-                "state": c.get("review", {}).get("state", "pending")
-                if c.get("review", {}).get("signature") == signature(c)
-                else "pending",
-            }
-        ),
+        # What the page was given: every saved file brings it back, and only a difference from it is a decision.
+        "review": shown_review(c),
         "reviewEpoch": review_epoch(c),
     }
 

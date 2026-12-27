@@ -29,7 +29,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" import-review --by "NAME OF THE PE
 
 Without `--file`, it picks the most recent file in `brolls/reviews/` on its own. `--by` is the real name of whoever decided: never yours, never "user".
 
-5. The response lists what was applied, and `skipped[]` has the reason for each skipped item (`signature_mismatch` = the range or the source changed after the decision; `stale_epoch` = the approval or review on record changed after that page was generated; `invalid_item` = the shot cannot take that decision yet, for example an approval with no preview, and `detail` says what to do). Tell the person which ones were skipped and generate the preview again for those that need it.
+5. `summary.line` and `applied[]` say what was recorded: the shot, its `state`, the `comment` and the `suggestion` (a link). `unchanged` counts the shots that the person left alone: they keep the decision that they had, and a shot left pending is not a decision. Then **do what they asked for before you ask for any other decision**: for `changes`, generate the preview again with the range that the comment asks for; for `alternative`, record the other video (`resolve --url` with their link, or a new `search`), preview it and `reject` the old one. `status` lists the same requests in `change_requests` until each one is answered.
+
+   `skipped[]` has the reason for each skipped item (`signature_mismatch` = the range or the source changed after the decision; `stale_epoch` = the approval or review on record changed after that page was generated; `already_imported` = an earlier import already recorded this same decision, nothing to do; `invalid_item` = the shot cannot take that decision yet, for example an approval with no preview, and `detail` says what to do). Tell the person which ones were skipped and generate the preview again for those that need it.
 
 6. Stop the server when you finish:
 
