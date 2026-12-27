@@ -454,7 +454,8 @@ The provenance record that the person reads to decide (`ORIGEM.md`,
   a loose address comes out as text. Periods, commas, hyphens and colons stay
   as they are, so an ordinary title comes out identical. In the text of a
   built-in source, only what opens an image, a link or a tag is escaped
-  (`` \ [ ] < ``).
+  (`` \ [ ] < ``); in an address it is percent-encoded, so that the link still
+  works.
 
 An exception raised inside `search`, `resolve`, `refresh` or `Route.prepare` never takes down
 the CLI: it becomes a `ProviderError` with the message `Plugin <id>: ...`, and the search

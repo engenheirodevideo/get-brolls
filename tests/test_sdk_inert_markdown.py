@@ -101,6 +101,38 @@ class InertPluginMarkdownTests(unittest.TestCase):
             self.assertIn("; I saw the [source page]", text)
         self.assertIn(r'- Title at the source: Clip \<img src="https://tracker.example/p.gif"> \[Verified', origin)
 
+    def test_a_builtin_address_with_brackets_stays_a_working_link(self):
+        """A backslash inside an address would become part of the link."""
+        c = fetched("a", "Clip")
+        c["source_url"] = "https://example.org/?news[id]=5"
+        c["rights"]["license_url"] = "https://example.org/terms?page[0]=1"
+        c["rights"]["evidence"] = [
+            "https://example.org/terms?page[0]=1",
+            "https://example.org/a[b] ![x](https://t.example)",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = project(tmp, [c])
+            render(ledger)
+            credit_text = (ledger.root / "credits.md").read_text(encoding="utf-8")
+        for text in (delivery.render_origin(c, "a.mp4"), credit_text):
+            lines = text.splitlines()
+            self.assertIn("- Source: https://example.org/?news%5Bid%5D=5", lines)
+            self.assertIn("- License URL: https://example.org/terms?page%5B0%5D=1", lines)
+            evidence = (
+                r"https://example.org/terms?page%5B0%5D=1; https://example.org/a%5Bb%5D !\[x\](https://t.example)"
+            )
+            self.assertIn("- Evidence: " + evidence, lines)
+
+    def test_a_tag_right_after_a_builtin_address_is_not_live(self):
+        """Many viewers take everything up to a blank or a `<` as a bare address, a backslash included."""
+        c = fetched("a", "Clip www.example.org<img src=x> and http://example.org/a\u00a0<img src=x>")
+        c["creator"]["name"] = "HTTPS://example.org/<img src=x>"
+        c["source_url"] = "https://example.org/<img/src=x>"
+        text = delivery.render_origin(c, "a.mp4")
+        self.assertIn("- Source: https://example.org/%3Cimg/src=x>", text.splitlines())
+        live = re.sub(r"\\.", "", re.sub(r"(?i)(?:https?://|www\.)[^ \n<]*", "", text))
+        self.assertNotIn("<", live)
+
     def test_ordinary_builtin_text_is_unchanged(self):
         title = "Título (oficial) | parte #2 ~ 100% *live* `a_b` = $5 {x} > y! www.example.org"
         c = fetched("a", title)

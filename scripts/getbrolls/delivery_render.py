@@ -100,8 +100,10 @@ def plugin_label(c):
 # colon stay as they are: the text is still readable when pasted into a description.
 _MARKDOWN_SIGNIFICANT = re.compile(r"([\\`*_\[\]()<>!|%~=#${}])")
 # In the text of a built-in source, only what opens an image, a link or a tag (and the backslash that would undo the
-# escape): an ordinary title comes out as it is.
-_MARKDOWN_ACTIVE = re.compile(r"([\\\[\]<])")
+# escape): an ordinary title comes out as it is. A bare address, from its `://` or `www.` to the next blank, takes a
+# backslash as part of itself: there the same characters go percent-encoded.
+_MARKDOWN_ACTIVE = re.compile(r"(?i)(?P<address>(?:://|www\.)[^ ]*)|[\\\[\]<]")
+_ADDRESS_ACTIVE = str.maketrans({char: f"%{ord(char):02X}" for char in "\\[]<"})
 # Autolink without `<>`: only the trigger is broken (`https\://`, `www\.`).
 _AUTOLINK_SCHEME = re.compile(r"://")
 _AUTOLINK_WWW = re.compile(r"(?i)\b(www)\.")
@@ -115,15 +117,21 @@ _PLUGIN_EVIDENCE_PREFIXES = (
 )
 
 
+def _escape_active(match):
+    """What `_MARKDOWN_ACTIVE` found, without effect in Markdown/HTML."""
+    return match[0].translate(_ADDRESS_ACTIVE) if match["address"] else "\\" + match[0]
+
+
 def inert(value, plugin):
     """`value` on one line with its Markdown/HTML escaped by a backslash: a title with `<img>` or
     `[link](url)` comes out as text in ORIGEM.md/credits.md, never as a remote image or a link.
 
     From a plugin (`plugin` is not `None`), every character that Markdown/HTML interprets is escaped,
-    `**bold**` included; from a built-in source, only what opens an image, a link or a tag."""
+    `**bold**` included; from a built-in source, only what opens an image, a link or a tag, and
+    its address stays a working link."""
     text = one_line(value)
     if plugin is None:
-        return _MARKDOWN_ACTIVE.sub(r"\\\1", text)
+        return _MARKDOWN_ACTIVE.sub(_escape_active, text)
     text = _MARKDOWN_SIGNIFICANT.sub(r"\\\1", text)
     text = _AUTOLINK_SCHEME.sub(r"\\://", text)
     return _AUTOLINK_WWW.sub(r"\1\\.", text)
