@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 # The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _media import skip_unless_ffmpeg
 from _paths import ROOT
 
 from getbrolls import providers, runtime, social
@@ -507,6 +509,29 @@ class HelperRuntimeTests(unittest.TestCase):
                 self.assertIn(f"ERROR: {name} must be", result.stderr)
                 self.assertEqual("", args)
                 self.assertFalse(output.exists())
+
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
+    @skip_unless_ffmpeg
+    def test_contact_helper_shows_the_frame_of_the_time_that_it_lists(self):
+        """Five frames of a video that gets brighter ten times a second, in a grid of 2 x 3: the last cell is empty."""
+        result, _, output, args = self.run_contact("0.4", "2")
+        self.assertIn("cell  4 = 0:01.60", result.stdout)
+        # The fake FFmpeg wrote its arguments; the real one runs here with the same filter, but for the numbers.
+        filters = re.sub(r"(,pad=.*)?,?drawtext=[^,]*", "", args.split("-vf\n")[1].split("\n")[0]).replace(",,", ",")
+        source = output.with_name("source.mkv")
+        shades = "color=black:s=64x64:r=25:d=5,format=gray,geq=lum='40+10*floor(10*T+0.01)'"
+        ffmpeg = ["ffmpeg", "-v", "error", "-y"]
+        subprocess.run([*ffmpeg, "-f", "lavfi", "-i", shades, "-c:v", "ffv1", str(source)], check=True)
+        asked = ["-i", str(source), "-t", "2", "-vf", filters, "-frames:v", "1", str(output)]
+        subprocess.run([*ffmpeg, *asked], check=True)
+        shown = []
+        for at in range(6):
+            dot = f"crop=2:2:{250 + at % 2 * 490}:{250 + at // 2 * 490},format=gray"
+            asked = [*ffmpeg, "-i", str(output), "-vf", dot, "-f", "rawvideo", "-"]
+            shown.append(subprocess.run(asked, check=True, capture_output=True).stdout[0])
+        for at, shade in enumerate((40, 80, 120, 160, 200)):
+            self.assertAlmostEqual(shade, shown[at], delta=4, msg=str(shown))
+        self.assertLess(shown[5], 20, shown)
 
 
 class InstallerTests(unittest.TestCase):

@@ -31,7 +31,6 @@ tosec(){ awk -F: '{ s=0; for(i=1;i<=NF;i++) s=s*60+$i; printf "%.3f", s }' <<<"$
 ss=$(tosec "$start"); es=$(tosec "$end")
 dur=$(awk "BEGIN{printf \"%.3f\", $es-$ss}")
 nframes=$(awk "BEGIN{n=int($dur/$interval + 0.9999); if(n<1)n=1; print n}")
-fps=$(awk "BEGIN{printf \"%.6f\", 1/$interval}")
 rows=$(awk "BEGIN{print int(($nframes + $cols - 1)/$cols)}")
 
 FONT="${GB_FONT_FILE:-}"
@@ -69,8 +68,11 @@ printf '%s\n[%s]  %s  window %s-%s' "$title" "$id" "" "$start" "$end" > "$tf"
 cell="drawtext=fontfile=${FONT}:text='%{n}':x=8:y=8:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6,"
 banner=",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile=${FONT}:textfile=${tf}:x=16:y=12:fontsize=26:fontcolor=white:line_spacing=8:expansion=none"
 
+# Each cell is the frame on screen at its time in the list below: by default `fps` takes the one half a step later.
+# `trim`: without it, the empty cells of the last row show what comes after the window.
+sample="fps=1/${interval}:start_time=0:round=up,trim=end_frame=${nframes}"
 ffmpeg -y -hide_banner -loglevel error -ss "$ss" -i "$url" -t "$dur" \
-  -vf "fps=${fps},scale=480:-2,${cell}tile=${cols}x${rows}:padding=10:margin=10:color=0x111111${banner}" \
+  -vf "${sample},scale=480:-2,${cell}tile=${cols}x${rows}:padding=10:margin=10:color=0x111111${banner}" \
   -frames:v 1 "$out"
 rm -f "$tf"
 trap - EXIT

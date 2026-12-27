@@ -289,19 +289,11 @@ def clock(seconds):
     return f"{int(minutes)}:{rest:04.1f}"
 
 
-def frame_times(start, end, n):
-    """Source timestamps of the `n` frames that `sampled` takes: bin starts."""
+def frame_times(start, end, n, first=0.0):
+    """Source timestamps of the `n` frames of a sheet: bin starts, and never before `first`, the time from `start` to
+    the first picture of the range."""
     step = (end - start) / n
-    return [round(start + i * step, 3) for i in range(n)]
-
-
-def sampled(n, span):
-    """Filter that takes `n` frames of `span` seconds, each one the frame on screen at its time in `frame_times`.
-
-    `round=up`: by default `fps` takes the frame nearest to the middle of the step, half a step after the label.
-    `trim`: `fps` repeats the last frame up to the end that the file declares, which may be hours later.
-    """
-    return f"fps={n / span}:start_time=0:round=up,trim=end_frame={n}"
+    return [round(start + max(i * step, first), 3) for i in range(n)]
 
 
 # Transfer functions of HDR video: PQ (HDR10, HDR10+, Dolby Vision) and HLG.
@@ -377,6 +369,8 @@ EVEN_SIZE = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 # In a `loose` container (MPEG-TS and PS, AVI, FLV, Ogg...) a seek may land after the keyframe and lose the start of the
 # range: it seeks this much earlier, or more when there is no keyframe in between, and decodes the rest up to `start`.
 SEEK_MARGIN_S = 30.0
+# The times of `frame_times` have three decimals: a frame that begins less than this after one is the one of that time.
+_LABEL_ROUNDING_S = 0.0005
 # Two times closer than this are the same frame: the containers round them.
 _SAME_FRAME_S = 0.001
 # A frame that stays longer than this on screen (screen recordings, slides) is held: without that, the clip starts
@@ -502,7 +496,12 @@ def _hold_filters(rate, length):
         known = _HOLD_RATES[0] <= int(above) / int(below) <= _HOLD_RATES[1]
     except (ValueError, ZeroDivisionError):
         known = False
-    return f"fps={rate if known else _HOLD_RATE},tpad=stop_mode=clone:stop_duration={_seconds(length)},"
+    # `round=up` gives each output frame what the source shows at its time: by default `fps` may show the next picture
+    # half a frame early, after the end of the range. With `settb` the range begins and ends at its exact times.
+    return (
+        f"setpts=PTS-{_LABEL_ROUNDING_S}/TB,fps={rate if known else _HOLD_RATE}:round=up,"
+        f"tpad=stop_mode=clone:stop_duration={_seconds(length)},settb=AVTB,"
+    )
 
 
 def _window(src, start, end, *, limits=(), whole=True):
@@ -555,6 +554,39 @@ def _range_input(window, src):
         [*seek, "-t", _seconds(window.skip + window.span), "-i", str(src)],
         window.hold + (trim if starts or window.hold else ""),
     )
+
+
+# What `metadata=mode=print` says about the only frame that it prints.
+_FIRST_PICTURE = re.compile(r"pts_time:(-?[\d.]+(?:e-?\d+)?)")
+
+
+def _sampled(window, src, n):
+    """(input arguments, video filters) that take `n` frames evenly spread in `window`, each one the frame on screen at
+    its time in `frame_times`. The run prints when the first picture begins, for `_first_picture`."""
+    seek, starts = window.clock()
+    covered = _seconds(window.skip + window.span)
+    filters = (
+        # The last frame stays on screen when the picture ends before the range does.
+        f"tpad=stop_mode=clone:stop_duration={covered}",
+        # AVI counts time in frames: too coarse to say what is on screen between two of them.
+        "settb=AVTB",
+        # With `hold`, the frame on screen at the start begins before it. In the other files the clip opens with the
+        # next one, so the sheet does too, and the first label is the time of that frame.
+        *([f"trim=start={_seconds(starts)}"] if starts and not window.hold else ()),
+        f"setpts=round(PTS-({_seconds(starts)}+{_LABEL_ROUNDING_S})/TB)",
+        "metadata=mode=add:key=first:value=1:enable='eq(n,0)'",
+        "metadata=mode=print:file=-:enable='eq(n,0)'",
+        # `round=up`: by default `fps` takes the frame nearest to the middle of the step, half a step after the label.
+        f"fps={n / window.span}:start_time=0:round=up",
+        f"trim=end_frame={n}",
+    )
+    return [*seek, "-t", covered, "-i", str(src)], ",".join(filters)
+
+
+def _first_picture(printed):
+    """From the start of the range to its first picture, in seconds, as the run of `_sampled` printed it."""
+    found = _FIRST_PICTURE.search(printed or "")
+    return max(0.0, float(found[1]) + _LABEL_ROUNDING_S) if found else 0.0
 
 
 _PICTURE_LOST = (
@@ -657,7 +689,7 @@ def cut(src, dst, start, end):
 
 
 def preview(src, dst, start, end):
-    source, first = _range_input(_window(src, start, end), src)
+    source, sampled = _sampled(_window(src, start, end), src, 4)
     run(
         [
             "ffmpeg",
@@ -666,7 +698,7 @@ def preview(src, dst, start, end):
             "-y",
             *source,
             "-vf",
-            f"{first}{sampled(4, end - start)},{SQUARE_PIXELS},scale=480:-2,tile=2x2",
+            f"{sampled},{SQUARE_PIXELS},scale=480:-2,tile=2x2",
             "-frames:v",
             "1",
             str(dst),
@@ -697,10 +729,9 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
     # Stage every output before replacing any prior preview.
     with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage_dir, _reading(src, start, end):
         stage = Path(stage_dir)
-        poster = stage / "poster.jpg"
-        sheet = stage / "sheet.jpg"
-        gif = stage / "preview.gif"
-        source, trim = _range_input(_window(src, start, end), src)
+        poster, sheet, gif = (stage / name for name in ("poster.jpg", "sheet.jpg", "preview.gif"))
+        window = _window(src, start, end)
+        source, trim = _range_input(window, src)
         base = ["ffmpeg", "-v", "error", "-y", *source]
         scale = f"{trim}{SQUARE_PIXELS},scale='min(360,iw)':-2:flags=lanczos"
         run([*base, "-vf", scale, "-frames:v", "1", str(poster)])
@@ -748,12 +779,13 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
                 "fontcolor=white:line_spacing=8:expansion=none"
             )
         # Sample one frame per bin start across the whole interval, never only its head.
-        run(
+        source, sampled = _sampled(window, src, n)
+        printed = run(
             [
-                *base,
+                *("ffmpeg", "-v", "error", "-y", *source),
                 "-vf",
                 (
-                    f"{trim}{sampled(n, end - start)},{SQUARE_PIXELS},scale=480:-2:flags=lanczos,{cell}"
+                    f"{sampled},{SQUARE_PIXELS},scale=480:-2:flags=lanczos,{cell}"
                     f"tile={cols}x{rows}:nb_frames={n}:padding=10:margin=10:color=0x111111{banner}"
                 ),
                 "-frames:v",
@@ -765,7 +797,7 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             "poster_path": "previews/" + stem + "-poster.jpg",
             "contact_sheet_path": "previews/" + stem + "-sheet.jpg",
             "gif_path": None,
-            "frame_times_s": frame_times(src_start, src_end, n),
+            "frame_times_s": frame_times(src_start, src_end, n, _first_picture(printed)),
             "sheet_grid": [cols, rows],
             "sheet_labels": bool(font),
             "config": dict(config),
@@ -778,7 +810,8 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             colors = config["colors"]
             # `full`: `diff` may leave out the colors of what appears over a still picture, and it does not show.
             filt = (
-                # The second `trim`, as in `sampled`: the GIF ends with the range.
+                # The second `trim`: `fps` repeats the last frame up to the end that the file declares, which may be
+                # hours later, and the GIF ends with the range.
                 f"{trim}fps={fps},trim=duration={_seconds(end - start)},"
                 f"{SQUARE_PIXELS},scale='min({w},iw)':-2:flags=lanczos,split[a][b];"
                 f"[a]palettegen=max_colors={colors}:stats_mode=full[p];"
@@ -822,13 +855,10 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
     relative = "previews/" + stem + "-scan.jpg"
     # Only the frame on screen at `start`: listing a long video to its end would cost more than the scan itself.
     window = _window(src, start, start + 2 * _HELD_FRAME_S, whole=False)._replace(span=span)
-    if not start:
-        # Nothing is on screen before the first frame.
-        window = window._replace(hold="")
-    source, trim = _range_input(window, src)
+    source, sampled = _sampled(window, src, n)
     with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage, _reading(src, start, start + span):
         sheet = Path(stage) / "scan.jpg"
-        run(
+        printed = run(
             [
                 "ffmpeg",
                 "-v",
@@ -837,8 +867,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
                 *source,
                 "-vf",
                 (
-                    f"{trim}{sampled(n, span)},tpad=stop_mode=clone:stop={n},{SQUARE_PIXELS},"
-                    "scale=240:-2:flags=lanczos,"
+                    f"{sampled},{SQUARE_PIXELS},scale=240:-2:flags=lanczos,"
                     f"tile={cols}x{rows}:nb_frames={n}:padding=6:margin=6:color=0x111111"
                 ),
                 "-frames:v",
@@ -856,7 +885,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
         "span_s": round(span, 3),
         "every_s": round(span / n, 3),
         "frames": n,
-        "frame_times_s": frame_times(start + source_offset, start + source_offset + span, n),
+        "frame_times_s": frame_times(start + source_offset, start + source_offset + span, n, _first_picture(printed)),
     }
 
 

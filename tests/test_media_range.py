@@ -1,5 +1,6 @@
 """The range of a clip and of its previews, compared frame by frame with the source, in many kinds of file."""
 
+import bisect
 import itertools
 import json
 import subprocess
@@ -54,6 +55,49 @@ def cell(path, at, across, down):
     dot = ffmpeg("-i", path, "-vf", f"crop=2:2:{x}:{y},format=gray", "-frames:v", "1", "-f", "rawvideo", "-")[0]
     # A JPG uses the whole scale from 0 to 255, and a video goes from 16 to 235.
     return round(dot * 219 / 255 + 16) - 20
+
+
+# The number of each frame in 16 squares, white for a bit that is 1: exact after any compression.
+WHITE = 127
+CODED = "color=c=black:s=64x64:r={rate}:d={seconds},format=yuv420p,geq=lum='{squares}':cb=128:cr=128"
+SQUARES = "if(bitand(N,pow(2,floor(X/16)+4*floor(Y/16))),235,16)"
+
+
+def coded(path, *codec, rate: float | str = RATE, seconds=6.0, choose=""):
+    """A video whose frames carry their exact number; `choose` leaves some of them out."""
+    shown = CODED.format(rate=rate, seconds=seconds, squares=SQUARES) + choose
+    ffmpeg("-f", "lavfi", "-i", shown, "-fps_mode", "passthrough", *(codec or H264), path)
+    return path
+
+
+def codes(path):
+    """The number of every frame of a `coded` video."""
+    small = "scale=4:4:flags=area,format=gray"
+    dots = ffmpeg("-i", path, "-map", "0:v:0", "-fps_mode", "passthrough", "-vf", small, "-f", "rawvideo", "-")
+    frames_of = (dots[at : at + 16] for at in range(0, len(dots), 16))
+    return [sum((dot > WHITE) << bit for bit, dot in enumerate(frame)) for frame in frames_of]
+
+
+def cell_codes(path, count, side, gap):
+    """The number of the frame in each cell of a sheet of a `coded` video, with 4 columns of `side` pixels."""
+    dots = ffmpeg("-i", path, "-vf", "format=gray", "-f", "rawvideo", "-")
+    columns, square = min(4, count), side // 4
+    width = columns * (side + gap) + gap
+    found = []
+    for at in range(count):
+        left, top = (gap + place * (side + gap) + square // 2 for place in (at % columns, at // columns))
+        places = ((top + bit // 4 * square) * width + left + bit % 4 * square for bit in range(16))
+        found.append(sum((dots[place] > WHITE) << bit for bit, place in enumerate(places)))
+    return found
+
+
+def shown_times(path):
+    """When each frame of a video begins, counted from the start of the file, as FFmpeg counts it."""
+    asked = "frame=best_effort_timestamp_time:format=start_time"
+    args = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", asked, "-of", "json", str(path)]
+    found = json.loads(subprocess.run(args, check=True, capture_output=True).stdout)
+    start = float(found["format"]["start_time"])
+    return [float(frame["best_effort_timestamp_time"]) - start for frame in found["frames"]]
 
 
 class RangeCase(unittest.TestCase):
@@ -140,7 +184,8 @@ class ContentNotNameTests(RangeCase):
                     self.assertAlmostEqual((start - 2) * RATE, poster, delta=1)
             with self.subTest(name=name, scan=True):
                 made = media.scan_sheet(source, self.root / "previews", "a", 0, 12, frames=4)
-                self.assertEqual([0, 3, 6, 9], made["frame_times_s"])
+                # Before 2 s there is no picture: the first cell has the first one, and its time.
+                self.assertEqual([2, 3, 6, 9], [round(at, 1) for at in made["frame_times_s"]])
                 shown = [cell(self.root / "previews/a-scan.jpg", at, 4, 1) for at in range(1, 4)]
                 for wanted, found in zip((10, 40, 70), shown, strict=True):
                     self.assertAlmostEqual(wanted, found, delta=1)
@@ -199,6 +244,19 @@ class HeldFrameTests(RangeCase):
                 self.assertAlmostEqual(15, shown.count(3), delta=2)
                 self.assertAlmostEqual(30, shown.count(4), delta=2)
 
+    def test_no_picture_from_outside_the_range_enters_the_clip(self):
+        """A frame of the clip has what is on screen at its time, not the picture that begins after the range."""
+        slides = coded(self.root / "slides.mp4", rate=1)
+        for start, end, wanted in ((3.01, 5, {3, 4}), (3, 5, {3, 4}), (2.01, 4.5, {2, 3, 4})):
+            with self.subTest(start=start, end=end):
+                self.assertEqual(wanted, set(codes(self.cut(slides, start, end))))
+        # A phone or a screen recorder: 30 frames per second, and some of them are not there.
+        some = ",select='not(between(mod(n,30),20,24))'"
+        phone = coded(self.root / "phone.mp4", rate=30, choose=some)
+        for first in (12, 7, 90):
+            with self.subTest(first=first):
+                self.assertEqual(first, codes(self.cut(phone, round(first / 30, 6), first / 30 + 1.2))[0])
+
     def test_a_range_inside_one_picture_is_that_picture(self):
         for start in (4.3, 11.2):
             with self.subTest(start=start):
@@ -229,6 +287,67 @@ class LabelsTests(RangeCase):
         shown = [cell(self.root / scan["scan_path"], at, 4, 1) for at in range(4)]
         for label, number in zip(scan["frame_times_s"], shown, strict=True):
             self.assertAlmostEqual(label * RATE, number, delta=1)
+
+    def labels_and_cells(self, source, start, end, count):
+        """`(name, times, numbers of the frames)` of the sheet and of the scan of a range."""
+        previews = self.root / "previews"
+        previews.mkdir(exist_ok=True)
+        settings = {**PreviewLookTests.SETTINGS, "frames": count, "max_seconds": 30}
+        with patch.object(media, "drawtext_available", return_value=False):
+            sheet = media.review_preview(source, previews, "x", start, end, settings)
+        yield "sheet", sheet["frame_times_s"], cell_codes(self.root / sheet["contact_sheet_path"], count, 480, 10)
+        scan = media.scan_sheet(source, previews, "x", start, end - start, frames=count)
+        yield "scan", scan["frame_times_s"], cell_codes(self.root / scan["scan_path"], count, 240, 6)
+
+    def assert_labels(self, source, *ranges):
+        """In the sheet and in the scan of each `(start, end, cells)`, a cell has the frame on screen at its time."""
+        times, numbers = shown_times(source), codes(source)
+        self.assertEqual(len(times), len(numbers))
+        for start, end, count in ranges:
+            for name, labels, shown in self.labels_and_cells(source, start, end, count):
+                for at, label in enumerate(labels):
+                    with self.subTest(source=source.name, picture=name, start=start, end=end, cell=at, label=label):
+                        # The labels have three decimals: a frame that begins at 4.6667 s is the one of 4.666 s too.
+                        near = (bisect.bisect_right(times, label + side) - 1 for side in (-0.001, 0.001))
+                        self.assertIn(shown[at], [numbers[max(0, one)] for one in near])
+                        # Only the first label may move, up to the first picture of the clip.
+                        wanted = start + at * (end - start) / count
+                        self.assertAlmostEqual(wanted, label, delta=0.001 if at else 0.11)
+
+    def test_every_cell_is_the_frame_on_screen_at_its_time_at_any_frame_rate(self):
+        whole = [(0, 4, 4), (1.234, 3.7, 7), (4, 6, 4)]
+        for name, rate in (("24.mp4", 24), ("23.mp4", "24000/1001"), ("29.mkv", "30000/1001"), ("60.mp4", 60)):
+            self.assert_labels(coded(self.root / name, rate=rate), *whole)
+        self.assert_labels(coded(self.root / "25.ts", rate=25), *whole)
+        self.assert_labels(coded(self.root / "25.avi", "-c:v", "mpeg4", "-q:v", "2", rate=25), *whole)
+
+    def test_every_cell_is_the_frame_on_screen_at_its_time_when_the_frame_rate_varies(self):
+        some = ",select='not(eq(mod(n,7),3)+eq(mod(n,11),5)+between(mod(n,90),40,44))'"
+        vary = coded(self.root / "vary.mp4", rate=30, choose=some)
+        self.assert_labels(vary, (0, 4, 4), (0.5, 4.152, 8), (1.3, 5.9, 6))
+
+    def test_every_cell_is_the_frame_on_screen_at_its_time_when_the_times_of_the_file_start_later(self):
+        plain = coded(self.root / "plain.mp4", rate=24)
+        ffmpeg("-copyts", "-itsoffset", "5", "-i", plain, "-c", "copy", self.root / "later.mkv")
+        self.assert_labels(self.root / "later.mkv", (0, 4, 4), (1.234, 5, 5))
+
+    def test_the_last_cells_show_the_last_frame_when_the_picture_ends_before_the_sound(self):
+        short = coded(self.root / "short.mp4", rate="24000/1001", seconds=5.4)
+        tone = ("-f", "lavfi", "-i", "sine=d=6")
+        ffmpeg("-i", short, *tone, "-map", "0:v", "-map", "1:a", "-c:v", "copy", self.root / "sound.mp4")
+        self.assert_labels(self.root / "sound.mp4", (0, 6, 12), (4, 6, 4), (5, 6, 8))
+
+    def test_the_first_time_of_a_sheet_is_the_one_of_the_first_picture(self):
+        source = coded(self.root / "a.mp4", rate="24000/1001")
+        (self.root / "previews").mkdir()
+        for start, wanted in ((2.002, 2.002), (2.01, 2.044)):
+            with self.subTest(start=start):
+                made = media.review_preview(
+                    source, self.root / "previews", "x", start, start + 2, PreviewLookTests.SETTINGS, {"offset": 100}
+                )
+                self.assertEqual([100 + wanted, round(100.5 + start, 3)], made["frame_times_s"][:2])
+                shown = codes(self.root / made["poster_path"])
+                self.assertEqual(shown, codes(self.cut(source, start, start + 2))[:1])
 
 
 @skip_unless_ffmpeg
