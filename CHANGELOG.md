@@ -27,6 +27,9 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 ### Fixed
 
 - **Vertical videos come in full size.** Shorts and other vertical videos now arrive in up to 1080x1920. They used to stop at a smaller version. Landscape videos stay as they were, and the original language still wins over a dubbed version.
+- **NASA videos come in 1080p.** They used to come in 720p even when the archive had the larger file.
+- **Instagram stops when Instagram asks.** A 401, 403 or 429 from its servers over HTTP/2 did not stop the batch or the queue.
+- When Wikimedia Commons is too busy to answer, the search says so. It used to say that nothing was found, and the plan stopped looking there.
 - **SDR before HDR.** When a source has both, the SDR version comes, and the preview shows the right colors.
 - A source with an odd width or height is now cut. It used to pass the preview and the approval and then always fail in `fetch`.
 - An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays, and `preview` and `fetch` say what to run.

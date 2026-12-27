@@ -175,6 +175,36 @@ class PairsBatchTests(unittest.TestCase):
             self.assertTrue(saved["providers"]["instagram"]["cooldown_until"])
             self.assertEqual(1, saved["providers"]["instagram"]["cooldown_strikes"])
 
+    def refused_batch(self, exit_code, status):
+        """The summary and the queue after curl ends with `exit_code` because the CDN answered `status`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_pairs(root / "configs", ["01_A", "02_B"])
+            queue.save(queue.queue_path(root), queue.empty_state())
+            text = f"curl: ({exit_code}) The requested URL returned error: {status}".encode()
+            refused = subprocess.CalledProcessError(exit_code, ["curl"], stderr=text)
+            with (
+                patch.object(socket, "getaddrinfo", return_value=PUBLIC_DNS),
+                patch.object(subprocess, "run", side_effect=refused) as curl,
+            ):
+                self.assertEqual(1, ig.main(batch_args(root, "--pace", "0", "--continue-on-error")))
+            self.assertEqual(1, curl.call_count, "after a refusal the batch stops at once")
+            summary = json.loads((root / "work/summary.json").read_text(encoding="utf-8"))
+            held = queue.load(queue.queue_path(root))["providers"]["instagram"]
+            return (
+                [item["status"] for item in summary["results"]],
+                summary["stopped_by"],
+                sorted(k for k in held if held[k]),
+            )
+
+    def test_a_refusal_over_http2_stops_the_batch_like_one_over_http1(self):
+        """`curl --fail` ends in 22 over HTTP/1.1 and can end in 56 over HTTP/2, which the CDN speaks."""
+        for status in (401, 403, 429):
+            with self.subTest(status=status):
+                found = self.refused_batch(56, status)
+                self.assertEqual(["failed", "skipped"], found[0])
+                self.assertEqual(self.refused_batch(22, status), found)
+
     def test_429_without_continue_on_error_exits_1_and_persists_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

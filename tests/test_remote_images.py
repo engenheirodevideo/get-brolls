@@ -33,6 +33,7 @@ from getbrolls.commands import _flow_state
 from getbrolls.guidance import next_action
 from getbrolls.ledger import Ledger
 from getbrolls.models import id_stem
+from getbrolls.runtime import OperationError
 
 NASA_ID = "as11-40-5903"
 NASA_MEDIA = f"https://images-assets.nasa.gov/image/{NASA_ID}/{NASA_ID}~medium.jpg"
@@ -199,6 +200,48 @@ class CommonsImageRefreshTests(unittest.TestCase):
             self.assertRaises(providers.ProviderError),
         ):
             providers.refresh(self._item("image"))
+
+
+class CommonsRefusalTests(unittest.TestCase):
+    """Commons refuses with HTTP 200 and an `error` in the body: that is not a search without results."""
+
+    BUSY: ClassVar = {"error": {"code": "cirrussearch-too-busy-error", "info": "Search is currently too busy."}}
+
+    def test_a_busy_source_is_an_error_in_the_search_the_page_and_the_refresh(self):
+        item = providers.candidate("commons", "11901243", "File:FullMoon2010.jpg", "https://commons.wikimedia.org/x")
+        page = "https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg"
+        for name, call in (
+            ("search", lambda: providers.search("commons", "street market", 3)),
+            ("page", lambda: providers.resolve(page)),
+            ("refresh", lambda: providers.refresh(item)),
+        ):
+            with (
+                self.subTest(name=name),
+                patch.object(providers, "get_json", return_value=self.BUSY),
+                self.assertRaisesRegex(providers.ProviderError, "refused the request: Search is currently too busy"),
+            ):
+                call()
+
+    def test_an_error_without_a_text_still_gives_a_reason(self):
+        for body, expected in (({"code": "maxlag"}, "maxlag"), ("down", "down"), ({"x": 1}, "no reason given")):
+            with (
+                self.subTest(body=body),
+                patch.object(providers, "get_json", return_value={"error": body}),
+                self.assertRaisesRegex(providers.ProviderError, expected),
+            ):
+                providers.search("commons", "street market", 3)
+
+    def test_a_refused_search_is_not_recorded_as_an_empty_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            cli.main(["init", "--project", str(project)])
+            search = ["search", "--project", str(project), "--provider", "commons", "--query", "street market"]
+            with (
+                patch.object(providers, "get_json", return_value=self.BUSY),
+                self.assertRaisesRegex(OperationError, "too busy"),
+            ):
+                cli.main(search)
+            self.assertFalse(Ledger(project / "brolls").data.get("empty_searches"))
 
 
 class CommonsImageFetchTests(RemoteImageFlowBase):

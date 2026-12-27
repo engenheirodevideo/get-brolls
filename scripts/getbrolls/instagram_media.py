@@ -28,7 +28,9 @@ from .runtime import stderr_tail
 # The same logger as the entry module (`getbrolls.instagram_pairs`): the log lines keep their source name.
 _log = logs.get("instagram_pairs")
 
-# curl exit 22 with one of these HTTP codes in stderr means that the CDN is refusing us.
+# One of these curl exits with one of these HTTP codes in stderr means that the CDN is refusing us. `--fail` ends in 22
+# over HTTP/1.1; over HTTP/2, which the CDN speaks, some versions of curl end in 56.
+CURL_REFUSED_EXITS = (22, 56)
 BLOCKED_RE = re.compile(r"(?:error|returned error|HTTP/[\d.]+)\s*:?\s*(401|403|429)\b", re.IGNORECASE)
 # The `oe` of the signed CDN URL: the moment it stops being valid, in Unix seconds, in hexadecimal.
 _OE_RE = re.compile(r"^[0-9A-Fa-f]{1,16}$")
@@ -178,8 +180,7 @@ def _fetch_part(  # noqa: PLR0913 - the config, the part and the log context of 
             stderr = exc.stderr or b""
             if isinstance(stderr, bytes):
                 stderr = stderr.decode("utf-8", errors="replace")
-            curl_fail = exc.returncode == 22  # noqa: PLR2004 - curl --fail; see the comment at the top of the file
-            blocked = BLOCKED_RE.search(stderr) if curl_fail else None
+            blocked = BLOCKED_RE.search(stderr) if exc.returncode in CURL_REFUSED_EXITS else None
             if blocked:
                 _log_pair_stage(stage, started, status="error")
                 raise _cdn_error(blocked.group(1), where, str(parsed["url"]))  # noqa: B904 - as die() does

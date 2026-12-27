@@ -297,6 +297,12 @@ class GetJsonEdgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ProviderError, "HTTP 404$"):
             self.get(broken_http_error(404))
 
+    def test_a_refusal_inside_an_answer_200_is_not_kept_in_the_cache(self):
+        busy, good = b'{"error": {"code": "too-busy"}}', b'{"query": {}}'
+        self.assertIn("error", self.get(FakeResponse(busy), cache_ttl=3600))
+        self.assertEqual({"query": {}}, self.get(FakeResponse(good), cache_ttl=3600))
+        self.assertEqual({"query": {}}, self.get(cache_ttl=3600), "the good answer comes from the cache")
+
     def test_a_429_with_retry_after_on_the_last_attempt_ends_without_data(self):
         steps = (http_error(500), http_error(500), http_error(429, retry_after="1"))
         with self.assertRaisesRegex(ProviderError, "did not answer"):

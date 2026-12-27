@@ -748,7 +748,8 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
     )
     # Cache write is not part of the network transaction: a full disk must not look like a
     # provider outage, and must not trigger a network retry.
-    if cache_ttl and data is not None:
+    # An API can refuse with HTTP 200 and an `error` in the body: keeping it would repeat the refusal for `cache_ttl`.
+    if cache_ttl and not (isinstance(data, dict) and data.get("error")):
         try:
             effects.mkdir(cache_path.parent, parents=True, exist_ok=True, mode=0o700)
             temp = cache_path.with_suffix(".tmp")
@@ -778,7 +779,7 @@ def public_destination(url):
 def download_rendition(fresh, target, **kwargs):
     """Download `media_url`; over the limit, try the smaller versions of `media_url_fallbacks`.
 
-    Only a source that publishes versions of the same media (a NASA photo) brings fallbacks; for
+    Only a source that publishes versions of the same media (a NASA photo or video) brings fallbacks; for
     the others, the limit error comes out the same as in `download`. Return the URL used.
     """
     *larger, last = [fresh["media_url"], *(fresh.get("media_url_fallbacks") or [])]

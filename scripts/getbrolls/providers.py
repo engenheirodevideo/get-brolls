@@ -341,13 +341,23 @@ def _youtube(query, limit):
     return out
 
 
+def _commons_api(params, cache_ttl=0):
+    """Answer of the Commons API. It refuses with HTTP 200 and an `error`: that is not an empty search."""
+    data = get_json(
+        "https://commons.wikimedia.org/w/api.php", {"action": "query", "format": "json", **params}, cache_ttl=cache_ttl
+    )
+    refused = data.get("error")
+    if refused:
+        refused = refused if isinstance(refused, dict) else {"info": refused}
+        detail = _text(refused.get("info")) or _text(refused.get("code")) or "no reason given"
+        raise ProviderError(f"Wikimedia Commons refused the request: {detail.rstrip('.')}. Try again in a few minutes.")
+    return data
+
+
 def _commons(query, limit, media="any"):
     kinds = {"image": "bitmap", "video": "video"}.get(media)
-    data = get_json(
-        "https://commons.wikimedia.org/w/api.php",
+    data = _commons_api(
         {
-            "action": "query",
-            "format": "json",
             "generator": "search",
             "gsrsearch": query + (f" filetype:{kinds}" if kinds else " filetype:video|bitmap"),
             "gsrnamespace": 6,
@@ -404,11 +414,8 @@ def _commons_file(title):
     Refusing the page while `search --provider commons` exists left whoever already has the link
     of the file with no route at all, and Commons is where the literal historical photo lives.
     """
-    data = get_json(
-        "https://commons.wikimedia.org/w/api.php",
+    data = _commons_api(
         {
-            "action": "query",
-            "format": "json",
             "titles": title,
             "prop": "imageinfo",
             "iiprop": "url|size|mime|extmetadata",
@@ -481,6 +488,8 @@ def _nasa(query, limit, media="any"):
 NASA_IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".tif", ".tiff")
 # Versions of a photo in the archive, from the largest to the smallest.
 NASA_IMAGE_RENDITIONS = ("~orig", "~large", "~medium", "~small", "~thumb")
+# Versions of a video in the order of use.
+NASA_VIDEO_RENDITIONS = ("~large", "~medium", "~orig", "~small", "~mobile", "~preview")
 
 
 def _nasa_image_rank(url):
@@ -490,12 +499,16 @@ def _nasa_image_rank(url):
     return (path.endswith((".tif", ".tiff")), rank, len(url))
 
 
+def _nasa_video_rank(url):
+    path = urlsplit(url).path.lower()
+    return next((i for i, tag in enumerate(NASA_VIDEO_RENDITIONS) if tag in path), len(NASA_VIDEO_RENDITIONS)), len(url)
+
+
 def _nasa_asset_urls(ident, suffixes):
     """Public files of this item in the order of use.
 
-    A photo comes out in the original version (`~medium` is 1280 px and was delivered even with
-    `~orig` published). A video still has `~medium.mp4` first: it is the light working
-    file of the source, and `~orig` stays last.
+    A photo comes out in the original version (`~medium` is 1280 px and was delivered even with `~orig` published).
+    A video comes out in `~large`, the 1080p copy (`~medium` is 720p); `~orig`, often much heavier, comes after them.
     """
     data = get_json("https://images-api.nasa.gov/asset/" + quote(ident, safe=""), cache_ttl=86400)
     urls = [
@@ -506,7 +519,7 @@ def _nasa_asset_urls(ident, suffixes):
     if suffixes == NASA_IMAGE_SUFFIXES:
         urls.sort(key=_nasa_image_rank)
     else:
-        urls.sort(key=lambda u: ("~orig" in u, "~medium" not in u, len(u)))
+        urls.sort(key=_nasa_video_rank)
     return urls
 
 
@@ -730,15 +743,14 @@ def resolve(url, read_pages=True, referer=None):
 
 
 def _nasa_refresh(current, ident):
-    """Current file of the NASA item; a photo brings the smaller versions as plan B."""
+    """Current file of the NASA item, with the other versions as plan B."""
     image = (current.get("media") or {}).get("kind") == "image"
     urls = _nasa_asset_urls(ident, NASA_IMAGE_SUFFIXES if image else (".mp4",))
     if not urls:
         raise ProviderError("The file is no longer available at the source")
     current["media_url"] = urls[0]
-    if image:
-        # Over the download limit, the collection falls back to the next smaller version.
-        current["media_url_fallbacks"] = urls[1:]
+    # Over the download limit, the collection falls back to the next version.
+    current["media_url_fallbacks"] = urls[1:]
     return current
 
 
@@ -769,16 +781,7 @@ def _refresh_builtin(item):
     elif name == "nasa":
         return _nasa_refresh(current, ident)
     elif name == "commons":
-        data = get_json(
-            "https://commons.wikimedia.org/w/api.php",
-            {
-                "action": "query",
-                "format": "json",
-                "pageids": ident,
-                "prop": "imageinfo",
-                "iiprop": "url|mime",
-            },
-        )
+        data = _commons_api({"pageids": ident, "prop": "imageinfo", "iiprop": "url|mime"})
         pages = data.get("query", {}).get("pages", {})
         info = (pages.get(ident, {}).get("imageinfo") or [{}])[0]
         # The search returns photos and videos; the renewed file has to be of the same type

@@ -578,8 +578,8 @@ def _remember_in_cache(cache, candidate_id, final, entry, started):
 
 
 def _direct_download(candidate, refresh):
-    """What `cache_direct_media` downloads: the refreshed item (with the smaller versions of the
-    NASA photo in `media_url_fallbacks`) or `{"media_url": ...}` from the candidate itself."""
+    """What `cache_direct_media` downloads: the refreshed item (with the other versions of the
+    NASA file in `media_url_fallbacks`) or `{"media_url": ...}` from the candidate itself."""
     url = candidate.get("media_url")
     fresh = {}
     if refresh:
@@ -595,7 +595,7 @@ def _direct_download(candidate, refresh):
 def _download_direct(rendition, target):
     """Download `rendition` to `target` and return `target`.
 
-    As in `fetch`: a NASA photo brings the smaller versions in `media_url_fallbacks`,
+    As in `fetch`: a NASA file brings its other versions in `media_url_fallbacks`,
     and over the download limit the next one is used."""
     from .http import download_rendition
 

@@ -1,8 +1,8 @@
 """A NASA photo is delivered in the original version, not as the 1280 px copy.
 
 `search --provider nasa --media image` → `fetch` delivered `~medium.jpg`
-(1280x1018) even with `~orig.jpg` published in the same item. Video stays as
-it was: `~medium.mp4` first, which is the light working file of the source.
+(1280x1018) even with `~orig.jpg` published in the same item. A video came in `~medium.mp4`,
+which is 720p, even with the 1080p `~large.mp4` published.
 """
 
 import io
@@ -58,7 +58,17 @@ class NasaImageRendition(unittest.TestCase):
         with patch.object(providers, "get_json", return_value=payload):
             self.assertEqual(IMAGE_BASE + "~orig.jpg", providers.refresh(item)["media_url"])
 
-    def test_video_keeps_the_medium_working_file_first(self):
+    def test_a_video_comes_in_the_1080p_copy_and_falls_back_to_the_others(self):
+        tags = ("~orig", "~preview", "~medium", "~mobile", "~large", "~small")
+        payload = assets(*(VIDEO_BASE + tag + ".mp4" for tag in tags), VIDEO_BASE + "~medium_thumb_00001.png")
+        item = {"provider": "nasa", "source_id": "KSC-1", "media": {"kind": "video"}}
+        with patch.object(providers, "get_json", return_value=payload):
+            fresh = providers.refresh(item)
+        self.assertEqual(VIDEO_BASE + "~large.mp4", fresh["media_url"])
+        order = ("~medium", "~orig", "~small", "~mobile", "~preview")
+        self.assertEqual([VIDEO_BASE + tag + ".mp4" for tag in order], fresh["media_url_fallbacks"])
+
+    def test_a_video_without_the_1080p_copy_keeps_medium_before_the_heavy_original(self):
         payload = assets(VIDEO_BASE + "~orig.mp4", VIDEO_BASE + "~medium.mp4", VIDEO_BASE + "~small.mp4")
         self.assertEqual(VIDEO_BASE + "~medium.mp4", self._urls(payload, (".mp4",))[0])
 
