@@ -86,7 +86,11 @@
       button.title = label;
       button.setAttribute("aria-label", label);
       button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-      button.onclick = () => decideCard(i, state);
+      button.onclick = (event) => {
+        // The second click of a double click would undo the first one.
+        if (event.detail > 1) return;
+        decideCard(i, state);
+      };
       quick.append(button);
     }
     box.append(card, quick);

@@ -70,10 +70,12 @@ const page = {
     field.value = text;
     field.dispatchEvent(new page.win.Event("input", { bubbles: true }));
   },
-  open(index) {
+  async open(index) {
+    // While a shot is being drawn the selector is out of the page.
+    await page.tick();
     page.one("#select").value = String(index);
     page.one("#select").dispatchEvent(new page.win.Event("change", { bubbles: true }));
-    return page.tick();
+    await page.tick();
   },
   card: (index, state) => page.all(`[data-card-decision="${state}"]`)[index],
   states: () => page.all(".status-tag").map((tag) => tag.dataset.state),
@@ -326,6 +328,17 @@ class DecisionTests(BrowserCase):
                 self.assertEqual(["approved", "pending", "pending", "pending"], seen["states"])
                 self.assertEqual("1", seen["opened"])
                 self.assertTrue(seen["button"])
+
+    def test_a_double_click_on_a_card_decides_once(self):
+        seen = self.steps("""
+            for (const [index, state] of [[2, "approved"], [3, "rejected"]]) {
+              page.click(page.card(index, state), 1);
+              page.click(page.card(index, state), 2);
+            }
+            return { states: page.states(), last: page.text(".last-decision [role=status]") };
+        """)
+        self.assertEqual(["pending", "pending", "approved", "rejected"], seen["states"])
+        self.assertEqual("Rejected: Shot four", seen["last"])
 
 
 class SaveTests(BrowserCase):
