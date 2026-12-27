@@ -37,8 +37,9 @@ LOCK_TIMEOUT_S = 10.0
 _INSIDE_FOLDER = (
     "`{field}` is inside the folder of getbrolls.toml ({value}): anyone who can write to that folder (a "
     "shared repository, for example) can leave a `.env`, a `plugins.json` or a runtime there, and the sha of the "
-    "profile does not cover them. Prefer a folder outside the repository; with `home` from the profile, the `.env` "
-    "and the `plugins.json` in there only count if they are yours and other users cannot write to them."
+    "profile does not cover them. Prefer a folder outside the repository; with `home` from the profile, the `.env`, "
+    "the `plugins.json` and the `marketplaces.json` in there only count if they are yours and other users cannot write "
+    "to them."
 )
 _UNKNOWN_PLUGINS = (
     "`plugins` names ids that are not installed in {folder}: {ids}. They have no effect until they are "

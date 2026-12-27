@@ -65,9 +65,9 @@ _REQUIRES = (
 )
 MESSAGES = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
 # Files and folders of `GB_HOME` that, with the profile's `home`, go through the same refusals as the toml itself.
-# `marketplaces/` (cache of the indexes) goes through the same refusals: a link there would take the reading and the
-# `remove` outside.
-HOME_FILES = (".env", "plugins.json")
+# `plugins.json` says which plugins run and `marketplaces.json` says where they come from. `marketplaces/` is the cache
+# of the indexes: a link there would take the reading and the `remove` outside.
+HOME_FILES = (".env", "plugins.json", "marketplaces.json")
 HOME_FOLDERS = ("marketplaces",)
 
 
@@ -213,7 +213,7 @@ def _guard_file(path: Path, label: str, *, folder: bool = False) -> None:
 
 
 def check_home_files(home: Path | None = None) -> None:
-    """With the profile's `GB_HOME`, `.env`, `plugins.json` and `marketplaces/` go through the toml's refusals.
+    """With the profile's `GB_HOME`, `HOME_FILES` and `HOME_FOLDERS` go through the toml's refusals.
 
     Without the profile's `home` it does nothing: the `GB_HOME` of the environment or the default belongs to the
     person.

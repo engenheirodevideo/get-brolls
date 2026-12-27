@@ -13,8 +13,8 @@ only applies when it is trusted:
   otherwise it would trust itself.
 
 The file itself is never a symbolic link and, on POSIX, belongs to the current user and is not
-writable by the group or by others. When `GB_HOME` comes from the profile, the `.env` and the
-`plugins.json` of that folder go through the same refusals (`check_home_files`): they are not
+writable by the group or by others. When `GB_HOME` comes from the profile, the `.env`, the
+`plugins.json` and the record of the marketplaces go through the same refusals (`check_home_files`): they are not
 part of the sha of the profile, and a relative `home` can land inside a shared
 repository. The preview of `profile --action trust` warns about that case (`trust_warnings`).
 

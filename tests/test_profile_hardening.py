@@ -15,7 +15,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from test_profile_cli import ProfileCliCase, write
 
 from getbrolls import profile
-from getbrolls.sdk import marketplace
+from getbrolls.sdk import marketplace, plugin_state
 
 POSIX = os.name != "nt"
 
@@ -76,6 +76,40 @@ class ProfileHomeGuardTests(ProfileCliCase):
         done = self.run_cli("plugins", "--action", "list", env=env)
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)
         self.assertIn("plugins.json", done.stderr)
+
+    def test_a_record_of_marketplaces_that_is_a_link_or_that_others_can_write_is_refused(self):
+        """It says where the plugins come from: the same refusals as `plugins.json`."""
+        home, env = self.trusted_home()
+        real = write(self.tmp / "real.json", '{"schema": "getbrolls.marketplaces/1", "marketplaces": {}}\n')
+        home.mkdir(parents=True, exist_ok=True)
+        record = home / "marketplaces.json"
+        record.symlink_to(real)
+        done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
+        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+        self.assertIn("marketplaces.json", done.stderr)
+        self.assertIn("link", done.stderr)
+        record.unlink()
+        write(record, real.read_text(encoding="utf-8")).chmod(0o664)
+        done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
+        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+        self.assertIn("can be written by other users", done.stderr)
+        record.chmod(0o644)
+        done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_the_state_of_the_plugins_is_never_writable_by_the_group(self):
+        """With the umask 002 of many Linux systems, the program refused in a profile what it had just written."""
+        with unittest.mock.patch.dict(os.environ, {"GB_HOME": str(self.home)}):
+            before = os.umask(0o002)
+            try:
+                plugin_state.write_state({"enabled": {}})
+                marketplace._write_state({"marketplaces": {}})
+                marketplace._write_cache("example", b"{}")
+            finally:
+                os.umask(before)
+        for name in ("plugins.json", "marketplaces.json", "marketplaces", "marketplaces/example"):
+            with self.subTest(name=name):
+                self.assertEqual(0, (self.home / name).stat().st_mode & 0o022)
 
     def test_symlinked_marketplaces_in_the_profile_home_is_refused(self):
         home, env = self.trusted_home()

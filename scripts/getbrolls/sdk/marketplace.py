@@ -241,6 +241,7 @@ def _atomic_write_bytes(path, data):
     with effects.op("fs.write", path):
         try:
             with temp.open("wb") as handle:
+                effects.keep_ours(handle)
                 handle.write(data)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -338,7 +339,9 @@ def _write_cache(name, data):
             ValueError(f"{labels.shown(folder)} is a link, so it was refused. Delete the link and run it again."),
             marketplace=name,
         )
-    effects.mkdir(folder, parents=True, exist_ok=True)
+    # Never writable by the group: a profile with its own `home` would refuse the folder.
+    effects.mkdir(folder.parent, mode=0o755, parents=True, exist_ok=True)
+    effects.mkdir(folder, mode=0o755, exist_ok=True)
     _atomic_write_bytes(cache_path(name), data)
 
 

@@ -9,7 +9,6 @@ import errno
 import json
 
 from .. import _paths, effects, json_read, versioning
-from ..ledger import atomic_write
 from . import jsonschema, schemas
 
 
@@ -93,4 +92,5 @@ def write_state(data):
     """Write `plugins.json` (atomic replacement), creating `$GB_HOME` if needed, with the schema version."""
     effects.mkdir(_paths.gb_home(), parents=True, exist_ok=True)
     stamped = versioning.stamp_schema(data, STATE_FAMILY, schemas.version(STATE_SCHEMA))
-    atomic_write(state_path(), json.dumps(stamped, ensure_ascii=False, indent=2) + "\n", unique=True)
+    text = json.dumps(stamped, ensure_ascii=False, indent=2) + "\n"
+    effects.write_atomic(state_path(), text, unique=True, ours=True)

@@ -682,18 +682,33 @@ def write_bytes(path, data, *, exclusive=False, target=None):
     return Path(path)
 
 
-def write_atomic(path, text, *, unique=False, operation="fs.write", target=None):
+def keep_ours(stream):
+    """Take the write bit of the group and of the others off an open file, whatever the umask of the person.
+
+    A profile with its own `home` refuses the state files of the plugins that somebody else can write, and the usual
+    umask of many Linux systems (002) made them writable by the group.
+    """
+    if os.name != "nt":
+        os.fchmod(stream.fileno(), stat.S_IMODE(os.fstat(stream.fileno()).st_mode) & ~(stat.S_IWGRP | stat.S_IWOTH))
+
+
+def write_atomic(  # noqa: PLR0913 - one keyword per way of writing the same file
+    path, text, *, unique=False, ours=False, operation="fs.write", target=None
+):
     """Write `text` whole at once (temporary + fsync + replace), UTF-8 with `\\n` kept as it is.
 
     Without `newline="\\n"`, Windows would turn every `\\n` into `\\r\\n`: the file would come
     out different from macOS and Linux. `unique=True` gives the temporary a name of this
-    process only (`<name>.<uuid>.tmp`), so two writers never share one. One line, for `path`.
+    process only (`<name>.<uuid>.tmp`), so two writers never share one. `ours=True`: nobody else can write to it
+    (`keep_ours`). One line, for `path`.
     """
     path = Path(path)
     temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp" if unique else path.name + ".tmp")
     with op(operation, path if target is None else target):
         try:
             with temp.open("w", encoding="utf-8", newline="\n") as stream:
+                if ours:
+                    keep_ours(stream)
                 stream.write(text)
                 stream.flush()
                 os.fsync(stream.fileno())
