@@ -334,6 +334,71 @@ class PreviewLookTests(RangeCase):
         self.assertLess(shown[1], 60)
 
 
+PREVIEW = {"scope": "broll", "mode": "gif", "width": 160, "fps": 5, "colors": 32, "max_mb": 5}
+PREVIEW |= {"max_seconds": 30, "frames": 4}
+
+
+@skip_unless_ffmpeg
+class DamagedVideoTests(RangeCase):
+    """A file that is damaged in one part: that part says so in simple words, and the rest of the file works."""
+
+    def with_a_hole(self, start, end):
+        """A video whose frames of `[start, end]` are only zeros."""
+        source = numbered(self.root / "hole.mp4", "-c:v", "libx264", "-g", "10", "-bf", "0", sound=False)
+        asked = ["-select_streams", "v:0", "-show_entries", "packet=pts_time,pos,size", "-of", "json", str(source)]
+        listed = subprocess.run(["ffprobe", "-v", "error", *asked], check=True, capture_output=True).stdout
+        data = bytearray(source.read_bytes())
+        for packet in json.loads(listed)["packets"]:
+            if start <= float(packet["pts_time"]) < end:
+                at, size = int(packet["pos"]), int(packet["size"])
+                data[at : at + size] = bytes(size)
+        source.write_bytes(data)
+        return source
+
+    def test_a_range_inside_the_damage_says_so_in_the_preview_and_in_the_cut(self):
+        source = self.with_a_hole(4, 8)
+        (self.root / "previews").mkdir()
+        for name, build in (
+            ("preview", lambda: media.review_preview(source, self.root / "previews", "a", 5, 7, PREVIEW)),
+            ("cut", lambda: self.cut(source, 5, 7)),
+        ):
+            with self.subTest(name), self.assertRaises(ValueError) as caught:
+                build()
+            self.assertEqual(
+                "The video is damaged in this range and cannot be read. "
+                "Choose another range, or use another copy of the file.",
+                str(caught.exception),
+            )
+        self.assertEqual([], list((self.root / "previews").iterdir()))
+        self.assertEqual([], list(self.root.glob("clip-*")))
+        self.assert_range(source, 1, 3)
+        self.assert_range(source, 9, 11)
+
+    def test_a_clip_whose_picture_stops_in_the_middle_is_refused(self):
+        source = self.with_a_hole(4, 7)
+        with self.assertRaisesRegex(ValueError, r"damaged in this range: its picture stops for 3\.\d s"):
+            self.cut(source, 2, 9)
+        self.assertEqual([], list(self.root.glob("clip-*")))
+
+    def test_a_failure_of_ffmpeg_with_a_good_file_still_points_to_doctor(self):
+        source = numbered(self.root / "good.mp4", *H264, sound=False)
+        with self.assertRaisesRegex(ValueError, "doctor"):
+            media.encode_range(source, self.root / "clip.unknown", 1, 2)
+
+    def test_one_wrong_time_in_a_file_does_not_hide_what_comes_after_it(self):
+        source = numbered(self.root / "a.ts", "-c:v", "libx264", "-g", "20", "-bf", "0", seconds=40, sound=False)
+        data = bytearray(source.read_bytes())
+        # The time of a picture is in the 5 bytes after the 9 of its header, in the first packet of 188 bytes of it.
+        starts = [at for at in range(0, len(data), 188) if data[at + 1] & 0x40 and b"\0\0\1\xe0" in data[at : at + 188]]
+        self.assertEqual(400, len(starts))
+        at = data.index(b"\0\0\1\xe0", starts[200]) + 9
+        data[at : at + 5] = b"\x2f\xff\xff\xff\xff"
+        source.write_bytes(data)
+        shown = frames(self.cut(source, 30, 32))
+        self.assertAlmostEqual(300 % 200, shown[0], delta=1)
+        self.assertAlmostEqual(20, len(shown), delta=1)
+
+
 @skip_unless_ffmpeg
 class OpenWebCutTests(RangeCase):
     """`cut_local` cuts what yt-dlp downloaded, with the same rules, and every program gets the same limits."""

@@ -2,6 +2,7 @@
 # pylint: disable=too-many-positional-arguments,too-many-locals
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
+import contextlib
 import errno
 import hashlib
 import itertools
@@ -24,6 +25,7 @@ from .file_type import (  # pylint: disable=unused-import
     UNSUPPORTED_PHOTO,
     container,
     cut_short,
+    ends_in_zeros,
     file_kind,
     image_suffix,  # noqa: F401 -- reexported: the SDK documents it here
     sniff_suffix,
@@ -397,13 +399,15 @@ class _Packets(NamedTuple):
 
 class _Window(NamedTuple):
     """How FFmpeg gives a range: `seek` at the input, `skip` to decode and drop, and `hold`, the filters that keep a
-    still frame on screen. `late` is how much the picture of the source itself starts after the range."""
+    still frame on screen. `late` is how much the picture of the source itself starts after the range, and `longest` is
+    the longest time that one frame of it stays on screen, when it is known."""
 
     seek: float
     skip: float
     span: float
     hold: str = ""
     late: float = 0.0
+    longest: float | None = None
 
 
 def _seconds(value):
@@ -446,14 +450,14 @@ def _packets(src, seek, end, limits=()):
     return _Packets(sorted(pictures), data_end, video.get("r_frame_rate") or "")
 
 
-def _reach(src, start, end, limits=()):
+def _reach(src, start, end, limits=(), margin=SEEK_MARGIN_S):
     """(where to seek at the input, packets from there to `end`, or `None` when ffprobe cannot list them)."""
     kind = container(src)
     if kind is None:
         return start, None
     if kind == "raw":
         return 0.0, None
-    margin = 0.0 if kind == "indexed" else SEEK_MARGIN_S
+    margin = 0.0 if kind == "indexed" else margin
     while True:
         seek = max(0.0, start - margin)
         try:
@@ -465,6 +469,15 @@ def _reach(src, start, end, limits=()):
         if not seek or kind == "indexed" or any(key and at <= start for at, key in found.pictures):
             return seek, found
         margin *= 4
+
+
+def _reach_closer(src, start, end, limits):
+    """Like `_reach`, from nearer: one wrong time in the file ends the listing there, and what comes later is good."""
+    for part in (3, 10, 30):
+        seek, found = _reach(src, start, end, limits, SEEK_MARGIN_S / part)
+        if found is not None and found.pictures and end <= found.data_end + _END_SLACK_S:
+            return seek, found
+    return None
 
 
 def _hold_filters(rate, length):
@@ -487,6 +500,8 @@ def _window(src, start, end, *, limits=(), whole=True):
         # ffprobe stops at the first packet after the end, and with few frames per second the ones before it in time may
         # come later in the file: it looks further before it says that the file ends here.
         found = _packets(src, seek, end + SEEK_MARGIN_S, limits)
+    if end > found.data_end + _END_SLACK_S and container(src) != "indexed":
+        seek, found = _reach_closer(src, start, end, limits) or (seek, found)
     if end > found.data_end + _END_SLACK_S:
         if not whole:
             end = max(found.data_end, start + _HELD_FRAME_S)
@@ -508,7 +523,7 @@ def _window(src, start, end, *, limits=(), whole=True):
     # A very short range at the end of the video may start after its last frame: that frame is held too.
     begins_inside = any(start - _SAME_FRAME_S <= at < end - _SAME_FRAME_S for at in times)
     if longest <= _HELD_FRAME_S + _SAME_FRAME_S and begins_inside:
-        return _Window(seek, start - seek, end - start, late=late)
+        return _Window(seek, start - seek, end - start, late=late, longest=longest)
     # The frame on screen at `start` begins before it: a direct seek goes back to it.
     seek = min(seek, max(0.0, first - _HELD_FRAME_S / 2))
     return _Window(seek, start - seek, end - start, _hold_filters(found.rate, end - seek + 1), late)
@@ -529,10 +544,40 @@ _PICTURE_LOST = (
     "Convert the file to MP4 with H.264 and import it again, or choose another range."
 )
 _NO_WHOLE_FRAME = "The range has no whole frame of the video. Choose a longer range."
+_BROKEN_PHOTO = "The photo is broken or cut short. Use a complete copy of the file."
+_DAMAGED = (
+    "The video is damaged in this range and cannot be read. Choose another range, or use another copy of the file."
+)
+
+
+def _decodes(src, start, end, limits=()):
+    """False when FFmpeg finds an error in the picture of `[start, end]` of `src`, only by reading it."""
+    seek = ["-ss", _seconds(start)] if start else []
+    asked = ["-t", _seconds(end - start), "-map", "0:v:0", "-f", "null", "-"]
+    try:
+        run(["ffmpeg", "-v", "error", "-xerror", *seek, *limits, "-i", str(src), *asked], op="decode_check")
+    except ValueError as exc:
+        if isinstance(exc.__cause__, subprocess.CalledProcessError):
+            return False
+        raise
+    return True
+
+
+@contextlib.contextmanager
+def _reading(src, start, end, limits=()):
+    """Around the runs of FFmpeg that read `[start, end]` of `src`: when one fails because the file is damaged there,
+    the person reads that. Any other failure keeps the text of FFmpeg, and `doctor` is the one that helps."""
+    try:
+        yield
+    except ValueError as exc:
+        if isinstance(exc.__cause__, subprocess.CalledProcessError) and not _decodes(src, start, end, limits):
+            raise ValueError(_DAMAGED) from exc
+        raise
 
 
 def check_picture(path, window, limits=()):
-    """Refuse a clip whose picture starts late or ends early: the length of the file alone may be that of the sound."""
+    """Refuse a clip whose picture starts late, ends early or stops in the middle: the length of the file alone may be
+    that of the sound."""
     answer = json.loads(run(["ffprobe", "-v", "error", *limits, "-show_streams", "-of", "json", str(path)], op="probe"))
     video = next(stream for stream in answer["streams"] if stream["codec_type"] == "video")
     above, below = video.get("avg_frame_rate", "0/1").split("/")
@@ -541,6 +586,15 @@ def check_picture(path, window, limits=()):
     ends = begins + float(video.get("duration") or window.span)
     if begins > window.late + max(_HELD_FRAME_S, frames) or ends < window.span - max(_END_SLACK_S, frames):
         raise ValueError(_PICTURE_LOST)
+    if window.longest is None:
+        return
+    shown = [at for at, _key in _packets(path, 0.0, window.span, limits).pictures]
+    still = max((after - before for before, after in itertools.pairwise(shown)), default=0.0)
+    if still > window.longest + _LATE_PICTURE_S:
+        raise ValueError(
+            f"The video is damaged in this range: its picture stops for {still:.1f} s. "
+            "Choose another range, or use another copy of the file."
+        )
 
 
 def encode_range(  # noqa: PLR0913 - the range of `cut` plus what a downloaded file needs
@@ -552,15 +606,14 @@ def encode_range(  # noqa: PLR0913 - the range of `cut` plus what a downloaded f
     # a long source outran the 180 s budget of `run`). With the re-encode below it stays frame-accurate.
     seek = ["-ss", _seconds(window.seek)] if window.seek else []
     skip = ["-ss", _seconds(window.skip)] if window.skip else []
-    run(
-        [
-            *("ffmpeg", "-v", "error", "-y", *seek, *limits, "-i", str(src)),
-            *(*skip, "-t", _seconds(window.span), "-map", "0:v:0", "-map", "0:a?"),
-            *("-vf", window.hold + EVEN_SIZE, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p"),
-            *("-c:a", "aac", "-movflags", "+faststart", str(dst)),
-        ],
-        op=op,
-    )
+    args = [
+        *("ffmpeg", "-v", "error", "-y", *seek, *limits, "-i", str(src)),
+        *(*skip, "-t", _seconds(window.span), "-map", "0:v:0", "-map", "0:a?"),
+        *("-vf", window.hold + EVEN_SIZE, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p"),
+        *("-c:a", "aac", "-movflags", "+faststart", str(dst)),
+    ]
+    with _reading(src, start, end, limits):
+        run(args, op=op)
     return window
 
 
@@ -624,7 +677,7 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             "choose a shorter insert or change the setting."
         )
     # Stage every output before replacing any prior preview.
-    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage_dir:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage_dir, _reading(src, start, end):
         stage = Path(stage_dir)
         poster = stage / "poster.jpg"
         sheet = stage / "sheet.jpg"
@@ -752,7 +805,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
         # Only the frame on screen at `start`: listing a long video to its end would cost more than the scan itself.
         window = _window(src, start, start + 2 * _HELD_FRAME_S, whole=False)._replace(span=span)
     source, trim = _range_input(window, src)
-    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage, _reading(src, start, start + span):
         sheet = Path(stage) / "scan.jpg"
         run(
             [
@@ -789,23 +842,31 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
 def check_whole(path, info):
     """Refuse a photo or a video of the person that is broken or cut short; `info` is its `probe`."""
     if file_kind(path) == "image":
+        if cut_short(path):
+            raise ValueError(_BROKEN_PHOTO)
         decode_photo(path)
     elif sniff_suffix(path, None) is None and info["duration_s"] <= _STILL_S and _is_other_photo(path):
         raise ValueError(UNSUPPORTED_PHOTO)
-    elif cut_short(path):
-        duration = info["duration_s"]
-        try:
-            found = _packets(path, max(0.0, duration - SEEK_MARGIN_S), duration)
-            ends = found.data_end
-        except PrerequisiteError:
-            raise
-        except (ValueError, KeyError, StopIteration):
-            ends = 0.0
-        # A few bytes missing after the last frame do not change what the person sees.
-        if not duration or duration - ends > _END_SLACK_S:
-            raise ValueError(
-                "The video is cut short: the file ends before the video does. Use a complete copy of the file."
-            )
+    elif _video_cut_short(path, info["duration_s"]):
+        raise ValueError(
+            "The video is cut short: the file ends before the video does. Use a complete copy of the file."
+        )
+
+
+def _video_cut_short(path, duration):
+    if not cut_short(path):
+        return ends_in_zeros(path) and not _decodes(path, max(0.0, duration - 1), duration)
+    if sniff_suffix(path, None) == ".gif":
+        # It does not say how long it should be: what is there would pass for the whole animation.
+        return True
+    try:
+        ends = _packets(path, max(0.0, duration - SEEK_MARGIN_S), duration).data_end
+    except PrerequisiteError:
+        raise
+    except (ValueError, KeyError, StopIteration):
+        ends = 0.0
+    # A few bytes missing after the last frame do not change what the person sees.
+    return not duration or duration - ends > _END_SLACK_S
 
 
 # FFmpeg gives a still picture no duration, or that of one frame.
@@ -829,8 +890,7 @@ def decode_photo(path):
         run(args, op="decode_check")
     except ValueError as exc:
         if isinstance(exc.__cause__, subprocess.CalledProcessError):
-            message = "The photo is broken or cut short. Use a complete copy of the file."
-            raise ValueError(message) from exc  # noqa: TRY004 - the message of the person, not a wrong type
+            raise ValueError(_BROKEN_PHOTO) from exc  # noqa: TRY004 - the message of the person, not a wrong type
         raise
 
 

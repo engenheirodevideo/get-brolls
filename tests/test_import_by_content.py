@@ -124,6 +124,60 @@ class BrokenFileTests(ImportCase):
             with self.subTest(kept=kept):
                 self.assertTrue(file_type.cut_short(self.cut_at(whole, kept)))
 
+    def test_a_file_with_zeros_in_place_of_its_end_is_refused(self):
+        """A download that stopped may already have the final size, and FFmpeg takes the zeros for the picture."""
+        fast = self.video("fast.mp4", "-c", "copy", "-movflags", "+faststart")
+        photos = [self.picture("photo" + suffix, suffix) for suffix in (".jpg", ".png", ".gif")]
+        for whole in (*photos, fast):
+            data = whole.read_bytes()
+            for kept in (len(data) // 3, len(data) * 4 // 5):
+                with self.subTest(name=whole.name, kept=kept):
+                    empty = whole.with_name("empty-" + whole.name)
+                    empty.write_bytes(data[:kept] + bytes(len(data) - kept))
+                    self.assertRegex(self.refused(empty), "cut short")
+
+    def test_a_webp_with_zeros_in_place_of_its_end_is_seen(self):
+        def webp(picture):
+            chunk = b"VP8 " + len(picture).to_bytes(4, "little") + picture
+            return b"RIFF" + (len(chunk) + 4).to_bytes(4, "little") + b"WEBP" + chunk
+
+        picture = bytes(range(1, 256)) * 20
+        path = self.root / "photo.webp"
+        # A few dozen zeros at the end are normal in a good one.
+        for content, expected in ((picture, False), (picture + bytes(50), False), (picture + bytes(3000), True)):
+            with self.subTest(size=len(content)):
+                path.write_bytes(webp(content))
+                self.assertIs(expected, file_type.cut_short(path))
+
+    def test_a_gif_that_lost_only_its_last_bytes_is_accepted(self):
+        whole = self.root / "still.gif"
+        subprocess.run([*PICTURE[:-1], "1", whole], check=True)
+        data = whole.read_bytes()
+        for name, content, expected in (
+            ("no end mark", data[:-1], False),
+            ("no end of the picture", data[:-2], False),
+            ("a loose byte", data[:-1] + b"\0;", False),
+            ("the last pixels", data[: len(data) - len(data) // 500], False),
+            ("half of the picture", data[: len(data) // 2], True),
+        ):
+            with self.subTest(name):
+                path = self.root / "short.gif"
+                path.write_bytes(content)
+                self.assertIs(expected, file_type.cut_short(path))
+
+    def test_formats_that_keep_the_old_length_are_refused_when_cut_short(self):
+        """FFmpeg gives a cut FLV, WMV or MXF the length of the whole one, and the scan would label frames that are not
+        there."""
+        for name, extra in (
+            ("a.flv", ("-c:v", "flv1", "-ar", "44100")),
+            ("a.wmv", ("-c:v", "wmv2")),
+            ("a.mxf", ("-c:v", "mpeg2video", "-r", "25", "-ar", "48000")),
+        ):
+            whole = self.video(name, *extra)
+            with self.subTest(name=name):
+                self.assertIn("cut short", self.refused(self.cut_at(whole, whole.stat().st_size // 2)))
+                self.assertEqual("video", self.resolve(whole, "--shot", name.replace(".", "-"))["media"]["kind"])
+
     def test_a_file_that_is_not_media_gets_a_plain_sentence(self):
         for name, content in (
             ("text.mp4", b"some text"),

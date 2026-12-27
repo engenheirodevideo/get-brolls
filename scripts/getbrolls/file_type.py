@@ -1,5 +1,6 @@
 """What a file is, from its bytes and never from its name: photo or video, its format, and whether it is all there."""
 
+import zlib
 from pathlib import Path
 
 # Signatures of the formats that the sources publish, read from the start of the file. The
@@ -163,38 +164,169 @@ def _segment_end(stream, size):
     return size if segment is None else at + segment
 
 
-def _gif_end(stream, size):
-    """Where the last block of a GIF ends: after the end of the file when the last one is not whole."""
+def _flv_unfinished(stream, size):
+    """True when the end of an FLV is not the length of its last block, which is written after each one."""
+    stream.seek(max(0, size - 4))
+    length = int.from_bytes(stream.read(4), "big")
+    stream.seek(max(0, size - 4 - length))
+    return int.from_bytes(stream.read(4)[1:], "big") + 11 != length
+
+
+_ASF = b"\x30\x26\xb2\x75\x8e\x66\xcf\x11"
+_ASF_FILE = b"\xa1\xdc\xab\x8c\x47\xa9\xcf\x11\x8e\xe4\x00\xc0\x0c\x20\x53\x65"
+
+
+def _asf_end(stream):
+    """The size of a WMV/ASF, from its header; 0 when it does not say."""
     stream.seek(0)
-    data = stream.read()
+    data = stream.read(65536)
+    at = data.find(_ASF_FILE)
+    return int.from_bytes(data[at + 40 : at + 48], "little") if at > 0 else 0
+
+
+_MXF = b"\x06\x0e\x2b\x34\x02\x05\x01\x01\x0d\x01\x02\x01\x01\x02"
+
+
+def _mxf_end(stream):
+    """Where the last part of an MXF of a camera begins, from its header; 0 when it does not say."""
+    stream.seek(0)
+    data = stream.read(64)
+    # The size of the header comes in one byte, or in the number of bytes that this one gives.
+    at = 17 + (data[16] & 0x7F if data[16] & 0x80 else 0)
+    return int.from_bytes(data[at + 24 : at + 32], "big")
+
+
+# An incomplete download may already have the final size, with zeros where the rest should be. A few dozen zeros at the
+# end are normal in a good WebP.
+_EMPTY_END = 512
+
+
+def _ends_in_zeros(data):
+    return len(data) >= _EMPTY_END and not any(data[-_EMPTY_END:])
+
+
+def _gif_pixels(data, first):
+    """How many pixels the compressed `data` of an image of a GIF gives; `first` is the size of its colors, in bits."""
+    clear, held, bits, pixels = 1 << first, 0, 0, 0
+    # `lengths`: how many pixels each code of the table stands for. `last`: those of the code before, 0 after a clear.
+    width, lengths, last = first + 1, [1] * (clear + 2), 0
+    for byte in data:
+        held |= byte << bits
+        bits += 8
+        while bits >= width:
+            code = held & (1 << width) - 1
+            held >>= width
+            bits -= width
+            if code == clear:
+                width, lengths, last = first + 1, [1] * (clear + 2), 0
+                continue
+            if last and len(lengths) < 4096:  # noqa: PLR2004 - the table of a GIF has 12 bits
+                lengths.append(last + 1)
+                width = min(12, max(width, len(lengths).bit_length()))
+            if code == clear + 1 or code >= len(lengths):
+                return pixels
+            last = lengths[code]
+            pixels += last
+    return pixels
+
+
+def _gif_unfinished(data):
+    """True when the last image of a GIF is not whole, or when something that is not a block takes the place of one."""
 
     def table(flags):
         return 3 << (flags & 7) + 1 if flags & 0x80 else 0
 
-    at = 13 + table(data[10])
+    size, at, image = len(data), 13 + table(data[10]), 0
     while at < size and data[at] in (0x21, 0x2C):
+        image = at if data[at] == 0x2C else image  # noqa: PLR2004 - image
         at += 2 if data[at] == 0x21 else 11 + table(data[at + 9])  # noqa: PLR2004 - extension, or image
         while at < size and data[at]:
             at += data[at] + 1
         at += 1
-    return at
+    if data[at : at + 1] == b";":
+        return False
+    if not image or at < size - _EMPTY_END:
+        return True
+    # It has no end mark. One that lost only its last bytes still shows the whole picture, or all of it but a line.
+    wide, high = (int.from_bytes(data[image + n : image + n + 2], "little") for n in (5, 7))
+    at, parts = image + 11 + table(data[image + 9]), []
+    while at < size and data[at]:
+        parts.append(data[at + 1 : at + 1 + data[at]])
+        at += data[at] + 1
+    return _gif_pixels(b"".join(parts), data[image + 10 + table(data[image + 9])]) < wide * high * 0.99
+
+
+def _png_unfinished(data):
+    """True when a chunk with the picture does not match its own checksum, or when there are zeros in place of one."""
+    at = 8
+    while at + 8 <= len(data):
+        kind = data[at + 4 : at + 8]
+        end = at + 8 + int.from_bytes(data[at : at + 4], "big")
+        if kind == b"IEND":
+            return False
+        whole = zlib.crc32(data[at + 4 : end]) == int.from_bytes(data[end : end + 4], "big")
+        if not kind.isalpha() or (kind in (b"IHDR", b"PLTE", b"IDAT") and not whole):
+            return True
+        at = end + 4
+    return False
+
+
+def _jpg_unfinished(data):
+    """True when there are zeros in place of the end of the picture. FFmpeg reads them as if they were the picture."""
+    at = 2
+    while data[at] == 0xFF and data[at + 1] != 0xDA:  # noqa: PLR2004 - marker, start of the picture
+        # A marker may have more than one `FF` before it.
+        at += 1 if data[at + 1] == 0xFF else 2 + int.from_bytes(data[at + 2 : at + 4], "big")  # noqa: PLR2004
+    return _ends_in_zeros(data) and data.find(b"\xff\xd9", at) < 0
+
+
+def _webp_unfinished(data):
+    """True when there are zeros in place of a chunk, or of the end of the picture."""
+    at, kind, end = 12, b"", 0
+    while at + 8 <= len(data):
+        kind = data[at : at + 4]
+        if not any(kind):
+            return True
+        end = at + 8 + int.from_bytes(data[at + 4 : at + 8], "little")
+        at = end + end % 2
+    return kind in (b"VP8 ", b"VP8L", b"ALPH", b"ANMF") and _ends_in_zeros(data[:end])
+
+
+_UNFINISHED = {".gif": _gif_unfinished, ".png": _png_unfinished, ".jpg": _jpg_unfinished, ".webp": _webp_unfinished}
 
 
 def cut_short(path):
-    """True when the file itself says that it is longer than what is there: an MP4/MOV, Matroska/WebM, AVI or GIF from
-    an incomplete download or copy. The other formats do not say how long they are."""
-    size = Path(path).stat().st_size
+    """True when the file itself shows that a part of it is not there, as in an incomplete download or copy: a video
+    that says that it is longer, or a photo without its end. MPEG, BMP and TIFF do not show it."""
+    unfinished = _UNFINISHED.get(sniff_suffix(path, None) or "")
+    try:
+        if unfinished:
+            return unfinished(Path(path).read_bytes())
+        with Path(path).open("rb") as stream:
+            return _video_unfinished(stream, Path(path).stat().st_size)
+    except IndexError:  # it ends in the middle of a header
+        return True
+
+
+def _video_unfinished(stream, size):
+    head, ends = stream.read(16), 0
+    if head.startswith(b"FLV"):
+        return _flv_unfinished(stream, size)
+    if head.startswith(_MATROSKA):
+        ends = _segment_end(stream, size)
+    elif head[4:8] in _INDEXED_BOXES:
+        ends = _boxes_end(stream, size)
+    elif head.startswith(b"RIFF") and head[8:12] == b"AVI ":
+        ends = int.from_bytes(head[4:8], "little") + 8
+    elif head.startswith(_ASF):
+        ends = _asf_end(stream)
+    elif head.startswith(_MXF):
+        ends = _mxf_end(stream)
+    return ends > size
+
+
+def ends_in_zeros(path):
+    """True for a file whose end is empty: silence, or a download that has the final size and not the whole content."""
     with Path(path).open("rb") as stream:
-        head = stream.read(16)
-        try:
-            if head.startswith(_MATROSKA):
-                return _segment_end(stream, size) > size
-            if head[4:8] in _INDEXED_BOXES:
-                return _boxes_end(stream, size) > size
-            if head.startswith(b"RIFF") and head[8:12] == b"AVI ":
-                return int.from_bytes(head[4:8], "little") + 8 > size
-            if head.startswith(b"GIF8"):
-                return _gif_end(stream, size) > size
-        except IndexError:  # it ends in the middle of a header
-            return True
-    return False
+        stream.seek(max(0, Path(path).stat().st_size - _EMPTY_END))
+        return _ends_in_zeros(stream.read())

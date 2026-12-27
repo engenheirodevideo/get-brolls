@@ -476,7 +476,7 @@ Diagnostics: `getbrolls providers` lists `direct_stream` and `embedded_player`.
 
 Import with resolve --file. No upload. Check the rights and approve the range before the cut. The hash detects a change in the source.
 
-The type comes from the content of the file, not from its name: a video saved as `.png` is imported as a video, and the answer says so (`FILE_TYPE_MISMATCH`). Photos: JPG (also `.jfif`, `.jif` and `.jpe`), PNG, WebP, TIFF and BMP; a GIF counts as a video. HEIC, HEIF, AVIF and camera RAW are refused: convert the photo to JPG or PNG. A photo that is broken or cut short, and an MP4, MOV, MKV or WebM cut short by an incomplete download or copy, are refused here too, and not later in the flow.
+The type comes from the content of the file, not from its name: a video saved as `.png` is imported as a video, and the answer says so (`FILE_TYPE_MISMATCH`). Photos: JPG (also `.jfif`, `.jif` and `.jpe`), PNG, WebP, TIFF and BMP; a GIF counts as a video. HEIC, HEIF, AVIF and camera RAW are refused: convert the photo to JPG or PNG. A photo that is broken or cut short, and an MP4, MOV, MKV, WebM, GIF, FLV, WMV or MXF cut short by an incomplete download or copy, are refused here too, and not later in the flow. An AVI or MPEG cut short is imported with the length that is really there. A video with one damaged part is accepted: only a range over that part is refused, and the message says so.
 
 Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
