@@ -486,21 +486,35 @@ def _brief_status(state, counts):
 
 
 def _format_pending_action(state, counts, conflicts):
-    """`format` step: the rules or the brief changed the target format of shots already decided."""
+    """`format` step: the target format of the shots changed, or a conflict of the brief waits with shots approved.
+
+    Only a change of format takes an approval away, and only from who has one: the text says which case it is.
+    """
     # `review` only makes sense when something already decided can be reviewed again; in an
     # empty project the format conflict becomes a warning attached to the search step.
     if not (state.get("format_pending") or (conflicts and counts["approved"])):
         return None
     detail = f" Also: {conflicts[0]}" if conflicts else ""
-    return _action(
-        "format",
-        "The editorial rules (or the brief) changed the target format of shots that were already decided.",
-        "The target format changed, so the old approvals are no longer valid for the new "
-        "cut. Generate the preview and the Storyboard again, and tell me your decision before "
-        "I collect anything." + detail,
-        state,
-        blocking_human=True,
-    )
+    if not state.get("format_pending"):
+        why = "BRIEF.md has a conflict to settle, inside it or with RULES.md, and there are shots already approved."
+        for_human = (
+            "The approvals already given are still valid, but the brief has a conflict to settle before I collect "
+            f"anything: {conflicts[0]}"
+        )
+    elif counts["approved"]:
+        why = "The editorial rules (or the brief) changed the target format of shots that were already decided."
+        for_human = (
+            "The target format changed, so the old approvals are no longer valid for the new "
+            "cut. Generate the preview and the Storyboard again, and tell me your decision before "
+            "I collect anything." + detail
+        )
+    else:
+        why = "The editorial rules (or the brief) changed the target format of shots that nobody approved yet."
+        for_human = (
+            "The target format changed. None of these shots was approved, so no approval is lost. The Storyboard has "
+            "to be generated again in the new format before you decide: shall I go ahead?" + detail
+        )
+    return _action("format", why, for_human, state, blocking_human=True)
 
 
 def _missing_beat_action(state, missing, busy):

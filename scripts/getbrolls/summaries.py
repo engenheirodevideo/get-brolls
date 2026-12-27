@@ -207,7 +207,7 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
         "undelivered": undelivered,
     }
     if format_pending:
-        return _format_next(format_pending)
+        return _format_next(format_pending, counts["approved"])
     from .guidance import flow_complete, leftover_aside, leftovers
 
     state = {"undelivered": counts["undelivered"]}
@@ -225,10 +225,16 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
     return FLOW_COMPLETE_NEXT
 
 
-def _format_next(format_pending):
+def _format_next(format_pending, approved):
+    """`format_pending` counts every shot with the old format; only the approved ones have an approval to lose."""
+    if not approved:
+        return (
+            "The editorial rules changed the target format, and no approval is lost. "
+            "Generate the review again before the decision."
+        )
     return (
         "The editorial rules changed: the next command will invalidate "
-        + _count(format_pending, "approval", "approvals")
+        + _count(min(format_pending, approved), "approval", "approvals")
         + ". Generate the preview and the review again before you collect."
     )
 
@@ -247,7 +253,7 @@ def summary_next(do, state):
     if _reference_only_step(do):
         return REFERENCE_ONLY_NEXT
     if step == "format" and state.get("format_pending"):
-        return _format_next(state["format_pending"])
+        return _format_next(state["format_pending"], counts["approved"])
     if step == "approve":
         return PENDING_DECISION_NEXT if counts["pending"] else APPROVE_NEXT
     if step == "done":
