@@ -129,9 +129,10 @@ A data error before the server starts also comes out as one JSON line
 `{"error", "error_code"}` on stdout (plus `reason_code` when it is a refusal with a reason), with the exit code of
 the `error_code`. Ending it with Ctrl+C exits with `0`: that is the normal way to stop the server.
 
-`--port` asks for a port. Without it, `serve` tries the last port that `serve --background` used in this project, then
-8767. A port that is taken never stops the start: the server uses the last port of the project or, when that one is taken
-too, a free one. The `port` and `urls` fields always have the real one.
+`--port` asks for a port. Without it, `serve` tries the last port that it used for this project, then 8767. A port that
+is taken never stops the start: the server uses the last port of the project or, when that one is taken too, a free one.
+The last port is kept in the personal folder (`$GB_HOME/ports/`), by the path of the project: no file of the project
+chooses it. The `port` and `urls` fields always have the real one.
 
 ## Exit codes
 

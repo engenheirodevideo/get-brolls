@@ -40,7 +40,7 @@ from .config import SERVE_CHILD_ENV, SERVE_CHILD_TOKEN
 from .file_locks import exclusive_lock
 from .saved_decisions import MAX_SAVE_BYTES, check_save, last_save, save_review, unseen_save
 from .sdk.files import refuse_link
-from .serve_port import MAX_PORT, answers, last_port
+from .serve_port import MAX_PORT, answers, last_port, remember_port
 from .serve_port import payload_in as _payload_in
 
 DEFAULT_PORT = 8767
@@ -536,12 +536,12 @@ def _write_private_text(path, text):
             stream.write(text.encode("utf-8"))
 
 
-def _listen(directory, port, handler):
+def _listen(project, port, handler):
     """The server on `port`, or on another one when it is taken. `None`: the last port of this project, then 8767.
 
     The browser keeps the choices that were not saved by address: on another port the page opens without them. So the
     last port of the project comes before any free one."""
-    last = None if port == 0 else last_port(directory / LOG_FILE, directory / LOG_ROTATE_FILE)
+    last = None if port == 0 else last_port(project)
     ports = (last, DEFAULT_PORT) if port is None else (port, last)
     for wanted in dict.fromkeys(ports):
         if wanted and not answers(wanted):
@@ -565,7 +565,8 @@ def start(project, port: int | None = None):
         directory=str(directory),
         clip_roots=_clip_roots(Path(project).expanduser().resolve(), directory),
     )
-    server = _listen(directory, port, handler)
+    server = _listen(project, port, handler)
+    remember_port(project, server.server_address[1])
     # One token per session: it is gone when the server goes down, and only the served page knows it.
     server.save_token = secrets.token_urlsafe(32)
     # Random identity: it is what tells "our server" from a reused PID.
