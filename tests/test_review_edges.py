@@ -16,7 +16,7 @@ from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path
 
 from getbrolls import layout, review
 from getbrolls.ledger import Ledger
-from getbrolls.models import candidate, empty_output, set_segment
+from getbrolls.models import candidate, cut_source, empty_output, set_segment
 from getbrolls.rendering import render
 from getbrolls.review import import_review, latest_review_file
 
@@ -311,7 +311,7 @@ class RejectionAndRulesTests(unittest.TestCase):
             self.assertEqual("rejected", fresh["state"])
             self.assertEqual("rejected", fresh["approval"]["status"])
             self.assertEqual("reviewer", fresh["approval"]["by"])
-            self.assertEqual({**empty_output(), "sha256": "a" * 64}, fresh["output"])
+            self.assertEqual({**empty_output(), "sha256": "a" * 64, "cut_from": cut_source(item)}, fresh["output"])
             rows = Rows(capture)
             self.assertEqual("rejected", rows.one("import_review_item", candidate=item["id"])["result"])
             self.assertEqual("True", rows.one("import_review")["rejected_file"])

@@ -120,7 +120,7 @@
       }
     },
     "output": {
-      "description": "The collected clip. After a rejection `path` is null and `sha256` stays: if the person approves the same range again, `fetch` uses the file that still has these bytes.",
+      "description": "The collected clip. After a rejection `path` is null, and `sha256` and `cut_from` stay: if the person approves the same range of the same file again, `fetch` uses the clip that still has these bytes.",
       "type": "object",
       "required": [
         "path",
@@ -142,6 +142,15 @@
         },
         "verified": {
           "type": "boolean"
+        },
+        "cut_from": {
+          "description": "Only after a rejection: what the clip was cut from. `fetch` uses the clip again only while the candidate has the same three values.",
+          "type": "object",
+          "properties": {
+            "local_sha256": { "type": ["string", "null"] },
+            "local_start_s": { "type": "number" },
+            "segment": { "type": "object" }
+          }
         }
       }
     },

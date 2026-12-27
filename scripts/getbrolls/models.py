@@ -100,13 +100,24 @@ def empty_output():
     return {"path": None, "sha256": None, "verified": False}
 
 
+def cut_source(c):
+    """What the clip of `c` is cut from: the working file, where it starts in the source, and the range."""
+    return {
+        "local_sha256": c.get("local_sha256"),
+        "local_start_s": c.get("local_start_s", 0),
+        "segment": dict(c["segment"]),
+    }
+
+
 def rejected_output(c):
     """`output` of a shot that the person rejected (candidate_commands.py/review.py): no clip in the record.
 
-    The sha256 of the clip stays, like the file itself: if the same range is approved again, `fetch` uses
-    that file, and only while it still has these bytes.
+    The sha256 of the clip stays, like the file itself, with what it was cut from: if the same range of the same
+    file is approved again, `fetch` uses that clip, and only while it still has these bytes.
     """
-    return {**empty_output(), "sha256": (c.get("output") or {}).get("sha256")}
+    output = c.get("output") or {}
+    cut_from = cut_source(c) if output.get("path") else output.get("cut_from")
+    return {**empty_output(), "sha256": output.get("sha256"), **({"cut_from": cut_from} if cut_from else {})}
 
 
 def invalidate_approval(c, bump_revision=False):

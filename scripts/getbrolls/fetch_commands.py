@@ -10,7 +10,7 @@ from .acquisition import candidate_arg
 from .errors import PrerequisiteError
 from .ledger import digest
 from .media import cut, probe, run
-from .models import id_stem, now, require_fetch, undecided
+from .models import cut_source, id_stem, now, require_fetch, undecided
 from .previewing import original_digest
 from .rendering import render
 from .runtime import record_warning
@@ -73,10 +73,11 @@ def _rejected_clip_back(ledger, c):
     """Put back in the record the clip that a rejection took out of it; say whether it is there again.
 
     The person approved the same range again, so neither the source nor its license is used again. Only a file with
-    the recorded sha256 counts: any other one with that name is moved aside when the new clip is ready.
+    the recorded sha256 counts, cut from the file that the person approved now (a source may give another video under
+    the same address): any other one with that name is moved aside when the new clip is ready.
     """
     sha256 = c["output"]["sha256"]
-    if c["output"]["path"] or not sha256:
+    if c["output"]["path"] or not sha256 or c["output"].get("cut_from") != cut_source(c):
         return False
     for rel, path in _clips_of_the_range(ledger.root.parent, c):
         if _paths.strict_is_file(path) and digest(path) == sha256:
