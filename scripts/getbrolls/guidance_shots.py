@@ -1,6 +1,14 @@
-"""What `guidance` says about the shots of a step: their names, the range of a command, and why one cannot go on."""
+"""What `guidance` says about the shots of a step: their names, the range and link of a command, and why one stops."""
+
+import re
+import urllib.parse
 
 from .runtime import one_line
+
+# What a link keeps when it goes into a command. The rest of what a URL may hold (`$ ' ( ) ; !`) and everything that
+# it may not (quotes, a backtick, a space) can mean something to a terminal, inside double quotes too, and has a
+# percent form that names the same page.
+LINK_KEEPS = "-._~:/?#[]@&*+,=%"
 
 # Why no command takes an approved shot further: (for the agent, for the person).
 STOPPED_REASONS = {
@@ -24,6 +32,21 @@ def shot_name(row):
 def with_range(command, start, end):
     """The ready `preview` command with a range that this video has, in place of the one of the template."""
     return command.replace("--start 0 --end 5", f"--start {start} --end {end}")
+
+
+def link_for_command(link):
+    """The address of a link that somebody typed on the page, with nothing that a terminal could read as a command.
+
+    Quoting is not enough: a suggested command has double quotes on Windows, where PowerShell and Git Bash still run
+    `$(...)`. None when the address has no such form (a host name that does not exist as a DNS name).
+    """
+    try:
+        host = urllib.parse.urlsplit(link).netloc
+        if not host.isascii():
+            link = link.replace(host, host.encode("idna").decode("ascii"), 1)
+        return urllib.parse.quote(re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", link), safe=LINK_KEEPS)
+    except ValueError:
+        return None
 
 
 def stopped_texts(stopped, most):

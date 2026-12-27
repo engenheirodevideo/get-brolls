@@ -240,7 +240,7 @@ _DATA_ROOT_MISSING = f"The getbrolls data files are not next to the package. {DA
 _ENV_FLAG_MISSING = "The file given in --env-file does not exist. Check the path."
 _ENV_VAR_MISSING = "GB_ENV_FILE points to a file that does not exist. Check the path or remove the variable."
 # On Windows, only what no shell (Git Bash, PowerShell, cmd) reinterprets goes without quotes.
-_NT_SAFE = frozenset("_-.,:/=@+")
+_NT_SAFE = frozenset("_-.:/=+")
 
 
 @dataclass(frozen=True)

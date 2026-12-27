@@ -10,7 +10,7 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 # Legacy: occurrences that already existed in `_action` (body identical to the code before 2.6.0).
 
 from . import _paths, labels
-from .guidance_shots import nothing_left_texts, shot_name, stopped_texts, with_range
+from .guidance_shots import link_for_command, nothing_left_texts, shot_name, stopped_texts, with_range
 from .runtime import one_line
 
 # Steps with a command of their own, from the top of the ladder to the bottom.
@@ -368,8 +368,9 @@ def _change_request_command(state, row):
         command = command_for(step, state["project"], row["id"]) or ""
         return command if row.get("start_s") is None else with_range(command, row["start_s"], row["end_s"])
     command = command_for("resolve" if row.get("suggestion") else "search", state["project"]) or ""
-    if row.get("suggestion"):
-        command = command.replace("PUBLIC_URL", _paths.quote_arg(row["suggestion"]))
+    link = link_for_command(row["suggestion"]) if row.get("suggestion") else None
+    if link:
+        command = command.replace("PUBLIC_URL", _paths.quote_arg(link))
     return command + (f" --shot {_paths.quote_arg(row['shot'])}" if row.get("shot") and not row.get("retired") else "")
 
 
