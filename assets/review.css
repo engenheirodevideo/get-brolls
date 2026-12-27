@@ -95,7 +95,7 @@ a.source-link-card:hover{border-color:var(--accent)}
 .review-panel h2 .position{display:block;color:var(--muted);font:12px ui-monospace,monospace}
 .review-panel h2:focus{outline:none}
 .icon{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.review-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.review-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(min-content,1fr) minmax(0,1fr);gap:8px;margin:0}
 .review-actions button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:9px 10px;font-size:15px;border-radius:8px;white-space:nowrap}
 /* Light green approves, light red rejects; the decision made gets the full color. */
 :is(.review-actions,.card-actions) :is([data-decision=approved],[data-card-decision=approved]){background:#e4eddf;border-color:#a9c49c;color:#33552a}
@@ -156,6 +156,8 @@ a.source-link-card:hover{border-color:var(--accent)}
 @media(min-width:651px) and (max-width:1024px){.gallery,.film-board .gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.decision-dock{padding-bottom:0}.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/48px minmax(0,1fr) 48px;gap:6px;padding:8px 10px 12px;border-radius:10px 10px 0 0}.review-panel h2{font-size:15px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0;font-size:12px}.review-actions{gap:6px}.review-actions button{padding:4px;font-size:13px;line-height:1.2;white-space:normal}}
 @media(min-width:651px) and (max-width:960px){.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/64px minmax(0,1fr) 64px;gap:8px 12px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0}}
+/* A short window (400% zoom, a phone on its side): bars that stay on the screen would cover the shot. */
+@media(max-height:500px){.review-summary,.decision-dock{position:static}.viewer,.film-board .viewer{scroll-margin-top:0}}
 @media(prefers-reduced-motion:reduce){.source-link-card,.review-progress span{transition:none}}
 
 @media print{

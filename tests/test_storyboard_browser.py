@@ -579,5 +579,58 @@ class NarrowWindowTests(BrowserCase):
         self.assertEqual((True, True), ("Everything is decided" in seen["text"], seen["shown"]))
 
 
+class ZoomedWindowTests(BrowserCase):
+    """A page zoomed to 400% on a laptop has a window of 320 x 256: the bars must leave room for the shot."""
+
+    def test_in_a_short_window_the_bars_leave_the_shot_and_the_comment_visible(self):
+        for width, height in ((320, 256), (640, 360)):
+            with self.subTest(width=width, height=height):
+                seen = self.steps(
+                    """
+                    const viewer = page.one("#viewer");
+                    viewer.scrollIntoView({ block: "start" });
+                    await page.tick();
+                    let free = 0;
+                    for (let y = 0; y < page.win.innerHeight; y++)
+                      if (viewer.contains(page.doc.elementFromPoint(page.win.innerWidth / 2, y))) free++;
+                    page.click('[data-decision="changes"]');
+                    await page.tick();
+                    const comment = page.one("[data-comment]").getBoundingClientRect(),
+                      bar = page.one(".review-summary").getBoundingClientRect();
+                    const covered = bar.bottom > comment.top && bar.top < comment.bottom;
+                    return { free: free / page.win.innerHeight, covered };
+                    """,
+                    width=width,
+                    height=height,
+                )
+                self.assertGreater(seen["free"], 0.75)
+                self.assertFalse(seen["covered"])
+
+    def test_in_a_tall_window_the_decision_stays_at_the_bottom(self):
+        bottom = self.steps("return page.one('.decision-dock').getBoundingClientRect().bottom;", height=700)
+        self.assertEqual(700, bottom)
+
+    def test_ask_for_changes_fits_in_its_button_at_every_width(self):
+        for width in (320, 375, 650, 651, 700, 768, 860, 960, 961, 1024, 1200):
+            with self.subTest(width=width):
+                seen = self.steps(
+                    """
+                    const button = page.one('[data-decision="changes"]'),
+                      style = page.win.getComputedStyle(button),
+                      label = page.doc.createRange();
+                    label.selectNodeContents(button);
+                    return {
+                      label: label.getBoundingClientRect().width,
+                      room: button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+                      overflow: page.doc.documentElement.scrollWidth - page.win.innerWidth,
+                    };
+                    """,
+                    width=width,
+                )
+                # Half a pixel of slack: `clientWidth` is a rounded number.
+                self.assertLessEqual(seen["label"], seen["room"] + 0.5)
+                self.assertLessEqual(seen["overflow"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
