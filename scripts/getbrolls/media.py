@@ -269,6 +269,9 @@ def probe(path):
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
     if not v:
         raise ValueError("The file has no video.")
+    if not (v.get("width") and v.get("height")):
+        # ffprobe goes by the extension: for a broken picture it answers 0x0 instead of failing.
+        raise ValueError("The picture or video cannot be read. Check that the file opens, or use another one.")
     a, b = v.get("avg_frame_rate", "0/1").split("/")
     fps = float(a) / float(b) if float(b) else None
     return {

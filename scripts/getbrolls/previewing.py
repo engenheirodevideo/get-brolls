@@ -11,15 +11,27 @@ from .media import image_preview, review_preview
 from .models import id_stem
 
 
-def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope then dispatches by media kind
-    ledger, c, start, end, config
-):
+def _check_auxiliary_files(c):
+    """Refuse the frame of the person or the composition of `c` when it is gone or changed since `resolve`."""
+    for name, option in (("context_image", "--context-image"), ("full_preview", "--full-preview-file")):
+        if not c.get(name + "_path"):
+            continue
+        try:
+            changed = digest(c[name + "_path"]) != c[name + "_sha256"]
+        except FileNotFoundError as error:
+            raise ValueError(
+                f"The file given with {option} is no longer where it was. "
+                "Put it back, or import it with another --shot and review it again."
+            ) from error
+        if changed:
+            raise ValueError("The context/composition file changed. Import it with another --shot and review it again.")
+
+
+def prepare_preview(ledger, c, start, end, config):
     src = c["local_path"]
     if digest(src) != c["local_sha256"]:
         raise ValueError("The local original changed: import it again.")
-    for name in ("context_image", "full_preview"):
-        if c.get(name + "_path") and digest(c[name + "_path"]) != c[name + "_sha256"]:
-            raise ValueError("The context/composition file changed. Import it with another --shot and review it again.")
+    _check_auxiliary_files(c)
     if c.get("media", {}).get("kind") != "image":
         start -= c.get("local_start_s", 0)
         end -= c.get("local_start_s", 0)

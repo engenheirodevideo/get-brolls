@@ -114,6 +114,18 @@ class ProbeAndCutRefusalTests(TempCase):
         with patch.object(media, "run", return_value=audio_only), self.assertRaisesRegex(ValueError, "has no video"):
             media.probe(self.root / "a.m4a")
 
+    def test_probe_refuses_a_picture_or_video_without_dimensions(self):
+        """ffprobe accepts a broken picture by its extension and reports 0x0, with exit 0."""
+        for size in ({"width": 0, "height": 0}, {"width": 640, "height": 0}, {}):
+            stream = {"codec_type": "video", "avg_frame_rate": "25/1", **size}
+            answer = json.dumps({"streams": [stream], "format": {"duration": "0.04"}})
+            with (
+                self.subTest(size=size),
+                patch.object(media, "run", return_value=answer),
+                self.assertRaisesRegex(ValueError, "cannot be read"),
+            ):
+                media.probe(self.root / "a.jpg")
+
     def test_cut_refuses_to_overwrite_an_existing_file(self):
         dst = self.root / "final.mp4"
         dst.write_bytes(b"original")

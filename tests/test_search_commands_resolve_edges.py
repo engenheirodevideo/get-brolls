@@ -76,6 +76,17 @@ class ContextFileTests(ResolveFixtureCase):
         with self.assertRaisesRegex(ValueError, "PNG/JPG/WebP"):
             search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
 
+    def test_an_auxiliary_file_that_cannot_be_read_is_refused_by_its_option(self):
+        broken = str(self._file("broken.jpg"))
+        for option, field in (("--context-image", "context_image"), ("--full-preview-file", "full_preview_file")):
+            args = _args(file=str(self._file("a.mp4")), **{field: broken})
+            with (
+                self.subTest(option=option),
+                patch.object(search_commands, "probe", side_effect=ValueError("The picture cannot be read")),
+                self.assertRaisesRegex(ValueError, f"^{option}: The picture cannot be read"),
+            ):
+                search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
+
     def test_a_valid_context_image_is_recorded_with_its_hash_and_media(self):
         picture = self._file("screenshot.PNG", b"png-bytes")
         item = _candidate()
