@@ -211,7 +211,10 @@ class InstallerFfmpegTests(unittest.TestCase):
         self.assertNotIn("WARNING", self.check("drawtext"))
 
     def test_an_ffmpeg_without_drawtext_gets_the_warning(self):
-        self.assertIn("WARNING: this FFmpeg does not have the drawtext filter", self.check("drawbox"))
+        warning = self.check("drawbox")
+        self.assertIn("WARNING: this FFmpeg does not have the drawtext filter", warning)
+        # Homebrew's regular `ffmpeg` is built without libfreetype: installing it again changes nothing.
+        self.assertIn("brew install ffmpeg-full", warning)
 
 
 class InstallDocsTests(unittest.TestCase):

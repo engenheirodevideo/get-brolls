@@ -40,7 +40,7 @@ fi
 # The whole list is read before the search: with pipefail, a `grep -q` that stops at the match fails the pipe.
 ffmpeg_filters="$(ffmpeg -hide_banner -filters 2>/dev/null || true)"
 if [[ "$ffmpeg_filters" != *' drawtext '* ]]; then
-  printf 'WARNING: this FFmpeg does not have the drawtext filter (libfreetype), so the contact sheet has no number or timecode in the cells. Reinstall FFmpeg with freetype (Homebrew: brew reinstall ffmpeg; Ubuntu: apt install ffmpeg).\n'
+  printf 'WARNING: this FFmpeg does not have the drawtext filter (libfreetype), so the contact sheet has no number or timecode in the cells. Install an FFmpeg with freetype (Homebrew: brew install ffmpeg-full, then put its bin folder first on the PATH; Ubuntu: apt install ffmpeg).\n'
 fi
 if [ "${1:-}" = "--check" ]; then
   printf 'The prerequisites of the installer were found. The check does not install anything and does not test the network or any sign-in.\n'
