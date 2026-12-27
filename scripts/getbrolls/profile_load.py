@@ -64,10 +64,11 @@ _REQUIRES = (
     "Use a compatible installation or adjust `requires`."
 )
 MESSAGES = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
-# Files of `GB_HOME` that, with the profile's `home`, go through the same refusals as the toml itself.
+# Files and folders of `GB_HOME` that, with the profile's `home`, go through the same refusals as the toml itself.
 # `marketplaces/` (cache of the indexes) goes through the same refusals: a link there would take the reading and the
 # `remove` outside.
-HOME_FILES = (".env", "plugins.json", "marketplaces")
+HOME_FILES = (".env", "plugins.json")
+HOME_FOLDERS = ("marketplaces",)
 
 
 class ProfileRefusedError(UsageError):
@@ -135,9 +136,11 @@ def _absolute(value: str | Path) -> Path:
     return Path(os.path.normpath(Path(value).absolute()))
 
 
-def _check_owner(opened: os.stat_result, label: str) -> None:
-    """On POSIX: the file belongs to the current user and nobody else can write to it."""
-    if not stat.S_ISREG(opened.st_mode):
+def _check_owner(opened: os.stat_result, label: str, *, folder: bool = False) -> None:
+    """On POSIX: the file (or the folder) belongs to the current user and nobody else can write to it."""
+    if folder and not stat.S_ISDIR(opened.st_mode):
+        raise _refused("read", "not_folder", UsageError(f"{label} is not a folder."))
+    if not folder and not stat.S_ISREG(opened.st_mode):
         raise _refused("read", "not_regular", UsageError(f"{label} is not a regular file."))
     if os.name == "nt":
         return
@@ -145,7 +148,7 @@ def _check_owner(opened: os.stat_result, label: str) -> None:
         raise _refused(
             "read",
             "other_owner",
-            UsageError(f"{label} belongs to another user; only a file owned by your own user is accepted."),
+            UsageError(f"{label} belongs to another user; only what your own user owns is accepted."),
         )
     if opened.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
         raise _refused(
@@ -190,8 +193,8 @@ def _read_guarded(path: Path, label: str, *, missing_ok: bool = False) -> bytes 
     return data
 
 
-def _guard_file(path: Path, label: str) -> None:
-    """The refusals of `_read_guarded` (link, not regular, owner, writable) without reading the file."""
+def _guard_file(path: Path, label: str, *, folder: bool = False) -> None:
+    """The refusals of `_read_guarded` (link, not regular, owner, writable) without reading the file or folder."""
     try:
         info = os.lstat(path)
     except FileNotFoundError:
@@ -202,9 +205,11 @@ def _guard_file(path: Path, label: str) -> None:
         raise _refused(
             "read",
             "link",
-            UsageError(f"{label} is a symbolic link; use the real file in place of the link."),
+            UsageError(
+                f"{label} is a symbolic link; use the real {'folder' if folder else 'file'} in place of the link."
+            ),
         )
-    _check_owner(info, label)
+    _check_owner(info, label, folder=folder)
 
 
 def check_home_files(home: Path | None = None) -> None:
@@ -216,8 +221,8 @@ def check_home_files(home: Path | None = None) -> None:
     if not _paths.from_profile("GB_HOME"):
         return
     home = _paths.gb_home() if home is None else home
-    for name in HOME_FILES:
-        _guard_file(home / name, f"{name} in the GB_HOME of the profile")
+    for name in (*HOME_FILES, *HOME_FOLDERS):
+        _guard_file(home / name, f"{name} in the GB_HOME of the profile", folder=name in HOME_FOLDERS)
 
 
 def _suggest(key: str, options: tuple[str, ...]) -> str:

@@ -87,6 +87,27 @@ class ProfileHomeGuardTests(ProfileCliCase):
         self.assertIn("marketplaces", done.stderr)
         self.assertIn("link", done.stderr)
 
+    def test_a_marketplaces_folder_in_the_profile_home_is_accepted(self):
+        home, env = self.trusted_home()
+        (home / "marketplaces").mkdir(parents=True)
+        done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual([], json.loads(done.stdout)["marketplaces"])
+
+    def test_a_marketplaces_folder_others_can_write_or_a_file_in_its_place_is_refused(self):
+        home, env = self.trusted_home()
+        folder = home / "marketplaces"
+        folder.mkdir(parents=True)
+        folder.chmod(0o777)
+        done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
+        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+        self.assertIn("can be written by other users", done.stderr)
+        folder.rmdir()
+        write(folder, "not a folder\n")
+        done = self.run_cli("plugins", "--action", "marketplace-list", env=env)
+        self.assertEqual(2, done.returncode, done.stdout + done.stderr)
+        self.assertIn("is not a folder", done.stderr)
+
     def test_marketplace_remove_refuses_a_linked_cache_folder(self):
         (self.tmp / "outside" / "example").mkdir(parents=True)
         (self.home / "marketplaces").symlink_to(self.tmp / "outside", target_is_directory=True)
