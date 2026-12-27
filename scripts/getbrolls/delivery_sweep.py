@@ -299,8 +299,8 @@ def _edited_sheet(path, ctx):
         return False
     try:
         return not ctx.known_sheet(path)
-    # lenient: without reading the file there is no proof it is ours: kept, never removed
     except OSError:
+        # A sheet that cannot be read is not proved to be ours: kept, never removed.
         return True
 
 

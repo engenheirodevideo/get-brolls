@@ -101,7 +101,7 @@ def rejected_output(c):
     The sha256 of the clip stays, like the file itself: if the same range is approved again, `fetch` uses
     that file, and only while it still has these bytes.
     """
-    return {**empty_output(), "sha256": c["output"]["sha256"]}
+    return {**empty_output(), "sha256": (c.get("output") or {}).get("sha256")}
 
 
 def invalidate_approval(c, bump_revision=False):

@@ -404,7 +404,10 @@ class ReviewFlowTest(unittest.TestCase):
     def test_the_last_decision_can_be_undone(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
         self.assertIn('id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button>', js)
-        self.assertIn("Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });", js)
+        # With the time of the undo: an import made in between must not take the shot for one that nobody touched.
+        self.assertIn(
+            "Object.assign(decisions[id], { state: previous.state, updatedAt: new Date().toISOString() });", js
+        )
 
 
 class GalleryThumbnailFallbackTest(unittest.TestCase):
