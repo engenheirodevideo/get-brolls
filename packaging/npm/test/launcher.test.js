@@ -340,3 +340,64 @@ test('POSIX files: the execute bit and symlinked targets decide', { skip: proces
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a project folder whose name starts with two dots is still inside the project', () => {
+  const posix = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/links:/usr/bin' },
+    realpath: (value) => (value === '/links/uvx' ? '/work/project/..tools/uvx' : value),
+    isExecutable: () => true,
+  });
+  assert.equal(posix, '/usr/bin/uvx');
+  const windows = findExecutable('uvx', {
+    ...WINDOWS,
+    env: { PATH: 'C:\\Links;C:\\Tools' },
+    realpath: (value) => (value === 'C:\\Links\\uvx.exe' ? `${WINDOWS.cwd}\\..tools\\uvx.exe` : value),
+    isExecutable: () => true,
+  });
+  assert.equal(windows, 'C:\\Tools\\uvx.exe');
+});
+
+test('a folder beside the project is outside it, also when its name starts like the project', () => {
+  for (const target of ['/work/uv/uvx', '/work/project-tools/uvx', '/work/..project/uvx']) {
+    const found = findExecutable('uvx', {
+      ...POSIX_HOST,
+      env: { PATH: '/links:/usr/bin' },
+      realpath: (value) => (value === '/links/uvx' ? target : value),
+      isExecutable: () => true,
+    });
+    assert.equal(found, '/links/uvx', target);
+  }
+});
+
+test('the project folder in another letter case is still the project folder', (t) => {
+  const root = fs.mkdtempSync(nodePathJoin(os.tmpdir(), 'gb-case-'));
+  try {
+    const file = process.platform === 'win32' ? 'uvx.exe' : 'uvx';
+    const make = (...parts) => {
+      const dir = nodePathJoin(root, ...parts);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(nodePathJoin(dir, file), '#!/bin/sh\n');
+      fs.chmodSync(nodePathJoin(dir, file), 0o755);
+      return dir;
+    };
+    const work = make('project');
+    const good = make('good');
+    make('project', 'node_modules', '.bin');
+    const other = nodePathJoin(root, 'PROJECT');
+    if (!fs.existsSync(other)) {
+      t.skip('this volume tells letter cases apart');
+      return;
+    }
+    const find = (dir) => findExecutable('uvx', { env: { PATH: [dir, good].join(nodePath.delimiter) }, cwd: work });
+    assert.equal(find(other), nodePathJoin(good, file));
+    assert.equal(find(nodePathJoin(other, 'NODE_MODULES', '.BIN')), nodePathJoin(good, file));
+    if (process.platform !== 'win32') {
+      fs.mkdirSync(nodePathJoin(root, 'links'));
+      fs.symlinkSync(nodePathJoin(other, file), nodePathJoin(root, 'links', file));
+      assert.equal(find(nodePathJoin(root, 'links')), nodePathJoin(good, file));
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
