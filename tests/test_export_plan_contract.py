@@ -170,9 +170,9 @@ class MetaReservationTests(unittest.TestCase):
 
 
 class CatalogReservationTests(unittest.TestCase):
-    """Client scope, catalog reference and direction per scene: named, not used yet."""
+    """Catalog reference and direction per scene are named, not used yet; `client` is a valid origin."""
 
-    def test_schema_reserves_client_origin_ref_and_direction(self):
+    def test_schema_names_client_origin_and_reserves_ref_and_direction(self):
         schema = published()
         scene = schema["properties"]["scenes"]["items"]
         layer = scene["properties"]["layers"]["items"]
@@ -182,7 +182,7 @@ class CatalogReservationTests(unittest.TestCase):
         self.assertEqual(["string", "null"], layer["properties"]["ref"]["type"])
         self.assertIn("direction", scene["required"])
         self.assertEqual("array", scene["properties"]["direction"]["type"])
-        for node in (origin, layer["properties"]["ref"], scene["properties"]["direction"]):
+        for node in (layer["properties"]["ref"], scene["properties"]["direction"]):
             self.assertIn("reserved", node["description"].lower())
 
     def test_core_output_leaves_them_empty(self):

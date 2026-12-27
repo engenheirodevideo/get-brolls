@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-30
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [getbrolls, schemas, contract]
 ---
 
@@ -34,7 +34,9 @@ Each file family declares its version in one of two ways:
 
 Reading works the same way for both:
 
-- an **absent field counts as 1** (a file written before the field existed);
+- an **absent field counts as 1** when the schema does not require the field (a file written
+  before the field existed), and in `client.json`; a file whose schema requires it, such as
+  `BRIEF.md`, `project.json` or the review decisions, is refused without it;
 - a version **higher than the supported one is refused without touching the file**, with the
   sentence "was written by a newer version of getbrolls (…); update before you
   continue.";
@@ -48,7 +50,8 @@ version per line.
 
 ### The version lives in the schema
 
-Every JSON that getbrolls writes or reads as data has a schema in `schemas/`, and the version
+Every JSON that getbrolls writes or reads as data has a schema in `schemas/` (except
+`aroll/<name>.transcript.json` and `<name>.licenca.json`, checked only in code), and the version
 number comes from it: the code asks `getbrolls.sdk.schemas.version(<name>)` instead of repeating
 a literal. The schema declares the version in the property of the family's version field: a
 `maximum` when the family already had earlier versions (queue and library: `1` and `2`, an absent
@@ -108,9 +111,7 @@ preview of a marketplace `update` shows when the plugin asks for a new permissio
 ## Schemas by area
 
 One schema per persisted file. The field is the one that carries the version, and the value is what the schema
-declares today (`getbrolls.sdk.schemas.version`). Where the column says "version only", the schema declares
-only the version field for now and the object stays open; the rest of the format goes in when the
-file starts to be read against the schema.
+declares today (`getbrolls.sdk.schemas.version`).
 
 ### Project: manifest, queue and library
 
@@ -428,7 +429,7 @@ A locked folder never breaks the listing. To know whether a version is intact, u
 
 ### Reserved names
 
-Reserved for future versions, refused today:
+Reserved for future versions; each item says what is accepted today:
 
 - **Script frontmatter keys** `cliente` and `estilo`: accepted as a slug and
   carried to the export plan (`meta.cliente`, `meta.estilo`), with no feature behind them
@@ -439,9 +440,9 @@ Reserved for future versions, refused today:
   `estilo`, `recipe` and `receita`: `install`, `enable` and `new` refuse them. The ids of the
   official plugins (`hyperframes`, `davinci`, `asr`, `analysis_vision`,
   `analysis_audio`, `analysis_ocr`, `analysis_game`) are refused by `new`.
-- **Types of `contributes`** `environments`, `analyzers`, `templates`, `styles`,
+- **Types of `contributes`** `analyzers`, `templates`, `styles`,
   `recipes`, `rules`, `hooks`, `catalogs` and `eval_rubrics`: refused as
-  "not supported yet". `engines`, `brief_templates`, `roteiro_templates`, `themes` and
+  "not supported yet". `environments` is accepted only in the official plugins. `engines`, `brief_templates`, `roteiro_templates`, `themes` and
   `capturers` were removed: they are refused, and the message gives the new name.
 - **Local refs** `scene:`, `beat:`, `candidate:`, `clip:`, `aroll:`, `export:`, `doc:` and
   `task:`: refused. Already valid: `asset:<type>:<name>`, `handoff:<bridge>/<NNN>`,

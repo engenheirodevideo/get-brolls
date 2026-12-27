@@ -165,7 +165,7 @@
           "kind": { "enum": ["video", "image", "audio"] },
           "source": { "enum": ["clip", "aroll", "asset", "plugin_store"] },
           "store": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
-          "origin": { "enum": ["project", "personal", "client", null], "description": "Where the component came from: project, personal (personal library) or client (reserved for the client library, not used in this version); the search order will be project, client, personal, host. null for a clip and for plugin media." },
+          "origin": { "enum": ["project", "personal", "client", null], "description": "Where the component came from: project, personal (personal library) or client (the folder of the project's client); the search order is project, client, personal. null for a clip and for plugin media." },
           "ext": { "type": ["string", "null"], "pattern": "^\\.[a-z0-9]{1,8}$" },
           "available": { "type": "boolean" },
           "problem": { "enum": ["missing", "unreadable", "no_ffprobe", "link", "changed", null] },
