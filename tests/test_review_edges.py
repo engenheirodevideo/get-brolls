@@ -146,13 +146,13 @@ class RefusedDecisionFileTests(unittest.TestCase):
                     import_review(ledger, _save(ledger, payload), "reviewer")
                 self.assertEqual(before, ledger.path.read_bytes())
 
-    def test_a_decision_file_over_two_megabytes_is_refused_unread(self):
+    def test_a_decision_file_over_four_megabytes_is_refused_unread(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger = _ledger(folder, "one")
             payload = _exported(ledger)
-            payload["padding"] = "x" * 2_000_001
+            payload["padding"] = "x" * 4_000_001
             before = json.dumps(ledger.data, sort_keys=True)
-            with self.assertRaisesRegex(ValueError, "is over the limit of 2 MB"):
+            with self.assertRaisesRegex(ValueError, "is over the limit of 4 MB"):
                 import_review(ledger, _save(ledger, payload), "reviewer")
             self.assertEqual(before, json.dumps(ledger.data, sort_keys=True))
 

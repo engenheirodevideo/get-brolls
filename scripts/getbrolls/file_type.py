@@ -112,7 +112,7 @@ def image_suffix(path):
 _INDEXED_BOXES = (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot")
 _MATROSKA = b"\x1a\x45\xdf\xa3"
 # In a raw H.264, HEVC or MPEG video, the code after `00 00 01` is below this one, the first of an MPEG-PS.
-_PROGRAM_STREAM = 0xBA
+_PROGRAM_STREAM = b"\xba"
 
 
 def container(src):
@@ -126,7 +126,7 @@ def container(src):
     if head.startswith(_MATROSKA) or head[4:8] in _INDEXED_BOXES:
         return "indexed"
     code = head[1:] if head.startswith(b"\x00\x00\x00\x01") else head
-    return "raw" if code[:3] == b"\x00\x00\x01" and code[3] < _PROGRAM_STREAM else "loose"
+    return "raw" if code[:3] == b"\x00\x00\x01" and b"" < code[3:4] < _PROGRAM_STREAM else "loose"
 
 
 def _boxes_end(stream, size):
@@ -205,8 +205,14 @@ def _ends_in_zeros(data):
     return len(data) >= _EMPTY_END and not any(data[-_EMPTY_END:])
 
 
-def _gif_pixels(data, first):
-    """How many pixels the compressed `data` of an image of a GIF gives; `first` is the size of its colors, in bits."""
+# The size of the colors of an image of a GIF, in bits. The format says 2 to 8, and some programs write 1. The table
+# below has one entry per color: a wrong byte here would ask for all the memory of the machine.
+_GIF_COLOR_BITS = range(1, 9)
+
+
+def _gif_pixels(data, first, enough):
+    """How many pixels the compressed `data` of an image of a GIF gives, counted up to `enough`; `first` is one of
+    `_GIF_COLOR_BITS`."""
     clear, held, bits, pixels = 1 << first, 0, 0, 0
     # `lengths`: how many pixels each code of the table stands for. `last`: those of the code before, 0 after a clear.
     width, lengths, last = first + 1, [1] * (clear + 2), 0
@@ -222,11 +228,14 @@ def _gif_pixels(data, first):
                 continue
             if last and len(lengths) < 4096:  # noqa: PLR2004 - the table of a GIF has 12 bits
                 lengths.append(last + 1)
-                width = min(12, max(width, len(lengths).bit_length()))
             if code == clear + 1 or code >= len(lengths):
                 return pixels
+            # The next code may be the one that it adds itself.
+            width = min(12, max(width, len(lengths).bit_length()))
             last = lengths[code]
             pixels += last
+        if pixels >= enough:
+            break
     return pixels
 
 
@@ -253,7 +262,8 @@ def _gif_unfinished(data):
     while at < size and data[at]:
         parts.append(data[at + 1 : at + 1 + data[at]])
         at += data[at] + 1
-    return _gif_pixels(b"".join(parts), data[image + 10 + table(data[image + 9])]) < wide * high * 0.99
+    first, enough = data[image + 10 + table(data[image + 9])], max(1, wide * high * 0.99)
+    return first not in _GIF_COLOR_BITS or _gif_pixels(b"".join(parts), first, enough) < enough
 
 
 def _png_unfinished(data):

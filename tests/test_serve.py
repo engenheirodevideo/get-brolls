@@ -6,6 +6,7 @@ import json
 # (same reason as redefined-outer-name in tests/pylintrc).
 import json as _json  # pylint: disable=reimported
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -34,7 +35,7 @@ from _paths import (  # noqa: F401  (import side effect: puts scripts/ on sys.pa
 )
 from _timing import best_of
 
-from getbrolls import saved_decisions, serve
+from getbrolls import saved_decisions, serve, serve_port
 
 
 class ServeStartTests(unittest.TestCase):
@@ -134,10 +135,6 @@ def _free_port():
 class SameAddressTests(unittest.TestCase):
     """The browser keeps the choices that were not saved by address, so a restart goes back to the same port."""
 
-    def _log(self, root, port, name=serve.LOG_FILE):
-        line = _json.dumps({"port": port, "session": "s", "urls": []})
-        (root / "brolls" / name).write_text(f"noise\n{line}\n", encoding="utf-8")
-
     def _open(self, port):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
             response.read()
@@ -155,14 +152,13 @@ class SameAddressTests(unittest.TestCase):
                 self.assertEqual(port, again)
 
     def test_when_the_port_is_taken_the_last_port_of_the_project_comes_before_a_free_one(self):
-        for name in (serve.LOG_FILE, serve.LOG_ROTATE_FILE):
-            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
-                other = _project_with_page(Path(tmp) / "other")
-                root = _project_with_page(Path(tmp) / "p")
-                last = _free_port()
-                self._log(root, last, name)
-                with _served(other) as (_, taken), _served(root, taken) as (_, port):
-                    self.assertEqual(last, port)
+        with tempfile.TemporaryDirectory() as tmp:
+            other = _project_with_page(Path(tmp) / "other")
+            root = _project_with_page(Path(tmp) / "p")
+            taken, last = _free_port(), _free_port()
+            serve_port.remember_port(root, last)
+            with _served(other, taken), _served(root, taken) as (_, port):
+                self.assertEqual(last, port)
 
     def test_without_a_port_in_the_command_the_last_port_of_the_project_comes_first(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -171,26 +167,64 @@ class SameAddressTests(unittest.TestCase):
             with patch.object(serve, "DEFAULT_PORT", default):
                 with _served(root, None) as (_, port):
                     self.assertEqual(default, port)
-                self._log(root, last)
-                with _served(root, None) as (_, port):
-                    self.assertEqual(last, port)
-                # Whoever asks for a port gets that one.
+                # Whoever asks for a port gets that one, and the next start goes back to it.
+                for wanted in (last, None):
+                    with _served(root, wanted) as (_, port):
+                        self.assertEqual(last, port)
                 with _served(root, default) as (_, port):
                     self.assertEqual(default, port)
 
-    def test_a_log_without_a_port_that_can_be_used_gives_a_free_one(self):
+    def test_the_files_of_a_project_never_choose_its_port(self):
+        """The browser keeps data by address: a folder from somebody else would read what another page left there."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            default, planted = _free_port(), _free_port()
+            line = _json.dumps({"port": planted, "session": "s", "urls": []})
+            for name in (serve.LOG_FILE, serve.LOG_ROTATE_FILE, serve.PID_FILE):
+                (root / "brolls" / name).write_text(line + "\n", encoding="utf-8")
+            with patch.object(serve, "DEFAULT_PORT", default):
+                with _served(root, None) as (_, port):
+                    self.assertEqual(default, port)
+                with _served(root, default) as (_, port):
+                    self.assertEqual(default, port)
+
+    def test_each_project_has_its_own_port_and_a_copy_does_not_take_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            roots = [_project_with_page(Path(tmp) / name) for name in ("one", "two")]
+            ports = [40001, 40002]
+            for root, port in zip(roots, ports, strict=True):
+                serve_port.remember_port(root, port)
+            self.assertEqual(ports, [serve_port.last_port(root) for root in roots])
+            copy = Path(tmp) / "copy"
+            shutil.copytree(roots[0], copy)
+            self.assertIsNone(serve_port.last_port(copy))
+            # The same folder, written in another way.
+            self.assertEqual(40001, serve_port.last_port(copy / ".." / "one"))
+
+    def test_a_kept_port_that_cannot_be_used_gives_a_free_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             other = _project_with_page(Path(tmp) / "other")
             root = _project_with_page(Path(tmp) / "p")
+            serve_port.remember_port(root, 40001)
+            kept = serve_port._port_file(root)
             with _served(other) as (_, taken):
-                for wrong in (0, -1, 65536, True, "80", None, 8767.5, taken):
-                    with self.subTest(wrong):
-                        self._log(root, wrong)
+                wrongs = (b"", b"0", b"-1", b"80", b"1023", b"65536", b"8767.5", b"\xff\xfe", b"\xc2\xb2", b"9" * 5000)
+                for wrong in (*wrongs, str(taken).encode()):
+                    with self.subTest(wrong[:20]):
+                        kept.write_bytes(wrong)
                         with _served(root, taken) as (_, port):
-                            self.assertNotIn(port, (taken, 0))
-                (root / "brolls" / serve.LOG_FILE).write_bytes(b"\xff\xfe not a log")
-                with _served(root, taken) as (_, port):
-                    self.assertNotEqual(taken, port)
+                            self.assertNotIn(port, (taken, 0, 80, 1023))
+                        # The next start has a good one again.
+                        self.assertEqual(port, serve_port.last_port(root))
+
+    def test_a_personal_folder_that_takes_no_writes_never_stops_the_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            blocked = Path(tmp) / "file"
+            blocked.write_text("not a folder", encoding="utf-8")
+            with patch.dict(os.environ, {"GB_HOME": str(blocked)}), _served(root) as (_, port):
+                self._open(port)
+                self.assertIsNone(serve_port.last_port(root))
 
     @unittest.skipIf(sys.platform == "win32", "there the bind alone tells: it has no shared port")
     def test_a_port_with_another_program_on_every_address_is_never_shared(self):
@@ -217,7 +251,8 @@ class LastSaveTests(unittest.TestCase):
         kept = {row["id"]: row for row in rows}
         items = [{**card, "state": "pending", "comment": "", **kept.get(card["id"], {})} for card in self.CARDS]
         when = "2026-01-02T00:00:00.000Z"
-        return {"type": "getbrolls-review", "project": project, "exportedAt": when, "items": items}
+        kind = {"type": "getbrolls-review", "templateVersion": 2}
+        return {**kind, "project": project, "exportedAt": when, "items": items}
 
     def _row(self, name, state="approved", **extra):
         return {"id": f"local:{name}", "state": state, "updatedAt": "2026-01-01T00:00:00.000Z", **extra}
@@ -396,7 +431,8 @@ class SaveEndpointTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
-                payload = {"type": "getbrolls-review", "items": [{"id": "local:a"}]}
+                payload = {"type": "getbrolls-review", "templateVersion": 2, "project": "p"}
+                payload["items"] = [{"id": "local:a", "signature": "s", "reviewEpoch": "e", "state": "approved"}]
                 with self._post(port, payload, server.save_token) as response:
                     self.assertEqual(200, response.status)
                     answer = _json.loads(response.read().decode("utf-8"))

@@ -152,14 +152,14 @@ class ImportReviewRejectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project_with(tmp, "one")
             payload = exported(ledger)
-            # `import_review` (review.py) refuses anything over 2_000_000 bytes on disk,
+            # `import_review` (review.py) refuses anything over 4_000_000 bytes on disk,
             # before it even parses JSON.
-            payload["items"][0]["comment"] = "x" * 2_000_100
+            payload["items"][0]["comment"] = "x" * 4_000_100
             path = save_review(ledger, payload)
-            self.assertGreater(path.stat().st_size, 2_000_000)
+            self.assertGreater(path.stat().st_size, 4_000_000)
             before = ledger.path.read_bytes()
             error = run_cli("import-review", "--file", str(path), "--by", "reviewer", project=tmp, expect=1)
-            self.assertIn("2 MB", error["error"])
+            self.assertIn("4 MB", error["error"])
             self.assertEqual(before, ledger.path.read_bytes())
 
     def test_malformed_json_is_refused_before_any_write(self):

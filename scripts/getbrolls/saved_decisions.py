@@ -12,10 +12,9 @@ import time
 from pathlib import Path
 
 from . import effects, json_read, labels, redaction
-from .review import latest_review_file
+from .review import MAX_REVIEW_BYTES, MAX_SAVE_BYTES, latest_review_file, review_items
 
 REVIEWS_DIR = "reviews"
-MAX_SAVE_BYTES = 2000000
 # Start of the data that `review.enhance` puts in the page. No title can repeat it: `<` is escaped everywhere else.
 PAGE_DATA = "<script>window.GETBROLLS_REVIEW="
 
@@ -56,7 +55,7 @@ def last_save(directory, page):
     nothing = {"name": "", "items": {}}
     try:
         newest = latest_review_file(directory)
-        data = json_read.read(newest, max_bytes=MAX_SAVE_BYTES) if newest else None
+        data = json_read.read(newest, max_bytes=MAX_REVIEW_BYTES) if newest else None
     except (OSError, ValueError):  # unreadable: `import-review` is what says so
         return nothing
     shown = _page_data(page)
@@ -77,17 +76,26 @@ def last_save(directory, page):
     return {"name": newest.name, "items": items}
 
 
+def _page(directory):
+    """The page on disk, or an empty text when it cannot be read."""
+    try:
+        return (Path(directory) / "review.html").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return ""
+
+
+def check_save(directory, data):
+    """Refuse (`ValueError`) now, with the person still on the page, a file that `import-review` would refuse whole."""
+    review_items(data, _page_data(_page(directory)).get("project") or data.get("project"))
+
+
 def unseen_save(directory, seen, data):
     """The last save of the project, when `data` would drop some decision of it without knowing; else `None`.
 
     `seen` is the name of the last file that the page took in. A page made before 2.6.6 does not say it (`None`)."""
     if seen is None:
         return None
-    try:
-        page = (Path(directory) / "review.html").read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return None
-    last = last_save(directory, page)
+    last = last_save(directory, _page(directory))
     rows = _rows(data)
     dropped = any(
         {**_version(ours), **_decision(ours)} != {**_version(theirs), **_decision(theirs)}
@@ -111,7 +119,9 @@ def save_review(directory, data):
         )
     effects.mkdir(reviews, parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    body = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(body) > MAX_SAVE_BYTES:
+        raise ValueError("The decisions are over the limit of 2 MB.")
     with effects.op("server.save", reviews, bytes=len(body)) as saving:
         # O_EXCL never follows an existing file and O_NOFOLLOW refuses a link planted in
         # place of the name: the write creates the file or fails, it never writes through.

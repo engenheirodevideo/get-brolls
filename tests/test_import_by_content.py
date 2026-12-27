@@ -1,9 +1,11 @@
 """`resolve --file` and `fetch` go by the content of the file: broken files, files cut short and names that lie."""
 
 import json
+import random
 import shutil
 import subprocess
 import tempfile
+import tracemalloc
 import unittest
 from pathlib import Path
 
@@ -14,7 +16,7 @@ from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts s
 
 from getbrolls import fetch_commands, file_type, media
 from getbrolls.ledger import Ledger
-from getbrolls.models import candidate
+from getbrolls.models import approve, candidate, empty_output, shown_review, signature
 
 PICTURE = ("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=400x300", "-frames:v", "1")
 APPROVE = ("--by", "reviewer", "--channel", "chat", "--statement", "yes")
@@ -165,6 +167,50 @@ class BrokenFileTests(ImportCase):
                 path.write_bytes(content)
                 self.assertIs(expected, file_type.cut_short(path))
 
+    def test_a_gif_with_a_wrong_color_size_is_refused_without_asking_for_memory(self):
+        """The byte says how many colors the picture has: 26 asked for 658 MB, and 255 stopped the command."""
+        # 10 x 10 pixels, no colors, one image with one block of data and no end mark.
+        screen, image = b"GIF89a\x0a\0\x0a\0\0\0\0", b"\x2c\0\0\0\0\x0a\0\x0a\0\0"
+        path = self.root / "a.gif"
+        for size in (0, 9, 26, 30, 255):
+            with self.subTest(size=size):
+                path.write_bytes(screen + image + bytes([size]) + b"\x02\x44\x01\0")
+                tracemalloc.start()
+                self.addCleanup(tracemalloc.stop)
+                self.assertTrue(file_type.cut_short(path))
+                self.assertLess(tracemalloc.get_traced_memory()[1], 2_000_000)
+                self.assertIn("cut short", self.refused(path))
+
+    def test_a_gif_of_two_colors_without_its_end_mark_is_accepted(self):
+        """Some programs write 1 as the size of the colors, below what the format says."""
+        # Clear, nine pixels of the color 0 (1 + 1 + 2 + 2 + 3), and end.
+        packed = 0
+        for code, place in ((2, 0), (0, 2), (0, 4), (4, 7), (5, 10), (6, 13), (3, 16)):
+            packed |= code << place
+        path = self.root / "two.gif"
+        for wide, expected in ((9, False), (40, True)):
+            with self.subTest(wide=wide):
+                screen = b"GIF89a" + bytes([wide, 0, 1, 0, 0x80, 0, 0]) + bytes(6)
+                image = b"\x2c" + bytes([0, 0, 0, 0, wide, 0, 1, 0, 0, 1, 3]) + packed.to_bytes(3, "little") + b"\0"
+                path.write_bytes(screen + image)
+                self.assertIs(expected, file_type.cut_short(path))
+
+    def test_bytes_that_mean_nothing_never_break_the_reading(self):
+        """A size or a position inside a file may be any number, and the file may end anywhere."""
+        chance = random.Random(4)
+        path = self.root / "noise"
+        starts = [b"\0\0\0\x18ftyp", b"\0\0\0\x01free", b"RIFF\xff\xff\xff\xffWEBP", b"RIFF\x10\0\0\0AVI "]
+        starts += [b"GIF89a", b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"\x1a\x45\xdf\xa3", b"FLV\x01", b"\0\0\x01"]
+        starts += [b"\0\0\0\x01", file_type._ASF + file_type._ASF_FILE, file_type._MXF, b""]
+        likely = (0, 1, 2, 8, 0x21, 0x2C, 0x3B, 0x80, 0xDA, 0xFF)
+        for start in starts:
+            for size in (0, 0, 1, 2, 5, 9, 17, 40, 120, 700):
+                for body in (chance.randbytes(size), bytes(chance.choices(likely, k=size))):
+                    path.write_bytes(start + body)
+                    with self.subTest(content=path.read_bytes().hex()[:80]):
+                        self.assertIsInstance(file_type.cut_short(path), bool)
+                        self.assertIn(file_type.container(path), ("indexed", "raw", "loose"))
+
     def test_formats_that_keep_the_old_length_are_refused_when_cut_short(self):
         """FFmpeg gives a cut FLV, WMV or MXF the length of the whole one, and the scan would label frames that are not
         there."""
@@ -271,6 +317,135 @@ class NameAndContentTests(ImportCase):
         with self.assertRaisesRegex(ValueError, "imported as a picture, but its file is a video.*resolve --file"):
             fetch_commands._fetch_image_output(ledger, item, {"src": source, "temp": None})  # pylint: disable=protected-access
         self.assertEqual([], list(self.project.rglob("*.png*")))
+
+
+class TypeFromTheNameTests(ImportCase):
+    """2.6.5 went by the name: it recorded a photo named `.tif` as a video without duration."""
+
+    def setUp(self):
+        super().setUp()
+        self.path = self.root
+
+    def recorded(self, name="frame.tif", start=".tif", **fields):
+        """Import a file and leave its record as 2.6.5 wrote it; `fields` changes the record."""
+        self.path = self.picture(name, start)
+        ident = self.resolve(self.path, "--shot", "s1")["id"]
+        ledger = Ledger(self.project)
+        item = ledger.get(ident)
+        item["asset_type"] = "video"
+        item["media"] = {"duration_s": 0.0, "width": 400, "height": 300, "fps": 25.0, "kind": "video"}
+        item["segment"] = {"start_s": 0.0, "end_s": 0.04, "revision": 1}
+        item["preview"]["poster_path"] = "previews/old-poster.jpg"
+        item.update(fields)
+        ledger.save("preview", item)
+        return item
+
+    def again(self, *extra):
+        """The record and the text of the warnings after the same `resolve`."""
+        answer = self.resolve(self.path, "--shot", "s1", *extra)
+        warnings = answer.get("warnings", [])
+        self.assertLessEqual({warning["code"] for warning in warnings}, {"FILE_TYPE_CORRECTED"})
+        (item,) = self.items()
+        return item, " ".join(warning["message"] for warning in warnings)
+
+    def test_the_record_becomes_a_photo_and_follows_a_file_that_moved(self):
+        for moved in (False, True):
+            with self.subTest(moved=moved):
+                self.project = self.root / f"project-{moved}"
+                old = self.recorded()
+                if moved:
+                    (self.root / "photos").mkdir()
+                    self.path = Path(shutil.move(self.path, self.root / "photos" / "frame.tif"))
+                item, said = self.again()
+                self.assertEqual((old["id"], "image", "image"), (item["id"], item["asset_type"], item["media"]["kind"]))
+                self.assertEqual({"start_s": None, "end_s": None, "revision": 2}, item["segment"])
+                self.assertIsNone(item["preview"]["poster_path"])
+                self.assertEqual(str(self.path.resolve()), item["local_path"])
+                self.assertIn("recorded it as a video", said)
+                self.assertNotIn("approval that it had", said)
+                self.assertEqual((item, ""), self.again())
+                run_cli("preview", "--candidate", item["id"], project=self.project)
+                self.assertEqual((self.items()[0], ""), self.again())
+
+    def test_an_approval_of_the_video_is_asked_again_and_the_answer_says_so(self):
+        item = self.recorded()
+        approve(item, "reviewer", "chat", "yes")
+        item["output"] = {"path": "clips/old-r1.mp4", "sha256": "0" * 64, "verified": True}
+        item["review"] = {"state": "approved", "comment": "For the opening", "signature": item["approval"]["signature"]}
+        self.recorded(**{field: item[field] for field in ("approval", "output", "review", "state")})
+        item, said = self.again()
+        self.assertEqual(("pending", "awaiting_approval"), (item["approval"]["status"], item["state"]))
+        self.assertEqual(empty_output(), item["output"])
+        shown = shown_review(item)
+        self.assertEqual(("pending", "For the opening"), (shown["state"], shown["comment"]))
+        self.assertIn("The approval that it had was about the video, and no longer counts", said)
+        self.assertEqual((item, ""), self.again())
+
+    def test_a_rejection_stays_as_it_was_given(self):
+        given = {"status": "rejected", "by": "reviewer", "at": "2026-01-02T03:04:05+00:00", "revision": None}
+        reason = {"reason": "Too dark", "at": given["at"], "invalidated_review": False}
+        old = self.recorded(approval=given, rejection=reason, state="rejected")
+        item, said = self.again()
+        self.assertEqual("image", item["asset_type"])
+        for field in ("approval", "rejection", "state", "output"):
+            self.assertEqual(old[field], item[field])
+        self.assertIn("still rejected", said)
+        self.assertNotIn("preview", said)
+
+    def test_a_request_of_the_person_keeps_its_words(self):
+        item = self.recorded()
+        asked = {"state": "changes", "comment": "Crop the sky", "by": "reviewer", "signature": signature(item)}
+        self.recorded(review=asked)
+        item, said = self.again()
+        self.assertEqual(asked, item["review"])
+        self.assertEqual("pending", shown_review(item)["state"])
+        self.assertIn("the comment is kept", said)
+
+    def test_any_other_difference_is_still_refused_and_changes_nothing(self):
+        frame = self.picture("frame.jpg")
+        for number, (name, start, extra) in enumerate(
+            (
+                ("frame.tif", ".tif", ("--title", "Another title")),
+                ("frame.tif", ".tif", ("--context-image", frame)),
+                ("frame.tif", ".tif", ("--source-url", "https://example.com/photo")),
+            )
+        ):
+            with self.subTest(name=name, extra=extra):
+                self.project = self.root / f"project-{number}"
+                self.recorded(name, start)
+                self.assertIn("different metadata", self.refused(self.path, "--shot", "s1", *extra))
+
+    def test_a_type_that_the_person_chose_is_not_corrected(self):
+        self.recorded("page.png", ".png", asset_type="web_screenshot", source_url="https://example.com/page")
+        self.assertIn(
+            "different metadata", self.refused(self.path, "--shot", "s1", "--source-url", "https://example.com/page")
+        )
+
+    def test_every_name_that_was_read_wrong_is_corrected(self):
+        for name, start in (("a.jfif", ".jpg"), ("b.jif", ".jpg"), ("c.jpe", ".jpg"), ("d.mp4", ".png")):
+            with self.subTest(name=name):
+                self.project = self.root / f"project-{name}"
+                self.recorded(name, start)
+                answer = self.resolve(self.path, "--shot", "s1")
+                self.assertIn("FILE_TYPE_CORRECTED", [warning["code"] for warning in answer["warnings"]])
+                (item,) = self.items()
+                self.assertEqual(("image", "image"), (item["asset_type"], item["media"]["kind"]))
+                run_cli("preview", "--candidate", item["id"], project=self.project)
+
+    def test_a_video_recorded_as_a_photo_becomes_a_video(self):
+        path = self.root / "clip.png"
+        shutil.copyfile(self.video("clip.mp4"), path)
+        ident = self.resolve(path, "--shot", "s1")["id"]
+        ledger = Ledger(self.project)
+        item = ledger.get(ident)
+        item["asset_type"], item["media"]["kind"] = "image", "image"
+        ledger.save("resolve", item)
+        answer = self.resolve(path, "--shot", "s1")
+        said = next(warning["message"] for warning in answer["warnings"] if warning["code"] == "FILE_TYPE_CORRECTED")
+        self.assertIn("is a video, and version 2.6.5 or older recorded it as a photo", said)
+        self.assertIn("with a range", said)
+        run_cli("preview", "--candidate", ident, "--start", "1", "--end", "2", project=self.project)
+        self.assertEqual("video", self.items()[0]["asset_type"])
 
 
 if __name__ == "__main__":

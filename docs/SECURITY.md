@@ -31,7 +31,7 @@ Both answers must name this repository, `engenheirodevideo/get-brolls`, and `rel
 
 ## Trust and private data
 
-Do not commit `.env`, originals, private manifests or clients' review exports. Review the tree before you publish. The example server listens on localhost only. Do not distribute `.venv/`, `.tools/`, browser profiles, cookies or signed CDN pairs. The installers get the dependencies from the official registries.
+Do not commit `.env`, originals, private manifests or clients' review exports. Review the tree before you publish. The Storyboard server listens on localhost only. The browser keeps data by address, port included, so no file of a project chooses that port: `serve` keeps the last one in `$GB_HOME/ports/`, by the path of the project. Do not distribute `.venv/`, `.tools/`, browser profiles, cookies or signed CDN pairs. The installers get the dependencies from the official registries.
 
 Projects/JSON are trusted local data. Do not run the skill as a public service that accepts arbitrary URLs, paths or manifests. The internal HTTP transport for APIs/downloads resolves and checks every IP before the connection, connects to the checked IPs without a second resolution, keeps the HTTPS certificate/hostname check and blocks redirects. It does not use automatic proxies from the environment/system. This protection is not network isolation for external processes such as yt-dlp, FFmpeg or the browser.
 

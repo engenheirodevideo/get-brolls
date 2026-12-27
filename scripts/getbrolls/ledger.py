@@ -11,7 +11,7 @@ from typing import Any
 
 from . import effects, json_read, versioning
 from ._paths import plain_name, strict_exists, strict_is_file, strict_lexists
-from .models import id_stem, now, undecided
+from .models import change_asked, id_stem, invalidate_approval, now, undecided
 from .sdk import jsonschema, schemas
 
 
@@ -213,6 +213,52 @@ def _follow_moved_files(old, new):
             old[path] = new[path]
 
 
+def _type_read_from_the_name(old, new):
+    """2.6.5 went by the name of the file: a photo named `.tif` or `.jfif` was a video for it, a video `.png` a photo.
+
+    The same bytes are the same insert, and the content says what it is. Any other difference of type is another
+    insert: the person chose it."""
+    sha256 = old.get("local_sha256")
+    return (
+        old["provider"] == "local"
+        and {old.get("asset_type"), new.get("asset_type")} == {"video", "image"}
+        and sha256 is not None
+        and sha256 == new.get("local_sha256")
+    )
+
+
+def _correct_type(old, new):
+    """Make `old` the photo or the video that `new` says it is, and tell the person what happens to a decision.
+
+    A photo has no range, and the preview is another one. An approval was about what the page showed: it has to be
+    asked again. So does the answer to a request of the person, whose words stay. A rejection was about the picture,
+    and nothing changes it."""
+    from .runtime import record_warning
+
+    is_photo = new["asset_type"] == "image"
+    kind, was, how = ("photo", "video", "without a range") if is_photo else ("video", "photo", "with a range")
+
+    status, asked, review = old["approval"]["status"], change_asked(old), old.get("review")
+    if status == "rejected":
+        said = "It is still rejected, as it was."
+    else:
+        invalidate_approval(old)
+        if review:
+            old["review"] = review
+        said = f"Run `preview` on it again, {how}, show it to the person and ask for a decision."
+        if status == "approved":
+            said = f"The approval that it had was about the {was}, and no longer counts. " + said
+        elif asked:
+            said = f"What the person asked for on the Storyboard was about the {was}: the comment is kept. " + said
+    old.update(asset_type=new["asset_type"], media=new["media"], preview=new["preview"])
+    old["segment"] = {**new["segment"], "revision": old["segment"]["revision"] + 1}
+    old.pop("scan", None)
+    record_warning(
+        "FILE_TYPE_CORRECTED",
+        f"{old['id']} is a {kind}, and version 2.6.5 or older recorded it as a {was}. The record was corrected. {said}",
+    )
+
+
 def _same_creator(old, new, given):
     """`new` names the creator that `old` has; `old` then gets what it did not have. `False` for another creator.
 
@@ -291,6 +337,7 @@ class Ledger:
     def add(self, c, *, creator_given=False):
         if any(x["id"] == c["id"] for x in self.data["items"]):
             old = self.get(c["id"])
+            photo = _type_read_from_the_name(old, c)
             # An import rerun must not silently discard new provenance.
             for field in (
                 "source_url",
@@ -299,11 +346,13 @@ class Ledger:
                 "context_image_sha256",
                 "full_preview_sha256",
             ):
-                if c.get(field) != old.get(field):
+                if c.get(field) != old.get(field) and not (photo and field == "asset_type"):
                     raise ValueError(_OTHER_METADATA)
             if not (_same_title(old, c) and _same_creator(old, c, creator_given)):
                 raise ValueError(_OTHER_METADATA)
             _follow_moved_files(old, c)
+            if photo:
+                _correct_type(old, c)
             return old
         self.data["items"].append(c)
         return c
