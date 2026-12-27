@@ -190,7 +190,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # the official
         Args:
             name: name of the command, called as `x <plugin> <command>`.
             handler: `handler(args, ctx) -> dict`, with `args` coming from `--arg NAME=VALUE`.
-            help: required sentence of 1 to 200 characters; `x --list` does not show it.
+            help: required sentence of 1 to 200 characters that says what the command does.
 
         Raises:
             ApiError: the name is not in `contributes.commands`.

@@ -366,7 +366,7 @@ A `stage="fetch"` route consumes a license or quota **only once**:
 
   A JSON key with the name of a credential is removed. The name is normalized before the comparison (lowercase, without `-`/`_`/space, so the spelling in `access_token`, `accessToken` or `X-Api-Key` makes no difference). It matches when it is equal to, or **ends** with, one of these strong markers: `access_token`, `refresh_token`, `id_token`, `auth_token`, `session_token`, `security_token`, `bearer_token`, `api_key`, `api_token`, `api_secret`, `client_secret`, `secret_key`, `secret_access_key`, `private_key`, `signing_key`, `encryption_key`, `password`, `passwd`, `credentials`, `jwt`, `secret`. Two more, `pwd` and `hmac`, match only as the whole name (they are too short to work as a suffix). Then there are `key`, `token`, `authorization`, `signature` and `sig` (these five are already removed for everyone, plugin or not, and they match only as the exact name, ignoring case). This covers real compound keys (`aws_secret_access_key`, `x-api-key`, `x-amz-security-token`) without depending on exact snake_case. **A pagination or id key survives**: `next_page_token`, `nextPageToken`, `page_token`, `continuation_token`, `sort_key`, `cursor_key`, `cursor`... none of them ends with the markers above. This is on purpose: a broader version of this check (the same regex used for URL parameter names) dropped any key just because it ended in `key`/`token`/`policy` alone, and that removed the pagination of real APIs. If your plugin uses a credential name outside this list, the API response is not rewritten before the scrub: the key comes out as it arrived. Another option is to handle the signed URL with `keep_signed`.
 - `api.route(route)`: registers a `Route`; its `name` must be in `contributes.routes`.
-- `api.command(name, handler, help)`: registers a command; `name` must be in `contributes.commands`, and `help` is a required sentence of 1 to 200 characters (`x --list` does not show it).
+- `api.command(name, handler, help)`: registers a command; `name` must be in `contributes.commands`, and `help` is a required sentence of 1 to 200 characters that says what the command does.
 - `api.exporter(name, export, description)`: registers an exporter; `name` must be in `contributes.exporters`, `export(plan, options)` returns an `ExportResult(files, media=[], notes=[])` and `description` has 1 to 200 characters. See [Exporters](#exporters).
 - `api.environment(name, package, readback, description)`: **reserved for official plugins in this version**. It registers the bridge of an environment. `package(handoff)` and `readback(view)` are pure functions (they never touch disk, network or process); the core checks what they return and writes everything.
 - `api.resolver(name, resolve, kinds)`: registers a resolver; `name` must be in `contributes.resolvers`, `resolve(kind, name)` returns a `ResolverHit(path, license=None)` or `None`, and `kinds` is a non-empty list, without repetition, with `"sfx"` and/or `"musica"` (`RESOLVER_KINDS`). The folders where it can find a file are the ones in `permissions.paths`, checked as in `api.local_file`. See [Resolvers](#resolvers).
@@ -895,8 +895,8 @@ of the project and of the person have found nothing.
   per export.
 - **Informational license.** `license` is text of up to 500 characters. In the export
   plan it becomes the `credit` of the media, on a single line, without secrets or control
-  characters, cut at 300 characters and with the prefix "License reported by the plugin
-  <id>:"; the markup stays raw, and the exporter is the one that escapes it.
+  characters, with the prefix "License reported by the plugin <id>:" and cut at 300
+  characters, prefix included; the markup stays raw, and the exporter is the one that escapes it.
   It never counts as `permit` and never enters `rights.evidence`.
 
 ## Install and update
@@ -1291,7 +1291,8 @@ getbrolls plugins --action remove --id <id> --yes
   `refresh: "no_media_url (metadata-only source)"`; a source with a route comes out with
   `refresh: "route"` (the route brings the file, and refresh is not even called); a
   `PluginError` ("Set PASTA_LOCAL_DIR…") appears sanitized in `detail`.
-- A plugin that does not load is marked `invalid` (invalid manifest), `failed` (exception
+- A plugin that does not load is marked `invalid` (invalid manifest), `incompatible` (the
+  manifest asks for another SDK contract, getbrolls version or platform), `failed` (exception
   in `register()`) or `suspended` (hash that does not match), and the rest of getbrolls, built-ins
   included, keeps working normally.
 - Every call to plugin code (`register`, `search`/`resolve`/`refresh`, `Route.prepare`,
@@ -1363,7 +1364,7 @@ returns a `note` that says so. If the plugin's `register()` raises an exception,
 still shows `enabled`; run `doctor` for the real result of loading: only it shows
 `failed`, with the reason. Asking for a search on a source of a plugin that is installed
 but not loaded (`search --provider <name>`) names the plugin and its current status in
-the error message, instead of only saying "This source has no search".
+the error message.
 
 ## Schema evolution
 

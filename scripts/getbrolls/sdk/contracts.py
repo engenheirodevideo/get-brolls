@@ -445,7 +445,7 @@ class CommandSpec:
 
     Attributes:
         name: name of the command (`x <plugin> <command>`).
-        help: required sentence of 1 to 200 characters; `x --list` does not show it.
+        help: required sentence of 1 to 200 characters that says what the command does.
         handler: receives each `--arg NAME=VALUE` and the `CommandContext`; returns a JSON object.
     """
 
