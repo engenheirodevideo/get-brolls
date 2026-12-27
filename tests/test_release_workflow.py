@@ -395,6 +395,8 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual(run.files(), run.assets(releases[0]))
             self.assertEqual(f"GET B-ROLLS {VERSION}", releases[0]["title"])
             self.assertIn(f"https://github.example/example/getbrolls/blob/{TAG}/README.md", releases[0]["notes"])
+            # The runtime folder follows the dependency versions: an update is complete only after setup.
+            self.assertIn("After you install or update, run `getbrolls setup`.", releases[0]["notes"])
             (create,) = run.calls("create")
             self.assertIn("--draft", create["argv"])
             self.assertIn("--verify-tag", create["argv"])

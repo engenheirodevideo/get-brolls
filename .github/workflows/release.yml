@@ -92,7 +92,7 @@ jobs:
               gh release create "$TAG" \
                 --draft \
                 --title "GET B-ROLLS $VERSION" \
-                --notes "GET B-ROLLS $VERSION. README: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/$TAG/README.md" \
+                --notes "GET B-ROLLS $VERSION. After you install or update, run \`getbrolls setup\`. README: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/$TAG/README.md" \
                 --verify-tag \
                 ${PRERELEASE[@]+"${PRERELEASE[@]}"}
               ;;
