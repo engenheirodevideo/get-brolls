@@ -71,7 +71,7 @@ Copy this file into the project with the `init-brief --project ./video-01` comma
 
 `brief --project ...` returns `summary` first (one line, the problems and the next step). Then it returns each beat with `resolved` (the defaults already applied), `commands` (`search`, `resolve` and `preview` ready to run, with `--shot`, `--intent` and `--narration`) and `candidates` (what is already recorded with that `--shot`).
 
-When `target` or `notes` asks for a photo, a print or another still image, the `search` asks for images. A photo that they refuse (`no photos`, `photos are not allowed`, `sem fotos`) is not a request for one, and does not go into the query. `Video only` and `só vídeo` keep the search on video even when the beat names a photo.
+When `target` or `notes` asks for a photo, a print or another still image, the `search` asks for images. A photo that they refuse (`no photos`, `photos are not allowed`) is not a request for one, and does not go into the query. `Video only` keeps the search on video even when the beat names a photo. The same words work in Portuguese.
 
 A beat that accepts only Instagram, TikTok or your own material has no API search. In place of `search` there is a `note` that says to find the URL in the browser and use `resolve`. `status` stops at the `brief-resolve` step, with `resolve --url PUBLIC_URL --shot <beat>` (or `--file FILE`) ready for the person to bring the link or the file.
 
