@@ -1,6 +1,6 @@
 # Exact versions and sha256 of the tools that build the sdist and the wheel. The release and test workflows pass this
 # file to `uv build --build-constraints packaging/build-constraints.txt --require-hashes`, so a new release of the build
-# backend or of one of its dependencies never enters a build by itself. Raised by hand: put the new version in this
+# backend or of one of its dependencies never enters a build by itself. To raise the set, put the new version in this
 # command, run it from the repository root and replace everything below this comment with its output.
 #   echo 'hatchling==1.33.0' | uv pip compile --universal --generate-hashes --python-version 3.11 --no-header --no-annotate -
 hatchling==1.33.0 \
