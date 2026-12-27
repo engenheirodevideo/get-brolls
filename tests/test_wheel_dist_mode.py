@@ -128,7 +128,7 @@ class SuppliedDistTests(unittest.TestCase):
         self.assertEqual(1, done.returncode, _tail(done))
         self.assertIn("FAIL: test_release_wheel_finds_the_installed_runtime", done.stderr)
         # The failure is the `doctor` of the wheel exiting with 4 (the runtime is missing), not just any error.
-        self.assertIn("doctor saiu com 4:", done.stderr)
+        self.assertIn("doctor exited with 4:", done.stderr)
 
     def test_wheel_missing_a_required_data_file_fails_without_building(self):
         dist = self.copy_of_good("incomplete")

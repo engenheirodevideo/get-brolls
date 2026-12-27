@@ -262,7 +262,7 @@ class MarketplaceIndexLogTests(LogCase):
     def index(self, **changes):
         doc = {
             "schema": "getbrolls.marketplace_index/1",
-            "name": "exemplo",
+            "name": "example",
             "description": "x",
             "plugins": [],
             "renames": {},
@@ -278,7 +278,7 @@ class MarketplaceIndexLogTests(LogCase):
         row = rows.one("marketplace_index")
         self.assertEqual(
             {
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "bytes": str(len(data)),
                 "plugins": "0",
                 "sha256": hashlib.sha256(data).hexdigest()[:12],
@@ -323,7 +323,7 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         rows = self.rows(cm)
         row = rows.one("marketplace_added")
         self.assertEqual(
-            {"marketplace": "exemplo", "plugins": "1", "official": "False", "host": "local", "commit": head(repo)[:12]},
+            {"marketplace": "example", "plugins": "1", "official": "False", "host": "local", "commit": head(repo)[:12]},
             {key: row[key] for key in ("marketplace", "plugins", "official", "host", "commit")},
         )
         self.assertEqual(logging.INFO, rows.level_of("marketplace_added"))
@@ -332,13 +332,13 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
     def test_remove_logs_how_many_installed_plugins_stay(self):
         marketplace.add(str(self.index_repo()))
         state = loader.read_state()
-        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": "a" * 40, "marketplace": "exemplo"}
+        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": "a" * 40, "marketplace": "example"}
         loader.write_state(state)
         with self.captured() as cm:
-            marketplace.remove("exemplo")
+            marketplace.remove("example")
         row = self.rows(cm).one("marketplace_removed")
         self.assertEqual(
-            {"marketplace": "exemplo", "installed_plugins": "1"},
+            {"marketplace": "example", "installed_plugins": "1"},
             {key: row[key] for key in ("marketplace", "installed_plugins")},
         )
 
@@ -352,13 +352,13 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         repo = self.index_repo()
         marketplace.add(str(repo))
         old = head(repo)
-        new = self.commit_index(repo, "exemplo", [])
+        new = self.commit_index(repo, "example", [])
         with self.captured() as cm:
-            marketplace.refresh("exemplo")
+            marketplace.refresh("example")
         row = self.rows(cm).one("marketplace_updated")
         self.assertEqual(
             {
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "from_commit": old[:12],
                 "to_commit": new[:12],
                 "changed": "True",
@@ -376,17 +376,17 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         repo = self.index_repo()
         first = head(repo)
         marketplace.add(str(repo))
-        self.commit_index(repo, "exemplo", [])
-        marketplace.refresh("exemplo")
+        self.commit_index(repo, "example", [])
+        marketplace.refresh("example")
         with self.captured() as cm, self.assertRaises(UsageError):
-            marketplace.refresh("exemplo", commit=first)
+            marketplace.refresh("example", commit=first)
         refusal = self.rows(cm).one("marketplace_refused", reason="rollback")
         self.assertEqual(
-            {"action": "update", "marketplace": "exemplo", "error_code": "USAGE_ERROR"},
+            {"action": "update", "marketplace": "example", "error_code": "USAGE_ERROR"},
             {key: refusal[key] for key in ("action", "marketplace", "error_code")},
         )
         with self.captured() as cm:
-            marketplace.refresh("exemplo", commit=first, allow_rollback=True)
+            marketplace.refresh("example", commit=first, allow_rollback=True)
         self.assertEqual("True", self.rows(cm).one("marketplace_updated")["rollback"])
 
     def test_duplicate_plain_folder_and_reserved_index_are_refused_with_their_reasons(self):
@@ -400,7 +400,7 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
             marketplace.add(str(self.index_repo(folder="other")))
         row = self.rows(cm).one("marketplace_refused", action="add", reason="already_exists")
         self.assertEqual(
-            {"marketplace": "exemplo", "error_code": "INVALID_DATA"},
+            {"marketplace": "example", "error_code": "INVALID_DATA"},
             {key: row[key] for key in ("marketplace", "error_code")},
         )
         reserved = self.index_repo(folder="reserved")
@@ -414,9 +414,9 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         marketplace.add(str(repo))
         self.commit_index(repo, "other-name", [])
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.refresh("exemplo")
+            marketplace.refresh("example")
         rows = self.rows(cm)
-        self.assertEqual("exemplo", rows.one("marketplace_refused", reason="name_changed")["marketplace"])
+        self.assertEqual("example", rows.one("marketplace_refused", reason="name_changed")["marketplace"])
         refusal = next(line for line in rows.lines() if "event=marketplace_refused" in line)
         self.assertNotIn("other-name", refusal)
 
@@ -437,14 +437,14 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
 
     def test_a_cache_that_changed_or_vanished_is_logged_with_the_marketplace(self):
         marketplace.add(str(self.index_repo()))
-        cache = marketplace.cache_path("exemplo")
+        cache = marketplace.cache_path("example")
         cache.write_bytes(cache.read_bytes().replace(b"reviewer", b"tampered"))
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.load_index("exemplo")
-        self.assertEqual("exemplo", self.rows(cm).one("marketplace_refused", reason="cache_changed")["marketplace"])
+            marketplace.load_index("example")
+        self.assertEqual("example", self.rows(cm).one("marketplace_refused", reason="cache_changed")["marketplace"])
         cache.unlink()
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.load_index("exemplo")
+            marketplace.load_index("example")
         rows = self.rows(cm)
         rows.one("marketplace_refused", reason="cache_missing")
         self.assert_clean(rows, self.home)
@@ -493,7 +493,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
                 "plugin": "demo",
                 "version": "0.1.0",
                 "source": "marketplace",
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "files": "2",
                 "warnings": "0",
             },
@@ -509,7 +509,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
         self.assertRegex(confirmed["sha256"], HEX12)
         installed = rows.one("plugin_installed")
         self.assertEqual(
-            {"plugin": "demo", "source": "marketplace", "marketplace": "exemplo"},
+            {"plugin": "demo", "source": "marketplace", "marketplace": "example"},
             {key: installed[key] for key in ("plugin", "source", "marketplace")},
         )
         self.assertEqual(1, len(rows.all("plugin_confirmed")), "the confirmation is announced only once")
@@ -544,31 +544,31 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
             mki.install(REF, confirm=False, expect=None)
         row = self.rows(cm).one("marketplace_plugin_refused", reason="yanked")
         self.assertEqual(
-            {"action": "install", "plugin": "demo", "marketplace": "exemplo", "error_code": "INVALID_DATA"},
+            {"action": "install", "plugin": "demo", "marketplace": "example", "error_code": "INVALID_DATA"},
             {key: row[key] for key in ("action", "plugin", "marketplace", "error_code")},
         )
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         self.market(renames={"old": "demo"})
         with self.captured() as cm, self.assertRaises(ValueError):
-            mki.install("old@exemplo", confirm=False, expect=None)
+            mki.install("old@example", confirm=False, expect=None)
         self.assertEqual("old", self.rows(cm).one("marketplace_plugin_refused", reason="renamed")["plugin"])
         with self.captured() as cm, self.assertRaises(ValueError):
-            mki.install("nothing@exemplo", confirm=False, expect=None)
+            mki.install("nothing@example", confirm=False, expect=None)
         self.rows(cm).one("marketplace_plugin_refused", reason="absent", plugin="nothing")
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         self.market(lambda e: {**e, "requires_getbrolls": ">=99"})
         with self.no_network(), self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
-        self.rows(cm).one("marketplace_plugin_refused", reason="incompatible", plugin="demo", marketplace="exemplo")
+        self.rows(cm).one("marketplace_plugin_refused", reason="incompatible", plugin="demo", marketplace="example")
 
     def test_content_and_manifest_that_do_not_match_the_index_are_refused(self):
         self.market(lambda e: {**e, "content_sha256": "0" * 64})
         with self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
         rows = self.rows(cm)
-        rows.one("marketplace_plugin_refused", reason="content_mismatch", marketplace="exemplo")
+        rows.one("marketplace_plugin_refused", reason="content_mismatch", marketplace="example")
         self.assert_clean(rows, "0" * 12)
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         self.market(lambda e: {**e, "permissions": {**e["permissions"], "network": []}})
         with self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
@@ -580,7 +580,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
         marketplace.set_policy(frozenset())
         with self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
-        self.rows(cm).one("marketplace_refused", action="install", reason="not_allowed", marketplace="exemplo")
+        self.rows(cm).one("marketplace_refused", action="install", reason="not_allowed", marketplace="example")
 
     def test_an_installed_plugin_with_nothing_new_is_logged_as_current(self):
         self.market()
@@ -590,7 +590,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
         self.assertTrue(done["up_to_date"])
         row = self.rows(cm).one("marketplace_plugin_current")
         self.assertEqual(
-            {"plugin": "demo", "marketplace": "exemplo", "version": "0.1.0"},
+            {"plugin": "demo", "marketplace": "example", "version": "0.1.0"},
             {key: row[key] for key in ("plugin", "marketplace", "version")},
         )
 
@@ -925,7 +925,7 @@ class InstallationLogFileTests(MarketplaceTestCase):
         self.run_plugins("--action", "install", "--id", REF, "--yes", "--expect", preview["expect"])
         self.run_plugins("--action", "update", "--id", "demo")
         self.run_plugins("--action", "remove", "--id", "demo", "--yes")
-        self.run_plugins("--action", "marketplace-remove", "--marketplace", "exemplo")
+        self.run_plugins("--action", "marketplace-remove", "--marketplace", "example")
         lines = home_log_lines(self.home)
         names = [
             row["event"]
@@ -960,7 +960,7 @@ class InstallationLogFileTests(MarketplaceTestCase):
 
     def test_a_refused_install_is_in_the_log_and_the_envelope_points_at_it(self):
         self.run_plugins("--action", "marketplace-add", "--source", str(self.index_repo()))
-        failed = self.run_plugins("--action", "install", "--id", "nothing@exemplo", expect=1)
+        failed = self.run_plugins("--action", "install", "--id", "nothing@example", expect=1)
         self.assertEqual(str(self.home / "logs" / "getbrolls.log"), failed["app_log"])
         lines = home_log_lines(self.home)
         refusal = events(lines, "marketplace_plugin_refused")[0]
@@ -969,7 +969,7 @@ class InstallationLogFileTests(MarketplaceTestCase):
                 "action": "install",
                 "reason": "absent",
                 "plugin": "nothing",
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "error_code": "INVALID_DATA",
             },
             {key: refusal[key] for key in ("action", "reason", "plugin", "marketplace", "error_code")},
@@ -983,7 +983,7 @@ class InstallationLogFileTests(MarketplaceTestCase):
         repo = self.index_repo()
         self.run_plugins("--action", "marketplace-add", "--source", str(repo))
         self.run_plugins("--action", "marketplace-list")  # a read: it does not write
-        digest = hashlib.sha256(marketplace.cache_path("exemplo").read_bytes()).hexdigest()[:12]
+        digest = hashlib.sha256(marketplace.cache_path("example").read_bytes()).hexdigest()[:12]
         shown = [row["sha256"] for row in events(home_log_lines(self.home), "marketplace_index")]
         self.assertIn(digest, shown)
         self.assertEqual(1, len(events(home_log_lines(self.home), "command_start")), "list does not open the log")

@@ -99,7 +99,7 @@ def _upload(state: dict, args: list[str], path: Path) -> int:
         if release
         else None
     )
-    if release is None or args[-1] != expected or sys.stdin.read().strip() != "Authorization: Bearer token-de-teste":
+    if release is None or args[-1] != expected or sys.stdin.read().strip() != "Authorization: Bearer test-token":
         return _fail("upload with an invalid destination or authorization")
     if source.name == state.get("fail_upload"):
         return _fail(f"HTTP 502: upload of {source.name} interrupted")

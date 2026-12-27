@@ -27,8 +27,8 @@ from getbrolls.http import ProviderError
 ACCOUNT = "00000000-0000-0000-0000-000000000000"
 PLAYER = "aaaaaaaaaaaaaaaaaaaaaaaa"
 VIDEO = "bbbbbbbbbbbbbbbbbbbbbbbb"
-PAGE = "https://pagina.example/oferta?utm_source=bio#top"
-REFERER = "https://pagina.example/oferta"
+PAGE = "https://page.example/offer?utm_source=bio#top"
+REFERER = "https://page.example/offer"
 # Synthetic player: no name of a real service; the reader finds the player by its shape, not by its name.
 PLAYER_TAG = "site-player"
 PLAYER_HOST = "static.player.example"
@@ -60,7 +60,7 @@ MEDIA_PLAYLIST = """#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-TARGETDURATION:6
 #EXT-X-MAP:URI="init.mp4"
-#EXT-X-KEY:METHOD=AES-128,URI="https://chaves.example/k1",IV=0x00000000000000000000000000000001
+#EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k1",IV=0x00000000000000000000000000000001
 #EXTINF:6.0,
 seg0.ts
 #EXTINF:6.0,
@@ -238,9 +238,9 @@ class EmbeddedPlayerReaderTests(unittest.TestCase):
             providers.resolve(PAGE)
         joined = "\n".join(cm.output)
         self.assertIn("event=page_video", joined)
-        self.assertIn("host=pagina.example", joined)
+        self.assertIn("host=page.example", joined)
         self.assertIn("result=found", joined)
-        for secret in (ACCOUNT, PLAYER, VIDEO, "utm_source", "/oferta"):
+        for secret in (ACCOUNT, PLAYER, VIDEO, "utm_source", "/offer"):
             self.assertNotIn(secret, joined)
 
     def test_cdm_drm_in_the_playlist_is_refused_with_a_route_and_a_reason(self):
@@ -657,7 +657,7 @@ class StreamCheckTests(unittest.TestCase):
     def test_key_map_and_rendition_uris_are_checked_too(self):
         for old, new in (
             ('URI="init.mp4"', 'URI="http://127.0.0.1/init.mp4"'),
-            ('URI="https://chaves.example/k1"', 'URI="https://192.168.0.1/k1"'),
+            ('URI="https://keys.example/k1"', 'URI="https://192.168.0.1/k1"'),
             ('URI="init.mp4"', "URI=http://127.0.0.1/no-quotes.mp4"),
         ):
             with self.subTest(new=new):

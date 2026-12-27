@@ -47,7 +47,7 @@ class MarketplaceTestCase(InstallTestCase):
         marketplace.set_policy(marketplace.PROFILE_POLICY)
         self.addCleanup(marketplace.set_policy, marketplace.PROFILE_POLICY)
 
-    def index_repo(self, name="exemplo", folder="index_repo"):
+    def index_repo(self, name="example", folder="index_repo"):
         """Index repository: commit 1 with `plugins/demo`, commit 2 with the index that points to it."""
         repo = self.work / folder
         write_plugin(repo / "plugins" / "demo", {**MANIFEST, "description": "Demonstration source"})
@@ -75,31 +75,31 @@ class AddListRemoveTests(MarketplaceTestCase):
         repo = self.index_repo()
         first = head(repo)
         git(repo, "branch", "stable")
-        self.commit_index(repo, "exemplo", [])
+        self.commit_index(repo, "example", [])
         marketplace.add(str(repo), ref="stable")
-        self.assertEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
-        self.assertEqual("stable", marketplace.read_state()["marketplaces"]["exemplo"]["ref"])
-        marketplace.remove("exemplo")
+        self.assertEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
+        self.assertEqual("stable", marketplace.read_state()["marketplaces"]["example"]["ref"])
+        marketplace.remove("example")
         marketplace.add(str(repo), commit=first)
-        self.assertEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
 
     def test_add_pins_commit_and_caches_index(self):
         repo = self.index_repo()
         done = marketplace.add(str(repo))
         self.assertTrue(done["added"])
         self.assertEqual(1, done["plugins"])
-        record = marketplace.read_state()["marketplaces"]["exemplo"]
+        record = marketplace.read_state()["marketplaces"]["example"]
         self.assertEqual(head(repo), record["commit"])
         self.assertEqual(str(repo.resolve()), record["source"])
         self.assertIsNone(record["ref"])
-        cache = marketplace.cache_path("exemplo")
-        self.assertEqual(self.home / "marketplaces" / "exemplo" / mi.INDEX_NAME, cache)
+        cache = marketplace.cache_path("example")
+        self.assertEqual(self.home / "marketplaces" / "example" / mi.INDEX_NAME, cache)
         self.assertEqual(hashlib.sha256(cache.read_bytes()).hexdigest(), record["index_sha256"])
         self.assertEqual((repo / mi.INDEX_NAME).read_bytes(), cache.read_bytes())
         state = json.loads(marketplace.state_path().read_text(encoding="utf-8"))
         self.assertEqual("getbrolls.marketplaces/1", state["schema"])
         self.assertEqual(self.home / "marketplaces.json", marketplace.state_path())
-        pin, index = marketplace.load_index("exemplo")
+        pin, index = marketplace.load_index("example")
         self.assertEqual(head(repo), pin.commit)
         self.assertEqual("demo", index["plugins"][0]["id"])
 
@@ -109,7 +109,7 @@ class AddListRemoveTests(MarketplaceTestCase):
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(plain))
         self.assertIn("git repository", str(ctx.exception))
-        reserved = self.index_repo(name="exemplo", folder="reserved")
+        reserved = self.index_repo(name="example", folder="reserved")
         self.commit_index(reserved, "engenheirodevideo", [])
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(reserved))
@@ -119,7 +119,7 @@ class AddListRemoveTests(MarketplaceTestCase):
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(other))
         self.assertIn("already exists", str(ctx.exception))
-        self.assertEqual(["exemplo"], sorted(marketplace.read_state()["marketplaces"]))
+        self.assertEqual(["example"], sorted(marketplace.read_state()["marketplaces"]))
 
     def test_add_refuses_missing_or_invalid_index(self):
         repo = self.work / "empty"
@@ -142,10 +142,10 @@ class AddListRemoveTests(MarketplaceTestCase):
         git(repo, "worktree", "add", "--quiet", "-b", "side", str(tree))
         done = marketplace.add(str(tree))
         self.assertTrue(done["added"])
-        pin, index = marketplace.load_index("exemplo")
+        pin, index = marketplace.load_index("example")
         self.assertEqual(str(tree.resolve()), pin.source)
         entry = index["plugins"][0]
-        preview = marketplace_install.install("demo@exemplo", confirm=False, expect=None)
+        preview = marketplace_install.install("demo@example", confirm=False, expect=None)
         self.assertEqual(entry["content_sha256"], preview["plugin"]["sha256"])
 
     def test_url_with_credentials_refused(self):
@@ -174,19 +174,19 @@ class AddListRemoveTests(MarketplaceTestCase):
 
     def test_tampered_cache_is_detected(self):
         marketplace.add(str(self.index_repo()))
-        cache = marketplace.cache_path("exemplo")
+        cache = marketplace.cache_path("example")
         cache.write_bytes(cache.read_bytes().replace(b"reviewer", b"tampered"))
         with self.assertRaises(ValueError) as ctx:
-            marketplace.load_index("exemplo")
+            marketplace.load_index("example")
         self.assertIn("marketplace-update", str(ctx.exception))
         row = marketplace.listing()["marketplaces"][0]
         self.assertIsNone(row["plugins"])
         self.assertIn("sha256", row["problem"])
         cache.unlink()
         with self.assertRaises(ValueError):
-            marketplace.load_index("exemplo")
-        marketplace.refresh("exemplo")
-        self.assertEqual("exemplo", marketplace.load_index("exemplo")[0].name)
+            marketplace.load_index("example")
+        marketplace.refresh("example")
+        self.assertEqual("example", marketplace.load_index("example")[0].name)
 
     def test_corrupt_marketplaces_json_refuses_mutation(self):
         repo = self.index_repo()
@@ -209,41 +209,41 @@ class AddListRemoveTests(MarketplaceTestCase):
     def test_remove_keeps_installed_plugins(self):
         marketplace.add(str(self.index_repo()))
         state = loader.read_state()
-        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": "a" * 40, "marketplace": "exemplo"}
+        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": "a" * 40, "marketplace": "example"}
         loader.write_state(state)
-        done = marketplace.remove("exemplo")
+        done = marketplace.remove("example")
         self.assertTrue(done["removed"])
         self.assertEqual(["demo"], done["installed_plugins"])
-        self.assertFalse(marketplace.cache_path("exemplo").parent.exists())
+        self.assertFalse(marketplace.cache_path("example").parent.exists())
         self.assertEqual({}, marketplace.read_state()["marketplaces"])
         self.assertIn("demo", loader.read_state()["sources"])
         with self.assertRaises(ValueError):
-            marketplace.remove("exemplo")
+            marketplace.remove("example")
         with self.assertRaises(ValueError):
             marketplace.remove("../outside")
 
     def test_remove_failure_keeps_cache_and_state_consistent(self):
         """The state is written before the cache goes; if it cannot be written, both stay as they were."""
         marketplace.add(str(self.index_repo()))
-        cache = marketplace.cache_path("exemplo")
+        cache = marketplace.cache_path("example")
         before = cache.read_bytes()
 
         def failing_write(_data):
             raise OSError("disk full (simulated)")
 
         with patch.object(marketplace, "_write_state", failing_write), self.assertRaises(OSError):
-            marketplace.remove("exemplo")
-        self.assertIn("exemplo", marketplace.read_state()["marketplaces"])
+            marketplace.remove("example")
+        self.assertIn("example", marketplace.read_state()["marketplaces"])
         self.assertEqual(before, cache.read_bytes())
-        self.assertEqual("demo", marketplace.load_index("exemplo")[1]["plugins"][0]["id"])
-        self.assertTrue(marketplace.remove("exemplo")["removed"])
+        self.assertEqual("demo", marketplace.load_index("example")[1]["plugins"][0]["id"])
+        self.assertTrue(marketplace.remove("example")["removed"])
         self.assertFalse(cache.parent.exists())
 
     def test_remove_reports_the_cache_it_could_not_delete(self):
         """The marketplace leaves the state even if the cache cannot be fully deleted; the answer says what
         was left and the log gets `marketplace_cache_leftover` (without a path)."""
         repo = self.index_repo()
-        cache = marketplace.cache_path("exemplo").parent
+        cache = marketplace.cache_path("example").parent
 
         def refuse(_path):
             raise PermissionError("denied (simulated)")
@@ -253,19 +253,19 @@ class AddListRemoveTests(MarketplaceTestCase):
             with self.subTest(error=error):
                 marketplace.add(str(repo))
                 with patch.object(marketplace, "force_rmtree", stub), self.assertLogs("getbrolls", "INFO") as cm:
-                    done = marketplace.remove("exemplo")
+                    done = marketplace.remove("example")
                 self.assertTrue(done["removed"])
-                self.assertEqual(f"{marketplace.CACHE_DIRNAME}/exemplo", done["leftover"])
-                self.assertIn(f"$GB_HOME/{marketplace.CACHE_DIRNAME}/exemplo", done["note"])
+                self.assertEqual(f"{marketplace.CACHE_DIRNAME}/example", done["leftover"])
+                self.assertIn(f"$GB_HOME/{marketplace.CACHE_DIRNAME}/example", done["note"])
                 self.assertNotIn(str(cache), done["note"])
                 self.assertTrue(cache.exists())
-                self.assertNotIn("exemplo", marketplace.read_state()["marketplaces"])
+                self.assertNotIn("example", marketplace.read_state()["marketplaces"])
                 rows = events(cm.output, "marketplace_cache_leftover")
-                self.assertEqual([("exemplo", error)], [(row["marketplace"], row["error"]) for row in rows])
+                self.assertEqual([("example", error)], [(row["marketplace"], row["error"]) for row in rows])
                 self.assertIn("WARNING", next(line for line in cm.output if "marketplace_cache_leftover" in line))
                 self.assertNotIn(str(self.home), "\n".join(cm.output))
         marketplace.add(str(repo))
-        self.assertIsNone(marketplace.remove("exemplo")["leftover"])
+        self.assertIsNone(marketplace.remove("example")["leftover"])
         self.assertFalse(cache.exists())
 
 
@@ -283,10 +283,10 @@ class RefreshTests(MarketplaceTestCase):
         fresh = {**build_entry(repo, plugins, "fresh"), "yanked": True}
         state = loader.read_state()
         state["enabled"]["demo"] = {"sha256": "c" * 64, "version": "0.1.0"}
-        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": old, "marketplace": "exemplo"}
+        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": old, "marketplace": "example"}
         loader.write_state(state)
-        new = self.commit_index(repo, "exemplo", [demo, fresh])
-        done = marketplace.refresh("exemplo")
+        new = self.commit_index(repo, "example", [demo, fresh])
+        done = marketplace.refresh("example")
         self.assertEqual(1, len(done["marketplaces"]))
         result = done["marketplaces"][0]
         self.assertEqual((old, new), (result["from"], result["to"]))
@@ -296,7 +296,7 @@ class RefreshTests(MarketplaceTestCase):
         self.assertEqual([{"id": "demo", "from": "0.1.0", "to": "0.2.0"}], result["diff"]["updated"])
         self.assertEqual(["fresh"], result["diff"]["yanked"])
         self.assertEqual(["demo"], result["installed_updates"])
-        self.assertEqual(new, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertEqual(new, marketplace.read_state()["marketplaces"]["example"]["commit"])
         again = marketplace.refresh()
         self.assertFalse(again["marketplaces"][0]["changed"])
 
@@ -304,27 +304,27 @@ class RefreshTests(MarketplaceTestCase):
         repo = self.index_repo()
         first = head(repo)
         marketplace.add(str(repo))
-        self.commit_index(repo, "exemplo", [])
-        marketplace.refresh("exemplo")
-        self.assertEqual([], marketplace.load_index("exemplo")[1]["plugins"])
-        done = marketplace.refresh("exemplo", commit=first, allow_rollback=True)
+        self.commit_index(repo, "example", [])
+        marketplace.refresh("example")
+        self.assertEqual([], marketplace.load_index("example")[1]["plugins"])
+        done = marketplace.refresh("example", commit=first, allow_rollback=True)
         self.assertTrue(done["marketplaces"][0]["rollback"])
         self.assertEqual(first, done["marketplaces"][0]["to"])
         self.assertEqual(["demo"], done["marketplaces"][0]["diff"]["added"])
-        self.assertEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
         with self.assertRaises(UsageError):
             marketplace.refresh(None, commit=first)
         with self.assertRaises(ValueError):
-            marketplace.refresh("exemplo", commit="abc")
+            marketplace.refresh("example", commit="abc")
 
     def test_update_refuses_an_index_that_renamed_itself(self):
         repo = self.index_repo()
         marketplace.add(str(repo))
         self.commit_index(repo, "other-name", [])
         with self.assertRaises(ValueError) as ctx:
-            marketplace.refresh("exemplo")
+            marketplace.refresh("example")
         self.assertIn("other-name", str(ctx.exception))
-        self.assertNotEqual(head(repo), marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertNotEqual(head(repo), marketplace.read_state()["marketplaces"]["example"]["commit"])
 
     def test_update_exits_1_when_every_marketplace_failed(self):
         """Without --marketplace, a run where all failed used to exit with 0; one ok and one failed is still 0."""
@@ -419,10 +419,10 @@ class PolicyTests(MarketplaceTestCase):
     def test_default_policy_reads_the_profile_ceiling(self):
         marketplace.add(str(self.index_repo()))
         with patch("getbrolls.profile.marketplace_ceiling", return_value=frozenset({"other"})):
-            self.assertFalse(marketplace.allowed("exemplo"))
+            self.assertFalse(marketplace.allowed("example"))
             self.assertEqual([], marketplace.pinned_indexes())
         with patch("getbrolls.profile.marketplace_ceiling", return_value=None):
-            self.assertTrue(marketplace.allowed("exemplo"))
+            self.assertTrue(marketplace.allowed("example"))
 
 
 class CliTests(MarketplaceTestCase):
@@ -431,10 +431,10 @@ class CliTests(MarketplaceTestCase):
         added = run_cli("plugins", "--action", "marketplace-add", "--source", str(repo), env=self.env())
         self.assertTrue(added["added"])
         listed = run_cli("plugins", "--action", "marketplace-list", env=self.env())
-        self.assertEqual(["exemplo"], [row["name"] for row in listed["marketplaces"]])
-        updated = run_cli("plugins", "--action", "marketplace-update", "--marketplace", "exemplo", env=self.env())
+        self.assertEqual(["example"], [row["name"] for row in listed["marketplaces"]])
+        updated = run_cli("plugins", "--action", "marketplace-update", "--marketplace", "example", env=self.env())
         self.assertFalse(updated["marketplaces"][0]["changed"])
-        removed = run_cli("plugins", "--action", "marketplace-remove", "--marketplace", "exemplo", env=self.env())
+        removed = run_cli("plugins", "--action", "marketplace-remove", "--marketplace", "example", env=self.env())
         self.assertTrue(removed["removed"])
 
     def test_marketplace_list_is_read_only(self):
@@ -447,8 +447,8 @@ class CliTests(MarketplaceTestCase):
             ("--action", "marketplace-add", "--source", "x", "--subdir", "a"),
             ("--action", "marketplace-remove"),
             ("--action", "marketplace-list", "--commit", "a" * 40),
-            ("--action", "list", "--marketplace", "exemplo"),
-            ("--action", "install", "--source", "x", "--marketplace", "exemplo"),
+            ("--action", "list", "--marketplace", "example"),
+            ("--action", "install", "--source", "x", "--marketplace", "example"),
             ("--action", "marketplace-update", "--ref", "main"),
             ("--action", "marketplace-update", "--commit", "a" * 40),
         ):

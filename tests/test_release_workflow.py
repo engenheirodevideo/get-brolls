@@ -97,7 +97,7 @@ class Run:
     def _step_env(self, step: Step, env: dict[str, str], runner_temp: Path) -> dict[str, str]:
         merged = dict(env)
         for key, raw in step.env.items():
-            val = raw.replace("${{ secrets.GITHUB_TOKEN }}", "token-de-teste")
+            val = raw.replace("${{ secrets.GITHUB_TOKEN }}", "test-token")
             merged[key] = re.sub(r"\$\{\{\s*runner\.temp\s*\}\}", str(runner_temp), val)
         return merged
 
@@ -587,7 +587,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
                 "RUNNER_TEMP": str(runner_temp),
                 "GITHUB_ENV": str(runner_temp / "github_env"),
                 "TAG": TAG,
-                "GH_TOKEN": "token-de-teste",
+                "GH_TOKEN": "test-token",
             }
             done = subprocess.run(
                 [run.shell, "--noprofile", "--norc", "-eo", "pipefail", str(script)],

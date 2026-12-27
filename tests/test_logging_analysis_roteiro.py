@@ -289,7 +289,7 @@ class RoteiroLogTests(CliCase):
         self.cli("roteiro", "--action", "sync", expect=1)
         self.assertEqual("review_missing", events(self.log(), "roteiro_refused")[-1]["reason"])
         text = "\n".join(self.log())
-        for sentinel in (REVIEW[1], REVIEW[3], "timeline cheia", "what the person sees"):
+        for sentinel in (REVIEW[1], REVIEW[3], "full timeline", "what the person sees"):
             self.assertNotIn(sentinel, text)
 
     def test_a_roteiro_the_parser_refuses_is_logged_with_a_count_and_not_its_lines(self):

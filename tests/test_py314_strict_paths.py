@@ -574,14 +574,14 @@ class ExistenceCheckGuardTests(unittest.TestCase):
             def g(path):
                 return path.is_symlink()
             """
-        self.assertEqual([(7, "sem marcador")], self.guard(source))
+        self.assertEqual([(7, "without marker")], self.guard(source))
 
     def test_a_marker_inside_a_string_does_not_count(self):
         source = """\
             def f(path):
                 return path.exists(), "# lenient: REASON"
             """
-        self.assertEqual([(2, "sem marcador")], self.guard(source))
+        self.assertEqual([(2, "without marker")], self.guard(source))
 
     def test_a_marker_covers_one_line_only(self):
         source = """\
@@ -595,7 +595,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                     and other.is_file()
                 )
             """
-        self.assertEqual([(4, "sem marcador"), (8, "sem marcador")], self.guard(source))
+        self.assertEqual([(4, "without marker"), (8, "without marker")], self.guard(source))
 
     def test_a_marker_covers_one_check_unless_it_names_the_count(self):
         source = """\
@@ -605,7 +605,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                 c = path.is_mount()  # lenient(2): REASON
                 return a, b, c
             """
-        self.assertEqual([(2, "marcador cobre 1 de 2"), (4, "marcador cobre 2 de 1")], self.guard(source))
+        self.assertEqual([(2, "marker covers 1 of 2"), (4, "marker covers 2 of 1")], self.guard(source))
 
     def test_a_vague_short_or_padded_reason_does_not_count(self):
         source = """\
@@ -620,7 +620,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                 i = path.exists()  # lenient: optional cache, a miss refetches
                 return a, b, c, d, e, g, h, i
             """
-        self.assertEqual([(row, "motivo vago") for row in range(2, 9)], self.guard(source))
+        self.assertEqual([(row, "vague reason") for row in range(2, 9)], self.guard(source))
 
     def test_aliases_of_os_path_and_getattr_are_flagged(self):
         source = """\
@@ -639,7 +639,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                     list(filter(os.path.isdir, [x])),
                 )
             """
-        self.assertEqual([(row, "sem marcador") for row in range(7, 14)], self.guard(source))
+        self.assertEqual([(row, "without marker") for row in range(7, 14)], self.guard(source))
 
     def test_other_path_predicates_and_indirect_calls_are_flagged(self):
         source = """\
@@ -658,7 +658,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                     getattr(x, "name"),
                 )
             """
-        self.assertEqual([(row, "sem marcador") for row in range(5, 13)], self.guard(source))
+        self.assertEqual([(row, "without marker") for row in range(5, 13)], self.guard(source))
 
     def test_a_hand_made_check_with_stat_is_flagged_unless_it_raises(self):
         source = """\
@@ -682,7 +682,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                 except ValueError:
                     return None
             """
-        self.assertEqual([(5, "sem marcador")], self.guard(source))
+        self.assertEqual([(5, "without marker")], self.guard(source))
 
     def test_a_marker_without_a_check_is_flagged(self):
         source = """\
@@ -690,7 +690,7 @@ class ExistenceCheckGuardTests(unittest.TestCase):
                 # lenient: REASON
                 return path.stat()
             """
-        self.assertEqual([(3, "marcador sem conferência")], self.guard(source))
+        self.assertEqual([(3, "marker without a check")], self.guard(source))
 
 
 if __name__ == "__main__":

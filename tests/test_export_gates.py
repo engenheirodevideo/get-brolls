@@ -120,13 +120,13 @@ class ReviewAndSyncGateTests(GateCase):
 
     def test_target_change_after_sync_is_refused(self):
         self.ready()
-        self.edit("[BROLL: timeline cheia]", "[BROLL: timeline vazia]")
+        self.edit("[BROLL: full timeline]", "[BROLL: empty timeline]")
         self.review()
         self.refused(export_gates.OUT_OF_SYNC)
 
     def test_speech_change_after_sync_is_refused(self):
         self.ready()
-        self.edit("Todo mundo trava.", "Todo mundo trava muito.")
+        self.edit("Everybody gets stuck.", "Everybody gets stuck a lot.")
         self.review()
         self.refused(export_gates.OUT_OF_SYNC)
 

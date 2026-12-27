@@ -320,10 +320,10 @@ class SuggestedRouteInTheCliTests(_Offline):
                 (Path(tmp) / "brolls" / name).read_text(encoding="utf-8")
                 for name in ("getbrolls.log", "diagnostics.jsonl")
             )
-            self.assertIn("pagina.example", joined)
+            self.assertIn("page.example", joined)
             self.assertNotIn("cdn.videos.example", joined)
             self.assertNotIn("/lessons/opening", joined)
-            self.assertNotIn("/oferta", joined)
+            self.assertNotIn("/offer", joined)
 
 
 class RefererFlagTests(_Offline):
@@ -335,7 +335,7 @@ class RefererFlagTests(_Offline):
         for url, referer in (
             (f"https://www.youtube.com/watch?v={YOUTUBE_ID}", PAGE),
             (DIRECT, "https://127.0.0.1/page"),
-            (DIRECT, "http://pagina.example/"),
+            (DIRECT, "http://page.example/"),
         ):
             with self.subTest(url=url, referer=referer), self.assertRaises(ProviderError):
                 providers.resolve(url, referer=referer)
@@ -409,12 +409,12 @@ class PlaylistParserDifferentialTests(unittest.TestCase):
         for separator in ("\x0b", "\x85", " "):
             with self.subTest(separator=repr(separator)):
                 key = f'URI="https://pub.example{separator}@127.0.0.1:8080/k"'
-                self.assert_refused(MEDIA_PLAYLIST.replace('URI="https://chaves.example/k1"', key))
+                self.assert_refused(MEDIA_PLAYLIST.replace('URI="https://keys.example/k1"', key))
 
     def test_a_repeated_uri_or_an_unclosed_quote_is_refused(self):
         for old, new in (
-            ('URI="https://chaves.example/k1"', 'URI="https://chaves.example/k1",URI="https://127.0.0.1/k"'),
-            ('URI="https://chaves.example/k1"', 'URI="https://chaves.example/k1'),
+            ('URI="https://keys.example/k1"', 'URI="https://keys.example/k1",URI="https://127.0.0.1/k"'),
+            ('URI="https://keys.example/k1"', 'URI="https://keys.example/k1'),
             ('URI="init.mp4"', 'URI="init.mp4",BYTERANGE="1@0",uri=x.mp4'),
             ('URI="init.mp4"', 'URI="init mp4"'),
         ):
@@ -457,14 +457,14 @@ class HostileCharsetTests(unittest.TestCase):
         for charset in ("idna", "does-not-exist"):
             with self.subTest(charset=charset):
                 self.exercise([response(b"\xff abc", headers=[f"Content-Type: text/html; charset={charset}"])])
-                final, text = web_text.get_text("https://pagina.example/oferta", 1024)
-                self.assertEqual("https://pagina.example/oferta", final)
+                final, text = web_text.get_text("https://page.example/offer", 1024)
+                self.assertEqual("https://page.example/offer", final)
                 self.assertIn("abc", text)
 
     def test_an_odd_codec_never_breaks_the_read(self):
         # `punycode` decodes without an error, but its text changes between Python versions: it only must not raise.
         self.exercise([response(b"\xff abc", headers=["Content-Type: text/html; charset=punycode"])])
-        self.assertIsInstance(web_text.get_text("https://pagina.example/oferta", 1024)[1], str)
+        self.assertIsInstance(web_text.get_text("https://page.example/offer", 1024)[1], str)
 
 
 class EmbeddedIpv4Tests(unittest.TestCase):

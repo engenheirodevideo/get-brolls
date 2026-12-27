@@ -64,7 +64,7 @@ class LockTests(MarketplaceTestCase):
             ("--action", "remove", "--id", "demo"),
             ("--action", "marketplace-add", "--source", str(repo)),
             ("--action", "marketplace-update"),
-            ("--action", "marketplace-remove", "--marketplace", "exemplo"),
+            ("--action", "marketplace-remove", "--marketplace", "example"),
         ):
             with self.subTest(args=args):
                 err = run_cli("plugins", *args, expect=1, env=self.env())
@@ -125,13 +125,13 @@ class SearchAndRefreshTests(MarketplaceTestCase):
     def test_update_shows_commit_and_sha_changes_of_an_entry(self):
         repo = self.index_repo()
         marketplace.add(str(repo))
-        old = marketplace.load_index("exemplo")[1]["plugins"][0]
+        old = marketplace.load_index("example")[1]["plugins"][0]
         (repo / "plugins" / "demo" / "README.md").write_text("new\n", encoding="utf-8")
         git(repo, "add", ".")
         git(repo, "commit", "--quiet", "-m", "same version, other content")
         entry = build_entry(repo, head(repo))
-        self.commit_index(repo, "exemplo", [entry])
-        diff = marketplace.refresh("exemplo")["marketplaces"][0]["diff"]
+        self.commit_index(repo, "example", [entry])
+        diff = marketplace.refresh("example")["marketplaces"][0]["diff"]
         self.assertEqual(
             [
                 {
@@ -147,23 +147,23 @@ class SearchAndRefreshTests(MarketplaceTestCase):
         repo = self.index_repo()
         first = head(repo)
         marketplace.add(str(repo))
-        self.commit_index(repo, "exemplo", [])
-        marketplace.refresh("exemplo")
+        self.commit_index(repo, "example", [])
+        marketplace.refresh("example")
         with self.assertRaises(UsageError) as context:
-            marketplace.refresh("exemplo", commit=first)
+            marketplace.refresh("example", commit=first)
         self.assertIn("--allow-rollback", str(context.exception))
-        self.assertNotEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertNotEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
         err = run_cli(
-            "plugins", "--action", "marketplace-update", "--marketplace", "exemplo", "--commit", first,
+            "plugins", "--action", "marketplace-update", "--marketplace", "example", "--commit", first,
             expect=2, env=self.env(),
         )  # fmt: skip
         self.assertIn("--allow-rollback", err["error"])
         done = run_cli(
-            "plugins", "--action", "marketplace-update", "--marketplace", "exemplo", "--commit", first,
+            "plugins", "--action", "marketplace-update", "--marketplace", "example", "--commit", first,
             "--allow-rollback", env=self.env(),
         )  # fmt: skip
         self.assertTrue(done["marketplaces"][0]["rollback"])
-        self.assertEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
         run_cli("plugins", "--action", "list", "--allow-rollback", expect=2, env=self.env())
 
     def test_rewritten_history_counts_as_rollback(self):
@@ -171,8 +171,8 @@ class SearchAndRefreshTests(MarketplaceTestCase):
         marketplace.add(str(repo))
         git(repo, "commit", "--quiet", "--amend", "-m", "rewritten history")
         with self.assertRaises(UsageError):
-            marketplace.refresh("exemplo")
-        self.assertTrue(marketplace.refresh("exemplo", allow_rollback=True)["marketplaces"][0]["rollback"])
+            marketplace.refresh("example")
+        self.assertTrue(marketplace.refresh("example", allow_rollback=True)["marketplaces"][0]["rollback"])
 
 
 class RemoveLeftoverTests(MarketplaceTestCase):

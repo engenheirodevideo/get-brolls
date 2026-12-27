@@ -56,7 +56,7 @@ class CliCase(unittest.TestCase):
         # Two of the lines stay in Portuguese, one of them with accents: test_logging_analysis_roteiro.py quotes them.
         for old, new in (
             ("{hook: the line that holds people in the first 3 seconds}", "Você não precisa editar 4 horas."),
-            ("{what the person sees while you talk}", "timeline cheia"),
+            ("{what the person sees while you talk}", "full timeline"),
             ("{the pain, in one sentence}", "Everyone gets stuck."),
             ("{screen or b-roll}", "app screen"),
             ("{what proves that it works}", "It finds and cuts."),
@@ -382,7 +382,7 @@ class TargetGateSummaryTests(CliCase):
     def test_plan_lists_and_confirmed_sync_echoes_invalidated_approvals(self):
         self.ready()
         candidate = self.approved("c02")
-        self.edit("[BROLL: timeline cheia]", "[BROLL: editing desk]")
+        self.edit("[BROLL: full timeline]", "[BROLL: editing desk]")
         self.review()
         planned = self.cli("roteiro", "--action", "plan")
         self.assertEqual(planned["affected_approvals"], [{"candidate": candidate, "beat": "c02"}])
@@ -547,9 +547,9 @@ class SkeletonGateTests(CliCase):
 
     def test_one_leftover_placeholder_still_blocks(self):
         self.fill_skeleton()
-        self.edit("timeline cheia", "{what the person sees while you talk}")
+        self.edit("full timeline", "{what the person sees while you talk}")
         self.assertIn("starter text", self.cli("roteiro", "--action", "sync", expect=1)["error"])
-        self.edit("{what the person sees while you talk}", "timeline cheia")
+        self.edit("{what the person sees while you talk}", "full timeline")
         self.review()
         self.assertEqual([], self.cli("roteiro", "--action", "sync")["problems"])
 

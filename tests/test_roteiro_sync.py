@@ -32,7 +32,7 @@ BRIEF = {
 ROTEIRO = (
     '---\ntype: roteiro\ngenero: reels\ntema: "t"\n---\n\n'
     "## Hook\n[A-ROLL]\nHi.\n\n"
-    "## Problem\n[BROLL: timeline cheia]\nTodo mundo trava.\n\n"
+    "## Problem\n[BROLL: full timeline]\nEverybody gets stuck.\n\n"
     "## Proof\n[SPLIT: screen | map]\nProof.\n"
 )
 PROSE = "# Brief\n\nText of the person.\n\n```json\n{}\n```\n\nEnd of the prose.\n"
@@ -323,17 +323,17 @@ class ApprovalGateTests(SyncCase):
         self.candidate = self.approved("c02")
 
     def test_speech_change_only_warns_and_keeps_the_approval(self):
-        self.edit("Todo mundo trava.", "Todo mundo trava sempre.")
+        self.edit("Everybody gets stuck.", "Everybody always gets stuck.")
         self.review()
         report = self.sync()
         self.assertEqual((report["speech_changed"], report["target_changed"]), (["c02"], []))
         self.assertIn("the script line changed in c02", " ".join(report["warnings"]))
         self.assertEqual(report["invalidated"], [])
         self.assertEqual(self.approval(self.candidate), "approved")
-        self.assertEqual(self.beats()[0]["narration"], "Todo mundo trava sempre.")
+        self.assertEqual(self.beats()[0]["narration"], "Everybody always gets stuck.")
 
     def test_target_change_is_listed_by_plan_and_gated_by_sync(self):
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.review()
         planned = self.plan()
         self.assertEqual(planned["affected_approvals"], [{"candidate": self.candidate, "beat": "c02"}])
@@ -351,7 +351,7 @@ class ApprovalGateTests(SyncCase):
         self.assertEqual(self.beats()[0]["target"], "café table")
 
     def test_manifest_is_journaled_before_the_brief_is_written(self):
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.review()
         brief_before = self.text("BRIEF.md")
         real = roteiro_sync.atomic_write
@@ -473,7 +473,7 @@ class CarriedRequirementTests(SyncCase):
         (self.project / "BRIEF.md.bak").write_bytes(b"old brief\n")
         self.review()
         self.sync()
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.write(self.text("ROTEIRO.md") + "\n## New\n[BROLL: x]\nNew.\n")
         self.review()
         self.sync()
@@ -485,7 +485,7 @@ class CarriedRequirementTests(SyncCase):
         self.review()
         self.sync()
         self.approved("c02")
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.write(self.text("ROTEIRO.md") + "\n## New\n[BROLL: x]\nNew.\n")
         self.review()
         order = []
@@ -511,7 +511,7 @@ class CarriedRequirementTests(SyncCase):
         self.review()
         self.sync()
         candidate = self.approved("c02")
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.write(self.text("ROTEIRO.md") + "\n## New\n[BROLL: x]\nNew.\n")
         self.review()
         real = roteiro_sync.atomic_write
@@ -626,7 +626,7 @@ class CarriedRequirementTests(SyncCase):
     def test_target_change_without_approval_is_a_visible_warning(self):
         self.review()
         self.sync()
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.review()
         report = self.sync()
         self.assertEqual((report["target_changed"], report["affected_approvals"]), (["c02"], []))
@@ -794,7 +794,7 @@ class PlanSafetyTests(SyncCase):
         data["beats"][0]["queries"] = ["timeline full of cuts"]
         data["beats"][0]["notes"] = "quick cuts"
         self.write_brief(data)
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.review()
         stale = (
             "the target changed in c02: the queries and the notes are still about the old target; "
@@ -807,7 +807,7 @@ class PlanSafetyTests(SyncCase):
     def test_target_change_without_queries_keeps_the_short_warning(self):
         self.review()
         self.sync()
-        self.edit("[BROLL: timeline cheia]", "[BROLL: café table]")
+        self.edit("[BROLL: full timeline]", "[BROLL: café table]")
         self.review()
         self.assertNotIn("queries", " ".join(self.plan()["warnings"]))
 

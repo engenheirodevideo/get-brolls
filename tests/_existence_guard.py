@@ -219,15 +219,15 @@ def bare_probes(source):
     for row in sorted(counts):
         code = lines[row - 1].strip()
         if row not in covered:
-            found.append((row, code, "sem marcador"))
+            found.append((row, code, "without marker"))
             continue
         count, reason = covered[row]
         if count != counts[row]:
-            found.append((row, code, f"marcador cobre {count} de {counts[row]}"))
+            found.append((row, code, f"marker covers {count} of {counts[row]}"))
         elif weak(reason):
-            found.append((row, code, "motivo vago"))
+            found.append((row, code, "vague reason"))
     found.extend(
-        (row, lines[row - 1].strip() if row <= len(lines) else "", "marcador sem conferência")
+        (row, lines[row - 1].strip() if row <= len(lines) else "", "marker without a check")
         for row in sorted(set(covered) - set(counts))
     )
     return found

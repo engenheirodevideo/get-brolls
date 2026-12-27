@@ -32,7 +32,7 @@ from getbrolls.sdk.jsonschema import errors
 FIXTURES = ROOT / "tests" / "fixtures"
 # Closed variant of the published schema: a new field in the plan only passes with the schema updated.
 SCHEMA = strict()
-PLUGINS = frozenset({"exporter_example", "outro"})
+PLUGINS = frozenset({"exporter_example", "other"})
 UPDATE = os.environ.get("GB_UPDATE_EXPORT_FIXTURES") == "1"
 # Fields that change on each run or version: outside the comparison with the fixture.
 VOLATILE = ("generated_at", "getbrolls_version")
@@ -40,68 +40,68 @@ VOLATILE = ("generated_at", "getbrolls_version")
 MIN_ROTEIRO = """---
 type: roteiro
 genero: reels
-tema: "Reels mínimo"
+tema: "Minimal reels"
 ---
 
-## Gancho <!-- c01 -->
+## Hook <!-- c01 -->
 [A-ROLL]
-Eu digo o tema.
+I say the topic.
 [SFX: whoosh]
-E ele acha.
+And it finds.
 
-## Problema <!-- c02 -->
-[BROLL: timeline cheia]
-Horas cortando.
+## Problem <!-- c02 -->
+[BROLL: full timeline]
+Hours cutting.
 
-## Cartela <!-- c03 -->
-[FULL: "Comenta BROLL"]
+## Card <!-- c03 -->
+[FULL: "Comment BROLL"]
 """
 
 # Hostile input without an HTML element (the script refuses `<` followed by a letter): loose `<`, `>` and `/`.
 FULL_ROTEIRO = """---
 type: roteiro
 genero: reels
-tema: "IA <editando> reels"
+tema: "AI <editing> reels"
 ---
 
-## Gancho < script >alert(1)< /script > <!-- c01 -->
+## Hook < script >alert(1)< /script > <!-- c01 -->
 [A-ROLL]
-Eu digo o tema < /script> e ele acha.
-[LETTERING: "3x mais <3 rápido>" | destaque]
-Corta e entrega.
+I say the topic < /script> and it finds.
+[LETTERING: "3x more <3 fast>" | highlight]
+Cut and deliver.
 [SFX: whoosh]
 
-## Problema <!-- c02 -->
-[BROLL: timeline cheia]
-Horas cortando vídeo na mão.
+## Problem <!-- c02 -->
+[BROLL: full timeline]
+Hours cutting one café video.
 [MUSICA: lofi]
 [exporter_example:zoom-in: 1.2]
-[outro:brilho]
+[other:glow]
 
-## Prova <!-- c03 -->
-[SPLIT: tela do get-brolls | A-ROLL]
-Ele acha, corta e organiza.
-[COMP: grafico]
+## Proof <!-- c03 -->
+[SPLIT: get-brolls screen | A-ROLL]
+It finds, cuts and organizes.
+[COMP: chart]
 
-## Dupla <!-- c04 -->
+## Pair <!-- c04 -->
 [SPLIT: A-ROLL: t2 | A-ROLL]
-Nós dois falando.
+We both talk.
 
-## Marca <!-- c05 -->
-[FULL: selo]
+## Brand <!-- c05 -->
+[FULL: seal]
 [SFX: pop]
 
-## Cartela <!-- c06 -->
-[FULL: "Comenta BROLL"]
+## Card <!-- c06 -->
+[FULL: "Comment BROLL"]
 
-## Depoimento <!-- c07 -->
-[UGC: moça no café]
-Testei e amei.
+## Testimonial <!-- c07 -->
+[UGC: woman at the café]
+I loved it.
 
 ## CTA <!-- c08 -->
 [FULL: logo]
-Segue para mais.
-[LETTERING: "Siga"]
+Follow for more.
+[LETTERING: "Follow"]
 """
 
 # Fake voice by file name: the real ffprobe runs only in the tests marked with FFmpeg.
@@ -123,7 +123,7 @@ def fake_probe(path):
 
 def clip(ident, shot, rel, **extra):
     base = {
-        "id": ident, "shot": shot, "title": f"Clipe {ident}", "provider": ident.split(":")[0],
+        "id": ident, "shot": shot, "title": f"Clip {ident}", "provider": ident.split(":")[0],
         "source_url": f"https://example.com/{ident.split(':')[-1]}",
         "output": {"path": rel, "sha256": "ab" * 32, "verified": True},
         "output_media": {"duration_s": 4.5, "width": 1080, "height": 1920},
@@ -142,7 +142,7 @@ def fake_resolver(calls):
                 "resolver": "example_media", "st_dev": 1, "st_ino": 2, "st_size": 3,
             }  # fmt: skip
             return hit, []
-        return None, [f"Plugin exporter_example: {kind} {name} não achado"]
+        return None, [f"Plugin exporter_example: {kind} {name} not found"]
 
     return resolve
 
@@ -201,8 +201,8 @@ def full_project(root):
     for name in ("whoosh.wav",):
         project.write(f"assets/sfx/{name}")
         project.license(f"assets/sfx/{name}")
-    project.write("assets/marca/selo.png")
-    project.license("assets/marca/selo.png")
+    project.write("assets/marca/seal.png")
+    project.license("assets/marca/seal.png")
     for rel in ("c02-a.mp4", "c02-b.mov", "c02-rej.mp4", "c02-unv.mp4"):
         project.write(f"brolls/clips/{rel}").chmod(0o444)  # frozen, as `deliver` leaves it
     rejected = clip("pexels:3", "c02", "clips/c02-rej.mp4", approval={"status": "rejected"})
@@ -347,7 +347,7 @@ class SlotAndClipTests(ExportPlanTestCase):
         self.assertNotIn("clip:pexels:4", plan["media"])
         self.assertEqual(".mov", plan["media"]["clip:pixabay:2"]["ext"])
         self.assertEqual("hardlink", sources["clip:pexels:1"]["method"])
-        self.assertEqual("Clipe pexels:1 — pexels (https://example.com/1)", plan["media"]["clip:pexels:1"]["credit"])
+        self.assertEqual("Clip pexels:1 — pexels (https://example.com/1)", plan["media"]["clip:pexels:1"]["credit"])
 
     def test_writable_clip_is_planned_as_clone_frozen_one_as_hardlink(self):
         """A frozen `brolls/clips/` (as `deliver` leaves it) becomes a hardlink; still writable, clone/copy."""
@@ -411,10 +411,10 @@ class SlotAndClipTests(ExportPlanTestCase):
 
     def test_brand_found_pending_and_card(self):
         plan, _, scenes = self.full()
-        self.assertEqual("asset:marca:selo", scenes["c05"]["layout"]["slots"][0]["media_id"])
+        self.assertEqual("asset:marca:seal", scenes["c05"]["layout"]["slots"][0]["media_id"])
         self.assertEqual(
-            ("image", ".png", "Selo — CC0 (freesound)"),
-            tuple(plan["media"]["asset:marca:selo"][k] for k in ("kind", "ext", "credit")),
+            ("image", ".png", "Seal — CC0 (freesound)"),
+            tuple(plan["media"]["asset:marca:seal"][k] for k in ("kind", "ext", "credit")),
         )
         logo = plan["media"][scenes["c08"]["layout"]["slots"][0]["media_id"]]
         self.assertEqual((False, "missing"), (logo["available"], logo["problem"]))
@@ -425,7 +425,7 @@ class SlotAndClipTests(ExportPlanTestCase):
         )
         self.assertFalse(any(w.startswith("c05: brand") for w in plan["warnings"]))
         card = scenes["c06"]["layout"]["slots"][0]
-        self.assertEqual(("card", "Comenta BROLL", None), (card["role"], card["text"], card["media_id"]))
+        self.assertEqual(("card", "Comment BROLL", None), (card["role"], card["text"], card["media_id"]))
 
     def test_slots_drop_the_component_index(self):
         _, _, scenes = self.full()
@@ -516,7 +516,7 @@ class LayerTests(ExportPlanTestCase):
         c01 = scenes["c01"]
         lettering, sfx = c01["layers"]
         self.assertEqual(
-            ("LETTERING", "3x mais <3 rápido>", "destaque", None),
+            ("LETTERING", "3x more <3 fast>", "highlight", None),
             (lettering["kind"], lettering["text"], lettering["name"], lettering["media_id"]),
         )
         # 11 words in the scene (the "script" of < /script> counts), 8 before the layer, real voice of 5.2 s.
@@ -533,11 +533,11 @@ class LayerTests(ExportPlanTestCase):
         )
         comp = scenes["c03"]["layers"][0]
         self.assertEqual(
-            ("COMP", "grafico", None, "pending"),
+            ("COMP", "chart", None, "pending"),
             (comp["kind"], comp["name"], comp["media_id"], comp["component_status"]),
         )
-        siga = scenes["c08"]["layers"][0]
-        self.assertEqual(("Siga", None, None), (siga["text"], siga["name"], siga["component_status"]))
+        follow = scenes["c08"]["layers"][0]
+        self.assertEqual(("Follow", None, None), (follow["text"], follow["name"], follow["component_status"]))
 
     def test_estimate_time_matches_words_per_second(self):
         _, _, scenes = self.full()
@@ -570,7 +570,7 @@ class LayerTests(ExportPlanTestCase):
             (sources[music["media_id"]]["store"], sources[music["media_id"]]["resolver"]),
         )
         self.assertIsNone(scenes["c05"]["layers"][0]["media_id"])
-        self.assertIn("c05: Plugin exporter_example: sfx pop não achado", plan["warnings"])
+        self.assertIn("c05: Plugin exporter_example: sfx pop not found", plan["warnings"])
         self.assertIn('c05: SFX "pop" is pending (not found in sfx)', plan["warnings"])
 
     def test_without_resolver_nothing_from_plugins(self):
@@ -579,9 +579,9 @@ class LayerTests(ExportPlanTestCase):
 
     def test_other_plugin_extension_is_a_warning_and_kept(self):
         plan, _, scenes = self.full()
-        self.assertEqual(["exporter_example", "outro"], [e["plugin"] for e in scenes["c02"]["extensions"]])
+        self.assertEqual(["exporter_example", "other"], [e["plugin"] for e in scenes["c02"]["extensions"]])
         self.assertIn(
-            "c02: the directive [outro:brilho] is not handled by the exporter exporter_example", plan["warnings"]
+            "c02: the directive [other:glow] is not handled by the exporter exporter_example", plan["warnings"]
         )
         self.assertNotIn("zoom-in", " ".join(plan["warnings"]))
 
@@ -687,7 +687,7 @@ class LinkedFolderTests(ExportPlanTestCase):
     def test_linked_assets_folder_is_not_followed(self):
         result, sources = self.linked("assets")
         self.assert_link(result, sources, "asset:sfx:whoosh")
-        self.assert_link(result, sources, "asset:marca:selo")
+        self.assert_link(result, sources, "asset:marca:seal")
         self.assertIn(
             "c01: the folder assets/ is a link: the export does not follow links; replace it with the real folder",
             result["warnings"],
@@ -714,7 +714,7 @@ class LinkedFolderTests(ExportPlanTestCase):
     def test_linked_asset_kind_folder_is_not_followed(self):
         result, sources = self.linked("assets/sfx")
         self.assert_link(result, sources, "asset:sfx:whoosh")
-        self.assertTrue(result["media"]["asset:marca:selo"]["available"])
+        self.assertTrue(result["media"]["asset:marca:seal"]["available"])
         self.assertIn(
             "c01: the folder assets/sfx/ is a link: the export does not follow links; replace it with the real folder",
             result["warnings"],
@@ -808,14 +808,14 @@ class ResolverHygieneTests(ExportPlanTestCase):
     def test_resolver_is_called_once_per_kind_and_name(self):
         calls = []
         plan, items = full_project(self.root)
-        text = FULL_ROTEIRO.replace('[FULL: "Comenta BROLL"]', '[FULL: "Comenta BROLL"]\n[SFX: pop]\n[MUSICA: lofi]')
+        text = FULL_ROTEIRO.replace('[FULL: "Comment BROLL"]', '[FULL: "Comment BROLL"]\n[SFX: pop]\n[MUSICA: lofi]')
         plan = Project(self.root).plan(text)
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(
                 self.root, plan, items, "exports/exporter_example/001", resolve_media=fake_resolver(calls)
             )
         self.assertEqual([("musica", "lofi"), ("sfx", "pop")], [(k, n) for k, n, _ in calls])
-        self.assertEqual(1, sum("sfx pop não achado" in w for w in result["warnings"]))
+        self.assertEqual(1, sum("sfx pop not found" in w for w in result["warnings"]))
         c06 = next(s for s in result["scenes"] if s["id"] == "c06")
         self.assertEqual([None, "plugin:exporter_example:musica:lofi"], [layer["media_id"] for layer in c06["layers"]])
         self.assertIn('c06: SFX "pop" is pending (not found in sfx)', result["warnings"])
@@ -933,7 +933,9 @@ class MetaIdentityTests(ExportPlanTestCase):
 
     def test_client_and_direction_come_from_the_frontmatter(self):
         project = Project(self.root)
-        text = MIN_ROTEIRO.replace('tema: "Reels mínimo"', 'tema: "Reels mínimo"\ncliente: acme\nestilo: ramp-and-whip')
+        text = MIN_ROTEIRO.replace(
+            'tema: "Minimal reels"', 'tema: "Minimal reels"\ncliente: acme\nestilo: ramp-and-whip'
+        )
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(self.root, project.plan(text), [], "exports/exporter_example/001")
         self.assertEqual(("acme", "ramp-and-whip"), (result["meta"]["cliente"], result["meta"]["estilo"]))

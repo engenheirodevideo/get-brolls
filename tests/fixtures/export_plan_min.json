@@ -10,7 +10,7 @@
     "legenda": true,
     "duracao_alvo_s": null,
     "genero": "reels",
-    "tema": "Reels mínimo",
+    "tema": "Minimal reels",
     "projeto_id": null,
     "cliente": null,
     "estilo": null,
@@ -22,7 +22,7 @@
   "scenes": [
     {
       "id": "c01",
-      "title": "Gancho",
+      "title": "Hook",
       "line": 7,
       "start_s": 0.0,
       "duration_s": 2.5,
@@ -85,13 +85,13 @@
       ],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Eu digo o tema.\nE ele acha.",
+      "speech_clean": "I say the topic.\nAnd it finds.",
       "notes": [],
-      "content_hash": "ab9fe9b46128b82a5139cdf61596a5c7ecba27cacbd7275767c583da30d53aaa"
+      "content_hash": "8fedbc3004ef0a33a40996917188ffb160b99fc6009fc1226813f7e7a24bed96"
     },
     {
       "id": "c02",
-      "title": "Problema",
+      "title": "Problem",
       "line": 13,
       "start_s": 2.5,
       "duration_s": 1.5,
@@ -101,7 +101,7 @@
       "layout": {
         "kind": "BROLL",
         "args": [
-          "timeline cheia"
+          "full timeline"
         ],
         "quoted": [
           false
@@ -111,7 +111,7 @@
           {
             "slot": "main",
             "role": "broll",
-            "text": "timeline cheia",
+            "text": "full timeline",
             "beat_id": "c02",
             "take": null,
             "prompt": null,
@@ -128,13 +128,13 @@
       "layers": [],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Horas cortando.",
+      "speech_clean": "Hours cutting.",
       "notes": [],
-      "content_hash": "b1bcb0a5d8cfa7835350b66d371b46619d815192cb092e408e89364aab797954"
+      "content_hash": "4498c5f42580562aa78d961838cab8a5d519ebf7c6e2a13952e72ef6bbdb86f1"
     },
     {
       "id": "c03",
-      "title": "Cartela",
+      "title": "Card",
       "line": 17,
       "start_s": 4.0,
       "duration_s": 2.0,
@@ -144,7 +144,7 @@
       "layout": {
         "kind": "FULL",
         "args": [
-          "Comenta BROLL"
+          "Comment BROLL"
         ],
         "quoted": [
           true
@@ -154,7 +154,7 @@
           {
             "slot": "main",
             "role": "card",
-            "text": "Comenta BROLL",
+            "text": "Comment BROLL",
             "beat_id": null,
             "take": null,
             "prompt": null,
@@ -171,7 +171,7 @@
       "direction": [],
       "speech_clean": "",
       "notes": [],
-      "content_hash": "69a20c133e32adc63853ac0a8aa8398feb327beb0fec70da54534aea00786041"
+      "content_hash": "2fe74d6e563c479a3919cb7b8dcf6a64e889e3295b5735a054b0a974d8fb1d17"
     }
   ],
   "media": {
@@ -188,7 +188,7 @@
       "duration_s": 4.5,
       "width": 1080,
       "height": 1920,
-      "credit": "Clipe pexels:123 — pexels (https://example.com/123)",
+      "credit": "Clip pexels:123 — pexels (https://example.com/123)",
       "expected": null
     },
     "aroll:c01": {

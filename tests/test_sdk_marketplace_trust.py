@@ -105,8 +105,8 @@ class TierTests(MarketInstallCase):
         write_plugin(self.repo / "plugins" / "demo", {**MANIFEST, "version": "0.2.0"})
         git(self.repo, "add", ".")
         git(self.repo, "commit", "--quiet", "-m", "0.2.0")
-        self.commit_index(self.repo, "exemplo", [build_entry(self.repo, head(self.repo), tier="official")])
-        marketplace.refresh("exemplo")
+        self.commit_index(self.repo, "example", [build_entry(self.repo, head(self.repo), tier="official")])
+        marketplace.refresh("example")
         row = mki.update_all(confirm=False, expect=None)["plugins"][0]
         self.assertEqual(("official", False), (row["tier"], row["tier_verified"]))
         self.assertFalse(row["auto_update_eligible"])
@@ -135,7 +135,7 @@ class PermissionConfirmationTests(MarketInstallCase):
         git(repo, "add", ".")
         git(repo, "commit", "--quiet", "-m", "plugin")
         entry = build_entry(repo, head(repo))
-        self.commit_index(repo, "exemplo", [entry])
+        self.commit_index(repo, "example", [entry])
         marketplace.add(str(repo))
         preview = mki.install(REF, confirm=False, expect=None)
         self.assertEqual(entry["content_sha256"], preview["expect"])
@@ -147,7 +147,7 @@ class TipWarningTests(MarketInstallCase):
         repo = self.index_repo(folder="tip")
         git(repo, "branch", "stable")  # tip of stable = the commit of the index, not that of the plugin
         entry = build_entry(repo, rev(repo, "HEAD~1"))
-        self.commit_index(repo, "exemplo", [{**entry, "source": {**entry["source"], "ref": "stable"}}])
+        self.commit_index(repo, "example", [{**entry, "source": {**entry["source"], "ref": "stable"}}])
         marketplace.add(str(repo))
         preview = mki.install(REF, confirm=False, expect=None)
         self.assertTrue(any("is not the tip of stable" in w for w in preview["plugin"]["warnings"]))

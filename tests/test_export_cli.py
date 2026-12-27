@@ -364,7 +364,7 @@ class ExportHappyPathTests(ExportCase):
         self.install()
         track = self.media_dir / "lofi.mp3"
         track.write_bytes(b"ID3" + b"\x00" * 64)
-        self.edit("Todo mundo trava.", "Todo mundo trava.\n[MUSICA: lofi]")
+        self.edit("Everybody gets stuck.", "Everybody gets stuck.\n[MUSICA: lofi]")
         self.review()
         self.sync()
         out = self.export()
@@ -407,7 +407,7 @@ class ExportRefusalTests(ExportCase):
 
     def test_gates_run_before_the_registry(self):
         self.install()
-        self.edit("Todo mundo trava.", "Everybody gets stuck.")
+        self.edit("Everybody gets stuck.", "Everybody always gets stuck.")
         self.review()
         self.assertIn("BRIEF.md does not match the script", self.export(expect=1)["message"])
         self.assertFalse((self.project / "exports").exists())
@@ -443,7 +443,7 @@ class ExportRefusalTests(ExportCase):
 
     def test_path_like_speech_exports_with_one_warning(self):
         self.install(code=SPEECH_CODE)
-        self.edit("Todo mundo trava.", "Everybody gets stuck. Save it in ~/Movies/lesson.")
+        self.edit("Everybody gets stuck.", "Everybody gets stuck. Save it in ~/Movies/lesson.")
         self.review()
         self.sync()
         out = self.export()

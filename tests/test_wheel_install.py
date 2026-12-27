@@ -420,7 +420,7 @@ class WheelInstallTests(unittest.TestCase):
         done = self.gb("doctor", env=env)
         self.assertNotIn("Traceback", done.stderr)
         # The message carries the code: without the runtime, the `doctor` of the wheel exits with 4.
-        self.assertEqual(0, done.returncode, f"doctor saiu com {done.returncode}: {_tail(done)}")
+        self.assertEqual(0, done.returncode, f"doctor exited with {done.returncode}: {_tail(done)}")
         doctor = json.loads(done.stdout)
         self.assertTrue(doctor["ready"], doctor["summary"])
         self.assertEqual("wheel", doctor["install"]["origin"])
