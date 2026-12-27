@@ -26,12 +26,14 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 
 ### Fixed
 
-- **Vertical videos come in full size.** Shorts and other vertical videos now arrive in up to 1080x1920. They used to stop at a smaller version. Landscape videos stay as they were.
+- **Vertical videos come in full size.** Shorts and other vertical videos now arrive in up to 1080x1920. They used to stop at a smaller version. Landscape videos stay as they were, and the original language still wins over a dubbed version.
 - **SDR before HDR.** When a source has both, the SDR version comes, and the preview shows the right colors.
 - A source with an odd width or height is now cut. It used to pass the preview and the approval and then always fail in `fetch`.
-- An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays.
+- An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays, and `preview` and `fetch` say what to run.
 - `deliver` works in projects with 100 beats or more.
-- A vertical video recorded on a phone is registered as vertical.
+- A vertical video or photo from a phone is registered as vertical.
+- A clip cut from a `.ts`, `.mts` or `.m2ts` file, as cameras record, keeps the start of the range. `fetch` used to refuse it.
+- When you change FFmpeg, the answer about `drawtext` is read again. The old one used to stay until you deleted a file.
 - A `.tif` file is registered as an image, and HEIC and AVIF photos are refused with the advice to convert them.
 - **Storyboard:** the reason for a refused save shows on phones, a double click on a card counts once, a comment written after a decision survives **Undo**, the keyboard focus follows the shot, and saving twice from the same tab works.
 - `import-review` skips only the shots that cannot take the decision, and its summary names them.
