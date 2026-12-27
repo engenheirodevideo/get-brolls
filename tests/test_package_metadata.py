@@ -10,6 +10,7 @@ from _paths import ROOT
 from getbrolls import __version__
 
 REPO = "https://github.com/engenheirodevideo/get-brolls"
+GUIDE = "https://engenheirodevideo.com.br/get-brolls/?lang=en"
 LONG_DESCRIPTION = "packaging/PYPI.md"
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
 
@@ -54,13 +55,14 @@ class LongDescriptionTests(unittest.TestCase):
 class ProjectMetadataTests(unittest.TestCase):
     def test_urls_cover_documentation_source_issues_and_security(self):
         urls = _project()["urls"]
-        for name in ("Homepage", "Documentation", "Source", "Issues", "Security"):
+        for name in ("Homepage", "Documentation", "Source", "Issues", "Changelog", "Security"):
             self.assertIn(name, urls)
         self.assertEqual(REPO, urls["Source"])
         self.assertEqual(f"{REPO}/issues", urls["Issues"])
         self.assertEqual(f"{REPO}/security/policy", urls["Security"])
-        for url in urls.values():
-            self.assertTrue(url.startswith(REPO), url)
+        # Only the visual guide and the npm launcher live outside the repository.
+        outside = {name: url for name, url in urls.items() if not url.startswith(f"{REPO}/") and url != REPO}
+        self.assertEqual({"Homepage": GUIDE, "npm": "https://www.npmjs.com/package/getbrolls"}, outside)
 
     def test_both_command_names_start_the_same_entry_point(self):
         scripts = _project()["scripts"]

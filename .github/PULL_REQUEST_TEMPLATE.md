@@ -1,3 +1,7 @@
+> **This repository does not accept outside code.** A pull request from someone other than the maintainer is closed without a merge. To report a bug or suggest something, [open an issue](https://github.com/engenheirodevideo/get-brolls/issues/new/choose); to add a source, a command or an exporter, write a plugin. [CONTRIBUTING.md](https://github.com/engenheirodevideo/get-brolls/blob/main/CONTRIBUTING.md) explains both.
+
+The rest of this template is for the maintainer.
+
 ## What changes
 
 Describe the change and the problem it solves. Reference the issue (`Closes #N`) when there is one.

@@ -9,13 +9,31 @@ build-backend = "hatchling.build"
 [project]
 name = "getbrolls"
 dynamic = ["version"]
-description = "Human-reviewed b-roll collection: search, preview, approval, rights and delivery."
+description = "The video engineer's AI video editing tool for AI agents: finds the exact B-roll for each line of your script and files every clip in the right folder, with source and credits."
 readme = "packaging/PYPI.md"
 requires-python = ">=3.11,<3.15"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE", "PLUGIN_EXCEPTION.md", "TRADEMARKS.md", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Bruno Moreira" }]
-keywords = ["b-roll", "video", "video-editing", "footage", "yt-dlp", "ffmpeg", "storyboard", "cli", "agent-skill"]
+keywords = [
+    "b-roll",
+    "broll",
+    "ai-video-editing",
+    "ai-video-agent",
+    "ai-agents",
+    "agent-skill",
+    "video-editing",
+    "video-production",
+    "footage",
+    "cutaways",
+    "storyboard",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "yt-dlp",
+    "ffmpeg",
+    "cli",
+]
 dependencies = []
 classifiers = [
     "Programming Language :: Python :: 3",
@@ -31,14 +49,17 @@ classifiers = [
     "Natural Language :: English",
     "Natural Language :: Portuguese (Brazilian)",
     "Topic :: Multimedia :: Video",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Programming Language :: Python :: 3 :: Only",
 ]
 
 [project.urls]
-Homepage = "https://github.com/engenheirodevideo/get-brolls"
+Homepage = "https://engenheirodevideo.com.br/get-brolls/?lang=en"
 Documentation = "https://github.com/engenheirodevideo/get-brolls/blob/main/docs/README.md"
 Source = "https://github.com/engenheirodevideo/get-brolls"
 Issues = "https://github.com/engenheirodevideo/get-brolls/issues"
+Changelog = "https://github.com/engenheirodevideo/get-brolls/blob/main/CHANGELOG.md"
+npm = "https://www.npmjs.com/package/getbrolls"
 Security = "https://github.com/engenheirodevideo/get-brolls/security/policy"
 
 [project.scripts]
@@ -228,7 +249,7 @@ ignore = ["E501", "RUF001", "RUF002", "RUF003", "PLC0415"]
 "scripts/getbrolls/sdk/staging.py" = ["PTH105"]
 
 [tool.getbrolls.coverage]
-# Targets of the coverage gate (`python3 scripts/check_coverage.py`, CONTRIBUTING.md). The
+# Targets of the coverage gate (`python3 scripts/check_coverage.py`, docs/DEVELOPMENT.md). The
 # percentages count without rounding: 99.99% does not pass a target of 100%.
 # `source` is what coverage measures (the package and the standalone scripts in scripts/*.py).
 source = "scripts"

@@ -85,12 +85,10 @@ class HashedRequirementsTests(unittest.TestCase):
             header,
         )
         self.assertIn("--only-binary :all:", header)
-        # The steps in CONTRIBUTING keep the header written by hand, which `uv` drops when it regenerates the file.
-        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-        self.assertIn(
-            "uv pip compile --universal --generate-hashes --python-version 3.11 requirements.in", contributing
-        )
-        self.assertIn("header.tmp", contributing)
+        # The steps in DEVELOPMENT keep the header written by hand, which `uv` drops when it regenerates the file.
+        development = (ROOT / "docs/DEVELOPMENT.md").read_text(encoding="utf-8")
+        self.assertIn("uv pip compile --universal --generate-hashes --python-version 3.11 requirements.in", development)
+        self.assertIn("header.tmp", development)
 
     def test_compiled_packages_list_the_wheels_of_every_platform(self):
         entries = self.entries()

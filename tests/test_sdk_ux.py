@@ -696,8 +696,8 @@ class DocsGapsTests(LoaderTestCase):
 
         self.assertIn("current directory", README)
 
-    def test_contributing_shows_how_to_run_one_test_file(self):
-        self.assertIn('discover -s tests -p "test_x.py"', self.read("CONTRIBUTING.md"))
+    def test_development_shows_how_to_run_one_test_file(self):
+        self.assertIn('discover -s tests -p "test_x.py"', self.read("docs/DEVELOPMENT.md"))
 
 
 class MessageFollowUpTests(LoaderTestCase):

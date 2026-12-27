@@ -27,7 +27,9 @@ This file is the central index for agents and contributors: everything an agent 
 | Create plugins (sources, routes, commands, presets) with the SDK | [PLUGIN_DEV_QUICKSTART.md](docs/PLUGIN_DEV_QUICKSTART.md) for the short path · [SDK.md](docs/SDK.md) for the full reference |
 | Quality, real evidence and known limits | [QUALITY.md](docs/QUALITY.md) |
 | Measure editorial quality (blind tests) | [eval/README.md](eval/README.md): method, rubric and corpus; run a case with [`/get-brolls:get-brolls-eval`](commands/get-brolls-eval.md). |
-| Contribute (describe the change, tests, lint and types) | [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| Change the code (tests, lint, types, coverage, dependencies) | [DEVELOPMENT.md](docs/DEVELOPMENT.md) |
+| Take part (issues, suggestions, forks and plugins; no outside code) | [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| What changed in each version, and the short map for AI agents | [CHANGELOG.md](CHANGELOG.md) · [llms.txt](llms.txt) |
 | Security, egress and private data | [SECURITY.md](docs/SECURITY.md) |
 | License | [LICENSE](LICENSE) (AGPL-3.0-only), [NOTICE](NOTICE), [PLUGIN_EXCEPTION.md](PLUGIN_EXCEPTION.md), [TRADEMARKS.md](TRADEMARKS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). |
 | Product overview and first use | [README.md](README.md) · [README.pt-BR.md](README.pt-BR.md) (Portuguese) |

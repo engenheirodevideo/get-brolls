@@ -500,7 +500,8 @@ The documents below are in English. The manual is also [in Portuguese](docs/MANU
 | [CLI contract](docs/CLI_CONTRACT.md) · [File formats](docs/SCHEMAS.md) | Output, exit and error codes, warnings and the format of every file written. |
 | [Security](docs/SECURITY.md) · [Quality](docs/QUALITY.md) | Private data, network, plugins, evidence and known limits. |
 | [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md) | Repository map for agents and the skill's operating contract. |
-| [Contributing](CONTRIBUTING.md) · [Code style](docs/CODE_STYLE.md) | For people changing the code. |
+| [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) | Issues, suggestions, forks and plugins are welcome; outside code is not accepted. What changed in each version. |
+| [Development](docs/DEVELOPMENT.md) · [Code style](docs/CODE_STYLE.md) | For anyone who changes the code in a fork. |
 
 ## In other languages
 

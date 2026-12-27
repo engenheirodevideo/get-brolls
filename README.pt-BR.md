@@ -500,7 +500,8 @@ O manual e o `.env.example.pt-BR` são em português. Os outros documentos abaix
 | [Contrato da CLI](docs/CLI_CONTRACT.md) · [Formatos de arquivo](docs/SCHEMAS.md) | Saída, códigos de saída e de erro, avisos e o formato de cada arquivo gravado. |
 | [Segurança](docs/SECURITY.md) · [Qualidade](docs/QUALITY.md) | Dados privados, rede, plugins, evidências e limites conhecidos. |
 | [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md) | Mapa do repositório para agentes e o contrato de operação da skill. |
-| [Contribuir](CONTRIBUTING.md) · [Estilo de código](docs/CODE_STYLE.md) | Para quem muda o código. |
+| [Contribuir](CONTRIBUTING.md) · [Mudanças por versão](CHANGELOG.md) | Issues, sugestões, forks e plugins são bem-vindos; código de fora não é aceito. O que mudou em cada versão. |
+| [Desenvolvimento](docs/DEVELOPMENT.md) · [Estilo de código](docs/CODE_STYLE.md) | Para quem muda o código num fork. |
 
 ## Autor
 

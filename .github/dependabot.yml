@@ -1,7 +1,7 @@
 version: 2
 updates:
   # requirements.txt is compiled from requirements.in by `uv pip compile --universal --generate-hashes
-  # --python-version 3.11` (header of the file; recipe in CONTRIBUTING.md). The `pip` ecosystem
+  # --python-version 3.11` (header of the file; recipe in docs/DEVELOPMENT.md). The `pip` ecosystem
   # recompiles it with pip-compile, which has no `--universal` (the PyPy-only entries brotlicffi,
   # cffi and pycparser disappear) and keeps extras (`yt-dlp==` becomes `yt-dlp[default]==`), so
   # its PRs fail the hashed install tests. The `uv` ecosystem reads the same requirements.in/.txt

@@ -52,6 +52,8 @@ TRACKED_TOP_LEVEL = frozenset(
         ".github",
         ".gitignore",
         "AGENTS.md",
+        "CHANGELOG.md",
+        "CITATION.cff",
         "CLAUDE.md",
         "CODE_OF_CONDUCT.md",
         "CONTRIBUTING.md",
@@ -71,6 +73,7 @@ TRACKED_TOP_LEVEL = frozenset(
         "docs",
         "eval",
         "examples",
+        "llms.txt",
         "package-lock.json",
         "package.json",
         "packaging",
@@ -140,6 +143,9 @@ HUB_TARGETS = (
     "docs/QUALITY.md",
     "docs/README.md",
     "CONTRIBUTING.md",
+    "docs/DEVELOPMENT.md",
+    "CHANGELOG.md",
+    "llms.txt",
     "docs/SECURITY.md",
     "README.md",
     "README.pt-BR.md",
@@ -506,8 +512,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "unittest",
         ):
             self.assertIn(step, windows, step)
-        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-        self.assertIn("scripts/check.sh", contributing)
+        development = (ROOT / "docs/DEVELOPMENT.md").read_text(encoding="utf-8")
+        self.assertIn("scripts/check.sh", development)
 
     def test_delivery_has_no_parallel_artifact_or_reference_trees(self):
         # `references/` is the plugin's official copy folder since 2.4; what is still

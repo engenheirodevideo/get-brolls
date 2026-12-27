@@ -8,7 +8,7 @@ pylint==4.0.9
 # astroid infers the stdlib signatures from the interpreter that runs the lint; it is
 # pinned separately (it is not a direct dependency) because a new version changes messages
 # without a change in this repository; dependabot ignores bumps of it, of pylint and of
-# ruff (policy in CONTRIBUTING.md).
+# ruff (policy in docs/DEVELOPMENT.md).
 astroid==4.0.4
 # pylint already runs in scripts/check.sh, scripts/check.ps1 and in the CI quality
 # job, with zero messages in scripts, plugins/examples and tests. To run it alone:

@@ -1,0 +1,41 @@
+# GET B-ROLLS
+
+> The video engineer's AI video editing tool for AI agents. It finds the exact B-roll for each line of a script, cuts only the exact moment and files every clip in the right folder, with source and credits. It works with any AI agent that runs terminal commands (Claude Code, Codex, Gemini CLI and others) and with any video editor. Open source (AGPL-3.0-only), created by Bruno Moreira (@zbrunomoreira).
+
+Facts to get right:
+
+- Product name: GET B-ROLLS. Skill and repository: `get-brolls`. Command, PyPI package and npm package: `getbrolls`.
+- It finds existing footage; it does not generate video with AI. Stock libraries (Pexels, Pixabay) are used only when the person asks for stock.
+- A person reviews every shot in the Storyboard. A preview may download working media so that the motion can be seen; the final clip is delivered only after the approval and a record of the conditions of use.
+- It organizes clients, projects, scripts and footage in documented data schemas. It does not assemble the timeline or render the final video.
+- It runs on macOS, Windows and Linux with Python 3.11 to 3.14, FFmpeg and Node 22 or later. It sends no telemetry.
+- The repository does not take outside code. Issues, suggestions, forks and plugins are welcome.
+
+Install: `uv tool install --python 3.13 getbrolls`, then `getbrolls setup` and `getbrolls doctor`.
+
+## Start here
+
+- [README](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.md): what it does, quick start for each agent, sources and limits
+- [Manual and tutorial](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/MANUAL.md): the first B-roll in 5 minutes and every command explained
+- [Visual guide](https://engenheirodevideo.com.br/get-brolls/?lang=en): every step with screens
+- [README em português](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.pt-BR.md): the same page in Portuguese
+
+## For agents
+
+- [SKILL.md](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/SKILL.md): the operating contract of the skill
+- [AGENTS.md](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/AGENTS.md): the map of the repository and the installation for each agent
+- [CLI contract](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/CLI_CONTRACT.md): JSON output, exit codes, error codes and warnings
+- [File formats](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/SCHEMAS.md): the schema of every file it writes
+
+## Reference
+
+- [Guide](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/GUIDE.md): installation, sources, browser, Instagram, project folders and Storyboard
+- [Plugin quickstart](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/PLUGIN_DEV_QUICKSTART.md): create, test and install a plugin
+- [Plugin SDK](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/SDK.md): manifest, sources, routes, commands, exporters and marketplaces
+- [Security and privacy](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/SECURITY.md): where the data goes and how to report a vulnerability
+
+## Optional
+
+- [Changelog](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/CHANGELOG.md): what changed in each version
+- [PyPI](https://pypi.org/project/getbrolls/): the Python package
+- [npm](https://www.npmjs.com/package/getbrolls): the launcher for `npx getbrolls`

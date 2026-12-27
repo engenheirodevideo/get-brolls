@@ -31,4 +31,5 @@ Two audiences, two lists. If you use getbrolls, start with the first one; if you
 | [SECURITY.md](SECURITY.md) | Where the data goes, network, profile, official and third-party plugins, and how to report a vulnerability. |
 | [QUALITY.md](QUALITY.md) | Quality gates, real runs and known limits. |
 | [CODE_STYLE.md](CODE_STYLE.md) | The code style. |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) · [AGENTS.md](../AGENTS.md) | How to contribute, and the repository map for agents. |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Tests, lint, coverage and dependencies, for the maintainer and for forks. |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) · [CHANGELOG.md](../CHANGELOG.md) · [AGENTS.md](../AGENTS.md) | What is welcome from outside, what changed in each version, and the repository map for agents. |

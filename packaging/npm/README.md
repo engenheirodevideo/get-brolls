@@ -1,6 +1,8 @@
 # getbrolls
 
-npm launcher for [GET B-ROLLS](https://github.com/engenheirodevideo/get-brolls), the b-roll collection CLI with human review. The program is the Python package [`getbrolls` on PyPI](https://pypi.org/project/getbrolls/); this package only starts the PyPI release of the **same version** and passes everything through.
+**Find the exact B-roll for each line of your script.** [GET B-ROLLS](https://github.com/engenheirodevideo/get-brolls) is the video engineer's AI video editing tool. It works with any AI agent that runs terminal commands (Claude Code, Codex, Gemini CLI and others) and with any video editor: it finds the real shot, cuts only the exact moment and files every clip in the right folder, with source and credits. See the [visual guide](https://engenheirodevideo.com.br/get-brolls/?lang=en).
+
+This is its npm launcher. The program is the Python package [`getbrolls` on PyPI](https://pypi.org/project/getbrolls/); this package only starts the PyPI release of the **same version** and passes everything through.
 
 ```sh
 npx getbrolls --version

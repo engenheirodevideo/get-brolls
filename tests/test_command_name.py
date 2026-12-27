@@ -97,7 +97,7 @@ OTHER_ALLOWED_LINES = {
     "docs/CLI_CONTRACT.md": 2,
     # Procedures that check the clone: they run its script, not the `getbrolls` on PATH.
     "AGENTS.md": 2,
-    "CONTRIBUTING.md": 2,
+    "docs/DEVELOPMENT.md": 2,
     "docs/QUALITY.md": 1,
     ".github/PULL_REQUEST_TEMPLATE.md": 1,
     # Instruction for the Gemini CLI agent, which runs the CLI through the path of the installation.
