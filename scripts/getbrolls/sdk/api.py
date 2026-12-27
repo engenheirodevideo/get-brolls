@@ -661,7 +661,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # the official
         if not _paths.strict_exists(path):
             return {}
         try:
-            raw = path.read_text(encoding="utf-8")
+            raw = path.read_text(encoding="utf-8-sig")  # the person writes it: an editor may add a BOM
         except UnicodeDecodeError as exc:
             raise ApiError(f"Plugin {self.plugin_id}: {where} is not valid JSON in UTF-8.") from exc
         except OSError as exc:

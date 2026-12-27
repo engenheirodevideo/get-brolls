@@ -161,7 +161,7 @@ def load_project(project):
     if not strict_exists(path):
         return None
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")  # with or without the BOM of a Windows editor
     except UnicodeDecodeError:
         raise ValueError(f"{PROJECT_FILE} is not in UTF-8.") from None
     try:

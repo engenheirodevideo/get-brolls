@@ -97,7 +97,7 @@ class HelperTests(unittest.TestCase):
         self.assertEqual("too_large", caught.exception.reason)
 
     def test_syntax_and_encoding_errors_are_the_same_refusal_type(self):
-        for raw, reason in ((b"{", "syntax"), (b"\xff", "encoding"), (b"\xef\xbb\xbf{}", "syntax")):
+        for raw, reason in ((b"{", "syntax"), (b"\xff", "encoding"), (b"\xff\xfe{}", "encoding")):
             with self.subTest(raw=raw), self.assertRaises(json_read.JsonReadError) as caught:
                 json_read.loads(raw)
             self.assertEqual(reason, caught.exception.reason)

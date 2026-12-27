@@ -340,7 +340,7 @@ def _peek_entry_name(dest):
         path = dest / MANIFEST_NAME
         if path.stat().st_size > MANIFEST_MAX_BYTES:
             return None
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     # lenient: optional entry preview: the real manifest check right after raises
     except (OSError, UnicodeDecodeError, ValueError, RecursionError, MemoryError):
         return None

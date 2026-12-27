@@ -156,7 +156,7 @@ def parse_index(data: bytes) -> dict:
             bytes=size,
         )
     try:
-        text = bytes(data).decode("utf-8")
+        text = bytes(data).decode("utf-8-sig")  # with or without the BOM of a Windows editor
         raw = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
     except UnicodeDecodeError:
         raise _refused("not_utf8", MarketplaceIndexError(f"Index: {INDEX_NAME} is not in UTF-8."), bytes=size) from None
