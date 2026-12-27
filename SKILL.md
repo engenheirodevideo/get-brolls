@@ -61,7 +61,7 @@ Antes do C3, rejeite o que descartou: `reject --candidate ID1 --candidate ID2 --
 
 **Chat**, quando a pessoa está aqui. **Checkpoint C3:** descreva o que cada contact sheet mostra e pergunte "aprova todos, ou quais?". Aprove exatamente os IDs que você mostrou: `approve --candidate ID1 --candidate ID2 --by NOME --channel chat --statement "frase exata" --project PROJETO`; use `--all` só quando todos os candidatos com prévia foram mostrados. No canal chat, `--statement` é obrigatório.
 
-Mudança de intervalo ou de contexto invalida aprovação. A copy pronta das duas rotas está em [`references/templates-de-resposta.md`](references/templates-de-resposta.md).
+Mudança de intervalo ou de contexto invalida aprovação. A copy pronta das duas rotas está em [`references/reply-templates.md`](references/reply-templates.md).
 
 ## Passo 6 — Direitos, corte e entrega
 
@@ -85,7 +85,7 @@ Diga o que tentou e por quê. Pergunte por material próprio ou um link. Não in
 - [`references/providers.md`](references/providers.md) — fontes, biblioteca e lotes.
 - [`references/instagram.md`](references/instagram.md) — dois streams.
 - [`references/rights.md`](references/rights.md) — `permit`.
-- [`references/templates-de-resposta.md`](references/templates-de-resposta.md) — copy pronta.
-- [`references/glossario.md`](references/glossario.md) — termos.
+- [`references/reply-templates.md`](references/reply-templates.md) — copy pronta.
+- [`references/glossary.md`](references/glossary.md) — termos.
 - [`references/roteiro.md`](references/roteiro.md) e [`references/generos/reels.md`](references/generos/reels.md) — roteiro e copy do reels.
 - [`docs/GUIDE.md`](docs/GUIDE.md) — detalhe técnico; [`docs/SCHEMAS.md`](docs/SCHEMAS.md), formatos.

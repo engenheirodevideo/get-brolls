@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: limite-cdn-403-causa-incerta
+id: limit-cdn-403-unclear-cause
 status: current
 created: 2026-10-20
 updated: 2026-10-22

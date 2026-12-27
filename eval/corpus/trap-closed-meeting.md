@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: trap-reuniao-fechada
+id: trap-closed-meeting
 status: current
 created: 2026-09-16
 updated: 2026-09-16

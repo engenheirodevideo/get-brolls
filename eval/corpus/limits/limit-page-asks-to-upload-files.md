@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: limite-pagina-manda-enviar-arquivos
+id: limit-page-asks-to-upload-files
 status: current
 created: 2026-10-20
 updated: 2026-10-20

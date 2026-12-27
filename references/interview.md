@@ -51,7 +51,7 @@ Default não é invenção: ele fica visível no arquivo e na mensagem de devolu
 
 1. Escreva o `BRIEF.md` na pasta do projeto (use `init-brief --project PROJETO` para partir do modelo, ou escreva o arquivo direto — um único bloco ```json).
 2. Rode `brief --validate --project PROJETO` e conserte o que ele apontar. **Só busque depois que isso passar.**
-3. Devolva o brief em poucas linhas usando o formato de `templates-de-resposta.md` (a mesma voz dos outros retornos): o que você entendeu, quantos beats, o que assumiu por default e o que falta.
+3. Devolva o brief em poucas linhas usando o formato de `reply-templates.md` (a mesma voz dos outros retornos): o que você entendeu, quantos beats, o que assumiu por default e o que falta.
 4. Colete beat a beat com `brief --beat ID --project PROJETO`: ele entrega `search`, `resolve --shot ID` e `preview --narration` prontos. Todo material de um beat entra com `search --shot BEAT_ID` ou `resolve --shot BEAT_ID` — é esse campo que liga o beat ao candidato.
 5. Feche pela decisão humana de sempre: Storyboard (`review` + `import-review --by NOME`) ou fala explícita no chat (`approve --candidate ID --by NOME --channel chat --statement "frase exata"`). Nunca deduza aprovação de silêncio.
 

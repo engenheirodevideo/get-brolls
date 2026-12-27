@@ -691,7 +691,7 @@ class BriefDocumentationTests(unittest.TestCase):
         self.assertTrue(command.is_file())
         body = interview.read_text(encoding="utf-8")
         self.assertIn("type: reference", body)
-        self.assertIn("templates-de-resposta.md", body)
+        self.assertIn("reply-templates.md", body)
         self.assertIn("approve --candidate", body)
         self.assertIn("brief --validate", body)
         head = command.read_text(encoding="utf-8")
@@ -705,7 +705,7 @@ class BriefDocumentationTests(unittest.TestCase):
             self.assertIn("/get-brolls:get-brolls-brief", body)
 
     def test_the_lazy_interview_case_is_in_the_eval_corpus(self):
-        case = ROOT / "eval/corpus/brief-entrevista-preguicosa.md"
+        case = ROOT / "eval/corpus/brief-lazy-interview.md"
         self.assertTrue(case.is_file())
         body = case.read_text(encoding="utf-8")
         self.assertIn("## Roteiro", body)

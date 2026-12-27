@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: stock-abertura-meditacao
+id: stock-meditation-opening
 status: current
 created: 2026-09-16
 updated: 2026-09-16

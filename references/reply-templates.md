@@ -10,7 +10,7 @@ tags: [get-brolls, copy, templates]
 
 Modelos prontos para o agente falar com a pessoa. Adapte os dados entre `<>`; não mude o
 tom nem invente URLs, arquivos ou condições de uso que você não tem. Os termos usados aqui
-seguem o [glossário](glossario.md).
+seguem o [glossário](glossary.md).
 
 ---
 

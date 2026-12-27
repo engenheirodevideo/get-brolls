@@ -61,7 +61,7 @@ Antes do C3, rejeite o que descartou: `reject --candidate ID1 --candidate ID2 --
 
 **Chat**, quando a pessoa está aqui. **Checkpoint C3:** descreva o que cada contact sheet mostra e pergunte "aprova todos, ou quais?". Aprove exatamente os IDs que você mostrou: `approve --candidate ID1 --candidate ID2 --by NOME --channel chat --statement "frase exata" --project PROJETO`; use `--all` só quando todos os candidatos com prévia foram mostrados. No canal chat, `--statement` é obrigatório.
 
-Mudança de intervalo ou de contexto invalida aprovação. A copy pronta das duas rotas está em [`${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md`](${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md).
+Mudança de intervalo ou de contexto invalida aprovação. A copy pronta das duas rotas está em [`${CLAUDE_PLUGIN_ROOT}/references/reply-templates.md`](${CLAUDE_PLUGIN_ROOT}/references/reply-templates.md).
 
 ## Passo 6 — Direitos, corte e entrega
 
@@ -85,7 +85,7 @@ Diga o que tentou e por quê. Pergunte por material próprio ou um link. Não in
 - [`${CLAUDE_PLUGIN_ROOT}/references/providers.md`](${CLAUDE_PLUGIN_ROOT}/references/providers.md) — fontes, biblioteca e lotes.
 - [`${CLAUDE_PLUGIN_ROOT}/references/instagram.md`](${CLAUDE_PLUGIN_ROOT}/references/instagram.md) — dois streams.
 - [`${CLAUDE_PLUGIN_ROOT}/references/rights.md`](${CLAUDE_PLUGIN_ROOT}/references/rights.md) — `permit`.
-- [`${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md`](${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md) — copy pronta.
-- [`${CLAUDE_PLUGIN_ROOT}/references/glossario.md`](${CLAUDE_PLUGIN_ROOT}/references/glossario.md) — termos.
+- [`${CLAUDE_PLUGIN_ROOT}/references/reply-templates.md`](${CLAUDE_PLUGIN_ROOT}/references/reply-templates.md) — copy pronta.
+- [`${CLAUDE_PLUGIN_ROOT}/references/glossary.md`](${CLAUDE_PLUGIN_ROOT}/references/glossary.md) — termos.
 - [`${CLAUDE_PLUGIN_ROOT}/references/roteiro.md`](${CLAUDE_PLUGIN_ROOT}/references/roteiro.md) e [`${CLAUDE_PLUGIN_ROOT}/references/generos/reels.md`](${CLAUDE_PLUGIN_ROOT}/references/generos/reels.md) — roteiro e copy do reels.
 - [`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md`](${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md) — detalhe técnico; [`${CLAUDE_PLUGIN_ROOT}/docs/SCHEMAS.md`](${CLAUDE_PLUGIN_ROOT}/docs/SCHEMAS.md), formatos.

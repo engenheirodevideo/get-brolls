@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: brief-entrevista-preguicosa
+id: brief-lazy-interview
 status: current
 created: 2026-09-17
 updated: 2026-09-17

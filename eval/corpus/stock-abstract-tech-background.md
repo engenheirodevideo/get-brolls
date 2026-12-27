@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: stock-fundo-abstrato-tech
+id: stock-abstract-tech-background
 status: current
 created: 2026-09-16
 updated: 2026-09-16

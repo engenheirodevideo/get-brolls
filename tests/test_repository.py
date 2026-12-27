@@ -488,7 +488,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for name in ("artifacts", "dist", "reference", "broll", "instagram"):
             self.assertFalse((ROOT / name).exists(), name)
         names = {p.name for p in (ROOT / "references").iterdir() if p.is_file()}
-        self.assertLessEqual({"glossario.md", "templates-de-resposta.md"}, names)
+        self.assertLessEqual({"glossary.md", "reply-templates.md"}, names)
         self.assertTrue(all(name.endswith(".md") for name in names), names)
         scripts = ROOT / "scripts"
         self.assertEqual(

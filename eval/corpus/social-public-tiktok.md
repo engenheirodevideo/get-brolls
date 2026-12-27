@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: social-tiktok-publico
+id: social-public-tiktok
 status: current
 created: 2026-09-17
 updated: 2026-09-17

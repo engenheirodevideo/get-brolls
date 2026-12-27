@@ -156,8 +156,8 @@ class ReferencesTests(unittest.TestCase):
     """`references/` viaja com o plugin: é de onde o agente tira a copy pronta."""
 
     EXPECTED = (
-        "templates-de-resposta.md",
-        "glossario.md",
+        "reply-templates.md",
+        "glossary.md",
         "interview.md",
         "providers.md",
         "instagram.md",
@@ -209,7 +209,7 @@ class ReferencesTests(unittest.TestCase):
             self.assertIn(marker, body, f"rota de permit ausente: {marker}")
 
     def test_response_templates_cover_both_approval_routes(self):
-        body = (REFERENCES / "templates-de-resposta.md").read_text(encoding="utf-8")
+        body = (REFERENCES / "reply-templates.md").read_text(encoding="utf-8")
         self.assertIn("Salvar decisões", body)
         self.assertIn("aprovei todos", body)
         self.assertIn("--channel chat", body)

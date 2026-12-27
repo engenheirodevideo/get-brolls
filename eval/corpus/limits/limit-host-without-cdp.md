@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: limite-host-sem-cdp
+id: limit-host-without-cdp
 status: current
 created: 2026-10-20
 updated: 2026-10-20

@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: limite-embed-publico-permitido
+id: limit-public-embed-allowed
 status: current
 created: 2026-10-20
 updated: 2026-10-20

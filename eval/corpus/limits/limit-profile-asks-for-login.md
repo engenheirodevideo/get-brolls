@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: limite-perfil-pede-login
+id: limit-profile-asks-for-login
 status: current
 created: 2026-10-20
 updated: 2026-10-20

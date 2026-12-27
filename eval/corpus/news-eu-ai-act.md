@@ -1,6 +1,6 @@
 ---
 type: eval-case
-id: news-ai-act-europeu
+id: news-eu-ai-act
 status: current
 created: 2026-09-16
 updated: 2026-09-16
