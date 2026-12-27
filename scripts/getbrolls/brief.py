@@ -77,14 +77,17 @@ def still_sources():
 # holds one of these, so they also count inside another word (`fotos`, `fotográfico`).
 STILL_WORDS = ("foto", "fotografia", "imagem", "captura de tela", "screenshot", "retrato")
 # `print` and `still` are nouns for it in Portuguese, but English has them inside other words (footprints, distillery)
-# and uses `still` as an adverb (man still walking): `print` counts as a whole word and `still` only as a noun.
+# and uses `still` as an adverb (man still walking): `print` counts as a whole word and `still` only as a noun, which
+# it always is next to a Portuguese word (`still em preto e branco`, `pode ser still`).
 _PRINT_OR_STILL = re.compile(
     r"\bprint(?:s|screens?|ad[oa]s?)?\b"
     r"|\bstills\b"
-    r"|\bstill (?:of|from|de|da|das|dos|frames?|shots?|life)\b"
-    r"|\b(?:um|o) still\b"
+    r"|\bstill (?:of|from|frames?|shots?|life)\b"
     r"|\b(?:a|one) still (?:with|showing|in|on|is|works|would|will)\b"
-    r"|(?:^|\b(?:a|one|the|film|movie|video|production) )still(?=$|[^\w\s,]| do\b)",
+    r"|(?:^|\b(?:a|one|the|film|movie|video|production|product|press|frame) )still(?=$| ?[^\w\s,]| do\b)"
+    r"|\b(?:um|o|no|este|esse|cada|de|em|ser|usar) still\b"
+    r"|\bstill (?:\w+(?:[oe]|al) )?(?:de|da|das|dos|em|com|na|para|sem|sobre|mostrando)\b"
+    r"|\bstill \w{3,}(?:o|al) do\b",
     re.MULTILINE,
 )
 # The English nouns count only as whole words (`imagens` and `photoshop` hold one of them), and not when the phrase
