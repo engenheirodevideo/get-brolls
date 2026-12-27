@@ -302,6 +302,24 @@ class SegmentFormatTests(unittest.TestCase):
                     self.assertEqual(expected, self.selected(formats, open_web=open_web))
 
     @unittest.skipUnless(YT_DLP, "yt-dlp required")
+    def test_sdr_wins_over_hdr_of_the_same_size_and_an_hdr_only_source_still_comes(self):
+        for open_web, separate_audio in ((False, True), (True, False)):
+            sdr = format_table((720, 1080), vertical=False, separate_audio=separate_audio)
+            hdr = [
+                {**item, "format_id": "hdr-" + item["format_id"], "vcodec": "av01.0.09M.10", "dynamic_range": "HDR10"}
+                for item in sdr
+                if item["vcodec"] != "none"
+            ]
+            audio = [item for item in sdr if item["vcodec"] == "none"]
+            show = "%(height)s %(dynamic_range)s"
+            for label, formats, expected in (
+                ("both", [*sdr, *hdr], "1080 SDR"),
+                ("only", [*audio, *hdr], "1080 HDR10"),
+            ):
+                with self.subTest(label, open_web=open_web):
+                    self.assertEqual(expected, self.selected(formats, open_web=open_web, show=show))
+
+    @unittest.skipUnless(YT_DLP, "yt-dlp required")
     def test_a_source_with_only_larger_sizes_comes_in_the_smallest_of_them(self):
         for vertical, expected in ((True, "1440x2560"), (False, "2560x1440")):
             for open_web, separate_audio in ((False, True), (True, False)):

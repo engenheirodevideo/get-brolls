@@ -8,6 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _cli import run_cli
+from _media import mark_hdr, skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import search_commands
@@ -119,6 +121,19 @@ class LocalMetadataTests(ResolveFixtureCase):
             search_commands._resolve_local_metadata(  # pylint: disable=protected-access
                 _candidate(), _args(file="/x/clip.mp4", captured_at="yesterday")
             )
+
+
+@skip_unless_ffmpeg
+class HdrFileTests(ResolveFixtureCase):
+    def test_an_hdr_file_is_recorded_with_a_warning_about_its_colours(self):
+        sdr, hdr = self.base / "sdr.mp4", self.base / "hdr.mp4"
+        synth_video(sdr, duration=1)
+        mark_hdr(sdr, hdr)
+        for path, codes in ((sdr, []), (hdr, ["PREVIEW_LIMITATION"])):
+            with self.subTest(path.name):
+                recorded = run_cli("resolve", "--file", path, project=self.base / "project")
+                self.assertEqual(codes, [warning["code"] for warning in recorded.get("warnings", [])])
+        self.assertIn("HDR", recorded["warnings"][0]["message"])
 
 
 class SourceInfoAndShotTests(unittest.TestCase):

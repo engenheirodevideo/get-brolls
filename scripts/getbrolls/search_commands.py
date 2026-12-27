@@ -29,6 +29,12 @@ SEARCH_SUMMARY_PREVIEW_TITLES = 3
 SHOT_RE = r"[A-Za-z0-9_-]{1,80}"
 
 
+HDR_WARNING = (
+    "This file is HDR: the preview shows it without colour conversion, greyer than the source, so judge the framing "
+    "and not the colours. The final clip is 8-bit and keeps the HDR mark. If you have an SDR version, import that one."
+)
+
+
 def _search_row(c):
     """The copy that goes out in the JSON: the candidate plus what the source knows and the manifest does not keep.
 
@@ -394,6 +400,8 @@ def _resolve_build_candidate(args):
         c["local_path"] = str(path)
         c["local_sha256"] = sha
         c["media"] = probe(path)
+        if "color_transfer" in c["media"]:
+            record_warning("PREVIEW_LIMITATION", HDR_WARNING)
         c["acquisition"] = {
             "status": "available",
             "method": "local",

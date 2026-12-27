@@ -40,6 +40,13 @@ def synth_video(path, size="160x90", duration=6, rate=10, pattern="testsrc"):
     )
 
 
+def mark_hdr(source, target, transfer="arib-std-b67"):
+    """Copy an H.264 video with the BT.2020 and HDR marks of `transfer` (`smpte2084` or `arib-std-b67`)."""
+    code = {"smpte2084": 16, "arib-std-b67": 18}[transfer]
+    marks = f"h264_metadata=colour_primaries=9:transfer_characteristics={code}:matrix_coefficients=9"
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(source), "-c", "copy", "-bsf:v", marks, str(target)], check=True)
+
+
 def synth_image(path, color="red", size="64x64"):
     """Synthetic one-frame image from `lavfi` `color=`."""
     subprocess.run(

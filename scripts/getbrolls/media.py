@@ -250,6 +250,10 @@ def frame_times(start, end, n):
     return [round(start + i * step, 3) for i in range(n)]
 
 
+# Transfer functions of HDR video: PQ (HDR10, HDR10+, Dolby Vision) and HLG.
+HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
+
+
 def probe(path):
     d = json.loads(
         run(
@@ -276,6 +280,8 @@ def probe(path):
         "width": v["width"],
         "height": v["height"],
         "fps": fps,
+        # Only for HDR: the previews and the cut do not convert its colours.
+        **({"color_transfer": v["color_transfer"]} if v.get("color_transfer") in HDR_TRANSFERS else {}),
     }
 
 

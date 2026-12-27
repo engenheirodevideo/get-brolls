@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
+from _media import mark_hdr, skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import media
@@ -113,6 +114,17 @@ class ProbeAndCutRefusalTests(TempCase):
         audio_only = json.dumps({"streams": [{"codec_type": "audio"}], "format": {"duration": "3"}})
         with patch.object(media, "run", return_value=audio_only), self.assertRaisesRegex(ValueError, "has no video"):
             media.probe(self.root / "a.m4a")
+
+    @skip_unless_ffmpeg
+    def test_probe_names_the_transfer_of_an_hdr_file_and_says_nothing_about_sdr(self):
+        sdr = self.root / "sdr.mp4"
+        synth_video(sdr, duration=1)
+        self.assertNotIn("color_transfer", media.probe(sdr))
+        for transfer in media.HDR_TRANSFERS:
+            with self.subTest(transfer=transfer):
+                marked = self.root / f"{transfer}.mp4"
+                mark_hdr(sdr, marked, transfer)
+                self.assertEqual(transfer, media.probe(marked)["color_transfer"])
 
     def test_cut_refuses_to_overwrite_an_existing_file(self):
         dst = self.root / "final.mp4"
