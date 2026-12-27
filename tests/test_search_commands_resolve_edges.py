@@ -111,6 +111,30 @@ class LocalMetadataTests(ResolveFixtureCase):
                 _candidate(), _args(file="/x/clip.mp4", asset_type="web_screenshot")
             )  # pylint: disable=protected-access
 
+    def test_every_image_format_of_the_cli_is_recorded_as_an_image(self):
+        for suffix in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".TIF"):
+            with self.subTest(suffix=suffix):
+                item = _candidate()
+                search_commands._resolve_local_metadata(item, _args(file="/x/photo" + suffix))  # pylint: disable=protected-access
+                self.assertEqual(("image", "image"), (item["asset_type"], item["media"]["kind"]))
+
+    def test_a_gif_is_still_recorded_as_a_video(self):
+        item = _candidate()
+        search_commands._resolve_local_metadata(item, _args(file="/x/loop.gif"))  # pylint: disable=protected-access
+        self.assertEqual(("video", "video"), (item["asset_type"], item["media"]["kind"]))
+
+    def test_a_heic_heif_or_avif_photo_is_refused_before_it_is_read_and_says_what_to_do(self):
+        for name in ("photo.HEIC", "photo.heif", "photo.avif"):
+            for asset_type in (None, "image"):
+                args = _args(file=str(self._file(name)), asset_type=asset_type)
+                with (
+                    self.subTest(name=name, asset_type=asset_type),
+                    patch.object(search_commands, "probe") as probed,
+                    self.assertRaisesRegex(ValueError, "[Cc]onvert .* JPG or PNG"),
+                ):
+                    search_commands._resolve_build_candidate(args)  # pylint: disable=protected-access
+                probed.assert_not_called()
+
     def test_title_and_capture_date_are_recorded_and_a_bad_date_is_refused(self):
         item = _candidate()
         search_commands._resolve_local_metadata(  # pylint: disable=protected-access
