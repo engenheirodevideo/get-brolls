@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import _paths, json_read, logs
 from .models import approve, change_asked, now, pending_approval, reject, shown_review, signature
+from .redaction import visible
 from .sdk import jsonschema, schemas
 
 _log = logs.get(__name__.rsplit(".", 1)[-1])
@@ -400,7 +401,7 @@ def _decision_fields_skip(c, state, comment, suggestion):
             "The comment or the link of shot " + c["id"] + " is too large "
             "(limits of 10,000 and 2,000 characters). Shorten it and save again.",
         )
-    if state in ("changes", "alternative") and not comment.strip():
+    if state in ("changes", "alternative") and not visible(comment).strip():
         return (
             "invalid_item",
             "Shot " + c["id"] + " still needs a note on what to change. Open the page, "
@@ -427,7 +428,7 @@ def _fields(decision):
     state, comment, link = (decision.get(key) for key in ("state", "comment", "suggestion"))
     state = state if state in DECISION_STATES else "pending"
     link = link if isinstance(link, str) and state == "alternative" else ""
-    return state, comment if isinstance(comment, str) else "", link
+    return state, visible(comment) if isinstance(comment, str) else "", link
 
 
 def _given(item, c):
@@ -462,7 +463,7 @@ def _untouched(item, c):
     """
     given = _given(item, c)
     state, comment, link = _fields(given)
-    saved = (item.get("state"), item.get("comment", ""), item.get("suggestion", ""))
+    saved = (item.get("state"), visible(item.get("comment", "")), item.get("suggestion", ""))
     # A page of 2.6.5 sends the stored link back in every state.
     if saved not in ((state, comment, link), (state, comment, given.get("suggestion"))):
         return False
@@ -507,7 +508,7 @@ def _record_item(item, c, by, rules, applied):
     decision = item["state"] != _fields(_given(item, c))[0]
     said = {
         "state": item["state"] if decision else shown_review(c)["state"],
-        "comment": item.get("comment", ""),
+        "comment": visible(item.get("comment", "")),
         "suggestion": item.get("suggestion", ""),
     }
     c["review"] = {**said, "by": by, "at": now(), "signature": signature(c)}

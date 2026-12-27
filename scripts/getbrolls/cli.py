@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import _paths, labels, logs
+from . import _paths, labels, logs, redaction
 from .cli_parser import _check_preset_name, build_parser, parse_args  # noqa: F401 -- build_parser is reexported: tests keep reading it here; pylint: disable=unused-import
 from .cli_project_args import FORMAT_GATE_SUBCOMMANDS  # noqa: F401 -- reexported: tests keep reading it here; pylint: disable=unused-import
 from .cli_summaries import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
@@ -279,7 +279,7 @@ def main(argv=None):
         except (ValueError, OSError) as exc:
             # `OSError` (the `.env` that does not open, the port that the system denies) is IO_ERROR, exit 1.
             payload = _serve_error_payload(exc)
-            print(json.dumps(payload, ensure_ascii=False))
+            print(redaction.visible_json(json.dumps(payload, ensure_ascii=False)))
             raise SystemExit(exit_code_for(payload["error_code"])) from None
         finally:
             logs.shutdown()
@@ -367,7 +367,7 @@ def _print_error(payload):
     """One JSON error line in stderr, with no traceback or repr (those stay in the diagnostics)."""
     clean = {k: v for k, v in payload.items() if k not in ("traceback", "repr")}
     try:
-        print(json.dumps(clean, ensure_ascii=False), file=sys.stderr, flush=True)
+        print(redaction.visible_json(json.dumps(clean, ensure_ascii=False)), file=sys.stderr, flush=True)
     except OSError:
         _silence(sys.stderr)  # nobody reads the errors, or the disk is full: the exit code still tells what happened
 
@@ -416,7 +416,7 @@ def _end_quietly():
 def _write_result(result):
     """Print the result and return the exit code of the command."""
     try:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(redaction.visible_json(json.dumps(result, ensure_ascii=False, indent=2)))
         # Flush here, inside the `try`: with `| head` the pipe error arrives now, and not when
         # the interpreter shuts down, where it would become a traceback in stderr.
         sys.stdout.flush()

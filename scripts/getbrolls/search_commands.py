@@ -10,6 +10,7 @@ from .fetch_commands import fill_remote_metadata
 from .ledger import digest
 from .media import IMAGE_SUFFIXES, probe
 from .models import candidate
+from .redaction import one_line
 from .runtime import record_warning
 from .status_report import record_empty_searches, retired_beat_message
 from .summaries import _count, provider_error_text
@@ -81,7 +82,7 @@ def search_summary_line(  # noqa: PLR0913, PLR0917 - existing size; one field pe
         else:
             line += " Try shorter terms (entity + action), or record the URL directly with `resolve --url`."
     else:
-        titles = [str(r.get("title") or r.get("id")) for r in rows[:SEARCH_SUMMARY_PREVIEW_TITLES]]
+        titles = [one_line(r.get("title") or r.get("id")) for r in rows[:SEARCH_SUMMARY_PREVIEW_TITLES]]
         line = f"{_count(len(rows), 'candidate', 'candidates')}: " + ", ".join(titles) + "."
         if len(rows) > SEARCH_SUMMARY_PREVIEW_TITLES:
             line += f" (+{len(rows) - SEARCH_SUMMARY_PREVIEW_TITLES} in the list)"

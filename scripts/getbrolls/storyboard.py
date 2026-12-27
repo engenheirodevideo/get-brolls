@@ -28,6 +28,7 @@ import base64
 from html import escape
 
 from . import _paths
+from .redaction import visible
 
 
 def brand_logo():
@@ -61,7 +62,7 @@ def render_page(
     ),
 ):
     def esc(value):
-        return escape(str(value or ""), quote=True)
+        return escape(visible(str(value or "")), quote=True)
 
     templates = []
     gallery = []

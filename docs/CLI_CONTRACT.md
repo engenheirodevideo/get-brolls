@@ -26,7 +26,9 @@ The formats of the files that the CLI writes are in [SCHEMAS.md](SCHEMAS.md).
 
 - **stdout** carries only the result of the command: one JSON document, indented, in
   UTF-8. Nothing else is written there, neither warnings nor progress. A command that
-  succeeded always leaves valid JSON on stdout.
+  succeeded always leaves valid JSON on stdout. In the result and in the error, a character that
+  nobody sees, or that turns the direction of a text around (such as U+202E), comes out as
+  `\uXXXX`: the data is the same, and it cannot change what a terminal shows.
 - **stderr** carries the error (one JSON line, see [Operation error](#operation-error))
   and, when there are any, progress lines and the mirror of the log:
   - the progress of a long operation comes out as one JSON line with the key `progress`
