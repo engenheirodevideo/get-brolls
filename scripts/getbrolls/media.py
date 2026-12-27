@@ -624,7 +624,7 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             "choose a shorter insert or change the setting."
         )
     # Stage every output before replacing any prior preview.
-    with effects.temp_dir(folder=directory) as stage_dir:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage_dir:
         stage = Path(stage_dir)
         poster = stage / "poster.jpg"
         sheet = stage / "sheet.jpg"
@@ -752,7 +752,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
         # Only the frame on screen at `start`: listing a long video to its end would cost more than the scan itself.
         window = _window(src, start, start + 2 * _HELD_FRAME_S, whole=False)._replace(span=span)
     source, trim = _range_input(window, src)
-    with effects.temp_dir(folder=directory) as stage:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage:
         sheet = Path(stage) / "scan.jpg"
         run(
             [
@@ -837,7 +837,7 @@ def decode_photo(path):
 def image_preview(src, directory, stem):
     directory = Path(directory)
     rel = "previews/" + stem + "-poster.jpg"
-    with effects.temp_dir(folder=directory) as stage:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage:
         dest = Path(stage) / "poster.jpg"
         run(
             [
@@ -869,7 +869,7 @@ def copy_image(src, dst):
     dst = Path(dst)
     if _paths.strict_exists(dst):
         raise ValueError("The final file already exists; it was not overwritten.")
-    with effects.temp_dir(folder=dst.parent) as stage:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=dst.parent) as stage:
         tmp = Path(stage) / dst.name
         effects.copy_file(src, tmp)
         probe(tmp)

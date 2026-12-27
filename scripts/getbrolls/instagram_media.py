@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import effects, instagram_common, labels, logs
+from . import effects, instagram_common, labels, logs, unfinished
 from .instagram_common import CollectError, die
 from .instagram_urls import curl_config_input, parse_curl_config, resolve_config_output
 from .runtime import stderr_tail
@@ -154,7 +154,8 @@ def _fetch_part(  # noqa: PLR0913 - the config, the part and the log context of 
     """Run curl for one config into `part_path`; the size of the downloaded part."""
     effects.mkdir(part_path.parent, parents=True, exist_ok=True)
     # Keep valid existing parts until the replacement transfer succeeds.
-    with effects.temp_dir(folder=part_path.parent) as stage_dir:
+    unfinished.sweep_old(part_path.parent)
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=part_path.parent) as stage_dir:
         pending = Path(stage_dir) / "download.part"
         cmd = [
             "curl",

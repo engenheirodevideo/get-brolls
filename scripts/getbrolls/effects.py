@@ -644,6 +644,11 @@ def mkdtemp(*, prefix=None, suffix=None, folder=None, operation="fs.mkdir"):
         return tempfile.mkdtemp(prefix=prefix, suffix=suffix, dir=folder)
 
 
+# Start of the name of a temporary folder made inside a project: nobody else uses it, so the next run can delete
+# the one that a killed command left (`unfinished.sweep`).
+WORK_PREFIX = ".getbrolls-work-"
+
+
 @contextlib.contextmanager
 def temp_dir(*, prefix=None, folder=None) -> Iterator[str]:
     """`tempfile.TemporaryDirectory` with its two lines: `fs.mkdir` when it is made and `fs.rmtree`

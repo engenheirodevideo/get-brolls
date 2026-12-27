@@ -617,7 +617,7 @@ def cache_direct_media(ledger, candidate, refresh=True, stage="inspect"):
         return Path(reused["path"])
     rendition = None if route_name(candidate) is not None else _direct_download(candidate, refresh)
     started = time.monotonic()
-    with effects.temp_dir(folder=cache) as work, contextlib.ExitStack() as route_stack:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=cache) as work, contextlib.ExitStack() as route_stack:
         if rendition is None:
             target = route_stack.enter_context(plugin_source(ledger, candidate, stage)).path
         else:
@@ -745,7 +745,7 @@ def _acquire_into_cache(cache, candidate, span, tolerant, source):
     does a yt-dlp segment longer than `span`: it may have started before `start`, and the
     timeline would be shifted with no warning. The scan (`tolerant`) asks from 0, so there a
     longer segment shifts nothing."""
-    with effects.temp_dir(folder=cache) as work, contextlib.ExitStack() as route_stack:
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=cache) as work, contextlib.ExitStack() as route_stack:
         target, suffix, offset = _acquire(candidate, Path(work) / "source.mp4", span, route_stack, source)
         info = probe(target)
         if span[1] - offset > info["duration_s"] + 0.1 and not tolerant:

@@ -12,7 +12,7 @@ import os
 import re
 from pathlib import Path
 
-from . import _paths, effects, labels, logs
+from . import _paths, effects, labels, logs, unfinished
 from .brief_report import brief_report
 from .candidate_commands import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
     _execute_candidate_command,
@@ -571,4 +571,6 @@ def execute(args):
     # manifest, not even indirectly.
     if cmd not in READ_ONLY_CONSULTS and not dry_run:
         sync_formats(ledger, rules, confirm=getattr(args, "confirm_format_change", False))
+    if cmd in unfinished.COMMANDS:
+        unfinished.sweep(ledger.root)
     return _execute_project_command(cmd, args, config, rules, ledger)
