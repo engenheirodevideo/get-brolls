@@ -123,6 +123,8 @@ class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.in_place = False
         self.method = None
         self.sheet_sha = None
+        # Files of the clip that had these names before, with no new one in their place.
+        self.cleared = []
         # (message, file in conflict, reason for the README or None), or None.
         self.conflict = None
 
@@ -348,6 +350,7 @@ def _in_conflict(ctx, entry, exc, changed):
 def _place(ctx, entry):
     """Put the clip, its contact sheet and its `ORIGEM.md` in place, together: an error gives the earlier set back."""
     with delivery_slot.Replacement() as files:
+        cleared, created = ([], None) if entry.in_place else _clear_neighbors(ctx, entry, files)
         entry.method = _place_media(ctx, entry, files)
         logs.event(
             log,
@@ -363,7 +366,36 @@ def _place(ctx, entry):
         )
         if entry.sheet and not entry.conflict:
             entry.sheet_sha = _place_sheet(ctx, entry, files)
-        _write_origin(ctx, entry, files)
+        _write_origin(ctx, entry, files, created)
+    entry.cleared = cleared
+
+
+def _clear_neighbors(ctx, entry, files):
+    """Take away what the clip that had these names leaves there: its `ORIGEM.md`, a sheet, another extension.
+
+    Before the clip goes in, so that it never stands next to the origin or the sheet of another shot: a file that
+    cannot go stops it. Returns the names with no new file in their place, and the date of the `ORIGEM.md`.
+    """
+    stale = sorted(delivery_slot.slot_files(ctx.root, entry.slot) - entry.files())
+    for rel in stale:
+        if delivery_sweep.is_sheet(rel):
+            files.make_room(ctx.root / rel, "another clip", functools.partial(_old_sheet, ctx))
+        else:
+            _make_media_room(ctx, ctx.root / rel, "another clip", files)
+    origin = ctx.root / entry.origin
+    ours = functools.partial(delivery_render.untouched, kind=delivery_render.ORIGIN_TYPE)
+    # lenient: one that is not ours stays until its new text is ready, and a locked folder fails there
+    if not os.path.lexists(origin) or not ours(origin):
+        return stale, None
+    created = delivery_render.created_in(origin)
+    files.make_room(origin, "the one of another clip", ours)
+    return stale, created
+
+
+def _make_media_room(ctx, dest, what, files):
+    """`make_room` of a media file; the clip that shares its inode stays read-only."""
+    clip, same_inode = ctx.pristine.match(dest) or (None, False)
+    files.make_room(dest, what, functools.partial(_old_media, ctx), clip if same_inode else None)
 
 
 def _place_media(ctx, entry, files):
@@ -375,9 +407,7 @@ def _place_media(ctx, entry, files):
         there = _check_media(ctx, entry)
         # lenient: a link in the way counts as a file; the check above raised for a folder that cannot be read
         if not there and os.path.lexists(dest):
-            clip, same_inode = ctx.pristine.match(dest) or (None, False)
-            twin = clip if same_inode else None
-            files.make_room(dest, "the new revision", functools.partial(_old_media, ctx), twin)
+            _make_media_room(ctx, dest, "the new revision", files)
         # Only hardlink/symlink are frozen: a copy is independent.
         method = link_or_copy(entry.source, dest, read_only=True)
         if not there:
@@ -427,11 +457,10 @@ def _canonical_label(ctx, entry):
         return None
 
 
-def _write_text(target, kind, files, text):
+def _write_text(target, kind, files, text, created=None):
     """Write a text of `entrega/` again, keeping its creation date; one that the person changed gets another name."""
     from .ledger import atomic_write
 
-    created = None
     # lenient: a link in the place of the text counts as the person's; writing raises for a locked folder
     if os.path.lexists(target):
         if delivery_render.untouched(target, kind):
@@ -443,10 +472,16 @@ def _write_text(target, kind, files, text):
                 f"{labels.shown(target)} is not as `deliver` wrote it (it may have your notes), so it was not "
                 f"overwritten: it is now `{kept.name}`, in the same folder, and a new `{target.name}` was written.",
             )
-    atomic_write(target, text(created))
+    try:
+        atomic_write(target, text(created))
+    except PermissionError as exc:
+        raise ValueError(
+            f"Could not write {labels.shown(target)} ({labels.reason(exc)}). If it is open in an editor, close it and "
+            "run `deliver` again."
+        ) from exc
 
 
-def _write_origin(ctx, entry, files):
+def _write_origin(ctx, entry, files, created):
     """Write the ORIGEM.md of this item: it always describes the media next to it."""
     _write_text(
         ctx.root / entry.origin,
@@ -459,6 +494,7 @@ def _write_origin(ctx, entry, files):
             entry.method or "hardlink",
             canonical=_canonical_label(ctx, entry),
         ),
+        created,
     )
 
 
@@ -544,20 +580,24 @@ def _deliver_write_index(root, for_human, acc):
     # index would tell the person to run exactly the command that just ran.
     text = for_human() if callable(for_human) else for_human
     listed = acc["listed"]
-    with delivery_slot.Replacement() as files:
-        _write_text(
-            index,
-            delivery_render.INDEX_TYPE,
-            files,
-            lambda created: render_index(
-                acc["rows"],
-                CONFLICT_NEXT if acc["conflicts"] else text,
-                created,
-                acc["conflicted"],
-                # When everything became a copy, the warning that these are the same files would be a lie.
-                copies=bool(listed) and all(i["method"] == "copy" for i in listed),
-            ),
-        )
+    try:
+        with logs.handled(), delivery_slot.Replacement() as files:
+            _write_text(
+                index,
+                delivery_render.INDEX_TYPE,
+                files,
+                lambda created: render_index(
+                    acc["rows"],
+                    CONFLICT_NEXT if acc["conflicts"] else text,
+                    created,
+                    acc["conflicted"],
+                    # When everything became a copy, the warning that these are the same files would be a lie.
+                    copies=bool(listed) and all(i["method"] == "copy" for i in listed),
+                ),
+            )
+    except ValueError as exc:
+        # A locked index is one more conflict: what was delivered is recorded before the command fails.
+        acc["conflicts"].append(str(exc))
 
 
 def _deliver_forget_retired(items, retired, changed):
@@ -662,6 +702,7 @@ def _report(ctx, entry, acc):
     """Fill in the accumulators with what happened to one clip."""
     group, c = entry.group, entry.c
     acc["expected"].update(entry.files())
+    acc["cleared"].update(entry.cleared)
     if entry.conflict:
         _add_conflict(acc, *entry.conflict)
         # The earlier set stays whole, there and where this clip was delivered before.
@@ -800,7 +841,10 @@ def _orphan(ctx, rel, c):
 
 
 def _deliver_sweep(ctx, items, acc):
-    """Sweep `entrega/`; each edited copy outside the plan becomes a conflict. Returns (removed, kept)."""
+    """Sweep `entrega/`; each edited copy outside the plan becomes a conflict. Returns (removed, kept).
+
+    `removed` counts what was taken away to put another clip there too, in the order of the sweep.
+    """
     edited = []
     removed, kept = _sweep(
         ctx.root,
@@ -815,6 +859,8 @@ def _deliver_sweep(ctx, items, acc):
     for rel in edited:
         conflict, note = _edited_orphan(ctx, rel, ctx.delivered.get(rel))
         _add_conflict(acc, conflict, rel, note)
+    if acc["cleared"]:
+        removed = sorted({*removed, *acc["cleared"]}, key=Path, reverse=True)
     return removed, kept
 
 
@@ -851,7 +897,15 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     retired = []
     groups, skipped = _plan(project, items, retired, rules)
     ctx = _DeliverCtx(ledger, root, dry_run)
-    acc = {"expected": set(), "listed": [], "rows": [], "changed": [], "conflicts": [], "conflicted": []}
+    acc = {
+        "expected": set(),
+        "cleared": set(),
+        "listed": [],
+        "rows": [],
+        "changed": [],
+        "conflicts": [],
+        "conflicted": [],
+    }
     skipped = _deliver_process_groups(ctx, groups, skipped, acc)
     acc["expected"].add(INDEX)
     # The sweep comes before the index: the edited copy that it preserves goes into "Conflicts".

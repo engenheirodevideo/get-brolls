@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
@@ -264,6 +265,63 @@ class TogetherOrNotAtAllTests(WholeSetCase):
             self.assertEqual(before, self.left_behind())
             delivery.build_delivery(self.tmp)
             self.assertEqual(self.expected("a"), self.left_behind())
+
+    def test_a_clip_without_a_sheet_does_not_go_next_to_the_locked_sheet_of_another_one(self):
+        for env in BOTH:
+            with self.subTest(env=env), patch.dict(os.environ, env):
+                self.setUp()
+                self.same_beat("a", "b")
+                (self.tmp / "brolls/previews/b.jpg").unlink()
+                before = self.left_behind()
+                self.leaves("a")
+                lock, refused = _locked_file(self.folder() / "contact-sheet.jpg")
+                with lock, self.assertRaisesRegex(ValueError, "Could not remove .*contact-sheet.jpg"):
+                    delivery.build_delivery(self.tmp)
+                self.assertTrue(refused)
+                self.assertEqual(before, self.left_behind())
+                planned = delivery.build_delivery(self.tmp, dry_run=True)
+                done = delivery.build_delivery(self.tmp)
+                self.assertEqual(planned["removed"], done["removed"])
+                self.assertIn(f"{self.folder().name}/contact-sheet.jpg", done["removed"])
+                self.assertEqual([], sorted(self.folder().glob("contact-sheet*")))
+
+    def test_a_locked_text_is_a_conflict_and_the_rest_is_delivered_and_recorded(self):
+        real = Path.replace
+        for name, whole in (("ORIGEM-2.md", False), ("README.md", True)):
+            with self.subTest(name=name):
+                self.setUp()
+                self.same_beat("a", "b", "c")
+                (self.tmp / "entrega/README.md").unlink()
+                self.leaves("a")
+
+                def replace(path, target, name=name):
+                    if name in (path.name, Path(target).name):
+                        raise PermissionError(13, "The file is being used by another process", str(target))
+                    return real(path, target)
+
+                with patch.object(Path, "replace", replace), self.assertRaisesRegex(ValueError, name):
+                    delivery.build_delivery(self.tmp)
+                left = self.left_behind()
+                self.assertEqual(self.expected("b", "c") if whole else {**self.expected("b", "b", "c")}, left)
+                records = [(c.get("delivery") or {}).get("path") for c in Ledger(self.tmp).data["items"]]
+                self.assertEqual([None, f"entrega/{self.folder().name}/{self.media().name}"], records[:2])
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected("b", "c"), self.left_behind())
+
+    def test_no_clip_is_seen_with_the_origin_of_another_one(self):
+        """Killed between two files, the folder has no origin next to the clip: never the one of another shot."""
+        self.same_beat("a", "b")
+        self.leaves("a")
+        real, seen = delivery.link_or_copy, []
+
+        def link_or_copy(src, dest, **options):
+            seen.append((dest.name, sorted(path.name for path in dest.parent.glob("ORIGEM*.md"))))
+            return real(src, dest, **options)
+
+        with patch.object(delivery, "link_or_copy", link_or_copy):
+            delivery.build_delivery(self.tmp)
+        self.assertIn((self.media().name, ["ORIGEM-2.md"]), seen)
+        self.assertEqual(self.expected("b"), self.left_behind())
 
     def test_the_old_file_of_a_run_that_was_killed_goes_away_unless_the_person_changed_it(self):
         with patch.dict(os.environ, COPIES):
