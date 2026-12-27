@@ -272,7 +272,8 @@
   function undo() {
     if (!last) return;
     const { index, id, previous } = last;
-    decisions[id] = previous;
+    // Only the decision goes back: the comment and the link may have been written after it.
+    Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });
     forget();
     persist();
     open(index);

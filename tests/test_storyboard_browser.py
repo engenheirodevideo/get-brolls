@@ -340,6 +340,20 @@ class DecisionTests(BrowserCase):
         self.assertEqual(["pending", "pending", "approved", "rejected"], seen["states"])
         self.assertEqual("Rejected: Shot four", seen["last"])
 
+    def test_undo_keeps_a_comment_written_after_the_decision(self):
+        seen = self.steps("""
+            for (const index of [0, 1, 2]) page.click(page.card(index, "approved"));
+            await page.open(3);
+            page.click('[data-decision="approved"]');
+            page.click(".comment-toggle");
+            page.type("[data-comment]", "Trim the end");
+            page.click("#undo-decision");
+            await page.tick();
+            return { state: page.states()[3], comment: page.one("[data-comment]").value,
+                     stored: page.stored()[3].comment };
+        """)
+        self.assertEqual({"state": "pending", "comment": "Trim the end", "stored": "Trim the end"}, seen)
+
 
 class SaveTests(BrowserCase):
     def saved(self):

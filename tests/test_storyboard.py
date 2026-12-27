@@ -404,7 +404,7 @@ class ReviewFlowTest(unittest.TestCase):
     def test_the_last_decision_can_be_undone(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
         self.assertIn('id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button>', js)
-        self.assertIn("decisions[id] = previous;", js)
+        self.assertIn("Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });", js)
 
 
 class GalleryThumbnailFallbackTest(unittest.TestCase):
