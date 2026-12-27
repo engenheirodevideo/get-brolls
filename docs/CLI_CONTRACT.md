@@ -555,7 +555,7 @@ And these actions:
 | `queue` | `status` |
 | `roteiro` | `check`, `plan` |
 | `recipe` | `list`, `show` |
-| `template` | `freeze`, `list`, `show` (they only refuse, and name the new command) |
+| `template` | `freeze`, `list`, `show` (they only refuse: `list` and `show` name the new command, and `freeze` has no replacement yet) |
 
 `plugins --action check` is not in the list: it runs the plugin's `register()` (third-party code, with no
 sandbox), and the core does not guarantee that this code does not write. Its mark is `G`.

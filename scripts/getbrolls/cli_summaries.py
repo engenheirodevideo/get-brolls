@@ -35,7 +35,7 @@ SUMMARIES = {
     "client": (
         "Register, list, show or unregister client folders (shelf in assets/, projetos/) in $GB_HOME/clients.json"
     ),
-    "template": "Old command for the recipes (now recipe): freeze, list and show only name the new command",
+    "template": "Old command for the recipes: list and show only name the new one (recipe); freeze has no replacement yet",
     "recipe": "List and show the clients' sealed recipes, checking that each file is intact (read-only)",
     "x": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project",
     "profile": (

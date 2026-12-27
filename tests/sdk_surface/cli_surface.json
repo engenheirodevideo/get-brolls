@@ -616,7 +616,7 @@
   "serve": "Serve brolls/review.html on 127.0.0.1 to open the Storyboard in the browser",
   "setup": "Install the runtime of the installation (yt-dlp in a venv and Playwright through npm) into $GB_HOME/runtime; --check only checks; --where shows the folders; FFmpeg and Node are only checked",
   "status": "Summarize where the project is, stage by stage, without changing files",
-  "template": "Old command for the recipes (now recipe): freeze, list and show only name the new command",
+  "template": "Old command for the recipes: list and show only name the new one (recipe); freeze has no replacement yet",
   "verify": "Check that the collected files are intact and playable",
   "x": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project"
  },
