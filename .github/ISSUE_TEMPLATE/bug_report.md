@@ -14,7 +14,7 @@ assignees: ''
 
 ## Doctor output
 
-Paste the **full** output of `doctor` of the installation where the problem happened, even if another one is on the same machine: for the package, `getbrolls doctor`; for a clone or the plugin, `python3 <installation folder>/scripts/gb.py doctor` (on Windows, `python`). It has the skill version, Python, the origin of the installation (`install.origin`), pinned paths and the `summary` verdict.
+Paste the **full** output of `doctor` of the installation where the problem happened, even if another one is on the same machine: for the package, `getbrolls doctor`; for a clone or the plugin, `python3 <installation folder>/scripts/gb.py doctor` (on Windows, `python`). It has the skill version, Python, the origin of the installation (`install.origin`), pinned paths and the `summary` verdict. It also has folders of your machine: replace your user name and any client name in them.
 
 ```json
 
@@ -23,6 +23,14 @@ Paste the **full** output of `doctor` of the installation where the problem happ
 ## Project log
 
 Since 2.5.0 each project writes `brolls/getbrolls.log`. Paste the lines of the command that failed (the error envelope has the path in `app_log`). The log does not record names, approval phrases, search text or URLs, only the host; even so, read it again before you paste it. For more detail, run the command again with `GB_LOG_LEVEL=DEBUG`.
+
+```text
+
+```
+
+## Internal error (exit code 3)
+
+Only when the message says `Unexpected internal error (bug)`: open the `diagnostics.jsonl` that it names, find the line of that run and paste its `type` and its `traceback`. Never attach the file: it keeps names of people, titles and lines of the script. Take those out of what you paste, too.
 
 ```text
 

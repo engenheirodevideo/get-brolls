@@ -13,12 +13,12 @@ from unittest.mock import patch
 
 # The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _paths import ROOT
 
 from getbrolls import cli, commands, providers, redaction, runtime
 from getbrolls.acquisition import prepare_source
 from getbrolls.ledger import Ledger
-from getbrolls.runtime import OperationError, audited
+from getbrolls.runtime import OperationError, audited, internal_error_text
 
 
 class InternalErrorClassificationTests(unittest.TestCase):
@@ -107,6 +107,20 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertEqual(payload["log"], self._logged_path(payload))
             self.assertTrue(Path(payload["log"]).is_file())
             self.assertFalse(project.exists())
+
+    def test_the_message_asks_for_two_fields_of_the_run_and_never_for_the_whole_file(self):
+        for log in (Path(os.environ["GB_HOME"]) / "diagnostics.jsonl", None):
+            text = internal_error_text("KeyError", log)
+            self.assertIn("[type: KeyError]", text)
+            self.assertIn("names, titles and other text of the project", text)
+            self.assertNotIn("include diagnostics.jsonl", text)
+        for name in ("docs/MANUAL.md", "docs/MANUAL.pt-BR.md", "docs/GUIDE.md", ".github/ISSUE_TEMPLATE/bug_report.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            asks = [line for line in text.splitlines() if "`traceback`" in line and "diagnostics.jsonl" in line]
+            self.assertTrue(asks, f"{name}: says which fields to copy")
+            self.assertTrue(
+                all("ttach the file" in line or "attach it" in line or "nunca anexe" in line for line in asks)
+            )
 
     def test_read_only_error_outside_a_project_tree_names_the_log_that_was_written(self):
         # `status` in a folder without `brolls/` never creates the tree only to log: the error goes

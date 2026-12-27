@@ -292,6 +292,23 @@ def provider_error_message(text):
     return f"{closed} {hint}"
 
 
+def internal_error_text(kind, log):
+    """Message of an internal error of the type `kind`: what to report and what to take out first.
+
+    `log` is the diagnostics.jsonl that keeps the event, or `None`. The file holds text of the project (names of
+    people, titles, lines of the script), and an issue is public: never ask for the whole file."""
+    clean = "names, titles and other text of the project"
+    if not log:
+        return (
+            f"Unexpected internal error (bug) [type: {kind}]. Could not write diagnostics.jsonl. To report it, send "
+            f"the type and the command, without {clean}."
+        )
+    return (
+        f"Unexpected internal error (bug) [type: {kind}]. To report it, copy only the `type` and the `traceback` of "
+        f"this run, never the whole file, and take out {clean} first ({labels.shown(log)})."
+    )
+
+
 def _classify_audited_error(event, exc, log, project=None):
     """Fill the event with the classification of the exception caught by `audited`.
 
@@ -311,10 +328,7 @@ def _classify_audited_error(event, exc, log, project=None):
         # RuntimeError…) is a bug signature, not a user-fixable input problem; the
         # traceback is what fixing it needs, not a RULES.md pointer.
         event["error_code"] = "INTERNAL_ERROR"
-        event["message"] = (
-            f"Unexpected internal error (bug) [type: {type(exc).__name__}]. Report it and include diagnostics.jsonl"
-            + (f" ({labels.shown(log)})." if log else ".")
-        )
+        event["message"] = internal_error_text(type(exc).__name__, log)
         return
     # `MissingToolError` (yt-dlp/ffmpeg missing) is both a `ProviderError` and a
     # `PrerequisiteError`: it exits with 4, with the usual message and source warning.

@@ -705,7 +705,7 @@ Every command answers in **JSON**. Think of it as a **render report**: organized
 | `0` | It worked |
 | `1` | Operation or data error: wrong ID, missing approval, unreachable link. With `LOCKED`, another command is using the project: wait and try again |
 | `2` | Usage error: a mistyped command or flag. When there is a similar name, it comes with "Did you mean: …?" |
-| `3` | Internal error (bug). Open an issue with the `diagnostics.jsonl` |
+| `3` | Internal error (bug). Open an issue with the `type` and the `traceback` of that run, copied from the `diagnostics.jsonl` that the message names. Issues are public and that file keeps names, titles and lines of the script: never attach it whole, and take those out of what you copy |
 | `4` | An installation prerequisite is missing (ffmpeg, yt-dlp, data files). Run `getbrolls setup` |
 | `130` | Interrupted with Ctrl+C (`serve` in the foreground ends with `0`) |
 

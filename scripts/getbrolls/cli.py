@@ -441,7 +441,7 @@ def _internal_error(exc):
     """Last resort: write the traceback to the diagnostics and show only the type of the error."""
     # Anything audited() didn't already turn into an OperationError (e.g. an argparse-time
     # bug) must still exit as JSON, not a raw traceback breaking the CLI's output contract.
-    from .runtime import REDACT_LIMIT, redact_diagnostic, redacted_traceback, write_diagnostics_log
+    from .runtime import REDACT_LIMIT, internal_error_text, redact_diagnostic, redacted_traceback, write_diagnostics_log
 
     project = _project_from_argv()
     event = {
@@ -454,14 +454,9 @@ def _internal_error(exc):
     }
     log = write_diagnostics_log(project, event)
     app_log = logs.log_path(project)  # never raises: a file that cannot be checked is `None`
-    message = f"Unexpected internal error (bug) [type: {type(exc).__name__}]."
-    if log:
-        message += f" Details in {labels.shown(log)} (diagnostics.jsonl)."
-    else:
-        message += " Could not write diagnostics.jsonl."
     _print_error(
         {
-            "error": message,
+            "error": internal_error_text(type(exc).__name__, log),
             "error_code": "INTERNAL_ERROR",
             "type": type(exc).__name__,
             "log": str(log) if log else None,

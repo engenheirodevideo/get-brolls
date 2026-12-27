@@ -234,6 +234,8 @@ An error raised before the command starts (`.env` refused or unreadable, profile
 with secrets redacted, in the project's `brolls/diagnostics.jsonl` (or in
 `$GB_HOME/diagnostics.jsonl` without a project or in a folder that has no `brolls/` yet). The
 message of the internal error and the `log` field name the file that really kept the event.
+The file keeps text of the project (names of people, titles, lines of the script), so that message
+asks for the `type` and the `traceback` of the run in a report, never for the file.
 
 In the commands that do not write to the project manifest (`plugins`, `x`, `export`,
 `assets`, `client`, `analysis`, `template` and `recipe`) the error comes out without `hint`: the hint

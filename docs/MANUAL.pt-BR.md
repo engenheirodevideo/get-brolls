@@ -706,7 +706,7 @@ Todo comando responde em **JSON**. Pensa como o **relatório de render**: um tex
 | `0` | Deu certo |
 | `1` | Erro de operação ou de dados: ID errado, falta aprovação, link fora do ar. Com `LOCKED`, outro comando está usando o projeto: espere e repita |
 | `2` | Erro de uso: comando ou flag digitado errado. Quando há um nome parecido, vem com "Did you mean: …?" (você quis dizer…?) |
-| `3` | Erro interno (bug). Abra uma issue com o `diagnostics.jsonl` |
+| `3` | Erro interno (bug). Abra uma issue com o `type` e o `traceback` daquela execução, copiados do `diagnostics.jsonl` que a mensagem cita. As issues são públicas e esse arquivo guarda nomes, títulos e falas do roteiro: nunca anexe o arquivo inteiro e tire isso do trecho que você copiar |
 | `4` | Falta um pré-requisito da instalação (ffmpeg, yt-dlp, arquivos de dados). Rode `getbrolls setup` |
 | `130` | Interrompido com Ctrl+C (o `serve` em primeiro plano termina com `0`) |
 
