@@ -26,9 +26,12 @@ TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "test.yml"
 TAG = "v2.6.3"
 VERSION = "2.6.3"
 BUILD_STEP = "Build sdist and wheel outside the checkout"
-# Steps that need the network, apt, uv or the suite: they stay out of the simulation.
+MAIN_STEP = "Require a tag on main"
+# Steps that need the network, apt, uv, the suite or the git history (ReleaseTagOnMainTests runs that one): they stay
+# out of the simulation.
 NOT_SIMULATED = frozenset(
     {
+        MAIN_STEP,
         "Install FFmpeg (the contact-sheet tests need it)",
         "Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)",
         "Install FFmpeg",
@@ -620,6 +623,72 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         self.assertTrue(run.workflow(), run.results)
         self.assertNotIn("unbound variable", "".join(output for *_rest, output in run.results))
         self.assertEqual(1, len(run.calls("create")))
+
+
+def _git(folder: Path, *args: str) -> str:
+    identity = ("-c", "user.name=reviewer", "-c", "user.email=reviewer@example.invalid", "-c", "commit.gpgsign=false")
+    done = subprocess.run(
+        ["git", *identity, *args], cwd=folder, capture_output=True, text=True, encoding="utf-8", check=True, timeout=60
+    )
+    return done.stdout.strip()
+
+
+@unittest.skipUnless(shutil.which("git"), "no git in the PATH")
+@unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
+class ReleaseTagOnMainTests(unittest.TestCase):
+    """The step that requires the commit of the tag to be on main, run in a clone of a local remote."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="gb-release-main-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        work = self.tmp / "work"
+        work.mkdir()
+        _git(work, "init", "-q")
+        _git(work, "symbolic-ref", "HEAD", "refs/heads/main")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "first")
+        self.first = _git(work, "rev-parse", "HEAD")
+        _git(work, "checkout", "-q", "-b", "side")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "not merged")
+        self.side = _git(work, "rev-parse", "HEAD")
+        _git(work, "checkout", "-q", "main")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "second")
+        self.tip = _git(work, "rev-parse", "HEAD")
+        self.checkout = self.tmp / "checkout"
+        _git(self.tmp, "clone", "-q", str(work), str(self.checkout))
+
+    def run_step(self, sha: str) -> subprocess.CompletedProcess:
+        (step,) = (step for step in workflow_steps(WORKFLOW)["release"] if step.name == MAIN_STEP)
+        _git(self.checkout, "checkout", "-q", "--detach", sha)
+        return subprocess.run(
+            [_shells()[0], "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
+            cwd=self.checkout,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={**os.environ, "GITHUB_SHA": sha, "GITHUB_REF_NAME": TAG},
+            timeout=60,
+            check=False,
+        )
+
+    def test_the_tip_of_main_and_an_older_commit_of_it_pass(self):
+        for sha in (self.tip, self.first):
+            done = self.run_step(sha)
+            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_a_commit_that_is_not_on_main_is_refused(self):
+        done = self.run_step(self.side)
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"commit {self.side} of the tag {TAG} is not on main", done.stderr)
+
+    def test_the_check_comes_first_and_has_the_whole_history(self):
+        checkout, check = workflow_steps(WORKFLOW)["release"][:2]
+        self.assertTrue(checkout.uses.startswith("actions/checkout@"), checkout)
+        self.assertEqual("0", checkout.with_.get("fetch-depth"))
+        self.assertEqual(MAIN_STEP, check.name)
+        # The other jobs only run after this one.
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("\n    needs: release\n", workflow)
+        self.assertIn("\n    needs: [release, assets]\n", workflow)
 
 
 if __name__ == "__main__":

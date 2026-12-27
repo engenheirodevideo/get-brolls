@@ -24,6 +24,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, with origin/main, for the next step.
+          fetch-depth: 0
+      - name: Require a tag on main
+        run: |
+          set -euo pipefail
+          # The later jobs need this one: nothing is drafted, built or published for a commit that is not on main.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+            printf 'The commit %s of the tag %s is not on main. Merge it, then tag a commit of main.\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
       - name: Resolve tag and version
         run: |
           set -euo pipefail
