@@ -340,7 +340,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertRegex(quality, r"GITLEAKS_VERSION: '\d+\.\d+\.\d+'")
         self.assertRegex(quality, r"GITLEAKS_SHA256: [0-9a-f]{64}\n")
         self.assertLess(quality.index("sha256sum --check --strict"), quality.index("tar -xzf"))
-        scan = "git --redact=100 --no-banner --log-opts=HEAD ."
+        scan = 'git --redact=100 --no-banner --log-opts="--remerge-diff HEAD" .'
         self.assertIn(scan, quality)
         self.assertIn(scan, (ROOT / "scripts/check.sh").read_text(encoding="utf-8"))
         self.assertNotIn("continue-on-error", quality)

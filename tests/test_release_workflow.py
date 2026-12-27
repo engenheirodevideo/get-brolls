@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -361,10 +362,8 @@ class CheckWorkflowsTests(unittest.TestCase):
 
     def test_the_test_matrix_runs_once_per_change(self):
         triggers = TESTS_WORKFLOW.read_text(encoding="utf-8").split("jobs:\n", 1)[0]
-        # A branch with an open pull request runs only through it; main, the release branches and the tags run on push.
-        self.assertIn(
-            "\n  push:\n    branches:\n      - main\n      - 'release/**'\n    tags:\n      - 'v*'\n", triggers
-        )
+        # A branch with an open pull request runs only through it, a release branch too; main and the tags run on push.
+        self.assertIn("\n  push:\n    branches:\n      - main\n    tags:\n      - 'v*'\n", triggers)
         self.assertIn("\n  pull_request:\n", triggers)
         # A new commit replaces the earlier run of the same pull request. A run on main or on a tag has a group of its
         # own (GitHub also drops a pending run of the same group), so none is cancelled.
@@ -448,6 +447,25 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         self.assertIn("permissions: {}", smoke)
         self.assertIn("os: [ubuntu-latest, macos-latest, windows-latest]", smoke)
         self.assertIn('npx --yes "getbrolls@$VERSION" --version', smoke)
+
+    @unittest.skipIf(os.name == "nt", "shell stub of npx on the PATH")
+    def test_only_the_published_version_passes_the_smoke_test(self):
+        smoke = WORKFLOW.read_text(encoding="utf-8").split("\n  smoke:\n", 1)[1]
+        script = textwrap.dedent(smoke.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as tmp:
+            for printed, code in (("2.6.6", 0), ("2.6.60", 1), ("12.6.6", 1), ("2.6.5", 1)):
+                npx = Path(tmp) / "npx"
+                npx.write_text(
+                    f"#!/bin/sh\necho 'getbrolls {printed} (Python 3.13.2; data: wheel)'\n", encoding="utf-8"
+                )
+                npx.chmod(0o755)
+                env = {
+                    "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}",
+                    "GITHUB_REF_NAME": "v2.6.6",
+                    "SMOKE_POLL_SECONDS": "0",
+                }
+                done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False)
+                self.assertEqual(code, done.returncode, printed)
 
     def test_fresh_tag_ends_published_with_the_tested_files(self):
         for run in self.each_shell():

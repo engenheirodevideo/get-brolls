@@ -78,9 +78,10 @@ def doctor_resolved(overrides):
                 found = None
             resolved[name] = str(Path(found).resolve()) if found else None
             continue
-        found = overrides.get(TOOL_PATH_KEYS.get(name) or "") or shutil.which(name)
-        if not found and name == "playwright-cli":
-            found = _local_playwright()
+        if name == "playwright-cli":
+            found = playwright_in_use()[0]
+        else:
+            found = overrides.get(TOOL_PATH_KEYS.get(name) or "") or shutil.which(name)
         resolved[name] = str(Path(found).resolve()) if found else None
     return resolved
 
@@ -274,6 +275,22 @@ def _local_playwright(root=None):
     return None
 
 
+def playwright_in_use():
+    """The Playwright CLI in use and where it came from: `(Path, source)`, or `(None, None)` without any.
+
+    A single order, as for yt-dlp: the runtime (`gb_home`, `GB_RUNTIME_DIR`, `profile` or `checkout`), then the
+    `PATH` (`path`). A shared part that `setup` did not finish does not count: its files can be half written. An
+    explicit runtime folder has no such guarantee, and whatever is there is used (see `_paths.runtime_root`).
+    """
+    part = _paths.tools_dir()
+    if part.source != "gb_home" or _paths.part_ready("tools", part.path.parent):
+        local = _local_playwright()
+        if local:
+            return local, part.source
+    found = shutil.which("playwright-cli")
+    return (Path(found), "path") if found else (None, None)
+
+
 def _doctor_executables(overrides, social):
     """Presence of each probed executable: pin, `PATH` or the runtime of the installation."""
     from getbrolls.config import TOOL_PATH_KEYS
@@ -282,5 +299,5 @@ def _doctor_executables(overrides, social):
         name: bool(overrides.get(TOOL_PATH_KEYS.get(name) or "") or shutil.which(name)) for name in PROBED_EXECUTABLES
     }
     executables["yt-dlp"] = social["installed"]
-    executables["playwright-cli"] = bool(_local_playwright() or shutil.which("playwright-cli"))
+    executables["playwright-cli"] = playwright_in_use()[0] is not None
     return executables

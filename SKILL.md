@@ -33,7 +33,7 @@ Asked to write the content (scenes and lines), not only B-roll? Follow [`referen
 
 ## Step 2: Confirm the brief
 
-Run the CLI with the **absolute path of the skill installation** (`scripts/gb.py`; package: `getbrolls`). `--project` is always the person's folder (absolute), in **every** command.
+Run the CLI with the **absolute path of the skill installation** (`scripts/gb.py`; package: `getbrolls`). `--project` is always the person's folder (absolute), except in `setup`/`plugins`/`client`.
 
 Write `BRIEF.md` with `python3 "scripts/gb.py" init-brief --project PROJECT`, fill in the JSON block and validate with `brief --validate`. If the person named the platform (Reel, Shorts, horizontal), align `video_format` in RULES.md before validating: `init-rules --format reels --force --project PROJECT`.
 

@@ -27,7 +27,7 @@ curl -s https://pypi.org/integrity/getbrolls/VERSION/getbrolls-VERSION-py3-none-
 curl -s https://registry.npmjs.org/-/npm/v1/attestations/getbrolls@VERSION | jq -r '.attestations[] | select(.predicateType == "https://slsa.dev/provenance/v1") | .bundle.dsseEnvelope.payload | @base64d | fromjson | .predicate.buildDefinition.externalParameters.workflow'
 ```
 
-Both answers must name this repository, `engenheirodevideo/get-brolls`, and `release.yml`. The second one also shows the tag. If there is no record, or if it names another repository, do not install that version, and [report it](#report-a-vulnerability).
+Both answers must name this repository, `engenheirodevideo/get-brolls`, and `release.yml`. The second one also shows the tag. If a PyPI version, or an npm version from 2.6.6 on, has no record, or if the record names another repository, do not install that version, and [report it](#report-a-vulnerability).
 
 ## Trust and private data
 
@@ -144,8 +144,9 @@ never goes to the cache on disk. Plugin commands (`getbrolls x`) only read the p
 through copies; the only write is in `analysis/`, with the permission `project_write: ["analysis"]`. `install`/`update` pin every git repository by commit (the full
 40-character sha, fetched on its own with `fetch --depth 1`), never do a
 `checkout` and write each file from the raw blob, with no filter, hook or
-`autocrlf`. Git runs with `GIT_TERMINAL_PROMPT=0`, without any inherited `GIT_*`
-variable, only with the `https` and `ssh` transports (and `file` only when the origin
+`autocrlf`. Git runs with `GIT_TERMINAL_PROMPT=0`, without the inherited `GIT_*`
+variables except the ones that you use to reach the server (`GIT_SSL_CAINFO` and `GIT_SSL_CAPATH`, and for an SSH
+address `GIT_SSH_COMMAND`, or `GIT_SSH` with `GIT_SSH_VARIANT`), only with the `https` and `ssh` transports (and `file` only when the origin
 is a local folder that the person gave; `ext::` is refused), with
 `transfer.fsckObjects=true`, with no `init` template and no hooks. `--commit`,
 `--ref` and `--subdir` are validated before any git runs (nothing that starts

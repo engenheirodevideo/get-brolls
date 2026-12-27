@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# `setup --where tools` says which .tools is in use ($GB_HOME/runtime or GB_RUNTIME_DIR).
+# `setup --where tools` says which one is in use: $GB_HOME/runtime, GB_RUNTIME_DIR or the PATH.
 source "$ROOT/scripts/getbrolls/tools/youtube/_runtime.sh"
 CLI="$(gb_where_executable tools)" || CLI=""
 if [ -z "$CLI" ] || [ ! -x "$CLI" ]; then

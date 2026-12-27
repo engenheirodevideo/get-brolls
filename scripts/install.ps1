@@ -102,6 +102,10 @@ if ($DoctorStatus -eq 4) {
 if ($DoctorStatus -ne 0) {
     throw "doctor failed with code $DoctorStatus."
 }
+if ($SetupStatus -ne 0) {
+    Write-Host "`nsetup did not install everything (code $SetupStatus), even though doctor found the tools on the PATH; see the message of setup above."
+    exit $SetupStatus
+}
 
 Write-Host "`nThe dependencies are in `$GB_HOME\runtime\ (or GB_RUNTIME_DIR), shared between installations and outside the repository."
 Write-Host 'Existing browser: follow docs/GUIDE.md to reuse the authorized session.'

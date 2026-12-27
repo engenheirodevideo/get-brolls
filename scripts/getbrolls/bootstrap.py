@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import _paths, effects, logs, readiness, runtime_parts, venv_check
+from . import _paths, effects, logs, profile, readiness, runtime_parts, venv_check
 from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
     _HASHED_FLAGS,
     _NPM_ARGS,
@@ -99,6 +99,7 @@ from .bootstrap_steps import (  # noqa: F401 -- reexported: importers and tests 
     _Tail,
     run_step,
 )
+from .config import venv_override
 from .errors import UsageError
 from .models import now
 from .venv_state import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
@@ -577,7 +578,8 @@ def _resolved():
         if name in problems:  # in PATH, but it does not qualify (Node below the minimum)
             found[step] = (*found[step], {"found": resolved.get(name), "problem": problems[name]})
     detail = {"source": social.get("source"), "found": resolved.get("yt-dlp"), "problem": social.get("problem")}
-    if detail["source"] == "venv" and not detail["problem"]:
+    # The rule of `doctor`: a venv of the runtime with other versions counts even when yt-dlp comes from the PATH.
+    if detail["source"] in ("venv", "path") and not detail["problem"]:
         report = venv_check.venv_report()
         if report["status"] == "stale":
             found["ytdlp"] = (None, None)
@@ -637,6 +639,11 @@ def check() -> dict:
             entry["hint"] = system_hint(name)
         steps.append(entry)
     steps.append(_data_step())
+    # The same rows that `doctor` puts in `summary.missing`: a profile that stops every other command is not "ready".
+    steps += [
+        {"id": "profile", "ok": False, "found": None, "commands": [row["fix"]], "note": row["note"]}
+        for row in profile.doctor_problems(profile.current())
+    ]
     summary = _summary(steps)
     return {
         "ready": not summary["missing"],
@@ -670,13 +677,27 @@ _IN_USE_UNKNOWN = {"path": None, "source": None, "executable": None}
 
 
 def _in_use(part: str) -> dict:
-    """The part that getbrolls would use now, with its executable."""
-    found = _paths.venv_dir() if part == "venv" else _paths.tools_dir()
-    executable = _PROBES[part](found.path)
+    """The executable that getbrolls uses now for the part, by the same rule as every command and `doctor`.
+
+    `path` is the folder of the runtime it came from: `None` with a pin (`env`) or with the one of the `PATH` (`path`).
+    A broken pin raises `ValueError`, which `_where_safe` turns into `error`."""
+    if part == "venv":
+        from .social import ytdlp_in_use
+
+        found, (executable, source) = _paths.venv_dir(), ytdlp_in_use()
+        if source == "venv":
+            pinned = venv_override()
+            found, source = (
+                (found, found.source) if pinned is None else (_paths.RuntimePart(pinned, ""), "GB_VENV_PATH")
+            )
+    else:
+        found, (executable, source) = _paths.tools_dir(), readiness.playwright_in_use()
+    if executable is None:
+        return {"path": str(found.path), "source": found.source, "executable": None}
     return {
-        "path": str(found.path),
-        "source": found.source,
-        "executable": str(executable) if executable is not None else None,
+        "path": None if source in ("env", "path") else str(found.path),
+        "source": source,
+        "executable": str(executable),
     }
 
 
@@ -717,8 +738,8 @@ def _where_safe(part: str) -> dict:
 def where(part: str = "all") -> dict:
     """Where each part of the runtime is (and which one is in use), as JSON; only reads, never raises.
 
-    `path` is where `setup` installs; `in_use` is what getbrolls uses now (it can be the folder
-    of the checkout while the shared one is not ready). `app_log` is where the app log of the
+    `path` is where `setup` installs; `in_use` is what getbrolls uses now (it can be a pin, the `PATH` or
+    the folder of the checkout while the shared one is not ready). `app_log` is where the app log of the
     installation is written (the file only exists after the first command that changes the installation).
     There is no `ready` key: it exits 0, except for a usage error of the `.env` (`--env-file`/`GB_ENV_FILE` that
     does not exist, a refused line), which the CLI reads before any command and which exits 2.

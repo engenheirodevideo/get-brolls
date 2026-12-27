@@ -28,7 +28,7 @@ try {
 }
 
 if (Get-Command gitleaks -ErrorAction SilentlyContinue) {
-    Invoke-Step 'gitleaks (every commit)' 'gitleaks' @('git', '--redact=100', '--no-banner', '--log-opts=HEAD', '.')
+    Invoke-Step 'gitleaks (every commit)' 'gitleaks' @('git', '--redact=100', '--no-banner', '--log-opts=--remerge-diff HEAD', '.')
 } else {
     Write-Host '==> gitleaks is not installed here; the quality job of CI runs it'
 }

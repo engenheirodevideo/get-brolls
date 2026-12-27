@@ -32,7 +32,7 @@ PYTHONPATH=scripts:tests pylint --rcfile tests/pylintrc tests
 
 echo "==> gitleaks (every commit)"
 if command -v gitleaks >/dev/null 2>&1; then
-  gitleaks git --redact=100 --no-banner --log-opts=HEAD .
+  gitleaks git --redact=100 --no-banner --log-opts="--remerge-diff HEAD" .
 else
   CHECKED=""
   echo "    gitleaks is not installed here; the quality job of CI runs it"

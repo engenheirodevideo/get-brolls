@@ -8,7 +8,7 @@ Describe the change and the problem it solves. Reference the issue (`Closes #N`)
 
 ## Verification
 
-Run and paste the real result (AGENTS.md, Verification section):
+Run these and write the real result of each one: the exit code, `ready`, the names in `summary.missing` and the total of tests. Leave out the paths of the machine (AGENTS.md, Verification section).
 
 ```sh
 bash scripts/install.sh --check

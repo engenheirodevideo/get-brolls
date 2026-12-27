@@ -32,6 +32,8 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 - When Wikimedia Commons is too busy to answer, the search says so. It used to say that nothing was found, and the plan stopped looking there.
 - YouTube works again where it failed now and then: `setup` installs yt-dlp 2026.12.12 and EJS 0.9.0.
 - The plugin no longer downloads a second copy of Playwright (18 MB) into its own folder, and an update of getbrolls alone no longer asks for a new `setup` of the browser tools.
+- `doctor`, `setup --check`, `setup --where`, the Playwright launchers and the YouTube helpers now name and run the same yt-dlp and the same Playwright CLI. The helpers respect `GB_YTDLP_PATH`, an installation that stopped halfway no longer counts as ready, and `setup --check` reports a profile that asks for another version.
+- The installer ends with an error when `setup` could not install something, even if the tool is also on the `PATH`.
 - In a clone or in the plugin, `setup` with a Python outside the range says how to fix the `python3` that is really used.
 - The texts and the diagram agree on the folder of the editor: import from `broll/`; `entrega/` is to check and to send.
 - **SDR before HDR.** When a source has both, the SDR version comes, and the preview shows the right colors.

@@ -188,6 +188,7 @@ echo "==> 5/6 anchors"
 python3 scripts/check_anchors.py || fail "anchors (check_anchors.py)"
 
 echo "==> 6/6 suite"
-python3 -m unittest discover -s tests || fail "suite (unittest discover -s tests)"
+# Offline for uv too: the wheel test builds only when the build tools are already in its cache.
+UV_OFFLINE=1 python3 -m unittest discover -s tests || fail "suite (unittest discover -s tests)"
 
 echo "PREFLIGHT OK $VERSION $REF_LABEL"

@@ -3,7 +3,7 @@ Set-StrictMode -Version Latest
 
 $Root = Split-Path -Parent $PSScriptRoot
 $Gb = Join-Path $Root 'scripts\gb.py'
-# `setup --where tools` says which .tools is in use ($GB_HOME\runtime or GB_RUNTIME_DIR).
+# `setup --where tools` says which one is in use: $GB_HOME\runtime, GB_RUNTIME_DIR or the PATH.
 # A GB_PROFILE inherited from getbrolls is kept; run by hand, no workspace profile applies.
 $WhereArgs = @('setup', '--where', 'tools')
 if (-not $env:GB_PROFILE) { $WhereArgs = @('--profile', 'off') + $WhereArgs }

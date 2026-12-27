@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'release/**'
     tags:
       - 'v*'
   pull_request:
@@ -135,7 +134,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Every commit: a key that a later commit removed is still public.
+          # Every commit, and what a merge itself changed: a key that a later commit removed is still public.
           fetch-depth: 0
       - name: Look for secrets in every commit
         run: |
@@ -143,7 +142,7 @@ jobs:
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           printf '%s  %s\n' "$GITLEAKS_SHA256" "$RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --redact=100 --no-banner --log-opts=HEAD .
+          "$RUNNER_TEMP/gitleaks" git --redact=100 --no-banner --log-opts="--remerge-diff HEAD" .
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
@@ -218,6 +217,7 @@ jobs:
         shell: bash
         env:
           GB_REQUIRE_WHEEL_TESTS: '1'
+          GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist
         run: python -m unittest discover -s tests -p test_wheel_install.py -v
       - name: Official bridge after a plain pip install (compiles bytecode beside it)
         shell: bash
@@ -232,4 +232,5 @@ jobs:
         env:
           GB_TEST_CLI: wheel
           GB_REQUIRE_WHEEL_TESTS: '1'
+          GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist
         run: python -m unittest discover -s tests

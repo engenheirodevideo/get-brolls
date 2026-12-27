@@ -339,9 +339,8 @@ def _add_setup_args(p):
 
 def _add_doctor_args(p):
     """Flags of `doctor`."""
-    # SKILL.md says that `--project` goes in every command, and the first call of the flow is `doctor`: refusing it
-    # there contradicts the instruction right at the start. Accepted and ignored: the diagnosis is of the
-    # installation, not of the project.
+    # The first call of the flow is `doctor`, and an agent gives it `--project` like the commands of the project.
+    # Accepted and ignored: the diagnosis is of the installation, not of the project.
     p.add_argument(
         "--project",
         help="Accepted for consistency and ignored: doctor checks the installation, not the project",

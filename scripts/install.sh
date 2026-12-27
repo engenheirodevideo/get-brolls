@@ -66,5 +66,9 @@ fi
 if [ "$status" -ne 0 ]; then
   exit "$status"
 fi
+if [ "$setup_status" -ne 0 ]; then
+  printf '\nsetup did not install everything (code %s), even though doctor found the tools on the PATH; see the message of setup above.\n' "$setup_status" >&2
+  exit "$setup_status"
+fi
 printf '\nThe dependencies are in $GB_HOME/runtime/ (or GB_RUNTIME_DIR), shared between installations and outside the repository.\n'
 printf 'Existing browser: follow docs/GUIDE.md to reuse the authorized session.\n'

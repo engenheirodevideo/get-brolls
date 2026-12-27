@@ -11,7 +11,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import ROOT
 
 HOOK = ROOT / "scripts/pre-push.sh"
-TOOLS = ("bash", "git", "grep")
+TOOLS = ("bash", "git", "grep", "sed")
 
 
 @unittest.skipIf(os.name == "nt", "the hook is checked by the Unix jobs")
@@ -135,6 +135,29 @@ class PrePushHookTests(unittest.TestCase):
         self.commit("Footage\n")  # a later commit that removes the word does not take it out of the history
         self.receipt()
         self.assert_refused("a private word of this machine")
+
+    def test_a_private_word_that_only_a_merge_brings_stops_the_push(self):
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/private-words").write_text("acme studio\n", encoding="utf-8")
+        self.commit()
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("two\n")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "--no-commit", "topic")
+        self.commit("Footage of Acme Studio\n", "Merge the topic")
+        self.receipt()
+        self.assert_refused("a private word of this machine")
+
+    def test_a_private_list_that_grep_cannot_read_stops_the_push(self):
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/private-words").write_text("acme (studio\n", encoding="utf-8")
+        self.commit()
+        self.receipt()
+        self.assert_refused("a search failed")
+
+    def test_every_scan_reads_what_a_merge_changed(self):
+        for name in ("scripts/pre-push.sh", "scripts/check.sh", "scripts/check.ps1", ".github/workflows/test.yml"):
+            self.assertRegex((ROOT / name).read_text(encoding="utf-8"), r"--log-opts=\"?--remerge-diff ", name)
 
     def test_deleting_a_remote_branch_needs_no_check(self):
         self.commit()

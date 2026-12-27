@@ -14,11 +14,12 @@ assignees: ''
 
 ## Doctor output
 
-Paste the **full** output of `doctor` of the installation where the problem happened, even if another one is on the same machine: for the package, `getbrolls doctor`; for a clone or the plugin, `python3 <installation folder>/scripts/gb.py doctor` (on Windows, `python`). It has the skill version, Python, the origin of the installation (`install.origin`), pinned paths and the `summary` verdict.
+Run `doctor` of the installation where the problem happened, even if another one is on the same machine: for the package, `getbrolls doctor`; for a clone or the plugin, `python3 <installation folder>/scripts/gb.py doctor` (on Windows, `python`). Copy only the values below. The whole output has the folders of your machine, so do not paste it here.
 
-```json
-
-```
+- `get_brolls` and `python`:
+- `install.origin`:
+- `ready`:
+- The `item` names in `summary.missing`:
 
 ## Project log
 
@@ -34,10 +35,10 @@ Since 2.5.0 each project writes `brolls/getbrolls.log`. Paste the lines of the c
 2.
 3.
 
-Include the exact commands, without keys, signed URLs, cookies or client data.
+Include the exact commands, without keys, signed URLs, cookies, client data or the path of your folders (write `PROJECT` in their place).
 
 ## Expected result
 
 ## Actual result
 
-The full error message, if there is one. If the failure comes from a source, say whether the URL opens in the browser on the same machine.
+The full error message, if there is one, without the path of your folders. If the failure comes from a source, say whether the URL opens in the browser on the same machine.

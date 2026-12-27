@@ -14,7 +14,7 @@ You can still help a lot, and everyone who takes part follows the [Code of condu
 
 ## What is welcome
 
-- **Bug reports.** Open an [issue](https://github.com/engenheirodevideo/get-brolls/issues/new/choose) with your system, the version, the command you ran and what `getbrolls doctor` says. Leave out keys, cookies, signed URLs and client names.
+- **Bug reports.** Open an [issue](https://github.com/engenheirodevideo/get-brolls/issues/new/choose) with your system, the version, the command you ran and the verdict of `getbrolls doctor` (the template says which values). Leave out keys, cookies, signed URLs, client names and the paths of your machine.
 - **Suggestions and questions.** Open an issue and describe the video you are working on and what is missing. A clear description of the problem helps more than a patch.
 - **Security reports.** Send them in private, as [SECURITY](docs/SECURITY.md) explains. Never describe a flaw in a public issue.
 - **Plugins.** A new source, download route, command or exporter does not need a change here. Write it in your own repository, under the license you choose within the [additional permission for plugins](PLUGIN_EXCEPTION.md), and share it through a marketplace. Start with the [plugin quickstart](docs/PLUGIN_DEV_QUICKSTART.md).
