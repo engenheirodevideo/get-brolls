@@ -204,6 +204,30 @@ class DamagedOriginalTests(DeliveryCase):
         self.assertNotIn("your edit", message)
         self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
 
+    def test_a_name_that_another_clip_takes_may_hold_the_last_good_copy(self):
+        """The first clip left the plan with its original damaged or gone: the second one does not call it an edit."""
+        for missing in (False, True):
+            with self.subTest(missing=missing), patch.dict(os.environ, COPIES):
+                self.setUp()
+                self.same_beat("a", "b")
+                media = self.folder() / f"{self.folder().name}.mp4"
+                original = self.damage()
+                if missing:
+                    original.unlink()
+                _change_item(self.tmp, clip("a"), lambda c: c["output"].update(verified=False))
+                with self.assertLogs("getbrolls.delivery", "WARNING") as cm:
+                    message = self.refused()
+                kinds = {row["kind"] for row in Rows(cm).all("deliver_conflict")}
+                self.assertEqual({"clip_missing" if missing else "clip_changed"}, kinds)
+                self.assertIn("The clip brolls/clips/a.mp4 " + ("is missing" if missing else "changed"), message)
+                self.assertIn("is the intact copy", message)
+                self.assertNotRegex(message, SUGGESTS_DELETING)
+                self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
+                original.write_bytes(media.read_bytes())  # what the message says to do
+                _change_item(self.tmp, clip("a"), lambda c: c["output"].update(verified=True))
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected("a", "b"), self.left_behind())
+
     def test_an_edited_copy_of_a_damaged_original_is_kept_too(self):
         media = self.delivered_copy()
         media.write_bytes(b"the cut of the person")

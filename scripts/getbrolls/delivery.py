@@ -263,34 +263,64 @@ class _ClipMissingError(ValueError):
         )
 
 
-class _ClipChangedError(ValueError):
-    """The clip in the project is no longer the file that was collected, and the one in `entrega/` is another one.
+class _GoodCopyError(ValueError):
+    """The clip in the project is missing or changed, and the file in `entrega/` may be what is left of it.
 
     The original is the damaged one: the text never suggests deleting what may be the only good copy.
     """
 
-    def __init__(self, label, delivered, intact):
+    def __init__(self, label, delivered, intact, missing=False):
+        self.kind = "clip_missing" if missing else "clip_changed"
+        lost = "is missing" if missing else "changed after it was collected"
         what = "is the intact copy" if intact else "is different from it too (it may be your edit)"
         repair = f"copy it over `{label}`" if intact else f"put the collected file back in `{label}`"
-        self.note = f"the clip `{label}` changed after it was collected, and this file {what}: keep it, {repair}"
-        self.note += " and run `verify`"
+        self.note = f"the clip `{label}` {lost}, and this file {what}: keep it, {repair} and run `verify`"
         super().__init__(
-            f"The clip {label} changed after it was collected, and {delivered} {what}, so it was not touched. "
+            f"The clip {label} {lost}, and {delivered} {what}, so it was not touched. "
             f"Keep it, {repair} and run `verify`; then run `deliver` again."
         )
 
 
-def _why_different(ctx, c, source, dest, edited):
-    """The error for a `dest` that is not the clip: `edited`, unless it is the clip that is not what was collected."""
+def _good_copy(ctx, path, shown):
+    """`_GoodCopyError` when `path` is the intact copy of a clip that is missing or changed in the project, or `None`.
+
+    Of any item: a clip that left the plan may have its last good copy under a name that another clip takes.
+    """
     from .ledger import digest
 
+    try:
+        held = digest(path)
+    except OSError:
+        return None
+    for c in ctx.ledger.data["items"]:
+        output = c.get("output") or {}
+        if not output.get("path") or output.get("sha256") != held:
+            continue
+        try:
+            with logs.handled():
+                source = _clip_source(ctx, c)
+            missing = not strict_exists(source)
+            if missing or digest(source) != held:
+                return _GoodCopyError(_clip_label(ctx, c, source), shown, True, missing)
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def _why_different(ctx, c, source, dest, edited):
+    """The error for a `dest` that is not the clip: `edited`, unless it is a clip that is not what was collected."""
+    from .ledger import digest
+
+    good = _good_copy(ctx, dest, labels.shown(dest))
+    if good:
+        return good
     recorded = c["output"].get("sha256")
     try:
         if not recorded or digest(source) == recorded:
             return edited
-        return _ClipChangedError(_clip_label(ctx, c, source), labels.shown(dest), digest(dest) == recorded)
     except OSError:
         return edited
+    return _GoodCopyError(_clip_label(ctx, c, source), labels.shown(dest), False)
 
 
 def _clip_label(ctx, c, source):
@@ -359,8 +389,8 @@ def _deliver_materialize_item(ctx, group, c, names, sheet):
             kind = "clip_conflict"
         elif isinstance(exc, _ClipMissingError):
             kind = "clip_missing"
-        elif isinstance(exc, _ClipChangedError):
-            kind = "clip_changed"
+        elif isinstance(exc, _GoodCopyError):
+            kind = exc.kind
         else:
             kind = "foreign_file" if "it looks like your edit" in conflict else "io_error"
         logs.event(log, logging.WARNING, "deliver_conflict", beat=group["beat"] or "no_beat", kind=kind)
@@ -754,20 +784,6 @@ def _vanished_clip(ctx, c):
     return None if strict_exists(source) else _clip_label(ctx, c, source)
 
 
-def _damaged_clip(ctx, rel, c):
-    """The clip of `c`, relative to the project, when it changed and `rel` is its intact copy; otherwise `None`."""
-    from .ledger import digest
-
-    output = (c or {}).get("output") or {}
-    if not output.get("path") or not output.get("sha256"):
-        return None
-    try:
-        with logs.handled():
-            return _clip_label(ctx, c, _clip_source(ctx, c)) if digest(ctx.root / rel) == output["sha256"] else None
-    except (OSError, ValueError):
-        return None
-
-
 def _edited_orphan(ctx, rel, c):
     """(error message, reason for the README) of media of ours, outside the plan, that matches no clip.
 
@@ -776,8 +792,8 @@ def _edited_orphan(ctx, rel, c):
     neither of the two messages suggests deleting.
     """
     vanished = _vanished_clip(ctx, c)
-    damaged = None if vanished else _damaged_clip(ctx, rel, c)
-    kind = "clip_missing" if vanished else "clip_changed" if damaged else "foreign_file"
+    good = None if vanished else _good_copy(ctx, ctx.root / rel, (ctx.root / rel).as_posix())
+    kind = "clip_missing" if vanished else good.kind if good else "foreign_file"
     logs.event(log, logging.WARNING, "deliver_conflict", beat="orphan", kind=kind)
     if vanished:
         return (
@@ -785,9 +801,8 @@ def _edited_orphan(ctx, rel, c):
             f"({vanished}). This file may be the only copy, so it was not deleted. Copy it back to "
             f"{vanished} and run `verify`, or move it out of `entrega/`; then run `deliver` again."
         ), (f"the clip `{vanished}` is missing and this may be its only copy, so it was not deleted")
-    if damaged:
-        error = _ClipChangedError(damaged, (ctx.root / rel).as_posix(), True)
-        return str(error), error.note
+    if good:
+        return str(good), good.note
     return (
         f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any "
         "collected clip (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
