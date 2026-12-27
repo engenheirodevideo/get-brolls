@@ -224,7 +224,6 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for readme in (portuguese, english):
             self.assertIn("Bruno Moreira — Engenheiro de Vídeo", readme)
             self.assertIn("https://www.instagram.com/zbrunomoreira/", readme)
-            self.assertIn("<strong>Bruno Moreira (@zbrunomoreira)</strong></a>", readme)
             self.assertIn("img.shields.io/badge/Instagram-@zbrunomoreira-E4405F", readme)
             self.assertIn("[@zbrunomoreira](https://www.instagram.com/zbrunomoreira/)", readme)
         badges = (
@@ -235,26 +234,55 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "badge/agent-Codex-412991?style=flat-square",
             "badge/agent-Gemini%20CLI-4285F4?style=flat-square&logo=googlegemini",
             "badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram",
+            "github/actions/workflow/status/engenheirodevideo/get-brolls/codeql.yml?branch=main",
         )
         for readme in (portuguese, english):
             header = readme.split("</div>", 1)[0]
             for badge in badges:
                 self.assertIn(f"img.shields.io/{badge}", header)
             self.assertNotIn("badge/agents-", header)
+            self.assertNotIn("<br>\n    <img", header)
             self.assertNotIn("badge/platform-macOS%20", header)
+        author = "Bruno Moreira 🇧🇷 (@zbrunomoreira)"
+        profile = f'<a href="https://www.instagram.com/zbrunomoreira/"><strong>{author}</strong></a>'
+        for readme, credit in ((portuguese, "Criado por"), (english, "Created by")):
+            before_badges = readme.split("https://img.shields.io/", 1)[0]
+            self.assertIn(f"<p>{credit} {profile}</p>", before_badges)
+        guide = "https://engenheirodevideo.com.br/get-brolls/?"
+        self.assertIn(f'<a href="{guide}lang=en&amp;utm_source=github', english.split("</div>", 1)[0])
+        self.assertIn(f'<a href="{guide}utm_source=github', portuguese.split("</div>", 1)[0])
         community = (
             "https://engenheirodevideo.com.br/comunidade/"
             "?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls"
         )
         for readme, label in ((portuguese, "Comunidade"), (english, "Community")):
-            header = readme.split("</div>", 1)[0]
-            self.assertIn(f'<a href="{community}&amp;utm_content=topo">{label}</a>', header)
+            self.assertIn(f"[{label}]({community.replace('&amp;', '&')}&utm_content=autor)", readme)
             self.assertIn("https://www.instagram.com/engenheirodevideo/", readme)
-            self.assertIn("<strong>@engenheirodevideo</strong></a>", header)
+            self.assertIn("[@engenheirodevideo](https://www.instagram.com/engenheirodevideo/)", readme)
             self.assertIn(f'<a href="{community}&amp;utm_content=versao-comunidade">', readme)
             section = readme.split("## Versão da comunidade" if readme is portuguese else "## Community version")
             self.assertEqual(len(section), 2)
             self.assertIn("utm_content=versao-comunidade", section[1].split("\n## ", 1)[0])
+
+    def test_readme_headers_show_the_third_party_badges_in_order(self):
+        """The badge comes from the site itself; without the 100/100 score, a badge links to the report."""
+        portuguese = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
+        english = (ROOT / "README.md").read_text(encoding="utf-8")
+        expected = [
+            "https://skills.sh/b/engenheirodevideo/get-brolls",
+            "https://img.shields.io/badge/Skills%20Directory-Grade%20A%20100%2F100-16a34a?style=flat-square",
+            "https://img.shields.io/badge/Tested%20by%20Argusic-100%2F100-16a34a?style=flat-square",
+            "https://viralagent.si/badge/get-brolls/featured-light.svg",
+            "https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg",
+        ]
+        titles = ("Destaques e análises independentes", "Featured and independent analyses")
+        for readme, title in zip((portuguese, english), titles, strict=True):
+            header = readme.split("</div>", 1)[0]
+            own_badges, analyses = header.split(f"<strong>{title}</strong>", 1)
+            self.assertIn("badge/Instagram-@engenheirodevideo", own_badges)
+            block, _ = analyses.split("</p>", 1)
+            self.assertEqual(re.findall(r'<img src="([^"]+)"', block), expected)
+            self.assertLess(block.index(expected[-1]), block.index("https://dedupedai.com/best/content"))
 
     def test_the_old_english_readme_address_leads_to_the_main_page(self):
         """Pages already published point to `README.en.md#getting-started`: the address and the anchor stay valid."""
