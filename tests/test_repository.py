@@ -263,14 +263,14 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertEqual(len(section), 2)
             self.assertIn("utm_content=versao-comunidade", section[1].split("\n## ", 1)[0])
 
-    def test_readme_headers_show_the_official_third_party_badges(self):
-        """Imagem de análise independente vem do próprio site que avaliou, logo abaixo dos badges do projeto."""
+    def test_readme_headers_show_the_third_party_badges_in_order(self):
+        """O selo vem do próprio site; quando ele não mostra a nota 100/100, entra um badge com link ao laudo."""
         portuguese = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         english = (ROOT / "README.md").read_text(encoding="utf-8")
-        official = [
+        expected = [
             "https://skills.sh/b/engenheirodevideo/get-brolls",
-            "https://www.skillsdirectory.com/api/skills/engenheirodevideo-get-brolls-get-brolls/badge",
-            "https://argusic.com/badge/get-brolls.svg",
+            "https://img.shields.io/badge/Skills%20Directory-Grade%20A%20100%2F100-16a34a?style=flat-square",
+            "https://img.shields.io/badge/Tested%20by%20Argusic-100%2F100-16a34a?style=flat-square",
             "https://viralagent.si/badge/get-brolls/featured-light.svg",
             "https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg",
         ]
@@ -280,8 +280,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
             own_badges, analyses = header.split(f"<strong>{title}</strong>", 1)
             self.assertIn("badge/Instagram-@engenheirodevideo", own_badges)
             block, _ = analyses.split("</p>", 1)
-            self.assertEqual(re.findall(r'<img src="([^"]+)"', block), official)
-            self.assertLess(block.index(official[-1]), block.index("https://dedupedai.com/best/content"))
+            self.assertEqual(re.findall(r'<img src="([^"]+)"', block), expected)
+            self.assertLess(block.index(expected[-1]), block.index("https://dedupedai.com/best/content"))
 
     def test_the_old_english_readme_address_leads_to_the_main_page(self):
         """Páginas já publicadas apontam para `README.en.md#getting-started`: endereço e âncora continuam valendo."""
