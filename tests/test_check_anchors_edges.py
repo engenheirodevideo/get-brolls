@@ -120,7 +120,7 @@ class CheckTests(AnchorTreeCase):
     def test_links_of_the_readme_and_of_docs_into_the_manual_are_checked(self):
         self.put("docs/MANUAL.md", "# Manual\n\n[guide](GUIDE.md) [gone](SCHEMAS.md#x)\n")
         self.put("README.md", "[ok](docs/MANUAL.md#manual) [bad](docs/MANUAL.md#not-there)\n")
-        self.targets += [self.tmp / "README.md", self.tmp / "docs" / "MANUAL.md"]
+        self.targets.extend([self.tmp / "README.md", self.tmp / "docs" / "MANUAL.md"])
         with self.patched():
             problems = anchors.check()
         self.assertEqual(

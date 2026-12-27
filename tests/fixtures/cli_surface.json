@@ -3607,7 +3607,7 @@
       ]
     },
     "template": {
-      "help": "Old command for the recipes: list and show only name the new one (recipe); freeze has no replacement yet",
+      "help": "Old command for the recipes: list and show name the new one (recipe); freeze has no replacement yet",
       "options": [
         {
           "action": "_HelpAction",

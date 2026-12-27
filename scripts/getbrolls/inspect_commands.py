@@ -246,7 +246,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
     known = (source.get("media") or {}).get("duration_s")
     # A plugin route goes through `cache_direct_media`, which refuses the `fetch` route and says
     # the stage: the shortcut of the published duration only applies to the built-in sources.
-    published = isinstance(known, (int, float)) and not isinstance(known, bool) and known > 0
+    published = float(known) if isinstance(known, (int, float)) and not isinstance(known, bool) and known > 0 else None
     if source.get("provider") == "local" or (route_name(source) is None and published):
         # The source already published the duration in the metadata (Commons sends it in `imageinfo`):
         # downloading the whole file only to measure what is already known cost tens of MB
@@ -256,7 +256,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
             "local_copy": None,
             "url": url or source.get("source_url") or source.get("media_url"),
             "title": source.get("title"),
-            "duration_s": float(known) if published else None,
+            "duration_s": published,
             "chapters": [],
             "subtitle_langs": [],
             "subtitle_langs_total": 0,
