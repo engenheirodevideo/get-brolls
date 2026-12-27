@@ -414,8 +414,9 @@ class _Ends:  # pylint: disable=too-few-public-methods
 def outside(value) -> str:
     """`value` (a line of the log or of diagnostics.jsonl, already through `text`) with each absolute path that
     no known folder held replaced by `<folder outside the project>/#<hash>.<ext>`: in the log, neither the
-    outside folder nor the name stays (`docs/CLI_CONTRACT.md`). The final punctuation comes back after it. The replacement
-    can make the text longer (`/a` becomes `<folder outside the project>/#…`): the result passes the limit again."""
+    outside folder nor the name stays (`docs/CLI_CONTRACT.md`). The final punctuation comes back after it. The
+    replacement can make the text longer (`/a` becomes `<folder outside the project>/#…`): the result passes the limit
+    again."""
 
     def encoded(found):
         decoded = _decoded_path(found.group(0))
