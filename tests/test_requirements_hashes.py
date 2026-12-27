@@ -51,6 +51,18 @@ class BootstrapPinTests(unittest.TestCase):
         self.assertEqual((2, 2), (len(hashes), len(set(hashes))), hashes)
 
 
+class UpdateRecipeTests(unittest.TestCase):
+    def test_the_requirements_files_name_the_document_that_has_the_recipe(self):
+        for name in ("requirements.in", "requirements.txt"):
+            lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+            comments = " ".join(line.lstrip("# ") for line in lines if line.startswith("#"))
+            with self.subTest(file=name):
+                documents = re.findall(r"regenerate (?:from the repository root )?as (\S+\.md) says", comments)
+                self.assertEqual(1, len(documents), documents)
+                recipe = (ROOT / documents[0]).read_text(encoding="utf-8")
+                self.assertIn("uv pip compile --universal --generate-hashes", recipe, documents[0])
+
+
 def build_wheel(folder, project, modules, script=None):
     """Minimal pure wheel `<project>-1.0-py3-none-any.whl` with one `__init__.py` per module and, if asked, the
     `yt-dlp` executable (a console script that pip generates) answering `script`; return the sha256 of the file."""
