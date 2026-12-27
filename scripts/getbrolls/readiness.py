@@ -1,9 +1,6 @@
 """What `doctor` and `setup --check` probe: required and optional executables, pins, installation data
 and the human verdict. There is only one probe (`readiness_probe`), so that both give the same `ready`."""
 
-# pylint: disable=fixme
-# `fixme`: no comment here is an open task; it covered an earlier wording that pylint read as a task mark.
-
 import os
 import re
 import shutil
