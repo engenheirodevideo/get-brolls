@@ -2,6 +2,7 @@
 
 from . import labels
 from .queue import summary_line as queue_summary_line
+from .review import _has_preview, _is_plugin_candidate, _plugin_nothing_seen
 
 # Stages of the flow, in the order collection → review → delivery, with singular and plural.
 STATUS_STAGES = (
@@ -14,9 +15,6 @@ STATUS_STAGES = (
     ("delivered", "item delivered", "items delivered"),
     ("verified", "item verified", "items verified"),
 )
-
-
-PREVIEW_ARTIFACTS = ("gif_path", "contact_sheet_path", "poster_path")
 
 
 # Storyboard published with no preview at all: the page opens, but there is nothing to decide.
@@ -301,16 +299,6 @@ def summary_next(do, state):
     return by_step.get(step) or do.get("why")
 
 
-def _has_preview(c):
-    return any((c.get("preview") or {}).get(key) for key in PREVIEW_ARTIFACTS)
-
-
-def _is_plugin_candidate(c):
-    from .providers import BUILTIN_CAPABILITIES
-
-    return c.get("provider") not in BUILTIN_CAPABILITIES
-
-
 def _plugin_reference_note(c):
     """Extra sentence in the summary of `preview --reference-only` for a plugin candidate that
     has no image: it says whether the source sent no thumbnail or the thumbnail did not download."""
@@ -326,13 +314,6 @@ def _plugin_reference_note(c):
         " No reference image: the plugin's source did not send a thumbnail (poster_url), "
         "so there is nothing to show to the person."
     )
-
-
-def _plugin_nothing_seen(c):
-    """Plugin candidate with nothing that the person could have seen: no local
-    preview, no `poster_url` and no `embed_url`. A built-in source never gets here."""
-    preview = c.get("preview") or {}
-    return _is_plugin_candidate(c) and not (_has_preview(c) or preview.get("poster_url") or preview.get("embed_url"))
 
 
 def _refuse_blind_plugin_approval(c):

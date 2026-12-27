@@ -10,10 +10,11 @@ import hashlib
 import json
 import logging
 import re
+from datetime import datetime
 from pathlib import Path
 
 from . import _paths, json_read, logs
-from .models import approve, now, pending_approval, rejected_output, shown_review, signature
+from .models import approve, change_asked, now, pending_approval, reject, shown_review, signature
 from .sdk import jsonschema, schemas
 
 _log = logs.get(__name__.rsplit(".", 1)[-1])
@@ -26,6 +27,77 @@ EPOCH_FIELDS = ("status", "by", "at", "revision")
 
 # What the page can say about a shot.
 DECISION_STATES = ("pending", "approved", "changes", "alternative", "rejected")
+
+
+PREVIEW_ARTIFACTS = ("gif_path", "contact_sheet_path", "poster_path")
+
+
+def _has_preview(c):
+    return any((c.get("preview") or {}).get(key) for key in PREVIEW_ARTIFACTS)
+
+
+def _is_plugin_candidate(c):
+    from .providers import BUILTIN_CAPABILITIES
+
+    return c.get("provider") not in BUILTIN_CAPABILITIES
+
+
+def _plugin_nothing_seen(c):
+    """Plugin candidate with nothing that the person could have seen: no local
+    preview, no `poster_url` and no `embed_url`. A built-in source never gets here."""
+    preview = c.get("preview") or {}
+    return _is_plugin_candidate(c) and not (_has_preview(c) or preview.get("poster_url") or preview.get("embed_url"))
+
+
+def approval_gate(c, rules, *, bulk, by_id):
+    """Why this candidate cannot be approved now, or None if it can.
+
+    A single gate for `approve --candidate ID`, for the batch (`--all`, several IDs) and for a decision that comes
+    from the Storyboard (`import-review`, which decides shot by shot, like a single ID): with nothing that the
+    person has seen, with no preview, blocked by the rules or with no range, the approval is not valid on any
+    path. `bulk` says whether the item comes in a batch; `by_id`, whether the person named it by ID (`--candidate`,
+    once or several times). Three differences are there on purpose:
+
+    - in a batch only the preview written to disk counts; with a single ID, the thumbnail or the
+      embed that a plugin source showed counts too (`docs/SDK.md`);
+    - an approved item is left out of the batch, so that the batch does not sign again what is already valid;
+    - a rejected item, or one with a change request that nobody answered yet, is left out only of `--all`: the
+      explicit ID, one or several, can approve it, and the batch without IDs never approves what the person
+      dropped or sent back.
+    """
+    from .rules import allowed
+
+    status = (c.get("approval") or {}).get("status")
+    checks = [
+        (_plugin_nothing_seen(c), "the plugin's source has nothing to show (no preview, poster_url or embed_url)"),
+        (
+            not _has_preview(c) and (bulk or not _is_plugin_candidate(c)),
+            "it has no preview; run preview first",
+        ),
+        (rules is not None and not allowed(c, rules), "it is blocked by your current rules"),
+    ]
+    if not by_id:
+        checks.append((status == "rejected", "it was rejected by a human decision"))
+        checks.append(
+            (change_asked(c), "the person asked for a change in it; make the change, or approve it by its ID")
+        )
+    if bulk:
+        checks.append(
+            (
+                status == "approved" and c["approval"].get("signature") == signature(c),
+                "it already has a valid approval for this range",
+            )
+        )
+    checks.append(
+        (
+            c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image",
+            "it has no chosen range; run preview --start and --end",
+        )
+    )
+    for skip, reason in checks:
+        if skip:
+            return reason
+    return None
 
 
 def _digest(parts):
@@ -254,6 +326,34 @@ def _check_item_identity(item, seen):
         )
 
 
+def _on_this_version(item, c):
+    """Was the page made after the last decision on record about this shot, as far as its epoch says?"""
+    # In the middle, the epoch that a page of 2.6.5 has for a shot rejected in the chat.
+    return item.get("reviewEpoch") in (review_epoch(c), _digest(_epoch_parts(c)), legacy_review_epoch(c))
+
+
+def _instant(value):
+    """`value` (an ISO text with its time zone) as a time that can be compared; `None` for anything else."""
+    try:
+        found = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return found if found.tzinfo else None
+
+
+def _before_a_rejection_of_265(item, c):
+    """Can the decision be older than a rejection that the epoch does not show?
+
+    Up to 2.6.5 a rejection made in the chat wrote its time only in `rejection`, so a file saved before a second one
+    still has the epoch of the record. There, only the time of the decision tells which one is newer; without that
+    time (the page of 2.6.5 forgot it when it was loaded again) the rejection stays, and the person decides again."""
+    rejected_at = (c.get("rejection") or {}).get("at")
+    if not rejected_at or c["approval"].get("at") == rejected_at:
+        return False
+    rejected, decided = _instant(rejected_at), _instant(item.get("updatedAt"))
+    return rejected is None or decided is None or decided < rejected
+
+
 def _stale_item_skip(item, c):
     """`(reason, detail)` if the decision no longer holds for the current shot; otherwise `None`."""
     if item.get("signature") != signature(c):
@@ -262,8 +362,7 @@ def _stale_item_skip(item, c):
             "Shot " + c["id"] + " changed after you decided (range or source). "
             "Run `review` again and decide this one again.",
         )
-    # In the middle, the epoch that a page of 2.6.5 has for a shot rejected in the chat.
-    if item.get("reviewEpoch") in (review_epoch(c), _digest(_epoch_parts(c)), legacy_review_epoch(c)):
+    if _on_this_version(item, c) and not _before_a_rejection_of_265(item, c):
         return None
     # The same decision, and it was an import that recorded it: this file, or another save of the same page.
     if item.get("state") in DECISION_STATES and _fields(item) == _fields(c.get("review") or {}) == _fields(
@@ -364,22 +463,18 @@ def _apply_decision(c, state, by, rules):
 
         if rules is not None and not allowed(c, rules):
             return ("invalid_item", "Shot " + c["id"] + " is blocked by your current rules.")
-        try:
-            approve(c, by, "storyboard")
-        except ValueError as exc:
-            # The page offers Approve on every shot, even on one that was never previewed: only that one waits.
+        # The page offers Approve on every shot, even on one that was never previewed: only that one waits.
+        reason = approval_gate(c, rules, bulk=False, by_id=True)
+        if reason is not None:
             return (
                 "invalid_item",
-                "Shot " + c["id"] + f" was not approved. {exc} "
-                "Run `preview` on this shot, then `review`, and decide it on the new page.",
+                "Shot " + c["id"] + f" was not approved: {reason}. "
+                "After the preview, run `review` and decide this shot on the new page.",
             )
+        approve(c, by, "storyboard")
     elif state == "rejected":
         # Same transition as the CLI `reject` command, recorded with the reviewer.
-        c["approval"] = {"status": "rejected", "by": by, "at": now(), "revision": None}
-        c["state"] = "rejected"
-        # Same reset as `commands.mark_rejected`: an already-fetched candidate must
-        # stop counting as delivered/verified once rejected here too.
-        c["output"] = rejected_output(c)
+        reject(c, by)
     else:
         c["approval"] = pending_approval()
         # The reason of a rejection goes away with it, as in `invalidate_approval`.

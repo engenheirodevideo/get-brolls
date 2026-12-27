@@ -35,11 +35,12 @@ def _review_payload(page):
 
 
 def project_with(folder, *names):
-    """One candidate per name, with a range set and no preview."""
+    """One candidate per name, with a range set and a preview."""
     ledger = Ledger(folder)
     for name in names:
         c = candidate("local", name, "Synthetic")
         set_segment(c, 0, 1)
+        c["preview"]["poster_path"] = "previews/shot.jpg"
         ledger.add(c)
     ledger.save("fixture")
     return ledger

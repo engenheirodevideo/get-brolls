@@ -36,6 +36,7 @@ def _ledger(folder, *names):
     for name in names:
         c = candidate("local", name, "Synthetic")
         set_segment(c, 0, 1)
+        c["preview"]["poster_path"] = "previews/shot.jpg"
         ledger.add(c)
     return ledger
 

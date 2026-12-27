@@ -221,6 +221,7 @@ class ApproveClearsStaleRejectionTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "y", "Reject then approve via review")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
 
@@ -354,6 +355,7 @@ class LatestReviewFileTieBreakTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "one", "Synthetic")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
 
@@ -491,6 +493,7 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "one", "Synthetic")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
             path = _save_review(ledger, self._payload(ledger), "20260918-100000.json")

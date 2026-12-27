@@ -314,6 +314,7 @@ class ImportReviewLoggingTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "z", "Synthetic")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
 

@@ -309,7 +309,7 @@ as the project marker and must not go down into `broll/` or `analysis/`.
 
 | File | Role |
 |---|---|
-| `brolls/events.jsonl` | History of the manifest: one line per write (transaction). Append only; the recovery of an interrupted write uses it to check what already went in. |
+| `brolls/events.jsonl` | History of the manifest: one line per write (transaction). Append only; the recovery of an interrupted write uses it to check what already went in. When a write takes away or replaces an approval, its line keeps the old one in `replaced_approval` (name, words, channel and date). |
 | `brolls/roteiro-reviews.jsonl` | Human reviews of the script (who, channel, words, reviewed sha256). Append only. |
 | `brolls/diagnostics.jsonl` | One audit event per command in the project (success or error), with traceback and `repr` redacted when there is an error. Private: it also keeps text of the project, such as names of people, titles and lines of the script. A read-only command does not create the folder just for this. Without a project, `$GB_HOME/diagnostics.jsonl`, with errors only. |
 | `brolls/getbrolls.log` | App log in `key=value`, one line per event, with rotation. It never carries a machine path or text from the script; warnings are logged only by their code. `GB_LOG_LEVEL` controls the level. `init` and `migrate` on a project without `brolls/` turn the log on only after they create the folder. |
