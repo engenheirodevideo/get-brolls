@@ -296,6 +296,16 @@ def _decision_fields_skip(c, state, comment, suggestion):
     return None
 
 
+def _left_pending(c, state, comment, suggestion):
+    """True if the person did not touch the shot: still pending, with the comment and link already stored."""
+    stored = c.get("review") or {}
+    return (
+        (state, c["approval"]["status"], stored.get("state", "pending")) == ("pending", "pending", "pending")
+        and comment == stored.get("comment", "")
+        and suggestion == stored.get("suggestion", "")
+    )
+
+
 def _apply_decision(c, state, by, rules):
     """Apply the valid decision to `c`; return `(reason, detail)` if the rules block it, otherwise `None`."""
     if state == "approved":
@@ -377,7 +387,9 @@ def import_review(ledger, file, by, rules=None):
         comment = item.get("comment", "")
         suggestion = item.get("suggestion", "")
         skip = _stale_item_skip(item, c) or _decision_fields_skip(c, state, comment, suggestion)
-        if skip is None:
+        # An untouched shot stays exactly as it is: a new review would change its epoch, and the page
+        # that is still open could not save a decision for it afterwards.
+        if skip is None and not _left_pending(c, state, comment, suggestion):
             c["review"] = {
                 "state": state,
                 "comment": comment,

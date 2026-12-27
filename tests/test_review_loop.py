@@ -160,5 +160,54 @@ class PartialImportTests(unittest.TestCase):
             self.assertEqual(before, ledger.path.read_bytes())
 
 
+class SecondSaveFromTheSamePageTests(unittest.TestCase):
+    """The page stays open after an import: what was still pending is decided and saved again."""
+
+    def decided(self, payload, **states):
+        copied = json.loads(json.dumps(payload))
+        for item in copied["items"]:
+            item["state"] = states.get(item["id"].partition(":")[2], "pending")
+            item.update({"comment": "", "suggestion": ""})
+        return copied
+
+    def test_the_shots_left_pending_in_the_first_save_are_imported_from_the_second(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one", "two", "three")
+            page = exported(ledger, "pending")
+            first = save_review(ledger, self.decided(page, one="approved"), "20260917-120000.json")
+            self.assertEqual(3, import_review(ledger, first, "reviewer")["imported"])
+            second = save_review(
+                ledger, self.decided(page, one="approved", two="approved", three="rejected"), "20260917-130000.json"
+            )
+            result = import_review(ledger, second, "reviewer")
+            self.assertEqual(2, result["imported"])
+            self.assertEqual(["local:one"], [entry["id"] for entry in result["skipped"]])
+            states = {c["id"]: c["approval"]["status"] for c in Ledger(folder).data["items"]}
+            self.assertEqual({"local:one": "approved", "local:two": "approved", "local:three": "rejected"}, states)
+
+    def test_an_untouched_pending_shot_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one")
+            before = json.dumps(ledger.data["items"][0], sort_keys=True)
+            path = save_review(ledger, self.decided(exported(ledger)))
+            self.assertEqual(1, import_review(ledger, path, "reviewer")["imported"])
+            self.assertEqual(before, json.dumps(ledger.data["items"][0], sort_keys=True))
+
+    def test_going_back_to_pending_or_adding_a_comment_is_still_recorded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one", "two")
+            asked = exported(ledger, "changes")
+            for item in asked["items"]:
+                item["comment"] = "Another angle"
+            import_review(ledger, save_review(ledger, asked), "reviewer")
+            undone = exported(ledger, "pending")
+            for item in undone["items"]:
+                item.update({"comment": "Another angle", "suggestion": ""})
+            undone["items"][1]["comment"] = "No longer needed"
+            import_review(ledger, save_review(ledger, undone, "20260917-130000.json"), "reviewer")
+            reviews = [(c["review"]["state"], c["review"]["comment"]) for c in ledger.data["items"]]
+            self.assertEqual([("pending", "Another angle"), ("pending", "No longer needed")], reviews)
+
+
 if __name__ == "__main__":
     unittest.main()
