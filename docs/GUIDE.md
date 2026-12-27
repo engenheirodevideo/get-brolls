@@ -80,9 +80,13 @@ Install Python, FFmpeg, curl and Node with the system's package manager. On macO
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first: open a new terminal and check with `python3 --version`.
+Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first. Homebrew's regular `ffmpeg` is built without libfreetype, so it has no `drawtext`, and reinstalling it changes nothing. `ffmpeg-full` has the filter, but Homebrew does not put it on the `PATH`: the last line does. Open a new terminal and check with `python3 --version`.
+
+The answer about `drawtext` stays in `~/.cache/getbrolls/drawtext-*.json` (or in `$GB_CACHE_DIR`). If `doctor` ran before you changed FFmpeg, delete those files and run it again.
 
 Inside the `get-brolls/` skill folder:
 

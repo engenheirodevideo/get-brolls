@@ -210,9 +210,11 @@ macOS (Homebrew). On a Mac without Homebrew, install it first with the official 
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first: open a new terminal and check with `python3 --version`.
+Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first. Homebrew's regular `ffmpeg` comes without `drawtext`; the last two lines install the build that has it and put it first on the `PATH`. Open a new terminal and check with `python3 --version`.
 
 Windows (winget, PowerShell 5.1 is enough):
 
@@ -304,7 +306,7 @@ python scripts/gb.py doctor
 
 It is ready when `doctor` answers `ready: true` and exits with `0`. When something is missing, it exits with `4` and lists it in `summary.missing`, each item with the command that fixes it.
 
-With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype: on macOS, `brew reinstall ffmpeg`.
+With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype. On macOS, run the two `ffmpeg-full` lines of [step 0](#0-install-the-whole-stack) and open a new terminal; reinstalling the regular `ffmpeg` does not bring the filter. `doctor` remembers the earlier answer: delete the `drawtext-*.json` files in `~/.cache/getbrolls/` and run it again.
 
 ### First B-roll in 5 minutes
 

@@ -210,9 +210,11 @@ macOS (Homebrew). Num Mac sem o Homebrew, instale-o antes com o comando oficial 
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-O `python@3.14` do Homebrew só põe `python3.14` no `PATH`; a segunda linha põe o `python3` dele na frente: abra um terminal novo e confira com `python3 --version`.
+O `python@3.14` do Homebrew só põe `python3.14` no `PATH`; a segunda linha põe o `python3` dele na frente. O `ffmpeg` comum do Homebrew vem sem `drawtext`; as duas últimas linhas instalam a versão completa, que tem o filtro, e a põem na frente no `PATH`. Abra um terminal novo e confira com `python3 --version`.
 
 Windows (winget, PowerShell 5.1 já serve):
 
@@ -304,7 +306,7 @@ O `--check` só confere os pré-requisitos. O instalador chama o `setup`, que in
 
 Está pronto quando o `doctor` responde `ready: true` e sai com `0`. Faltando algo, ele sai com `4` e lista o que falta em `summary.missing`, cada item com o comando que resolve.
 
-Com a stack inteira, o `doctor` também mostra `contact_sheet.labels: true`. Se aparecer `drawtext` em `summary.optional`, o seu FFmpeg veio sem libfreetype: no macOS, `brew reinstall ffmpeg`.
+Com a stack inteira, o `doctor` também mostra `contact_sheet.labels: true`. Se aparecer `drawtext` em `summary.optional`, o seu FFmpeg veio sem libfreetype. No macOS, rode as duas linhas do `ffmpeg-full` do [passo 0](#0-instale-a-stack-inteira) e abra um terminal novo; reinstalar o `ffmpeg` comum não traz o filtro. O `doctor` guarda a resposta anterior: apague os arquivos `drawtext-*.json` de `~/.cache/getbrolls/` e rode de novo.
 
 ### Primeiro B-roll em 5 minutos
 
