@@ -14,7 +14,7 @@ from getbrolls import __version__, _paths, install_report
 from getbrolls.bootstrap_messages import MIN_NODE_MAJOR
 from getbrolls.cli_parser import parse_args
 
-READMES = ("README.md", "README.en.md")
+READMES = ("README.pt-BR.md", "README.md")
 FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 # O que muda de um README para o outro dentro dos blocos de comando: só os marcadores de lugar.
 PLACEHOLDERS = (
@@ -233,7 +233,7 @@ class SlashCommandTests(unittest.TestCase):
                 self.assertIn(name, names, f"{relative}: /get-brolls:{name}")
 
     def test_the_chat_only_path_uses_the_plugin_skill_name(self):
-        for name, heading in (("README.md", "### Só pelo chat"), ("README.en.md", "### Chat only")):
+        for name, heading in (("README.pt-BR.md", "### Só pelo chat"), ("README.md", "### Chat only")):
             readme = _read(name)
             section = readme[readme.index(heading) : readme.index("\n## ", readme.index(heading))]
             self.assertIn("`/get-brolls:get-brolls ", section, name)

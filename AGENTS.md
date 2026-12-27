@@ -30,7 +30,7 @@ Este arquivo é o índice central para agentes e contribuidores: tudo que um age
 | Contribuir (descrever a mudança, testes, lint e tipos) | [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | Segurança, egress e dados privados | [SECURITY.md](docs/SECURITY.md) |
 | Licença | [LICENSE](LICENSE) (AGPL-3.0-only), [NOTICE](NOTICE), [PLUGIN_EXCEPTION.md](PLUGIN_EXCEPTION.md), [TRADEMARKS.md](TRADEMARKS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). |
-| Visão do produto e primeiro uso | [README.md](README.md) · [README.en.md](README.en.md) |
+| Visão do produto e primeiro uso | [README.md](README.md) (inglês) · [README.pt-BR.md](README.pt-BR.md) |
 | Regras editoriais e configuração do projeto | [RULES.md](docs/RULES.md) · [.env.example.pt-BR](.env.example.pt-BR) ([English](.env.example)) |
 
 Os roteadores por agente ([CLAUDE.md](CLAUDE.md) e [GEMINI.md](GEMINI.md)) apontam para este mapa; as regras de manutenção do repositório continuam nas seções abaixo.

@@ -12,11 +12,11 @@ escreve, numa passada só, a versão nova em:
 - `.claude-plugin/plugin.json` (`version`);
 - `.claude-plugin/marketplace.json` (`plugins[0].version`);
 - `SKILL.md` (`metadata.version` e `metadata.updated`);
-- `README.md` / `README.en.md` (badge: URL e `alt`);
+- `README.pt-BR.md` / `README.md` (badge: URL e `alt`);
 - `docs/QUALITY.md` (título `# Qualidade e evidências — GET B-ROLLS <v>`);
 - `docs/MANUAL.md` (linha `Versão <v>.` do começo);
-- as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.md`,
-  `README.en.md`, `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`,
+- as referências de instalação presas à versão: `#v<v>` do plugin e `--branch v<v>` do clone em `README.pt-BR.md`,
+  `README.md`, `AGENTS.md`, `docs/GUIDE.md` e `docs/MANUAL.md`,
   o `requires = "==<v>"` do exemplo do `docs/GUIDE.md` e a saída
   `getbrolls <v> (Python …` de exemplo do `docs/MANUAL.md`;
 - `schemas/*.schema.json` (`$id` de cada schema publicado, apontando para a tag
@@ -192,7 +192,7 @@ def _write_skill_md(root: Path, version: str, date_str: str) -> None:
     _write(path, text)
 
 
-# -- README.md / README.en.md --------------------------------------------
+# -- README.pt-BR.md / README.md --------------------------------------------
 
 _BADGE_URL_RE = re.compile(r"(badge/version-)\d+\.\d+\.\d+(-blue)")
 
@@ -220,19 +220,19 @@ def _write_readme(path: Path, version: str, alt_word: str) -> None:
 
 
 def _check_readme_pt(root: Path, version: str) -> bool:
-    return _check_readme(root / "README.md", version, "Vers[ãa]o")
+    return _check_readme(root / "README.pt-BR.md", version, "Vers[ãa]o")
 
 
 def _write_readme_pt(root: Path, version: str, _date_str: str) -> None:
-    _write_readme(root / "README.md", version, "Versão")
+    _write_readme(root / "README.pt-BR.md", version, "Versão")
 
 
 def _check_readme_en(root: Path, version: str) -> bool:
-    return _check_readme(root / "README.en.md", version, "Version")
+    return _check_readme(root / "README.md", version, "Version")
 
 
 def _write_readme_en(root: Path, version: str, _date_str: str) -> None:
-    _write_readme(root / "README.en.md", version, "Version")
+    _write_readme(root / "README.md", version, "Version")
 
 
 # -- docs/QUALITY.md --------------------------------------------------
@@ -298,8 +298,8 @@ _REFERENCE_PATTERNS = {
 }
 # Cada arquivo e as referências que ele tem de trazer (todas as ocorrências valem a versão).
 REFERENCE_FILES = {
+    "README.pt-BR.md": ("plugin", "clone"),
     "README.md": ("plugin", "clone"),
-    "README.en.md": ("plugin", "clone"),
     "AGENTS.md": ("plugin",),
     "docs/GUIDE.md": ("plugin", "clone", "requires"),
     "docs/MANUAL.md": ("plugin", "clone", "saida"),
@@ -493,8 +493,8 @@ TARGETS: list[Target] = [
         _write_marketplace_json,
     ),
     Target("SKILL.md", _check_skill_md, _write_skill_md),
-    Target("README.md", _check_readme_pt, _write_readme_pt),
-    Target("README.en.md", _check_readme_en, _write_readme_en),
+    Target("README.pt-BR.md", _check_readme_pt, _write_readme_pt),
+    Target("README.md", _check_readme_en, _write_readme_en),
     Target("docs/QUALITY.md", _check_quality_md, _write_quality_md),
     Target("docs/MANUAL.md", _check_manual_md, _write_manual_md),
     *reference_targets(),

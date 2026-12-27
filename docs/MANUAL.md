@@ -49,7 +49,7 @@ Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** vira cor
 
 ## Instalar
 
-São três jeitos. O passo a passo completo, com a lista de ferramentas do sistema (Python 3.11 a 3.14, recomendado 3.13 ou 3.14; FFmpeg, Node 22+, curl, Git) e o jeito de conseguir o `uv`, está no [README](../README.md#comece-aqui).
+São três jeitos. O passo a passo completo, com a lista de ferramentas do sistema (Python 3.11 a 3.14, recomendado 3.13 ou 3.14; FFmpeg, Node 22+, curl, Git) e o jeito de conseguir o `uv`, está no [README](../README.pt-BR.md#comece-aqui).
 
 **No Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.4`, depois `/plugin install get-brolls@engenheirodevideo` e `/get-brolls:get-brolls-setup`. Nada mais: o agente roda os comandos por você.
 
@@ -63,7 +63,7 @@ getbrolls doctor
 
 O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Para só experimentar, sem instalar o comando de forma permanente, `npx getbrolls <comando>` precisa apenas do `uvx` (que vem com o `uv`) no `PATH`: o `uvx` baixa o pacote e o guarda em cache e, se faltar, baixa também o Python, e o `setup` guarda o runtime em `$GB_HOME`; para o uso diário, prefira a instalação acima.
 
-**Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.md#como-skill-codex-claude-code-e-outros-agentes).
+**Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.pt-BR.md#como-skill-codex-claude-code-e-outros-agentes).
 
 - Em todo este manual, o comando é `getbrolls …`. Num clone, sem instalar o pacote, `python3 scripts/gb.py …` roda os mesmos comandos (no Windows, `python scripts/gb.py …`; de outra pasta, use o caminho absoluto de `scripts/gb.py`).
 - **`getbrolls: command not found` depois de instalar?** Rode `uv tool update-shell` (ou `pipx ensurepath`), abra um terminal novo e confira com `getbrolls --version`.

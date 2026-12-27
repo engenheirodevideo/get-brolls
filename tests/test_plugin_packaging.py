@@ -70,7 +70,7 @@ class PluginManifestTests(unittest.TestCase):
             str(path.relative_to(ROOT)) for path in documents if stale.search(path.read_text(encoding="utf-8"))
         ]
         self.assertEqual([], offenders, "nome novo do plugin em: " + ", ".join(offenders))
-        for name in ("README.md", "README.en.md", "docs/GUIDE.md"):
+        for name in ("README.pt-BR.md", "README.md", "docs/GUIDE.md"):
             self.assertIn("/plugin install get-brolls@engenheirodevideo", (ROOT / name).read_text(encoding="utf-8"))
 
 

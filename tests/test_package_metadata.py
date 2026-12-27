@@ -89,7 +89,7 @@ class ProjectMetadataTests(unittest.TestCase):
 
 
 class InstallDocsTests(unittest.TestCase):
-    DOCS = ("README.md", "README.en.md", "docs/GUIDE.md", "docs/MANUAL.md")
+    DOCS = ("README.pt-BR.md", "README.md", "docs/GUIDE.md", "docs/MANUAL.md")
 
     def read(self, relative):
         return (ROOT / relative).read_text(encoding="utf-8")
@@ -105,7 +105,7 @@ class InstallDocsTests(unittest.TestCase):
                 self.assertIn(command, text, f"{relative}: {command}")
 
     def test_the_plugin_and_clone_routes_stay_documented_on_the_release_tag(self):
-        for relative in ("README.md", "README.en.md", "docs/GUIDE.md"):
+        for relative in ("README.pt-BR.md", "README.md", "docs/GUIDE.md"):
             text = self.read(relative)
             self.assertRegex(text, r"/plugin marketplace add engenheirodevideo/get-brolls#v\d+\.\d+\.\d+", relative)
             self.assertRegex(text, r"git clone --branch v\d+\.\d+\.\d+ --depth 1", relative)

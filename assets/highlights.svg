@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 823 1146" width="823" height="1146" role="img" aria-label="O melhor da 2.6: uma pasta por cliente, moldes, roteiro, material como dado, aprovação no navegador, clipes com origem, contrato para agentes e registro de cada comando">
+  <defs>
+    <pattern id="dots3" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.2" fill="#ffffff" fill-opacity="0.06"/>
+    </pattern>
+    <marker id="arr3" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8a8477"/>
+    </marker>
+  </defs>
+  <style>
+    .mono{font-family:'SF Mono',SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
+    .n{font-family:'SF Mono',SFMono-Regular,ui-monospace,Menlo,Consolas,monospace;font-size:14px;font-weight:700;fill:#faf6ee;text-anchor:middle}
+    .t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-weight:700;font-size:18px;fill:#1c1917;text-anchor:middle}
+    .tw{fill:#fff}
+    .s{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;fill:#44403c;text-anchor:middle}
+    .sw{fill:#fff7ed}
+    .ln{stroke:#8a8477;stroke-width:1.8;fill:none}
+    .red{stroke:#c2410c;stroke-width:1.6;fill:none;stroke-dasharray:6 5}
+  </style>
+  <rect x="0" y="0" width="823" height="1146" fill="#141210"/>
+  <rect x="0" y="0" width="823" height="58" fill="#1c1917"/>
+  <text class="mono" x="36" y="35" font-size="12" fill="#ffffff">GET B-ROLLS / O MELHOR DA 2.6</text>
+  <text class="mono" x="787" y="35" font-size="12" fill="#ffffff" text-anchor="end">Do cliente à entrega ↓</text>
+  <rect x="18" y="76" width="787" height="1034" fill="url(#dots3)"/>
+  <rect x="221" y="90" width="380" height="80" rx="14" fill="#f4511e" stroke="#c2410c"/>
+  <text class="t tw" x="411" y="124">Aponte seus clientes para o agente</text>
+  <text class="s sw" x="411" y="148">Claude Code, Codex, Gemini CLI ou outro agente</text>
+  <path class="ln" d="M411 170 V214" marker-end="url(#arr3)"/>
+  <rect x="221" y="236" width="380" height="100" rx="14" fill="#f0a175" stroke="#d97d4a"/>
+  <circle cx="411" cy="236" r="15" fill="#1c1917" stroke="#d97d4a" stroke-width="2"/>
+  <text class="n" x="411" y="241">1</text>
+  <text class="t" x="411" y="274">Uma pasta organizada por cliente</text>
+  <text class="s" x="411" y="298">Marca, lettering, sons, trilhas e imagens,</text>
+  <text class="s" x="411" y="316">mais todos os vídeos dele</text>
+  <path class="ln" d="M411 336 V366"/>
+  <path class="ln" d="M158 366 H664"/>
+  <path class="ln" d="M158 366 V396" marker-end="url(#arr3)"/>
+  <rect x="48" y="418" width="220" height="118" rx="14" fill="#fdf1e3" stroke="#d8cdb8"/>
+  <circle cx="158" cy="418" r="15" fill="#1c1917" stroke="#d8cdb8" stroke-width="2"/>
+  <text class="n" x="158" y="423">2</text>
+  <text class="t" x="158" y="456">O formato</text>
+  <text class="t" x="158" y="478">vira molde</text>
+  <text class="s" x="158" y="502">Uma receita do cliente</text>
+  <text class="s" x="158" y="520">começa o próximo vídeo</text>
+  <path class="ln" d="M411 366 V396" marker-end="url(#arr3)"/>
+  <rect x="301" y="418" width="220" height="118" rx="14" fill="#fdf1e3" stroke="#d8cdb8"/>
+  <circle cx="411" cy="418" r="15" fill="#1c1917" stroke="#d8cdb8" stroke-width="2"/>
+  <text class="n" x="411" y="423">3</text>
+  <text class="t" x="411" y="456">O vídeo nasce</text>
+  <text class="t" x="411" y="478">do roteiro</text>
+  <text class="s" x="411" y="502">O ROTEIRO.md vira cenas</text>
+  <text class="s" x="411" y="520">e beats de B-roll</text>
+  <path class="ln" d="M664 366 V396" marker-end="url(#arr3)"/>
+  <rect x="554" y="418" width="220" height="118" rx="14" fill="#fdf1e3" stroke="#d8cdb8"/>
+  <circle cx="664" cy="418" r="15" fill="#1c1917" stroke="#d8cdb8" stroke-width="2"/>
+  <text class="n" x="664" y="423">4</text>
+  <text class="t" x="664" y="456">Seu material</text>
+  <text class="t" x="664" y="478">vira dado</text>
+  <text class="s" x="664" y="502">Duração, quadro e codecs,</text>
+  <text class="s" x="664" y="520">presos ao conteúdo do arquivo</text>
+  <path class="ln" d="M158 536 V572 H664 V536"/>
+  <path class="ln" d="M411 536 V614" marker-end="url(#arr3)"/>
+  <rect x="261" y="636" width="300" height="100" rx="28" fill="#ffffff" stroke="#c2410c" stroke-width="2"/>
+  <circle cx="411" cy="636" r="15" fill="#1c1917" stroke="#c2410c" stroke-width="2"/>
+  <text class="n" x="411" y="641">5</text>
+  <text class="t" x="411" y="674">Você aprova?</text>
+  <text class="s" x="411" y="698">No navegador: GIF, fala, fonte</text>
+  <text class="s" x="411" y="716">e motivo de cada trecho</text>
+  <path class="red" d="M561 686 H600"/>
+  <text class="mono" x="612" y="691" font-size="12" fill="#c2410c">NÃO → OUTRO TRECHO</text>
+  <path class="ln" d="M411 736 V786" marker-end="url(#arr3)"/>
+  <text class="mono" x="425" y="766" font-size="12" fill="#faf6ee">SIM</text>
+  <rect x="221" y="808" width="380" height="100" rx="14" fill="#f4511e" stroke="#c2410c"/>
+  <circle cx="411" cy="808" r="15" fill="#1c1917" stroke="#c2410c" stroke-width="2"/>
+  <text class="n" x="411" y="813">6</text>
+  <text class="t tw" x="411" y="846">Cada clipe sabe de onde veio</text>
+  <text class="s sw" x="411" y="870">Uma pasta por beat: fonte, autor, trecho</text>
+  <text class="s sw" x="411" y="888">e condições de uso no ORIGEM.md</text>
+  <text class="mono" x="411" y="956" font-size="12" fill="#8a8477" text-anchor="middle">EM TODAS AS ETAPAS</text>
+  <path class="ln" d="M48 952 H238"/>
+  <path class="ln" d="M584 952 H774"/>
+  <rect x="48" y="996" width="350" height="100" rx="14" fill="#f0a175" stroke="#d97d4a"/>
+  <circle cx="223" cy="996" r="15" fill="#1c1917" stroke="#d97d4a" stroke-width="2"/>
+  <text class="n" x="223" y="1001">7</text>
+  <text class="t" x="223" y="1034">O agente conhece cada comando</text>
+  <text class="s" x="223" y="1058">Respostas em JSON, erros com código</text>
+  <text class="s" x="223" y="1076">e o próximo passo</text>
+  <rect x="424" y="996" width="350" height="100" rx="14" fill="#f0a175" stroke="#d97d4a"/>
+  <circle cx="599" cy="996" r="15" fill="#1c1917" stroke="#d97d4a" stroke-width="2"/>
+  <text class="n" x="599" y="1001">8</text>
+  <text class="t" x="599" y="1034">Registro de cada comando</text>
+  <text class="s" x="599" y="1058">O que rodou, quando, se deu certo</text>
+  <text class="s" x="599" y="1076">e quanto demorou</text>
+</svg>

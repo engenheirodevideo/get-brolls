@@ -29,7 +29,7 @@ getbrolls setup
 getbrolls doctor
 ```
 
-With pipx: `pipx install --python python3 getbrolls`. Prerequisites per system, the Claude Code plugin and the clone-as-a-skill route are in the [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.en.md#getting-started).
+With pipx: `pipx install --python python3 getbrolls`. Prerequisites per system, the Claude Code plugin and the clone-as-a-skill route are in the [README](https://github.com/engenheirodevideo/get-brolls/blob/main/README.md#getting-started).
 
 ## License
 
