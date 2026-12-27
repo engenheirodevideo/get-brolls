@@ -306,7 +306,7 @@ python scripts/gb.py doctor
 
 It is ready when `doctor` answers `ready: true` and exits with `0`. When something is missing, it exits with `4` and lists it in `summary.missing`, each item with the command that fixes it.
 
-With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype. On macOS, run the two `ffmpeg-full` lines of [step 0](#0-install-the-whole-stack) and open a new terminal; reinstalling the regular `ffmpeg` does not bring the filter. `doctor` remembers the earlier answer: delete the `drawtext-*.json` files in `~/.cache/getbrolls/` and run it again.
+With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype. On macOS, run the two `ffmpeg-full` lines of [step 0](#0-install-the-whole-stack) and open a new terminal; reinstalling the regular `ffmpeg` does not bring the filter. Then run `doctor` again.
 
 ### First B-roll in 5 minutes
 
