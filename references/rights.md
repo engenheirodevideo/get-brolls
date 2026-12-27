@@ -38,7 +38,7 @@ It requires a real name ("user" does not count) and a text of at least 20 charac
 
 ## Project mode
 
-`RULES.md` sets the mode: `per_item_evidence` (each item needs its own evidence) or `user_declaration` (the declaration of the person responsible covers the project). Create or adjust it with:
+`RULES.md` sets the mode: `per_item_evidence` (each item needs its own evidence) or `user_declaration` (the declaration of the person responsible covers the project). Create it with the command below. When the project already has a `RULES.md`, edit the file, or add `--force`, which replaces it:
 
 ```sh
 python3 scripts/gb.py init-rules --mode per_item_evidence --responsible "NAME" --declaration "TEXT" --project PROJECT

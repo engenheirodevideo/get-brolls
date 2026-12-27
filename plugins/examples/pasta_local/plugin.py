@@ -23,7 +23,7 @@ def _ident(path):
     return hashlib.sha256(path.as_posix().encode()).hexdigest()[:16]
 
 
-class PastaLocal:
+class LocalFolder:
     """Provider of the local folder: searches for videos by file name and lists the most recent ones."""
 
     name = "pasta_local"
@@ -56,7 +56,7 @@ class PastaLocal:
         """Return `item` unchanged: this source does not need to update metadata later."""
         return item
 
-    def recentes(self, args, ctx):
+    def recent(self, args, ctx):
         """`getbrolls x pasta_local recentes [--arg limite=N] [--project P]`: read only."""
         try:
             limit = min(max(int(args.get("limite", DEFAULT_RECENT)), 1), MAX_RECENT)
@@ -67,19 +67,19 @@ class PastaLocal:
         return {"arquivos": [p.name for p in newest], "candidatos_no_projeto": in_project}
 
 
-class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # SDK contract: a route is just one `prepare`
+class FolderCopy:  # pylint: disable=too-few-public-methods  # SDK contract: a route is just one `prepare`
     """Preview route: finds the file by the id from the search and asks the core for a working copy."""
 
     name = "pasta_local"
     stage = "preview"
 
-    def __init__(self, fonte, api):
-        self.fonte = fonte
+    def __init__(self, source, api):
+        self.source = source
         self.api = api
 
     def prepare(self, item, workdir):  # pylint: disable=unused-argument  # noqa: ARG002 - the core takes care of the workdir; api.local_file writes to it
         """Copy the file already found in the search to the core's working folder."""
-        for path in self.fonte.videos():
+        for path in self.source.videos():
             if _ident(path) == item["source_id"]:
                 return RouteResult(self.api.local_file(path))
         raise PluginError("The file is no longer in the folder. Run the search again.")
@@ -87,7 +87,7 @@ class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # SDK contract: a
 
 def register(api):
     """SDK entry point: registers the provider `pasta_local`, the preview route and the command `recentes`."""
-    fonte = PastaLocal(api)
-    api.provider(fonte)
-    api.route(CopiaDaPasta(fonte, api))
-    api.command("recentes", fonte.recentes, "List the most recent videos in the folder (--arg limite=N)")
+    source = LocalFolder(api)
+    api.provider(source)
+    api.route(FolderCopy(source, api))
+    api.command("recentes", source.recent, "List the most recent videos in the folder (--arg limite=N)")

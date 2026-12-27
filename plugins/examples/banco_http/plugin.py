@@ -16,7 +16,7 @@ from getbrolls.sdk import PluginError, ProviderCapabilities, RouteResult
 API = "https://api.banco.example/v1"
 
 
-class BancoHttp:
+class HttpLibrary:
     """Provider of the stock library: searches through the API and builds the authenticated header of the calls."""
 
     name = "banco_http"
@@ -56,27 +56,27 @@ class BancoHttp:
         return item
 
 
-class DownloadLicenciado:  # pylint: disable=too-few-public-methods  # SDK contract: a route is just one `prepare`
+class LicensedDownload:  # pylint: disable=too-few-public-methods  # SDK contract: a route is just one `prepare`
     """Fetch route: records the license that the API returns and downloads the original with Authorization."""
 
     name = "banco_http"
     stage = "fetch"
 
-    def __init__(self, fonte, api):
-        self.fonte = fonte
+    def __init__(self, source, api):
+        self.source = source
         self.api = api
 
     def prepare(self, item, workdir):  # pylint: disable=unused-argument  # noqa: ARG002 - the core handles the workdir; api.download writes to it
         """Download the licensed video from the API and return the path and the text of the license."""
         ident = item["source_id"]
-        license_info = self.api.get_json(f"{API}/videos/{ident}/license", headers=self.fonte.headers())
-        path = self.api.download(f"{API}/videos/{ident}/file", "original.mp4", headers=self.fonte.headers())
+        license_info = self.api.get_json(f"{API}/videos/{ident}/license", headers=self.source.headers())
+        path = self.api.download(f"{API}/videos/{ident}/file", "original.mp4", headers=self.source.headers())
         text = license_info.get("text")
         return RouteResult(path, license=text if isinstance(text, str) and text.strip() else None)
 
 
 def register(api):
     """Entry point of the SDK: registers the provider `banco_http` and the licensed fetch route."""
-    fonte = BancoHttp(api)
-    api.provider(fonte)
-    api.route(DownloadLicenciado(fonte, api))
+    source = HttpLibrary(api)
+    api.provider(source)
+    api.route(LicensedDownload(source, api))
