@@ -14,8 +14,10 @@ jobs:
     # Checks the tag and creates (or reuses) the release as a draft. Nothing becomes public here:
     # the assets job publishes only after it checks the attached files.
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write
+      actions: read
     outputs:
       release_id: ${{ steps.draft.outputs.release_id }}
       # `true` only for an exact vN.N.N tag: the pypi and npm jobs do not run (nor ask for approval) for any other.
@@ -32,6 +34,18 @@ jobs:
           # The later jobs need this one: nothing is drafted, built or published for a commit that is not on main.
           if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
             printf 'The commit %s of the tag %s is not on main. Merge it, then tag a commit of main.\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+      - name: Require the tests of this commit on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # This workflow tests on Linux only. The Tests workflow covers macOS and Windows, and a file on PyPI or npm
+          # cannot be replaced: nothing goes out before the run of this same commit on main has passed.
+          PASSED="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?branch=main&event=push&status=success&head_sha=$GITHUB_SHA" --jq .total_count)"
+          if ! [[ "$PASSED" =~ ^[1-9][0-9]*$ ]]; then
+            printf 'The Tests workflow has not passed on main for the commit %s. Wait for it, then re-run this workflow; keep the tag.\n' "$GITHUB_SHA" >&2
             exit 1
           fi
       - name: Resolve tag and version
@@ -110,6 +124,7 @@ jobs:
     env:
       RELEASE_ID: ${{ needs.release.outputs.release_id }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
       id-token: write
@@ -312,6 +327,7 @@ jobs:
     needs: [release, assets]
     if: ${{ needs.release.outputs.stable == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: pypi
     permissions:
       contents: read
@@ -461,11 +477,12 @@ jobs:
 
   npm:
     # Publishes the npx launcher to npm, through trusted publishing, once PyPI serves the version that it runs.
-    # npm records which commit and which workflow the package came from, and no npm token is stored anywhere.
+    # npm records which commit and which workflow the package came from, and the repository stores no npm token.
     # Only an exact vN.N.N tag publishes.
     needs: [release, assets, pypi]
     if: ${{ needs.release.outputs.stable == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: npm
     permissions:
       contents: read
@@ -476,8 +493,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Trusted publishing needs npm 11.5.1 or newer, which comes with Node 24.
-          node-version: '24'
+          # Trusted publishing needs npm 11.5.1 or newer; this Node brings 11.21.3. Exact version: a second run packs
+          # the launcher again and compares the bytes with the published ones.
+          node-version: '24.24.0'
           package-manager-cache: false
       - name: Resolve tag and version
         run: |
@@ -563,4 +581,41 @@ jobs:
             sleep "${NPM_POLL_SECONDS:-15}"
           done
           printf 'npm does not serve getbrolls %s with the tested content and its provenance.\n' "$VERSION" >&2
+          exit 1
+
+  smoke:
+    # Installs the published version as a person would, from npm and PyPI, on the three systems.
+    needs: [release, npm]
+    if: ${{ needs.release.outputs.stable == 'true' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    permissions: {}
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install uv
+        run: python -m pip install "uv==0.13.11"
+      - name: Run the published version with npx
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          # The registries can take a few minutes to serve a new version everywhere.
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            if FOUND="$(npx --yes "getbrolls@$VERSION" --version)" && grep -Fq "$VERSION" <<< "$FOUND"; then
+              printf '%s\n' "$FOUND"
+              exit 0
+            fi
+            sleep "${SMOKE_POLL_SECONDS:-20}"
+          done
+          printf 'npx getbrolls@%s does not run on this system.\n' "$VERSION" >&2
           exit 1

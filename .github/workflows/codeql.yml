@@ -17,6 +17,7 @@ jobs:
     # One analysis per language: the CLI, the Storyboard page with the npm launcher, and the workflows themselves.
     name: analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

@@ -119,7 +119,7 @@ class NpmJobContractTests(unittest.TestCase):
 
     def test_node_brings_an_npm_with_trusted_publishing(self):
         (setup,) = (step for step in _steps() if step.uses.startswith("actions/setup-node@"))
-        self.assertGreaterEqual(int(setup.with_["node-version"]), 24)
+        self.assertRegex(setup.with_["node-version"], r"^2[4-9]\.\d+\.\d+$")
         self.assertEqual("false", setup.with_["package-manager-cache"])
 
     def test_the_repository_of_the_package_is_the_one_that_npm_compares(self):

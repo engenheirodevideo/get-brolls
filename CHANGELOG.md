@@ -53,6 +53,7 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 ### Security
 
 - The npm package is published by the release workflow, with its provenance, like the one on PyPI. [SECURITY](docs/SECURITY.md#check-where-a-package-came-from) shows how to check both.
+- A release now waits for the tests of its commit on macOS, Windows and Linux, and [RELEASING](docs/RELEASING.md) says how a version goes out and how a bad one is taken back.
 - A profile with its own `home` refuses a `marketplaces.json` that is a link or that other users can write, as it already did with `plugins.json`. The program no longer writes these files with permission for the group.
 - `urllib3` 2.8.1, `idna` 3.22 and `pip` 26.3.1 in the managed runtime.
 - The text that comes from a source is always written as text in the credits and in the delivery files, and never becomes a link or an image.

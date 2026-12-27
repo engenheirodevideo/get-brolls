@@ -18,6 +18,7 @@ jobs:
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +38,9 @@ jobs:
             python-version: '3.11'
           - os: ubuntu-latest
             python-version: '3.13'
+          # 3.12 is accepted as well: one system is enough between two versions that run on all of them.
+          - os: ubuntu-latest
+            python-version: '3.12'
           # 3.14 in checkout mode too: it is the other end of the accepted range (3.11 + 3.14).
           - os: macos-latest
             python-version: '3.14'
@@ -122,6 +126,7 @@ jobs:
   quality:
     # Lint and type check run only once: the matrix above already covers the 3 systems.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,6 +148,7 @@ jobs:
     # The real wheel: builds it from a clean checkout to a folder outside the root, installs it in a new
     # venv and runs the smoke test and the whole suite against the installed package (GB_TEST_CLI=wheel).
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

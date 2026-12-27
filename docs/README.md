@@ -32,4 +32,5 @@ Two audiences, two lists. If you use getbrolls, start with the first one; if you
 | [QUALITY.md](QUALITY.md) | Quality gates, real runs and known limits. |
 | [CODE_STYLE.md](CODE_STYLE.md) | The code style. |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Tests, lint, coverage and dependencies, for the maintainer and for forks. |
+| [RELEASING.md](RELEASING.md) | How a version is published, the settings it depends on, and what to do when a release or an account goes wrong. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) · [CHANGELOG.md](../CHANGELOG.md) · [AGENTS.md](../AGENTS.md) | What is welcome from outside, what changed in each version, and the repository map for agents. |

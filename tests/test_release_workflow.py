@@ -27,6 +27,7 @@ TAG = "v2.6.3"
 VERSION = "2.6.3"
 BUILD_STEP = "Build sdist and wheel outside the checkout"
 MAIN_STEP = "Require a tag on main"
+TESTS_STEP = "Require the tests of this commit on main"
 # Steps that need the network, apt, uv, the suite or the git history (ReleaseTagOnMainTests runs that one): they stay
 # out of the simulation.
 NOT_SIMULATED = frozenset(
@@ -322,8 +323,8 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         # The advisories of uv up to GHSA-hq85-5cpj-mr62 and GHSA-vjvj-3m3f-fgmm are all fixed in 0.13.11.
         texts = [WORKFLOW.read_text(encoding="utf-8"), TESTS_WORKFLOW.read_text(encoding="utf-8")]
         pins = [re.findall(r'pip install "uv==(\d+)\.(\d+)\.(\d+)"', text) for text in texts]
-        self.assertEqual([1, 1], [len(found) for found in pins])
-        self.assertEqual(pins[0], pins[1])
+        self.assertEqual([2, 1], [len(found) for found in pins])
+        self.assertEqual(1, len({*pins[0], *pins[1]}))
         self.assertGreaterEqual(tuple(int(part) for part in pins[0][0]), (0, 13, 11))
 
     def test_release_workflow_smoke_tests_the_files_it_publishes(self):
@@ -418,6 +419,35 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         names = [step.name for step in steps["release"] + steps["assets"]]
         for name in (*NOT_SIMULATED, BUILD_STEP, UPLOAD_STEP, VERIFY_STEP, PUBLISH_STEP):
             self.assertIn(name, names)
+
+    def test_nothing_is_drafted_before_the_tests_of_the_commit_pass_on_main(self):
+        """The release tests on Linux only, and a file on PyPI or npm cannot be replaced."""
+        order = [step.name for step in workflow_steps(WORKFLOW)["release"] if step.name]
+        self.assertEqual([MAIN_STEP, TESTS_STEP], order[:2])
+        for run in self.each_shell():
+            state = run.gh_state()
+            state["tests_passed"] = 0
+            save_state(run.state, state)
+            self.assertFalse(run.workflow())
+            self.assertEqual(TESTS_STEP, run.failed_step())
+            self.assertIn("re-run this workflow; keep the tag", run.output(TESTS_STEP))
+            self.assertEqual([], run.gh_state()["releases"])
+
+    def test_every_job_has_a_time_limit(self):
+        """Without one, a stuck job holds the runner, and the release, for 6 hours."""
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            jobs = path.read_text(encoding="utf-8").split("\njobs:\n", 1)[1]
+            names = re.findall(r"(?m)^  ([a-z]+):$", jobs)
+            self.assertTrue(names, path.name)
+            for name, body in zip(names, re.split(r"(?m)^  [a-z]+:$", jobs)[1:], strict=True):
+                self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$", f"{path.name}: {name}")
+
+    def test_the_published_version_is_installed_on_the_three_systems(self):
+        smoke = WORKFLOW.read_text(encoding="utf-8").split("\n  smoke:\n", 1)[1]
+        self.assertIn("needs: [release, npm]", smoke)
+        self.assertIn("permissions: {}", smoke)
+        self.assertIn("os: [ubuntu-latest, macos-latest, windows-latest]", smoke)
+        self.assertIn('npx --yes "getbrolls@$VERSION" --version', smoke)
 
     def test_fresh_tag_ends_published_with_the_tested_files(self):
         for run in self.each_shell():

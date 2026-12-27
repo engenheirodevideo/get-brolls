@@ -131,6 +131,10 @@ def _api(state: dict, args: list[str], path: Path) -> int:
     """Read the tag, or the release by its ID, and accept only the PATCH that publishes."""
     tag, *options = args
     root = f"repos/{os.environ['GITHUB_REPOSITORY']}"
+    passed = f"branch=main&event=push&status=success&head_sha={os.environ['GITHUB_SHA']}"
+    if options == [f"{root}/actions/workflows/test.yml/runs?{passed}", "--jq", ".total_count"]:
+        sys.stdout.write(f"{state.get('tests_passed', 1)}\n")
+        return 0
     if options == [f"{root}/git/ref/tags/{tag}", "--jq", ".object.sha"]:
         sys.stdout.write(state.get("sha", os.environ["GITHUB_SHA"]) + "\n")
         return 0
@@ -172,7 +176,7 @@ def main(argv: list[str]) -> int:
         return _fail(f"invalid command or no token: {argv}", 2)
     if argv[0] in ("api", "curl"):
         action = "upload" if argv[0] == "curl" else "edit" if "--method" in argv else "api"
-        args = [os.environ["TAG"], *argv[1:]]
+        args = [os.environ.get("TAG", os.environ["GITHUB_REF_NAME"]), *argv[1:]]
     elif argv[0] == "release":
         action, args = argv[1], argv[2:]
     else:

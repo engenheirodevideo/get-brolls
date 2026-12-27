@@ -18,14 +18,16 @@ Do not open a public issue about a vulnerability, and leave secrets and client d
 
 ## Check where a package came from
 
-GitHub Actions builds and publishes every version, from a tag on `main`, with the workflow [`release.yml`](../.github/workflows/release.yml). It uses trusted publishing, so no PyPI or npm token is stored in the repository. PyPI records which workflow published each file since 2.6.4, and npm records the commit and the workflow since 2.6.6. The npm versions 2.6.4 and 2.6.5 were published by hand and have no such record.
+The workflow [`release.yml`](../.github/workflows/release.yml) builds and publishes the packages, from a tag on `main`. It uses trusted publishing, so no PyPI or npm token is stored in the repository. PyPI records which workflow published each file, and npm has the same record since 2.6.6. The npm versions 2.6.4 and 2.6.5 were published by hand and have no record.
+
+Replace `VERSION` with the number (these commands need `curl` and `jq`):
 
 ```sh
-curl https://pypi.org/integrity/getbrolls/VERSION/getbrolls-VERSION-py3-none-any.whl/provenance
-curl https://registry.npmjs.org/-/npm/v1/attestations/getbrolls@VERSION
+curl -s https://pypi.org/integrity/getbrolls/VERSION/getbrolls-VERSION-py3-none-any.whl/provenance | jq '.attestation_bundles[].publisher'
+curl -s https://registry.npmjs.org/-/npm/v1/attestations/getbrolls@VERSION | jq -r '.attestations[] | select(.predicateType == "https://slsa.dev/provenance/v1") | .bundle.dsseEnvelope.payload | @base64d | fromjson | .predicate.buildDefinition.externalParameters.workflow'
 ```
 
-Replace `VERSION` with the number. If a later version answers "Not found", do not install it, and [report it](#report-a-vulnerability).
+Both answers must name this repository, `engenheirodevideo/get-brolls`, and `release.yml`. The second one also shows the tag. If there is no record, or if it names another repository, do not install that version, and [report it](#report-a-vulnerability).
 
 ## Trust and private data
 

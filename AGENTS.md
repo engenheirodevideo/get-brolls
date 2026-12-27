@@ -28,6 +28,7 @@ This file is the central index for agents and contributors: everything an agent 
 | Quality, real evidence and known limits | [QUALITY.md](docs/QUALITY.md) |
 | Measure editorial quality (blind tests) | [eval/README.md](eval/README.md): method, rubric and corpus; run a case with [`/get-brolls:get-brolls-eval`](commands/get-brolls-eval.md). |
 | Change the code (tests, lint, types, coverage, dependencies) | [DEVELOPMENT.md](docs/DEVELOPMENT.md) |
+| Publish a version, or react to a bad one | [RELEASING.md](docs/RELEASING.md) |
 | Take part (issues, suggestions, forks and plugins; no outside code) | [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | What changed in each version, and the short map for AI agents | [CHANGELOG.md](CHANGELOG.md) · [llms.txt](llms.txt) |
 | Security, egress and private data | [SECURITY.md](docs/SECURITY.md) |
