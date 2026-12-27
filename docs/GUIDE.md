@@ -969,7 +969,7 @@ Use `--no-prefer-config-output` when the file named by `output =` is suspicious 
 
 ### Duplicate audio gate
 
-Always use `--fail-on-duplicate-audio` in a batch. This gate extracts the AAC from the outputs and fails if two final MP4s have the same audio sha256, so that different videos do not receive the same stream by mistake.
+Always use `--fail-on-duplicate-audio` in a batch. This gate extracts the AAC from the outputs and fails if two final MP4s have the same audio sha256, so that different videos do not receive the same stream by mistake. In the summary, the second file is `failed` and its `reason` names the two files; the batch ends with exit code 1.
 
 For a manual audit:
 

@@ -379,9 +379,9 @@ class PairsBatchTests(unittest.TestCase):
             with patch.object(ig, "process_one", side_effect=duplicated):
                 code = ig.main(batch_args(root, "--pace", "0", "--continue-on-error", "--fail-on-duplicate-audio"))
             self.assertEqual(1, code)
-            # run_batch already saved the summary before the duplicate check.
             summary = json.loads((root / "work/summary.json").read_text(encoding="utf-8"))
-            self.assertEqual(["done", "done"], [item["status"] for item in summary["results"]])
+            self.assertEqual(["done", "failed"], [item["status"] for item in summary["results"]])
+            self.assertEqual((1, 1), (summary["done"], summary["failed"]))
 
 
 class SocialSleepTests(unittest.TestCase):
