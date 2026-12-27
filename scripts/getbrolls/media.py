@@ -275,10 +275,14 @@ def probe(path):
         raise ValueError("The file has no video.")
     a, b = v.get("avg_frame_rate", "0/1").split("/")
     fps = float(a) / float(b) if float(b) else None
+    width, height = v["width"], v["height"]
+    # A phone stores a vertical video lying down, with a rotation mark that FFmpeg and the players apply.
+    if any(side.get("rotation", 0) % 180 == 90 for side in v.get("side_data_list", ())):  # noqa: PLR2004 - degrees
+        width, height = height, width
     return {
         "duration_s": float(d["format"].get("duration", v.get("duration", 0))),
-        "width": v["width"],
-        "height": v["height"],
+        "width": width,
+        "height": height,
         "fps": fps,
         # Only for HDR: the previews and the cut do not convert its colours.
         **({"color_transfer": v["color_transfer"]} if v.get("color_transfer") in HDR_TRANSFERS else {}),

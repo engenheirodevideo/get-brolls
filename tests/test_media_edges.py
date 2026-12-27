@@ -2,6 +2,7 @@
 
 import json
 import os
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ import _logs
 from _media import mark_hdr, skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import media, social
+from getbrolls import media, rules, social
 
 
 class TempCase(unittest.TestCase):
@@ -152,6 +153,41 @@ class ProbeAndCutRefusalTests(TempCase):
         with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "Could not create the preview"):
             media.preview(self.root / "src.mp4", dst, 0, 2)
         self.assertFalse(dst.exists())
+
+
+@skip_unless_ffmpeg
+class RotatedVideoTests(TempCase):
+    """A phone stores a vertical video lying down, with a rotation mark: the size is the one that people see."""
+
+    # Display matrix of the MP4 track header (cos, sin, -sin, cos in 16.16) for each quarter turn.
+    TURNS = ((0, (1, 0, 0, 1)), (90, (0, 1, -1, 0)), (180, (-1, 0, 0, -1)), (270, (0, -1, 1, 0)))
+
+    def rotated(self, turn, matrix):
+        """A 160x90 video with the rotation mark written in its track header."""
+        path = self.root / f"turned-{turn}.mp4"
+        synth_video(path, size="160x90", duration=1)
+        data = bytearray(path.read_bytes())
+        a, b, c, d = (value * 0x10000 for value in matrix)
+        start = data.index(b"tkhd") + 44  # name, version, times, track, duration, layer and volume come before it
+        data[start : start + 36] = struct.pack(">9i", a, b, 0, c, d, 0, 0, 0, 0x40000000)
+        path.write_bytes(data)
+        return path
+
+    def test_the_size_and_the_format_report_follow_the_rotation_mark(self):
+        for turn, matrix in self.TURNS:
+            with self.subTest(turn=turn):
+                upright = turn in (90, 270)
+                source = self.rotated(turn, matrix)
+                found = media.probe(source)
+                self.assertEqual((90, 160) if upright else (160, 90), (found["width"], found["height"]))
+                fitting = "reels" if upright else "horizontal"
+                for video_format in ("reels", "horizontal"):
+                    fit = rules.format_report({"media": found}, {"video_format": video_format})["fit"]
+                    self.assertEqual("matches" if video_format == fitting else "needs_layout_review", fit)
+                output = self.root / f"cut-{turn}.mp4"
+                media.cut(source, output, 0, 1)
+                final = media.probe(output)
+                self.assertEqual((found["width"], found["height"]), (final["width"], final["height"]))
 
 
 @skip_unless_ffmpeg
