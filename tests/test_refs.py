@@ -195,7 +195,7 @@ class RecipeRefTests(unittest.TestCase):
             refs.recipe_parts("a.x@1000000000")
 
     def test_recipe_parts_decodes_before_the_slug_rule(self):
-        # The canonical ref is checked after decoding (SPEC2 §2): `%2E` is the dot between owner and slug.
+        # The canonical ref is checked after decoding: `%2E` is the dot between owner and slug.
         self.assertEqual(("a", "x", 1), refs.recipe_parts("cat:getbrolls/recipe/a%2Ex@1"))
         self.assertEqual("cat:getbrolls/recipe/a.x@1", refs.canonical("cat:getbrolls/recipe/a%2Ex@1"))
 
