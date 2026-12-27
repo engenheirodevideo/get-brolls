@@ -208,6 +208,25 @@ class SecondSaveFromTheSamePageTests(unittest.TestCase):
             reviews = [(c["review"]["state"], c["review"]["comment"]) for c in ledger.data["items"]]
             self.assertEqual([("pending", "Another angle"), ("pending", "No longer needed")], reviews)
 
+    def test_a_comment_or_a_link_written_on_a_pending_shot_is_recorded(self):
+        for field, text in (("comment", "Trim the end"), ("suggestion", "https://example.com/better")):
+            with self.subTest(field), tempfile.TemporaryDirectory() as folder:
+                ledger = project_with(folder, "one")
+                payload = self.decided(exported(ledger))
+                payload["items"][0][field] = text
+                import_review(ledger, save_review(ledger, payload), "reviewer")
+                review = ledger.data["items"][0]["review"]
+                self.assertEqual(("pending", text), (review["state"], review[field]))
+
+    def test_taking_back_an_approval_given_in_the_chat_is_recorded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one")
+            shot = ledger.data["items"][0]
+            approve(shot, "reviewer", "chat", "approve this one")
+            self.assertNotIn("review", shot)
+            import_review(ledger, save_review(ledger, self.decided(exported(ledger))), "reviewer")
+            self.assertEqual("pending", ledger.data["items"][0]["approval"]["status"])
+
 
 if __name__ == "__main__":
     unittest.main()
