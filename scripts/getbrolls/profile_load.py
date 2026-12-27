@@ -328,7 +328,7 @@ def load(path: Path) -> Profile:
     located = _absolute(path)
     raw = _read_guarded(located, PROFILE_NAME) or b""  # without missing_ok, a missing file has already raised
     try:
-        data = tomllib.loads(raw.decode("utf-8"))
+        data = tomllib.loads(raw.decode("utf-8-sig"))  # with or without the BOM of old Windows editors
     except UnicodeDecodeError:
         raise UsageError("getbrolls.toml is not in UTF-8.") from None
     except tomllib.TOMLDecodeError as exc:

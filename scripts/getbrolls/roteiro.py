@@ -120,6 +120,8 @@ class Scene:  # pylint: disable=too-many-instance-attributes
     over_cap: bool
     speech_clean: str
     notes: tuple[str, ...]
+    # `(line, text)` of each starter text of `roteiro --action new` found in the scene, for the messages.
+    starter: tuple[tuple[int, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -372,13 +374,14 @@ def _arg_text(text, quoted):
 
 
 def skeleton_scenes(doc):
-    """Scenes whose target (layout) or line still has the starter text of `roteiro --action new`: `[(label, text)]`."""
+    """Scenes whose target (layout) or line still has the starter text of `roteiro --action new`:
+    `[(label, [(line, text), …])]`, with the same line numbers as the warnings of the check."""
     found = []
     for scene in doc.scenes:
         texts = (*scene.layout.args, scene.speech_clean)
-        left = sorted(f for f in roteiro_frontmatter.SKELETON_FRAGMENTS if any(f in text for text in texts))
+        left = [(line, fragment) for line, fragment in scene.starter if any(fragment in text for text in texts)]
         if left:
-            found.append((scene.scene_id or f"line {scene.line}", " and ".join(left)))
+            found.append((scene.scene_id or f"line {left[0][0]}", left))
     return found
 
 
@@ -387,7 +390,10 @@ def skeleton_refusal(doc):
     found = skeleton_scenes(doc)
     if not found:
         return None
-    listed = "; ".join(f"{label} ({text})" for label, text in found)
+    listed = "; ".join(
+        ("" if label.startswith("line ") else f"{label}, ") + ", ".join(f"line {line} ({text})" for line, text in left)
+        for label, left in found
+    )
     return (
         f"The script still has the starter text of `roteiro --action new`: {listed}. The review and the sync only "
         "go on after you replace the text in braces with the real content (the B-roll target and the line of each "
@@ -443,7 +449,7 @@ def _heading(line):
 def _open_scene(heading, number, errors, ids):
     title, scene_id, problem = heading
     scene = {
-        "title": title or "", "id": None, "line": number, "directives": [], "speech": [], "notes": [],
+        "title": title or "", "id": None, "line": number, "directives": [], "speech": [], "notes": [], "starter": [],
         "broken": problem is not None, "layout_error": False,
     }  # fmt: skip
     if problem:
@@ -485,6 +491,8 @@ def _body_line(scene, line, number, plugins, found):
         warnings.append(
             f"line {number}: {placeholder.group(0)} looks like starter text; replace it with the real content"
         )
+    starter = [text for text in _PLACEHOLDER.findall(line) if text in roteiro_frontmatter.SKELETON_FRAGMENTS]
+    scene["starter"].extend((number, text) for text in starter)
     stripped = line.strip()
     whole = _WHOLE.match(stripped)
     if whole and whole.group(1).strip():
@@ -557,6 +565,7 @@ def _close(scene, errors):
         over_cap=over,
         speech_clean="\n".join(clean),
         notes=tuple(scene["notes"]),
+        starter=tuple(scene["starter"]),
     )
 
 

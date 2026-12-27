@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -537,11 +538,15 @@ class SkeletonGateTests(CliCase):
         before = (self.project / "ROTEIRO.md").read_bytes()
         refused = self.cli("roteiro", "--action", "review", *REVIEW, "--expect", sha, expect=1)
         self.assertIn("starter text", refused["error"])
-        self.assertIn("line 10 ({", refused["error"])
         self.assertIn("what the person sees while you talk", refused["error"])
         self.assertIn("real content", refused["error"])
         synced = self.cli("roteiro", "--action", "sync", expect=1)
         self.assertIn("starter text", synced["error"])
+        # The three answers name the same lines, the ones where the text is.
+        warned = re.findall(r"line (\d+): \{", " ".join(self.cli("roteiro", "--action", "check")["warnings"]))
+        self.assertTrue(warned)
+        for answer in (refused, synced):
+            self.assertEqual(warned, re.findall(r"line (\d+) \(\{", answer["error"]))
         self.assertEqual(before, (self.project / "ROTEIRO.md").read_bytes())
         self.assertFalse((self.project / "brolls" / "roteiro-reviews.jsonl").exists())
 

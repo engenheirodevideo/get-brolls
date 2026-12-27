@@ -413,9 +413,43 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `EMBEDDED_PLAYER_GUESSED` | `resolve` of a page with an embedded player: the player script was found only by its file name, with no player element on the page and no `/players/<id>/` folder in the path. The link may be an example link from a player library, and the preview must be compared with the video on the page before you approve. |
 | `YTDLP_WARNING` | A warning passed on from yt-dlp. |
 
-`analysis --action check` also returns its own list of `problems`, each with a
-`code` (`MEDIA_ID_MISMATCH`, `MISSING_FILE`, `ORPHAN_MEDIA`,
-`SCHEMA_VIOLATION`, `UNKNOWN_FILE`, `UNSAFE_LINK`) and the file.
+## Problems of `analysis --action check`
+
+`analysis --action check` returns its own list of `problems`, each with the file (`path`), a
+`code` and the place inside the file (`where`). The list is an open enum (a new code is additive):
+
+<!-- analysis-problems -->
+| `code` | When |
+|---|---|
+| `ABSOLUTE_PATH` | A text of the file is a whole path of a machine. |
+| `DUPLICATE_ID` | Two markers with the same id, or two media with the same id or path in the index. |
+| `DUPLICATE_KEY` | The same key twice in one object. |
+| `EXPECTED_OBJECT` | The JSON is not an object. |
+| `FILE_TOO_LARGE` | The file is over the size that the reader accepts. |
+| `FILE_UNAVAILABLE` | The file could not be opened or read. |
+| `IDENTITY_MISMATCH` | The `media_id` does not come from the `sha256` of the media. |
+| `INVALID_INTERVAL` | An `end` comes before its `start`. |
+| `INVALID_JSON` | The file is empty, is not UTF-8 or is not valid JSON. |
+| `INVALID_TIME` | A time is missing, negative or not a number. |
+| `MEDIA_ID_MISMATCH` | The file belongs to another media, not to the one of its folder. |
+| `MISSING_FILE` | The index names a component whose file is not there. |
+| `MISSING_REASON` | A component that failed or was skipped does not say why. |
+| `NEWER_SCHEMA` | A newer version of getbrolls wrote the file. |
+| `NONFINITE_NUMBER` | `NaN` or `Infinity` in the place of a number. |
+| `NOT_REGULAR_FILE` | A folder or a special file in the place of a file. |
+| `ORPHAN_MEDIA` | The folder of a media that the index does not name; only the person deletes it. |
+| `SCHEMA_MISMATCH` | The file declares the schema of another document. |
+| `SCHEMA_VIOLATION` | A field is missing, unknown or of the wrong type. |
+| `SECRET_FIELD` | The name of a field says that it holds a secret. |
+| `TEXT_TOO_LONG` | A text is over the size that the reader accepts. |
+| `TOO_DEEP` | Too many levels of objects and lists. |
+| `UNKNOWN_FILE` | A file or folder that does not belong to `analysis/`. |
+| `UNKNOWN_SCHEMA` | The `schema` is missing or is not one of getbrolls. |
+| `UNKNOWN_SPEAKER` | A turn names a speaker that is not in the list. |
+| `UNSAFE_LINK` | A link in the place of a file or folder, or a file with a second name on disk. |
+| `UNSAFE_PATH` | A path that is not relative, or that leaves the project. |
+| `WORD_COUNT_MISMATCH` | `word_count` is not the number of words. |
+<!-- /analysis-problems -->
 
 ## `event=op` lines in `getbrolls.log`
 
