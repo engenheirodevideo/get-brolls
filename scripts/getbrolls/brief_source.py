@@ -70,23 +70,29 @@ def read_utf8(path):
 
 
 def read_json_block(path, missing, repeated, syntax, not_object=None) -> Any:
-    """Read `path` and return the only ```json block in it, already decoded.
+    """Read `path` and return the only ```json block in it, already decoded (`json_block`)."""
+    return json_block(read_utf8(path), missing, repeated, syntax, not_object)[1]
+
+
+def json_block(raw, missing, repeated, syntax, not_object=None) -> tuple[str, Any]:
+    """The only ```json block of the document `raw`: its text, and its value already decoded.
 
     `missing`, `repeated` and `syntax` are the messages (ready to show) for no block, for more
-    than one and for malformed JSON, respectively. If `not_object` is given, the
-    result must also be an object (dict); otherwise that message is raised.
+    than one and for malformed JSON, respectively. `syntax` has `{where}`, which gets the line of the file.
+    If `not_object` is given, the result must also be an object (dict); otherwise that message is raised.
     """
-    raw = read_utf8(path)
-    blocks = [raw[begin:end] for begin, end in json_block_spans(raw)]
-    if len(blocks) != 1:
-        raise ValueError(repeated if blocks else missing)
+    spans = json_block_spans(raw)
+    if len(spans) != 1:
+        raise ValueError(repeated if spans else missing)
+    begin, end = spans[0]
     try:
-        val = json_read.loads(blocks[0].encode("utf-8"))
-    except json_read.JsonReadError:
-        raise ValueError(syntax) from None
+        val = json_read.loads(raw[begin:end].encode("utf-8"))
+    except json_read.JsonReadError as exc:
+        where = "" if exc.line is None else f" near line {raw.count(chr(10), 0, begin) + exc.line}"
+        raise ValueError(syntax.replace("{where}", where)) from None
     if not_object is not None and not isinstance(val, dict):
         raise ValueError(not_object)
-    return val
+    return raw[begin:end], val
 
 
 def brief_path(project):
@@ -122,8 +128,8 @@ def load_brief(project):
             "or run `init-brief` in a clean folder to start from a template."
         ),
         syntax=(
-            "The json block in BRIEF.md has a typing mistake (an extra comma or quote). "
-            "Fix that line and run `brief --validate` again."
+            "The json block in BRIEF.md has a typing mistake{where} (an extra comma or quote, or one that is missing). "
+            "Fix it and run `brief --validate` again."
         ),
     )
 

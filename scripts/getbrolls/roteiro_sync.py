@@ -182,7 +182,7 @@ def _brief(project, rules):
         path,
         missing="BRIEF.md has no ```json block, or the block is not closed with ```: put it back before sync.",
         repeated="BRIEF.md must have exactly one ```json block: delete the extra ones before sync.",
-        syntax="The json block in BRIEF.md has a typing mistake: fix it and run `brief --validate` before sync.",
+        syntax="The json block in BRIEF.md has a typing mistake{where}: fix it and run `brief --validate` before sync.",
         not_object="The json block in BRIEF.md must be an object.",
     )
     validate_brief(data, rules, project=project)

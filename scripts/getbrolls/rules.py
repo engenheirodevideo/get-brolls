@@ -33,7 +33,7 @@ BLOCK_REPEATED = (
     "or rename the file and run `init-rules --project PROJECT` to create a clean one."
 )
 BLOCK_SYNTAX = (
-    "The json block in RULES.md has a typing mistake (an extra comma or quote). "
+    "The json block in RULES.md has a typing mistake{where} (an extra comma or quote, or one that is missing). "
     "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
 )
 BLOCK_NOT_OBJECT = (

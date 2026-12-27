@@ -30,8 +30,8 @@ BRIEF_REPEATED = (
     "or run `init-brief` in a clean folder to start from a template."
 )
 BRIEF_SYNTAX = (
-    "The json block in BRIEF.md has a typing mistake (an extra comma or quote). "
-    "Fix that line and run `brief --validate` again."
+    "The json block in BRIEF.md has a typing mistake{where} (an extra comma or quote, or one that is missing). "
+    "Fix it and run `brief --validate` again."
 )
 RULES_MISSING = (
     "RULES.md has no ```json block, or the block is not closed with ```. The rules go in it: put the block back, "
@@ -42,7 +42,7 @@ RULES_REPEATED = (
     "or rename the file and run `init-rules --project PROJECT` to create a clean one."
 )
 RULES_SYNTAX = (
-    "The json block in RULES.md has a typing mistake (an extra comma or quote). "
+    "The json block in RULES.md has a typing mistake{where} (an extra comma or quote, or one that is missing). "
     "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
 )
 RULES_NOT_OBJECT = (
@@ -109,13 +109,15 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
             write(self.path, f"```json\n{text}\n```\n")
             with self.subTest(text=text[:12]), self.assertRaises(ValueError) as context:
                 self._load()
-            self.assertEqual(BRIEF_SYNTAX, str(context.exception))
+            self.assertEqual(BRIEF_SYNTAX.replace("{where}", ""), str(context.exception))
 
     def test_invalid_json_raises_syntax_message(self):
-        write(self.path, '# Brief\n\n```json\n{"a": 1,}\n```\n')
-        with self.assertRaises(ValueError) as context:
-            self._load()
-        self.assertEqual(BRIEF_SYNTAX, str(context.exception))
+        """With the line of the file, not the one inside the block."""
+        for text, line in (('{"a": 1,}', 4), ('{\n  "a": 1\n  "b": 2\n}', 6)):
+            write(self.path, f"# Brief\n\n```json\n{text}\n```\n")
+            with self.subTest(line=line), self.assertRaises(ValueError) as context:
+                self._load()
+            self.assertEqual(BRIEF_SYNTAX.replace("{where}", f" near line {line}"), str(context.exception))
 
     def test_success_returns_the_decoded_value(self):
         write(self.path, '# Brief\n\n```json\n{"a": 1, "b": [1, 2]}\n```\n')
@@ -151,10 +153,15 @@ class ReadRulesBlockTests(unittest.TestCase):
         write(self.path, '# Rules\n\n```json\n{"a": 1,}\n```\n')
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
-        self.assertEqual(RULES_SYNTAX, str(context.exception))
+        self.assertEqual(RULES_SYNTAX.replace("{where}", " near line 4"), str(context.exception))
 
     def test_init_rules_force_says_the_same(self):
-        for text, message in (("# Rules\n", RULES_MISSING), ("```json\n{}\n```\n" * 2, RULES_REPEATED)):
+        for text, message in (
+            ("# Rules\n", RULES_MISSING),
+            ("```json\n{}\n```\n" * 2, RULES_REPEATED),
+            ('```json\n{"a": 1,}\n```\n', RULES_SYNTAX.replace("{where}", " near line 2")),
+            ("```json\n[]\n```\n", RULES_NOT_OBJECT),
+        ):
             with self.subTest(text=text), self.assertRaises(ValueError) as context:
                 commands.rules_from_flags(text, "per_item_evidence", None, None)
             self.assertEqual(message, str(context.exception))

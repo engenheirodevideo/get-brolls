@@ -10,6 +10,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _cli import run_cli, run_suggested
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import suggested_argv
+from test_brief import VALID, write_brief
 
 from getbrolls import cli, social, status_report
 from getbrolls.candidate_commands import mark_rejected
@@ -274,6 +275,15 @@ class SourcesThatGiveNoFile(ShotsCase):
         parsed = self.assert_step("preview", "youtube:one", self.do())
         self.assertEqual((True, 0.0, 5.0), (parsed.reference_only, parsed.start, parsed.end))
 
+    def test_a_video_of_the_person_gets_the_moving_preview_after_a_still_reference(self):
+        c = self.shot("mine", inspected=True, duration_s=9.0)
+        c["state"] = "reference_only"
+        c["preview"]["poster_path"] = "previews/mine.jpg"
+        self.past_the_brief()
+        parsed = self.assert_step("preview", "local:mine", self.do())
+        self.assertFalse(parsed.reference_only)
+        self.assertIsNotNone(parsed.end)
+
     def test_a_plugin_shot_is_decided_by_what_its_source_shows(self):
         c = self.view_only("one")
         set_segment(c, 0, 5)
@@ -324,6 +334,48 @@ class TheRangeOfTheFirstLook(ShotsCase):
         set_segment(c, 12.5, 15.25)
         parsed = self.assert_step("preview", "local:one", self.do())
         self.assertEqual((12.5, 15.25), (parsed.start, parsed.end))
+
+
+class ABeatWithNoShot(ShotsCase):
+    """The delivery is ready only for the beats that have a shot: the others are named before the end."""
+
+    def setUp(self):
+        super().setUp()
+        write_brief(self.root, VALID)
+
+    def beat(self, name, beat, *stages, **media):
+        c = self.shot(name, *stages, duration_s=9.0, inspected=True, **media)
+        c["shot"] = beat
+        return c
+
+    def finished(self, name, beat):
+        c = self.beat(name, beat, "preview", "approved", "permitted", "verified")
+        file = self.root / "entrega" / "01-one" / "01-one.mp4"
+        file.parent.mkdir(parents=True)
+        file.write_bytes((self.root / "brolls" / c["output"]["path"]).read_bytes())
+        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", "sha256": c["output"]["sha256"]}
+
+    def test_its_candidate_is_shown_before_all_is_done(self):
+        self.beat("draft", "opening")
+        self.finished("one", "opening")
+        self.beat("two", "crowd-reaction")
+        self.assert_step("preview", "local:two", self.do())
+        self.beat("three", "crowd-reaction", "preview", "rejected")
+        self.assert_step("preview", "local:two", self.do())
+
+    def test_a_draft_of_a_beat_that_has_its_shot_does_not_hold_the_end(self):
+        self.beat("draft", "opening")
+        self.finished("one", "opening")
+        self.beat("two", "crowd-reaction", "preview", "rejected")
+        self.assertNotEqual("preview", self.do()["step"])
+
+    def test_a_beat_whose_candidates_the_rules_block_is_named_at_the_end(self):
+        self.finished("one", "opening")
+        c = self.beat("two", "crowd-reaction")
+        c["source_url"] = "https://blocked.example/a"
+        do = self.do(blocked_domains=["blocked.example"])
+        self.assertEqual("done", do["step"], do)
+        self.assertIn("No shot was approved for `crowd-reaction` of BRIEF.md.", do["for_human"])
 
 
 class WhatIsInTheDelivery(ShotsCase):

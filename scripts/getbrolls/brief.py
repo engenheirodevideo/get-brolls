@@ -807,14 +807,15 @@ def beat_commands(project, beat, tried=()):
     if beat.get("narration"):
         # It is recorded as the exact line of the script: when the terminal cannot take it as it is, the person does it.
         kept = _paths.quotes_keep(beat["narration"])
-        narration = f" --narration {_paths.quote_arg(beat['narration']) if kept else 'NARRATION'}"
+        narration = " " + (_paths.option_arg("--narration", beat["narration"]) if kept else "--narration NARRATION")
     commands = {}
     if plan["provider"]:
         media = " --media image" if plan["media_image"] else ""
         commands["search"] = (
             prefix
             + f"search --project {project} --provider {plan['provider']} "
-            + f"--query {_paths.quote_words(plan['query'])}{media} --intent {beat['intent']} --shot {beat['id']}"
+            + _paths.option_arg("--query", plan["query"], words=True)
+            + f"{media} --intent {beat['intent']} --shot {beat['id']}"
         )
     # A stock library has no page to paste: suggesting `resolve --url` in a beat that
     # only accepts pexels/pixabay sends the person after a link that does not exist.
@@ -825,8 +826,8 @@ def beat_commands(project, beat, tried=()):
     # Inspect comes before preview: the source says the duration and where the subject is.
     commands["inspect"] = (
         prefix
-        + f"inspect --project {project} --candidate ID --query "
-        + _paths.quote_words(beat.get("narration") or beat["target"])
+        + f"inspect --project {project} --candidate ID "
+        + _paths.option_arg("--query", beat.get("narration") or beat["target"], words=True)
     )
     commands["preview"] = prefix + f"preview --project {project} --candidate ID" + narration
     if plan["note"]:

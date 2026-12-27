@@ -27,8 +27,10 @@ _TYPED: list[tuple[str, tuple[Path, ...]]] = []
 _TYPED_FILES: list[tuple[str, tuple[Path, ...]]] = []
 # Mark of the typed path during redaction: with no slash, no folder pattern touches it.
 _TYPED_MARK = "\x00typed\x00"
-# The start of the same for the `--project` of a suggested command, which is whole and quoted (`_commanded`).
+# The start of the same for the folder or the file of a suggested command, which is whole and quoted (`_commanded`).
 _COMMAND_MARK = "\x00command"
+# The files that a suggested command names with `--path` (`note_command_file`).
+_COMMAND_FILES: list[str] = []
 # And for each file of `note_typed_file` (`keeping_typed`).
 _FILE_MARK = "\x00file"
 # The typed `--project` only as a whole path and with nothing inside it (`at /x/proj;`, `'~/x'`): never
@@ -156,10 +158,17 @@ def note_typed_file(typed) -> None:
             _TYPED_FILES.append(known)
 
 
+def note_command_file(path) -> None:
+    """Keep the file that a suggested command names with `--path`: without the whole path, it would not run."""
+    if str(path) not in _COMMAND_FILES:
+        _COMMAND_FILES.append(str(path))
+
+
 def forget_typed_project() -> None:
     """Forget the typed `--project` and the other typed paths (another command, or tests)."""
     _TYPED.clear()
     _TYPED_FILES.clear()
+    _COMMAND_FILES.clear()
 
 
 def typed_file(path) -> str | None:
@@ -208,12 +217,14 @@ def as_typed(path) -> str | None:
 
 
 def _commanded(value, typed) -> tuple[str, dict[str, str]]:
-    """`value` with the `--project FOLDER` of each suggested command as a mark, and the text of each mark: the
-    folder of the run goes whole there, as in `summary.do.command`, or the command would run from one folder only."""
+    """`value` with the `--project FOLDER` (or the `--path FILE` of `note_command_file`) of each suggested command as a
+    mark, and the text of each mark: it goes whole there, as in `summary.do.command`, or the command would not run.
+    A folder called `Basic course` or `key=summer` is only a name; what has the shape of a real key goes hidden."""
     marks = {}
-    for index, root in enumerate(typed[1] if typed else ()):
-        whole, mark = "--project " + _paths.quote_arg(str(root)), f"{_COMMAND_MARK}{index}\x00"
-        marks[mark] = redaction.redact(whole, limit=None)
+    folders = [("--project", str(root)) for root in (typed[1] if typed else ())]
+    for index, (option, path) in enumerate((*folders, *(("--path", file) for file in _COMMAND_FILES))):
+        whole, mark = f"{option} {_paths.quote_arg(path)}", f"{_COMMAND_MARK}{index}\x00"
+        marks[mark] = _tokens.hide(whole)
         value = re.sub(re.escape(whole) + r"(?![\w/\\-])", lambda _found, mark=mark: mark, value)
     return value, marks
 
@@ -237,29 +248,33 @@ def keeping_typed(value, redacted) -> str:
 def message_of(exc, limit=None, *, project=None) -> str:
     """The text of an error for the command's message: redacted (`redaction.redact`), with the folders by their label
     and the file of an `OSError` inside the `--project` (or above it) as the person typed it; only then the cut."""
+    asked = next(iter(_TYPED), None)  # the typed `--project`, read once (see `anchors`)
+    value, commands = _commanded(str(exc), asked)
+    if asked is not None and not isinstance(exc, OSError):
+        value = _asked_as_typed(value, asked[0])
     # Credentials first, on the whole text (and on the typed path it gives back): then the typed path, the labels
     # and the cut.
-    value = redaction.redact(exc, limit=None)
+    value = redaction.redact(value, limit=None)
     typed = as_typed(exc.filename) if isinstance(exc, OSError) and exc.filename else None
     if isinstance(exc, OSError) and typed is None:
         value = _known_names(exc, value, project)  # before the typed project: that one is given back as typed
     name = redaction.redact(exc.filename, limit=None) if typed is not None else ""
-    asked = next(iter(_TYPED), None)  # the typed `--project`, read once (see `anchors`)
-    value, commands = _commanded(value, asked)
     if typed is not None and name in value:
         value = value.replace(name, _TYPED_MARK)
-    elif asked is not None:
-        # The refusal that repeats the `--project` (`Project not found at /x/proj;`) keeps it as typed.
-        typed = asked[0]
-        value = re.sub(r"(?<![\w/\\.~-])" + re.escape(typed) + _TYPED_END, lambda _found: _TYPED_MARK, value)
+        echoed = redaction.redact(typed, limit=None)
     else:
-        typed = None
-    echoed = redaction.redact(typed, limit=None) if typed is not None else _TYPED_MARK
+        value = _asked_as_typed(value, asked[0]) if asked is not None else value
+        echoed = _tokens.hide(asked[0]) if asked is not None else _TYPED_MARK
     result = keeping_typed(value, lambda rest: around_program(rest, lambda part: for_log(part, project=project)))
     result = result.replace(_TYPED_MARK, echoed)
     for mark, whole in commands.items():
         result = result.replace(mark, whole)
     return result if limit is None else result[:limit]
+
+
+def _asked_as_typed(value, typed):
+    """The refusal that repeats the `--project` (`Project not found at /x/proj;`) keeps it as typed: a mark there."""
+    return re.sub(r"(?<![\w/\\.~-])" + re.escape(typed) + _TYPED_END, lambda _found: _TYPED_MARK, value)
 
 
 def _known_names(exc, value, project):

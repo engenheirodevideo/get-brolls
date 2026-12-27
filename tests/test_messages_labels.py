@@ -25,6 +25,7 @@ from _cli import run_cli
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import (
+    _paths,
     brief_source,
     cli,
     clients,
@@ -357,6 +358,18 @@ class ProjectFileTests(LabelCase):
         self.assertEqual(
             "<project>/BRIEF.md is not in UTF-8. Save the file as UTF-8 and try again.", str(ctx.exception)
         )
+
+    def test_a_folder_with_the_shape_of_a_password_stays_whole_in_the_command(self):
+        """The command of the message ran on another folder, and the sentence that explains it was gone."""
+        for name in ("Basic course", "key=summer2026", "plain course"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder).resolve() / name
+                (root / "brolls").mkdir(parents=True)
+                (root / "brolls" / "manifest.json").write_text('{"schema_version": 1, "items": []}', encoding="utf-8")
+                error = run_cli("init", "--project", str(root), expect=1)["error"]
+                command = error[error.index("migrate") :].split("`")[0]
+                self.assertIn(f"--project {_paths.quote_arg(str(root))}", command)
+                self.assertTrue(error.startswith(f"{root} is already a getbrolls project"), error)
 
     def test_migrate_of_something_that_is_not_a_folder_echoes_it_as_typed(self):
         typed = str(self.file("file.txt"))

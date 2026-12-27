@@ -82,6 +82,21 @@ class DeliverConfinedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
                 Ledger(tmp)
 
+    def test_a_clip_path_that_leaves_the_folder_is_named_before_anything_changes(self):
+        """`deliver` used to leave the shot out and sweep its delivered copy."""
+        for path in ("clips/", "clips/a/b.mp4", "clips/../../x.mp4", "previews/a.jpg", "x.mp4", ["clips/x.mp4"]):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve() / "video"
+                project(root, [fetched("a", "Stage", shot="opening")])
+                delivery.build_delivery(root)
+                before = sorted(p for p in (root / "entrega").rglob("*"))
+                _edit_item(root, lambda c, path=path: c["output"].update(path=path))
+                for command in ("status", "verify", "deliver"):
+                    refused = run_cli(command, project=root, expect=1)
+                    self.assertEqual("INVALID_DATA", refused["error_code"])
+                    self.assertRegex(refused["error"], "record .*a.*`output.path` is .* must be clips/<file>")
+                self.assertEqual(before, sorted(p for p in (root / "entrega").rglob("*")))
+
     def test_a_digest_that_is_not_text_is_refused_like_the_rest_of_a_damaged_manifest(self):
         path = "entrega/sem-beat/sem-beat.mp4"
         for field, value in (

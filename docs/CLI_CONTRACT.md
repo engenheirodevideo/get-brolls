@@ -61,8 +61,9 @@ The formats of the files that the CLI writes are in [SCHEMAS.md](SCHEMAS.md).
   does not exist, that already exists or that is not a folder), the `--root` of `client add` (plus
   `/<client>`), and the file or folder of `--file`, `--context-image`, `--full-preview-file`, `--path`, `--source`,
   `GB_RULES_FILE` and `GB_BRIEF_FILE` in an error. A suggested command line, in a message or in a field, is the other
-  exception: it names the program of this installation and the whole folder of `--project`, each argument quoted,
-  so that it runs as written from any folder; a log line keeps neither path. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
+  exception: it names the program of this installation, the whole folder of `--project` and, for a `getbrolls.toml` that is
+  not trusted, the whole path of the file, each argument quoted, so that it runs as written from any folder; a log line
+  keeps none of them. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
   which are data that the machine uses (to open, to pass back as an argument), and the pinned paths of a
   plugin (`roots_resolved`, the resolved `permissions.paths` of `plugins --action install` and of
   `enable`). `plugins.json` still

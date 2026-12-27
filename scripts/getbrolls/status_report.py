@@ -334,16 +334,18 @@ def _at_step(items, step, rules=None):
     return [c for c in items if _next_step(c, rules) == step]
 
 
-def _step_candidates(items, rules=None):
+def _step_candidates(items, rules=None, drafts=None):
     """One id per step, always of a shot that really waits for that step; None when no shot does.
 
     A single "next candidate" for the whole ladder named the first item in the order of the
     manifest, and in a project with a rejected one in front the `permit` step came out with
     the id of that rejected one: the command came ready and the CLI refused it right in front
-    of the person.
+    of the person. `drafts`: the candidates that the `inspect` and `preview` steps look at (all of them without it).
     """
-    chosen = {step: _at_step(items, step, rules) for step in ("preview", "approve", "permit", "fetch", "verify")}
-    chosen["inspect"] = _uninspected(items, rules)
+    drafts = items if drafts is None else drafts
+    chosen = {step: _at_step(items, step, rules) for step in ("approve", "permit", "fetch", "verify")}
+    chosen["preview"] = _at_step(drafts, "preview", rules)
+    chosen["inspect"] = _uninspected(drafts, rules)
     return {step: shots[0]["id"] if shots else None for step, shots in chosen.items()}
 
 
@@ -409,10 +411,12 @@ def _only_a_reference(c):
 
     The source delivers the file only in `fetch` (plugin route `stage="fetch"`) or never (view only), or a still
     reference without a range was all that the source gave: the same reference takes the range that is missing.
+    A video of the person is on this computer, so its preview can always move.
     """
     from .acquisition import fetch_only
 
-    return fetch_only(c) or not _gives_a_file(c) or (c.get("state") == "reference_only" and _has_preview(c))
+    still = c.get("state") == "reference_only" and _has_preview(c) and c.get("provider") != "local"
+    return fetch_only(c) or not _gives_a_file(c) or still
 
 
 def _reference_only(items, rules=None):
@@ -567,6 +571,17 @@ def _stopped_shots(ledger, rules=None):
     ]
 
 
+def _beats_to_decide(items, brief, rules=None):
+    """`(ids, shots)`: the beats of BRIEF.md with no approved shot, and their candidates that still have no preview.
+
+    Only when another shot is approved: until then every candidate waits in the same way. A candidate without a preview
+    is a draft while its beat has a shot; here, it is all that the beat has.
+    """
+    chosen = {c.get("shot") for c in items if approval_in_force(c)}
+    beats = [ident for ident in (brief or {}).get("beat_queries") or {} if chosen and ident not in chosen]
+    return beats, [c for c in _at_step(items, "preview", rules) if c.get("shot") in beats]
+
+
 def _preview_shot(items, rules=None):
     """The shot that the `preview` step names, or None."""
     return next(iter(_at_step(items, "preview", rules)), None)
@@ -696,10 +711,13 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
     items = ledger.data["items"]
     retired = _retired_shots(ledger.root.parent)
     requests = _requests_to_answer(items, retired, rules)
-    uninspected = _uninspected(items, rules)
-    preview = _preview_shot(items, rules)
     review_page = _paths.strict_is_file(ledger.root / "review.html")
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
+    open_beats, unseen = _beats_to_decide(items, brief_value, rules)
+    # What `inspect` and `preview` look at: the drafts of a beat that already has its shot come last.
+    drafts = unseen or items
+    uninspected = _uninspected(drafts, rules)
+    preview = _preview_shot(drafts, rules)
     return {
         "project": str(ledger.root.parent),
         "rules_error": rules_error,
@@ -714,7 +732,9 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "board_url": _live_board_url(ledger.root.parent) if review_page else None,
         "rights_mode": _rights_mode(rules),
         # One id per step: the ready command never names an item from another stage.
-        "candidates": _step_candidates(items, rules),
+        "candidates": _step_candidates(items, rules, drafts),
+        "open_beats": open_beats,
+        "unseen_beats": sorted({c["shot"] for c in unseen}),
         "duration_unknown": len(uninspected),
         "inspect_candidate": uninspected[0]["id"] if uninspected else None,
         "reference_only": _reference_only(items, rules),
@@ -723,7 +743,7 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "broken_clip": _broken_clip(ledger, rules),
         "stopped": _stopped_shots(ledger, rules),
         "pending_preview": len(_at_step(items, "preview", rules)),
-        "preview_image": _preview_is_image(items, rules),
+        "preview_image": _preview_is_image(drafts, rules),
         "preview_range": _preview_range(preview) if preview else None,
         "preview_still": bool(preview) and _only_a_reference(preview) and not fetch_only(preview),
         "change_requests": requests,

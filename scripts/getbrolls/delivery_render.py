@@ -319,7 +319,7 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
         cells = dict(row)
         if mixed:
             cells["edit"] = EDIT_LABELS.get(row.get("method") or "", "—")
-        lines.append("| " + " | ".join(one_line(cells.get(key) or "—").replace("|", "/") for key in columns) + " |")
+        lines.append("| " + " | ".join(inert(cells.get(key) or "—", None).replace("|", "/") for key in columns) + " |")
     if not rows:
         # The empty row comes from the same columns as the header: counting cells by hand
         # left the table crooked (5 cells for 6 columns) in every project without a clip.

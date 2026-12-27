@@ -40,7 +40,7 @@ TEMPLATES = {
     # question to the person, and this is what runs after their yes.
     "format-confirmed": "review --project {project} --confirm-format-change",
     "search": "search --project {project} --query SEARCH_TERMS --intent literal",
-    "inspect": ("inspect --project {project} --candidate {candidate} --query {query}"),
+    "inspect": ("inspect --project {project} --candidate {candidate} {query}"),
     # The range is where to start looking: the first seconds, or the one that this video really has.
     "preview": ("preview --project {project} --candidate {candidate} --start {start} --end {end}"),
     # A source with no file for the preview (a plugin route that delivers it only in `fetch`, or view only):
@@ -79,7 +79,7 @@ TEMPLATES = {
 
 
 # What a command shows where nobody gave the value: the word to replace, or the first seconds of the video.
-PLACES = {"query": "NARRATION_OR_TARGET", "url": "PUBLIC_URL", "start": "0", "end": "5"}
+PLACES = {"query": "--query NARRATION_OR_TARGET", "url": "PUBLIC_URL", "start": "0", "end": "5"}
 
 
 def command_for(  # noqa: PLR0913 - one argument per value that a template takes
@@ -95,7 +95,7 @@ def command_for(  # noqa: PLR0913 - one argument per value that a template takes
         return None
     values = dict(PLACES)
     if query:
-        values["query"] = _paths.quote_words(query)
+        values["query"] = _paths.option_arg("--query", query, words=True)
     if url:
         values["url"] = _paths.quote_arg(url)
     if span:
@@ -516,7 +516,10 @@ def _unavailable_action(state, beat):
 
 def _done_action(state, counts):
     """End of the flow: what was left without a decision goes in as an aside, never as a task."""
-    aside = leftover_aside(leftovers(state, counts))
+    beats = state.get("open_beats") or []
+    names = ", ".join(f"`{labels.text(beat)}`" for beat in beats)
+    aside = f" No shot was approved for {names} of BRIEF.md." if beats else ""
+    aside += leftover_aside(leftovers(state, counts))
     return _action(
         "done",
         "Every approved shot is collected, permitted and checked." + aside,
@@ -588,7 +591,7 @@ def _brief_status(state, counts):
             "brief-invalid",
             f"BRIEF.md exists but did not pass validation: {labels.text(brief['error'])}",
             "The project's BRIEF.md has a problem that I need you to solve before I search. "
-            "I will run the validation and tell you exactly which line to fix.",
+            "I will run the validation and tell you exactly what to fix.",
             state,
         )
         return brief, conflicts, action
@@ -944,8 +947,8 @@ def _ladder_after_candidates(state, counts):
     if flow_complete(state, counts):
         # The human state comes before the agent's draft: with the delivery ready and
         # checked, telling the person to inspect a discarded candidate would say that their
-        # video is not finished when it is.
-        return _done_action(state, counts)
+        # video is not finished when it is. A beat with no shot is not finished: the person has not seen what it has.
+        return _pending_preview_action(state) if state.get("unseen_beats") else _done_action(state, counts)
     # An approved shot goes on to permit/fetch/verify/deliver before any new
     # preview: what was left without a frame is the agent's draft (see `flow_complete`), and
     # asking for its preview left the approved shot stuck halfway.

@@ -37,6 +37,8 @@ MACHINE = "<T>"
 # and the pinned tools. The one place where the installation may show is the program of a suggested command.
 INSTALLED = ("<CODE>", "<PY>", "<FFMPEG>", "<FFPROBE>")
 _PROGRAM = re.compile(r'<PYNAME> "<CODE>/scripts/gb\.py"')
+# The commands of the message about a getbrolls.toml that is not trusted name the file, to run from any folder.
+_TOML = re.compile(r"(profile --action (?:show|trust) --path )[^\s`]+/getbrolls\.toml(?=`)")
 
 # The fields that stay absolute, exact per command (`stdout.json.` + path, `[]` in place of the indexes):
 # the file or folder that the machine (or the person) opens or passes back, and what the person typed (the
@@ -258,7 +260,7 @@ def _walk(value, where, record, encoded, found):
     elif isinstance(value, list):
         for index, item in enumerate(value):
             _walk(item, f"{where}[{index}]", record, encoded, found)
-    elif isinstance(value, str) and _leaks(value, set(record.get("argv") or ()), encoded):
+    elif isinstance(value, str) and _leaks(_TOML.sub(r"\1", value), set(record.get("argv") or ()), encoded):
         found.append((where, value))
 
 

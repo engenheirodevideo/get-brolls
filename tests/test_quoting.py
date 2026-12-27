@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ from test_brief import VALID
 
 from getbrolls import _paths, quoting
 from getbrolls.brief import beat_commands, validate_brief
+from getbrolls.cli import build_parser
 from getbrolls.guidance import command_for
 from getbrolls.guidance_shots import link_for_command
 from getbrolls.ledger import Ledger, validate_manifest
@@ -37,6 +39,10 @@ HOSTILE = (
     "tail\\",
     'tail\\"; touch marker; \\"',
     "again!touch",
+    "again!\ngb.py?:1:h; touch marker #",
+    "again!\u2028gb.py?:1:h; touch marker #",
+    "$\n(touch marker)",
+    "Wow!, (Wow!) Wow!; Wow!.",
     "\x03touch marker\x1b[2K",
 )
 KEPT = (
@@ -60,7 +66,8 @@ class QuoteTests(unittest.TestCase):
                     quoted = _paths.quote_arg(value, "nt")
                     inside = quoted.removeprefix('"').removesuffix('"')
                     self.assertNotRegex(inside, '["`\u201c\u201d\u201e\x00-\x1f]')
-                    self.assertNotRegex(inside, r"\$[\w({]")
+                    self.assertNotRegex(inside, r"\$[\w({?]")
+                    self.assertNotRegex(inside, r"!(?![ =]|\Z)", "the history of Git Bash reads it")
                     self.assertNotRegex(inside, r"%[A-Za-z][\w()]*(?::[^%]*)?%")
                     self.assertEqual(value == "tail\\", _paths.quotes_keep(value, "nt"))
 
@@ -96,6 +103,61 @@ class QuoteTests(unittest.TestCase):
             self.assertFalse(_paths.quotes_keep("https://example.com/%DB%80", "nt"))
         self.assertFalse(_paths.quotes_keep("https://example.com/%CD%BE", "nt"), "cmd makes up CD by itself")
 
+    @unittest.skipIf(os.name == "nt", "it needs a POSIX shell")
+    def test_the_history_of_an_interactive_terminal_runs_nothing(self):
+        earlier = 'echo "C:/skills/get-brolls/scripts/gb.py"\n'
+        for value in HOSTILE:
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as folder:
+                script = f"{earlier}printf %s {_paths.quote_arg(value, 'nt')}\n"
+                line = ["/bin/bash", "--norc", "--noprofile", "-i"]
+                env = {**os.environ, "HISTFILE": "/dev/null", "PS1": ""}
+                done = subprocess.run(
+                    line, input=script.encode(), cwd=folder, capture_output=True, env=env, check=False
+                )
+                self.assertNotIn(b"event not found", done.stderr)
+                self.assertEqual([], list(Path(folder).iterdir()), "the value ran a command")
+
+    def test_a_value_that_zsh_reads_as_a_program_is_quoted(self):
+        for value in ("=ls", "=word", "="):
+            self.assertEqual(f"'{value}'", _paths.quote_arg(value, "posix"))
+            self.assertEqual([value], split_command(_paths.quote_arg(value, "posix")))
+        self.assertEqual("a=b", _paths.quote_arg("a=b", "posix"))
+
+
+class ProgramTests(unittest.TestCase):
+    def prefix(self, script, os_name):
+        with (
+            patch.object(_paths, "_gb_script", return_value=script),
+            patch.object(_paths, "_interpreter", return_value="python3"),
+        ):
+            return _paths.cli_prefix_text(os_name)
+
+    def test_the_name_of_the_folder_of_the_program_is_not_read_by_the_terminal(self):
+        plain = "/Users/me/it's fine/gb.py"
+        self.assertEqual(f'python3 "{plain}"', self.prefix(plain, "posix"))
+        for name in ("we$HOME ird", "ap`touch marker`p", "q $(touch marker) z", "wow!dir", 'a"b', "a\\b"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                line = self.prefix(f"/x/{name}/gb.py", "posix").replace("python3", "printf %s", 1)
+                self.assertEqual(["printf", "%s", f"/x/{name}/gb.py"], split_command(line, "posix"))
+                if os.name != "nt":
+                    done = subprocess.run(["/bin/bash", "-c", line], cwd=folder, capture_output=True, check=False)
+                    self.assertEqual(f"/x/{name}/gb.py", done.stdout.decode())
+                    self.assertEqual([], list(Path(folder).iterdir()), "the name ran a command")
+        self.assertNotIn("$(", self.prefix("C:\\q $(calc) z\\gb.py", "nt"))
+
+    def test_on_windows_a_package_out_of_the_path_starts_with_a_bare_name(self):
+        """PowerShell reads a line that starts with a path in quotes as a text, not as a program."""
+        with (
+            patch.object(_paths, "_gb_script", return_value=None),
+            patch.object(_paths, "_console_script_is_ours", return_value=False),
+        ):
+            with patch.object(_paths, "which", return_value=sys.executable):
+                self.assertEqual("python -P -m getbrolls", _paths.cli_prefix_text("nt"))
+                self.assertEqual(sys.executable, _paths.cli_command("posix")[0])
+            for other in (None, "/another/python"):
+                with patch.object(_paths, "which", return_value=other):
+                    self.assertEqual(sys.executable, _paths.cli_command("nt")[0])
+
 
 class SuggestedCommandTests(unittest.TestCase):
     def commands(self, **beat):
@@ -111,6 +173,18 @@ class SuggestedCommandTests(unittest.TestCase):
         self.assertTrue(commands["preview"].endswith(" --narration NARRATION"), commands["preview"])
         self.assertIn('--query "He said (touch marker) and left"', commands["inspect"])
         self.assertTrue(self.commands(narration="A plain line")["preview"].endswith("'A plain line'"))
+
+    def test_a_line_that_starts_with_a_hyphen_is_not_read_as_an_option(self):
+        """A line of dialogue: the command that is suggested runs as written."""
+        for os_name in ("posix", "nt"):
+            for line in ("-hoje vamos falar", "-h", "--project=/etc", "- a line"):
+                with self.subTest(os_name=os_name, line=line), patch.object(_paths, "_os_name", return_value=os_name):
+                    commands = self.commands(narration=line)
+                    step = command_for("inspect", "p", "local:x", query=line) or ""
+                    preview = build_parser().parse_args(split_command(commands["preview"])[2:])
+                    self.assertEqual(line, preview.narration)
+                    for command in (commands["inspect"], step):
+                        self.assertEqual(line, build_parser().parse_args(split_command(command)[2:]).query)
 
     def test_the_place_to_fill_in_is_never_recorded_as_the_line(self):
         with tempfile.TemporaryDirectory() as tmp:

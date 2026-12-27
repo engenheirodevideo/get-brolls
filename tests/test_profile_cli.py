@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -14,7 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _paths import cli, split_command
+from _paths import cli, split_command, suggested_argv
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
 
@@ -199,6 +200,21 @@ class DoctorTests(ProfileCliCase):
         entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "getbrolls.toml profile")
         self.assertIn("profile --action trust", entry["fix"])
         self.assertFalse((self.ws / "c").exists())
+
+    def test_the_commands_of_an_untrusted_profile_run_from_another_folder(self):
+        """The folder has the shape of a password (`Basic ...`): the command names it all the same."""
+        ws = self.tmp / "Basic course one"
+        (ws / "p" / "brolls").mkdir(parents=True)
+        toml = ws / profile.PROFILE_NAME
+        write(toml, 'cache_dir = "c"\n')
+        refused = self.json_out(self.run_cli("status", "--project", ws / "p", cwd=self.tmp), 2)
+        commands = re.findall(r"`([^`]*profile --action \w+ [^`]*)`", refused["error"])
+        self.assertEqual(2, len(commands), refused["error"])
+        shown, trusted = (self.json_out(self.run_cli(*suggested_argv(command), cwd=self.home)) for command in commands)
+        self.assertEqual(str(toml), shown["profile"]["path"])
+        self.assertEqual((str(toml), False), (trusted["path"], trusted["trusted"]))
+        nowhere = self.json_out(self.run_cli("profile", "--action", "trust", cwd=self.home), 2)
+        self.assertIn("give the file with `--path`", nowhere["error"])
 
     def test_doctor_reports_an_invalid_profile_without_crashing(self):
         write(self.toml, "field_that_does_not_exist = 1\n")

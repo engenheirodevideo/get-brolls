@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import __version__, _paths, logs
+from . import __version__, _paths, labels, logs
 from .errors import DataRootError, PrerequisiteError, UsageError
 
 if TYPE_CHECKING:
@@ -69,12 +69,17 @@ HOME_FOLDERS = ("marketplaces",)
 _JUNCTION_TAG = 0xA0000003  # `stat.IO_REPARSE_TAG_MOUNT_POINT`, which `stat` only has on Windows
 
 
-def trust_message(state: str) -> str | None:
-    """What to do with a profile whose trust is `state`, with the commands that run; `None` when it applies."""
+def trust_message(state: str, path: Path | None) -> str | None:
+    """What to do with the profile `path`, whose trust is `state`, with the commands that run; `None` when it applies.
+
+    The commands name the file: the search starts in another folder when they run in another one."""
     text = _NOT_TRUSTED.get(state)
     if text is None:
         return None
-    show, trust = (_paths.cli_hint("profile", "--action", action) for action in ("show", "trust"))
+    where = () if path is None else ("--path", str(path))
+    if path is not None:
+        labels.note_command_file(path)
+    show, trust = (_paths.cli_hint("profile", "--action", action, *where) for action in ("show", "trust"))
     return text.format(show=show, trust=trust)
 
 
