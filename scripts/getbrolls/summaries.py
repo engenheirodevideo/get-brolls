@@ -102,8 +102,7 @@ FLOW_SUMMARIES = {
     ),
     "review": lambda r: f"Generated the Storyboard in {labels.shown(r.get('review'))}.",
     "import-review": lambda r: (
-        f"Imported {_count(r.get('imported') or 0, 'decision', 'decisions')} signed by {r.get('by')}."
-        f"{_skipped_note(r)}"
+        f"Imported {_count(r.get('imported') or 0, 'decision', 'decisions')} signed by {r.get('by')}.{_skipped_note(r)}"
     ),
     "permit": lambda r: (
         f"Recorded the conditions of use of {_identifier(r)}: rights {(r.get('rights') or {}).get('status')}."

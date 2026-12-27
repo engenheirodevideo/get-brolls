@@ -4,8 +4,8 @@ import unittest
 
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
-
 from _timing import best_of
+
 from getbrolls import inspecting
 
 
