@@ -45,7 +45,7 @@ class LocalFileTests(LoaderTestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             api.local_file(self.outside / "segredo.mp4")
-        self.assertIn("fora de permissions.paths", str(caught.exception))
+        self.assertIn("outside permissions.paths", str(caught.exception))
         self.assertIn("event=plugin_path_refused", "\n".join(cm.output))
         self.assertNotIn(str(self.outside), "\n".join(cm.output))
         self.assertEqual([], list(self.work.iterdir()))
@@ -89,7 +89,7 @@ class LocalFileTests(LoaderTestCase):
                 api.local_file(self.root)
             with patch.object(http, "DOWNLOAD_MAX_BYTES", 4), self.assertRaises(ProviderError) as caught:
                 api.local_file(self.root / "praia.MP4")
-        self.assertIn("teto", str(caught.exception))
+        self.assertIn("over the limit", str(caught.exception))
 
     def test_tilde_root_is_expanded(self):
         with patch.dict(os.environ, {"HOME": str(self.root.parent), "USERPROFILE": str(self.root.parent)}):

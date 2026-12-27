@@ -79,8 +79,8 @@ class CommonsInspectReadsMetadata(unittest.TestCase):
             payload = audited(inspect, execute)
         self.assertEqual(270.3, payload["duration_s"])
         self.assertTrue(payload["candidate_windows"])
-        self.assertFalse([w for w in payload["warnings"] if "arquivo inteiro" in w], payload["warnings"])
-        self.assertNotIn("arquivo inteiro", payload["summary"]["line"])
+        self.assertFalse([w for w in payload["warnings"] if "whole file" in w], payload["warnings"])
+        self.assertNotIn("whole file", payload["summary"]["line"])
 
     def test_inspect_url_of_a_commons_page_answers_from_metadata_too(self):
         with (

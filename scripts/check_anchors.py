@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Valida que toda âncora `GUIDE.md#...` citada nos docs do plugin resolve para
-um heading real de `docs/GUIDE.md`.
+"""Check that every `GUIDE.md#...` anchor cited in the plugin docs resolves to
+a real heading of `docs/GUIDE.md`.
 
-Sem dependências externas (stdlib). Uso:
+No external dependencies (stdlib). Usage:
 
     python3 scripts/check_anchors.py
 
-Sai com código 0 e uma linha de confirmação se tudo resolver; código 1 e a
-lista de âncoras quebradas caso contrário.
+Exits with code 0 and one confirmation line if everything resolves; otherwise
+with code 1 and the list of broken anchors.
 """
 
 # pylint: disable=missing-function-docstring,duplicate-code
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0); a
-# duplicação é o helper `_utf8_output`, repetido porque cada script standalone
-# é autossuficiente e não importa dos outros.
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0); the
+# duplication is the helper `_utf8_output`, repeated because each standalone script
+# is self-contained and does not import from the others.
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE_PATH = ROOT / "docs" / "GUIDE.md"
 
-# Arquivos onde âncoras GUIDE.md#... aparecem e precisam resolver.
+# Files where GUIDE.md#... anchors appear and must resolve.
 TARGET_FILES = [
     ROOT / "SKILL.md",
     ROOT / "skills" / "get-brolls" / "SKILL.md",
@@ -35,12 +35,12 @@ TARGET_FILES = [
     *sorted((ROOT / "references").glob("*.md")),
 ]
 
-# Links relativos entre arquivos de `references/`: precisam apontar para um
-# arquivo que existe, com âncora que resolve quando houver.
+# Relative links between files of `references/`: they must point to a file
+# that exists, with an anchor that resolves when there is one.
 RELATIVE_LINK_RE = re.compile(r"\]\((\.{1,2}/[^)\s]+|[\w./\-]+\.md(?:#[^)\s]+)?)\)")
 
-# Casa `GUIDE.md#anchor` dentro de qualquer link/texto (ex.: `docs/GUIDE.md#instalação)`,
-# `${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard)`), parando no primeiro delimitador.
+# Matches `GUIDE.md#anchor` inside any link or text (example: `docs/GUIDE.md#installation)`,
+# `${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard)`), and stops at the first delimiter.
 ANCHOR_REF_RE = re.compile(r"GUIDE\.md#([^\s)\"'\]`]+)")
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
@@ -48,8 +48,8 @@ FENCE_RE = re.compile(r"^\s*(```|~~~)")
 
 
 def slugify(heading: str) -> str:
-    """Replica o slug de heading do GitHub: minúsculas, remove pontuação
-    (mantém letras acentuadas, dígitos, `-`/`_`), espaço vira hífen."""
+    """Reproduce the GitHub heading slug: lowercase, punctuation removed
+    (accented letters, digits and `-`/`_` stay), spaces become hyphens."""
     text = heading.strip().lower()
     text = text.replace("`", "")
     text = re.sub(r"[^\w\s-]", "", text)
@@ -88,8 +88,8 @@ def find_relative_links(markdown: str) -> list[str]:
 
 
 def check_relative_links(path: Path, markdown: str) -> list[str]:
-    """Todo link relativo `.md` de um arquivo de references/ resolve para um
-    arquivo real; a âncora, quando houver, resolve para um heading dele."""
+    """Every relative `.md` link of a file in references/ resolves to a real
+    file; the anchor, when there is one, resolves to one of its headings."""
     problems: list[str] = []
     for link in find_relative_links(markdown):
         target, _, anchor = link.partition("#")
@@ -97,24 +97,24 @@ def check_relative_links(path: Path, markdown: str) -> list[str]:
             continue
         resolved = (path.parent / target).resolve()
         if not resolved.exists():
-            problems.append(f"{path.relative_to(ROOT).as_posix()}: link quebrado {link}")
+            problems.append(f"{path.relative_to(ROOT).as_posix()}: broken link {link}")
             continue
         if anchor and anchor not in extract_headings(resolved.read_text(encoding="utf-8")):
-            problems.append(f"{path.relative_to(ROOT).as_posix()}: âncora quebrada {link}")
+            problems.append(f"{path.relative_to(ROOT).as_posix()}: broken anchor {link}")
     return problems
 
 
 def check() -> list[str]:
     problems: list[str] = []
     if not GUIDE_PATH.exists():
-        return [f"{GUIDE_PATH}: arquivo não encontrado"]
+        return [f"{GUIDE_PATH}: file not found"]
     guide_slugs = extract_headings(GUIDE_PATH.read_text(encoding="utf-8"))
     for path in TARGET_FILES:
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
         problems.extend(
-            f"{path.relative_to(ROOT).as_posix()}: âncora quebrada GUIDE.md#{anchor}"
+            f"{path.relative_to(ROOT).as_posix()}: broken anchor GUIDE.md#{anchor}"
             for anchor in find_anchor_refs(text)
             if anchor not in guide_slugs
         )
@@ -126,16 +126,16 @@ def check() -> list[str]:
 def main() -> int:
     problems = check()
     if problems:
-        print("Âncoras quebradas encontradas:")
+        print("Broken anchors found:")
         for problem in problems:
             print(f"- {problem}")
         return 1
-    print("Todas as âncoras e links relativos citados resolvem.")
+    print("Every cited anchor and relative link resolves.")
     return 0
 
 
 def _utf8_output() -> None:
-    """Print Portuguese text as UTF-8 even where the console default is a legacy code page."""
+    """Print non-ASCII text as UTF-8 even where the console default is a legacy code page."""
     for stream in (sys.stdout, sys.stderr):
         # TextIO does not declare `reconfigure`; streams without it fall into the except.
         with contextlib.suppress(AttributeError, OSError):

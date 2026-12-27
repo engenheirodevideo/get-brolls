@@ -116,25 +116,25 @@ class HitTests(ResolverTestCase):
 class RefusedHitTests(ResolverTestCase):
     def test_outside_the_roots(self):
         self.returns(ResolverHit(self.outside / "segredo.wav"))
-        warning = self.refused("fora de permissions.paths")
+        warning = self.refused("outside permissions.paths")
         self.assertNotIn(str(self.outside), warning)
 
     def test_parent_segments_cannot_climb_out(self):
         self.returns(ResolverHit(self.root / ".." / "fora" / "segredo.wav"))
-        self.refused("fora de permissions.paths")
+        self.refused("outside permissions.paths")
 
     @needs_symlink
     def test_symlink_even_inside_the_root(self):
         link = self.root / "atalho.wav"
         link.symlink_to(self.sound)
         self.returns(ResolverHit(link))
-        self.refused("é um link")
+        self.refused("is a link")
 
     @needs_symlink
     def test_folder_link_pointing_outside(self):
         (self.root / "sub").symlink_to(self.outside)
         self.returns(ResolverHit(self.root / "sub" / "segredo.wav"))
-        self.refused("fora de permissions.paths")
+        self.refused("outside permissions.paths")
 
     @unittest.skipUnless(os.name == "nt", "junction é do NTFS")
     def test_junction_is_a_link(self):
@@ -144,7 +144,7 @@ class RefusedHitTests(ResolverTestCase):
         junction = self.root / "atalho.wav"
         _winapi.CreateJunction(str(self.outside), str(junction))  # type: ignore[attr-defined]
         self.returns(ResolverHit(junction))
-        self.refused("é um link")
+        self.refused("is a link")
 
     def test_directory(self):
         (self.root / "pasta.wav").mkdir()
@@ -157,7 +157,7 @@ class RefusedHitTests(ResolverTestCase):
     def test_fifo_is_refused_without_blocking(self):
         POSIX_OS.mkfifo(self.root / "fila.wav")
         self.returns(ResolverHit(self.root / "fila.wav"))
-        self.refused("não é um arquivo")
+        self.refused("is not a file")
 
     def test_hardlink_with_more_than_one_name(self):
         os.link(self.outside / "segredo.wav", self.root / "copia.wav")
@@ -167,22 +167,22 @@ class RefusedHitTests(ResolverTestCase):
     def test_wrong_extension(self):
         (self.root / "notas.txt").write_text("x", encoding="utf-8")
         self.returns(ResolverHit(self.root / "notas.txt"))
-        self.refused("extensão")
+        self.refused("extension")
 
     def test_missing_file(self):
         self.returns(ResolverHit(self.root / "nada.wav"))
-        self.refused("não foi encontrado")
+        self.refused("was not found")
 
     def test_oversize(self):
         self.returns(ResolverHit(self.sound))
         with patch.object(http, "DOWNLOAD_MAX_BYTES", 4):
-            self.refused("teto")
+            self.refused("over the limit")
 
     def test_not_a_resolver_hit_or_not_absolute(self):
         for value, fragment in (
             (str(self.sound), "ResolverHit"),
-            (ResolverHit("porta.wav"), "absoluto"),
-            (ResolverHit(""), "absoluto"),
+            (ResolverHit("porta.wav"), "absolute"),
+            (ResolverHit(""), "absolute"),
             (ResolverHit(self.sound, "x" * 501), "license"),
             (ResolverHit(self.sound, "  "), "license"),
         ):
@@ -233,7 +233,7 @@ class SwapTests(ResolverTestCase):
     def test_folder_swapped_before_the_open_is_refused(self):
         self.returns(ResolverHit(self.root / "sub" / "eco.wav"))
         with swap_before_open(self.swap_sub_for_a_link):
-            self.refused("fora de permissions.paths")
+            self.refused("outside permissions.paths")
 
     @needs_symlink
     def test_copy_step_rechecks_the_root(self):
@@ -336,7 +336,7 @@ class CopyTests(ResolverTestCase):
 class LicenseLineTests(unittest.TestCase):
     def test_license_is_one_inert_line_with_the_plugin_prefix(self):
         line = license_line("demo", "CC BY [veja](http://exemplo.com) <img src=x>\n**livre**")
-        self.assertTrue(line.startswith("Licença informada pelo plugin demo: "))
+        self.assertTrue(line.startswith("License reported by the plugin demo: "))
         self.assertNotIn("\n", line)
         # Marcação sai escapada por barra invertida: vira texto, nunca link, imagem ou ênfase.
         self.assertIn("\\[veja\\]", line)

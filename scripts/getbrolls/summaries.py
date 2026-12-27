@@ -5,14 +5,14 @@ from .queue import summary_line as queue_summary_line
 
 # Etapas do fluxo, na ordem coleta → revisão → entrega, com singular e plural.
 STATUS_STAGES = (
-    ("candidates", "candidato encontrado", "candidatos encontrados"),
-    ("previews", "prévia gerada", "prévias geradas"),
-    ("pending", "decisão pendente", "decisões pendentes"),
-    ("approved", "decisão aprovada", "decisões aprovadas"),
-    ("rejected", "decisão rejeitada", "decisões rejeitadas"),
-    ("permitted", "item com permit registrado", "itens com permit registrado"),
-    ("delivered", "item entregue", "itens entregues"),
-    ("verified", "item verificado", "itens verificados"),
+    ("candidates", "candidate found", "candidates found"),
+    ("previews", "preview generated", "previews generated"),
+    ("pending", "decision pending", "decisions pending"),
+    ("approved", "decision approved", "decisions approved"),
+    ("rejected", "decision rejected", "decisions rejected"),
+    ("permitted", "item with a recorded permit", "items with a recorded permit"),
+    ("delivered", "item delivered", "items delivered"),
+    ("verified", "item verified", "items verified"),
 )
 
 
@@ -21,8 +21,8 @@ PREVIEW_ARTIFACTS = ("gif_path", "contact_sheet_path", "poster_path")
 
 # Storyboard publicado sem nenhuma prévia: a página sobe, mas não há o que decidir.
 EMPTY_STORYBOARD = (
-    "Storyboard vazio: nenhuma prévia. A página sobe, mas não há nada para decidir — "
-    "gere as prévias com `preview` antes de mandar o endereço para alguém."
+    "Empty Storyboard: there are no previews. The page opens, but there is nothing to decide. "
+    "Generate the previews with `preview` before you send the address to anyone."
 )
 
 
@@ -31,7 +31,7 @@ def _count(value, singular, plural):
 
 
 def _identifier(result):
-    return result.get("id") or "candidato"
+    return result.get("id") or "candidate"
 
 
 def _rejection_note(result):
@@ -46,7 +46,7 @@ def _rejection_note(result):
     # `review` some do candidato ao rejeitar, então quem sabe se havia uma é o próprio
     # resultado: `invalidated` vem dos lotes, `review` da rota de um item só.
     had_review = bool(result.get("invalidated_review") or (result.get("rejection") or {}).get("invalidated_review"))
-    return (tail + "; revisão invalidada." if had_review else tail + ".") if (tail or had_review) else "."
+    return (tail + "; review invalidated." if had_review else tail + ".") if (tail or had_review) else "."
 
 
 def _note(result):
@@ -58,52 +58,52 @@ def _note(result):
 def _status_line(result):
     counts = result.get("counts") or {}
     stages = ", ".join(_count(counts.get(key, 0), singular, plural) for key, singular, plural in STATUS_STAGES)
-    return f"Resumi o projeto: {stages}."
+    return f"Summarized the project: {stages}."
 
 
 # Uma linha por comando do fluxo: verbo + objeto + resultado, sempre em PT-BR.
 FLOW_SUMMARIES = {
     "search": lambda r: (
-        f"Pesquisei candidatos: "
-        f"{_count(len(r.get('items') or []), 'registrado', 'registrados')}, "
-        f"{_count(r.get('excluded_by_rules') or 0, 'excluído pelas regras', 'excluídos pelas regras')}, "
-        f"{_count(len(r.get('errors') or []), 'fonte com erro', 'fontes com erro')}."
+        f"Searched for candidates: "
+        f"{_count(len(r.get('items') or []), 'recorded', 'recorded')}, "
+        f"{_count(r.get('excluded_by_rules') or 0, 'left out by the rules', 'left out by the rules')}, "
+        f"{_count(len(r.get('errors') or []), 'source with errors', 'sources with errors')}."
         f"{_note(r)}"
-        f"{'; ' + str(len(r.get('errors') or [])) + ' fonte(s) falharam' if r.get('errors') else ''}"
+        f"{' ' + str(len(r.get('errors') or [])) + ' source(s) failed.' if r.get('errors') else ''}"
     ),
-    "resolve": lambda r: f"Registrei o candidato {_identifier(r)}: estado {r.get('state')}.",
+    "resolve": lambda r: f"Recorded the candidate {_identifier(r)}: state {r.get('state')}.",
     "preview": lambda r: (
-        f"Gerei somente a referência estática de {_identifier(r)}: "
-        f"estado {r.get('state')}, aprovação {(r.get('approval') or {}).get('status')}." + _plugin_reference_note(r)
+        f"Generated only the still reference of {_identifier(r)}: "
+        f"state {r.get('state')}, approval {(r.get('approval') or {}).get('status')}." + _plugin_reference_note(r)
         if r.get("state") == "reference_only"
-        else f"Gerei a prévia de {_identifier(r)}: "
-        f"estado {r.get('state')}, aprovação {(r.get('approval') or {}).get('status')}."
+        else f"Generated the preview of {_identifier(r)}: "
+        f"state {r.get('state')}, approval {(r.get('approval') or {}).get('status')}."
     ),
     "approve": lambda r: (
-        f"Registrei a aprovação humana de {r.get('by')} pelo {r.get('channel')} em "
-        f"{_count(len(r['approved']), 'item', 'itens')}; "
-        f"{_count(len(r.get('skipped') or []), 'item pulado', 'itens pulados')}."
+        f"Recorded the human approval by {r.get('by')} in {r.get('channel')} for "
+        f"{_count(len(r['approved']), 'shot', 'shots')}; "
+        f"{_count(len(r.get('skipped') or []), 'shot skipped', 'shots skipped')}."
         if isinstance(r.get("approved"), list)
-        else f"Registrei a aprovação humana de {_identifier(r)}: "
-        f"estado {r.get('state')}, por {(r.get('approval') or {}).get('by')}."
+        else f"Recorded the human approval of {_identifier(r)}: "
+        f"state {r.get('state')}, by {(r.get('approval') or {}).get('by')}."
     ),
     "reject": lambda r: (
-        f"Rejeitei {_count(len(r['rejected']), 'item', 'itens')}: " + ", ".join(r["rejected"]) + _rejection_note(r)
+        f"Rejected {_count(len(r['rejected']), 'shot', 'shots')}: " + ", ".join(r["rejected"]) + _rejection_note(r)
         if isinstance(r.get("rejected"), list)
-        else f"Rejeitei {_identifier(r)}: estado {r.get('state')}" + _rejection_note(r)
+        else f"Rejected {_identifier(r)}: state {r.get('state')}" + _rejection_note(r)
     ),
-    "review": lambda r: f"Gerei o Storyboard em {labels.shown(r.get('review'))}.",
+    "review": lambda r: f"Generated the Storyboard in {labels.shown(r.get('review'))}.",
     "import-review": lambda r: (
-        f"Importei {_count(r.get('imported') or 0, 'decisão', 'decisões')} assinada(s) por {r.get('by')}."
+        f"Imported {_count(r.get('imported') or 0, 'decision', 'decisions')} signed by {r.get('by')}."
     ),
     "permit": lambda r: (
-        f"Registrei as condições de uso de {_identifier(r)}: direitos {(r.get('rights') or {}).get('status')}."
+        f"Recorded the conditions of use of {_identifier(r)}: rights {(r.get('rights') or {}).get('status')}."
     ),
-    "fetch": lambda r: f"Coletei o corte final de {_identifier(r)} em {(r.get('output') or {}).get('path')}.",
+    "fetch": lambda r: f"Collected the final cut of {_identifier(r)} in {(r.get('output') or {}).get('path')}.",
     "verify": lambda r: (
-        f"Verifiquei "
-        f"{_count(r.get('count') or 0, 'arquivo coletado', 'arquivos coletados')}: "
-        f"{'íntegro e decodificável' if (r.get('count') or 0) == 1 else 'íntegros e decodificáveis'}."
+        f"Checked "
+        f"{_count(r.get('count') or 0, 'collected file', 'collected files')}: "
+        f"{'intact and playable' if (r.get('count') or 0) == 1 else 'all intact and playable'}."
     ),
     "status": _status_line,
     "queue": queue_summary_line,
@@ -127,45 +127,45 @@ def with_summary(command, result):
 # sobrou sem quadro é rascunho (ver `guidance.flow_complete`), não trava o aprovado.
 # Texto para o agente de cada degrau: `summary.next` do `status` sai daqui pelo
 # mesmo degrau que `summary.do` (ver `summary_next`).
-SEARCH_NEXT = "Nenhum candidato ainda: registre fontes com search ou resolve."
+SEARCH_NEXT = "No candidates yet: record sources with search or resolve."
 
 
-PERMIT_NEXT = "Registre as condições reais de uso com permit nos itens aprovados."
+PERMIT_NEXT = "Record the real conditions of use of the approved shots with permit."
 
 
-FETCH_NEXT = "Colete os cortes aprovados e permitidos com fetch."
+FETCH_NEXT = "Collect the approved and permitted cuts with fetch."
 
 
-VERIFY_NEXT = "Confira os arquivos coletados com verify."
+VERIFY_NEXT = "Check the collected files with verify."
 
 
-DELIVER_NEXT = "Organize os trechos conferidos em entrega/ com deliver."
+DELIVER_NEXT = "Organize the checked clips in entrega/ with deliver."
 
 
-PREVIEW_NEXT = "Gere prévias com preview para os candidatos ainda sem quadro."
+PREVIEW_NEXT = "Generate previews with preview for the candidates that still have no frame."
 
 
 INSPECT_NEXT = (
-    "Analise com inspect a fonte do candidato sem duração conhecida antes de gerar prévias "
-    "para os candidatos ainda sem quadro."
+    "Use inspect to analyze the source of the candidate with no known duration before you generate "
+    "previews for the candidates that still have no frame."
 )
 
 
 APPROVE_NEXT = (
-    "Peça a decisão humana: pelo Storyboard (review + import-review) ou pela fala "
-    "no chat (approve --candidate ID --by NOME --channel chat --statement "
-    '"frase"), com os IDs que você mostrou.'
+    "Ask for the human decision: in the Storyboard (review + import-review) or with the person's "
+    "words in the chat (approve --candidate ID --by NAME --channel chat --statement "
+    '"exact words"), with the IDs that you showed.'
 )
 
 
 PENDING_DECISION_NEXT = (
-    "Peça a decisão humana: há prévia esperando alguém decidir, pelo Storyboard "
-    "(review + import-review) ou pela fala no chat (approve --candidate ID --by "
-    'NOME --channel chat --statement "frase").'
+    "Ask for the human decision: a preview is waiting for someone to decide, in the Storyboard "
+    "(review + import-review) or with their words in the chat (approve --candidate ID --by "
+    'NAME --channel chat --statement "exact words").'
 )
 
 
-FLOW_COMPLETE_NEXT = "Fluxo completo: os itens aprovados estão coletados, verificados e organizados em entrega/."
+FLOW_COMPLETE_NEXT = "All done: the approved shots are collected, checked and organized in entrega/."
 
 
 STATUS_LADDER = (
@@ -184,7 +184,7 @@ def provider_error_text(name, error):
     "Plugin <fonte>: …" ou "Source <fonte> belongs to the plugin …" (dava "pasta_local:
     Plugin pasta_local: …" e "pasta_local: Source pasta_local …")."""
     text = str(error)
-    return text if text.startswith((f"Plugin {name}:", f"Source {name} ", f"Fonte {name} ")) else f"{name}: {text}"
+    return text if text.startswith((f"Plugin {name}:", f"Source {name} ")) else f"{name}: {text}"
 
 
 def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
@@ -219,9 +219,9 @@ def status_next(counts, format_pending=0, pending_preview=None, undelivered=0):
 
 def _format_next(format_pending):
     return (
-        "As regras editoriais mudaram: o próximo comando invalidará "
-        + _count(format_pending, "aprovação", "aprovações")
-        + "; gere prévia e revisão novamente antes de coletar."
+        "The editorial rules changed: the next command will invalidate "
+        + _count(format_pending, "approval", "approvals")
+        + ". Generate the preview and the review again before you collect."
     )
 
 
@@ -276,12 +276,12 @@ def _plugin_reference_note(c):
         return ""
     if preview.get("poster_url"):
         return (
-            " Sem imagem de referência: a miniatura da fonte (poster_url) não pôde ser baixada agora; "
-            "tente a prévia de novo mais tarde antes de mostrar à pessoa."
+            " No reference image: the source's thumbnail (poster_url) could not be downloaded now. "
+            "Try the preview again later, before you show it to the person."
         )
     return (
-        " Sem imagem de referência: a fonte do plugin não mandou miniatura (poster_url), "
-        "então não há nada para mostrar à pessoa."
+        " No reference image: the plugin's source did not send a thumbnail (poster_url), "
+        "so there is nothing to show to the person."
     )
 
 
@@ -295,9 +295,9 @@ def _plugin_nothing_seen(c):
 def _refuse_blind_plugin_approval(c):
     if _plugin_nothing_seen(c):
         raise ValueError(
-            f"Não registrei a aprovação de {c['id']}: a fonte do plugin não deu nada que a pessoa possa ter "
-            "visto (nenhuma prévia local, nenhum poster_url nem embed_url). Sem material para mostrar, esta "
-            "fonte não pode ser aprovada; peça ao autor do plugin uma miniatura (poster_url) ou um embed_url."
+            f"The approval of {c['id']} was not recorded: the plugin's source gave nothing that the person could "
+            "have seen (no local preview, no poster_url and no embed_url). With nothing to show, this source "
+            "cannot be approved. Ask the author of the plugin for a thumbnail (poster_url) or an embed_url."
         )
 
 
@@ -325,45 +325,45 @@ STAGE_TESTS = {
 # que só entrega o arquivo no `fetch`): o texto genérico "Gere prévias com preview…"
 # contradizia o comando pronto ao lado. Fontes embutidas nunca chegam aqui.
 REFERENCE_ONLY_NEXT = (
-    "Registre a prévia de referência (preview --reference-only) do candidato cuja fonte só entrega "
-    "o arquivo no fetch; depois approve, permit e fetch."
+    "Record the reference preview (preview --reference-only) of the candidate whose source delivers "
+    "the file only in fetch; then approve, permit and fetch."
 )
 
 
 # `summary.next` quando o BRIEF.md ainda não tem beats porque o projeto tem ROTEIRO.md:
 # buscar sem beat não tem alvo, e repetir `brief --validate` não muda nada.
 ROTEIRO_SYNC_NEXT = (
-    "Revise o ROTEIRO.md com a pessoa e rode `roteiro --action sync --project PROJETO`: os beats "
-    "nascem dele. Depois, `brief --project PROJETO` mostra o comando pronto de cada beat."
+    "Review ROTEIRO.md with the person and run `roteiro --action sync --project PROJECT`: the beats "
+    "come from it. Then `brief --project PROJECT` shows the command to run for each beat."
 )
 
 
 # Mesmo degrau, antes da revisão: o sync recusaria, então o passo é conferir e mostrar.
 ROTEIRO_CHECK_NEXT = (
-    "Rode `roteiro --action check --project PROJETO`, mostre o roteiro à pessoa e registre a revisão "
-    'com `roteiro --action review --project PROJETO --by NOME --channel chat --statement "…" --expect REVIEW_SHA256`; '
-    "depois, `roteiro --action sync`."
+    "Run `roteiro --action check --project PROJECT`, show the script to the person and record the review "
+    'with `roteiro --action review --project PROJECT --by NAME --channel chat --statement "…" --expect REVIEW_SHA256`; '
+    "then run `roteiro --action sync`."
 )
 
 
 ROTEIRO_DRIFT_PROBLEM = (
-    "O ROTEIRO.md mudou desde o último sync: os beats do BRIEF.md não batem com as cenas. Revise o "
-    "roteiro com a pessoa e rode `roteiro --action sync --project PROJETO`."
+    "ROTEIRO.md changed after the last sync: the beats in BRIEF.md do not match the scenes. Review the "
+    "script with the person and run `roteiro --action sync --project PROJECT`."
 )
 
 
-ROTEIRO_NO_BROLL = "o roteiro não pede b-roll"
+ROTEIRO_NO_BROLL = "the script does not ask for B-roll"
 
 
 ROTEIRO_NO_BROLL_NEXT = (
-    "Nada para buscar: o roteiro não pede b-roll. Se a pessoa quiser, ponha uma cena [BROLL: ...] no "
-    "ROTEIRO.md, revise com ela e rode `roteiro --action sync --project PROJETO`."
+    "Nothing to search for: the script does not ask for B-roll. If the person wants it, put a [BROLL: ...] "
+    "scene in ROTEIRO.md, review it with them and run `roteiro --action sync --project PROJECT`."
 )
 
 
 ROTEIRO_SYNC_PROBLEM = (
-    "O BRIEF.md ainda não tem beats: eles vêm do ROTEIRO.md. Revise o roteiro com a pessoa e "
-    "rode `roteiro --action sync --project PROJETO`."
+    "BRIEF.md has no beats yet: they come from ROTEIRO.md. Review the script with the person and "
+    "run `roteiro --action sync --project PROJECT`."
 )
 
 

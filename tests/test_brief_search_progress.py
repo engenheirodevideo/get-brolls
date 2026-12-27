@@ -142,7 +142,7 @@ class ExhaustedBeatWaitsForApprovedWork(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             one_beat_brief(tmp, ["commons", "nasa"])
             text = exhaust(tmp)["for_human"]
-        for option in ('"queries"', "allowed_sources", "próprio material", "remova o beat do BRIEF.md"):
+        for option in ('"queries"', "allowed_sources", "your own footage", "remove the beat from BRIEF.md"):
             self.assertIn(option, text)
 
 
@@ -225,18 +225,18 @@ class BeatsWithoutApiSearch(unittest.TestCase):
         self.assertEqual("brief-resolve", action["step"])
         self.assertTrue(action["blocking_human"])
         self.assertIn(" resolve ", action["command"])
-        self.assertIn("--url URL_PUBLICA", action["command"])
+        self.assertIn("--url PUBLIC_URL", action["command"])
         self.assertIn("--shot abertura", action["command"])
-        self.assertNotIn("TERMOS_DA_BUSCA", action["command"])
+        self.assertNotIn("SEARCH_TERMS", action["command"])
         self.assertNotIn(" search ", action["command"])
         build_parser().parse_args(suggested_argv(action["command"]))
 
     def test_a_local_only_beat_asks_for_the_file_with_resolve(self):
         action = self._do(["local"])
         self.assertEqual("brief-resolve", action["step"])
-        self.assertIn("--file ARQUIVO", action["command"])
+        self.assertIn("--file FILE", action["command"])
         self.assertIn("--shot abertura", action["command"])
-        self.assertIn("arquivo", action["for_human"])
+        self.assertIn("your own file", action["for_human"])
 
     def test_a_mixed_keyless_beat_does_not_claim_earlier_searches(self):
         """Pexels sem chave + Instagram: nada foi buscado, e o link continua sendo uma saída."""
@@ -244,7 +244,7 @@ class BeatsWithoutApiSearch(unittest.TestCase):
         self.assertEqual("brief-unavailable", action["step"])
         self.assertIsNone(action["command"])
         self.assertIn("PEXELS_API_KEY", action["for_human"])
-        self.assertNotIn("já voltaram vazias", action["for_human"])
+        self.assertNotIn("already came back empty", action["for_human"])
         self.assertIn("resolve --url", action["for_human"])
 
 
@@ -259,15 +259,15 @@ class MixedBeatsSayWhatWasReallySearched(unittest.TestCase):
     def test_youtube_plus_instagram_exhausted_offers_the_link_route(self):
         action = self._exhausted(["youtube", "instagram"])
         self.assertEqual("brief-exhausted", action["step"])
-        self.assertNotIn("todas as fontes que o BRIEF.md permite", action["for_human"])
-        self.assertIn("todas as fontes que consigo pesquisar", action["for_human"])
-        self.assertIn("resolve --url URL_PUBLICA --shot abertura", action["for_human"])
+        self.assertNotIn("every source that BRIEF.md allows", action["for_human"])
+        self.assertIn("every source that I can search", action["for_human"])
+        self.assertIn("resolve --url PUBLIC_URL --shot abertura", action["for_human"])
 
     def test_pexels_with_key_plus_instagram_exhausted_offers_the_link_route(self):
         action = self._exhausted(["pexels", "instagram"], env={"PEXELS_API_KEY": "chave-de-teste"}, stock=True)
         self.assertEqual("brief-exhausted", action["step"])
-        self.assertNotIn("todas as fontes que o BRIEF.md permite", action["for_human"])
-        self.assertIn("resolve --url URL_PUBLICA --shot abertura", action["for_human"])
+        self.assertNotIn("every source that BRIEF.md allows", action["for_human"])
+        self.assertIn("resolve --url PUBLIC_URL --shot abertura", action["for_human"])
 
     def test_a_record_from_a_source_removed_from_the_brief_is_not_an_earlier_search(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"PEXELS_API_KEY": ""}):
@@ -277,24 +277,24 @@ class MixedBeatsSayWhatWasReallySearched(unittest.TestCase):
             one_beat_brief(tmp, ["pexels", "instagram"], stock=True)
             action = status_do(tmp)
         self.assertEqual("brief-unavailable", action["step"])
-        self.assertNotIn("já voltaram vazias", action["for_human"])
+        self.assertNotIn("already came back empty", action["for_human"])
 
     def test_own_files_are_offered_with_resolve_file(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {"PEXELS_API_KEY": ""}):
             one_beat_brief(tmp, ["pexels", "local"], stock=True)
             action = status_do(tmp)
         self.assertEqual("brief-unavailable", action["step"])
-        self.assertIn("resolve --file ARQUIVO --shot abertura", action["for_human"])
+        self.assertIn("resolve --file FILE --shot abertura", action["for_human"])
         self.assertNotIn("--url", action["for_human"])
-        self.assertNotIn("material de local", action["for_human"])
+        self.assertNotIn("footage from local", action["for_human"])
 
     def test_link_and_file_sources_get_both_routes(self):
         with tempfile.TemporaryDirectory() as tmp:
             one_beat_brief(tmp, ["instagram", "local"])
             action = status_do(tmp)
         self.assertEqual("brief-resolve", action["step"])
-        self.assertIn("resolve --url URL_PUBLICA --shot abertura", action["for_human"])
-        self.assertIn("resolve --file ARQUIVO --shot abertura", action["for_human"])
+        self.assertIn("resolve --url PUBLIC_URL --shot abertura", action["for_human"])
+        self.assertIn("resolve --file FILE --shot abertura", action["for_human"])
 
     def test_steps_that_wait_for_the_person_offer_a_way_out(self):
         for sources, extra, step in (
@@ -309,7 +309,7 @@ class MixedBeatsSayWhatWasReallySearched(unittest.TestCase):
                 one_beat_brief(tmp, sources, **extra)
                 action = status_do(tmp)
                 self.assertEqual(step, action["step"])
-                self.assertIn("remova o beat do BRIEF.md ou siga sem ele", action["for_human"])
+                self.assertIn("remove the beat from BRIEF.md or go on without it", action["for_human"])
 
 
 class EmptySearchRecord(unittest.TestCase):

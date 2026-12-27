@@ -263,7 +263,7 @@ def extra_cases(tmp, _state):
         ["init", "--recipe", "reels-acme@1", "--client", "acme", "--slug", "rx", "--tema", "T"],
         {},
     )
-    yield "export_dry", ["export", "--to", "meu_exporter", "--dry-run", "--project", v2], {}
+    yield "export_dry", ["export", "--to", "my_exporter", "--dry-run", "--project", v2], {}
     yield "migrate_plan", ["migrate", "--action", "plan", "--project", p], {}
     yield "plugins_list", ["plugins", "--action", "list"], {}
     yield "plugins_missing", ["plugins", "--action", "install", "--source", str(work / "sem-plugin")], {}

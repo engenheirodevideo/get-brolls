@@ -71,9 +71,9 @@ def _refused_plugin_key(number, key, installed):
     if declared_by:
         prefix = declared_by[0].upper() + "_"
         return (
-            f".env: a variável {key} (linha {number}) é pedida pelo plugin {declared_by[0]}, mas o .env só "
-            f"entrega a um plugin variáveis do espaço de nomes dele ({prefix}...), nunca uma do core ou de "
-            "outro plugin. Tire a linha do .env; se o plugin precisa dela, defina-a no ambiente do processo."
+            f".env: the variable {key} (line {number}) is requested by the plugin {declared_by[0]}, but .env only "
+            f"gives a plugin the variables of its own namespace ({prefix}...), never one of the core or of "
+            "another plugin. Remove the line from .env; if the plugin needs it, set it in the process environment."
         )
     try:
         state = loader.read_state()
@@ -84,25 +84,25 @@ def _refused_plugin_key(number, key, installed):
     if owner is None:
         return None
     return (
-        f".env: a variável {key} (linha {number}) é do plugin {owner}, que não está mais em plugins/. "
-        f"Tire a linha do .env, ou reinstale o plugin {owner}."
+        f".env: the variable {key} (line {number}) belongs to the plugin {owner}, which is no longer in plugins/. "
+        f"Remove the line from .env, or reinstall the plugin {owner}."
     )
 
 
 _CACHE_DIR_DEPRECATED = (
-    "GETBROLLS_CACHE_DIR ainda vale, mas deixa de ser lido na 2.7. Defina GB_CACHE_DIR no lugar dela."
+    "GETBROLLS_CACHE_DIR still works, but it stops being read in 2.7. Set GB_CACHE_DIR in its place."
 )
 
 
 _ENV_SHADOWED = (
-    "Há dois .env: usei o da pasta da instalação e ignorei o de $GB_HOME (os dois nunca se misturam). "
-    "Deixe só um; veja install.env_file no doctor."
+    "There are two .env files: the one in the installation folder was used and the one in $GB_HOME was ignored "
+    "(the two are never mixed). Keep only one; see install.env_file in doctor."
 )
 
 
 _GB_HOME_IN_ENV_DEPRECATED = (
-    "GB_HOME definido num .env ainda vale, mas deixa de ser lido na 2.7. "
-    "Defina GB_HOME no ambiente do processo e tire a linha do .env."
+    "GB_HOME set in a .env still works, but it stops being read in 2.7. "
+    "Set GB_HOME in the process environment and remove the line from .env."
 )
 
 
@@ -111,8 +111,8 @@ _HOME_IGNORED: list[str] = []
 
 
 _GB_HOME_IGNORED = (
-    "GB_HOME do .env ({path}) foi ignorado: o `home` do perfil getbrolls.toml confiável vale para a pasta "
-    "pessoal, porque é ele que decide qual .env é lido. Tire a linha do .env ou o `home` do perfil."
+    "GB_HOME from the .env ({path}) was ignored: the `home` of the trusted getbrolls.toml profile sets the personal "
+    "folder, because that `home` decides which .env is read. Remove the line from .env or the `home` from the profile."
 )
 
 
@@ -164,7 +164,7 @@ def load_env(path, *, source=None, withhold_secrets=False):
         if key not in owners:
             raise ValueError(
                 _refused_plugin_key(number, key, installed_env())
-                or f".env: variável desconhecida na linha {number}: {key}. Aceitas: "
+                or f".env: unknown variable on line {number}: {key}. Accepted: "
                 + ", ".join(sorted(KEYS))
                 + "."
                 + _old_name_hint(key)
@@ -173,8 +173,8 @@ def load_env(path, *, source=None, withhold_secrets=False):
         if toolchain_env_key(key):
             runtime.record_warning(
                 "PLUGIN_ENV_TOOLCHAIN",
-                f".env: {key} (linha {number}) é do plugin {owners[key]} e tem nome de variável que ferramentas "
-                "do sistema leem; ela chega só ao plugin, por api.env, nunca ao ambiente dos subprocessos.",
+                f".env: {key} (line {number}) belongs to the plugin {owners[key]} and has the name of a variable that "
+                "system tools read; it reaches only the plugin, through api.env, never the subprocess environment.",
             )
     return core_keys
 
@@ -187,7 +187,7 @@ def _old_name_hint(key):
     return ""
 
 
-_OUTPUT_IGNORED = "GB_OUTPUT só aceita `json`; o valor dado é ignorado e a saída continua JSON."
+_OUTPUT_IGNORED = "GB_OUTPUT only accepts `json`; the given value is ignored and the output stays JSON."
 
 
 def load_env_choice(choice, *, warn, withhold_secrets=False):

@@ -80,15 +80,15 @@ class InertPluginMarkdownTests(unittest.TestCase):
         c = fetched("a", HOSTILE_TITLE + OBSIDIAN_EXTRAS)
         c["rights"]["license_name"] = HOSTILE_LICENSE
         lines = delivery.render_origin(c, "a.mp4").splitlines()
-        self.assertIn("- Título na fonte: " + HOSTILE_TITLE + OBSIDIAN_EXTRAS, lines)
-        self.assertIn("- Licença: " + HOSTILE_LICENSE, lines)
-        self.assertIn("- Fonte: https://example.org/a", lines)
-        self.assertIn("- Evidência: Condições conferidas na página da fonte", lines)
+        self.assertIn("- Title at the source: " + HOSTILE_TITLE + OBSIDIAN_EXTRAS, lines)
+        self.assertIn("- License: " + HOSTILE_LICENSE, lines)
+        self.assertIn("- Source: https://example.org/a", lines)
+        self.assertIn("- Evidence: Condições conferidas na página da fonte", lines)
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project(tmp, [c])
             render(ledger)
             credit_lines = (ledger.root / "credits.md").read_text(encoding="utf-8").splitlines()
-        self.assertIn("- Licença: " + HOSTILE_LICENSE, credit_lines)
+        self.assertIn("- License: " + HOSTILE_LICENSE, credit_lines)
 
 
 class ReadablePluginTextTests(unittest.TestCase):
@@ -100,7 +100,7 @@ class ReadablePluginTextTests(unittest.TestCase):
             ledger = project(tmp, [c])
             render(ledger)
             lines = (ledger.root / "credits.md").read_text(encoding="utf-8").splitlines()
-        self.assertIn("- Título na fonte: " + PLAIN_TITLE, lines)
+        self.assertIn("- Title at the source: " + PLAIN_TITLE, lines)
 
     def test_pipe_in_a_plugin_target_never_adds_a_table_cell(self):
         target = delivery.inert("Praia | pôr do sol", "demo")

@@ -121,7 +121,7 @@ class RulesLayerTests(unittest.TestCase):
         (self.home).mkdir(parents=True, exist_ok=True)
         global_path = self.home / "RULES.md"
         global_path.write_text("sem bloco json", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, re.escape("O RULES.md global ($GB_HOME/RULES.md) não pôde ser lido")):
+        with self.assertRaisesRegex(ValueError, re.escape("The global RULES.md ($GB_HOME/RULES.md) could not be read")):
             load_rules(self.project)
 
     def test_a_missing_global_layer_still_behaves_like_before(self):

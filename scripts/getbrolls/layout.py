@@ -67,20 +67,20 @@ class TemplateKeyError(ValueError):
     """
 
     def __init__(self, *, recipe_key, recipe_set):
-        self.found = f'{PROJECT_FILE} (chave "template")'
+        self.found = f'{PROJECT_FILE} ("template" key)'
         if recipe_set:
-            self.fix = 'Apague a chave "template": o projeto já tem "recipe".'
+            self.fix = 'Delete the "template" key: the project already has "recipe".'
         elif recipe_key:
             self.fix = (
-                'Apague a chave "template" (o "recipe" é nulo: o projeto fica sem receita) ou escreva a receita '
-                'em "recipe" na forma cat:getbrolls/recipe/<dono>.<slug>@<N> e apague "template".'
+                'Delete the "template" key ("recipe" is null: the project stays without a recipe), or write the recipe '
+                'in "recipe" in the form cat:getbrolls/recipe/<owner>.<slug>@<N> and delete "template".'
             )
         else:
             self.fix = (
-                'Corrija à mão: troque "template" por "recipe" e escreva a receita na forma '
-                "cat:getbrolls/recipe/<dono>.<slug>@<N>, ou apague a chave (o projeto fica sem receita)."
+                'Fix it by hand: replace "template" with "recipe" and write the recipe in the form '
+                "cat:getbrolls/recipe/<owner>.<slug>@<N>, or delete the key (the project stays without a recipe)."
             )
-        super().__init__(f'{PROJECT_FILE} tem a chave "template", da forma antiga, e não é lido. ' + self.fix)
+        super().__init__(f'{PROJECT_FILE} has the "template" key, from the old shape, and is not read. ' + self.fix)
 
 
 def _without_null_template(doc):
@@ -95,14 +95,14 @@ def _without_null_template(doc):
 
 
 def _refuse_constant(token):
-    raise ValueError(f"{PROJECT_FILE} é incompatível: {token} não é um número JSON válido.")
+    raise ValueError(f"{PROJECT_FILE} is not compatible: {token} is not a valid JSON number.")
 
 
 def _positive_int(value, where):
     # `type(...) is int`: `True`, `30.0` e NaN nunca passam por inteiro.
     if type(value) is not int or value < 1:
         raise ValueError(
-            f"{PROJECT_FILE} é incompatível: {where} tem que ser um inteiro a partir de 1 (veio {value!r})."
+            f"{PROJECT_FILE} is not compatible: {where} must be a whole number of 1 or more (got {value!r})."
         )
 
 
@@ -112,12 +112,12 @@ def _check_pair(doc, field, keys):
         return
     if not isinstance(value, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"{PROJECT_FILE} é incompatível: {field} tem que ser um objeto ou null."
+            f"{PROJECT_FILE} is not compatible: {field} must be an object or null."
         )
     for key in keys:
         found = value.get(key)
         if isinstance(found, float) and not math.isfinite(found):
-            raise ValueError(f"{PROJECT_FILE} é incompatível: {field}.{key} não é um número finito.")
+            raise ValueError(f"{PROJECT_FILE} is not compatible: {field}.{key} is not a finite number.")
         _positive_int(found, f"{field}.{key}")
 
 
@@ -128,7 +128,7 @@ def validate_project(doc):
     """
     if not isinstance(doc, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"{PROJECT_FILE} é incompatível: tem que ser um objeto JSON."
+            f"{PROJECT_FILE} is not compatible: it must be a JSON object."
         )
     versioning.read_schema(doc, PROJECT_FAMILY, schemas.version(PROJECT_FAMILY), label=PROJECT_FILE)
     if "template" in doc:
@@ -137,14 +137,14 @@ def validate_project(doc):
     _check_pair(doc, "fps", ("num", "den"))
     problems = errors(doc, schemas.load(PROJECT_FAMILY))
     if problems:
-        raise ValueError(f"{PROJECT_FILE} fora do schema: " + "; ".join(problems[:5]))
+        raise ValueError(f"{PROJECT_FILE} does not match the schema: " + "; ".join(problems[:5]))
     ident = doc["id"]
     try:
         canonical = str(uuid.UUID(ident))
     except ValueError:
         canonical = None
     if canonical != ident:
-        raise ValueError(f"{PROJECT_FILE} é incompatível: id tem que ser um uuid em minúsculas.")
+        raise ValueError(f"{PROJECT_FILE} is not compatible: id must be a uuid in lowercase.")
     return doc
 
 
@@ -156,29 +156,27 @@ def load_project(project):
     """O `project.json` validado, ou `None` sem arquivo; `ValueError` quando não dá para usar."""
     path = _path(project)
     if files.is_link(path):
-        raise ValueError(f"{PROJECT_FILE} é um link; o arquivo do projeto tem que ser um arquivo comum.")
+        raise ValueError(f"{PROJECT_FILE} is a link; the project file must be a regular file.")
     if not strict_exists(path):
         return None
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        raise ValueError(f"{PROJECT_FILE} não está em UTF-8.") from None
+        raise ValueError(f"{PROJECT_FILE} is not in UTF-8.") from None
     try:
         doc = json.loads(text, parse_constant=_refuse_constant)
     except json.JSONDecodeError:
-        raise ValueError(
-            f"{PROJECT_FILE} contém JSON inválido. Preserve o arquivo e restaure uma cópia válida."
-        ) from None
+        raise ValueError(f"{PROJECT_FILE} is not valid JSON. Keep the file and restore a valid copy.") from None
     doc, leftover = _without_null_template(doc)
     validated = validate_project(doc)
     if leftover:
         renamed.old_shape(
-            f'{PROJECT_FILE} (chave "template" vazia)',
-            'Apague a chave "template" do project.json: ela está vazia e não faz nada.',
+            f'{PROJECT_FILE} (empty "template" key)',
+            'Delete the "template" key from project.json: it is empty and does nothing.',
             where=str(path.parent),
             text=(
-                f'{PROJECT_FILE} tem a chave "template" vazia, sobra de um formato anterior; o projeto é lido '
-                'e a chave é ignorada. Apague a chave "template" do project.json.'
+                f'{PROJECT_FILE} has an empty "template" key, left over from an earlier format; the project is read '
+                'and the key is ignored. Delete the "template" key from project.json.'
             ),
         )
     return validated
@@ -240,7 +238,7 @@ def write_project(project, doc):
         raise _refused(
             "write",
             "project_json_exists",
-            ValueError(f"{PROJECT_FILE} já existe neste projeto; nada foi sobrescrito."),
+            ValueError(f"{PROJECT_FILE} already exists in this project; nothing was overwritten."),
         )
     _write_new(path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
     return path
@@ -254,20 +252,28 @@ def refuse_existing(project, typed, refuse, *, files_kept=()):
     """
     if strict_lexists(project) and not strict_is_dir(project):
         raise refuse(
-            "not_a_folder", ValueError(f"{typed} existe e não é uma pasta; escolha outra pasta para o projeto.")
+            "not_a_folder", ValueError(f"{typed} exists and is not a folder; choose another folder for the project.")
         )
     if strict_lexists(project / PROJECT_FILE):
-        raise refuse("project_exists", ValueError(f"{PROJECT_FILE} já existe em {typed}; este projeto já foi criado."))
+        raise refuse(
+            "project_exists", ValueError(f"{PROJECT_FILE} already exists in {typed}; this project was already created.")
+        )
     if strict_lexists(project / "brolls" / "manifest.json"):
         then = (
-            "init --recipe só cria projeto novo." if files_kept else renamed.adopt_hint("--project", quote_arg(typed))
+            "init --recipe only creates new projects."
+            if files_kept
+            else renamed.adopt_hint("--project", quote_arg(typed))
         )
         raise refuse(
-            "manifest_exists", ValueError(f"{typed} já é um projeto do getbrolls (tem brolls/manifest.json). {then}")
+            "manifest_exists",
+            ValueError(f"{typed} is already a getbrolls project (it has brolls/manifest.json). {then}"),
         )
     for name in files_kept:
         if strict_lexists(project / name):
-            raise refuse("file_exists", ValueError(f"{name} já existe em {typed}; init --recipe não sobrescreve nada."))
+            raise refuse(
+                "file_exists",
+                ValueError(f"{name} already exists in {typed}; init --recipe does not overwrite anything."),
+            )
 
 
 def refuse_linked_folders(project):
@@ -286,8 +292,8 @@ def refuse_linked_folders(project):
                     "init",
                     "linked_folder",
                     ValueError(
-                        f"{here.relative_to(root).as_posix()}/ é um link: as pastas do projeto precisam ser pastas "
-                        "reais. Troque o link pela pasta real (ou escolha outra pasta) e rode o init de novo."
+                        f"{here.relative_to(root).as_posix()}/ is a link: the project folders must be real folders. "
+                        "Replace the link with the real folder (or choose another folder) and run init again."
                     ),
                 )
 
@@ -309,7 +315,7 @@ def _write_new(path, text):
             try:
                 os.link(temp, path)
             except FileExistsError:
-                raise ValueError(f"{PROJECT_FILE} já existe neste projeto; nada foi sobrescrito.") from None
+                raise ValueError(f"{PROJECT_FILE} already exists in this project; nothing was overwritten.") from None
             except OSError:
                 temp.replace(path)
         finally:
@@ -322,7 +328,8 @@ def check_client(value, label="client"):
         return None
     if not isinstance(value, str) or len(value) > SLUG_MAX or not SLUG_RE.fullmatch(value):
         raise ValueError(
-            f"{label} tem que ser um slug de até {SLUG_MAX} caracteres (minúsculas, números e hífen, como acme-corp)."
+            f"{label} must be a slug of up to {SLUG_MAX} characters (lowercase letters, numbers and hyphens, "
+            "like acme-corp)."
         )
     return value
 
@@ -351,7 +358,7 @@ def parse_canvas(text):
     """`"1080x1920"` → `{"width": 1080, "height": 1920}`; `ValueError` fora disso."""
     found = _CANVAS.fullmatch(text.strip()) if isinstance(text, str) else None
     if found is None or int(found.group(1)) < 1 or int(found.group(2)) < 1:
-        raise ValueError(f"Quadro inválido {text!r}: use LARGURAxALTURA em pixels, como 1080x1920.")
+        raise ValueError(f"The frame size {text!r} is not valid: use WIDTHxHEIGHT in pixels, like 1080x1920.")
     return {"width": int(found.group(1)), "height": int(found.group(2))}
 
 
@@ -361,7 +368,7 @@ def parse_fps(text):
     num = int(found.group(1)) if found else 0
     den = int(found.group(2) or 1) if found else 0
     if num < 1 or den < 1:
-        raise ValueError(f"fps inválido {text!r}: use um inteiro (30) ou uma fração (30000/1001).")
+        raise ValueError(f"The fps {text!r} is not valid: use a whole number (30) or a fraction (30000/1001).")
     return {"num": num, "den": den}
 
 
@@ -406,15 +413,15 @@ def _clip_folders(project):
             "clips",
             "broll_link",
             ValueError(
-                f"A pasta {CLIP_FOLDER}/ é um link: os clipes finais precisam de uma pasta real dentro do "
-                "projeto. Troque o link pela pasta real e rode o comando de novo."
+                f"The folder {CLIP_FOLDER}/ is a link: the final clips need a real folder inside the "
+                "project. Replace the link with the real folder and run the command again."
             ),
         )
     if found.version == 0:
         if not strict_is_dir(broll):
             return legacy, (legacy,), None
         # `project.json` quebrado ao lado de `broll/`: não dá para saber qual pasta vale.
-        refusal = f"{found.problem} Corrija o {PROJECT_FILE} antes de gravar clipes: {CLIP_FOLDER}/ já existe aqui."
+        refusal = f"{found.problem} Fix {PROJECT_FILE} before you write clips: {CLIP_FOLDER}/ already exists here."
         return None, (broll, legacy) if strict_is_dir(legacy) else (broll,), refusal
     return broll, (broll, legacy) if strict_is_dir(legacy) else (broll,), None
 
@@ -440,7 +447,7 @@ def _clip_tail(rel):
         or "\\" in rel
         or ".." in Path(rel).parts
     ):
-        raise ValueError(f"Caminho de clipe inválido {rel!r}: tem que ser clips/<arquivo>, sem .. nem barra invertida.")
+        raise ValueError(f"The clip path {rel!r} is not valid: it must be clips/<file>, with no .. and no backslash.")
     return rel[len(CLIPS_PREFIX) :]
 
 
@@ -471,10 +478,11 @@ def _warn_leftovers(project, rel, chosen, leftovers):
         return
     from . import runtime
 
-    names = " e ".join(f"`{_label(project, path)}`" for path in leftovers)
+    names = " and ".join(f"`{_label(project, path)}`" for path in leftovers)
     message = (
-        f"O clipe {rel} usa `{_label(project, chosen)}`, a cópia que bate com o sha256 registrado; {names} tem o "
-        "mesmo nome e outro conteúdo e sobrou: tire-a da pasta de clipes (ela não é entregue nem exportada)."
+        f"The clip {rel} uses `{_label(project, chosen)}`, the copy that matches the recorded sha256. A copy with "
+        f"the same name and different content was left over: {names}. Move it out of the clip folder (it is not "
+        "delivered or exported)."
     )
     current = runtime.ACTIVE.get()
     if current is not None and any(w.get("message") == message for w in current["warnings"]):
@@ -505,11 +513,11 @@ def clip_file(project, rel, *, for_write=False, sha256=None):
             # Mais de uma cópia com o mesmo conteúdo: são o mesmo clipe, qualquer uma serve.
             _warn_leftovers(project, rel, matching[0], [path for path in found if path not in matching])
             return matching[0]
-    places = " e ".join(f"{_label(project, path.parent)}/" for path in found)
+    places = " and ".join(f"{_label(project, path.parent)}/" for path in found)
     conflict = ClipConflictError(
-        f"O clipe {rel} existe em {places}"
-        + (" e nenhuma cópia bate com o sha256 registrado" if sha256 else "")
-        + ": deixe só a cópia certa (a outra pode ir para fora do projeto) e rode o comando de novo."
+        f"The clip {rel} exists in {places}"
+        + (", and no copy matches the recorded sha256" if sha256 else "")
+        + ": keep only the right copy (you can move the other one out of the project) and run the command again."
     )
     raise logs.refusal(_log, "clip_conflict", conflict, copies=len(found), sha_known=bool(sha256))
 

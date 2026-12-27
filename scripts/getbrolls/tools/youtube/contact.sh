@@ -27,7 +27,7 @@ rows=$(awk "BEGIN{print int(($nframes + $cols - 1)/$cols)}")
 
 FONT="${GB_FONT_FILE:-}"
 if [ -n "$FONT" ] && [ ! -f "$FONT" ]; then
-  echo "ERROR: GB_FONT_FILE não aponta para uma fonte existente: $FONT" >&2
+  echo "ERROR: GB_FONT_FILE does not point to an existing font: $FONT" >&2
   exit 1
 fi
 for f in /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
@@ -43,7 +43,7 @@ if [ -z "$FONT" ] && command -v fc-match >/dev/null 2>&1; then
   FONT="$(fc-match -f '%{file}' sans | head -1)"
 fi
 if [ -z "$FONT" ] || [ ! -f "$FONT" ]; then
-  echo "ERROR: nenhuma fonte encontrada para numerar o contact sheet; instale DejaVu/Liberation ou defina GB_FONT_FILE" >&2
+  echo "ERROR: no font was found to number the contact sheet; install DejaVu/Liberation or set GB_FONT_FILE" >&2
   exit 1
 fi
 

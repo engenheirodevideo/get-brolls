@@ -21,7 +21,7 @@ This file is the central index for agents and contributors: everything an agent 
 | Install in Gemini CLI | [GEMINI.md](GEMINI.md): the `@` import snippet that the person adds to their own `GEMINI.md`. |
 | Documentation index, by audience (users and technical reference) | [docs/README.md](docs/README.md) |
 | Operating guide (installation, sources, browser, Storyboard, `status`) | [GUIDE.md](docs/GUIDE.md) |
-| Manual + tutorial for people who are new (commands explained, JSON output, automation) | [MANUAL.md](docs/MANUAL.md) |
+| Manual + tutorial for people who are new (commands explained, JSON output, automation) | [MANUAL.md](docs/MANUAL.md) ([Portuguese](docs/MANUAL.pt-BR.md)) |
 | CLI contract for scripts and agents (stdout/stderr, exit and error codes, warnings, deprecation; `getbrolls capabilities --json` lists the commands, flags and codes of this installation) | [CLI_CONTRACT.md](docs/CLI_CONTRACT.md) |
 | File formats (schemas, versions, project layouts, logs, reserved names) | [SCHEMAS.md](docs/SCHEMAS.md) |
 | Create plugins (sources, routes, commands, presets) with the SDK | [PLUGIN_DEV_QUICKSTART.md](docs/PLUGIN_DEV_QUICKSTART.md) for the short path · [SDK.md](docs/SDK.md) for the full reference |

@@ -105,7 +105,7 @@ class ReenableSuspendedTests(LoaderTestCase):
         sha = loader.enable("demo", confirm=False)["plugin"]["sha256"]
         done = loader.enable("demo", confirm=True, expect=sha)
         self.assertTrue(done["enabled"])
-        self.assertNotIn("rode de novo", done["note"])
+        self.assertNotIn("run it again", done["note"])
         self.assertEqual("enabled", loader.inventory()[0]["status"])
         self.assertEqual(loader.file_digests(folder), _state(self.home)["enabled"]["demo"]["files"])
 
@@ -160,9 +160,9 @@ class NoteTests(LoaderTestCase):
         source = self._source()
         preview = install.install(str(source), confirm=False)
         self.assertIn("--yes --expect", preview["note"])
-        self.assertIn("não é sandbox", preview["note"])
+        self.assertIn("is not a sandbox", preview["note"])
         done = install.install(str(source), confirm=True, expect=preview["plugin"]["sha256"])
-        self.assertNotIn("rode de novo", done["note"].lower())
+        self.assertNotIn("run it again", done["note"].lower())
 
     def test_update_preview_names_expect_and_success_does_not_ask_to_rerun(self):
 
@@ -173,11 +173,11 @@ class NoteTests(LoaderTestCase):
         preview = install.update("demo", confirm=False)
         self.assertIn("--yes --expect", preview["note"])
         done = install.update("demo", confirm=True, expect=preview["plugin"]["sha256"])
-        self.assertNotIn("rode de novo", done["note"].lower())
+        self.assertNotIn("run it again", done["note"].lower())
 
     def test_enable_success_does_not_ask_to_rerun(self):
         self.install()
-        self.assertNotIn("rode de novo", loader.enable("demo", confirm=True)["note"].lower())
+        self.assertNotIn("run it again", loader.enable("demo", confirm=True)["note"].lower())
 
 
 class GbPluginsSelectionTests(LoaderTestCase):
@@ -190,7 +190,7 @@ class GbPluginsSelectionTests(LoaderTestCase):
             with self.subTest(GB_PLUGINS=val), patch.dict(os.environ, {"GB_PLUGINS": val}):
                 row = loader.inventory()[0]
                 self.assertEqual("disabled", row["status"])
-                self.assertIn("desligado por GB_PLUGINS", row["reason"])
+                self.assertIn("turned off by GB_PLUGINS", row["reason"])
 
     def test_search_error_points_to_gb_plugins(self):
 
@@ -208,7 +208,7 @@ class GbPluginsSelectionTests(LoaderTestCase):
         self.install()
         loader.enable("demo", confirm=True)  # GB_PLUGINS só filtra plugins habilitados
         out = run_cli("plugins", "--action", "list", env={"GB_HOME": str(self.home), "GB_PLUGINS": "off"})
-        self.assertIn("desligado por GB_PLUGINS", out["plugins"][0]["reason"])
+        self.assertIn("turned off by GB_PLUGINS", out["plugins"][0]["reason"])
 
 
 FAILS_WITH_PLUGIN_ERROR = PLUGIN_CODE.replace(
@@ -324,7 +324,7 @@ def _unavailable(name):
 
 
 class PluginErrorHintTests(LoaderTestCase):
-    """Erro de plugin não leva o "Confira docs/RULES.md." genérico; built-in igual."""
+    """Erro de plugin não leva o "Check docs/RULES.md." genérico; built-in igual."""
 
     def _message(self, error):
 
@@ -337,9 +337,9 @@ class PluginErrorHintTests(LoaderTestCase):
 
     def test_plugin_provider_error_gets_a_plugin_hint(self):
 
-        message = self._message(ProviderError("Plugin meu_route: Falha ao resolver provedor"))
+        message = self._message(ProviderError("Plugin my_route: Could not resolve the address of the source"))
         self.assertNotIn("RULES.md", message)
-        self.assertIn("Plugin meu_route: Falha ao resolver provedor.", message)
+        self.assertIn("Plugin my_route: Could not resolve the address of the source.", message)
         self.assertIn("docs/SDK.md", message)
         self.assertNotIn("..", message)
 
@@ -351,7 +351,7 @@ class PluginErrorHintTests(LoaderTestCase):
 
     def test_unavailable_plugin_source_keeps_its_own_hint_only(self):
 
-        text = "Source demo belongs to the plugin demo, que está failed. Rode plugins --action list / doctor."
+        text = "Source demo belongs to the plugin demo, which is failed. Run plugins --action list / doctor."
         self.assertEqual(text, self._message(ProviderError(text)))
 
     def test_the_message_that_providers_writes_keeps_its_own_hint_only(self):
@@ -362,8 +362,8 @@ class PluginErrorHintTests(LoaderTestCase):
     def test_builtin_message_is_unchanged(self):
 
         self.assertEqual(
-            "Falha ao resolver provedor Confira docs/RULES.md.",
-            self._message(ProviderError("Falha ao resolver provedor")),
+            "Could not resolve the address of the source Check docs/RULES.md.",
+            self._message(ProviderError("Could not resolve the address of the source")),
         )
 
 
@@ -399,7 +399,7 @@ class LivePluginChecksTests(LoaderTestCase):
         loader.enable("demo", confirm=True)
         row = self._live()["demo"]
         self.assertEqual("search_ok", row["status"])
-        self.assertEqual("no_media_url (fonte só-metadados)", row["refresh"])
+        self.assertEqual("no_media_url (metadata-only source)", row["refresh"])
 
     def test_route_source_reports_the_route(self):
 
@@ -425,7 +425,7 @@ class LivePluginChecksTests(LoaderTestCase):
         self.assertEqual("failed", row["status"])
         self.assertIn("Configure DEMO_DIR", row["detail"])
         self.assertNotIn("SEGREDO123", row["detail"])
-        self.assertNotIn("Consulte configuração", row["detail"])
+        self.assertNotIn("Check the configuration", row["detail"])
 
 
 class DoctorSummaryPluginsTests(LoaderTestCase):
@@ -465,10 +465,10 @@ class InspectLocalCopyTests(LoaderTestCase):
 
         found = inspect_warnings({"duration_s": 3.0, "downloaded_bytes": 51 * 1024, "local_copy": "pasta_local"})
         self.assertEqual(1, len(found))
-        self.assertIn("cópia local", found[0])
+        self.assertIn("local copy", found[0])
         self.assertIn("pasta_local", found[0])
         self.assertIn("51 KB", found[0])
-        self.assertNotIn("baixar", found[0])
+        self.assertNotIn("download", found[0])
         self.assertNotIn("0.0 MB", found[0])
 
     def test_route_copy_of_a_big_file_keeps_mb(self):
@@ -493,7 +493,7 @@ class InspectLocalCopyTests(LoaderTestCase):
     def test_builtin_direct_source_is_unchanged(self):
 
         found = inspect_warnings({"downloaded_bytes": 51 * 1024})
-        self.assertIn("baixar o arquivo inteiro (0.0 MB)", found[0])
+        self.assertIn("download the whole file (0.0 MB)", found[0])
 
 
 def _plugin_fetched():
@@ -515,9 +515,9 @@ class PluginProvenanceTests(LoaderTestCase):
         self.install()
         loader.enable("demo", confirm=True)
         lines = delivery.render_origin(_plugin_fetched(), "00-sem-beat.mp4").splitlines()
-        self.assertIn("- Fonte: plugin demo (arquivo local)", lines)
+        self.assertIn("- Source: plugin demo (local file)", lines)
         # Texto de plugin sai com Markdown escapado (o `_` vira `\_`, e renderiza igual).
-        self.assertIn("- Título na fonte: praia\\_por\\_do\\_sol", lines)
+        self.assertIn("- Title at the source: praia\\_por\\_do\\_sol", lines)
 
     def test_origin_with_a_public_url_keeps_it_next_to_the_plugin(self):
 
@@ -526,7 +526,7 @@ class PluginProvenanceTests(LoaderTestCase):
         c["source_url"] = "https://demo.example/v/1"
         # URL de plugin sai com o gatilho do autolink quebrado (`https\\://`), e renderiza igual.
         self.assertIn(
-            "- Fonte: plugin demo (https\\://demo.example/v/1)",
+            "- Source: plugin demo (https\\://demo.example/v/1)",
             delivery.render_origin(c, "a.mp4").splitlines(),
         )
 
@@ -537,21 +537,21 @@ class PluginProvenanceTests(LoaderTestCase):
             ledger = project(tmp, [_plugin_fetched()])
             render(ledger)
             lines = (ledger.root / "credits.md").read_text(encoding="utf-8").splitlines()
-        self.assertIn("- Fonte: plugin demo (arquivo local)", lines)
+        self.assertIn("- Source: plugin demo (local file)", lines)
         # Texto de plugin sai com Markdown escapado (o `_` vira `\_`, e renderiza igual).
-        self.assertIn("- Título na fonte: praia\\_por\\_do\\_sol", lines)
+        self.assertIn("- Title at the source: praia\\_por\\_do\\_sol", lines)
 
     def test_builtin_lines_are_unchanged(self):
 
         c = fetched("a", "Palco")
         c["source_url"] = None
-        self.assertIn("- Fonte: original local", delivery.render_origin(c, "a.mp4").splitlines())
+        self.assertIn("- Source: local original", delivery.render_origin(c, "a.mp4").splitlines())
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project(tmp, [c])
             render(ledger)
             text = (ledger.root / "credits.md").read_text(encoding="utf-8")
-        self.assertIn("- Fonte: original local", text.splitlines())
-        self.assertNotIn("Título na fonte", text)
+        self.assertIn("- Source: local original", text.splitlines())
+        self.assertNotIn("Title at the source", text)
 
 
 class SearchHelpTests(LoaderTestCase):
@@ -587,7 +587,7 @@ class StatusNextAgreesWithDoTests(FetchRouteCase):
         self.assertEqual("preview", summary["do"]["step"])
         self.assertIn("--reference-only", summary["do"]["command"])
         self.assertIn("--reference-only", summary["next"])
-        self.assertNotIn("Gere prévias com preview para os candidatos ainda sem quadro", summary["next"])
+        self.assertNotIn("Generate previews with preview for the candidates that still have no frame", summary["next"])
 
 
 class StrictScrubResidualNamesTests(LoaderTestCase):
@@ -684,7 +684,7 @@ class DocsGapsTests(LoaderTestCase):
                 self.assertIn("turned off by GB_PLUGINS", text)
                 self.assertIn("no_media_url (metadata-only source", text)
                 self.assertIn('refresh: "route"', text)
-                self.assertIn("diff", text)
+                self.assertIn("`diff`", text)
         self.assertIn("`enable` × `install`/`update`", self.read("docs/SDK.md"))
 
     def test_pasta_local_readme_is_gb_home_aware_and_explains_search_vs_preview(self):
@@ -696,7 +696,7 @@ class DocsGapsTests(LoaderTestCase):
 
     def test_scaffold_readme_says_to_run_tests_from_the_plugin_folder(self):
 
-        self.assertIn("diretório atual", README)
+        self.assertIn("current directory", README)
 
     def test_contributing_shows_how_to_run_one_test_file(self):
         self.assertIn('discover -s tests -p "test_x.py"', self.read("CONTRIBUTING.md"))
@@ -721,7 +721,7 @@ class MessageFollowUpTests(LoaderTestCase):
             (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
             preview = loader.enable("demo", confirm=False)
         self.assertIsNone(preview["diff"]["files"])
-        self.assertIn("muitos arquivos, diff omitido", preview["diff"]["note"])
+        self.assertIn("many files, diff omitted", preview["diff"]["note"])
         with self.assertRaises(ValueError):
             loader.enable("demo", confirm=True)
 
@@ -732,7 +732,7 @@ class MessageFollowUpTests(LoaderTestCase):
         with patch.object(plugin_digest, "PIN_MAP_MAX_FILES", 2):
             preview = loader.enable("demo", confirm=False)
         self.assertIsNone(preview["diff"]["files"])
-        self.assertIn("muitos arquivos, diff omitido", preview["diff"]["note"])
+        self.assertIn("many files, diff omitted", preview["diff"]["note"])
 
     def test_disable_keeps_the_last_pin_and_a_changed_re_enable_needs_expect(self):
         folder = self.install()

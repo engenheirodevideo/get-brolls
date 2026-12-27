@@ -49,7 +49,9 @@ class InitCommandTests(unittest.TestCase):
             link.symlink_to(target, target_is_directory=True)
             with self.subTest(live=live):
                 refused = run_cli("init", project=link, expect=1)
-                self.assertEqual(f"{link} é um link; o getbrolls não cria projeto através de links.", refused["error"])
+                self.assertEqual(
+                    f"{link} is a link; getbrolls does not create projects through links.", refused["error"]
+                )
                 self.assertEqual([], list(elsewhere.iterdir()))
                 self.assertFalse((self.base / "nao-existe").exists())
 
@@ -201,7 +203,7 @@ class InitBySlugTests(unittest.TestCase):
         (self.client / "projetos").rmdir()
         (self.client / "projetos").symlink_to(elsewhere, target_is_directory=True)
         refused = run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01", expect=1)
-        self.assertTrue(refused["error"].startswith("<client>/projetos é um link"), refused["error"])
+        self.assertTrue(refused["error"].startswith("<client>/projetos is a link"), refused["error"])
         self.assertNotIn(str(self.base), refused["error"])
         self.assertEqual([], list(elsewhere.iterdir()))
 
@@ -209,7 +211,8 @@ class InitBySlugTests(unittest.TestCase):
         run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01")
         refused = run_cli("init", "--client", "cliente-exemplo", "--slug", "video-01", expect=1)
         self.assertEqual(
-            "project.json já existe em <client>/projetos/video-01; este projeto já foi criado.", refused["error"]
+            "project.json already exists in <client>/projetos/video-01; this project was already created.",
+            refused["error"],
         )
 
     def test_capabilities_names_the_alternative(self):
@@ -236,7 +239,8 @@ class InitBySlugTests(unittest.TestCase):
             with self.subTest(live=True, extra=extra):
                 refused = self._init(*extra)
                 self.assertEqual(
-                    "<client>/projetos/s2 é um link; o getbrolls não cria projeto através de links.", refused["error"]
+                    "<client>/projetos/s2 is a link; getbrolls does not create projects through links.",
+                    refused["error"],
                 )
                 self.assertEqual([], list(elsewhere.iterdir()))
         link.unlink()
@@ -245,7 +249,7 @@ class InitBySlugTests(unittest.TestCase):
         for extra in ((),):
             with self.subTest(live=False, extra=extra):
                 refused = self._init(*extra)
-                self.assertIn("é um link", refused["error"])
+                self.assertIn("is a link", refused["error"])
                 self.assertFalse(gone.exists())
 
     def test_projetos_that_is_a_file_is_refused_by_name(self):
@@ -254,7 +258,7 @@ class InitBySlugTests(unittest.TestCase):
         for extra in ((),):
             with self.subTest(extra=extra):
                 refused = self._init(*extra)
-                self.assertEqual("<client>/projetos existe e não é uma pasta.", refused["error"])
+                self.assertEqual("<client>/projetos exists and is not a folder.", refused["error"])
                 self.assertEqual("x", (self.client / "projetos").read_text(encoding="utf-8"))
 
     @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")

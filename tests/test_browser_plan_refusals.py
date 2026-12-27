@@ -27,7 +27,7 @@ class BrowserPlanRefusalTests(unittest.TestCase):
 
     def test_screenshots_disabled_in_the_rules_are_refused_and_create_nothing(self):
         self.rules["asset_types"] = ["image", "video"]
-        with self.assertRaisesRegex(ValueError, "Screenshots desabilitados"):
+        with self.assertRaisesRegex(ValueError, "Screenshots are turned off"):
             plan(self.ledger, URL, self.rules)
         self.assertFalse((self.root / "output").exists())
 
@@ -38,7 +38,7 @@ class BrowserPlanRefusalTests(unittest.TestCase):
         self.assertEqual("news_screenshot", plan(self.ledger, URL, self.rules)["asset_type"])
 
     def test_a_url_with_credentials_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "URL pública HTTPS"):
+        with self.assertRaisesRegex(ValueError, "public HTTPS URL"):
             plan(self.ledger, "https://usuario:senha@www.nasa.gov/", self.rules)
 
 

@@ -549,9 +549,9 @@ class RepositoryDocumentationTests(unittest.TestCase):
         lowest, highest = (".".join(map(str, version)) for version in (tested[0], tested[-1]))
         classifiers = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["classifiers"]
         self.assertIn(f"Programming Language :: Python :: {highest}", classifiers)
-        self.assertIn(f"validado em Python {lowest}–{highest}", bootstrap.PIP_VERSION_FAILED)
+        self.assertIn(f"validated on Python {lowest}–{highest}", bootstrap.PIP_VERSION_FAILED)
         for script in (shell, powershell):
-            self.assertNotIn("validado em Python", script)
+            self.assertNotIn("validated on Python", script)
         self.assertIn("exit", shell)
         self.assertIn("throw", powershell)
 
@@ -639,8 +639,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("status=$?", shell)
         self.assertIn('exit "$status"', shell)
         for script in (shell, powershell):
-            self.assertIn("doctor encontrou pendências", script)
-            self.assertIn("faltam itens", script)
+            self.assertIn("doctor found open items", script)
+            self.assertIn("items are missing", script)
             self.assertIn("summary.missing", script)
         self.assertIn("exit 4", powershell)
 

@@ -201,7 +201,7 @@ class SweepTests(InstallTestCase):
         name = f".install-{int(time.time())}-{uuid.uuid4().hex}"
         with self.assertRaises(ValueError) as raised, staging._staging_names_hidden():
             raise PickyError("E1", f"Plugin {name}: broken")
-        self.assertEqual("E1: Plugin da origem: broken", str(raised.exception))
+        self.assertEqual("E1: Plugin from the origin: broken", str(raised.exception))
         self.assertNotIn(name, str(raised.exception))
         self.assertNotIn(".install-", str(raised.exception))
 
@@ -258,7 +258,7 @@ class SweepTests(InstallTestCase):
 
         with patch("getbrolls.sdk.install.os.replace", side_effect=flaky), self.assertRaises(ValueError) as caught:
             install_mod.update("demo", confirm=True, expect=preview2["plugin"]["sha256"])
-        self.assertIn("desfazê-la também falhou", str(caught.exception))
+        self.assertIn("undoing it also failed", str(caught.exception))
         retired = [p for p in (self.home / "plugins").iterdir() if p.name.startswith(".old-")]
         self.assertEqual(1, len(retired))
         self.assertEqual(PLUGIN_CODE, (retired[0] / "plugin.py").read_text(encoding="utf-8"))
@@ -322,7 +322,7 @@ class ScaffoldReadmeTests(unittest.TestCase):
         action_re = __import__("re").compile(r"--action\s+(install|update)\b")
         for kind in scaffold.KINDS:
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
-                out = scaffold.new("meu_plugin", kind, tmp)
+                out = scaffold.new("my_plugin", kind, tmp)
                 text = (Path(out["created"]) / "README.md").read_text(encoding="utf-8")
                 for unit in _logical_units(text):
                     if action_re.search(unit) and "--yes" in unit:

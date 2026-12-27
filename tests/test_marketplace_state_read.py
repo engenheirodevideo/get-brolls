@@ -32,7 +32,7 @@ WINDOWS = sys.platform == "win32"
 ROOT_USER = not WINDOWS and effective_uid() == 0
 # Um FIFO sem escritor travava a leitura para sempre: o teste falha no prazo em vez de esperar.
 CLI_TIMEOUT = 60
-INVALID = "marketplaces.json inválido em $GB_HOME/marketplaces.json"
+INVALID = "marketplaces.json is not valid at $GB_HOME/marketplaces.json"
 
 
 def valid_state():
@@ -142,7 +142,7 @@ class MarketplaceStateReadTests(unittest.TestCase):
         self.assertNotIsInstance(caught.exception, ValueError)
         self.assertEqual(expected_errno, caught.exception.errno)
         self.assertEqual(str(self.path), str(caught.exception.filename))
-        self.assertNotIn("apague", str(caught.exception))
+        self.assertNotIn("delete", str(caught.exception))
 
     def test_a_folder_at_marketplaces_json_is_an_io_refusal(self):
         folder(self.path)
@@ -158,7 +158,7 @@ class MarketplaceStateReadTests(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             marketplace.read_state()
         self.assertEqual(
-            f"{INVALID}. Corrija ou apague o arquivo para recomeçar sem marketplaces.", str(caught.exception)
+            f"{INVALID}. Fix or delete the file to start again without marketplaces.", str(caught.exception)
         )
 
     def test_bad_content_is_still_the_invalid_state_refusal(self):
@@ -242,7 +242,7 @@ class MarketplaceStateCliTests(UnreadableCases, unittest.TestCase):
                 error = json.loads(done.stderr)
                 self.assertEqual("IO_ERROR", error["error_code"])
                 self.assertIn("$GB_HOME/marketplaces.json", error["error"])
-                self.assertNotIn("apague", error["error"])
+                self.assertNotIn("delete", error["error"])
                 self.assertNotIn(str(home), error["error"])
 
 
@@ -259,8 +259,8 @@ class MarketplaceStateDiagnosticsTests(UnreadableCases, unittest.TestCase):
                 payload = json.loads(done.stdout)
                 error = payload["marketplaces_error"]
                 self.assertIn("$GB_HOME/marketplaces.json", error)
-                self.assertNotIn("apague", error)
-                self.assertNotIn("inválido", error)
+                self.assertNotIn("delete", error)
+                self.assertNotIn("not valid", error)
                 self.assertNotIn(str(home), error)
                 self.assertNotIn(str(home.resolve()), error)
                 yield payload
@@ -307,8 +307,8 @@ class MarketplaceNoticeTests(UnreadableCases, unittest.TestCase):
     def assert_io_notice(self, home, row):
         notice = row["origin"]["marketplace_notice"]
         self.assertIn("$GB_HOME/marketplaces.json", notice)
-        self.assertNotIn("apague", notice)
-        self.assertNotIn("inválido", notice)
+        self.assertNotIn("delete", notice)
+        self.assertNotIn("not valid", notice)
         self.assertNotIn(str(home), notice)
         self.assertNotIn(str(home.resolve()), notice)
         self.assertEqual("exemplo", row["origin"]["marketplace"])
@@ -317,7 +317,7 @@ class MarketplaceNoticeTests(UnreadableCases, unittest.TestCase):
         for home, doctor in self.each_case("doctor", ok_exits=(0, NOT_READY)):
             self.assertIsNone(doctor.get("plugins_error"))
             self.assertIn("$GB_HOME/marketplaces.json", doctor["marketplaces_error"])
-            self.assertNotIn("apague", doctor["marketplaces_error"])
+            self.assertNotIn("delete", doctor["marketplaces_error"])
             rows = {row["id"]: row for row in doctor["plugins"]}
             self.assertIn(PLUGIN_ID, rows)
             self.assert_io_notice(home, rows[PLUGIN_ID])
@@ -347,8 +347,8 @@ class MarketplaceNoticeTests(UnreadableCases, unittest.TestCase):
                 row = preview["skipped"][0]
                 self.assertEqual("exemplo", row["marketplace"])
                 self.assertIn("$GB_HOME/marketplaces.json", row["reason"])
-                self.assertNotIn("apague", row["reason"])
-                self.assertNotIn("inválido", row["reason"])
+                self.assertNotIn("delete", row["reason"])
+                self.assertNotIn("not valid", row["reason"])
                 self.assertNotIn(str(home), row["reason"])
                 self.assertNotIn(str(home.resolve()), row["reason"])
 

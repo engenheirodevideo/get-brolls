@@ -142,15 +142,15 @@ class DownloadClassificationTests(unittest.TestCase):
         self.assertFalse(error.refused)
         self.assertEqual("429", error.http_status)
         self.assertIn("HTTP 429", error.message)
-        self.assertIn("aguarde o cooldown", error.message)
+        self.assertIn("wait for the cooldown", error.message)
         self.assertNotIn("recapture", error.message, "um limite de ritmo não pede URL nova")
 
     def test_a_403_with_oe_in_the_past_is_expired_and_recaptured_by_the_same_route(self):
         error = self.fails(signed(PAST_OE), 403)
         self.assertFalse(error.cooldown)
         self.assertFalse(error.refused)
-        self.assertIn("expirada", error.message)
-        self.assertIn("recapture pela mesma rota", error.message)
+        self.assertIn("Signed URL expired", error.message)
+        self.assertIn("recapture it by the same authorized route", error.message)
 
     def test_the_expired_message_never_carries_the_url_or_a_status_the_queue_would_read_as_a_refusal(self):
         error = self.fails(signed(PAST_OE), 403)
@@ -167,10 +167,10 @@ class DownloadClassificationTests(unittest.TestCase):
                 self.assertFalse(error.cooldown)
                 self.assertEqual("403", error.http_status)
                 self.assertIn("HTTP 403", error.message)
-                self.assertIn("pare o lote", error.message)
-                self.assertIn("diagnostique", error.message)
+                self.assertIn("stop the batch", error.message)
+                self.assertIn("find the cause", error.message)
                 self.assertNotIn("cooldown", error.message)
-                self.assertNotIn("aguarde", error.message)
+                self.assertNotIn("wait for", error.message)
                 self.assertNotIn("cdninstagram", error.message)
 
     def test_a_401_is_a_refusal_too(self):
@@ -188,7 +188,7 @@ class DownloadClassificationTests(unittest.TestCase):
                 error = self.fails(signed(PAST_OE), status)
                 self.assertFalse(error.cooldown)
                 self.assertFalse(error.refused)
-                self.assertIn("curl falhou para o config", error.message)
+                self.assertIn("curl failed for the config", error.message)
 
 
 class BatchStopTests(unittest.TestCase):
@@ -226,7 +226,7 @@ class BatchStopTests(unittest.TestCase):
         self.assertEqual(["aborted", "aborted"], [r["reason"] for r in summary["results"][1:]])
         self.assertIn("HTTP 403", summary["results"][0]["reason"])
         self.assertIsNone(summary["stopped_by"])
-        self.assertIn("-- lote interrompido", self.err.getvalue())
+        self.assertIn("-- batch stopped", self.err.getvalue())
 
     def test_a_refusal_ends_the_batch_even_with_continue_on_error(self):
         self.assert_ends_through_the_abort_path("--continue-on-error")
@@ -242,7 +242,7 @@ class BatchStopTests(unittest.TestCase):
         self.assertEqual(0, state["cooldown_strikes"])
         self.assertEqual("http_403", state["stopped"]["class"])
         self.assertEqual("failed", saved["items"][0]["status"])
-        self.assertIn("parada registrada", self.err.getvalue())
+        self.assertIn("stop recorded", self.err.getvalue())
         self.assertNotIn("cooldown recorded", self.err.getvalue())
         with self.assertRaises(ValueError):
             queue.claim_next(saved)
@@ -263,7 +263,7 @@ class BatchStopTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertEqual(1, len(commands), "URLs capturadas juntas vencem juntas: um pedido, não um por item")
         self.assertEqual(["failed", "skipped", "skipped"], [r["status"] for r in summary["results"]])
-        self.assertIn("recapture pela mesma rota", summary["results"][0]["reason"])
+        self.assertIn("recapture it by the same authorized route", summary["results"][0]["reason"])
         self.assertEqual(["recapture", "recapture"], [r["reason"] for r in summary["results"][1:]])
         self.assertEqual("recapture", summary["stopped_by"])
         state = queue.load(queue.queue_path(self.root))["providers"].get("instagram", {})
@@ -288,8 +288,8 @@ class BatchStopTests(unittest.TestCase):
                 self.assertEqual([], commands, "nenhum pedido sai com a fila parada")
                 self.assertEqual(["skipped"] * 3, [r["status"] for r in summary["results"]])
                 self.assertEqual(["aborted"] * 3, [r["reason"] for r in summary["results"]])
-                self.assertIn("-- lote interrompido: fila do instagram parada em", self.err.getvalue())
-                self.assertIn("esperar não autoriza retomar", self.err.getvalue())
+                self.assertIn("-- batch stopped: the instagram queue stopped at", self.err.getvalue())
+                self.assertIn("waiting does not allow it to resume", self.err.getvalue())
 
     def test_the_collector_runs_again_after_a_person_resumes_the_queue(self):
         queue.record_refusal(self.root, "instagram", "CDN recusou com HTTP 403", reason_class="http_403")
@@ -311,7 +311,7 @@ class BatchStopTests(unittest.TestCase):
         code, commands, _summary = self.run_batch(lambda c: curl_failure(200, c))
         self.assertEqual(1, code)
         self.assertEqual([], commands)
-        self.assertIn("fila do projeto ilegível", self.err.getvalue())
+        self.assertIn("the project queue is not readable", self.err.getvalue())
 
     def test_a_collector_run_without_a_project_is_outside_the_stop(self):
         args = batch_args(self.root)
@@ -328,19 +328,19 @@ class BatchStopTests(unittest.TestCase):
         del args[index : index + 2]
         with patch.object(subprocess, "run", side_effect=curl_failure(403)):
             self.assertEqual(1, ig.main(args))
-        self.assertIn("parada não registrada (nenhum --project informado", self.err.getvalue())
+        self.assertIn("stop not recorded (no --project given", self.err.getvalue())
 
     def test_a_queue_that_cannot_record_the_stop_warns_and_the_batch_still_ends(self):
         with patch("getbrolls.queue.record_refusal", side_effect=ValueError("fila ruim")):
             code, commands, _summary = self.run_batch(lambda c: curl_failure(403, c))
         self.assertEqual(1, code)
         self.assertEqual(1, len(commands))
-        self.assertIn("parada não registrada (fila ruim)", self.err.getvalue())
+        self.assertIn("stop not recorded (fila ruim)", self.err.getvalue())
 
     def test_a_project_without_a_queue_json_warns(self):
         (self.root / "work" / "queue.json").unlink()
         self.run_batch(lambda c: curl_failure(403, c))
-        self.assertIn("parada não registrada (nenhum work/queue.json", self.err.getvalue())
+        self.assertIn("stop not recorded (no work/queue.json", self.err.getvalue())
 
 
 class CollectorQueueTests(unittest.TestCase):
@@ -387,7 +387,7 @@ class CollectorQueueTests(unittest.TestCase):
         def collect(stem, *_rest):
             calls.append(stem)
             if len(calls) == REFUSED_AT:
-                error = ig.CollectError("CDN recusou o config com HTTP 403", refused=True)
+                error = ig.CollectError("The CDN refused the config with HTTP 403", refused=True)
                 error.http_status = "403"
                 raise error
             return self.done(stem)
@@ -402,7 +402,7 @@ class CollectorQueueTests(unittest.TestCase):
 
     def test_a_refusal_that_could_not_take_the_project_lock_fails_the_batch_and_says_so(self):
         def refuse(*_a, **_k):
-            error = ig.CollectError("CDN recusou o config com HTTP 403", refused=True)
+            error = ig.CollectError("The CDN refused the config with HTTP 403", refused=True)
             error.http_status = "403"
             raise error
 
@@ -414,7 +414,7 @@ class CollectorQueueTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIs(True, summary["refusal_not_recorded"])
         self.assertNotIn("stopped", queue.load(queue.queue_path(self.root))["providers"].get("instagram", {}))
-        self.assertIn("NÃO foi registrada", self.err.getvalue())
+        self.assertIn("was NOT recorded", self.err.getvalue())
 
     def test_a_rate_limit_that_could_not_take_the_project_lock_says_so_too(self):
         def limited(*_a, **_k):
@@ -434,16 +434,16 @@ class CollectorQueueTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIs(True, summary["refusal_not_recorded"])
         # Only the lines about the record: the `== stem -> output ==` progress line shows the output path on purpose.
-        err = "\n".join(line for line in self.err.getvalue().splitlines() if "registrad" in line)
-        self.assertIn("NÃO foi registrada", err)
-        self.assertIn("registre-a à mão", err)
+        err = "\n".join(line for line in self.err.getvalue().splitlines() if "recorded" in line)
+        self.assertIn("was NOT recorded", err)
+        self.assertIn("record it by hand", err)
         self.assertNotIn("[Errno", err)
         self.assertNotIn(str(self.root), err)
         self.assertNotIn("Traceback", err)
 
     def test_a_refusal_that_could_not_be_written_to_disk_fails_the_batch_and_says_so(self):
         def refuse(*_a, **_k):
-            error = ig.CollectError("CDN recusou o config com HTTP 403", refused=True)
+            error = ig.CollectError("The CDN refused the config with HTTP 403", refused=True)
             error.http_status = "403"
             raise error
 
@@ -466,7 +466,7 @@ class CollectorQueueTests(unittest.TestCase):
 
     def test_a_lock_that_cannot_be_opened_counts_as_not_recorded(self):
         def refuse(*_a, **_k):
-            raise ig.CollectError("CDN recusou o config com HTTP 403", refused=True)
+            raise ig.CollectError("The CDN refused the config with HTTP 403", refused=True)
 
         with patch(
             "getbrolls.runtime.project_lock", side_effect=PermissionError(errno.EACCES, "denied", str(self.root))
@@ -476,7 +476,7 @@ class CollectorQueueTests(unittest.TestCase):
 
     def test_the_flag_is_false_when_the_stop_was_recorded(self):
         def refuse(*_a, **_k):
-            raise ig.CollectError("CDN recusou o config com HTTP 403", refused=True)
+            raise ig.CollectError("The CDN refused the config with HTTP 403", refused=True)
 
         code, summary = self.run_main(refuse)
         self.assertEqual(1, code)
@@ -493,7 +493,7 @@ class CollectorQueueTests(unittest.TestCase):
                 time.sleep(0.2)
 
         def refuse(*_a, **_k):
-            raise ig.CollectError("CDN recusou o config com HTTP 403", refused=True)
+            raise ig.CollectError("The CDN refused the config with HTTP 403", refused=True)
 
         thread = threading.Thread(target=hold)
         thread.start()
@@ -520,7 +520,7 @@ class CollectorQueueTests(unittest.TestCase):
         self.assertEqual(["01_A"], calls, "no request goes out after the stop")
         self.assertEqual(["done", "skipped", "skipped"], [r["status"] for r in summary["results"]])
         self.assertEqual(["aborted", "aborted"], [r["reason"] for r in summary["results"][1:]])
-        self.assertIn("parada", self.err.getvalue())
+        self.assertIn("the instagram queue stopped", self.err.getvalue())
 
     def test_a_cooldown_written_by_another_process_mid_batch_is_honoured(self):
         calls = []
@@ -580,7 +580,7 @@ class FailClosedImportTests(unittest.TestCase):
             ig.refuse_when_stopped(pairs, self.args())
         summary = json.loads((self.root / "work/summary.json").read_text(encoding="utf-8"))
         self.assertEqual(["skipped"], [r["status"] for r in summary["results"]])
-        self.assertIn("fila não consultada", self.err.getvalue())
+        self.assertIn("the queue was not read", self.err.getvalue())
 
     def test_the_collector_sends_no_request_when_the_queue_module_is_missing(self):
         commands = []

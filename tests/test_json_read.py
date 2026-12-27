@@ -228,7 +228,7 @@ class NonRegularFileTests(unittest.TestCase):
         # Não é JSON inválido (nada a apagar): é E/S, o IO_ERROR da CLI.
         self.assertIsInstance(outcome, OSError)
         self.assertNotIsInstance(outcome, ValueError)
-        self.assertIn("não é um arquivo comum", str(outcome))
+        self.assertIn("not a regular file", str(outcome))
 
 
 class MemoryErrorTests(unittest.TestCase):
@@ -253,7 +253,7 @@ class QueueTests(unittest.TestCase):
         self.path.write_bytes(raw)
         with self.assertRaises(ValueError) as caught:
             queue.load(self.path)
-        self.assertIn("queue.json inválido em", str(caught.exception))
+        self.assertIn("queue.json is not valid at", str(caught.exception))
         return caught.exception
 
     def test_deep_nesting_is_the_invalid_queue_refusal(self):
@@ -298,7 +298,7 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stderr)
         error = json.loads(done.stderr)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("queue.json inválido", error["error"])
+        self.assertIn("queue.json is not valid", error["error"])
 
 
 class PluginStateTests(unittest.TestCase):
@@ -313,7 +313,7 @@ class PluginStateTests(unittest.TestCase):
         (self.home / "plugins.json").write_bytes(raw)
         with self.assertRaises(ValueError) as caught:
             loader.read_state()
-        self.assertIn("plugins.json inválido em", str(caught.exception))
+        self.assertIn("plugins.json is not valid at", str(caught.exception))
 
     def test_deep_nesting_is_the_invalid_state_refusal(self):
         self.refused(DEEP)

@@ -105,7 +105,7 @@ class AddTests(ClientsTestCase):
         clients.add("acme", str(self.base))
         other = self.tmp / "Outra"
         other.mkdir()
-        with self.assertRaisesRegex(ValueError, "já está registrado"):
+        with self.assertRaisesRegex(ValueError, "is already registered"):
             clients.add("acme", str(other))
         self.assertFalse((other / "acme").exists())
 
@@ -147,11 +147,11 @@ class AddTests(ClientsTestCase):
 
     def test_reserved_slugs_are_refused(self):
         for slug in ("pessoal", "personal", "core"):
-            with self.subTest(slug=slug), self.assertRaisesRegex(ValueError, "reservado do getbrolls"):
+            with self.subTest(slug=slug), self.assertRaisesRegex(ValueError, "reserved by getbrolls"):
                 clients.add(slug, str(self.base))
             self.assertFalse((self.base / slug).exists())
         refused = run_cli("client", "--action", "add", "--slug", "pessoal", "--root", self.base, expect=1)
-        self.assertIn("reservado", refused["error"])
+        self.assertIn("reserved", refused["error"])
 
     def test_old_components_folder_warns_with_the_migrate_command(self):
         renamed.reset_old_shape_warnings()
@@ -164,8 +164,8 @@ class AddTests(ClientsTestCase):
         clients.show("cliente-exemplo")
         messages = [row["message"] for row in event["warnings"] if row["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(messages))
-        self.assertIn("components/ do cliente cliente-exemplo", messages[0])
-        self.assertIn("Mova cada pasta de `components/<tipo>/` para `assets/<tipo>/`", messages[0])
+        self.assertIn("components/ of the client cliente-exemplo", messages[0])
+        self.assertIn("Move each folder from `components/<type>/` to `assets/<type>/`", messages[0])
         self.assertNotIn("migrate", messages[0])
 
     def test_add_over_an_unregistered_folder_with_components_warns(self):
@@ -177,8 +177,8 @@ class AddTests(ClientsTestCase):
         self.assertFalse(result["created"])
         messages = self.old_shape_messages(event)
         self.assertEqual(1, len(messages))
-        self.assertIn("components/ do cliente acme", messages[0])
-        self.assertIn("Mova cada pasta de `components/<tipo>/` para `assets/<tipo>/`", messages[0])
+        self.assertIn("components/ of the client acme", messages[0])
+        self.assertIn("Move each folder from `components/<type>/` to `assets/<type>/`", messages[0])
         self.assertNotIn("migrate", messages[0])
 
     @needs_symlink
@@ -205,18 +205,18 @@ class RootSafetyTests(ClientsTestCase):
         self.assertFalse((self.home / "clients.json").exists())
 
     def test_home_and_disk_root_are_refused(self):
-        self.assert_refused(Path.home(), "ampla demais")
-        self.assert_refused(Path(Path.home().anchor), "ampla demais")
+        self.assert_refused(Path.home(), "too broad")
+        self.assert_refused(Path(Path.home().anchor), "too broad")
 
     def test_relative_or_tilde_root_is_refused(self):
-        self.assert_refused("~", "absoluto")
-        self.assert_refused("Clientes", "absoluto")
+        self.assert_refused("~", "absolute path")
+        self.assert_refused("Clientes", "absolute path")
 
     def test_missing_root_or_file_is_refused(self):
-        self.assert_refused(self.tmp / "nao-existe", "pasta existente")
+        self.assert_refused(self.tmp / "nao-existe", "must be an existing folder")
         file = self.tmp / "arquivo"
         file.write_text("x", encoding="utf-8")
-        self.assert_refused(file, "pasta existente")
+        self.assert_refused(file, "must be an existing folder")
 
     def test_link_as_root_is_refused(self):
         if not _can_symlink(self.tmp):
@@ -235,7 +235,7 @@ class RootSafetyTests(ClientsTestCase):
             self.assertEqual([], list(elsewhere.iterdir()))
             (self.base / "acme").unlink()
         (self.base / "acme").write_text("x", encoding="utf-8")
-        self.assert_refused(self.base, "não é uma pasta")
+        self.assert_refused(self.base, "is not a folder")
 
     def test_linked_subfolder_inside_the_client_is_refused(self):
         if not _can_symlink(self.tmp):
@@ -260,9 +260,9 @@ class RootSafetyTests(ClientsTestCase):
         self.assertEqual(["projetos"], [path.name for path in (self.base / "acme").iterdir()])
 
     def test_installation_and_plugin_folders_are_refused(self):
-        self.assert_refused(ROOT, "instalação do getbrolls")
+        self.assert_refused(ROOT, "getbrolls installation")
         (self.home / "plugins").mkdir(parents=True)
-        self.assert_refused(self.home / "plugins", "instalação do getbrolls")
+        self.assert_refused(self.home / "plugins", "getbrolls installation")
         self.assertEqual([], list((self.home / "plugins").iterdir()))
 
     def test_folder_containing_gb_home_is_refused(self):
@@ -292,7 +292,7 @@ class RegistryTests(ClientsTestCase):
         messages = self.old_shape_messages(event)
         self.assertEqual(2, len(messages))
         self.assertEqual(
-            [True, True], [any(f"cliente {slug}" in message for message in messages) for slug in ("acme", "beta")]
+            [True, True], [any(f"client {slug}" in message for message in messages) for slug in ("acme", "beta")]
         )
 
     def test_remove_keeps_the_files(self):
@@ -302,21 +302,21 @@ class RegistryTests(ClientsTestCase):
         self.assertTrue(result["files_kept"])
         self.assertTrue((self.base / "acme" / "client.json").is_file())
         self.assertIsNone(clients.client_root("acme"))
-        with self.assertRaisesRegex(ValueError, "não está registrado"):
+        with self.assertRaisesRegex(ValueError, "is not registered"):
             clients.remove("acme")
 
     def test_corrupted_registry_is_a_clear_error(self):
         for text in ("{", "[]", '{"schema": "getbrolls.clients/1", "clients": [{"slug": "ACME"}]}'):
             with self.subTest(text=text):
                 self.write_registry(text)
-                with self.assertRaisesRegex(ValueError, "clients.json inválido"):
+                with self.assertRaisesRegex(ValueError, "clients.json is not valid"):
                     clients.load_registry()
 
     def test_newer_registry_is_refused(self):
         self.write_registry('{"schema": "getbrolls.clients/2", "clients": []}')
-        with self.assertRaisesRegex(ValueError, "versão mais nova"):
+        with self.assertRaisesRegex(ValueError, "newer version"):
             clients.load_registry()
-        with self.assertRaisesRegex(ValueError, "versão mais nova"):
+        with self.assertRaisesRegex(ValueError, "newer version"):
             clients.add("acme", str(self.base))
         self.assertFalse((self.base / "acme").exists())
 
@@ -326,7 +326,7 @@ class RegistryTests(ClientsTestCase):
 
     def test_wrong_family_is_invalid(self):
         self.write_registry('{"schema": "getbrolls.client/1", "clients": []}')
-        with self.assertRaisesRegex(ValueError, "clients.json inválido"):
+        with self.assertRaisesRegex(ValueError, "clients.json is not valid"):
             clients.load_registry()
 
     def test_newer_client_json_is_refused(self):
@@ -334,16 +334,16 @@ class RegistryTests(ClientsTestCase):
         path = self.base / "acme" / "client.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         path.write_text(json.dumps({**data, "schema": "getbrolls.client/2"}), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "versão mais nova"):
+        with self.assertRaisesRegex(ValueError, "newer version"):
             clients.load_client("acme")
 
     def test_vanished_or_linked_client_folder(self):
         clients.add("acme", str(self.base))
         shutil.rmtree(self.base / "acme")
-        with self.assertRaisesRegex(ValueError, "não existe mais"):
+        with self.assertRaisesRegex(ValueError, "no longer exists"):
             clients.load_client("acme")
         listed = clients.list_clients()["clients"][0]
-        self.assertIn("não existe mais", listed["problem"])
+        self.assertIn("no longer exists", listed["problem"])
         if _can_symlink(self.tmp):
             elsewhere = self.tmp / "fora"
             elsewhere.mkdir()
@@ -354,7 +354,7 @@ class RegistryTests(ClientsTestCase):
     def test_busy_lock_is_a_clear_error(self):
         self.home.mkdir(parents=True)
         held = runtime.exclusive_lock(self.home / ".clients.lock", "ocupado")
-        with patch.object(clients, "LOCK_WAIT_S", 0), held, self.assertRaisesRegex(ValueError, "Outro comando"):
+        with patch.object(clients, "LOCK_WAIT_S", 0), held, self.assertRaisesRegex(ValueError, "Another command"):
             clients.add("acme", str(self.base))
 
     def test_list_and_show_echo_the_root_as_typed_and_scrub_the_rest(self):
@@ -381,7 +381,7 @@ class RegistryTests(ClientsTestCase):
         rows = {row["slug"]: row for row in clients.list_clients()["clients"]}
         self.assertEqual(["acme", "beta"], sorted(rows))
         self.assertIsNone(rows["acme"]["problem"])
-        self.assertIn("não pôde ser lida (Permission denied)", rows["beta"]["problem"])
+        self.assertIn("could not be read (Permission denied)", rows["beta"]["problem"])
         self.assertNotIn(str(self.base), rows["beta"]["problem"])
         with self.assertRaises(PermissionError):  # `show` and `load_client` keep it an IO error, never "absent"
             clients.show("beta")
@@ -417,7 +417,7 @@ class CommandTests(unittest.TestCase):
         (self.tmp / "home" / "clients.json").write_text("{", encoding="utf-8")
         error = run_cli("client", "--action", "list", expect=1, env=self.env)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("clients.json inválido", error["message"])
+        self.assertIn("clients.json is not valid", error["message"])
 
     def test_capabilities_marks_list_and_show_read_only(self):
         command = next(row for row in capabilities.describe(build_parser())["commands"] if row["name"] == "client")

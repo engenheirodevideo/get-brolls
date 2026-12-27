@@ -147,7 +147,7 @@ class LayoutOneTests(TempProject):
         ):
             with self.assertRaises(ValueError) as context:
                 call()
-            self.assertIn("broll/ é um link", str(context.exception))
+            self.assertIn("The folder broll/ is a link", str(context.exception))
 
     def test_a_linked_broll_folder_does_not_stop_a_ledger_and_logs_no_error_code(self):
         """Só o `fetch` recusa de fato: o `Ledger` que segue sem pasta de clipes não cita código de erro."""
@@ -275,7 +275,7 @@ class FetchTests(unittest.TestCase):
         (self.project / "broll").rmdir()
         symlink_or_skip(self, self.project / "broll", outside)
         _, refused = collect_local(self, self.project, fetch_expect=1)
-        self.assertIn("broll/ é um link", json.dumps(refused, ensure_ascii=False))
+        self.assertIn("The folder broll/ is a link", json.dumps(refused, ensure_ascii=False))
         self.assertEqual([], list(outside.iterdir()))
 
     def test_layout_zero_fetch_is_unchanged(self):
@@ -316,7 +316,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         run_cli("deliver", project=self.project)
         media, origin = delivered(self.project)
         self.assertEqual(final.stat().st_ino, media.stat().st_ino)
-        self.assertIn(f"- Original canônico: `broll/{final.name}`", origin)
+        self.assertIn(f"- Canonical original: `broll/{final.name}`", origin)
         self.assertFalse((self.project / "brolls" / "clips").exists())
 
     def test_layout_one_reads_a_clip_left_in_the_legacy_folder(self):
@@ -329,7 +329,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         run_cli("deliver", project=self.project)
         media, origin = delivered(self.project)
         self.assertEqual(legacy.stat().st_ino, media.stat().st_ino)
-        self.assertIn(f"- Original canônico: `brolls/{rel}`", origin)
+        self.assertIn(f"- Canonical original: `brolls/{rel}`", origin)
         self.assertFalse((self.project / "broll" / legacy.name).exists())
 
     def test_the_recorded_hash_picks_the_right_copy_when_both_folders_have_it(self):
@@ -396,7 +396,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         planned = run_cli("deliver", "--dry-run", project=self.project)
         self.assertEqual(1, len(planned["conflicts"]))
         # O resumo e a linha `deliver` do log contam o conflito que o ensaio listou.
-        self.assertIn("1 conflito faria a entrega de verdade falhar", planned["summary"]["line"])
+        self.assertIn("1 conflict would make the real delivery fail", planned["summary"]["line"])
         lines = log_file.read_text(encoding="utf-8").splitlines()[start:]
         self.assertEqual("1", events(lines, "deliver")[-1]["conflicts"])
         self.assertTrue(events(lines, "clip_conflict"))
@@ -423,7 +423,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         rel = manifest_item(self.project, c["id"])["output"]["path"]
         run_cli("deliver", project=self.project)
         _, origin = delivered(self.project)
-        self.assertIn(f"- Original canônico: `brolls/{rel}`", origin)
+        self.assertIn(f"- Canonical original: `brolls/{rel}`", origin)
 
 
 class SweepTests(TempProject):

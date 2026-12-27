@@ -239,7 +239,7 @@ class RemoteImagePreviewTests(RemoteImageFlowBase):
         item = self.found("nasa")
         with self.assertRaises(Exception) as caught:
             self.gb("preview", "--candidate", item["id"], "--start", "0", "--end", "1")
-        self.assertIn("Imagem estática não precisa de intervalo", str(caught.exception))
+        self.assertIn("A still image does not need a source range", str(caught.exception))
 
 
 class RemoteImageExtensionTests(RemoteImageFlowBase):
@@ -274,7 +274,7 @@ class RemoteImageExtensionTests(RemoteImageFlowBase):
 class UnknownImageFormatTests(RemoteImageFlowBase):
     """Extensão de foto só sai de assinatura conhecida; conteúdo estranho não herda a da URL."""
 
-    UNKNOWN = "Formato de imagem não reconhecido"
+    UNKNOWN = "Unknown image format"
 
     def serve_ppm(self):
         ppm = self.project.parent / (self.project.name + ".ppm")
@@ -328,7 +328,7 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         cached.write_bytes(self.png)
         with self.assertRaises(Exception) as caught:
             self.gb("fetch", "--candidate", cid)
-        self.assertIn("Original local mudou", str(caught.exception))
+        self.assertIn("The local original changed", str(caught.exception))
 
     def test_a_photo_cached_as_mp4_by_2_5_0_is_collected_as_jpg(self):
         item = self.found("nasa")
@@ -375,7 +375,7 @@ class RemoteImageGuidanceTests(RemoteImageFlowBase):
             self.gb("inspect", "--candidate", item["id"], "--query", "lua")
         msg = str(caught.exception)
         self.assertIn("preview --candidate", msg)
-        self.assertIn("sem `--start` e `--end`", msg)
+        self.assertIn("without `--start` and `--end`", msg)
 
     def test_scan_on_a_photo_points_to_the_static_preview(self):
         item = self.found("nasa")
@@ -383,7 +383,7 @@ class RemoteImageGuidanceTests(RemoteImageFlowBase):
             self.gb("preview", "--candidate", item["id"], "--scan")
         msg = str(caught.exception)
         self.assertIn("preview --candidate", msg)
-        self.assertIn("sem `--start` e `--end`", msg)
+        self.assertIn("without `--start` and `--end`", msg)
 
 
 def _vp8_available():

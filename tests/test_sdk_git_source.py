@@ -99,7 +99,7 @@ class ParseSourceTests(unittest.TestCase):
         for extra in ({"commit": SHA}, {"ref": "main"}, {"subdir": "x"}):
             with self.subTest(extra=extra), self.assertRaises(ValueError) as ctx:
                 parse_source(str(folder), **extra)
-            self.assertIn("pasta", str(ctx.exception))
+            self.assertIn("regular folder", str(ctx.exception))
 
     def test_folder_with_a_real_git_dir_or_bare_layout_is_a_repository(self):
         worktree = self.work / "worktree"

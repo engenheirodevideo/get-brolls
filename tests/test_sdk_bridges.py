@@ -68,7 +68,9 @@ class EnvironmentKindTests(unittest.TestCase):
     def test_a_third_party_manifest_cannot_contribute_environments(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
             read_manifest(write_plugin(tmp, BRIDGE))
-        self.assertIn("contributes.environments é reservado a plugin oficial nesta versão", str(caught.exception))
+        self.assertIn(
+            "contributes.environments is reserved for official plugins in this version", str(caught.exception)
+        )
 
     def test_only_the_official_door_accepts_an_official_id(self):
         official = {**BRIDGE, "id": "hyperframes", "contributes": {"environments": ["hyperframes"]}}
@@ -77,7 +79,7 @@ class EnvironmentKindTests(unittest.TestCase):
             self.assertEqual("hyperframes", read_manifest(folder, official=True)["id"])
             with self.assertRaises(ManifestError) as caught:
                 read_manifest(folder)
-        self.assertIn("reservado para plugin oficial", str(caught.exception))
+        self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
 
     def test_only_the_loader_opens_the_official_door(self):
         root = Path(loader.__file__).resolve().parents[1]
@@ -96,7 +98,7 @@ class EnvironmentKindTests(unittest.TestCase):
         self.assertLessEqual(set(contracts.SHIPPED_ENVIRONMENTS), set(contracts.OFFICIAL_ENVIRONMENTS))
 
     def test_a_manifest_with_bom_or_nan_says_why(self):
-        for raw, phrase in ((b"\xef\xbb\xbf" + json.dumps(BASE).encode(), "sem BOM"), (b'{"id": NaN}', "NaN")):
+        for raw, phrase in ((b"\xef\xbb\xbf" + json.dumps(BASE).encode(), "without a BOM"), (b'{"id": NaN}', "NaN")):
             with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as tmp:
                 folder = write_plugin(tmp, BASE)
                 (folder / "getbrolls-plugin.json").write_bytes(raw)
@@ -135,12 +137,12 @@ class BridgeRunTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         with self.assertRaises(ValueError) as caught:
             bridges.run_package(registry, "ponte_teste", {"id": "x"})
-        self.assertIn("Plugin ponte_teste: package falhou (SystemExit)", str(caught.exception))
+        self.assertIn("Plugin ponte_teste: package failed (SystemExit)", str(caught.exception))
         registry, tmp = bridge_registry(BRIDGE_CODE.replace('"state": state', '"state": "pronto"'))
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         with self.assertRaises(ValueError) as caught:
             bridges.run_readback(registry, "ponte_teste", {"entries": []})
-        self.assertIn("readback devolveu um resultado fora das regras", str(caught.exception))
+        self.assertIn("readback returned a result that breaks the rules", str(caught.exception))
 
     def test_a_hostile_return_value_is_isolated(self):
         hostile = BRIDGE_CODE.replace(
@@ -148,10 +150,10 @@ class BridgeRunTests(unittest.TestCase):
             "return Hostile(files={})",
         ).replace("def package", HOSTILE_CODE + "\n\ndef package")
         for body, phrase in (
-            ("raise SystemExit(3)", "Plugin ponte_teste: package falhou (SystemExit)"),
+            ("raise SystemExit(3)", "Plugin ponte_teste: package failed (SystemExit)"),
             (
                 'raise ValueError("x")',
-                "package devolveu um resultado fora das regras: O resultado de package não é JSON válido",
+                "package returned a result that breaks the rules: The result of package is not valid JSON",
             ),
         ):
             with self.subTest(phrase=phrase):
@@ -165,7 +167,7 @@ class BridgeRunTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         with self.assertRaises(ValueError) as caught:
             bridges.run_readback(registry, "ponte_teste", {"entries": []})
-        self.assertIn("O resultado de readback não é JSON válido", str(caught.exception))
+        self.assertIn("The result of readback is not valid JSON", str(caught.exception))
 
 
 class PackageRulesTests(unittest.TestCase):
@@ -177,24 +179,26 @@ class PackageRulesTests(unittest.TestCase):
     def test_only_intent_text_inside_the_environment_folder(self):
         ok = {"files": {"hyperframes/BRIEF.md": "x", "hyperframes/a/b.json": "{}"}, "notes": []}
         self.assertEqual(ok["files"], bridges.check_package(ok, "hyperframes")["files"])
-        self.refused({"files": {"hyperframes/index.html": "<x>"}}, "não é .md, .json, .txt")
-        self.refused({"files": {"outro/BRIEF.md": "x"}}, "tem que ficar em hyperframes/")
-        self.refused({"files": {"hyperframes/../BRIEF.md": "x"}}, "nome inválido")
-        self.refused({"files": {"hyperframes/a/b/c/d/e/f.md": "x"}}, "tem que ficar em hyperframes/")
-        self.refused({"files": {"hyperframes/A.md": "x", "hyperframes/a.md": "y"}}, "só diferem na caixa")
+        self.refused({"files": {"hyperframes/index.html": "<x>"}}, "is not .md, .json, .txt")
+        self.refused({"files": {"outro/BRIEF.md": "x"}}, "must stay in hyperframes/")
+        self.refused({"files": {"hyperframes/../BRIEF.md": "x"}}, "name that is not valid")
+        self.refused({"files": {"hyperframes/a/b/c/d/e/f.md": "x"}}, "must stay in hyperframes/")
+        self.refused(
+            {"files": {"hyperframes/A.md": "x", "hyperframes/a.md": "y"}}, "differ only in uppercase and lowercase"
+        )
         self.refused({"files": {"hyperframes/a.md": "a\x00"}}, "NUL")
-        self.refused({"files": {"hyperframes/a.md": "\ud800"}}, "não é UTF-8 válido")
-        self.refused({"files": {"hyperframes/a.md": 3}}, "dict de caminho")
-        self.refused({"files": [], "notes": []}, 'package devolve {"files"')
-        self.refused({"files": {}, "extra": 1}, 'package devolve {"files"')
-        self.refused({"files": {}, "notes": [1]}, "notes é uma lista")
+        self.refused({"files": {"hyperframes/a.md": "\ud800"}}, "is not valid UTF-8")
+        self.refused({"files": {"hyperframes/a.md": 3}}, "files must be a dict of path")
+        self.refused({"files": [], "notes": []}, 'package must return {"files"')
+        self.refused({"files": {}, "extra": 1}, 'package must return {"files"')
+        self.refused({"files": {}, "notes": [1]}, "notes is a list")
 
     def test_the_ceilings(self):
         many = {f"hyperframes/{n}.md": "x" for n in range(bridges.FILES_MAX + 1)}
-        self.refused({"files": many}, "passa de 50 arquivos")
-        self.refused({"files": {"hyperframes/a.md": "x" * (bridges.FILE_MAX_BYTES + 1)}}, "passa de 256 KiB")
+        self.refused({"files": many}, "more than 50 files")
+        self.refused({"files": {"hyperframes/a.md": "x" * (bridges.FILE_MAX_BYTES + 1)}}, "over the limit of 256 KiB")
         big = {f"hyperframes/{n}.md": "x" * bridges.FILE_MAX_BYTES for n in range(5)}
-        self.refused({"files": big}, "1024 KiB no total")
+        self.refused({"files": big}, "1024 KiB in total")
 
 
 class ReadbackRulesTests(unittest.TestCase):

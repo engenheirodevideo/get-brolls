@@ -20,7 +20,7 @@ from .files import is_link
 
 _log = logs.get("sdk")
 
-LICENSE_LABEL = "Licença informada pelo plugin"
+LICENSE_LABEL = "License reported by the plugin"
 
 
 def _plain_hit(result):
@@ -31,14 +31,14 @@ def _plain_hit(result):
     if result is None:
         return None
     if type(result) is not ResolverHit:
-        raise ProviderError("o resolvedor tem que devolver ResolverHit(path, license) ou None.")
+        raise ProviderError("the resolver must return ResolverHit(path, license) or None.")
     raw_path, license_text = result.path, result.license
     raw = os.fspath(raw_path)
     if type(raw) is not str or not raw or "\x00" in raw or not Path(raw).is_absolute():
-        raise ProviderError("ResolverHit.path tem que ser um caminho absoluto de arquivo.")
+        raise ProviderError("ResolverHit.path must be an absolute path to a file.")
     if license_text is not None:
         if type(license_text) is not str or not license_text.strip() or len(license_text) > guard.LICENSE_MAX_CHARS:
-            raise ProviderError(f"ResolverHit.license tem que ser texto de até {guard.LICENSE_MAX_CHARS} caracteres.")
+            raise ProviderError(f"ResolverHit.license must be text of up to {guard.LICENSE_MAX_CHARS} characters.")
         license_text = license_text.strip()
     return str(raw), license_text
 
@@ -53,25 +53,25 @@ def _checked_file(owner, raw, roots, extensions, roots_changed=False):
     `roots` são as raízes guardadas com o resolvedor, como texto; `roots_changed`, se
     alguma ficou de fora por não conferir com o pin do enable."""
     roots = [Path(root) for root in roots]
-    shown = guard.plain_line(Path(raw).name or "arquivo", limit=120)
+    shown = guard.plain_line(Path(raw).name or "the file", limit=120)
     if not roots and roots_changed:
         raise _RefusedError(
-            "as pastas de permissions.paths mudaram desde o enable e ficam ignoradas; confira-as e rode "
+            "the permissions.paths folders changed after the plugin was enabled and are ignored. Check them and run "
             f"plugins --action enable --id {owner}."
         )
     if not roots:
-        raise _RefusedError("nenhuma pasta de permissions.paths vale neste sistema.")
+        raise _RefusedError("no folder of permissions.paths is valid on this system.")
     if is_link(Path(raw)):
-        raise _RefusedError(f"{shown} é um link; aponte para o arquivo de verdade.")
+        raise _RefusedError(f"{shown} is a link; point to the real file.")
     try:
         resolved = Path(raw).resolve(strict=True)
     except (OSError, RuntimeError, ValueError) as exc:
-        raise _RefusedError(f"{shown} não foi encontrado ({type(exc).__name__}).") from None
+        raise _RefusedError(f"{shown} was not found ({type(exc).__name__}).") from None
     if not safe_copy.within_roots(resolved, roots):
         logs.event(_log, logging.WARNING, "plugin_path_refused", plugin=owner, reason="resolver_outside_roots")
-        raise _RefusedError(f"{shown} está fora de permissions.paths.")
+        raise _RefusedError(f"{shown} is outside permissions.paths.")
     if resolved.suffix.lower() not in extensions:
-        raise _RefusedError(f"{shown} não tem uma extensão aceita ({', '.join(extensions)}).")
+        raise _RefusedError(f"{shown} does not have an accepted extension ({', '.join(extensions)}).")
     try:
         # `open_under`: com o arquivo aberto, o caminho ainda fica dentro da raiz — uma
         # pasta do meio trocada por link depois da conferência acima é recusada.
@@ -80,16 +80,16 @@ def _checked_file(owner, raw, roots, extensions, roots_changed=False):
         if exc.reason == safe_copy.OUTSIDE:
             logs.event(_log, logging.WARNING, "plugin_path_refused", plugin=owner, reason="resolver_outside_roots")
         reasons = {
-            safe_copy.NOT_REGULAR: f"{shown} não é um arquivo.",
-            safe_copy.LINKED: f"{shown} tem mais de um nome no disco (hardlink) e foi recusado.",
-            safe_copy.OUTSIDE: f"{shown} está fora de permissions.paths.",
-            safe_copy.CHANGED: f"{shown} mudou enquanto era aberto.",
+            safe_copy.NOT_REGULAR: f"{shown} is not a file.",
+            safe_copy.LINKED: f"{shown} has more than one name on disk (hardlink) and was refused.",
+            safe_copy.OUTSIDE: f"{shown} is outside permissions.paths.",
+            safe_copy.CHANGED: f"{shown} changed while it was being opened.",
         }
-        raise _RefusedError(reasons.get(exc.reason) or f"{shown} não pôde ser aberto ({exc.type_name}).") from None
+        raise _RefusedError(reasons.get(exc.reason) or f"{shown} could not be opened ({exc.type_name}).") from None
     os.close(fd)
     cap = core_http.DOWNLOAD_MAX_BYTES
     if info.st_size > cap:
-        raise _RefusedError(f"{shown} passa do teto de {cap // (1024 * 1024)} MB.")
+        raise _RefusedError(f"{shown} is over the limit of {cap // (1024 * 1024)} MB.")
     return resolved, info
 
 
@@ -98,7 +98,7 @@ def _failure_warning(owner, spec, failure):
     logs.event(_log, logging.WARNING, "plugin_call_failed", plugin=owner, resolver=spec.name, error=failure.type_name)
     if failure.text:
         return guard.prefixed(owner, failure.text)
-    return f"Plugin {owner}: o resolvedor {spec.name} falhou ({failure.type_name})."
+    return f"Plugin {owner}: the resolver {spec.name} failed ({failure.type_name})."
 
 
 def resolve_with_plugins(registry, kind, name, extensions):
@@ -110,9 +110,9 @@ def resolve_with_plugins(registry, kind, name, extensions):
     "st_size"}`: `store` é sempre o id do plugin dono; `license` é só informativa
     (use `license_line` para mostrá-la); `st_*` são conferidos de novo na cópia."""
     if kind not in RESOLVER_KINDS:
-        raise ValueError(f"Resolvedor de plugin só vale para {', '.join(RESOLVER_KINDS)}; veio {kind!r}.")
+        raise ValueError(f"A plugin resolver only applies to {', '.join(RESOLVER_KINDS)}; got {kind!r}.")
     if type(name) is not str or not name:
-        raise ValueError("O nome procurado tem que ser texto não vazio.")
+        raise ValueError("The name to look for must be non-empty text.")
     wanted = tuple(sorted({(ext if ext.startswith(".") else "." + ext).lower() for ext in map(str, extensions)}))
     warnings = []
     for owner, spec in registry.resolvers_for(kind):
@@ -128,7 +128,7 @@ def resolve_with_plugins(registry, kind, name, extensions):
                 owner, raw, registry.resolver_roots(spec.name), wanted, registry.resolver_roots_changed(spec.name)
             )
         except _RefusedError as exc:
-            warnings.append(f"Plugin {owner}: o resolvedor {spec.name} foi ignorado: {exc}")
+            warnings.append(f"Plugin {owner}: the resolver {spec.name} was ignored: {exc}")
             continue
         hit = {
             "path": str(resolved),

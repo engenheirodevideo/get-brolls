@@ -42,7 +42,7 @@ class MigrateEdgeTests(unittest.TestCase):
         known, notes, source = migrate._manifest_id(self.project)
         self.assertIsNone(known)
         self.assertEqual("generated", source)
-        self.assertIn("será gerado", notes[0])
+        self.assertIn("will be generated", notes[0])
 
     def test_an_uppercase_manifest_id_is_normalised_and_said_so(self):
         raw = str(uuid.uuid4()).upper()
@@ -50,7 +50,7 @@ class MigrateEdgeTests(unittest.TestCase):
         known, notes, source = migrate._manifest_id(self.project)
         self.assertEqual(raw.lower(), known)
         self.assertEqual("normalized", source)
-        self.assertIn("minúsculas", notes[0])
+        self.assertIn("lowercase", notes[0])
 
     def test_a_clip_folder_with_files_adds_the_note_and_an_empty_one_does_not(self):
         self.assertEqual([], migrate._broll_notes(self.project))

@@ -73,12 +73,12 @@ def _load_brief_context(args):
     data, conflicts = validate_brief(load_brief(args.project), rules, project=args.project)
     problems = list(conflicts)
     if rules_error:
-        problems.append(f"RULES.md não pôde ser lido, então não conferi o formato: {rules_error}")
+        problems.append(f"RULES.md could not be read, so the format was not checked: {rules_error}")
     path = str(brief_path(args.project))
     # Beats travados valem nas duas rotas: `--validate` chamava de "pode buscar" um
     # brief com todos os seis beats esperando um fato da pessoa.
     stalled = blocked_entries(data["beats"])
-    problems += [f'O beat "{entry["id"]}" está travado esperando você: {entry["reason"]}' for entry in stalled]
+    problems += [f'The beat "{entry["id"]}" is blocked, waiting for you: {entry["reason"]}' for entry in stalled]
     # Modelo intocado passa na validação de formato, mas não é um brief pronto.
     problems += template_leftovers(data)
     awaiting_sync, no_broll, sync_problem = _brief_sync_flags(args.project, data["beats"])
@@ -102,18 +102,19 @@ def _brief_validate_report(ctx):
             # de formato ou um RULES.md ilegível não é um brief pronto para buscar.
             "line": (
                 (
-                    f'Brief de "{title}" válido, ainda sem beats: eles vêm do ROTEIRO.md.'
+                    f'The brief for "{title}" is valid, but still has no beats: they come from ROTEIRO.md.'
                     if not data["beats"]
-                    else f'Brief de "{title}" válido, com {beat_count}, mas o ROTEIRO.md mudou desde o último sync.'
+                    else f'The brief for "{title}" is valid, with {beat_count}, but ROTEIRO.md changed '
+                    "after the last sync."
                 )
                 if only_sync
-                else f'Brief de "{title}" lido, com {beat_count}, mas '
-                + _count(len(problems), "ponto", "pontos")
-                + " para resolver antes de buscar."
+                else f'Read the brief for "{title}", with {beat_count}, but '
+                + _count(len(problems), "point", "points")
+                + " must be resolved before you search."
                 if problems
-                else f'Brief de "{title}" válido, sem beats ativos: {ROTEIRO_NO_BROLL}.'
+                else f'The brief for "{title}" is valid, with no active beats: {ROTEIRO_NO_BROLL}.'
                 if ctx.no_broll
-                else f'Brief de "{title}" válido: {beat_count}.'
+                else f'The brief for "{title}" is valid: {beat_count}.'
             ),
             "problems": problems,
             "next": (
@@ -124,11 +125,11 @@ def _brief_validate_report(ctx):
                 if stalled
                 else ROTEIRO_SYNC_NEXT
                 if only_sync
-                else "Resolva os pontos acima e repita `brief --validate --project ...`."
+                else "Resolve the points above and run `brief --validate --project PROJECT` again."
                 if problems
                 else ROTEIRO_NO_BROLL_NEXT
                 if ctx.no_broll
-                else "Pode buscar: `brief --project PROJETO` mostra o comando pronto de cada beat."
+                else "You can search: `brief --project PROJECT` shows the command to run for each beat."
             ),
         },
         "brief": ctx.path,
@@ -154,10 +155,12 @@ def _brief_select_beats(ctx, args):
     if beat_id in retired_beat_ids(args.project):
         # Aposentado não tem comando de busca: a frase diz por quê e lista os ativos.
         raise ValueError(
-            retired_beat_message(beat_id) + " Os ids ativos são: " + ", ".join(b["id"] for b in beats) + "."
+            retired_beat_message(beat_id) + " The active ids are: " + ", ".join(b["id"] for b in beats) + "."
         )
     raise ValueError(
-        f'O BRIEF.md não tem o beat "{beat_id}". Os ids disponíveis são: ' + ", ".join(b["id"] for b in beats) + "."
+        f'BRIEF.md does not have the beat "{beat_id}". The available ids are: '
+        + ", ".join(b["id"] for b in beats)
+        + "."
     )
 
 
@@ -189,7 +192,7 @@ def _brief_coverage(ctx, args, manifest):
     stuck = {entry["id"] for entry in blocked}
     missing = [entry for entry in listed if entry["id"] not in stuck and not entry["candidates"]]
     covered = len(listed) - len(missing) - len(blocked)
-    ctx.problems += [f'O beat "{entry["id"]}" ainda não tem candidato registrado.' for entry in missing]
+    ctx.problems += [f'The beat "{entry["id"]}" has no recorded candidate yet.' for entry in missing]
     return {"listed": listed, "covered": covered, "missing": missing, "blocked": blocked}
 
 
@@ -242,11 +245,11 @@ def _brief_full_report(ctx, args):
     state = _brief_next_action_state(ctx, args, ledger, coverage)
     return {
         "summary": {
-            "line": f'Brief de "{data["video"]["title"]}": '
+            "line": f'Brief for "{data["video"]["title"]}": '
             + _count(len(listed), "beat", "beats")
-            + f", {covered} com candidato e {len(missing)} sem"
-            + (f", {len(blocked)} travado(s) esperando você." if blocked else ".")
-            + (f" Sem beats ativos: {ROTEIRO_NO_BROLL}." if ctx.no_broll else ""),
+            + f", {covered} with a candidate and {len(missing)} without"
+            + (f", {len(blocked)} blocked, waiting for you." if blocked else ".")
+            + (f" No active beats: {ROTEIRO_NO_BROLL}." if ctx.no_broll else ""),
             "problems": ctx.problems,
             # Mesma escada de `status`: a pessoa ouve a mesma frase nos dois comandos.
             "next": next_action(state)["for_human"],

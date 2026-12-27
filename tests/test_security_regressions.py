@@ -49,7 +49,7 @@ class ReviewRegressionTests(unittest.TestCase):
             before = ledger.path.read_bytes()
             path = Path(folder) / "old.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "mudou depois que você decidiu"):
+            with self.assertRaisesRegex(ValueError, "changed after you decided"):
                 import_review(ledger, path, "reviewer")
             self.assertEqual(ledger.path.read_bytes(), before)
             self.assertEqual(ledger.get(c["id"])["approval"]["status"], "rejected")
@@ -66,7 +66,7 @@ class ReviewRegressionTests(unittest.TestCase):
             path = Path(folder) / "old.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
             before = ledger.path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "mudou depois que você decidiu"):
+            with self.assertRaisesRegex(ValueError, "changed after you decided"):
                 import_review(ledger, path, "reviewer")
             self.assertEqual(ledger.path.read_bytes(), before)
             self.assertTrue(all(c["approval"]["status"] == "pending" for c in ledger.data["items"]))
@@ -82,7 +82,7 @@ class ReviewRegressionTests(unittest.TestCase):
             import_review(ledger, path, "reviewer")
             self.assertEqual(ledger.get(c["id"])["approval"]["by"], "reviewer")
             before = ledger.path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "mudou depois que você decidiu"):
+            with self.assertRaisesRegex(ValueError, "changed after you decided"):
                 import_review(ledger, path, "reviewer-2")
             self.assertEqual(ledger.path.read_bytes(), before)
             path.write_text(json.dumps(exported_review(ledger)), encoding="utf-8")
@@ -216,13 +216,13 @@ class NetworkRegressionTests(unittest.TestCase):
         with (
             patch.object(socket, "getaddrinfo", return_value=answers),
             patch.object(socket, "socket", side_effect=AssertionError("Unexpected network")),
-            self.assertRaisesRegex(http.ProviderError, "Destino de rede"),
+            self.assertRaisesRegex(http.ProviderError, "Network destination"),
         ):
             http.get_json("https://api.example/data")
 
     def test_redirects_are_not_followed(self):
         def request():
-            with self.assertRaisesRegex(http.ProviderError, "Redirecionamento"):
+            with self.assertRaisesRegex(http.ProviderError, "API redirect not allowed"):
                 http.get_json("https://api.example/data")
 
         connections, _, _, _ = self.exercise(

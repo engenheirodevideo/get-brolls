@@ -46,7 +46,7 @@ class ReacquireTests(FetchRouteCase):
         with self.assertRaises(OperationError) as caught:
             self.gb("fetch", "--candidate", ident)
         msg = str(caught.exception)
-        self.assertIn("já foi consumida em " + first, msg)
+        self.assertIn("was already consumed at " + first, msg)
         self.assertIn("--reacquire", msg)
         self.assertEqual(["demo:1"], self.calls_made())  # a rota não rodou
 
@@ -74,7 +74,7 @@ class ReacquireTests(FetchRouteCase):
         self.approve_range(ident, 0, 1)
         with self.assertRaises(OperationError) as interrupted:
             self.gb("fetch", "--candidate", ident)
-        self.assertIn("interrompida", str(interrupted.exception))
+        self.assertIn("interrupted", str(interrupted.exception))
         self.assertEqual(["demo:1"], self.calls_made())
 
         with self.assertRaises(OperationError) as caught:
@@ -82,8 +82,8 @@ class ReacquireTests(FetchRouteCase):
         msg = str(caught.exception)
         started = self.manifest_item(ident)["acquisition"]["route_started_at"]
         # O arquivo nunca entrou no cache: a frase não manda restaurar a pasta de cache.
-        self.assertIn(f"começou em {started} e o arquivo não chegou ao cache", msg)
-        self.assertNotIn("Restaure a pasta", msg)
+        self.assertIn(f"started at {started} and the file did not reach the project's private cache", msg)
+        self.assertNotIn("Restore the project's", msg)
         self.assertIn("--reacquire", msg)
         self.assertEqual(["demo:1"], self.calls_made())  # a rota não rodou de novo
 
@@ -113,7 +113,7 @@ class ReacquireTests(FetchRouteCase):
 
     def test_a_route_that_returned_a_file_that_is_not_media_is_not_run_again(self):
         html = 'html = workdir / "erro.html"; html.write_text("<p>erro</p>"); return RouteResult(html, None)'
-        self.assert_returned_route_is_not_run_again(on_first_call(html), "não é vídeo nem imagem")
+        self.assert_returned_route_is_not_run_again(on_first_call(html), "is not a video or an image")
 
     def test_a_route_that_returned_an_invalid_license_is_not_run_again(self):
         code = on_first_call('return RouteResult(target, "  ")', anchor=RETURN)

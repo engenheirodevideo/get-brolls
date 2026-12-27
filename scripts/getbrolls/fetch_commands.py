@@ -41,7 +41,7 @@ def _fetch_local_source(c):
     """Confirma que o original local importado ainda bate com o hash registrado."""
     src = c["local_path"]
     if digest(src) != c["local_sha256"]:
-        raise ValueError("Original local mudou: importe novamente e aprove a nova versão.")
+        raise ValueError("The local original changed: import it again and approve the new version.")
     return src
 
 
@@ -77,7 +77,9 @@ def _fetch_routed_record_license(c, routed, reacquire):
     if routed.license:
         # Evidência a mais, gravada depois do permit humano — nunca no lugar dele.
         evidence = license_evidence(routed.plugin, routed.license)
-        if evidence not in c["rights"]["evidence"]:
+        # Versions up to 2.6.5 stored this same evidence in Portuguese.
+        old = evidence.replace("License recorded by the plugin", "Licença registrada pelo plugin", 1)
+        if evidence not in c["rights"]["evidence"] and old not in c["rights"]["evidence"]:
             c["rights"]["evidence"].append(evidence)
             changed = True
     if not c["acquisition"].get("route_consumed_at"):
@@ -102,16 +104,16 @@ def _fetch_routed_validate_format(c, routed):
             from .http import ProviderError
 
             raise ProviderError(
-                f"Plugin {routed.plugin}: a rota devolveu uma imagem de formato não "
-                f"reconhecido; entregue {', '.join(SNIFFED_IMAGE_SUFFIXES)}."
+                f"Plugin {routed.plugin}: the route returned an image in a format that is not recognized. "
+                f"Deliver one of: {', '.join(SNIFFED_IMAGE_SUFFIXES)}."
             ) from None
         return
     if routed.duration_s is not None and c["segment"]["end_s"] > routed.duration_s + 0.1:
         raise ValueError(
-            f"A fonte entregou {routed.duration_s:g} s, mas o trecho aprovado vai até "
-            f"{c['segment']['end_s']:g} s: a duração real é menor. Gere a prévia com um "
-            "intervalo dentro dela (preview --reference-only), aprove e rode fetch de novo; "
-            "o arquivo já baixado é reaproveitado."
+            f"The source delivered {routed.duration_s:g} s, but the approved range goes up to "
+            f"{c['segment']['end_s']:g} s: the real duration is shorter. Generate the preview with a "
+            "range inside it (preview --reference-only), approve it and run fetch again; "
+            "the file already downloaded is reused."
         )
 
 
@@ -144,8 +146,8 @@ def _fetch_downloaded_source(ledger, c):
     url = fresh.get("media_url")
     if not url:
         raise ValueError(
-            "Esta fonte não disponibilizou arquivo por transporte permitido; "
-            f"execute antes: preview --candidate {candidate_arg(c)} --start INICIO --end FIM"
+            "This source did not offer a file through an allowed transport; "
+            f"run first: preview --candidate {candidate_arg(c)} --start START --end END"
         )
     temp = ledger.root / "previews" / ("download-" + id_stem(c["id"]) + ".part")
     # Sobra de um `fetch` morto no meio (SIGTERM): o download abre com "xb" e
@@ -283,7 +285,7 @@ def _fetch_video_output(ledger, c, source):
         start = c["segment"]["start_s"] - offset
         end = c["segment"]["end_s"] - offset
         if start < 0 or (c.get("local_duration_s") is not None and end > c["local_duration_s"] + 0.1):
-            raise ValueError("Gere uma nova prévia para este intervalo antes da coleta.")
+            raise ValueError("Generate a new preview for this range before you collect it.")
         cut(src, staged, start, end)
     finally:
         if temp:
@@ -418,7 +420,7 @@ def reference_poster(ledger, c):
             if not url:
                 record_warning(
                     "REFERENCE_POSTER_MISSING",
-                    "A fonte não ofereceu miniatura pública; a referência fica sem imagem.",
+                    "The source offered no public thumbnail; the reference has no image.",
                 )
                 return None
             from .http import download
@@ -431,7 +433,7 @@ def reference_poster(ledger, c):
     except (OSError, ValueError, RuntimeError) as error:
         record_warning(
             "REFERENCE_POSTER_MISSING",
-            f"Não consegui montar o cartaz estático desta referência ({labels.reason(error)}).",
+            f"Could not make the still poster of this reference ({labels.reason(error)}).",
         )
         return None
     finally:
@@ -444,9 +446,9 @@ def reference_poster(ledger, c):
 def _already_collected(rel):
     """Mesma recusa para imagem e vídeo: já existe corte desta revisão, e eu não sobrescrevo."""
     return (
-        f"Arquivo final já existe e não foi sobrescrito: `{rel}`. Esta revisão do "
-        "trecho já está coletada — rode `verify` para conferir, ou gere uma prévia "
-        "nova (com outro `preview --start` e `--end`) se quiser outro corte."
+        f"The final file already exists and was not overwritten: `{rel}`. This revision of the "
+        "shot is already collected. Run `verify` to check it, or generate a new preview "
+        "(with another `preview --start` and `--end`) if you want another cut."
     )
 
 

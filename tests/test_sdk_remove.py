@@ -78,7 +78,7 @@ class RemoveTests(InstallTestCase):
         self.assertNotIn("demo", self.state().get("sources", {}))
         with self.assertRaises(ValueError) as ctx:
             remove.remove("demo", confirm=False)
-        self.assertIn("não encontrado", str(ctx.exception))
+        self.assertIn("not found in", str(ctx.exception))
 
     def test_leftover_removed_dir_is_swept_not_restored(self):
         root = self.home / "plugins"

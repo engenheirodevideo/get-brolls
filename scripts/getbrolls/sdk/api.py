@@ -126,13 +126,9 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
 
     def _own(self, kind, name):
         if name not in self._manifest["contributes"][kind]:
-            raise ApiError(
-                f"Plugin {self.plugin_id}: {singular(kind)} {name!r} não está declarado em contributes.{kind}."
-            )
+            raise ApiError(f"Plugin {self.plugin_id}: {singular(kind)} {name!r} is not declared in contributes.{kind}.")
         if name != self.plugin_id and not str(name).startswith(self.plugin_id + "_"):
-            raise ApiError(
-                f"Plugin {self.plugin_id}: nomes têm que ser {self.plugin_id} ou começar por {self.plugin_id}_."
-            )
+            raise ApiError(f"Plugin {self.plugin_id}: names must be {self.plugin_id} or start with {self.plugin_id}_.")
 
     def provider(self, provider: Provider) -> None:
         """Registra uma fonte declarada em `contributes.providers`.
@@ -202,7 +198,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         """
         # Comando não segue a regra de prefixo: `getbrolls x <plugin> <comando>` já dá o espaço de nomes.
         if name not in self._manifest["contributes"]["commands"]:
-            raise ApiError(f"Plugin {self.plugin_id}: comando {name!r} não está declarado em contributes.commands.")
+            raise ApiError(f"Plugin {self.plugin_id}: command {name!r} is not declared in contributes.commands.")
         self._registry.add_command(CommandSpec(name, help, handler), owner=self.plugin_id)
         self._registered["commands"].add(name)
 
@@ -262,7 +258,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             roots = tuple(str(root) for root in self._roots())
         except (OSError, RuntimeError, ValueError) as exc:
             raise ApiError(
-                f"Plugin {self.plugin_id}: permissions.paths não pôde ser resolvido ({type(exc).__name__})."
+                f"Plugin {self.plugin_id}: permissions.paths could not be resolved ({type(exc).__name__})."
             ) from None
         spec = ResolverSpec(name, cast("tuple[str, ...]", kinds), resolve)
         self._registry.add_resolver(spec, owner=self.plugin_id, roots=roots, roots_changed=self._roots_changed)
@@ -284,7 +280,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             ApiError: `provider` não está em `contributes.providers`.
         """
         if provider not in self._manifest["contributes"]["providers"]:
-            raise ApiError(f"Plugin {self.plugin_id}: candidato de fonte não declarada {provider!r}.")
+            raise ApiError(f"Plugin {self.plugin_id}: candidate from an undeclared source {provider!r}.")
         return core_candidate(provider, str(source_id), title, public_url(source_url, strict=True))
 
     def env(self, key: str) -> str | None:
@@ -304,7 +300,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             ApiError: `key` não está em `permissions.env`.
         """
         if key not in self._manifest["permissions"]["env"]:
-            raise ApiError(f"Plugin {self.plugin_id}: variável {key} não está em permissions.env.")
+            raise ApiError(f"Plugin {self.plugin_id}: the variable {key} is not in permissions.env.")
         from .. import config
 
         real = os.environ.get(key)
@@ -318,12 +314,12 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             # fechar colchete) em vez de só devolver host vazio; mesmo assim nunca
             # ecoa a URL crua — pode carregar token/query sensível.
             logs.event(_log, logging.WARNING, "plugin_request_refused", plugin=self.plugin_id, host="-")
-            raise ProviderError(f"Plugin {self.plugin_id}: URL inválida ({type(exc).__name__}).") from exc
+            raise ProviderError(f"Plugin {self.plugin_id}: the URL is not valid ({type(exc).__name__}).") from exc
         if host not in self._manifest["permissions"]["network"]:
             logs.event(_log, logging.WARNING, "plugin_request_refused", plugin=self.plugin_id, host=host or "-")
             # `host or "-"` nos dois lugares: nunca a URL crua (pode carregar
             # token/query sensível), só o host — ou "-" quando nem host tem.
-            raise ProviderError(f"Plugin {self.plugin_id}: host {host or '-'} não está em permissions.network.")
+            raise ProviderError(f"Plugin {self.plugin_id}: host {host or '-'} is not in permissions.network.")
 
     def _validate_headers(self, headers):
         """Nomes/valores de header de um plugin, antes de repassar ao transporte.
@@ -335,23 +331,23 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         if headers is None:
             return {}
         if not isinstance(headers, dict):
-            raise ProviderError(f"Plugin {self.plugin_id}: headers tem que ser um dict de texto para texto.")
+            raise ProviderError(f"Plugin {self.plugin_id}: headers must be a dict of text to text.")
         cleaned = {}
         for position, (name, value) in enumerate(headers.items(), start=1):
             if not isinstance(name, str) or not isinstance(value, str):
-                raise ProviderError(f"Plugin {self.plugin_id}: headers tem que ser um dict de texto para texto.")
+                raise ProviderError(f"Plugin {self.plugin_id}: headers must be a dict of text to text.")
             if not HEADER_NAME_RE.fullmatch(name):
                 # `name` nunca aparece na mensagem: antes desta checagem ele pode
                 # carregar o cabeçalho inteiro contrabandeado ali dentro — ex.:
                 # {"Authorization: Bearer <segredo>": ""} tem nome inválido (tem ":" e
                 # espaço), mas ecoar `name!r}` vazaria o segredo na mensagem/traceback.
                 # Só a posição no dict é segura de dizer.
-                raise ProviderError(f"Plugin {self.plugin_id}: nome de cabeçalho inválido (posição {position}).")
+                raise ProviderError(f"Plugin {self.plugin_id}: the header name is not valid (position {position}).")
             if name.lower() in _FORBIDDEN_HEADER_NAMES:
                 # `name` já passou no `fullmatch` acima (só charset de token, sem
                 # espaço/":"/CR/LF), então ecoá-lo aqui é seguro.
                 raise ProviderError(
-                    f"Plugin {self.plugin_id}: header {name!r} é reservado ao transporte e não pode ser definido."
+                    f"Plugin {self.plugin_id}: header {name!r} is reserved for the transport and cannot be set."
                 )
             if _bad_header_value_char(value):
                 # Mesma garantia: `name` é seguro (token já validado); `value` nunca
@@ -359,7 +355,9 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
                 # `UnicodeEncodeError` capturado deixaria o valor cru no `repr` de
                 # `exc.__context__` mesmo com `from None` (`from None` só limpa
                 # `__cause__`/`__suppress_context__`, não `__context__`).
-                raise ProviderError(f"Plugin {self.plugin_id}: valor do header {name!r} contém caractere inválido.")
+                raise ProviderError(
+                    f"Plugin {self.plugin_id}: the value of the header {name!r} has a character that is not valid."
+                )
             cleaned[name] = value
         return cleaned
 
@@ -404,7 +402,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
     def _workdir(self, operation):
         active = guard.active_route()
         if active is None or active[0] != self.plugin_id:
-            raise ProviderError(f"Plugin {self.plugin_id}: api.{operation} só funciona dentro de Route.prepare.")
+            raise ProviderError(f"Plugin {self.plugin_id}: api.{operation} only works inside Route.prepare.")
         return active[1]
 
     def download(self, url: str, name: str, headers: dict[str, str] | None = None) -> Path:
@@ -429,8 +427,9 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         workdir = self._workdir("download")
         if bad_file_name(name):
             raise ProviderError(
-                f"Plugin {self.plugin_id}: nome de arquivo inválido; use letras, números, '.', '_' ou '-', sem pasta, "
-                "sem terminar em '.' e sem ser um nome reservado do Windows (CON, PRN, AUX, NUL, COM0-9, LPT0-9)."
+                f"Plugin {self.plugin_id}: the file name is not valid; use letters, numbers, '.', '_' or '-', "
+                "without a folder, not ending in '.' and not a name reserved by Windows "
+                "(CON, PRN, AUX, NUL, COM0-9, LPT0-9)."
             )
         headers = self._validate_headers(headers)
         self._check_host(url)
@@ -472,9 +471,9 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             if paths:
                 record_warning(
                     "PLUGIN_PIN_OUTDATED",
-                    f"Plugin {self.plugin_id}: o pin é de uma versão antiga e não guardou as pastas de "
-                    f"permissions.paths; rode plugins --action enable --id {self.plugin_id} para o core "
-                    "conferir que elas não mudaram.",
+                    f"Plugin {self.plugin_id}: the pin is from an old version and did not store the folders of "
+                    f"permissions.paths. Run plugins --action enable --id {self.plugin_id} so that the core can "
+                    "check that they did not change.",
                 )
             return [resolved for _raw, resolved in pairs], ignored
         recorded = self._pin["roots_resolved"]
@@ -493,8 +492,9 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             logs.event(_log, logging.WARNING, "plugin_path_refused", plugin=self.plugin_id, reason="changed")
             record_warning(
                 "PLUGIN_PATH_CHANGED",
-                f"Plugin {self.plugin_id}: a pasta {raw} de permissions.paths não confere com a gravada no "
-                f"enable e fica ignorada; confira a pasta e rode plugins --action enable --id {self.plugin_id}.",
+                f"Plugin {self.plugin_id}: the folder {raw} of permissions.paths does not match the one recorded "
+                "when the plugin was enabled and is ignored. Check the folder and run "
+                f"plugins --action enable --id {self.plugin_id}.",
             )
         return roots, ignored
 
@@ -507,26 +507,26 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         try:
             roots = self._roots()
         except (OSError, RuntimeError, ValueError) as exc:
-            raise self._refuse(f"permissions.paths não pôde ser resolvido ({type(exc).__name__}).") from None
+            raise self._refuse(f"permissions.paths could not be resolved ({type(exc).__name__}).") from None
         if not roots and self._roots_changed:
             raise self._refuse(
-                "as pastas de permissions.paths mudaram desde o enable e ficam ignoradas; confira-as e rode "
-                f"plugins --action enable --id {self.plugin_id}."
+                "the permissions.paths folders changed after the plugin was enabled and are ignored. "
+                f"Check them and run plugins --action enable --id {self.plugin_id}."
             )
         if not roots:
-            raise self._refuse("permissions.paths está vazio; declare a pasta no manifesto para usar api.local_file.")
+            raise self._refuse("permissions.paths is empty; declare the folder in the manifest to use api.local_file.")
         try:
             raw = os.fspath(path)
             if type(raw) is not str:
                 raise TypeError
-            shown = PurePath(raw).name or "arquivo"
+            shown = PurePath(raw).name or "the file"
             source = Path(raw).expanduser().resolve(strict=True)
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            raise self._refuse(f"arquivo local não encontrado ({type(exc).__name__}).") from None
+            raise self._refuse(f"local file not found ({type(exc).__name__}).") from None
         shown = guard.plain_line(shown, limit=120)
         if not any(source.is_relative_to(root) for root in roots):
             logs.event(_log, logging.WARNING, "plugin_path_refused", plugin=self.plugin_id)
-            raise self._refuse(f"{shown} está fora de permissions.paths.")
+            raise self._refuse(f"{shown} is outside permissions.paths.")
         return source, shown, roots
 
     def local_file(self, path: str | os.PathLike[str]) -> Path:
@@ -571,13 +571,13 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         workdir = self._workdir("local_file")
         cap = core_http.DOWNLOAD_MAX_BYTES
         source, shown, roots = self._local_source(path)
-        too_big = f"{shown} passa do teto de {cap // (1024 * 1024)} MB para arquivo de trabalho."
+        too_big = f"{shown} is over the limit of {cap // (1024 * 1024)} MB for a working file."
         refusals = {
-            safe_copy.NOT_REGULAR: f"{shown} não é um arquivo.",
+            safe_copy.NOT_REGULAR: f"{shown} is not a file.",
             safe_copy.TOO_BIG: too_big,
-            safe_copy.TARGET_EXISTS: "api.local_file já trouxe um arquivo nesta rota.",
-            safe_copy.OUTSIDE: f"{shown} está fora de permissions.paths.",
-            safe_copy.CHANGED: f"{shown} mudou enquanto era aberto; tente de novo.",
+            safe_copy.TARGET_EXISTS: "api.local_file already brought a file in this route.",
+            safe_copy.OUTSIDE: f"{shown} is outside permissions.paths.",
+            safe_copy.CHANGED: f"{shown} changed while it was being opened. Try again.",
         }
         try:
             # Sem exigir um nome só no disco (`single_link=False`): a rota sempre aceitou
@@ -588,7 +588,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         except safe_copy.UnsafeFileError as exc:
             if exc.reason == safe_copy.OUTSIDE:
                 logs.event(_log, logging.WARNING, "plugin_path_refused", plugin=self.plugin_id)
-            text = refusals.get(exc.reason) or f"{shown} não pôde ser aberto ({exc.type_name})."
+            text = refusals.get(exc.reason) or f"{shown} could not be opened ({exc.type_name})."
             raise self._refuse(text) from None
         if info.st_nlink > 1:
             # Hardlink continua aceito (snapshot de NAS, `rsync --link-dest`): só fica
@@ -602,7 +602,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             try:
                 safe_copy.copy_from_fd(source_fd, target, cap)
             except safe_copy.UnsafeFileError as exc:
-                text = refusals.get(exc.reason) or f"não consegui criar o arquivo de trabalho ({exc.type_name})."
+                text = refusals.get(exc.reason) or f"could not create the working file ({exc.type_name})."
                 raise self._refuse(text) from None
         finally:
             os.close(source_fd)
@@ -630,7 +630,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         # lenient(2): link refusal; the open, copy or mkdir that follows raises the EACCES of a locked folder
         if root.is_symlink() or folder.is_symlink():
             raise ApiError(
-                f"Plugin {self.plugin_id}: {where} é um link simbólico; apague esse link antes de usar o plugin."
+                f"Plugin {self.plugin_id}: {where} is a symbolic link. Delete that link before you use the plugin."
             )
         effects.mkdir(folder, mode=0o700, parents=True, exist_ok=True)
         folder.chmod(0o700)
@@ -663,17 +663,17 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
         try:
             raw = path.read_text(encoding="utf-8")
         except UnicodeDecodeError as exc:
-            raise ApiError(f"Plugin {self.plugin_id}: {where} não é JSON válido em UTF-8.") from exc
+            raise ApiError(f"Plugin {self.plugin_id}: {where} is not valid JSON in UTF-8.") from exc
         except OSError as exc:
             # Ex.: `settings.json` é uma pasta, ou o arquivo não pode ser lido
             # (permissão) — nunca ecoa o caminho absoluto, só o tipo do erro.
-            raise ApiError(f"Plugin {self.plugin_id}: {where} não pôde ser lido ({type(exc).__name__}).") from exc
+            raise ApiError(f"Plugin {self.plugin_id}: {where} could not be read ({type(exc).__name__}).") from exc
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as exc:
-            raise ApiError(f"Plugin {self.plugin_id}: {where} não é JSON válido em UTF-8.") from exc
+            raise ApiError(f"Plugin {self.plugin_id}: {where} is not valid JSON in UTF-8.") from exc
         if not isinstance(data, dict):
-            raise ApiError(f"Plugin {self.plugin_id}: {where} tem que ser um objeto JSON.")
+            raise ApiError(f"Plugin {self.plugin_id}: {where} must be a JSON object.")
         guard.remember_config(self.plugin_id, data)
         return data
 
@@ -690,7 +690,7 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             missing = set(self._manifest["contributes"].get(kind, [])) - names
             if missing:
                 raise ApiError(
-                    f"Plugin {self.plugin_id}: declarado em contributes.{kind} e não registrado: "
+                    f"Plugin {self.plugin_id}: declared in contributes.{kind} and not registered: "
                     f"{', '.join(sorted(missing))}."
                 )
         for name in sorted(self._registered["providers"]):
@@ -698,6 +698,6 @@ class PluginApi:  # pylint: disable=too-many-instance-attributes  # a origem ofi
             route = cast("Provider", self._registry.provider(name)).capabilities.route
             if route is not None and route not in self._registered["routes"]:
                 raise ApiError(
-                    f"Plugin {self.plugin_id}: {name} aponta capabilities.route={route!r}, "
-                    "que não é uma rota registrada por este plugin."
+                    f"Plugin {self.plugin_id}: {name} sets capabilities.route={route!r}, "
+                    "which is not a route registered by this plugin."
                 )

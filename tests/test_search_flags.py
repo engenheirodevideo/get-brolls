@@ -99,7 +99,7 @@ class DryRun(unittest.TestCase):
                 result = audited(args(tmp, dry_run=True), execute)
             self.assertTrue(result["dry_run"])
             self.assertEqual(3, len(result["items"]))
-            self.assertIn("nada foi registrado", result["note"])
+            self.assertIn("nothing was recorded", result["note"])
             # Byte por byte: a busca de diagnóstico não pode mexer no projeto.
             self.assertEqual(before, manifest(tmp))
             self.assertEqual(len(first["items"]), len(before["items"]))
@@ -176,7 +176,7 @@ class DryRun(unittest.TestCase):
             with patch.object(providers, "search", return_value=found(1)):
                 result = audited(args(tmp), execute)
             self.assertFalse(result["dry_run"])
-            self.assertNotIn("nada foi registrado", result.get("note") or "")
+            self.assertNotIn("nothing was recorded", result.get("note") or "")
 
 
 YTDLP_FLAT = {
@@ -238,7 +238,7 @@ class ProviderFactsInTheListing(unittest.TestCase):
     def test_summary_line_counts_and_names_the_first_three(self):
         with tempfile.TemporaryDirectory() as tmp:
             line = self.stub(tmp)["summary"]["line"]
-            self.assertIn("4 candidatos", line)
+            self.assertIn("4 candidates", line)
             self.assertIn("Decolagem do SLS", line)
             self.assertIn("Separação dos boosters", line)
             self.assertIn("Vista da órbita", line)
@@ -250,11 +250,11 @@ class ProviderFactsInTheListing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(providers, "search", return_value=[]):
                 empty = audited(args(tmp), execute)
-            self.assertIn("Nenhum candidato", empty["summary"]["line"])
+            self.assertIn("returned no candidates", empty["summary"]["line"])
             with patch.object(providers, "search", return_value=found(1)):
                 dry = audited(args(tmp, dry_run=True), execute)
-            self.assertIn("1 candidato", dry["summary"]["line"])
-            self.assertIn("Diagnóstico", dry["summary"]["line"])
+            self.assertIn("1 candidate:", dry["summary"]["line"])
+            self.assertIn("Dry run: nothing was recorded", dry["summary"]["line"])
 
 
 class RerunTests(unittest.TestCase):
@@ -302,7 +302,7 @@ class LongQueryRetry(unittest.TestCase):
         self.assertEqual(self.LONG, result["query"])
         self.assertEqual("print página preços concorrente valor destaque", result["query_used"])
         self.assertEqual(self.LONG, result["retry"]["from"])
-        self.assertIn("repeti uma vez", result["summary"]["line"])
+        self.assertIn("it was repeated once", result["summary"]["line"])
 
     def test_shortened_retry_keeps_the_excluded_count(self):
         """O que as regras barraram na frase inteira continua contado depois do retry."""
@@ -322,7 +322,7 @@ class LongQueryRetry(unittest.TestCase):
         self.assertEqual(2, len(seen))
         self.assertEqual([], result["items"])
         self.assertEqual(5, result["excluded_by_rules"])
-        self.assertIn("5 excluídos pelas regras", result["summary"]["line"])
+        self.assertIn("5 left out by the rules", result["summary"]["line"])
 
     def test_shortened_retry_counts_each_excluded_video_once(self):
         """A query curta é mais ampla e devolve os mesmos barrados: cada vídeo conta uma vez."""
@@ -339,10 +339,10 @@ class LongQueryRetry(unittest.TestCase):
                 result = audited(args(tmp, query=self.LONG), execute)
         self.assertEqual(2, len(seen))
         self.assertEqual(5, result["excluded_by_rules"])
-        self.assertIn("5 excluídos pelas regras", result["summary"]["line"])
+        self.assertIn("5 left out by the rules", result["summary"]["line"])
         # Vieram resultados, todos barrados: a nota não diz que a busca "não trouxe nada".
-        self.assertNotIn("não trouxe nada", result["retry"]["note"])
-        self.assertIn("barrado", result["retry"]["note"])
+        self.assertNotIn("returned nothing", result["retry"]["note"])
+        self.assertIn("blocked by the rules", result["retry"]["note"])
 
     def test_a_short_query_is_never_retried(self):
         seen = []
@@ -361,7 +361,7 @@ class LongQueryRetry(unittest.TestCase):
             result = audited(args(tmp, query="foguete SLS decolando"), execute)
         line = result["summary"]["line"]
         self.assertEqual([], result["items"])
-        self.assertIn("Nenhum candidato", line)
+        self.assertIn("returned no candidates", line)
         self.assertIn("foguete SLS decolando", line)
         self.assertIn("resolve --url", line)
 
@@ -369,7 +369,7 @@ class LongQueryRetry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(providers, "search", return_value=[]):
             result = audited(args(tmp, query=self.LONG), execute)
         self.assertEqual([], result["items"])
-        self.assertIn("repeti uma vez", result["summary"]["line"])
+        self.assertIn("it was repeated once", result["summary"]["line"])
         self.assertEqual("print página preços concorrente valor destaque", result["query_used"])
 
 

@@ -200,15 +200,15 @@ class TextAndJsonTests(ReaderCase):
 
 class UnreadableHintsTests(ReaderCase):
     def test_the_hint_follows_the_errno(self):
-        self.assertIn("permissão", reader.hint_for(errno.EACCES))
-        self.assertIn("limite de arquivos abertos", reader.hint_for(errno.EMFILE))
-        self.assertIn("disco", reader.hint_for(errno.EIO))
+        self.assertIn("permissions", reader.hint_for(errno.EACCES))
+        self.assertIn("limit of open files", reader.hint_for(errno.EMFILE))
+        self.assertIn("disk", reader.hint_for(errno.EIO))
         self.assertIn("link", reader.hint_for(errno.ELOOP))
-        self.assertEqual("confira a pasta", reader.hint_for(None))
+        self.assertEqual("check the folder", reader.hint_for(None))
         exc = reader.UnreadableError("a/b", "OSError", errno.EMFILE)
         self.assertEqual(errno.EMFILE, exc.errno)
         self.assertEqual(
-            "a/b: não consegui ler (OSError); feche outros programas ou aumente o limite de arquivos abertos.",
+            "a/b: could not read it (OSError); close other programs or raise the limit of open files.",
             str(exc),
         )
 
@@ -220,7 +220,7 @@ class UnreadableHintsTests(ReaderCase):
         ):
             reader.open_under(self.root, "x.txt", max_bytes=10)
         self.assertEqual(("x.txt", errno.EIO), (caught.exception.rel, caught.exception.errno))
-        self.assertIn("disco", str(caught.exception))
+        self.assertIn("disk", str(caught.exception))
 
     @unittest.skipUnless(FD_DIR.is_dir(), "lista de descritores abertos em /dev/fd")
     def test_a_failed_fstat_is_unreadable_and_closes_the_descriptor(self):
@@ -266,7 +266,7 @@ class UnreadableHintsTests(ReaderCase):
         ):
             reader.open_under(self.root, "d/x.txt", max_bytes=10)
         self.assertEqual((errno.EMFILE, "d/x.txt"), (caught.exception.errno, caught.exception.rel))
-        self.assertIn("limite de arquivos abertos", str(caught.exception))
+        self.assertIn("limit of open files", str(caught.exception))
 
     @unittest.skipUnless(POSIX, "descida por descritor só no POSIX")
     def test_when_the_follow_up_stat_fails_too_its_errno_wins(self):
@@ -290,7 +290,7 @@ class UnreadableHintsTests(ReaderCase):
         ):
             reader.open_under(self.root, "d/x.txt", max_bytes=10)
         self.assertEqual((errno.EIO, "d/x.txt"), (caught.exception.errno, caught.exception.rel))
-        self.assertIn("disco", str(caught.exception))
+        self.assertIn("disk", str(caught.exception))
 
     def test_a_scan_failure_keeps_its_errno_and_the_error_survives_pickle(self):
         self.write("d/x.txt")
@@ -462,7 +462,7 @@ class ListUnderTests(ReaderCase):
         ):
             reader.list_under(self.root)
         self.assertEqual(("a", errno.EMFILE), (caught.exception.rel, caught.exception.errno))
-        self.assertIn("limite de arquivos abertos", str(caught.exception))
+        self.assertIn("limit of open files", str(caught.exception))
         if before is not None:
             self.assertEqual(before, len(list(FD_DIR.iterdir())))
 
@@ -583,7 +583,7 @@ class WithoutDirFdTests(ReaderCase):
         ):
             reader.list_under(self.root)
         self.assertEqual(("a", errno.EMFILE), (caught.exception.rel, caught.exception.errno))
-        self.assertIn("limite de arquivos abertos", str(caught.exception))
+        self.assertIn("limit of open files", str(caught.exception))
         if before is not None:
             self.assertEqual(before, len(list(FD_DIR.iterdir())))
 
@@ -595,7 +595,7 @@ class WithoutDirFdTests(ReaderCase):
         ):
             reader.open_under(self.root, "x.txt", max_bytes=10)
         self.assertEqual(("x.txt", errno.EIO), (caught.exception.rel, caught.exception.errno))
-        self.assertIn("disco", str(caught.exception))
+        self.assertIn("disk", str(caught.exception))
 
     def test_a_leaf_swapped_between_lstat_and_open_is_changed(self):
         self.write("a.txt", b"x")
@@ -894,7 +894,7 @@ class UntrustedTextTests(unittest.TestCase):
         self.assertEqual(window - 9, len(head) + pad + 1)
         body = reader.untrusted_text(text, origin="env1")["body"]
         self.assertNotIn("ghp_", body)
-        self.assertTrue(body.startswith("[URL omitida]"))
+        self.assertTrue(body.startswith("[URL omitted]"))
 
     def test_a_token_split_by_an_invisible_character_is_still_redacted(self):
         token = joined("ghp_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0")

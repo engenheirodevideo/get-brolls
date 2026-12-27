@@ -53,8 +53,8 @@ def run(args, *, op=None):
         )
         # Executável ausente é outro problema que arquivo ou intervalo inválido.
         raise PrerequisiteError(
-            f"{name} não encontrado: instale FFmpeg/ffprobe ou aponte GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
-            f"verifique {_paths.cli_hint('doctor')}."
+            f"{name} not found: install FFmpeg/ffprobe or set GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
+            f"check with {_paths.cli_hint('doctor')}."
         ) from e
     except subprocess.TimeoutExpired as e:
         logs.event(
@@ -67,7 +67,7 @@ def run(args, *, op=None):
             status="error",
             exit=None,
         )
-        raise ValueError(f"{name} excedeu 180s; confirme arquivo e intervalo ou tente novamente.") from e
+        raise ValueError(f"{name} passed its time limit (180 s); check the file and the range, or try again.") from e
     except subprocess.CalledProcessError as e:
         logs.event(
             _logger,
@@ -81,7 +81,7 @@ def run(args, *, op=None):
         )
         tail = stderr_tail(e.stderr)
         raise ValueError(
-            f"{name} falhou (exit {e.returncode}); verifique {_paths.cli_hint('doctor')}."
+            f"{name} failed (exit {e.returncode}); check with {_paths.cli_hint('doctor')}."
             + (f" stderr: {tail}" if tail else "")
         ) from e
     except (subprocess.SubprocessError, OSError) as e:
@@ -95,7 +95,9 @@ def run(args, *, op=None):
             status="error",
             exit=None,
         )
-        raise ValueError(f"Falha de mídia: confirme arquivo e intervalo; verifique {_paths.cli_hint('doctor')}.") from e
+        raise ValueError(
+            f"Media failure: confirm the file and the range; check with {_paths.cli_hint('doctor')}."
+        ) from e
 
 
 _DRAWTEXT = {}
@@ -162,7 +164,7 @@ def drawtext_available():
         # already mirrors a WARNING line into getbrolls.log, so no separate event here.
         record_warning(
             "FFMPEG_PROBE_FAILED",
-            "Não foi possível sondar os filtros do ffmpeg; drawtext tratado como indisponível.",
+            "Could not probe the ffmpeg filters; drawtext is treated as not available.",
         )
         return False
     available = " drawtext " in listing
@@ -187,7 +189,7 @@ def find_font():
     if pinned:
         path = Path(pinned).expanduser()
         if not _paths.strict_is_file(path):
-            raise ValueError(f"GB_FONT_FILE não aponta para uma fonte existente: {pinned}")
+            raise ValueError(f"GB_FONT_FILE does not point to an existing font: {pinned}")
         logs.event(_logger, logging.DEBUG, "font", found=True, source="env")
         return str(path.resolve())
     for candidate in DEFAULT_FONTS:
@@ -266,7 +268,7 @@ def probe(path):
     )
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), None)
     if not v:
-        raise ValueError("Arquivo sem vídeo.")
+        raise ValueError("The file has no video.")
     a, b = v.get("avg_frame_rate", "0/1").split("/")
     fps = float(a) / float(b) if float(b) else None
     return {
@@ -280,7 +282,7 @@ def probe(path):
 def cut(src, dst, start, end):
     dst = Path(dst)
     if _paths.strict_exists(dst):
-        raise ValueError("Arquivo final já existe; nenhum arquivo foi sobrescrito.")
+        raise ValueError("The final file already exists; no file was overwritten.")
     tmp = dst.with_suffix(".part.mp4")
     try:
         run(
@@ -318,7 +320,7 @@ def cut(src, dst, start, end):
         )
         info = probe(tmp)
         if abs(info["duration_s"] - (end - start)) > max(0.25, 2 / (info["fps"] or 10)):
-            raise ValueError("Duração do corte não corresponde ao intervalo aprovado.")
+            raise ValueError("The duration of the cut does not match the approved range.")
         run(["ffmpeg", "-v", "error", "-i", str(tmp), "-f", "null", "-"], op="decode_check")
         effects.replace(tmp, dst)
     finally:
@@ -348,7 +350,7 @@ def preview(src, dst, start, end):
     )
     # lenient: post-condition of our own ffmpeg write; absent means ffmpeg failed
     if not Path(dst).exists():
-        raise ValueError("Não foi possível criar a prévia.")
+        raise ValueError("Could not create the preview.")
 
 
 def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per input the preview/GIF build needs
@@ -363,7 +365,9 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
     """
     directory = Path(directory)
     if end - start > config["max_seconds"] + CAP_EPSILON:
-        raise ValueError("Trecho excede GB_PREVIEW_MAX_SECONDS; selecione um insert menor ou ajuste a configuração.")
+        raise ValueError(
+            "The range is over the preview limit (GB_PREVIEW_MAX_SECONDS); choose a shorter insert or change the setting."
+        )
     # Stage every output before replacing any prior preview.
     with effects.temp_dir(folder=directory) as stage_dir:
         stage = Path(stage_dir)
@@ -414,9 +418,9 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             ident = _banner_text(label.get("id"))
             effects.write_text(
                 title_file,
-                f"{title}\n[{ident}]  corte {clock(src_start)}–{clock(src_end)}"
-                + (f" de {clock(label['duration'])}" if label.get("duration") else "")
-                + f"  ·  {n} quadros",
+                f"{title}\n[{ident}]  cut {clock(src_start)}–{clock(src_end)}"
+                + (f" of {clock(label['duration'])}" if label.get("duration") else "")
+                + f"  ·  {n} frames",
                 encoding="utf-8",
             )
             banner = (
@@ -469,8 +473,8 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
                 files.append((gif, result["gif_path"]))
             else:
                 result["warning"] = (
-                    "GIF excedeu o limite de tamanho; entregue estático. Reduza largura/FPS ou "
-                    "aumente GB_GIF_MAX_MB e gere novamente."
+                    "The GIF is over the size limit; a still preview was delivered. Reduce the "
+                    "width/FPS or raise GB_GIF_MAX_MB, and generate it again."
                 )
         for source, relative in files:
             effects.replace(source, directory.parent / relative)
@@ -492,7 +496,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
     directory = Path(directory)
     effects.mkdir(directory, parents=True, exist_ok=True)
     if span <= 0:
-        raise ValueError("Varredura exige duração conhecida maior que zero.")
+        raise ValueError("The scan needs a known duration greater than zero.")
     n = max(1, int(frames))
     cols = min(4, n)
     rows = math.ceil(n / cols)
@@ -524,7 +528,7 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
         )
         # lenient: post-condition of our own ffmpeg write; absent means ffmpeg failed
         if not sheet.exists():
-            raise ValueError("Não foi possível varrer o vídeo.")
+            raise ValueError("Could not scan the video.")
         effects.replace(sheet, directory / (stem + "-scan.jpg"))
     return {
         "scan_path": relative,
@@ -583,9 +587,9 @@ def image_suffix(path):
     found = sniff_suffix(path, None)
     if found not in SNIFFED_IMAGE_SUFFIXES:
         raise ValueError(
-            "Formato de imagem não reconhecido: o arquivo que a fonte entregou não é "
-            "JPG, PNG, WebP, GIF, TIFF nem BMP, e eu não gravo foto com extensão "
-            "inventada. Escolha outro arquivo ou outro candidato da fonte."
+            "Unknown image format: the file that the source delivered is not JPG, PNG, "
+            "WebP, GIF, TIFF or BMP, and a photo is not saved with a made-up extension. "
+            "Choose another file or another candidate from the source."
         )
     return found
 
@@ -623,7 +627,7 @@ def image_preview(src, directory, stem):
 def copy_image(src, dst):
     dst = Path(dst)
     if _paths.strict_exists(dst):
-        raise ValueError("Arquivo final já existe; não foi sobrescrito.")
+        raise ValueError("The final file already exists; it was not overwritten.")
     with effects.temp_dir(folder=dst.parent) as stage:
         tmp = Path(stage) / dst.name
         effects.copy_file(src, tmp)
@@ -632,5 +636,5 @@ def copy_image(src, dst):
         from .ledger import digest
 
         if digest(src) != digest(tmp):
-            raise ValueError("Cópia da imagem não confere com o original.")
+            raise ValueError("The copy of the image does not match the original.")
         effects.replace(tmp, dst)

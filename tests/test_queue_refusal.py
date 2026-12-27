@@ -153,8 +153,8 @@ class RefusalStopsTheBatchTests(unittest.TestCase):
                     queue.claim_next(data, at=later, rng=rng())
                 message = str(caught.exception)
                 self.assertIn("instagram", message)
-                self.assertIn("parada", message)
-                self.assertIn("esperar", message)
+                self.assertIn("queue stopped at", message)
+                self.assertIn("waiting does not allow it to resume", message)
                 self.assertNotIn("resume_at", message)
         self.assertEqual(["pending"], [i["status"] for i in data["items"] if i["id"] == "instagram:DEF456uvw"])
 
@@ -324,7 +324,7 @@ class ResumeClearsOnlyTheStopTests(unittest.TestCase):
             self.resume(data)
             queue.add(data, "instagram", ["https://www.instagram.com/reel/GHI789rst/"], at=T0)
             queue.mark(data, "instagram:DEF456uvw", "failed", reason="HTTP 403", at=T0 + timedelta(hours=2))
-            with self.assertRaisesRegex(ValueError, "--expect não confere"):
+            with self.assertRaisesRegex(ValueError, "--expect does not match"):
                 self.resume(data, expect=old_at)
             self.assertIn("stopped", data["providers"]["instagram"])
 
@@ -345,7 +345,7 @@ class ResumeClearsOnlyTheStopTests(unittest.TestCase):
     def test_resume_of_a_provider_that_is_not_stopped_is_refused(self):
         data = queue_with(REEL)
         for provider in ("instagram", "tiktok"):
-            with self.subTest(provider=provider), self.assertRaisesRegex(ValueError, "não está parada"):
+            with self.subTest(provider=provider), self.assertRaisesRegex(ValueError, "is not stopped"):
                 queue.resume(data, provider, expect="x", **ATTEST)
         with self.assertRaises(ValueError):
             queue.resume(data, "unknown_provider", expect="x", **ATTEST)
@@ -367,10 +367,10 @@ class ResumeClearsOnlyTheStopTests(unittest.TestCase):
     def test_the_summary_says_the_next_step_and_never_a_wait(self):
         summary = queue.summary_line({"action": "resume", "provider": "instagram"})
         assert isinstance(summary, dict)
-        self.assertIn("Retomei a fila de instagram", summary["line"])
-        self.assertIn("só a parada saiu", summary["line"])
+        self.assertIn("Resumed the instagram queue", summary["line"])
+        self.assertIn("only the stop was removed", summary["line"])
         do = summary["do"]
-        self.assertIn("queue --action next --provider instagram --project PROJETO", do["command"])
+        self.assertIn("queue --action next --provider instagram --project PROJECT", do["command"])
         self.assertFalse(do["blocking_human"])
 
     def test_the_stop_message_gives_a_template_and_never_a_ready_to_run_command(self):
@@ -381,10 +381,10 @@ class ResumeClearsOnlyTheStopTests(unittest.TestCase):
                 queue.claim_next(data, at=T0, rng=rng())
         message = str(caught.exception)
         self.assertIn("queue --action resume --provider instagram", message)
-        for placeholder in ("--by NOME", '--phrase "FRASE EXATA"', "--expect AT_DA_PARADA"):
+        for placeholder in ("--by NAME", '--phrase "EXACT WORDS"', "--expect STOPPED_AT"):
             self.assertIn(placeholder, message)
         self.assertNotIn(f"--expect {stopped_at}", message, "o instante real não vem no modelo")
-        self.assertIn("confirmação", message)
+        self.assertIn("confirm that access is back", message)
 
 
 class StopVersusOtherProvidersTests(unittest.TestCase):
@@ -405,7 +405,7 @@ class StopVersusOtherProvidersTests(unittest.TestCase):
         self.assertEqual("cooldown", waiting["reason"])
         self.assertEqual(["instagram"], waiting["stopped"])
         line = queue.summary_line({"action": "next", **waiting})
-        self.assertIn("A espera não vale para instagram", line)
+        self.assertIn("The wait does not apply to instagram", line)
 
     def test_a_wait_with_no_stopped_provider_keeps_its_shape(self):
         with free_pace():
@@ -457,8 +457,8 @@ class MessagesTests(unittest.TestCase):
         pace = line_of(
             {"action": "next", "item": None, "reason": "pace", "wait_seconds": 83, "resume_at": "2026-10-20T12:01:23"}
         )
-        self.assertIn("Aguarde 83 s", pace)
-        self.assertNotIn("retome", pace.lower())
+        self.assertIn("Wait 83 s", pace)
+        self.assertNotIn("resume", pace.lower())
         cooldown = line_of(
             {
                 "action": "next",
@@ -468,18 +468,18 @@ class MessagesTests(unittest.TestCase):
                 "resume_at": "2026-10-20T12:30:00",
             }
         )
-        self.assertIn("Aguarde 1800 s", cooldown)
-        self.assertNotIn("retome", cooldown.lower())
-        self.assertIn("ritmo", cooldown)
-        self.assertIn("não libera", cooldown)
+        self.assertIn("Wait 1800 s", cooldown)
+        self.assertNotIn("resume", cooldown.lower())
+        self.assertIn("pacing", cooldown)
+        self.assertIn("does not unlock anything", cooldown)
 
     def test_mark_says_stop_and_names_no_cooldown_for_a_refusal(self):
         with free_pace():
             data = queue_with(REEL, REEL_2)
             marked = queue.mark(data, claimed(data), "failed", reason="login", at=T0)
         line = line_of({"action": "mark", **marked})
-        self.assertIn("Pare o lote", line)
-        self.assertIn("esperar não autoriza", line)
+        self.assertIn("Stop the batch", line)
+        self.assertIn("waiting does not allow it to resume", line)
         self.assertNotIn("Cooldown", line)
 
     def test_mark_with_a_rate_limit_keeps_the_cooldown_line(self):
@@ -487,8 +487,8 @@ class MessagesTests(unittest.TestCase):
             data = queue_with(REEL, REEL_2)
             marked = queue.mark(data, claimed(data), "failed", reason="429", at=T0)
         line = line_of({"action": "mark", **marked})
-        self.assertIn("Cooldown de 1800 s", line)
-        self.assertNotIn("Pare o lote", line)
+        self.assertIn("Cooldown of 1800 s", line)
+        self.assertNotIn("Stop the batch", line)
 
     def test_the_status_line_names_a_stopped_provider(self):
         with tempfile.TemporaryDirectory() as tmp, free_pace():
@@ -499,8 +499,8 @@ class MessagesTests(unittest.TestCase):
             hint = queue.hint(tmp, at=T0)
         assert hint is not None
         self.assertIn("instagram", hint["line"])
-        self.assertIn("parada", hint["line"])
-        self.assertNotIn("próximo permitido", hint["line"])
+        self.assertIn("stopped for instagram", hint["line"])
+        self.assertNotIn("the next one is allowed", hint["line"])
 
 
 class QueueRefusalCliTests(unittest.TestCase):
@@ -534,7 +534,7 @@ class QueueRefusalCliTests(unittest.TestCase):
             )
             self.assertIsNone(marked["cooldown"])
             self.assertEqual("access_refused", marked["stop"]["kind"])
-            self.assertIn("Pare o lote", marked["summary"]["line"])
+            self.assertIn("Stop the batch", marked["summary"]["line"])
             refused = self.run_cli("queue", "--project", tmp, "--action", "next", code=1)
             self.assertEqual("INVALID_DATA", refused["error_code"])
             self.assertNotIn("reason_code", refused)
@@ -561,7 +561,7 @@ class QueueRefusalCliTests(unittest.TestCase):
                 "login",
             )
             refused = self.run_cli("queue", "--project", tmp, "--action", "next", code=1)
-            self.assertIn("--by NOME", refused["message"])
+            self.assertIn("--by NAME", refused["message"])
             stopped_at = self.run_cli("queue", "--project", tmp, "--action", "status")["providers"]["instagram"][
                 "stopped"
             ]["at"]
@@ -615,7 +615,7 @@ class QueueRefusalCliTests(unittest.TestCase):
             self.assertEqual("INVALID_DATA", refused["error_code"])
             self.assertNotIn("reason_code", refused)
             self.assertIn("tiktok", refused["message"])
-            with self.assertRaisesRegex(ValueError, "corrompido"):
+            with self.assertRaisesRegex(ValueError, "is corrupted"):
                 queue.stop_of(tmp, "instagram")
 
     def test_a_rate_limit_still_waits_and_says_the_wait_is_only_pacing(self):
@@ -638,7 +638,7 @@ class QueueRefusalCliTests(unittest.TestCase):
             waiting = self.run_cli("queue", "--project", tmp, "--action", "next")
             self.assertEqual("cooldown", waiting["reason"])
             self.assertTrue(waiting["resume_at"])
-            self.assertNotIn("retome", waiting["summary"]["line"].lower())
+            self.assertNotIn("resume", waiting["summary"]["line"].lower())
 
 
 if __name__ == "__main__":

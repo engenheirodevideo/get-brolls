@@ -115,7 +115,7 @@ class PlayerShapeTests(unittest.TestCase):
         with patch.object(web_text, "get_text", side_effect=get_text), self.assertRaises(RouteRefusal) as caught:
             providers.resolve(PAGE)
         self.assertEqual([PAGE], [c["url"] for c in calls])
-        self.assertIn("Fonte de URL não suportada", str(caught.exception))
+        self.assertIn("Unsupported URL source", str(caught.exception))
         # `<player>` sem hífen não é elemento personalizado: a página não tem player embutido.
         self.assertEqual("no_video", caught.exception.suggested_route["kind"])
 
@@ -196,8 +196,8 @@ class GuessedPlayerTests(unittest.TestCase):
         html = f'<html><script src="{NAME_ONLY_JS}"></script></html>'
         warnings, _ = self.warnings_of({PAGE: html, NAME_ONLY_JS: PLAYER_BODY, HLS: MEDIA_PLAYLIST})
         self.assertIn(GUESSED, warnings)
-        self.assertIn("nome do arquivo", warnings[GUESSED])
-        self.assertIn("prévia", warnings[GUESSED])
+        self.assertIn("file name of the script", warnings[GUESSED])
+        self.assertIn("preview", warnings[GUESSED])
 
     def test_an_element_or_a_players_folder_is_not_a_guess(self):
         element_only = f'<{PLAYER_TAG} id="player-{PLAYER}"></{PLAYER_TAG}><script src="{NAME_ONLY_JS}"></script>'

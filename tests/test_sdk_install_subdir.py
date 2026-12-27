@@ -117,18 +117,18 @@ class SubdirInstallTests(InstallTestCase):
         git(root, "commit", "--quiet", "-m", "mono")
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(root), confirm=False, subdir="plugins/hyperframes")
-        self.assertIn("reservado para plugin oficial do getbrolls", str(ctx.exception))
+        self.assertIn("reserved for official getbrolls plugins", str(ctx.exception))
         out = run_cli(
             "plugins", "--action", "install", "--source", root, "--subdir", "plugins/hyperframes", "--yes",
             "--expect", "0" * 64, expect=1, env=self.env(),
         )  # fmt: skip
-        self.assertIn("reservado para plugin oficial do getbrolls", out["message"])
+        self.assertIn("reserved for official getbrolls plugins", out["message"])
         self.assertFalse((self.home / "plugins" / "hyperframes").exists())
         self.assertEqual([], self.leftover_staging())
 
     def test_subdir_that_is_a_file_or_missing_is_refused(self):
         root = self.monorepo()
-        for subdir, reason in (("README.md", "não é uma pasta"), ("plugins/nada", "não existe")):
+        for subdir, reason in (("README.md", "is not a folder"), ("plugins/nada", "does not exist")):
             with self.subTest(subdir=subdir), self.assertRaises(ValueError) as ctx:
                 install_mod.install(str(root), confirm=False, subdir=subdir)
             self.assertIn(reason, str(ctx.exception))
@@ -142,13 +142,13 @@ class SubdirInstallTests(InstallTestCase):
         git(root, "commit", "--quiet", "-m", "link")
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(root), confirm=False, subdir="atalho")
-        self.assertIn("não é uma pasta", str(ctx.exception))
+        self.assertIn("is not a folder", str(ctx.exception))
 
     def test_subdir_with_plain_folder_is_refused(self):
         folder = write_plugin(self.work / "plain" / "demo")
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(folder.parent), confirm=False, subdir="demo")
-        self.assertIn("--source PASTA/SUBPASTA", str(ctx.exception))
+        self.assertIn("--source FOLDER/SUBFOLDER", str(ctx.exception))
 
     def test_lfs_pointer_blob_is_refused_in_git_and_in_folder_copy(self):
         root = self.monorepo()
@@ -286,7 +286,7 @@ class FetchFileTests(InstallTestCase):
             self.assertRaises(ValueError) as ctx,
         ):
             install_mod.fetch_file(spec, "getbrolls-marketplace.json", 5)
-        self.assertIn("passa de 5 bytes", str(ctx.exception))
+        self.assertIn("is over the limit of 5 bytes", str(ctx.exception))
         self.assertIs(real_blob, materialize._git_blob)
 
         for bad in ("nada.json", "../x", ".git/config"):

@@ -65,7 +65,7 @@ class AutoDiscoveryTests(unittest.TestCase):
     def test_import_without_file_and_without_reviews_explains_what_to_do(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one")
-            with self.assertRaisesRegex(ValueError, "Salvar decisões"):
+            with self.assertRaisesRegex(ValueError, "Save decisions"):
                 import_review(ledger, None, "reviewer")
 
 

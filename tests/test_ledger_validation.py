@@ -44,7 +44,7 @@ class ManifestCandidateValidationTests(unittest.TestCase):
 
     def test_a_manifest_that_is_not_an_object_is_refused(self):
         for data in ([], "itens", None):
-            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "manifest.json inválido"):
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
                 validate_manifest(data)
 
     def test_an_item_without_a_usable_id_is_refused(self):
@@ -54,7 +54,7 @@ class ManifestCandidateValidationTests(unittest.TestCase):
             "id_is_a_number": [_item(id=7)],
             "id_repeated": [_item(), _item()],
         }.items():
-            with self.subTest(label), self.assertRaisesRegex(ValueError, "manifest.json inválido"):
+            with self.subTest(label), self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
                 validate_manifest({"schema_version": 1, "items": items})
 
     def test_a_valid_item_with_previews_and_output_loads(self):
@@ -84,7 +84,7 @@ class ManifestCandidateValidationTests(unittest.TestCase):
             with self.subTest(label):
                 raw = json.dumps({"schema_version": 1, "items": [item]})
                 self.manifest.write_text(raw, encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "manifest.json inválido ou incompatível"):
+                with self.assertRaisesRegex(ValueError, "manifest.json is not valid or not compatible"):
                     Ledger(self.project)
                 self.assertEqual(raw, self.manifest.read_text(encoding="utf-8"))
                 self.assertEqual([], list((self.root / "candidates").iterdir()))
@@ -114,7 +114,7 @@ class AddTests(unittest.TestCase):
             },
         }
         for label, other in cases.items():
-            with self.subTest(label), self.assertRaisesRegex(ValueError, "metadados diferentes. Use outro --shot"):
+            with self.subTest(label), self.assertRaisesRegex(ValueError, "different metadata. Use another --shot"):
                 self.ledger.add(other)
         self.assertEqual([self.first], self.ledger.data["items"])
         self.assertEqual("Um", self.ledger.get("local:a")["title"])
@@ -144,7 +144,7 @@ class RecoveryJournalTests(unittest.TestCase):
         }.items():
             with self.subTest(label):
                 raw = self._journal(events)
-                with self.assertRaisesRegex(ValueError, "Journal de recuperação inválido"):
+                with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
                     Ledger(self.project)
                 self.assertEqual(raw, self.pending.read_text(encoding="utf-8"))
                 self.assertFalse((self.root / "manifest.json").exists(), "nada é gravado antes da recusa")
@@ -154,7 +154,7 @@ class RecoveryJournalTests(unittest.TestCase):
         for label, raw in {"not_json": "{journal", "a_list": "[]", "a_text": '"journal"'}.items():
             with self.subTest(label):
                 self.pending.write_text(raw, encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "Journal de recuperação inválido"):
+                with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
                     Ledger(self.project)
                 self.assertEqual(raw, self.pending.read_text(encoding="utf-8"))
                 self.assertFalse((self.root / "manifest.json").exists(), "nada é gravado antes da recusa")
@@ -168,7 +168,7 @@ class RecoveryJournalTests(unittest.TestCase):
                 events_log = self.root / "events.jsonl"
                 events_log.write_text(history, encoding="utf-8")
                 raw = self._journal([{"transaction": "novo:0", "operation": "resolve"}])
-                with self.assertRaisesRegex(ValueError, "events.jsonl inválido. Histórico preservado"):
+                with self.assertRaisesRegex(ValueError, "events.jsonl is not valid. The history was kept"):
                     Ledger(self.project)
                 self.assertEqual(raw, self.pending.read_text(encoding="utf-8"), "o journal fica para a próxima")
                 self.assertEqual(history, events_log.read_text(encoding="utf-8"), "o histórico nunca é reescrito")
@@ -182,7 +182,7 @@ class RecoveryJournalTests(unittest.TestCase):
 
         self.assertEqual("INVALID_DATA", error["error_code"])
         self.assertEqual("ValueError", error["type"])
-        self.assertIn("events.jsonl inválido", error["error"])
+        self.assertIn("events.jsonl is not valid", error["error"])
         self.assertEqual(raw, self.pending.read_text(encoding="utf-8"))
         self.assertEqual("não é json\n", events_log.read_text(encoding="utf-8"))
 

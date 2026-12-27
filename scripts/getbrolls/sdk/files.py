@@ -160,7 +160,7 @@ def walk_leaves(value, where, *, keys_of_any_type=False):
     """Passeio em profundidade por `value` (dict/list/tuple), devolvendo (posição, folha) de
     cada nó que não é container — dict e list/tuple só abrem caminho, nunca viram folha.
 
-    A chave de um dict também vira posição própria (`<chave>`), para achar o problema no
+    A chave de um dict também vira posição própria (`<key>`), para achar o problema no
     nome do campo, não só no valor; por padrão só quando a chave é `str` (chave não textual
     nunca é o que os chamadores procuram). `keys_of_any_type=True` remove essa guarda —
     usado por quem já pegava toda chave antes desta função existir, para não mudar
@@ -174,7 +174,7 @@ def walk_leaves(value, where, *, keys_of_any_type=False):
                 label = f"{position}[{key!r}]"
                 stack.append((label, child))
                 if keys_of_any_type or type(key) is str:
-                    stack.append((f"{label}<chave>", key))
+                    stack.append((f"{label}<key>", key))
         elif type(item) in (list, tuple):
             stack.extend((f"{position}[{index}]", child) for index, child in enumerate(item))
         else:

@@ -37,14 +37,16 @@ def _recipe_args(args):
     if recipe and not client:
         raise _refused(
             "recipe_needs_client",
-            UsageError("init --recipe precisa de --client SLUG: a receita é de um cliente registrado."),
+            UsageError("init --recipe needs --client SLUG: the recipe belongs to a registered client."),
         )
     if recipe and tema is None:
-        raise _refused("recipe_needs_tema", UsageError("init --recipe precisa de --tema: o tema do roteiro novo."))
+        raise _refused("recipe_needs_tema", UsageError("init --recipe needs --tema: the topic of the new script."))
     if tema is not None and not recipe:
         raise _refused(
             "tema_without_recipe",
-            UsageError("--tema só vale com --recipe (sem receita, o roteiro nasce com roteiro --action new)."),
+            UsageError(
+                "--tema only applies with --recipe (without a recipe, the script starts with roteiro --action new)."
+            ),
         )
     return recipe
 
@@ -90,7 +92,7 @@ def _labelled_lookup(path, root):
         yield
     except OSError as exc:
         where = labels.shown(path, extra=[(root, "<client>")])
-        raise OSError(f"Não consegui criar {where} ({labels.reason(exc)}). Confira as permissões e repita.") from exc
+        raise OSError(f"Could not create {where} ({labels.reason(exc)}). Check the permissions and try again.") from exc
 
 
 def _target(args):
@@ -101,14 +103,14 @@ def _target(args):
         if is_link(Path(args.project).expanduser()):
             raise _refused(
                 "project_link",
-                ValueError(f"{typed} é um link; o getbrolls não cria projeto através de links."),
+                ValueError(f"{typed} is a link; getbrolls does not create projects through links."),
             )
         return Path(args.project).expanduser().resolve(), typed
     from . import clients
 
     root = clients.client_root(args.client)
     if root is None:  # `run` já carregou o cliente; só para o pyright
-        raise _refused("client_unregistered", ValueError(f'O cliente "{args.client}" não está registrado.'))
+        raise _refused("client_unregistered", ValueError(f'The client "{args.client}" is not registered.'))
     projects = root / clients.PROJECTS
     with _labelled_lookup(projects / args.slug, root):
         projects_linked = is_link(projects)
@@ -118,21 +120,21 @@ def _target(args):
         raise _refused(
             "projects_link",
             ValueError(
-                f"{labels.shown(projects, extra=[(root, '<client>')])} é um link; "
-                "o getbrolls não cria projeto através de links."
+                f"{labels.shown(projects, extra=[(root, '<client>')])} is a link; "
+                "getbrolls does not create projects through links."
             ),
         )
     if projects_odd:
         raise _refused(
             "projects_not_a_folder",
-            ValueError(f"{labels.shown(projects, extra=[(root, '<client>')])} existe e não é uma pasta."),
+            ValueError(f"{labels.shown(projects, extra=[(root, '<client>')])} exists and is not a folder."),
         )
     target = projects / args.slug
     typed = labels.shown(target, extra=[(root, "<client>")])
     if target_linked:  # também o link pendurado: criar o projeto seguiria o link para fora do cliente
         raise _refused(
             "project_link",
-            ValueError(f"{typed} é um link; o getbrolls não cria projeto através de links."),
+            ValueError(f"{typed} is a link; getbrolls does not create projects through links."),
         )
     return target, typed
 
@@ -145,7 +147,7 @@ def _labelled_io(args, typed):
     except OSError as exc:
         if args.project:  # o `--project` digitado já sai pela mensagem de E/S do comando, com o caminho dele
             raise
-        raise OSError(f"Não consegui criar {typed} ({labels.reason(exc)}). Confira as permissões e repita.") from exc
+        raise OSError(f"Could not create {typed} ({labels.reason(exc)}). Check the permissions and try again.") from exc
 
 
 def run(args):
@@ -214,8 +216,8 @@ def _create(project, client, canvas, fps, *, typed):
         "folders": list(FOLDERS),
         "summary": {
             "line": (
-                "Projeto criado pelo init (layout 1): project.json e as pastas aroll/, assets/, broll/ e analysis/. "
-                "Próximo passo: roteiro --action new ou init-brief."
+                "Created the project with init (layout 1): project.json and the folders aroll/, assets/, broll/ and "
+                "analysis/. Next step: roteiro --action new or init-brief."
             )
         },
     }

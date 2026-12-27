@@ -184,7 +184,7 @@ class LoadChecksTests(PinnedRootsTestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             api.local_file(self.person / "Acervo" / "porta.wav")
-        self.assertIn("mudaram desde o enable", str(caught.exception))
+        self.assertIn("changed after the plugin was enabled", str(caught.exception))
         self.assertEqual([], list(work.iterdir()))
 
     def test_without_a_pin_the_roots_resolved_now_count_and_nothing_is_warned(self):
@@ -251,8 +251,8 @@ class EdgeCaseTests(PinnedRootsTestCase):
             hit, warnings = resolve_with_plugins(get_registry(), "sfx", "porta", (".wav",))
         self.assertIsNone(hit)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn("mudaram desde o enable", warnings[0])
-        self.assertNotIn("vale neste sistema", warnings[0])
+        self.assertIn("changed after the plugin was enabled", warnings[0])
+        self.assertNotIn("is valid on this system", warnings[0])
 
 
 @needs_symlink

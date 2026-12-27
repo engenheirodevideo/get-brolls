@@ -92,9 +92,9 @@ class Guidance(unittest.TestCase):
 
     def test_placeholders_stay_uppercase_when_only_the_human_knows(self):
         action = next_action(LADDER_STATES["approve"])
-        self.assertIn("--by NOME", action["command"])
+        self.assertIn("--by NAME", action["command"])
         self.assertIn("--channel chat", action["command"])
-        self.assertIn("FRASE", action["command"])
+        self.assertIn("EXACT WORDS", action["command"])
 
     def test_board_url_only_when_the_server_is_up(self):
         self.assertIsNone(next_action(LADDER_STATES["approve"])["url"])
@@ -271,15 +271,15 @@ class DeliveryRung(unittest.TestCase):
 # `summary.next` (escada de `status`) e `summary.do.step` (escada de `guidance`) são
 # duas leituras do mesmo estado: se divergirem, a pessoa ouve dois próximos passos.
 LADDER_PHRASES = {
-    "search": "registre fontes",
-    "inspect": "sem quadro",
-    "preview": "sem quadro",
-    "approve": "decisão humana",
+    "search": "record sources",
+    "inspect": "no frame",
+    "preview": "no frame",
+    "approve": "human decision",
     "permit": "permit",
     "fetch": "fetch",
     "verify": "verify",
     "deliver": "deliver",
-    "done": "completo",
+    "done": "all done",
 }
 
 
@@ -307,7 +307,7 @@ class SameLadder(unittest.TestCase):
 
         counts = {**full(candidates=3, previews=3, approved=3, permitted=3, delivered=3, verified=3)}
         counts.update(pending=0, rejected=0)
-        self.assertIn("completo", status_next(counts, 0, pending_preview=0, undelivered=0))
+        self.assertIn("All done", status_next(counts, 0, pending_preview=0, undelivered=0))
 
     def test_verified_files_still_outside_entrega_are_named_by_next_too(self):
 
@@ -319,7 +319,7 @@ class SameLadder(unittest.TestCase):
 
         counts = {**full(candidates=4, previews=3, approved=3, permitted=3, delivered=3, verified=3)}
         counts.update(pending=0, rejected=1)
-        self.assertIn("completo", status_next(counts, 0, pending_preview=0, undelivered=0))
+        self.assertIn("All done", status_next(counts, 0, pending_preview=0, undelivered=0))
 
 
 class HumanStateWinsOverAgentDraft(unittest.TestCase):
@@ -336,18 +336,18 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         action = next_action(self._delivered(pending_preview=13, duration_unknown=5, inspect_candidate="youtube:x"))
         self.assertEqual("done", action["step"])
         self.assertIsNone(action["command"])
-        self.assertIn("Fluxo completo", action["for_human"])
-        self.assertIn("13 candidatos sem decisão", action["for_human"])
+        self.assertIn("All done", action["for_human"])
+        self.assertIn("13 candidates were left without a decision", action["for_human"])
         self.assertIn("reject", action["for_human"])
-        self.assertNotIn("prévia dos candidatos", action["for_human"])
+        self.assertNotIn("preview of the candidates", action["for_human"])
         self.assertFalse(action["blocking_human"])
 
     def test_the_same_finished_flow_reads_the_same_in_status_next(self):
 
         counts = self._delivered()["counts"]
         phrase = status_next(counts, 0, pending_preview=13, undelivered=0)
-        self.assertIn("Fluxo completo", phrase)
-        self.assertIn("13 candidatos sem decisão", phrase)
+        self.assertIn("All done", phrase)
+        self.assertIn("13 candidates were left without a decision", phrase)
 
     def test_a_decision_still_pending_is_never_called_a_finished_flow(self):
         """A parada obrigatória da revisão não pode virar aparte de "sobraram"."""
@@ -357,8 +357,8 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         action = next_action(state)
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
-        self.assertNotIn("Fluxo completo", action["for_human"])
-        self.assertNotIn("sem decisão", action["for_human"])
+        self.assertNotIn("All done", action["for_human"])
+        self.assertNotIn("without a decision", action["for_human"])
         # E com as três decididas, aí sim o fluxo fecha.
         decided = full(candidates=5, previews=5, approved=5, permitted=5, delivered=5, verified=5)
         decided["pending"] = 0
@@ -369,8 +369,8 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         counts = full(candidates=5, previews=5, approved=2, permitted=2, delivered=2, verified=2)
         counts.update(pending=3, rejected=0)
         phrase = status_next(counts, 0, pending_preview=0, undelivered=0)
-        self.assertIn("decisão humana", phrase)
-        self.assertNotIn("Fluxo completo", phrase)
+        self.assertIn("human decision", phrase)
+        self.assertNotIn("All done", phrase)
 
     def test_an_item_with_a_preview_and_no_decision_is_not_a_leftover(self):
         """ "Sobraram N" conta só candidato sem prévia: com prévia, é decisão pendente."""
@@ -391,15 +391,15 @@ class HumanStateWinsOverAgentDraft(unittest.TestCase):
         action = next_action(state)
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
-        self.assertIn("3 item", action["why"])
+        self.assertIn("3 shot(s)", action["why"])
 
     def test_status_next_names_the_pending_decision_too(self):
 
         counts = full(candidates=8, previews=3)
         counts.update(pending=3, rejected=0)
         phrase = status_next(counts, 0, pending_preview=5, undelivered=0)
-        self.assertIn("decisão humana", phrase)
-        self.assertNotIn("Gere prévias", phrase)
+        self.assertIn("human decision", phrase)
+        self.assertNotIn("Generate previews", phrase)
 
 
 class HumanDecisionOutranksAgentWork(unittest.TestCase):
@@ -423,7 +423,7 @@ class HumanDecisionOutranksAgentWork(unittest.TestCase):
         action = next_action(self._pending_with_missing_beats())
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
-        self.assertIn("5 item(ns)", action["why"])
+        self.assertIn("5 shot(s)", action["why"])
         self.assertNotIn("abertura", action["for_human"])
 
     def test_no_search_inspect_or_preview_rung_wins_while_a_human_owes_a_decision(self):
@@ -458,7 +458,7 @@ class HumanDecisionOutranksAgentWork(unittest.TestCase):
             "verified": 0,
         }
         line = status_next(counts, 0, pending_preview=1, undelivered=0)
-        self.assertIn("decisão", line)
+        self.assertIn("decision", line)
         # A escada bruta só é consultada depois da decisão humana: o degrau de busca
         # dela jamais pode responder por um projeto com prévia na mesa.
         ladder = next(
@@ -478,7 +478,7 @@ class MissingBeatPhrasing(unittest.TestCase):
                 "conflicts": [],
             }
         )
-        self.assertIn("vou buscar por ele", next_action(state)["for_human"])
+        self.assertIn("I will search for it", next_action(state)["for_human"])
 
     def test_a_beat_with_no_literal_target_asks_the_person_instead_of_promising_footage(self):
         """A guarda literal proíbe preencher com material aproximado; a frase precisa combinar."""
@@ -499,9 +499,9 @@ class MissingBeatPhrasing(unittest.TestCase):
         )
         phrase = next_action(state)["for_human"]
         self.assertIn("sem-palco", phrase)
-        self.assertNotIn("vou buscar por ele", phrase)
-        self.assertIn("seu próprio material", phrase)
-        self.assertIn("sem fonte", phrase)
+        self.assertNotIn("I will search for it", phrase)
+        self.assertIn("your own footage", phrase)
+        self.assertIn("no source", phrase)
 
 
 if __name__ == "__main__":

@@ -81,19 +81,19 @@ class PostRefusalTests(unittest.TestCase):
             root = _project(tmp)
             with _serving(root) as (server, port):
                 token = server.save_token or ""
-                self._assert_refusal(_post_save(port, token, b"{}", {"Host": "evil.example"}), 403, "outra origem")
+                self._assert_refusal(_post_save(port, token, b"{}", {"Host": "evil.example"}), 403, "another origin")
                 self._assert_refusal(
-                    _post_save(port, token, b"{}", {"Origin": "http://evil.example"}), 403, "outra origem"
+                    _post_save(port, token, b"{}", {"Origin": "http://evil.example"}), 403, "another origin"
                 )
                 self._assert_refusal(
                     _request(
                         port, "POST", "/outro", body=b"{}", headers={serve.TOKEN_HEADER: token, "Content-Length": "2"}
                     ),
                     404,
-                    "desconhecido",
+                    "Unknown address",
                 )
-                self._assert_refusal(_post_save(port, "errado", b"{}"), 403, "Token")
-                self._assert_refusal(_post_save(port, "", b"{}"), 403, "Token")
+                self._assert_refusal(_post_save(port, "errado", b"{}"), 403, "session token")
+                self._assert_refusal(_post_save(port, "", b"{}"), 403, "session token")
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def test_a_non_numeric_content_length_is_a_400(self):
@@ -107,7 +107,7 @@ class PostRefusalTests(unittest.TestCase):
                     connection.putheader("Content-Length", "abc")
                     connection.endheaders()
                     response = connection.getresponse()
-                    self._assert_refusal((response.status, response.read()), 400, "Tamanho do corpo")
+                    self._assert_refusal((response.status, response.read()), 400, "The body size")
                 finally:
                     connection.close()
             self.assertFalse((root / "brolls" / "reviews").exists())
@@ -125,7 +125,7 @@ class PostRefusalTests(unittest.TestCase):
                             connection.putheader("Content-Length", length)
                             connection.endheaders()
                             response = connection.getresponse()
-                            self._assert_refusal((response.status, response.read()), 413, "grande demais")
+                            self._assert_refusal((response.status, response.read()), 413, "The body is too large")
                         finally:
                             connection.close()
             self.assertFalse((root / "brolls" / "reviews").exists())
@@ -144,7 +144,7 @@ class PostRefusalTests(unittest.TestCase):
                     started = time.monotonic()
                     response = connection.getresponse()
                     elapsed = time.monotonic() - started
-                    self._assert_refusal((response.status, response.read()), 403, "outra origem")
+                    self._assert_refusal((response.status, response.read()), 403, "another origin")
                     self.assertLess(elapsed, 3)
                     self.assertEqual("close", (response.getheader("Connection") or "close").lower())
                 finally:
@@ -166,7 +166,7 @@ class PostRefusalTests(unittest.TestCase):
                     # EOF no meio do corpo: o servidor para de drenar e ainda responde.
                     connection.sock.shutdown(socket.SHUT_WR)
                     response = connection.getresponse()
-                    self._assert_refusal((response.status, response.read()), 413, "grande demais")
+                    self._assert_refusal((response.status, response.read()), 413, "The body is too large")
                 finally:
                     connection.close()
             self.assertFalse((root / "brolls" / "reviews").exists())
@@ -180,7 +180,7 @@ class PostRefusalTests(unittest.TestCase):
                 self._assert_refusal(_post_save(port, token, b"{nope"), 400, "JSON")
                 for body in (b"[1, 2]", b'"texto"', b"7", b"null"):
                     with self.subTest(body=body):
-                        self._assert_refusal(_post_save(port, token, body), 400, "objeto JSON")
+                        self._assert_refusal(_post_save(port, token, body), 400, "JSON object")
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def test_a_query_string_on_the_save_path_still_saves(self):
@@ -207,7 +207,7 @@ class PostRefusalTests(unittest.TestCase):
             (root / "brolls" / "reviews").symlink_to(elsewhere, target_is_directory=True)
             with _serving(root) as (server, port):
                 token = server.save_token or ""
-                self._assert_refusal(_post_save(port, token, b"{}"), 409, "link simbólico")
+                self._assert_refusal(_post_save(port, token, b"{}"), 409, "is a symbolic link")
                 self.assertEqual([], list(elsewhere.iterdir()))
                 (root / "brolls" / "reviews").unlink()
                 with patch.object(serve.os, "fdopen", side_effect=OSError(errno.ENOSPC, "No space left on device")):
@@ -225,7 +225,7 @@ class AllowlistEdgeTests(unittest.TestCase):
             with _serving(root) as (_server, port):
                 status, raw = _request(port, "GET", "/previews/sub/")
                 self.assertEqual(404, status)
-                self.assertEqual({"error": "Não encontrado."}, json.loads(raw))
+                self.assertEqual({"error": "Not found."}, json.loads(raw))
                 self.assertNotIn(b"a.jpg", raw)
                 self.assertEqual((200, b"jpg"), _request(port, "GET", "/previews/sub/a.jpg"))
 
@@ -428,7 +428,7 @@ class SaveReviewEdgeTests(unittest.TestCase):
             with (
                 patch.object(serve.time, "strftime", return_value=STAMP),
                 patch.object(serve.os, "open", side_effect=racing_open),
-                self.assertRaisesRegex(ValueError, "link simbólico"),
+                self.assertRaisesRegex(ValueError, "is a symbolic link"),
             ):
                 serve.save_review(brolls, {"n": 1})
             self.assertEqual("nao mexer", victim.read_text(encoding="utf-8"))
@@ -741,11 +741,11 @@ class LogHelpersTests(unittest.TestCase):
         self.assertEqual("", serve._tail("  \n \n"))
         text = "\n".join(f"linha {i}" for i in range(30))
         tail = serve._tail(text)
-        self.assertTrue(tail.startswith("\n\nÚltimas linhas do log:\n"))
+        self.assertTrue(tail.startswith("\n\nLast lines of the log:\n"))
         self.assertIn("linha 29", tail)
         self.assertIn("linha 10", tail)
         self.assertNotIn("linha 9\n", tail)
-        self.assertEqual("\n\nÚltimas linhas do log:\nlinha 2", serve._tail("linha 1\nlinha 2", lines=1))
+        self.assertEqual("\n\nLast lines of the log:\nlinha 2", serve._tail("linha 1\nlinha 2", lines=1))
 
     def test_rotation_keeps_exactly_the_last_megabyte(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -785,7 +785,10 @@ class StartBackgroundFailureTests(unittest.TestCase):
 
     def test_without_a_storyboard_nothing_is_spawned(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(serve.subprocess, "Popen") as popen, self.assertRaisesRegex(ValueError, "não encontrado"):
+            with (
+                patch.object(serve.subprocess, "Popen") as popen,
+                self.assertRaisesRegex(ValueError, "Storyboard not found"),
+            ):
                 serve.start_background(Path(tmp))
             popen.assert_not_called()
             self.assertFalse((Path(tmp) / "brolls").exists())
@@ -797,7 +800,7 @@ class StartBackgroundFailureTests(unittest.TestCase):
             with self._popen(root / "brolls", log, poll=1), self.assertRaises(ValueError) as ctx:
                 serve.start_background(root, port=0)
             msg = str(ctx.exception)
-            self.assertIn("não subiu", msg)
+            self.assertIn("did not start", msg)
             self.assertIn("OSError: porta tomada", msg)
             self.assertIn(f"/brolls/{serve.LOG_FILE}", msg)
             self.assertNotIn(str(root / "brolls"), msg)
@@ -814,7 +817,7 @@ class StartBackgroundFailureTests(unittest.TestCase):
             ):
                 serve.start_background(root, port=0)
             self.seen["process"].terminate.assert_called_once_with()
-            self.assertIn("não respondeu a tempo", str(ctx.exception))
+            self.assertIn("did not answer in time", str(ctx.exception))
             self.assertIn("iniciando...", str(ctx.exception))
             self.assertFalse((root / "brolls" / serve.PID_FILE).exists())
 
@@ -907,7 +910,7 @@ class RunTests(unittest.TestCase):
     def test_run_without_a_storyboard_raises_before_printing_anything(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = io.StringIO()
-            with contextlib.redirect_stdout(out), self.assertRaisesRegex(ValueError, "não encontrado"):
+            with contextlib.redirect_stdout(out), self.assertRaisesRegex(ValueError, "Storyboard not found"):
                 serve.run(Path(tmp), port=0)
             self.assertEqual("", out.getvalue())
 

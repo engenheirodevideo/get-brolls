@@ -129,7 +129,7 @@ def io_error_message(exc):
     detail = exc.strerror or str(exc)
     if isinstance(exc, EnvReadError):
         shown = getattr(exc, "shown", None) or labels.shown(exc.filename)
-        return f"Não consegui ler {shown} ({detail}). Confira as permissões do arquivo e repita."
+        return f"Could not read {shown} ({detail}). Check the permissions of the file and try again."
     return labels.os_message(exc)
 
 
@@ -154,8 +154,8 @@ def _expand_project(args):
             # `~outro_usuario/…` de uma conta que não existe aqui (ou sem pasta pessoal): é o
             # caminho digitado que não serve, não um bug, e nenhum comando deve rodar com ele.
             raise UsageError(
-                f"--project {project}: não consegui expandir o `~` (usuário desconhecido ou sem pasta "
-                "pessoal). Use o caminho completo da pasta do projeto."
+                f"--project {project}: could not expand the `~` (unknown user, or a user without a home "
+                "folder). Use the full path of the project folder."
             ) from None
 
 
@@ -178,8 +178,8 @@ def _refuse_link_loop(typed, path):
     except OSError as exc:
         if _is_link_loop(exc) or _parent_loops(path):
             raise UsageError(
-                f"--project {typed}: o caminho tem um laço de links simbólicos ou um link que não resolve. "
-                "Aponte para a pasta de verdade do projeto."
+                f"--project {typed}: the path has a loop of symbolic links or a link that does not resolve. "
+                "Point to the real project folder."
             ) from None
 
 
@@ -424,7 +424,7 @@ def entrypoint():
         _print_error({"error": str(exc), "error_code": code})
         return exit_code_for(code)
     except KeyboardInterrupt:
-        _print_error({"error": "Operação interrompida.", "error_code": "INTERRUPTED"})
+        _print_error({"error": "The operation was interrupted.", "error_code": "INTERRUPTED"})
         return EXIT_INTERRUPTED
     except BrokenPipeError:
         # The consumer end of a pipe (e.g. `| head`) closed early; this is an ordinary,
@@ -453,11 +453,11 @@ def _internal_error(exc):
     }
     log = write_diagnostics_log(project, event)
     app_log = logs.log_path(project)  # nunca levanta: arquivo que não dá para conferir é `None`
-    message = f"Erro interno inesperado (bug) [type: {type(exc).__name__}]."
+    message = f"Unexpected internal error (bug) [type: {type(exc).__name__}]."
     if log:
-        message += f" Detalhes em {labels.shown(log)} (diagnostics.jsonl)."
+        message += f" Details in {labels.shown(log)} (diagnostics.jsonl)."
     else:
-        message += " Não foi possível gravar diagnostics.jsonl."
+        message += " Could not write diagnostics.jsonl."
     _print_error(
         {
             "error": message,

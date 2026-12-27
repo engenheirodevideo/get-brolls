@@ -36,10 +36,10 @@ def skeleton(genero, tema):
         raise _refused(
             "new",
             "genre_unknown",
-            ValueError(f'Gênero desconhecido "{genero}"; use: {", ".join(roteiro.GENRES)}.'),
+            ValueError(f'Unknown genre "{genero}"; use one of: {", ".join(roteiro.GENRES)}.'),
         )
     if not (tema or "").strip() or any(ch in tema for ch in "\r\n"):
-        raise _refused("new", "tema_invalid", ValueError("Informe --tema numa linha só."))
+        raise _refused("new", "tema_invalid", ValueError("Give --tema on a single line."))
     spec = roteiro.GENRES[genero]
     safe = tema.strip().replace('"', '\\"')
     head = [
@@ -66,7 +66,7 @@ def _backup_path(path):
 
 def _new(args):
     if not args.genero or not (args.tema or "").strip():
-        raise _refused("new", "missing_args", ValueError("roteiro --action new precisa de --genero e --tema."))
+        raise _refused("new", "missing_args", ValueError("roteiro --action new needs --genero and --tema."))
     path = roteiro.roteiro_path(args.project)
     problem = roteiro.path_problem(path)
     if problem:
@@ -76,7 +76,9 @@ def _new(args):
         raise _refused(
             "new",
             "exists",
-            ValueError("ROTEIRO.md já existe; edite o que está lá ou use --force para recomeçar do esqueleto."),
+            ValueError(
+                "ROTEIRO.md already exists. Edit what is there, or use --force to start over from the starter text."
+            ),
         )
     text = skeleton(args.genero, args.tema)
     effects.mkdir(path.parent, parents=True, exist_ok=True)
@@ -90,11 +92,11 @@ def _new(args):
         effects.mkdir(root / folder, parents=True, exist_ok=True)
     video_format = roteiro.ASPECT_TO_FORMAT[roteiro.GENRES[args.genero]["aspecto"]]
     rules = seed_project_rules(root, video_format)
-    line = "ROTEIRO.md criado: escreva a fala de cada cena e rode roteiro --action check."
+    line = "Created ROTEIRO.md: write the line of each scene and run roteiro --action check."
     if rules:
-        line += f' RULES.md criado em "{video_format}", o formato do roteiro.'
+        line += f' Created RULES.md in "{video_format}", the format of the script.'
     if backup:
-        line += f" O anterior ficou em {backup.name}."
+        line += f" The previous script is in {backup.name}."
     logs.event(
         log,
         logging.INFO,
@@ -120,9 +122,9 @@ def _brief_for_check(project):
     try:
         data = load_brief(project)
     except ValueError as exc:
-        return None, f"BRIEF.md não pôde ser lido para conferir o aspecto: {labels.reason(exc)}"
+        return None, f"BRIEF.md could not be read to check the aspect ratio: {labels.reason(exc)}"
     if not isinstance(data, dict):
-        return None, "BRIEF.md não pôde ser lido para conferir o aspecto: o bloco json não é um objeto."
+        return None, "BRIEF.md could not be read to check the aspect ratio: the json block is not an object."
     try:
         roteiro_plan.brief_delivery_format(data)
     except ValueError as exc:
@@ -142,7 +144,7 @@ def _check(args):
         raise _refused(
             "check",
             "problems",
-            ValueError("ROTEIRO.md com problema:\n" + "\n".join(problems)),
+            ValueError("ROTEIRO.md needs fixing:\n" + "\n".join(problems)),
             problems=len(problems),
         )
     warnings = plan["warnings"] + ([brief_warning] if brief_warning else [])
@@ -161,8 +163,8 @@ def _check(args):
         skeleton_scenes=len(left),
         reviewed=review["reviewed"],
     )
-    line = f"{len(plan['scenes'])} cenas, ~{plan['total_s']} s, {len(warnings)} aviso(s); " + (
-        "revisão válida." if review["reviewed"] else "falta a revisão da pessoa."
+    line = f"{len(plan['scenes'])} scene(s), ~{plan['total_s']} s, {len(warnings)} warning(s); " + (
+        "the review is valid." if review["reviewed"] else "the person's review is missing."
     )
     return {
         "meta": doc.meta, **plan, "warnings": warnings, "skeleton_scenes": [label for label, _ in left],
@@ -171,10 +173,10 @@ def _check(args):
 
 
 SKELETON_CODE = "ROTEIRO_ESQUELETO"
-REVIEW_CHANGED = "O roteiro mudou desde a versão revisada; mostre de novo e revise."
+REVIEW_CHANGED = "The script changed after the version that was reviewed. Show it again and review it."
 EXPECT_MISSING = (
-    "roteiro --action review exige --expect REVIEW_SHA256: o review.sha256 que check e plan mostram, "
-    "junto com o roteiro que a pessoa revisou."
+    "roteiro --action review needs --expect REVIEW_SHA256: the review.sha256 that check and plan show, "
+    "together with the script that the person reviewed."
 )
 
 
@@ -203,12 +205,14 @@ def _review(args):
     entry = roteiro_review.record_review(args.project, doc, args.by, args.channel, args.statement)
     return {
         "review": entry,
-        "summary": {"line": f"Revisão de {entry['by']} registrada; pode rodar roteiro --action plan."},
+        "summary": {"line": f"Recorded the review by {entry['by']}; you can now run roteiro --action plan."},
     }
 
 
 # O plano roda sem revisão; o sync não: o resumo avisa antes de alguém tentar.
-UNREVIEWED = " Sem revisão válida, o sync vai recusar: falta a revisão da pessoa (ou o roteiro mudou depois dela)."
+UNREVIEWED = (
+    " Without a valid review, sync will refuse: the person's review is missing (or the script changed after it)."
+)
 
 
 def _sync(args, write):
@@ -216,10 +220,10 @@ def _sync(args, write):
     unreviewed = "" if result["reviewed"] else UNREVIEWED
     if result["refusal"]:
         # Só o plano chega aqui (o sync levanta): recusado não comparou beats, nunca "0 beats".
-        return {**result, "summary": {"line": f"Plano recusado: {result['refusal']}{unreviewed}"}}
+        return {**result, "summary": {"line": f"Plan refused: {result['refusal']}{unreviewed}"}}
     counts = (
-        f"{len(result['new'])} beat(s) novo(s), {len(result['target_changed'])} com alvo novo, "
-        f"{len(result['speech_changed'])} com fala nova, {len(result['retired'])} aposentado(s)"
+        f"{len(result['new'])} new beat(s), {len(result['target_changed'])} with a new target, "
+        f"{len(result['speech_changed'])} with a new script line, {len(result['retired'])} retired"
     )
     if not write:
         logs.event(
@@ -235,41 +239,41 @@ def _sync(args, write):
             reviewed=result["reviewed"],
         )
     if write:
-        line = f"Sincronizado: {counts}."
+        line = f"Synced: {counts}."
         if result["invalidated"]:
             # O --confirm-target-change é um sim só; a lista mostra exatamente o que ele derrubou.
             invalidated = ", ".join(result["invalidated"])
-            line += f" Aprovações que voltaram a pendente (--confirm-target-change): {invalidated}."
+            line += f" Approvals that went back to pending (--confirm-target-change): {invalidated}."
         return {**result, "summary": {"line": line}}
     extra = ""
     if result["affected_approvals"]:
         listed = ", ".join(f"{a['candidate']} ({a['beat']})" for a in result["affected_approvals"])
-        extra = f" Voltariam a pendente com --confirm-target-change: {listed}."
+        extra = f" With --confirm-target-change, these would go back to pending: {listed}."
     if result["problems"]:
-        extra += f" {len(result['problems'])} problema(s) a resolver antes do sync."
-    return {**result, "summary": {"line": f"Plano: {counts}.{extra}{unreviewed}"}}
+        extra += f" {len(result['problems'])} problem(s) to solve before sync."
+    return {**result, "summary": {"line": f"Plan: {counts}.{extra}{unreviewed}"}}
 
 
 def _assets(args):
     if args.action == "list":
         rows = assets.listing(args.project, args.kind)
-        return {"assets": rows, "summary": {"line": f"{len(rows)} componente(s)."}}
+        return {"assets": rows, "summary": {"line": f"{len(rows)} component(s)."}}
     if not args.kind or not args.name:
-        raise ValueError("assets --action where precisa de --kind e --name.")
+        raise ValueError("assets --action where needs --kind and --name.")
     found = assets.resolve(args.project, args.kind, args.name)
     return {**found, "summary": {"line": f'{args.kind} "{args.name}": {found["status"]}.'}}
 
 
 def _os_error(exc, project):
     """Erro do sistema de arquivos em pt-BR: o que falhou, onde e o motivo, sem `[Errno N]`."""
-    reason = labels.OS_REASONS.get(exc.errno) or (f"erro do sistema: {exc.strerror}" if exc.strerror else str(exc))
-    where = "um arquivo do projeto"
+    reason = labels.OS_REASONS.get(exc.errno) or (f"system error: {exc.strerror}" if exc.strerror else str(exc))
+    where = "a project file"
     if exc.filename:
         name = Path(exc.filename)
         root = Path(project).expanduser().resolve()
         where = str(name.relative_to(root)) if name.is_relative_to(root) else str(name)
     return OSError(
-        f"Não consegui ler ou gravar {where} ({reason}). Confira as permissões e o espaço em disco e repita."
+        f"Could not read or write {where} ({reason}). Check the permissions and the disk space and try again."
     )
 
 

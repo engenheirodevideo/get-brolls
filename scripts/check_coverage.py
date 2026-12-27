@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Gate de cobertura: roda a suíte sob `coverage`, medindo também os subprocessos da
-CLI, e falha quando alguma meta de `[tool.getbrolls.coverage]` (pyproject.toml) não é
-atingida, dizendo o arquivo e a lacuna.
+"""Coverage gate: runs the suite under `coverage`, also measuring the subprocesses of the
+CLI, and fails when a target of `[tool.getbrolls.coverage]` (pyproject.toml) is not
+met, naming the file and the gap.
 
-Uso (da raiz do repositório, com `coverage` instalado no mesmo Python):
+Usage (from the root of the repository, with `coverage` installed in the same Python):
 
-    python3 scripts/check_coverage.py                       # roda a suíte e confere
-    python3 scripts/check_coverage.py --keep DIR            # guarda os dados e o coverage.json em DIR
-    python3 scripts/check_coverage.py --from-json FILE      # só confere um coverage.json pronto
+    python3 scripts/check_coverage.py                       # runs the suite and checks
+    python3 scripts/check_coverage.py --keep DIR            # saves the data and coverage.json in DIR
+    python3 scripts/check_coverage.py --from-json FILE      # only checks an existing coverage.json
 
-Saída 0 com todas as metas atingidas; 1 quando a suíte falha ou uma meta fica de fora;
-2 para erro de uso ou de ambiente (configuração inválida, `coverage` ausente, nenhum dado).
+Exit 0 with every target met; 1 when the suite fails or a target is missed;
+2 for a usage or environment error (configuration that is not valid, no `coverage`, no data).
 """
 
 # pylint: disable=duplicate-code
@@ -103,14 +103,14 @@ def _pct(hit: int, total: int) -> float:
 def _percent(table: dict, key: str) -> float:
     value = table.get(key)
     if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 100:  # noqa: PLR2004
-        raise ConfigError(f"[tool.getbrolls.coverage] {key} precisa ser um número de 0 a 100, não {value!r}.")
+        raise ConfigError(f"[tool.getbrolls.coverage] {key} must be a number from 0 to 100, not {value!r}.")
     return float(value)
 
 
 def _text(table: dict, key: str) -> str:
     value = table.get(key)
     if not isinstance(value, str) or not value.strip():
-        raise ConfigError(f"[tool.getbrolls.coverage] {key} precisa ser um texto não vazio, não {value!r}.")
+        raise ConfigError(f"[tool.getbrolls.coverage] {key} must be non-empty text, not {value!r}.")
     return value.strip().rstrip("/")
 
 
@@ -120,13 +120,13 @@ def load_targets(pyproject: Path = PYPROJECT) -> Targets:
         with pyproject.open("rb") as handle:
             document = tomllib.load(handle)
     except (OSError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigError(f"Não consegui ler {pyproject}: {exc}") from exc
+        raise ConfigError(f"Could not read {pyproject}: {exc}") from exc
     table = document.get("tool", {}).get("getbrolls", {}).get("coverage")
     if not isinstance(table, dict):
-        raise ConfigError(f"{pyproject} não tem a tabela [tool.getbrolls.coverage].")
+        raise ConfigError(f"{pyproject} does not have the table [tool.getbrolls.coverage].")
     strict = table.get("strict_files")
     if not isinstance(strict, list) or not all(isinstance(item, str) and item for item in strict):
-        raise ConfigError("[tool.getbrolls.coverage] strict_files precisa ser uma lista de caminhos.")
+        raise ConfigError("[tool.getbrolls.coverage] strict_files must be a list of paths.")
     return Targets(
         source=_text(table, "source"),
         total=Floor(_percent(table, "total_lines"), _percent(table, "total_branches")),
@@ -142,13 +142,13 @@ def validate_targets(targets: Targets, root: Path) -> None:
     that silently matches nothing."""
     key = "[tool.getbrolls.coverage]"
     if not (root / targets.source).is_dir():
-        raise ConfigError(f"{key} source: {targets.source} não é uma pasta em {root}.")
+        raise ConfigError(f"{key} source: {targets.source} is not a folder in {root}.")
     prefix = root / targets.file_prefix
     if not prefix.is_dir() or not any(prefix.rglob("*.py")):
-        raise ConfigError(f"{key} file_prefix: {targets.file_prefix} não é uma pasta com arquivos .py em {root}.")
+        raise ConfigError(f"{key} file_prefix: {targets.file_prefix} is not a folder with .py files in {root}.")
     missing = [path for path in targets.strict_files if not (root / path).is_file()]
     if missing:
-        raise ConfigError(f"{key} strict_files: não existe(m) em {root}: {', '.join(missing)}.")
+        raise ConfigError(f"{key} strict_files: not found in {root}: {', '.join(missing)}.")
 
 
 def rcfile_text(root: Path, source: str, data_file: Path) -> str:
@@ -211,11 +211,11 @@ def _file_gaps(item: FileCoverage, floor: Floor, label: str) -> list[str]:
     gaps = []
     if item.line_pct < floor.lines:
         gaps.append(
-            f"{item.path}: linhas {item.line_pct:.2f}% < {floor.lines:g}% ({label}); faltam: {ranges(item.missing)}"
+            f"{item.path}: lines {item.line_pct:.2f}% < {floor.lines:g}% ({label}); missing: {ranges(item.missing)}"
         )
     if item.branch_pct < floor.branches:
         gaps.append(
-            f"{item.path}: ramos {item.branch_pct:.2f}% < {floor.branches:g}% ({label}); faltam: "
+            f"{item.path}: branches {item.branch_pct:.2f}% < {floor.branches:g}% ({label}); missing: "
             f"{_arcs(item.missing_branches)}"
         )
     return gaps
@@ -241,20 +241,20 @@ def evaluate(files: Sequence[FileCoverage], targets: Targets) -> list[str]:
     total = totals(files)
     gaps = []
     if total.line_pct < targets.total.lines:
-        gaps.append(f"total ({targets.source}): linhas {total.line_pct:.2f}% < {targets.total.lines:g}%")
+        gaps.append(f"total ({targets.source}): lines {total.line_pct:.2f}% < {targets.total.lines:g}%")
     if total.branch_pct < targets.total.branches:
-        gaps.append(f"total ({targets.source}): ramos {total.branch_pct:.2f}% < {targets.total.branches:g}%")
+        gaps.append(f"total ({targets.source}): branches {total.branch_pct:.2f}% < {targets.total.branches:g}%")
     measured = {item.path for item in files}
     gaps += [
-        f"{path}: arquivo de contrato sem medição (não foi importado pela suíte?)"
+        f"{path}: contract file with no measurement (did the suite not import it?)"
         for path in targets.strict_files
         if path not in measured
     ]
     for item in files:
         if item.path in targets.strict_files:
-            gaps += _file_gaps(item, targets.strict, "contrato")
+            gaps += _file_gaps(item, targets.strict, "contract")
         elif _under(item, targets.file_prefix):
-            gaps += _file_gaps(item, targets.per_file, "por arquivo")
+            gaps += _file_gaps(item, targets.per_file, "per file")
     return gaps
 
 
@@ -265,8 +265,8 @@ def summarize(files: Sequence[FileCoverage], targets: Targets, lowest: int = 15)
         (item for item in files if _under(item, targets.file_prefix)),
         key=lambda item: (item.line_pct, item.branch_pct, item.path),
     )
-    out = [f"total ({targets.source}): linhas {total.line_pct:.2f}%, ramos {total.branch_pct:.2f}%"]
-    out += [f"  {item.path}: linhas {item.line_pct:.2f}%, ramos {item.branch_pct:.2f}%" for item in package[:lowest]]
+    out = [f"total ({targets.source}): lines {total.line_pct:.2f}%, branches {total.branch_pct:.2f}%"]
+    out += [f"  {item.path}: lines {item.line_pct:.2f}%, branches {item.branch_pct:.2f}%" for item in package[:lowest]]
     return "\n".join(out)
 
 
@@ -286,8 +286,8 @@ def measure(python: str, root: Path, workdir: Path, targets: Targets, runner: Ru
     probe = runner([python, "-c", "import coverage"], capture_output=True, text=True, check=False)
     if probe.returncode != 0:
         raise ConfigError(
-            f"o Python {python} não tem o pacote `coverage`; instale o pinado em requirements-dev.txt "
-            "(python3 -m pip install -r requirements-dev.txt) antes de rodar o gate."
+            f"the Python {python} does not have the `coverage` package; install the version pinned in "
+            "requirements-dev.txt (python3 -m pip install -r requirements-dev.txt) before you run the gate."
         )
     rcfile = workdir / "coveragerc"
     rcfile.write_text(rcfile_text(root, targets.source, workdir / "data" / ".coverage"), encoding="utf-8", newline="\n")
@@ -299,8 +299,8 @@ def measure(python: str, root: Path, workdir: Path, targets: Targets, runner: Ru
     suite = runner([python, "-m", "unittest", "discover", "-s", "tests"], cwd=root, env=environment, check=False)
     if not any((workdir / "data").glob(".coverage.*")):
         raise ConfigError(
-            "Nenhum dado de cobertura foi gravado: o `coverage` deste Python não instala o gancho de "
-            "subprocesso (a1_coverage.pth). Instale o pinado em requirements-dev.txt."
+            "No coverage data was written: the `coverage` of this Python does not install the subprocess "
+            "hook (a1_coverage.pth). Install the version pinned in requirements-dev.txt."
         )
     tool = [python, "-m", "coverage"]
     runner([*tool, "combine", "--rcfile", str(rcfile), "-q"], cwd=workdir, check=True)
@@ -309,8 +309,8 @@ def measure(python: str, root: Path, workdir: Path, targets: Targets, runner: Ru
     leftovers = sorted(part.name for part in (workdir / "data").glob(".coverage.*"))
     if leftovers:
         raise ConfigError(
-            f"Dados de cobertura que o coverage não conseguiu ler (cortados ou corrompidos) ficariam fora da "
-            f"conta: {', '.join(leftovers)} (em {workdir / 'data'}). Rode o gate de novo."
+            f"Coverage data that coverage could not read (cut short or corrupted) would be left out of the "
+            f"count: {', '.join(leftovers)} (in {workdir / 'data'}). Run the gate again."
         )
     runner(
         [*tool, "json", "--rcfile", str(rcfile), "-q", "-o", str(workdir / "coverage.json")], cwd=workdir, check=True
@@ -323,26 +323,26 @@ def check(report_path: Path, root: Path, targets: Targets) -> int:
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise ConfigError(f"Não consegui ler o relatório {report_path}: {exc}") from exc
+        raise ConfigError(f"Could not read the report {report_path}: {exc}") from exc
     files = parse_report(report, root)
     if not files:
-        raise ConfigError(f"O relatório {report_path} não mede nenhum arquivo de {root}.")
+        raise ConfigError(f"The report {report_path} does not measure any file of {root}.")
     print(summarize(files, targets))
     gaps = evaluate(files, targets)
     if gaps:
-        print(f"\nCobertura abaixo da meta ({len(gaps)}):", file=sys.stderr)
+        print(f"\nCoverage below the target ({len(gaps)}):", file=sys.stderr)
         for gap in gaps:
             print(f"- {gap}", file=sys.stderr)
         return EXIT_FAILED
-    print("\nCobertura OK: todas as metas de [tool.getbrolls.coverage] atingidas.")
+    print("\nCoverage OK: every target of [tool.getbrolls.coverage] is met.")
     return EXIT_OK
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="check_coverage.py", description=(__doc__ or "").split("\n\n", maxsplit=1)[0])
-    parser.add_argument("--from-json", type=Path, help="só confere este coverage.json, sem rodar a suíte")
-    parser.add_argument("--keep", type=Path, help="pasta onde ficam os dados e o coverage.json da rodada")
-    parser.add_argument("--python", default=sys.executable, help="Python da suíte (padrão: este)")
+    parser.add_argument("--from-json", type=Path, help="only checks this coverage.json, without running the suite")
+    parser.add_argument("--keep", type=Path, help="folder that keeps the data and the coverage.json of the run")
+    parser.add_argument("--python", default=sys.executable, help="Python that runs the suite (default: this one)")
     return parser
 
 
@@ -367,7 +367,7 @@ def main(argv: Sequence[str] | None = None, runner: Runner = subprocess.run, roo
         print(f"check_coverage: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if suite != 0:
-        print(f"\nA suíte falhou (saída {suite}); a cobertura acima não vale como gate.", file=sys.stderr)
+        print(f"\nThe suite failed (exit {suite}); the coverage above does not count as a gate.", file=sys.stderr)
         return EXIT_FAILED
     return result
 

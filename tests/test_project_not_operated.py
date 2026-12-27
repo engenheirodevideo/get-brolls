@@ -33,4 +33,4 @@ class ProjectNotOperatedTests(unittest.TestCase):
 
     def test_a_command_that_operates_on_the_project_still_refuses_a_file(self):
         refused = run_cli("assets", "--action", "list", project=self.file, expect=1)
-        self.assertIn("não é uma pasta", refused["error"])
+        self.assertIn("is not a folder", refused["error"])

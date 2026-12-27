@@ -287,7 +287,7 @@ def scene_plan(project, doc):
     """Plano completo: versão, meta, cenas, beats (na ordem das cenas), duração total, avisos e problemas."""
     scenes, beats, problems, warnings = [], [], [], list(doc.warnings)
     for scene in doc.scenes:
-        label = scene.scene_id or f"linha {scene.line}"
+        label = scene.scene_id or f"line {scene.line}"
         beat_ids = []
         for beat_id, target in _beat_targets(project, scene):
             beat_ids.append(beat_id)
@@ -299,9 +299,9 @@ def scene_plan(project, doc):
         for row in components:
             if row["status"] == "invalid":
                 subject = f'{row["directive"]} "{row["name"]}"' if row["name"] else row["directive"]
-                problems.append(f"linha {row['line']}: {subject}: {row['error']}")
+                problems.append(f"line {row['line']}: {subject}: {row['error']}")
             elif row["status"] == "pending" and row["kind"] != "aroll":
-                warnings.append(f'{label}: {row["directive"]} "{row["name"]}" pendente (não achei em {row["kind"]})')
+                warnings.append(f'{label}: {row["directive"]} "{row["name"]}" is pending (not found in {row["kind"]})')
             warnings.extend(f"{label}: {w}" for w in row["warnings"])
         scenes.append(_scene_row(project, scene, components, beat_ids))
     total = round(sum(s.duration_s for s in doc.scenes), 1)
@@ -313,16 +313,16 @@ def scene_plan(project, doc):
 
 def _format_label(value):
     """`em "reels"`; sem valor, `com o formato não definido` (nunca "None" na mensagem)."""
-    return f'em "{value}"' if value else "com o formato não definido"
+    return f'"{value}"' if value else "not set"
 
 
 def brief_delivery_format(brief_data):
     """`video.delivery.format` do BRIEF.md; `ValueError` (INVALID_DATA) quando um nível do caminho não é objeto."""
     node = brief_data
-    for label, key in (("o bloco json", "video"), ('"video"', "delivery"), ('"video.delivery"', "format")):
+    for label, key in (("the json block", "video"), ('"video"', "delivery"), ('"video.delivery"', "format")):
         if not isinstance(node, dict):
             raise ValueError(  # noqa: TRY004 - dado inválido é ValueError (INVALID_DATA)
-                f"BRIEF.md não pôde ser lido para conferir o aspecto: {label} não é um objeto."
+                f"BRIEF.md could not be read to check the aspect ratio: {label} is not an object."
             )
         node = node.get(key)
         if node is None:
@@ -350,15 +350,16 @@ def aspect_problems(meta, rules, brief_data=None):
     video_format = (rules or {}).get("video_format")
     if video_format != expected:
         problems.append(
-            f"O roteiro está em {meta['aspecto']} ({expected}) e o RULES.md em vigor "
-            f"está {_format_label(video_format)}. Rode `init-rules --format {expected} "
-            "--force --project PROJETO` ou ajuste o aspecto do roteiro."
+            f"The script is in {meta['aspecto']} ({expected}), but the format of the RULES.md in effect "
+            f"is {_format_label(video_format)}. Run `init-rules --format {expected} "
+            "--force --project PROJECT` or adjust the aspect ratio of the script."
         )
     if brief_data is not None:
         delivered = brief_delivery_format(brief_data)
         if delivered != expected:
             problems.append(
-                f"O roteiro está em {meta['aspecto']} ({expected}) e o BRIEF.md entrega {_format_label(delivered)}. "
-                f'Troque "video.delivery.format" para "{expected}" ou ajuste o aspecto do roteiro.'
+                f"The script is in {meta['aspecto']} ({expected}), but the delivery format of BRIEF.md is "
+                f"{_format_label(delivered)}. "
+                f'Change "video.delivery.format" to "{expected}" or adjust the aspect ratio of the script.'
             )
     return problems

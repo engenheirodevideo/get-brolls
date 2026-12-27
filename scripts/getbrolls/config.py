@@ -235,7 +235,7 @@ def _read_env_text(path, typed=None):
         raise error from None
     except UnicodeDecodeError:
         raise UsageError(
-            f".env: {_env_shown(path, typed)} não está em UTF-8. Salve o arquivo como UTF-8 e repita.",
+            f".env: {_env_shown(path, typed)} is not in UTF-8. Save the file as UTF-8 and try again.",
             reason="env_encoding",
         ) from None
 
@@ -246,13 +246,13 @@ def _parse_env(path, typed=None):
         if not line or line.startswith("#"):
             continue
         if "=" not in line:
-            raise ValueError(f".env: linha {number} inválida.")
+            raise ValueError(f".env: line {number} is not valid.")
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip()
         if value[:1] in ('"', "'"):
             if len(value) < 2 or value[-1] != value[0]:  # noqa: PLR2004 - a pair of quotes: opening + closing
-                raise ValueError(f".env: aspas inválidas na linha {number}.")
+                raise ValueError(f".env: the quotes on line {number} are not valid.")
             value = value[1:-1]
         yield number, key, value
 
@@ -284,13 +284,13 @@ def _refuse_env_entries(entries, source, path=None):
     for number, key, value in entries:
         if key in PROCESS_ONLY_KEYS:
             raise UsageError(
-                f".env: {key} (linha {number}) só vale no ambiente do processo; tire a linha do .env.",
+                f".env: {key} (line {number}) only works in the process environment; remove the line from .env.",
                 reason="env_process_only_key",
             )
         if key == "GB_HOME" and (source == "gb_home" or (path is not None and _is_home_env(path, value))):
             raise UsageError(
-                f".env de $GB_HOME: GB_HOME (linha {number}) não pode ser definido aqui; a pasta pessoal vem "
-                "do ambiente do processo ou do padrão ~/.getbrolls. Tire a linha.",
+                f".env in $GB_HOME: GB_HOME (line {number}) cannot be set here; the personal folder comes "
+                "from the process environment or from the default ~/.getbrolls. Remove the line.",
                 reason="env_gb_home",
             )
 
@@ -324,11 +324,11 @@ def executable_override(key):
     # Absoluto antes de validar: o pin não pode depender da pasta atual.
     path = Path(value).expanduser().resolve()
     if not strict_is_file(path):
-        detail = "não é um arquivo executável" if strict_exists(path) else "não existe"
-        raise ValueError(f"{key}: {value} {detail}. Aponte para o executável correto ou remova a variável.")
+        detail = "is not an executable file" if strict_exists(path) else "does not exist"
+        raise ValueError(f"{key}: {value} {detail}. Point it to the right executable or remove the variable.")
     # No Windows a executabilidade vem da extensão; os.access(X_OK) aceita qualquer legível.
     if os.name != "nt" and not os.access(path, os.X_OK):
-        raise ValueError(f"{key}: {value} não é executável. Ajuste as permissões ou remova a variável.")
+        raise ValueError(f"{key}: {value} is not executable. Fix the permissions or remove the variable.")
     return str(path)
 
 
@@ -340,7 +340,7 @@ def venv_override():
     path = Path(value).expanduser().resolve()
     if not strict_is_dir(path):
         raise ValueError(
-            f"GB_VENV_PATH: {value} não é um diretório existente. Aponte para a pasta .venv ou remova a variável."
+            f"GB_VENV_PATH: {value} is not an existing folder. Point it to the .venv folder or remove the variable."
         )
     return path
 
@@ -385,7 +385,7 @@ def log_level():
     if value == "OFF":
         return "OFF"
     if value not in LOG_LEVELS:
-        raise ValueError("GB_LOG_LEVEL: use DEBUG, INFO, WARNING, ERROR ou off.")
+        raise ValueError("GB_LOG_LEVEL: use DEBUG, INFO, WARNING, ERROR or off.")
     return value
 
 
@@ -408,9 +408,9 @@ def lock_wait_s():
     try:
         value = float(text)
     except ValueError:
-        raise ValueError("GB_LOCK_WAIT_S: use um número de segundos.") from None
+        raise ValueError("GB_LOCK_WAIT_S: use a number of seconds.") from None
     if not 0 <= value <= LOCK_WAIT_MAX_S:
-        raise ValueError(f"GB_LOCK_WAIT_S: intervalo permitido 0–{int(LOCK_WAIT_MAX_S)} segundos.")
+        raise ValueError(f"GB_LOCK_WAIT_S: allowed range 0–{int(LOCK_WAIT_MAX_S)} seconds.")
     return value
 
 
@@ -419,9 +419,9 @@ def settings():
         try:
             value = int(_setting(key, str(default)))
         except ValueError:
-            raise ValueError(key + ": use um inteiro.") from None
+            raise ValueError(key + ": use a whole number.") from None
         if not lo <= value <= hi:
-            raise ValueError(f"{key}: intervalo permitido {lo}–{hi}.")
+            raise ValueError(f"{key}: allowed range {lo}–{hi}.")
         return value
 
     # Validated here too, like every other setting, so a bad GB_LOG_LEVEL fails
@@ -431,10 +431,10 @@ def settings():
     log_level()
     mode = _setting("GB_PREVIEW_MODE", "gif")
     if mode not in ("gif", "static"):
-        raise ValueError("GB_PREVIEW_MODE: use gif ou static.")
+        raise ValueError("GB_PREVIEW_MODE: use gif or static.")
     scope = _setting("GB_GIF_SCOPE", "broll")
     if scope not in ("broll", "full"):
-        raise ValueError("GB_GIF_SCOPE: use broll ou full.")
+        raise ValueError("GB_GIF_SCOPE: use broll or full.")
     return {
         "scope": scope,
         "mode": mode,

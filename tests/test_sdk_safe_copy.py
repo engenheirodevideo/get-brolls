@@ -458,7 +458,7 @@ class LocalFileSwapTests(LoaderTestCase):
     def assert_refused_outside(self):
         with route_scope("demo", self.work), self.assertRaises(ProviderError) as caught:
             self.api.local_file(self.root / "sub" / "praia.mp4")
-        self.assertIn("praia.mp4 está fora de permissions.paths", str(caught.exception))
+        self.assertIn("praia.mp4 is outside permissions.paths", str(caught.exception))
         self.assertEqual([], list(self.work.iterdir()))
 
     @needs_symlink
@@ -595,7 +595,7 @@ class LocalFileRootTests(LoaderTestCase):
     def assert_refused(self):
         with self.assertRaises(ProviderError) as caught:
             self.copy()
-        self.assertIn("f.wav está fora de permissions.paths", str(caught.exception))
+        self.assertIn("f.wav is outside permissions.paths", str(caught.exception))
 
     @needs_symlink
     def test_a_root_swapped_for_a_link_between_calls_is_refused(self):

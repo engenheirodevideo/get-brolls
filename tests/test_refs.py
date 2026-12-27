@@ -58,12 +58,12 @@ class EncodingTests(unittest.TestCase):
 
     def test_invalid_percent_sequences(self):
         for text in ("a%", "a%4", "a%zz", "a%FF", "%C3"):
-            with self.subTest(value=text), self.assertRaisesRegex(ValueError, "%XX inválido"):
+            with self.subTest(value=text), self.assertRaisesRegex(ValueError, "a %XX sequence is not valid"):
                 refs.decode(text)
 
     def test_literal_reserved_in_value_is_an_error(self):
         for text in ("cat:getbrolls/process/a b@1", "cat:getbrolls/process/a#b@1", "cat:getbrolls/process/a?b@1"):
-            with self.subTest(ref=text), self.assertRaisesRegex(ValueError, "precisa ser escrito como %XX"):
+            with self.subTest(ref=text), self.assertRaisesRegex(ValueError, "must be written as %XX"):
                 refs.parse(text)
 
     def test_nfc_normalisation(self):
@@ -91,20 +91,20 @@ class LimitTests(unittest.TestCase):
         fits = head + "a" * 200 + "@" + "%25" * 96
         self.assertLessEqual(len(fits), 512)
         refs.parse(fits)
-        with self.assertRaisesRegex(ValueError, "passou de 512 caracteres"):
+        with self.assertRaisesRegex(ValueError, "has more than 512 characters"):
             refs.parse(head + "a" * 200 + "@" + "%25" * 100)
 
     def test_id_and_version_are_one_to_two_hundred_characters(self):
         refs.catalog_ref("m", "t", "a" * 200, "1")
         with self.assertRaisesRegex(ValueError, "200"):
             refs.catalog_ref("m", "t", "a" * 201, "1")
-        with self.assertRaisesRegex(ValueError, "valor vazio"):
+        with self.assertRaisesRegex(ValueError, "empty value"):
             refs.parse("cat:m/t/@1")
-        with self.assertRaisesRegex(ValueError, "valor vazio"):
+        with self.assertRaisesRegex(ValueError, "empty value"):
             refs.parse("cat:m/t/a@")
 
     def test_formatted_ref_over_512_characters_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "passou de 512 caracteres"):
+        with self.assertRaisesRegex(ValueError, "has more than 512 characters"):
             refs.catalog_ref("m", "t", "/" * 200, "1")
 
 
@@ -113,12 +113,12 @@ class GrammarErrorTests(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             refs.parse("nada")
         self.assertEqual(
-            'Referência inválida "nada": use tipo:valor ou cat:motor/tipo/id@versão.', str(caught.exception)
+            'The reference "nada" is not valid: use type:value or cat:engine/type/id@version.', str(caught.exception)
         )
 
     def test_bad_shapes(self):
         for text in ("cat:", "cat:m", "cat:m/t", "cat:m/t/id", "cat:m/t/a@b@c", "cat:m/t/a/b@1", ":x", ""):
-            with self.subTest(ref=text), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(ref=text), self.assertRaisesRegex(ValueError, '^The reference ".*" is not valid'):
                 refs.parse(text)
 
     def test_engine_and_type_rule(self):
@@ -129,23 +129,23 @@ class GrammarErrorTests(unittest.TestCase):
             "cat:m/t%41/a@1",
             f"cat:{'a' * 33}/t/a@1",
         ):
-            with self.subTest(ref=text), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(ref=text), self.assertRaisesRegex(ValueError, '^The reference ".*" is not valid'):
                 refs.parse(text)
         refs.parse(f"cat:{'a' * 32}/t_1-x/a@1")
 
     def test_unknown_kind(self):
-        with self.assertRaisesRegex(ValueError, 'tipo "foo" não existe'):
+        with self.assertRaisesRegex(ValueError, 'type "foo" does not exist'):
             refs.parse("foo:bar")
 
     def test_other_local_kinds_are_still_refused(self):
         for kind in ("scene", "beat", "candidate", "clip", "aroll", "export", "doc", "task"):
-            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "ainda não é aceita"):
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "is not accepted yet"):
                 refs.parse(f"{kind}:x")
-        with self.assertRaisesRegex(ValueError, "ainda não é aceita"):
+        with self.assertRaisesRegex(ValueError, "is not accepted yet"):
             refs.format_ref(refs.Ref("scene", ("c01",)))
 
     def test_not_text(self):
-        with self.assertRaisesRegex(ValueError, "^Referência inválida"):
+        with self.assertRaisesRegex(ValueError, '^The reference ".*" is not valid'):
             refs.parse(None)  # pyright: ignore[reportArgumentType]
 
     def test_same_compares_canonical_forms(self):
@@ -183,10 +183,10 @@ class RecipeRefTests(unittest.TestCase):
                 refs.recipe_ref(owner, slug, number)  # pyright: ignore[reportArgumentType]
 
     def test_recipe_ref_names_the_missing_part(self):
-        for args, missing in (((None, "x", 1), "dono"), (("a", "x", None), "versão")):
+        for args, missing in (((None, "x", 1), "owner"), (("a", "x", None), "version")):
             with self.subTest(args=args), self.assertRaises(ValueError) as caught:
                 refs.recipe_ref(*args)  # pyright: ignore[reportArgumentType]
-            self.assertIn("falta o dono" if missing == "dono" else "falta a versão", str(caught.exception))
+            self.assertIn(f"the {missing} is missing", str(caught.exception))
             self.assertNotIn("None", str(caught.exception))
 
     def test_recipe_ref_bounds_the_version_like_recipe_parts(self):
@@ -217,7 +217,7 @@ class RecipeRefTests(unittest.TestCase):
             "cat:getbrolls/recipe/x@1", "cat:getbrolls/recipe/a.b@01", "cat:getbrolls/recipe/a%2Eb.c@1",
             "cat:getbrolls/template/a.b@1", "cat:hyperframes/recipe/a.b@1", "scene:c01", "asset:sfx:x",
         ):  # fmt: skip
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '^The reference ".*" is not valid'):
                 refs.recipe_parts(bad)
 
 
@@ -228,7 +228,7 @@ class LocalRefTests(unittest.TestCase):
                 self.assertEqual(f"{kind}:{ident}", refs.format_ref(refs.Ref(kind, (ident,))))
 
     def test_format_ref_refuses_an_invalid_local_ref(self):
-        with self.assertRaisesRegex(ValueError, "^Referência inválida"):
+        with self.assertRaisesRegex(ValueError, '^The reference ".*" is not valid'):
             refs.format_ref(refs.Ref("asset", ("sfx", "a/b")))
 
     def test_asset_equality_folds_the_name(self):
@@ -253,7 +253,7 @@ class LocalRefTests(unittest.TestCase):
             "asset:sfx:%20x", "handoff:hyperframes/1", "handoff:hyperframes/latest", "handoff:Hyper/001",
             "handoff:hyperframes", "seg:seg_3F9A1C2B7D", "seg:3f9a1c2b7d", "media:0123", "media:0123456789ABCDEF",
         ):  # fmt: skip
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '^The reference ".*" is not valid'):
                 refs.parse(bad)
 
 

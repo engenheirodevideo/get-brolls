@@ -47,7 +47,7 @@ class MirrorTests(MirrorTreeCase):
     def test_write_mode_creates_the_mirror_with_prefixes_and_fixed_comment(self):
         code, out, _ = self.run_main()
         self.assertEqual(0, code)
-        self.assertEqual("skills/get-brolls/SKILL.md gerado a partir de SKILL.md.\n", out)
+        self.assertEqual("skills/get-brolls/SKILL.md was generated from SKILL.md.\n", out)
         self.assertEqual(
             "---\nname: demo\n---\n" + gen.MIRROR_SYNC_COMMENT + "\n"
             "Veja ${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md e BRIEF.md e ${CLAUDE_PLUGIN_ROOT}/scripts/run.py.\n",
@@ -59,7 +59,7 @@ class MirrorTests(MirrorTreeCase):
         self.run_main()
         before = self.mirror.read_text(encoding="utf-8")
         code, out, _ = self.run_main("--check")
-        self.assertEqual((0, "skills/get-brolls/SKILL.md está em sincronia com SKILL.md.\n"), (code, out))
+        self.assertEqual((0, "skills/get-brolls/SKILL.md is in sync with SKILL.md.\n"), (code, out))
         self.assertEqual(before, self.mirror.read_text(encoding="utf-8"))
 
     def test_check_out_of_sync_prints_a_diff_and_exits_1_without_writing(self):
@@ -69,7 +69,7 @@ class MirrorTests(MirrorTreeCase):
         code, out, _ = self.run_main("--check")
         self.assertEqual(1, code)
         self.assertIn("--- skills/get-brolls/SKILL.md\n", out)
-        self.assertIn("+++ skills/get-brolls/SKILL.md (gerado)\n", out)
+        self.assertIn("+++ skills/get-brolls/SKILL.md (generated)\n", out)
         self.assertIn("-Olhe docs", out.replace("${CLAUDE_PLUGIN_ROOT}/", ""))
         self.assertIn("+Veja", out)
         self.assertEqual(edited, self.mirror.read_text(encoding="utf-8"))
@@ -85,7 +85,7 @@ class MirrorTests(MirrorTreeCase):
         for argv in ((), ("--check",)):
             code, out, err = self.run_main(*argv)
             self.assertEqual((1, ""), (code, out))
-            self.assertIn('SKILL.md: caminho "scripts/sumiu.py" parece apontar para o repositório', err)
+            self.assertIn('SKILL.md: the path "scripts/sumiu.py" seems to point to the repository', err)
         self.assertFalse(self.mirror.exists())
 
     def test_existing_directory_and_prefixed_path_are_left_alone(self):
@@ -108,13 +108,13 @@ class MirrorTests(MirrorTreeCase):
 
 class RenderErrorTests(unittest.TestCase):
     def test_text_without_frontmatter_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "sem frontmatter reconhecível"):
+        with self.assertRaisesRegex(ValueError, "no recognizable frontmatter"):
             gen.render_mirror("# sem frontmatter\n<!-- c -->\n")
 
     def test_zero_or_two_sync_comments_are_rejected(self):
         line = gen.ROOT_SYNC_COMMENT + "\n"
         for body, count in (("nada\n", 0), ("<!-- outro comentário -->\n", 0), (line + line, 2)):
-            with self.assertRaisesRegex(ValueError, f"achou {count}"):
+            with self.assertRaisesRegex(ValueError, f"found {count}"):
                 gen.replace_sync_comment(body)
 
     def test_only_the_exact_canonical_line_is_the_sync_comment(self):

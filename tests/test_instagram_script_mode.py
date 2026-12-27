@@ -101,7 +101,7 @@ class ScriptModeTests(unittest.TestCase):
                 done = self.run_script(mode, 403)
                 self.assertEqual(1, done.returncode, done.stderr)
                 self.assertIn("stopped", self.saved())
-                self.assertIn("parada registrada em queue.json", done.stderr)
+                self.assertIn("stop recorded in queue.json", done.stderr)
                 self.assertNotIn(URL, done.stderr + done.stdout)
 
     def test_a_rate_limit_is_recorded_as_a_cooldown_in_both_modes(self):
@@ -122,7 +122,7 @@ class ScriptModeTests(unittest.TestCase):
                 self.calls.unlink(missing_ok=True)
                 done = self.run_script(mode, 403)
                 self.assertNotEqual(0, done.returncode)
-                self.assertIn("fila do instagram parada", done.stderr)
+                self.assertIn("the instagram queue stopped", done.stderr)
                 self.assertFalse(self.calls.exists(), "nenhum pedido sai com a fila parada")
                 summary = json.loads((self.root / "work" / "summary.json").read_text(encoding="utf-8"))
                 self.assertEqual(["skipped"], [item["status"] for item in summary["results"]])

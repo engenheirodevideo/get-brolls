@@ -13,12 +13,12 @@ EXIT_PREREQUISITE = 4
 
 
 def python_too_old(version_info=None):
-    """Friendly PT-BR message when the interpreter is older than MIN_PYTHON, else None."""
+    """Friendly message when the interpreter is older than MIN_PYTHON, else None."""
     version = sys.version_info if version_info is None else version_info
     if tuple(version[:2]) >= MIN_PYTHON:
         return None
-    # `%` de propósito: sem f-string, o arquivo continua legível por qualquer Python 3.
-    return "getbrolls precisa de Python %d.%d ou mais novo; você tem %d.%d." % (  # noqa: UP031  # pylint: disable=consider-using-f-string
+    # `%` on purpose: without an f-string, any Python 3 can still read this file.
+    return "getbrolls needs Python %d.%d or newer; you have %d.%d." % (  # noqa: UP031  # pylint: disable=consider-using-f-string
         MIN_PYTHON[0],
         MIN_PYTHON[1],
         version[0],
@@ -32,7 +32,7 @@ def main():
     if msg:
         sys.stderr.write(msg + "\n")
         return EXIT_PREREQUISITE
-    from getbrolls.cli import entrypoint  # pylint: disable=import-outside-toplevel  # só depois do guarda
+    from getbrolls.cli import entrypoint  # pylint: disable=import-outside-toplevel  # only after the guard
 
     return entrypoint()
 

@@ -61,11 +61,11 @@ class HappyPathTests(GateCase):
 class RoteiroGateTests(GateCase):
     def test_missing_roteiro_uses_the_load_text_message(self):
         (self.project / "ROTEIRO.md").unlink()
-        self.refused("Este projeto não tem ROTEIRO.md")
+        self.refused("This project has no ROTEIRO.md")
 
     def test_non_utf8_gets_the_utf8_message_before_is_roteiro(self):
         (self.project / "ROTEIRO.md").write_bytes(b"---\ntype: roteiro\ntema: \xe9\n---\n")
-        self.refused("não está em UTF-8")
+        self.refused("is not in UTF-8")
 
     def test_someone_elses_roteiro_is_refused(self):
         self.write("# Meu roteiro\n\nTexto solto.\n")
@@ -75,13 +75,13 @@ class RoteiroGateTests(GateCase):
         self.ready()
         pending = self.project / "brolls" / roteiro_sync.PENDING
         pending.write_text("{}", encoding="utf-8")
-        self.refused("gravação interrompida")
+        self.refused("interrupted write")
         self.assertTrue(pending.exists())
 
     def test_roteiro_problems_are_listed(self):
         self.ready()
         write_rules(self.project, video_format="horizontal")
-        self.refused("ROTEIRO.md com problema; o export não começa")
+        self.refused("ROTEIRO.md needs fixing; the export does not start")
 
 
 class BriefGateTests(GateCase):
@@ -112,7 +112,7 @@ class BriefGateTests(GateCase):
 
 class ReviewAndSyncGateTests(GateCase):
     def test_unreviewed_roteiro_is_refused(self):
-        self.refused("não tem revisão humana registrada")
+        self.refused("has no recorded human review")
 
     def test_never_synced_is_refused(self):
         self.review()

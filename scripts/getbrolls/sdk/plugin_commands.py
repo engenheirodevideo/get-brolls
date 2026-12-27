@@ -58,13 +58,13 @@ def parse_pairs(pairs):
     for pair in pairs or []:
         key, sep, value = pair.partition("=")
         if not sep:
-            raise UsageError("--arg espera chave=valor; faltou '=' no --arg.")
+            raise UsageError("--arg needs NAME=VALUE; the '=' is missing in --arg.")
         if not key:
-            raise UsageError("--arg espera chave=valor; chave vazia no --arg.")
+            raise UsageError("--arg needs NAME=VALUE; the name is empty in --arg.")
         if not ARG_KEY_RE.fullmatch(key):
-            raise UsageError("--arg espera chave em minúsculas (a-z, 0-9, _) no --arg.")
+            raise UsageError("--arg needs a name in lowercase (a-z, 0-9, _).")
         if key in values:
-            raise UsageError(f"--arg {key} repetido; passe cada chave uma vez.")
+            raise UsageError(f"--arg {key} is repeated; pass each name once.")
         values[key] = value
     return values
 
@@ -125,8 +125,8 @@ def _within_result_limits(serialized, plugin_id, name):
     # grande de cara (muita largura) sem gastar em `json.loads`/indentação.
     if len(serialized.encode("utf-8")) > MAX_RESULT_BYTES:
         raise ValueError(
-            f"Plugin {plugin_id}: o comando {name} devolveu um resultado grande demais "
-            f"(> {MAX_RESULT_BYTES // (1024 * 1024)} MB de JSON)."
+            f"Plugin {plugin_id}: the command {name} returned a result that is too large "
+            f"(> {MAX_RESULT_BYTES // (1024 * 1024)} MB of JSON)."
         )
     payload = json.loads(serialized)
     # Teto de aninhamento ANTES de qualquer coisa proporcional à profundidade:
@@ -136,12 +136,12 @@ def _within_result_limits(serialized, plugin_id, name):
     # explode quando indentado.
     if not _depth_within_limit(payload, MAX_RESULT_DEPTH):
         raise ValueError(
-            f"Plugin {plugin_id}: o comando {name} devolveu um resultado com aninhamento "
-            f"profundo demais (> {MAX_RESULT_DEPTH} níveis)."
+            f"Plugin {plugin_id}: the command {name} returned a result with too many "
+            f"levels of nesting (> {MAX_RESULT_DEPTH} levels)."
         )
     if not isinstance(payload, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"Plugin {plugin_id}: o comando {name} tem que devolver um objeto JSON."
+            f"Plugin {plugin_id}: the command {name} must return a JSON object."
         )
     # Mede no formato que a CLI de fato escreve (`cli.py` imprime com
     # `indent=2, ensure_ascii=False`) — só chega aqui com aninhamento já
@@ -149,8 +149,8 @@ def _within_result_limits(serialized, plugin_id, name):
     rendered = json.dumps(payload, indent=2, ensure_ascii=False)
     if len(rendered.encode("utf-8")) > MAX_RESULT_BYTES:
         raise ValueError(
-            f"Plugin {plugin_id}: o comando {name} devolveu um resultado grande demais "
-            f"(> {MAX_RESULT_BYTES // (1024 * 1024)} MB de JSON)."
+            f"Plugin {plugin_id}: the command {name} returned a result that is too large "
+            f"(> {MAX_RESULT_BYTES // (1024 * 1024)} MB of JSON)."
         )
     return payload
 
@@ -158,15 +158,15 @@ def _within_result_limits(serialized, plugin_id, name):
 def _missing(registry, plugin_id, name):
     row = registry.plugins.get(plugin_id)
     if row is None:
-        return f"Plugin {plugin_id} não está instalado. Rode x --list para ver os comandos disponíveis."
+        return f"Plugin {plugin_id} is not installed. Run x --list to see the available commands."
     if row["status"] != "enabled":
         # Motivo sem o ponto final (a frase continua) e, fora de GB_PLUGINS, a dica
         # certa: ajustar a variável, não habilitar de novo.
         reason = guard.without_prefix(plugin_id, (row.get("reason") or "").strip()).rstrip(" .")
         detail = f": {reason}" if reason else ""
-        hint = loader.status_hint(row, "Rode plugins --action list / doctor.")
-        return f"Plugin {plugin_id} está {row['status']}{detail}. {hint}"
-    return f"Plugin {plugin_id} não tem o comando {name}. Rode x --list para ver os comandos disponíveis."
+        hint = loader.status_hint(row, "Run plugins --action list / doctor.")
+        return f"Plugin {plugin_id} is {row['status']}{detail}. {hint}"
+    return f"Plugin {plugin_id} does not have the command {name}. Run x --list to see the available commands."
 
 
 def pinned_permissions(plugin_id):
@@ -186,19 +186,19 @@ def run(args):
     """`x --list` ou `x <plugin> <comando>`: roda o comando do plugin isolado e devolve o resultado."""
     if args.list:
         if args.plugin_id or args.plugin_command:
-            raise UsageError("Use x --list sozinho, ou x <plugin> <comando>.")
+            raise UsageError("Use x --list alone, or x <plugin> <command>.")
         return {"commands": listing()}
     if not args.plugin_id or not args.plugin_command:
-        raise UsageError("Informe o plugin e o comando: x <plugin> <comando> [--project P] [--arg chave=valor].")
+        raise UsageError("Give the plugin and the command: x <plugin> <command> [--project P] [--arg NAME=VALUE].")
     plugin_id, name = args.plugin_id, args.plugin_command
     # Valida a forma de id/nome ANTES de tocar no registro — `get_registry()` monta
     # o registro de plugins habilitados na primeira consulta do processo (roda
     # `register()` de verdade). Um id/nome fora do charset (ex.: "../../etc") nunca
     # deveria sequer chegar a essa etapa; a mensagem nunca ecoa o valor bruto do argv.
     if not NAME_RE.fullmatch(plugin_id):
-        raise UsageError("Plugin id inválido; rode `x --list` para ver os comandos disponíveis.")
+        raise UsageError("The plugin id is not valid; run `x --list` to see the available commands.")
     if not NAME_RE.fullmatch(name):
-        raise UsageError("Nome de comando inválido; rode `x --list` para ver os comandos disponíveis.")
+        raise UsageError("The command name is not valid; run `x --list` to see the available commands.")
     values = parse_pairs(args.arg)
     registry = get_registry()
     spec = registry.command(plugin_id, name)
@@ -211,7 +211,7 @@ def run(args):
         lambda: spec.handler(dict(values), ctx),
         plugin_id,
         name,
-        lambda type_name: f"Plugin {plugin_id}: o comando {name} falhou ({type_name}).",
+        lambda type_name: f"Plugin {plugin_id}: the command {name} failed ({type_name}).",
     )
     # Round-trip de JSON separado da chamada do handler: aqui só se valida se o
     # retorno é serializável — gerador/set/NaN reprovam (`TypeError`/`ValueError`),
@@ -223,7 +223,7 @@ def run(args):
         lambda: json.dumps(raw, allow_nan=False),
         plugin_id,
         name,
-        lambda type_name: f"Plugin {plugin_id}: o comando {name} tem que devolver um objeto JSON ({type_name}).",
+        lambda type_name: f"Plugin {plugin_id}: the command {name} must return a JSON object ({type_name}).",
         keep_text=False,
     )
     payload = _within_result_limits(serialized, plugin_id, name)

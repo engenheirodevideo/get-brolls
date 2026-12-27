@@ -70,15 +70,15 @@ CDM_KEYFORMATS = frozenset(
     }
 )
 
-NEXT_STEP = "Use outro link do vídeo, ou peça o arquivo original e importe com `resolve --file`."
+NEXT_STEP = "Use another link to the video, or ask for the original file and import it with `resolve --file`."
 NOT_PUBLIC = (
-    "A playlist do vídeo aponta para um endereço fora da internet pública (rede local ou privada, "
-    "http sem s ou porta diferente de 443), e o getbrolls não baixa esse vídeo. " + NEXT_STEP
+    "The playlist of the video points to an address outside the public internet (a local or private network, "
+    "http without the s, or a port other than 443), and getbrolls does not download that video. " + NEXT_STEP
 )
 MALFORMED = (
-    "A playlist do vídeo tem caractere de controle, endereço fora do ASCII, `URI` repetido, aspas sem "
-    "fechar, barra invertida entre aspas, nome de atributo fora de A-Z, 0-9 e hífen ou tag de chave/init sem "
-    "o `:`, e o getbrolls não a lê. " + NEXT_STEP
+    "The playlist of the video has a control character, an address outside ASCII, a repeated `URI`, an "
+    "unclosed quote, a backslash inside quotes, an attribute name outside A-Z, 0-9 and hyphen, or a key/init tag "
+    "without the `:`, and getbrolls does not read it. " + NEXT_STEP
 )
 
 
@@ -279,8 +279,8 @@ class _Check:
             raise _refuse(
                 self.origin_host,
                 "too_many_hosts",
-                f"A playlist do vídeo cita mais de {HOST_LIMIT} hosts diferentes, e o getbrolls não confere tantos. "
-                + NEXT_STEP,
+                f"The playlist of the video names more than {HOST_LIMIT} different hosts, and getbrolls does not check "
+                "that many. " + NEXT_STEP,
             )
         try:
             http.public_destination(url)
@@ -296,10 +296,12 @@ class _Check:
             final, text = web_text.get_text(url, PLAYLIST_MAX_BYTES, encoding="utf-8")
         except ProviderError as error:
             raise _refuse(
-                self.origin_host, "playlist_unreadable", f"Não consegui ler a playlist do vídeo ({error}). {NEXT_STEP}"
+                self.origin_host,
+                "playlist_unreadable",
+                f"Could not read the playlist of the video ({error}). {NEXT_STEP}",
             ) from None
         if not text.lstrip("﻿ \t\r\n").startswith("#EXTM3U"):
-            raise _refuse(self.origin_host, "not_hls", f"O link .m3u8 não entrega uma playlist HLS. {NEXT_STEP}")
+            raise _refuse(self.origin_host, "not_hls", f"The .m3u8 link does not deliver an HLS playlist. {NEXT_STEP}")
         self.address(final)
         variants = []
         try:
@@ -317,7 +319,7 @@ class _Check:
             raise _refuse(
                 self.origin_host,
                 "nested_master",
-                f"Uma variante da playlist é outra playlist de variantes, e o getbrolls lê só um nível. {NEXT_STEP}",
+                f"A playlist variant is another playlist of variants, and getbrolls reads only one level. {NEXT_STEP}",
             )
         return final, list(dict.fromkeys(variants))
 
@@ -329,7 +331,8 @@ def _vet_hls(url):
         raise _refuse(
             check.origin_host,
             "too_many_variants",
-            f"A playlist do vídeo tem mais de {VARIANT_LIMIT} variantes, e o getbrolls não confere tantas. {NEXT_STEP}",
+            f"The playlist of the video has more than {VARIANT_LIMIT} variants, and getbrolls does not check "
+            f"that many. {NEXT_STEP}",
         )
     for variant in variants:
         check.playlist(variant, nested=True)
@@ -347,9 +350,9 @@ def _vet_mp4(url):
     try:
         final, content_type, head = web_text.peek(url, PEEK_BYTES)
     except ProviderError as error:
-        raise _refuse(host, "mp4_unreadable", f"Não consegui abrir o vídeo ({error}). {NEXT_STEP}") from None
+        raise _refuse(host, "mp4_unreadable", f"Could not open the video ({error}). {NEXT_STEP}") from None
     if not _looks_like_mp4(content_type, head):
-        raise _refuse(host, "not_mp4", f"O link .mp4 não entrega um arquivo MP4. {NEXT_STEP}")
+        raise _refuse(host, "not_mp4", f"The .mp4 link does not deliver an MP4 file. {NEXT_STEP}")
     logs.event(_log, logging.INFO, "stream_check", host=host, result="ok", kind="mp4")
     return final
 

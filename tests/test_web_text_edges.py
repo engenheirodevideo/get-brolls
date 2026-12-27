@@ -51,7 +51,7 @@ class ReadBodyTests(unittest.TestCase):
         for error in (ConnectionResetError(), ValueError("closed")):
             with self.subTest(error=type(error).__name__), self.assertRaises(ProviderError) as caught:
                 self.read(error, expired=True)
-            self.assertIn("passou do prazo", str(caught.exception))
+            self.assertIn("within the time limit", str(caught.exception))
 
 
 class TextOnceTests(unittest.TestCase):
@@ -64,7 +64,7 @@ class TextOnceTests(unittest.TestCase):
     def test_a_value_error_after_the_deadline_is_the_deadline_refusal(self):
         with self.assertRaises(ProviderError) as caught:
             self.text_once(ValueError("closed"), time.monotonic() - 1)
-        self.assertIn("passou do prazo", str(caught.exception))
+        self.assertIn("within the time limit", str(caught.exception))
 
     def test_a_value_error_before_the_deadline_goes_up_unchanged(self):
         error = ValueError("bad url")
@@ -75,7 +75,7 @@ class TextOnceTests(unittest.TestCase):
     def test_a_connection_error_after_the_deadline_is_the_deadline_refusal(self):
         with self.assertRaises(ProviderError) as caught:
             self.text_once(ConnectionResetError(), time.monotonic() - 1)
-        self.assertIn("passou do prazo", str(caught.exception))
+        self.assertIn("within the time limit", str(caught.exception))
 
     def test_a_connection_error_before_the_deadline_names_only_its_type(self):
         with self.assertRaises(ProviderError) as caught:
@@ -93,7 +93,7 @@ class FollowTests(unittest.TestCase):
                 self.assertRaises(ProviderError) as caught,
             ):
                 web_text.get_text(URL, limit)
-            self.assertIn("Limite de bytes", str(caught.exception))
+            self.assertIn("The byte limit", str(caught.exception))
 
 
 if __name__ == "__main__":

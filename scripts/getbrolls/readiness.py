@@ -18,29 +18,29 @@ from .errors import DataRootError
 # Raiz real da skill/plugin: o comando sugerido não pode depender da pasta atual.
 INSTALLER = _paths.installer_hint()
 # O que fazer quando os arquivos de dados existem mas não abrem: nenhum reinstalar resolve.
-DATA_PERMISSION_FIX = "Confira as permissões da pasta de dados do getbrolls (`install.data_root`) e repita."
-SYSTEM_TOOLS = "instale pelo gerenciador do sistema; veja docs/GUIDE.md#installation"
+DATA_PERMISSION_FIX = "Check the permissions of the getbrolls data folder (`install.data_root`) and try again."
+SYSTEM_TOOLS = "install it with the package manager of your system; see docs/GUIDE.md#installation"
 
 # Executável obrigatório → (comando que resolve, impacto real da ausência).
 REQUIRED_EXECUTABLES = {
-    "ffmpeg": (SYSTEM_TOOLS, "Prévia, corte e verificação ficam indisponíveis"),
-    "ffprobe": (SYSTEM_TOOLS, "Prévia, corte e verificação ficam indisponíveis"),
-    "curl": (SYSTEM_TOOLS, "Download dos pares CDN do Instagram fica indisponível"),
-    "node": (SYSTEM_TOOLS, "Playwright CLI e runtime EJS do yt-dlp ficam indisponíveis"),
-    "npx": (SYSTEM_TOOLS, "Instalação e execução do Playwright CLI ficam indisponíveis"),
-    "yt-dlp": (INSTALLER, "YouTube e TikTok ficam indisponíveis sem ele"),
-    "playwright-cli": (INSTALLER, "Instagram indisponível sem ele"),
+    "ffmpeg": (SYSTEM_TOOLS, "Preview, cut and verification are not available without it"),
+    "ffprobe": (SYSTEM_TOOLS, "Preview, cut and verification are not available without it"),
+    "curl": (SYSTEM_TOOLS, "The download of the Instagram CDN pairs is not available without it"),
+    "node": (SYSTEM_TOOLS, "The Playwright CLI and the EJS runtime of yt-dlp are not available without it"),
+    "npx": (SYSTEM_TOOLS, "The Playwright CLI cannot be installed or run without it"),
+    "yt-dlp": (INSTALLER, "YouTube and TikTok are not available without it"),
+    "playwright-cli": (INSTALLER, "Instagram is not available without it"),
 }
 
 # Ausência esperada em parte dos ambientes: não bloqueia o fluxo principal.
 OPTIONAL_EXECUTABLES = {
-    "deno": "Alternativa ao Node apenas para o runtime EJS",
-    "bash": "Somente os helpers opcionais de YouTube; a CLI não depende dele",
+    "deno": "Alternative to Node for the EJS runtime only",
+    "bash": "Only for the optional YouTube helpers; the CLI does not depend on it",
 }
 
 OPTIONAL_KEYS = {
-    "PEXELS_API_KEY": "Busca no Pexels desativada; defina a chave no ambiente ou no .env",
-    "PIXABAY_API_KEY": "Busca no Pixabay desativada; defina a chave no ambiente ou no .env",
+    "PEXELS_API_KEY": "Pexels search is off; set the key in the environment or in .env",
+    "PIXABAY_API_KEY": "Pixabay search is off; set the key in the environment or in .env",
 }
 
 
@@ -110,8 +110,8 @@ def data_problems():
 
 def data_problem_notes(missing, unreadable):
     """As frases do `doctor` e do `setup --check` para os dados: o que falta e o que não abre."""
-    notes = ["Faltam: " + ", ".join(missing)] if missing else []
-    return notes + (["Sem permissão de leitura: " + ", ".join(unreadable)] if unreadable else [])
+    notes = ["Missing: " + ", ".join(missing)] if missing else []
+    return notes + (["No read permission: " + ", ".join(unreadable)] if unreadable else [])
 
 
 def node_problem(version, ran=True):
@@ -120,7 +120,7 @@ def node_problem(version, ran=True):
     match = re.match(r"v?(\d+)\.", version or "") if ran else None
     if match and int(match.group(1)) >= MIN_NODE_MAJOR:
         return None
-    return NODE_TOO_OLD.format(major=MIN_NODE_MAJOR, version=version or "desconhecido")
+    return NODE_TOO_OLD.format(major=MIN_NODE_MAJOR, version=version or "unknown")
 
 
 def _node_version_problem(node):
@@ -194,8 +194,8 @@ def doctor_summary(executables, pins=(), data_missing=(), data_unreadable=(), pr
     missing += list(pins)
     # Um `item` por linha: o arquivo que falta e o que não abre têm conserto diferente.
     rows = {
-        "Faltam": ("dados da instalação", data_fix()),
-        "Sem permissão de leitura": ("dados da instalação (sem permissão)", DATA_PERMISSION_FIX),
+        "Missing": ("installation data", data_fix()),
+        "No read permission": ("installation data (no permission)", DATA_PERMISSION_FIX),
     }
     for note in data_problem_notes(data_missing, data_unreadable):
         item, fix = rows[note.partition(":")[0]]
@@ -217,10 +217,10 @@ def doctor_plugin_problems(rows):
     if not broken:
         return None
     names = ", ".join(f"{row['id']} ({row['status']})" for row in broken)
-    label = "plugin com problema" if len(broken) == 1 else "plugins com problema"
+    label = "plugin with a problem" if len(broken) == 1 else "plugins with problems"
     return (
-        f"{len(broken)} {label}: {names}. O motivo de cada um está em plugins[] deste doctor; "
-        "conserte a pasta do plugin (ou reinstale) e habilite de novo com plugins --action enable."
+        f"{len(broken)} {label}: {names}. The reason for each one is in plugins[] of this doctor report. "
+        "Fix the plugin folder (or reinstall the plugin) and enable it again with plugins --action enable."
     )
 
 
@@ -243,10 +243,10 @@ def doctor_contact_sheet(ffmpeg_present):
             {
                 "item": "drawtext",
                 "note": (
-                    "FFmpeg sem o filtro drawtext (libfreetype): o contact sheet sai sem número "
-                    "e timecode nas células; o Storyboard imprime a legenda de tempos. "
-                    "Reinstale o FFmpeg com freetype (Homebrew: brew reinstall ffmpeg; "
-                    "Windows: build gyan.dev/BtbN; Ubuntu: apt install ffmpeg)."
+                    "This FFmpeg does not have the drawtext filter (libfreetype), so the contact sheet has no number "
+                    "or timecode in the cells; the Storyboard prints the list of frame times. "
+                    "Reinstall FFmpeg with freetype (Homebrew: brew reinstall ffmpeg; "
+                    "Windows: gyan.dev/BtbN build; Ubuntu: apt install ffmpeg)."
                 ),
             }
         )
@@ -255,8 +255,8 @@ def doctor_contact_sheet(ffmpeg_present):
             {
                 "item": "font",
                 "note": (
-                    "Nenhuma fonte TrueType encontrada para rotular o contact sheet; instale "
-                    "DejaVu/Liberation/Arial ou defina GB_FONT_FILE."
+                    "No TrueType font was found to label the contact sheet; install "
+                    "DejaVu/Liberation/Arial or set GB_FONT_FILE."
                 ),
             }
         )

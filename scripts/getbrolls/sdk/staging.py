@@ -44,10 +44,10 @@ _STAGING_NAME_RE = re.compile(r"\.install-\d+-[0-9a-f]{32}")
 
 def hide_staging_names(text):
     """`text` sem o nome de uma pasta de staging (`.install-<epoch>-<hash>`…): "Plugin
-    .install-…: x" vira "Plugin da origem: x"; o nome é detalhe interno, não algo que a
+    .install-…: x" vira "Plugin from the origin: x"; o nome é detalhe interno, não algo que a
     pessoa encontre ou possa corrigir."""
-    text = re.sub(r"Plugin " + _STAGING_NAME_RE.pattern + ":", "Plugin da origem:", str(text))
-    return _STAGING_NAME_RE.sub("(pasta temporária)", text)
+    text = re.sub(r"Plugin " + _STAGING_NAME_RE.pattern + ":", "Plugin from the origin:", str(text))
+    return _STAGING_NAME_RE.sub("(temporary folder)", text)
 
 
 @contextlib.contextmanager

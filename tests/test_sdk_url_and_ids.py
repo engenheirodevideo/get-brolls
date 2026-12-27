@@ -61,7 +61,7 @@ class SourceIdTests(unittest.TestCase):
                     self.assertRaises(ProviderError) as caught,
                 ):
                     guard.plugin_candidate(raw(bad), "demo", "demo")
-                self.assertIn("source_id inválido", str(caught.exception))
+                self.assertIn("the source_id in demo is not valid", str(caught.exception))
                 self.assertIn("event=plugin_candidate_refused", "\n".join(cm.output))
 
     def test_safe_source_ids_pass(self):

@@ -70,7 +70,7 @@ class ImportReviewHappyPathTests(unittest.TestCase):
             result = run_cli("import-review", "--file", str(path), "--by", "reviewer", project=tmp)
             self.assertEqual(1, result["imported"])
             self.assertEqual([], result["skipped"])
-            self.assertIn("Importei 1 decisão", result["summary"]["line"])
+            self.assertIn("Imported 1 decision", result["summary"]["line"])
             fresh = Ledger(tmp).get("local:one")
             self.assertEqual("approved", fresh["approval"]["status"])
             self.assertEqual("storyboard", fresh["approval"]["channel"])
@@ -105,7 +105,7 @@ class ImportReviewRejectionTests(unittest.TestCase):
             path = save_review(ledger, payload)
             before = ledger.path.read_bytes()
             error = run_cli("import-review", "--file", str(path), "--by", "reviewer", project=tmp, expect=1)
-            self.assertEqual("Candidato não encontrado neste projeto.", error["error"])
+            self.assertEqual("Candidate not found in this project.", error["error"])
             self.assertEqual("INVALID_DATA", error["error_code"])
             self.assertEqual(before, ledger.path.read_bytes())
 
@@ -244,9 +244,9 @@ class ApproveAllMixedBatchTests(unittest.TestCase):
             skipped = {s["id"]: s["reason"] for s in result["skipped"]}
             self.assertEqual(
                 {
-                    "local:b": "sem prévia gerada; rode preview antes",
-                    "local:c": "rejeitado por decisão humana",
-                    "local:d": "já tem aprovação válida para este intervalo",
+                    "local:b": "it has no preview; run preview first",
+                    "local:c": "it was rejected by a human decision",
+                    "local:d": "it already has a valid approval for this range",
                 },
                 skipped,
             )
@@ -364,7 +364,7 @@ class RejectThenApproveManyTests(unittest.TestCase):
                 tmp,
             )
             self.assertEqual(["local:a"], result["approved"])
-            self.assertEqual([{"id": "local:c", "reason": "sem prévia gerada; rode preview antes"}], result["skipped"])
+            self.assertEqual([{"id": "local:c", "reason": "it has no preview; run preview first"}], result["skipped"])
             self.assertEqual("rejected", Ledger(tmp).get("local:c")["approval"]["status"])
 
     def test_all_never_reapproves_a_rejected_item_and_says_so(self):
@@ -381,8 +381,8 @@ class RejectThenApproveManyTests(unittest.TestCase):
                 tmp,
             )
             self.assertEqual(["local:b"], result["approved"])
-            self.assertEqual([{"id": "local:a", "reason": "rejeitado por decisão humana"}], result["skipped"])
-            self.assertIn("1 item pulado", result["summary"]["line"])
+            self.assertEqual([{"id": "local:a", "reason": "it was rejected by a human decision"}], result["skipped"])
+            self.assertIn("1 shot skipped", result["summary"]["line"])
             fresh = Ledger(tmp).get("local:a")
             self.assertEqual("rejected", fresh["approval"]["status"])
             self.assertEqual("rejected", fresh["state"])

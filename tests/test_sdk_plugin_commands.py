@@ -97,7 +97,7 @@ class PluginCommandCliTests(LoaderTestCase):
 
     def test_non_object_result_is_refused(self):
         err = run_cli("x", "demo", "lista", expect=1, env=self.env())
-        self.assertIn("objeto JSON", err["error"])
+        self.assertIn("JSON object", err["error"])
 
     def test_unknown_command_and_disabled_plugin_are_named(self):
         err = run_cli("x", "demo", "nao_existe", expect=1, env=self.env())
@@ -150,14 +150,14 @@ class ArgParsingNeverEchoesTheValueTests(unittest.TestCase):
             plugin_commands.parse_pairs(["s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("faltou", message)
+        self.assertIn("is missing", message)
 
     def test_empty_key_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
             plugin_commands.parse_pairs(["=s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("chave vazia", message)
+        self.assertIn("name is empty", message)
 
     def test_invalid_key_charset_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
@@ -178,7 +178,7 @@ class PluginNameValidationTests(unittest.TestCase):
             plugin_commands.run(self.args("../../etc", "foo"))
         mocked.assert_not_called()
         message = str(ctx.exception)
-        self.assertIn("id inválido", message)
+        self.assertIn("id is not valid", message)
         self.assertNotIn("../../etc", message)
 
     def test_invalid_command_name_never_touches_the_registry(self):
@@ -186,7 +186,7 @@ class PluginNameValidationTests(unittest.TestCase):
             plugin_commands.run(self.args("demo", "../../../etc/passwd"))
         mocked.assert_not_called()
         message = str(ctx.exception)
-        self.assertIn("Nome de comando inválido", message)
+        self.assertIn("The command name is not valid", message)
         self.assertNotIn("passwd", message)
 
 
@@ -391,13 +391,13 @@ class PluginFailureIsolationTests(LoaderTestCase):
         pin_plugins("isola")
         with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("gerador"))
-        self.assertIn("objeto JSON", str(ctx.exception))
+        self.assertIn("JSON object", str(ctx.exception))
 
     def test_nan_result_is_refused_as_not_json(self):
         pin_plugins("isola")
         with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("nan"))
-        self.assertIn("objeto JSON", str(ctx.exception))
+        self.assertIn("JSON object", str(ctx.exception))
 
     def test_dict_result_raising_runtime_error_during_serialization_hides_the_message(self):
         # A mensagem nunca ecoa o texto da exceção de terceiro.
@@ -405,7 +405,7 @@ class PluginFailureIsolationTests(LoaderTestCase):
         with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("dict_runtime"))
         message = str(ctx.exception)
-        self.assertIn("objeto JSON", message)
+        self.assertIn("JSON object", message)
         self.assertNotIn("SEGREDO2", message)
 
     def test_dict_result_raising_system_exit_during_serialization_is_isolated(self):
@@ -415,7 +415,7 @@ class PluginFailureIsolationTests(LoaderTestCase):
         pin_plugins("isola")
         with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("dict_exit"))
-        self.assertIn("objeto JSON", str(ctx.exception))
+        self.assertIn("JSON object", str(ctx.exception))
 
     def test_metaclass_name_raising_system_exit_never_runs_the_hostile_property(self):
         # `type(exc).__name__` pode rodar código do plugin
@@ -477,7 +477,7 @@ class PluginFailureIsolationTests(LoaderTestCase):
         with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("grande"))
         self.assertEqual(
-            "Plugin isola: o comando grande devolveu um resultado grande demais (> 1 MB de JSON).",
+            "Plugin isola: the command grande returned a result that is too large (> 1 MB of JSON).",
             str(ctx.exception),
         )
 
@@ -490,7 +490,7 @@ class PluginFailureIsolationTests(LoaderTestCase):
         with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("fundo"))
         self.assertEqual(
-            "Plugin isola: o comando fundo devolveu um resultado com aninhamento profundo demais (> 64 níveis).",
+            "Plugin isola: the command fundo returned a result with too many levels of nesting (> 64 levels).",
             str(ctx.exception),
         )
 

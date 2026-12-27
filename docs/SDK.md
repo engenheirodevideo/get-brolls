@@ -469,9 +469,9 @@ who is using the tool:
 ```python
 from getbrolls.sdk import PluginError
 
-token = api.env("MEU_BANCO_TOKEN")
+token = api.env("MY_SOURCE_TOKEN")
 if not token:
-    raise PluginError("Set MEU_BANCO_TOKEN to your account token.")
+    raise PluginError("Set MY_SOURCE_TOKEN to your account token.")
 ```
 
 - The core shows `Plugin <id>: <message>` in `search`, `resolve`, `refresh`,
@@ -530,10 +530,10 @@ absolute media path or the value of an argument.
 ## Commands
 
 ```python
-def recentes(args: dict, ctx: CommandContext) -> dict: ...
+def recent(args: dict, ctx: CommandContext) -> dict: ...
 
 
-api.command("recentes", recentes, "List the most recent videos in the folder")
+api.command("recent", recent, "List the most recent videos in the folder")
 ```
 
 - `getbrolls x --list` lists the commands of the enabled plugins, reading only
@@ -566,9 +566,9 @@ A plugin command can read and write the project's media analysis files
 [SCHEMAS.md](SCHEMAS.md#media-analysis-analysis)) through `ctx.analysis`:
 
 ```python
-def transcrever(args: dict, ctx: CommandContext) -> dict:
+def transcribe(args: dict, ctx: CommandContext) -> dict:
     media_id = ctx.analysis.media_id("aroll/c01.mp4")
-    ctx.analysis.write(media_id, "transcript", documento, model="large-v3", version="0.3.0")
+    ctx.analysis.write(media_id, "transcript", document, model="large-v3", version="0.3.0")
     return {"media_id": media_id}
 ```
 
@@ -614,7 +614,7 @@ and the pin of the content.
 
 The minimum that passes the contract: a manifest that declares the exporter and a
 pure function that returns an `index.html`, without asking for any media. This is
-what `plugins --action new --id meu_exporter --kind exporter --path <folder>`
+what `plugins --action new --id my_exporter --kind exporter --path <folder>`
 generates, with a test and a README. The exporter
 function takes two arguments, `plan` (the export plan, detailed
 below) and `options` (today always `{"args": {}}`; reserved for future
@@ -624,14 +624,14 @@ options: the exporter in the examples below only declares it and does not use it
 
 ```json
 {
-  "id": "meu_exporter",
+  "id": "my_exporter",
   "name": "My exporter",
   "description": "Minimal exporter example: writes an HTML index with the title of each scene.",
   "version": "0.1.0",
   "sdk_api": 1,
   "requires_getbrolls": ">=2.6,<2.7",
   "entry": "plugin.py",
-  "contributes": {"exporters": ["meu_exporter"]},
+  "contributes": {"exporters": ["my_exporter"]},
   "permissions": {"network": [], "env": [], "paths": []}
 }
 ```
@@ -646,30 +646,30 @@ from html import escape
 from getbrolls.sdk import ExportResult, PluginError
 
 
-def exporta(plan, options):  # noqa: ARG001 - options stays reserved for the contract
+def export_plan(plan, options):  # noqa: ARG001 - options stays reserved for the contract
     if plan["export_version"] != 2:
         raise PluginError(f"export_version {plan['export_version']} is not supported by this exporter.")
-    linhas = [f"<li>{escape(cena['title'])}</li>" for cena in plan["scenes"]]
-    indice = "<h1>" + escape(plan["meta"]["tema"]) + "</h1><ul>" + "".join(linhas) + "</ul>"
-    return ExportResult(files={"index.html": indice})
+    lines = [f"<li>{escape(scene['title'])}</li>" for scene in plan["scenes"]]
+    index = "<h1>" + escape(plan["meta"]["tema"]) + "</h1><ul>" + "".join(lines) + "</ul>"
+    return ExportResult(files={"index.html": index})
 
 
 def register(api):
-    api.exporter("meu_exporter", exporta, "HTML index with the title of each scene")
+    api.exporter("my_exporter", export_plan, "HTML index with the title of each scene")
 ```
 
 Check the contract without installing anything, by running it against the local folder:
 
 ```
-getbrolls plugins --action check --path /path/to/meu_exporter
+getbrolls plugins --action check --path /path/to/my_exporter
 ```
 
-`"ok": true` means that the manifest is valid and that `exporta()` really ran
+`"ok": true` means that the manifest is valid and that `export_plan()` really ran
 against the sample plan
 [`examples/plans/reels.plan.json`](../examples/plans/reels.plan.json) without
 breaking any rule of `ExportResult` (see the table below). Only after that,
 install it for real (`plugins --action install --source /path --yes --expect
-<sha256>`) and run `getbrolls export --to meu_exporter --project <project>` against a
+<sha256>`) and run `getbrolls export --to my_exporter --project <project>` against a
 reviewed and synced script.
 
 With media (inside `def register(api):`, as in the previous example):
@@ -680,27 +680,27 @@ from html import escape
 from getbrolls.sdk import ExportResult, MediaRequest, PluginError
 
 
-def exporta(plan: dict, options: dict) -> ExportResult:
+def export_plan(plan: dict, options: dict) -> ExportResult:
     if plan["export_version"] != 2:
         raise PluginError(
             f"export_version {plan['export_version']} is not supported by this exporter: update the plugin."
         )
-    partes = ["<h1>" + escape(plan["meta"]["tema"]) + "</h1>"]
-    partes += ["<h2>" + escape(cena["title"]) + "</h2>" for cena in plan["scenes"]]
+    parts = ["<h1>" + escape(plan["meta"]["tema"]) + "</h1>"]
+    parts += ["<h2>" + escape(scene["title"]) + "</h2>" for scene in plan["scenes"]]
     media = [
         MediaRequest(media_id, f"assets/media-{n}{row['ext']}")
         for n, (media_id, row) in enumerate(sorted(plan["media"].items()), start=1)
         if row["available"]
     ]
     return ExportResult(
-        files={"index.html": "\n".join(partes)},
+        files={"index.html": "\n".join(parts)},
         media=media,
         notes=["Open index.html in the browser."],
     )
 
 
 def register(api):
-    api.exporter("meu_exporter", exporta, "Export the plan as an HTML page, with media")
+    api.exporter("my_exporter", export_plan, "Export the plan as an HTML page, with media")
 ```
 
 - **The plan.** A JSON dict described in
@@ -743,7 +743,7 @@ def register(api):
   code), Markdown with the markup escaped. The core checks the structure of
   `files`, but it does **not** sanitize the content of the files.
 - **No absolute path.** The plan has logical media ids and paths
-  relative to the project (`exports/meu_banco_html/003`), never a path on the disk.
+  relative to the project (`exports/my_source_html/003`), never a path on the disk.
   An export is often shared, and a local path leaks the user name and
   folders: do not write one in `files`. Media enters only through `media`. `getbrolls export`
   refuses, without writing anything, a file that contains a real path of this computer (the
@@ -848,15 +848,15 @@ from pathlib import Path
 
 from getbrolls.sdk import ResolverHit
 
-pasta = Path("~/Sounds").expanduser()  # inside permissions.paths
+folder = Path("~/Sounds").expanduser()  # inside permissions.paths
 
 
-def acha(kind: str, name: str) -> ResolverHit | None:
-    path = pasta / f"{name}.wav"
+def find(kind: str, name: str) -> ResolverHit | None:
+    path = folder / f"{name}.wav"
     return ResolverHit(path, license="CC BY 4.0, Sound Archive") if path.is_file() else None
 
 
-api.resolver("meu_banco", acha, ["sfx", "musica"])
+api.resolver("my_source", find, ["sfx", "musica"])
 ```
 
 A resolver finds a sound file (`"sfx"`) or a music file (`"musica"`) by
@@ -1322,15 +1322,15 @@ Start with the scaffold, which already comes with a manifest, `plugin.py`, `READ
 and a test that passes:
 
 ```sh
-getbrolls plugins --action new --id meu_banco --kind route --path <folder>
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<skill folder>/scripts python3 -m unittest discover -s <folder>/meu_banco/tests
+getbrolls plugins --action new --id my_source --kind route --path <folder>
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<skill folder>/scripts python3 -m unittest discover -s <folder>/my_source/tests
 ```
 
 In PowerShell, set the variables before the command (both fit on one line, separated by `;`). A value in `$env:` lasts until you close that PowerShell session:
 
 ```powershell
 $env:PYTHONDONTWRITEBYTECODE = "1"; $env:PYTHONPATH = "<skill folder>\scripts"
-python -m unittest discover -s <folder>\meu_banco\tests
+python -m unittest discover -s <folder>\my_source\tests
 ```
 
 `--kind` is `provider` (a source), `route` (a source + a `fetch` route with a token),

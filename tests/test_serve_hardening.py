@@ -174,7 +174,7 @@ class SaveFailureTests(unittest.TestCase):
             with _serving(root) as (server, port):
                 status, payload = _post_save(server, port)
             self.assertEqual(409, status)
-            self.assertIn("link simbólico", payload["error"])
+            self.assertIn("is a symbolic link", payload["error"])
             self.assertEqual([], list(elsewhere.iterdir()))
 
     def test_a_disk_error_while_saving_answers_500(self):
@@ -184,7 +184,7 @@ class SaveFailureTests(unittest.TestCase):
             with _serving(root) as (server, port), patch.object(serve, "save_review", side_effect=full):
                 status, payload = _post_save(server, port)
             self.assertEqual(500, status)
-            self.assertIn("Não consegui gravar as decisões", payload["error"])
+            self.assertIn("Could not write the decisions", payload["error"])
 
     def test_a_failed_write_leaves_no_partial_decisions_file(self):
         real_fdopen = os.fdopen

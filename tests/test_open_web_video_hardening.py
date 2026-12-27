@@ -82,7 +82,7 @@ class TotalDeadlineOnTheWireTests(unittest.TestCase):
 
     def assert_cut_at_the_deadline(self):
         started = time.monotonic()
-        with self.assertRaisesRegex(ProviderError, "prazo"):
+        with self.assertRaisesRegex(ProviderError, "within the time limit"):
             web_text.get_text("https://pagina.example/lenta", 1024)
         self.assertLess(time.monotonic() - started, 2.0)
 
@@ -136,7 +136,7 @@ class Nat64Tests(unittest.TestCase):
             with (
                 self.subTest(ip=ip),
                 patch.object(socket, "getaddrinfo", return_value=answer),
-                self.assertRaisesRegex(ProviderError, "Destino de rede"),
+                self.assertRaisesRegex(ProviderError, "Network destination"),
             ):
                 http.public_destination("https://videos.example/a.mp4")
 

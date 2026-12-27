@@ -57,13 +57,13 @@ class CliTest(unittest.TestCase):
             candidate_id = c["id"]
             base = ["--candidate", candidate_id, "--project", root]
             # Cada comando do fluxo também diz, em uma linha, o que acabou de fazer.
-            self.assertIn("Registrei o candidato", c["summary"]["line"])
+            self.assertIn("Recorded the candidate", c["summary"]["line"])
             self.call("fetch", *base, ok=False)
             self.assertIn(
-                "Gerei a prévia", self.call("preview", *base, "--start", 0.5, "--end", 1.5)["summary"]["line"]
+                "Generated the preview", self.call("preview", *base, "--start", 0.5, "--end", 1.5)["summary"]["line"]
             )
             self.assertIn(
-                "Registrei a aprovação humana",
+                "Recorded the human approval",
                 self.call(
                     "approve",
                     *base,
@@ -79,25 +79,25 @@ class CliTest(unittest.TestCase):
             )
             self.call("fetch", *base, ok=False)
             self.assertIn(
-                "condições de uso",
+                "conditions of use",
                 self.call("permit", *base, "--evidence", "Vídeo sintético de teste gerado localmente")["summary"][
                     "line"
                 ],
             )
             out = self.call("fetch", *base)
             self.assertTrue(out["output"]["verified"])
-            self.assertIn("Coletei o corte final", out["summary"]["line"])
+            self.assertIn("Collected the final cut", out["summary"]["line"])
             verified = self.call("verify", "--project", root)
             self.assertEqual(verified["count"], 1)
-            self.assertIn("1 arquivo coletado: íntegro e decodificável", verified["summary"]["line"])
-            self.assertIn("Gerei o Storyboard", self.call("review", "--project", root)["summary"]["line"])
+            self.assertIn("1 collected file: intact and playable", verified["summary"]["line"])
+            self.assertIn("Generated the Storyboard", self.call("review", "--project", root)["summary"]["line"])
             state = self.call("status", "--project", root)
             self.assertEqual(1, state["counts"]["verified"])
-            self.assertIn("completo", state["summary"]["next"])
+            self.assertIn("All done", state["summary"]["next"])
             # Recoletar a mesma revisão não pode explodir dentro do ffmpeg por causa
             # do arquivo congelado por `deliver`: a recusa é explícita e diz o que fazer.
             again = self.call("fetch", *base, ok=False)
-            self.assertIn("Arquivo final já existe", json.dumps(again, ensure_ascii=False))
+            self.assertIn("The final file already exists", json.dumps(again, ensure_ascii=False))
             self.assertIn("verify", json.dumps(again, ensure_ascii=False))
             self.assertTrue((root / "brolls/review.html").exists())
             self.assertIn(
@@ -251,7 +251,7 @@ class CliTest(unittest.TestCase):
             for flag in ("--file", "--url"):
                 failure = self.call("resolve", flag, "", "--project", tmp, ok=False)
                 self.assertIn(flag, failure["message"])
-                self.assertIn("não pode ser vazio", failure["message"])
+                self.assertIn("cannot be empty", failure["message"])
 
     def test_youtube_review_inline_segment_safe(self):
 
@@ -297,9 +297,9 @@ class CliTest(unittest.TestCase):
             self.assertNotIn("SECRET_TEST", page)
             self.assertFalse(any("onerror" in a for t, a in dom.nodes))
             self.assertIn("&lt;img src=x onerror=alert(1)&gt;", page)
-            self.assertIn("Abrir fonte original", page)
-            self.assertIn("Salvar decisões", page)
-            self.assertNotIn("Exportar revisão", page)
+            self.assertIn("Open the original source", page)
+            self.assertIn("Save decisions", page)
+            self.assertNotIn("Export review", page)
 
 
 if __name__ == "__main__":

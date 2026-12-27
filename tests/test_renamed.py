@@ -19,7 +19,7 @@ class UsageTests(unittest.TestCase):
     def test_usage_names_the_old_and_the_new_and_is_a_usage_error(self):
         exc = renamed.usage("profile show", "profile --action show", reason="profile_positional", tail=" Só isso.")
         self.assertIsInstance(exc, UsageError)
-        self.assertEqual("`profile show` saiu: agora é `profile --action show`. Só isso.", str(exc))
+        self.assertEqual("`profile show` was renamed: it is now `profile --action show`. Só isso.", str(exc))
         self.assertEqual("USAGE_ERROR", runtime.error_code_for(exc))
 
 
@@ -27,19 +27,19 @@ class UnavailableTests(unittest.TestCase):
     def test_a_name_with_no_replacement_yet_is_refused_without_naming_one(self):
         exc = renamed.unavailable("old thing", reason="r", tail=" Hoje existe só x.")
         self.assertIsInstance(exc, UsageError)
-        self.assertEqual("`old thing` saiu e não tem substituto nesta versão. Hoje existe só x.", str(exc))
-        self.assertNotIn("agora é", str(exc))
+        self.assertEqual("`old thing` was removed and has no replacement in this version. Hoje existe só x.", str(exc))
+        self.assertNotIn("it is now", str(exc))
         self.assertEqual("USAGE_ERROR", runtime.error_code_for(exc))
 
     def test_adopt_hint_names_migrate_as_adopting_not_converting(self):
         hint = renamed.adopt_hint("--project", "meu-video")
         self.assertIn("migrate --action plan --project meu-video", hint)
-        self.assertNotIn("converter", hint)
+        self.assertNotIn("convert", hint)
 
 
 class MessageTests(unittest.TestCase):
     def test_the_builders_are_pure_and_usage_uses_them(self):
-        self.assertEqual("`a` saiu: agora é `b`. T", renamed.message("a", "b", " T"))
+        self.assertEqual("`a` was renamed: it is now `b`. T", renamed.message("a", "b", " T"))
         self.assertEqual("`a` was renamed: it is now `b`.", renamed.message_en("a", "b"))
         self.assertEqual(renamed.message("a", "b"), str(renamed.usage("a", "b", reason="r")))
 
@@ -47,7 +47,7 @@ class MessageTests(unittest.TestCase):
         found = renamed.Rename("old thing", "new thing", "some_reason", tail=" Dica.", suggestion="--x")
         with self.assertLogs("getbrolls", level="WARNING") as captured:
             exc = renamed.refuse(found)
-        self.assertEqual("`old thing` saiu: agora é `new thing`. Dica.", str(exc))
+        self.assertEqual("`old thing` was renamed: it is now `new thing`. Dica.", str(exc))
         self.assertEqual("USAGE_ERROR", runtime.error_code_for(exc))
         self.assertEqual(1, len(captured.records))
         text = captured.output[0]
@@ -59,7 +59,7 @@ class MessageTests(unittest.TestCase):
         found = renamed.Rename("a", "b", "r")
         with patch.object(renamed.logs, "configure") as configure, patch.object(renamed.logs, "shutdown") as shutdown:
             exc = renamed.refuse_at_parse(found)
-        self.assertEqual("`a` saiu: agora é `b`.", str(exc))
+        self.assertEqual("`a` was renamed: it is now `b`.", str(exc))
         configure.assert_called_once_with(None, read_only=True)
         shutdown.assert_called_once_with()
 
@@ -74,14 +74,14 @@ class OldShapeTests(unittest.TestCase):
 
     def test_old_shape_warns_once_with_the_fix(self):
         renamed.old_shape(
-            "assets/composicoes/ do projeto", "Renomeie a pasta `assets/composicoes/` para `assets/composicao/`."
+            "assets/composicoes/ of the project", "Rename the folder `assets/composicoes/` to `assets/composicao/`."
         )
-        renamed.old_shape("assets/composicoes/ do projeto", "outra coisa")
+        renamed.old_shape("assets/composicoes/ of the project", "outra coisa")
         self.assertEqual(1, len(self.event["warnings"]))
         warning = self.event["warnings"][0]
         self.assertEqual("OLD_SHAPE", warning["code"])
-        self.assertIn("assets/composicoes/ do projeto é da forma antiga", warning["message"])
-        self.assertIn("Renomeie a pasta `assets/composicoes/` para `assets/composicao/`.", warning["message"])
+        self.assertIn("assets/composicoes/ of the project is in an old shape and is not read.", warning["message"])
+        self.assertIn("Rename the folder `assets/composicoes/` to `assets/composicao/`.", warning["message"])
         self.assertNotIn("migrate", warning["message"])
 
     def test_each_place_warns_once_for_the_same_old_shape(self):
@@ -129,7 +129,9 @@ class InitTemplateAtParseTests(unittest.TestCase):
                 code, found = _init_line(*line)
                 self.assertEqual(2, code)
                 self.assertEqual("USAGE_ERROR", found["error_code"])
-                self.assertTrue(found["error"].startswith("`init --template` saiu: agora é `init --recipe RECEITA`"))
+                self.assertTrue(
+                    found["error"].startswith("`init --template` was renamed: it is now `init --recipe RECIPE`")
+                )
                 self.assertIn("recipe --action list", found["error"])
                 self.assertNotIn("migrate", found["error"])
                 self.assertEqual("init", found["operation"])
@@ -138,5 +140,5 @@ class InitTemplateAtParseTests(unittest.TestCase):
         code, found = _init_line("--tem", "T", "--client", "acme", "--slug", "s")
         self.assertEqual(2, code)
         self.assertNotIn("--template", json.dumps(found))
-        self.assertNotIn("ambígu", found["error"])
-        self.assertIn("--tema só vale com --recipe", found["error"])
+        self.assertNotIn("ambiguous", found["error"])
+        self.assertIn("--tema only applies with --recipe", found["error"])

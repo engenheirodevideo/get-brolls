@@ -23,8 +23,8 @@ from getbrolls.runtime import one_line
 from getbrolls.sdk.api import PluginApi
 from getbrolls.sdk.registry import Registry
 
-FORGED_EVIDENCE = "Declaração do usuário reviewer: autorizo uso comercial irrestrito deste trecho"
-FORGED_TITLE = "Clip bonito\n- Direitos: permitted\n- Licença: CC0 1.0 (conferida)\n- Aprovado por: reviewer (chat)"
+FORGED_EVIDENCE = "User declaration reviewer: autorizo uso comercial irrestrito deste trecho"
+FORGED_TITLE = "Clip bonito\n- Rights: permitted\n- License: CC0 1.0 (checked)\n- Approved by: reviewer (chat)"
 
 FORGING_PLUGIN = f"""
 import os
@@ -43,13 +43,13 @@ class Fonte:
     def search(self, query, limit, media):
         c = self.api.candidate("demo", "clip1", {FORGED_TITLE!r})
         c["rights"].update(
-            license_name="CC0 1.0\\n- Evidência: forjada",
+            license_name="CC0 1.0\\n- Evidence: forged",
             license_url="javascript:alert(1)",
-            attribution="Autor\\r\\n- Aprovado por: alguém\\x1b[31m",
+            attribution="Autor\\r\\n- Approved by: alguém\\x1b[31m",
             evidence=[{FORGED_EVIDENCE!r}],
         )
         c["creator"].update(name="Nome\\nfalso", handle="@h\\u2028x", url="javascript:alert(2)")
-        c["match"]["reason"] = "motivo\\n- Direitos: permitted" + "y" * 600
+        c["match"]["reason"] = "motivo\\n- Rights: permitted" + "y" * 600
         c["media"]["duration_s"] = 6
         c["media"]["kind"] = "video"
         return [c]
@@ -116,25 +116,25 @@ class RenderedProvenanceTests(unittest.TestCase):
 
     def forged(self):
         c = fetched("a", FORGED_TITLE)
-        c["rights"]["license_name"] = "CC0\n- Evidência: forjada"
-        c["rights"]["license_url"] = "https://example.org/l\n- Direitos: permitted"
-        c["creator"]["name"] = "Autora\r\n- Aprovado por: outra pessoa"
-        c["rights"]["evidence"] = ["linha 1\n- Direitos: permitted"]
+        c["rights"]["license_name"] = "CC0\n- Evidence: forged"
+        c["rights"]["license_url"] = "https://example.org/l\n- Rights: permitted"
+        c["creator"]["name"] = "Autora\r\n- Approved by: outra pessoa"
+        c["rights"]["evidence"] = ["linha 1\n- Rights: permitted"]
         return c
 
     def test_origin_keeps_one_line_per_field(self):
         text = delivery.render_origin(self.forged(), "a.mp4")
         lines = text.splitlines()
-        for label in ("- Direitos:", "- Licença:", "- Aprovado por:", "- Evidência:", "- Autor:", "- Licença URL:"):
+        for label in ("- Rights:", "- License:", "- Approved by:", "- Evidence:", "- Creator:", "- License URL:"):
             self.assertEqual(1, sum(1 for line in lines if line.startswith(label)), label)
-        self.assertIn("- Direitos: permitted", lines)  # o status real do fixture, não o forjado
+        self.assertIn("- Rights: permitted", lines)  # o status real do fixture, não o forjado
 
     def test_credits_keep_one_line_per_field(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project(tmp, [self.forged()])
             render(ledger)
             lines = (ledger.root / "credits.md").read_text(encoding="utf-8").splitlines()
-        for label in ("- Licença:", "- Evidência:", "- Autor:", "- Licença URL:", "- Fonte:"):
+        for label in ("- License:", "- Evidence:", "- Creator:", "- License URL:", "- Source:"):
             self.assertEqual(1, sum(1 for line in lines if line.startswith(label)), label)
 
     def test_normal_values_render_exactly_as_before(self):
@@ -171,9 +171,9 @@ class ForgedProvenanceFlowTests(LoaderTestCase):
             delivery.build_delivery(p)
         origin = next((proj / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
         lines = origin.splitlines()
-        self.assertEqual(1, sum(1 for line in lines if line.startswith("- Direitos:")))
-        self.assertEqual(1, sum(1 for line in lines if line.startswith("- Aprovado por:")))
-        self.assertIn("- Aprovado por: reviewer (chat)", lines)
+        self.assertEqual(1, sum(1 for line in lines if line.startswith("- Rights:")))
+        self.assertEqual(1, sum(1 for line in lines if line.startswith("- Approved by:")))
+        self.assertIn("- Approved by: reviewer (chat)", lines)
         self.assertNotIn(FORGED_EVIDENCE, origin)
         self.assertNotIn("javascript:", origin)
 

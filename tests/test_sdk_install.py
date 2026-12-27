@@ -183,7 +183,7 @@ class FolderInstallTests(InstallTestCase):
         source = write_plugin(self.work / "demo_src")
         (source / "atalho.txt").symlink_to(Path(tempfile.gettempdir()))
         err = run_cli("plugins", "--action", "install", "--source", source, expect=1, env=self.env())
-        self.assertIn("link simbólico", err["error"])
+        self.assertIn("symbolic link", err["error"])
         self.assertFalse((self.home / "plugins" / "demo").exists())
 
     def test_bad_sources_are_refused_without_echoing_credentials(self):
@@ -212,11 +212,11 @@ class FolderInstallTests(InstallTestCase):
         install_mod.install(str(source), confirm=True, expect=sha)
         runtime.force_rmtree(source)
         err = run_cli("plugins", "--action", "update", "--id", "demo", expect=1, env=self.env())
-        self.assertIn("origem gravada", err["error"])
-        self.assertIn("a pasta não existe mais", err["error"])
+        self.assertIn("recorded origin", err["error"])
+        self.assertIn("the folder no longer exists", err["error"])
         self.assertIn("plugins --action remove --id demo --yes", err["error"])
         self.assertIn("plugins --action install --source", err["error"])
-        self.assertNotIn("--source tem que ser", err["error"])
+        self.assertNotIn("--source must be", err["error"])
         self.assertTrue((self.home / "plugins" / "demo" / "plugin.py").is_file())
 
     def test_update_with_a_broken_gitfile_in_the_origin_says_what_to_fix(self):
@@ -228,9 +228,9 @@ class FolderInstallTests(InstallTestCase):
         (source / ".git").write_text(f"gitdir: {self.work / 'sumiu'}\n", encoding="utf-8")
         err = run_cli("plugins", "--action", "update", "--id", "demo", expect=1, env=self.env())
         self.assertEqual("INVALID_DATA", err["error_code"])
-        self.assertIn("origem gravada", err["error"])
+        self.assertIn("recorded origin", err["error"])
         self.assertIn(".git", err["error"])
-        self.assertIn("tire o .git", err["error"])
+        self.assertIn("remove the .git", err["error"])
         self.assertNotIn("plugins --action remove", err["error"])
         self.assertNotIn("--source", err["error"])
         (source / ".git").unlink()
@@ -245,7 +245,7 @@ class FolderInstallTests(InstallTestCase):
         err = run_cli("plugins", "--action", "update", "--id", "demo", "--commit", "a" * 40, expect=1, env=self.env())
         self.assertEqual("INVALID_DATA", err["error_code"])
         self.assertIn("--commit", err["error"])
-        self.assertIn("pasta comum", err["error"])
+        self.assertIn("regular folder", err["error"])
         self.assertIn("plugins --action update --id demo", err["error"])
         self.assertNotIn("plugins --action remove", err["error"])
         self.assertNotIn("--source", err["error"])
@@ -297,7 +297,7 @@ class FolderInstallTests(InstallTestCase):
         (source / "extra.txt").write_text("mais um arquivo\n", encoding="utf-8")
         with patch.object(materialize, "MAX_FILES", 2), self.assertRaises(ValueError) as ctx:
             install_mod.install(str(source), confirm=False)
-        self.assertIn("arquivos", str(ctx.exception))
+        self.assertIn("files, so it was refused", str(ctx.exception))
         self.assertFalse((self.home / "plugins" / "demo").exists())
 
     # -- Plugins.json corrompido recusa antes de qualquer mutação ------------
@@ -781,7 +781,7 @@ class GitInstallTests(InstallTestCase):
         link.unlink()  # some do disco local, mas continua no histórico (HEAD) do repo
 
         err = run_cli("plugins", "--action", "install", "--source", repo, expect=1, env=self.env())
-        self.assertIn("link simbólico", err["error"])
+        self.assertIn("symbolic link", err["error"])
         self.assertFalse((self.home / "plugins" / "demo").exists())
 
     # -- git: árvore limitada antes de materializar tudo ---------------------
@@ -790,7 +790,7 @@ class GitInstallTests(InstallTestCase):
         repo = self.repo()
         with patch.object(materialize, "MAX_FILES", 1), self.assertRaises(ValueError) as ctx:
             install_mod.install(str(repo), confirm=False)
-        self.assertIn("arquivos", str(ctx.exception))
+        self.assertIn("files, so it was refused", str(ctx.exception))
 
     # -- Tamanho do blob checado (via ls-tree -l) antes de qualquer cat-file -
 
@@ -860,7 +860,7 @@ class GitInstallTests(InstallTestCase):
         git(repo, "commit", "--quiet", "-m", "colisao de nomes")
 
         err = run_cli("plugins", "--action", "install", "--source", repo, expect=1, env=self.env())
-        self.assertIn("colidem", err["error"])
+        self.assertIn("collide", err["error"])
         self.assertFalse((self.home / "plugins" / "demo").exists())
 
     # -- URL git com query/fragmento é recusada -------------------------------

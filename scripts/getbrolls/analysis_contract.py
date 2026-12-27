@@ -70,7 +70,7 @@ class Invalid(ValueError):  # noqa: N818
 
     def __init__(self, code: str, where: str):
         self.code, self.where = code, where
-        super().__init__(f"{code} em {where}")
+        super().__init__(f"{code} at {where}")
 
     def as_dict(self) -> dict:
         """O problema como `{code, where}`, a forma que `check_doc` devolve."""
@@ -386,7 +386,7 @@ def check_doc(doc, name: str) -> list[dict]:
     campos. `name` fora de `DOCUMENTS` é erro de programação (`ValueError`).
     """
     if name not in DOCUMENTS:
-        raise ValueError(f"Documento de análise desconhecido: {name}")
+        raise ValueError(f"Unknown analysis document: {name}")
     if not isinstance(doc, dict):
         return [Invalid("EXPECTED_OBJECT", "$").as_dict()]
     try:

@@ -224,7 +224,7 @@ class RegisterTests(StoreTestCase):
         self.assertEqual(["aroll/c09.mp4"], [e["path"] for e in self.index()["media"]])
 
     def test_probe_without_ffprobe_is_unavailable_with_a_reason(self):
-        with mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("ffprobe não encontrado")):
+        with mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("ffprobe not found")):
             done = analysis.ensure_media(self.project, "aroll/c01.mp4")
         doc = ac.read_json(self.project, f"analysis/media/{done['media_id']}/media.json")
         self.assertEqual("unavailable", doc["status"])
@@ -396,7 +396,7 @@ class ComponentTests(StoreTestCase):
         with (
             mock.patch.object(analysis, "LOCK_WAIT_S", 0),
             held,
-            self.assertRaisesRegex(ValueError, "Outra gravação em analysis/"),
+            self.assertRaisesRegex(ValueError, "Another write to analysis/"),
         ):
             analysis.write_component(self.project, self.media_id, "transcript", transcript(), producer=PRODUCER)
 
@@ -432,8 +432,8 @@ class CommandTests(StoreTestCase):
     def test_register_of_unreadable_media_exits_1_but_keeps_the_entry(self):
         refused = run_cli("analysis", "--action", "register", "--path", "aroll/c01.mp4", project=self.project, expect=1)
         self.assertEqual("INVALID_DATA", refused["error_code"])
-        self.assertIn("a mídia foi registrada, mas o ffprobe não conseguiu ler:", refused["error"])
-        self.assertIn("confira o arquivo", refused["error"])
+        self.assertIn("The media was registered, but ffprobe could not read it:", refused["error"])
+        self.assertIn("Check the file", refused["error"])
         self.assertEqual(["MEDIA_PROBE_FAILED"], [w["code"] for w in refused["warnings"]])
         entry = self.index()["media"][0]
         self.assertEqual("failed", entry["components"]["media"])
@@ -459,14 +459,14 @@ class CommandTests(StoreTestCase):
             refused = run_cli(
                 "analysis", "--action", "register", "--path", "aroll/c01.mp4", project=self.project, expect=1
             )
-        self.assertIn("Outra gravação em analysis/", refused["error"])
+        self.assertIn("Another write to analysis/", refused["error"])
 
     def test_register_of_a_non_media_file_exits_1(self):
         (self.project / "aroll" / "notas.txt").write_text("texto", encoding="utf-8")
         refused = run_cli(
             "analysis", "--action", "register", "--path", "aroll/notas.txt", project=self.project, expect=1
         )
-        self.assertIn("mídia", refused["error"])
+        self.assertIn("media file", refused["error"])
         self.assertFalse((self.project / "analysis").exists())
 
     def test_check_with_problems_exits_1_and_still_prints_the_report(self):

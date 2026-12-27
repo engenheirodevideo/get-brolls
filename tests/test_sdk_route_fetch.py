@@ -167,7 +167,7 @@ class LicenseConsumedOnceTests(FetchRouteCase):
         for _attempt in range(2):
             with self.assertRaises(OperationError) as caught:
                 self.gb("fetch", "--candidate", ident)
-            self.assertIn("duração", str(caught.exception))
+            self.assertIn("the real duration is shorter", str(caught.exception))
             self.assertEqual(["demo:1"], self.calls_made())
             stored = self.manifest_item(ident)
             self.assertEqual(
@@ -183,6 +183,25 @@ class LicenseConsumedOnceTests(FetchRouteCase):
         )
         self.assertEqual([], sorted((self.project / ".getbrolls-sources").glob("plugin-demo-*")))
         self.assertEqual([], sorted((self.project / "brolls" / "previews").glob("download-*")))
+
+    def test_a_license_stored_in_portuguese_by_an_older_version_is_not_added_again_in_english(self):
+        self.enable()
+        ident = self.gb("search", "--provider", "demo", "--query", "mar")["items"][0]["id"]
+        self.approve_range(ident, 10, 15)
+        with self.assertRaises(OperationError):
+            self.gb("fetch", "--candidate", ident)
+        english = "License recorded by the plugin demo: Standard License #42"
+        portuguese = "Licença registrada pelo plugin demo: Standard License #42"
+        manifest = self.project / "brolls" / "manifest.json"
+        text = manifest.read_text(encoding="utf-8")
+        self.assertEqual(1, text.count(english))
+        manifest.write_text(text.replace(english, portuguese), encoding="utf-8")
+        with self.assertRaises(OperationError):
+            self.gb("fetch", "--candidate", ident)
+        evidence = self.manifest_item(ident)["rights"]["evidence"]
+        self.assertEqual(1, evidence.count(portuguese))
+        self.assertNotIn(english, evidence)
+        self.assertEqual(["demo:1"], self.calls_made())
 
     def test_fetch_cache_is_never_used_as_a_preview_source(self):
         self.enable()
@@ -372,7 +391,7 @@ class FetchStageGuidanceTests(FetchRouteCase):
         self.assertNotIn("--start", msg)
         self.assertEqual([], self.calls_made())
         video = acquisition.fetch_stage_message({"id": "demo:1", "provider": "demo", "media": {"kind": "video"}})
-        self.assertIn("--start INICIO --end FIM --reference-only", video)
+        self.assertIn("--start START --end END --reference-only", video)
 
     def test_route_stage_survives_a_new_segment(self):
         self.enable()

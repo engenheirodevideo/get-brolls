@@ -71,11 +71,11 @@ def parse_pace(value: str) -> tuple[int, int]:
     """`MIN-MAX` segundos entre stems, `N` para pausa fixa, `0` para desabilitar."""
     match = PACE_RE.match((value or "").strip())
     if not match:
-        die(f"--pace deve ser MIN-MAX em segundos ou 0, recebido: {value!r}")
+        die(f"--pace must be MIN-MAX in seconds or 0, got: {value!r}")
     low = int(match.group(1))
     high = int(match.group(2)) if match.group(2) is not None else low
     if low > high:
-        die(f"--pace: o mínimo excede o máximo: {value}")
+        die(f"--pace: the minimum is greater than the maximum: {value}")
     return low, high
 
 
@@ -94,7 +94,7 @@ def run(cmd: list[str], *, quiet: bool = False) -> subprocess.CompletedProcess[s
         )
     except subprocess.CalledProcessError as exc:
         tail = stderr_tail(exc.stderr or "")
-        die(f"{cmd[0]} falhou (exit {exc.returncode}): {tail}")
+        die(f"{cmd[0]} failed (exit {exc.returncode}): {tail}")
         raise  # pragma: no cover - die() sempre levanta
 
 

@@ -65,7 +65,7 @@ class PluginEnvKeysTests(LoaderTestCase):
         path = self.env_file("BANCO_HTTP_TOKEN=x\nNAO_DECLARADA=1\n")
         with patch.dict(os.environ, {}), self.assertRaises(ValueError) as caught:
             env_loader.load_env(path)
-        self.assertIn("variável desconhecida na linha 2: NAO_DECLARADA", str(caught.exception))
+        self.assertIn("unknown variable on line 2: NAO_DECLARADA", str(caught.exception))
         err = run_cli("--env-file", str(path), "providers", expect=1, env={"GB_HOME": str(self.home)})
         self.assertIn("NAO_DECLARADA", err["error"])
 
@@ -98,7 +98,7 @@ class PluginEnvKeysTests(LoaderTestCase):
                 with patch.dict(os.environ, {}), self.assertRaises(ValueError) as caught:
                     env_loader.load_env(path)
                 self.assertIn(key, str(caught.exception))
-                self.assertIn("espaço de nomes", str(caught.exception))
+                self.assertIn("namespace", str(caught.exception))
         path = self.env_file("BANCO_HTTP_TOKEN=ok\nOUTRO_TOKEN=y\n")
         with patch.dict(os.environ, {}):
             env_loader.load_env(path)
@@ -165,8 +165,8 @@ class PluginEnvKeysTests(LoaderTestCase):
             env_loader.load_env(path)
         message = str(caught.exception)
         self.assertIn("banco_http", message)
-        self.assertIn("Tire a linha do .env", message)
-        self.assertIn("reinstale", message)
+        self.assertIn("Remove the line from .env", message)
+        self.assertIn("reinstall", message)
 
     def test_enable_preview_warns_about_core_and_foreign_keys(self):
 
@@ -175,12 +175,12 @@ class PluginEnvKeysTests(LoaderTestCase):
         self.declare("GB_HOME", "PASTA_LOCAL_DIR", "HTTPS_PROXY")
         warnings = loader.enable("banco_http", confirm=False)["plugin"]["warnings"]
         joined = "\n".join(warnings)
-        self.assertIn("GB_HOME, uma variável do core do getbrolls:", joined)
-        self.assertIn("PASTA_LOCAL_DIR, do espaço de nomes do plugin pasta_local", joined)
-        self.assertIn("HTTPS_PROXY, uma variável que ferramentas do sistema leem", joined)
+        self.assertIn("GB_HOME, a variable of the getbrolls core:", joined)
+        self.assertIn("PASTA_LOCAL_DIR, from the namespace of the plugin pasta_local", joined)
+        self.assertIn("HTTPS_PROXY, a variable that system tools read", joined)
         # Do lado do pasta_local, o aviso é o de invasão do próprio espaço de nomes.
         self.assertEqual(
-            ["O plugin instalado banco_http pede PASTA_LOCAL_DIR"],
+            ["The installed plugin banco_http asks for PASTA_LOCAL_DIR"],
             [w.split(",")[0] for w in loader.enable("pasta_local", confirm=False)["plugin"]["warnings"]],
         )
 
@@ -277,7 +277,7 @@ class PluginEnvNeverExportedTests(LoaderTestCase):
         self.plugin("banco_http", ["BANCO_HTTP_TOKEN"])
         for plugin_id, key in (("xdg", "XDG_CONFIG_HOME"), ("openssl", "OPENSSL_CONF")):
             warnings = "\n".join(loader.enable(plugin_id, confirm=False)["plugin"]["warnings"])
-            self.assertIn(f"{key}, uma variável que ferramentas do sistema leem", warnings)
+            self.assertIn(f"{key}, a variable that system tools read", warnings)
         self.assertNotIn("warnings", loader.enable("banco_http", confirm=False)["plugin"])
         path = self.work / ".env"
         path.write_text("XDG_CONFIG_HOME=/x\n", encoding="utf-8")
@@ -298,16 +298,16 @@ class NamespaceSquattingTests(LoaderTestCase):
         loader.enable("banco_http", confirm=True)
         self.plugin("banco", ["BANCO_HTTP_TOKEN"])
         warnings = "\n".join(loader.enable("banco", confirm=False)["plugin"]["warnings"])
-        self.assertIn("BANCO_HTTP_TOKEN, do espaço de nomes do plugin banco_http", warnings)
+        self.assertIn("BANCO_HTTP_TOKEN, from the namespace of the plugin banco_http", warnings)
         again = "\n".join(loader.enable("banco_http", confirm=False)["plugin"]["warnings"])
-        self.assertIn("O plugin instalado banco pede BANCO_HTTP_TOKEN", again)
+        self.assertIn("The installed plugin banco asks for BANCO_HTTP_TOKEN", again)
 
     def test_squatter_installed_first(self):
 
         self.plugin("banco", ["BANCO_HTTP_TOKEN"])
         self.plugin("banco_http", ["BANCO_HTTP_TOKEN"])
         warnings = "\n".join(loader.enable("banco_http", confirm=False)["plugin"]["warnings"])
-        self.assertIn("O plugin instalado banco pede BANCO_HTTP_TOKEN", warnings)
+        self.assertIn("The installed plugin banco asks for BANCO_HTTP_TOKEN", warnings)
 
 
 if __name__ == "__main__":

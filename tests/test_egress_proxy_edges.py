@@ -116,7 +116,7 @@ class ConnectTests(unittest.TestCase):
     def test_no_address_at_all_is_an_os_error_without_any_socket(self):
         with self.assertRaises(OSError) as caught:
             self.connect_with([AssertionError("abriu socket sem endereço")], [])
-        self.assertEqual("sem endereço", str(caught.exception))
+        self.assertEqual("no address", str(caught.exception))
 
 
 class _Wrapped:

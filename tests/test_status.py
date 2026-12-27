@@ -146,14 +146,14 @@ class StatusCommandTests(unittest.TestCase):
             # `line/stages/next` continuam na frente; `do` e `brief` são aditivos.
             self.assertEqual(["line", "stages", "next"], list(summary)[:3])
             self.assertLessEqual({"line", "stages", "next", "do", "brief"}, set(summary))
-            self.assertIn("candidatos encontrados", summary["line"])
+            self.assertIn("candidates found", summary["line"])
             self.assertEqual(
                 [plural for _, _, plural in STATUS_STAGES],
                 [stage["stage"] for stage in summary["stages"]],
             )
             # O item `d` tem prévia e ninguém decidiu: a decisão humana ganha do
             # degrau de gerar mais prévia para quem sobrou sem quadro.
-            self.assertIn("decisão humana", summary["next"])
+            self.assertIn("human decision", summary["next"])
             # Sem BRIEF.md e com prévia esperando decisão, `do` segue a mesma regra de
             # `next`: a decisão humana pendente ganha (o brief só lidera antes da
             # primeira prévia), e `summary["brief"]` fica None.
@@ -256,7 +256,7 @@ class StatusCommandTests(unittest.TestCase):
             ),
         )
         self.assertIn(
-            "completo",
+            "All done",
             status_next(
                 {
                     **base,
@@ -277,7 +277,7 @@ class StatusCommandTests(unittest.TestCase):
             payload = self.call("status", "--project", tmp)
             self.assertNotIn("local:a", payload["stages"]["pending"])
             self.assertEqual(["local:d"], payload["stages"]["pending"])
-            self.assertIn("decisão humana", payload["summary"]["next"])
+            self.assertIn("human decision", payload["summary"]["next"])
 
     def test_a_storyboard_without_previews_is_reported_as_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -291,7 +291,7 @@ class StatusCommandTests(unittest.TestCase):
                 [w["code"] for w in reviewed.get("warnings", [])],
             )
             payload = self.call("status", "--project", tmp)
-            self.assertTrue(any("Storyboard vazio" in w for w in payload["summary"]["warnings"]))
+            self.assertTrue(any("Empty Storyboard" in w for w in payload["summary"]["warnings"]))
 
     def test_a_fully_delivered_project_reports_the_flow_as_complete(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -312,7 +312,7 @@ class StatusCommandTests(unittest.TestCase):
             out["state"] = "rejected"
             ledger.save_many("fixture", [ledger.add(done), ledger.add(out)])
             payload = self.call("status", "--project", tmp)
-            self.assertIn("completo", payload["summary"]["next"])
+            self.assertIn("All done", payload["summary"]["next"])
 
     def test_a_finished_delivery_is_not_undone_by_an_undecided_candidate(self):
         """Regressão: `do` mandava inspecionar um descarte depois da entrega."""
@@ -332,11 +332,11 @@ class StatusCommandTests(unittest.TestCase):
             leftover["source_url"] = "https://www.youtube.com/watch?v=descartadoXY"
             ledger.save_many("fixture", [ledger.add(done), ledger.add(leftover)])
             payload = self.call("status", "--project", tmp)
-            self.assertIn("completo", payload["summary"]["next"])
+            self.assertIn("All done", payload["summary"]["next"])
             # O descarte vira aparte com a saída dita, nunca o próximo passo.
-            self.assertIn("1 candidato sem decisão", payload["summary"]["next"])
+            self.assertIn("1 candidate was left without a decision", payload["summary"]["next"])
             self.assertIn("reject", payload["summary"]["next"])
-            self.assertNotIn("prévia", payload["summary"]["next"])
+            self.assertNotIn("preview", payload["summary"]["next"])
 
     def test_a_partial_approval_does_not_close_the_flow(self):
         """Aprovar 2 de 5 e entregar não é "acabou": 3 prévias seguem sem decisão."""
@@ -362,10 +362,10 @@ class StatusCommandTests(unittest.TestCase):
                 items.append(waiting)
             ledger.save_many("fixture", [ledger.add(item) for item in items])
             payload = self.call("status", "--project", tmp)
-            self.assertNotIn("completo", payload["summary"]["next"])
-            self.assertIn("decisão humana", payload["summary"]["next"])
+            self.assertNotIn("All done", payload["summary"]["next"])
+            self.assertIn("human decision", payload["summary"]["next"])
             self.assertEqual(
-                3, next(s["count"] for s in payload["summary"]["stages"] if s["stage"] == "decisões pendentes")
+                3, next(s["count"] for s in payload["summary"]["stages"] if s["stage"] == "decisions pending")
             )
 
     def test_a_decision_waiting_on_the_human_outranks_more_previews(self):
@@ -379,8 +379,8 @@ class StatusCommandTests(unittest.TestCase):
             leftover["source_url"] = "https://www.youtube.com/watch?v=semquadroXY"
             ledger.save_many("fixture", [ledger.add(waiting), ledger.add(leftover)])
             payload = self.call("status", "--project", tmp)
-            self.assertIn("decisão humana", payload["summary"]["next"])
-            self.assertNotIn("Gere prévias", payload["summary"]["next"])
+            self.assertIn("human decision", payload["summary"]["next"])
+            self.assertNotIn("Generate previews", payload["summary"]["next"])
 
     def test_status_never_writes_to_the_project(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -404,7 +404,7 @@ class StatusCommandTests(unittest.TestCase):
             before = snapshot(root)
             payload = self.call("status", "--project", tmp)
             self.assertEqual("pending", payload["journal"]["recovered_write"])
-            self.assertIn("gravação interrompida", payload["summary"]["line"])
+            self.assertIn("interrupted write", payload["summary"]["line"])
             self.assertTrue(pending.is_file(), "status concluiu a transação pendente")
             self.assertEqual(before, snapshot(root))
             self.assertEqual(4, payload["counts"]["candidates"])
@@ -420,8 +420,8 @@ class StatusCommandTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(1, done.returncode, done.stdout)
-            self.assertIn("Projeto não encontrado", done.stderr)
-            self.assertIn("nenhum arquivo foi criado", done.stderr)
+            self.assertIn("Project not found", done.stderr)
+            self.assertIn("no file was created", done.stderr)
             self.assertEqual([], list(Path(tmp).iterdir()), "status criou arquivos")
 
     def test_status_answers_while_another_command_holds_the_lock(self):
@@ -462,7 +462,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertIsNone(payload["rules_error"])
             pending = {item["id"]: item["format_pending"] for item in payload["items"]}
             self.assertEqual({"local:a": True, "local:b": True, "local:c": False, "local:d": True}, pending)
-            self.assertIn("regras editoriais mudaram", payload["summary"]["next"])
+            self.assertIn("editorial rules changed", payload["summary"]["next"])
 
     def test_a_rejected_item_is_not_an_approval_the_format_change_invalidates(self):
         """A troca de formato só realinha o item rejeitado: o `status` não pede decisão sobre ele."""
@@ -480,7 +480,7 @@ class StatusCommandTests(unittest.TestCase):
             self.assertEqual(0, payload["format_pending"])
             self.assertFalse(payload["items"][0]["format_pending"])
             self.assertNotEqual("format", payload["summary"]["do"]["step"])
-            self.assertNotIn("invalidará", payload["summary"]["next"])
+            self.assertNotIn("will invalidate", payload["summary"]["next"])
 
     def test_status_reports_broken_rules_instead_of_failing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -582,8 +582,8 @@ class ProgressSummaryTests(unittest.TestCase):
         enriched = with_summary("search", result)
         self.assertEqual(result, {k: v for k, v in enriched.items() if k != "summary"})
         self.assertNotIn("summary", result, "o resultado original não pode ser mutado")
-        self.assertIn("1 registrado", enriched["summary"]["line"])
-        self.assertIn("2 excluídos pelas regras", enriched["summary"]["line"])
+        self.assertIn("1 recorded", enriched["summary"]["line"])
+        self.assertIn("2 left out by the rules", enriched["summary"]["line"])
 
     def test_summary_lines_describe_verb_object_and_result(self):
         lines = {
@@ -596,11 +596,11 @@ class ProgressSummaryTests(unittest.TestCase):
             "permit": with_summary("permit", {"id": "local:a", "rights": {"status": "permitted"}})["summary"]["line"],
             "import-review": with_summary("import-review", {"imported": 3, "by": "reviewer"})["summary"]["line"],
         }
-        self.assertIn("Gerei a prévia de local:a", lines["preview"])
+        self.assertIn("Generated the preview of local:a", lines["preview"])
         self.assertIn("clips/a.mp4", lines["fetch"])
-        self.assertIn("2 arquivos coletados", lines["verify"])
+        self.assertIn("2 collected files", lines["verify"])
         self.assertIn("permitted", lines["permit"])
-        self.assertIn("3 decisões", lines["import-review"])
+        self.assertIn("3 decisions", lines["import-review"])
 
     def test_unknown_and_already_summarised_results_are_untouched(self):
         self.assertEqual({"a": 1}, with_summary("doctor", {"a": 1}))
@@ -609,34 +609,34 @@ class ProgressSummaryTests(unittest.TestCase):
     def test_search_summary_keeps_the_provider_note(self):
         enriched = with_summary(
             "search",
-            {"items": [], "errors": [], "note": "APIs atuais pesquisam vídeos."},
+            {"items": [], "errors": [], "note": "The current APIs search for videos."},
         )
-        self.assertIn("0 registrados", enriched["summary"]["line"])
-        self.assertIn("APIs atuais pesquisam vídeos.", enriched["summary"]["line"])
+        self.assertIn("0 recorded", enriched["summary"]["line"])
+        self.assertIn("The current APIs search for videos.", enriched["summary"]["line"])
 
     def test_reference_only_preview_says_it_generated_static_reference(self):
         line = with_summary(
             "preview",
             {"id": "local:a", "state": "reference_only", "approval": {"status": "pending"}},
         )["summary"]["line"]
-        self.assertIn("somente a referência estática", line)
+        self.assertIn("only the still reference", line)
 
     def test_singular_and_plural_agree_with_the_counts(self):
         self.assertIn(
-            "1 arquivo coletado: íntegro e decodificável",
+            "1 collected file: intact and playable",
             with_summary("verify", {"verified": [], "count": 1})["summary"]["line"],
         )
         self.assertIn(
-            "2 arquivos coletados: íntegros e decodificáveis",
+            "2 collected files: all intact and playable",
             with_summary("verify", {"verified": [], "count": 2})["summary"]["line"],
         )
         line = FLOW_SUMMARIES["status"]({"counts": {"candidates": 1, "previews": 2}})
-        self.assertIn("1 candidato encontrado", line)
-        self.assertIn("2 prévias geradas", line)
+        self.assertIn("1 candidate found", line)
+        self.assertIn("2 previews generated", line)
 
     def test_approve_and_reject_have_their_own_summary(self):
         self.assertIn(
-            "Registrei a aprovação humana de local:a",
+            "Recorded the human approval of local:a",
             with_summary(
                 "approve",
                 {"id": "local:a", "state": "approved", "approval": {"by": "reviewer"}},
@@ -644,7 +644,7 @@ class ProgressSummaryTests(unittest.TestCase):
         )
         rejected = with_summary("reject", {"id": "local:a", "state": "rejected"})["summary"]
         assert isinstance(rejected, dict)
-        self.assertIn("Rejeitei local:a", rejected["line"])
+        self.assertIn("Rejected local:a", rejected["line"])
 
 
 class EverySummaryIsAnObjectWithALine(unittest.TestCase):
@@ -780,13 +780,13 @@ class StepCandidateTests(unittest.TestCase):
 class SummaryNextFollowsDo(unittest.TestCase):
     """`summary.next` e `summary.do` são o mesmo degrau: a pessoa nunca ouve dois passos."""
 
-    # O que o texto de `next` cita em cada degrau; fora de `done`, nunca "Fluxo completo".
+    # O que o texto de `next` cita em cada degrau; fora de `done`, nunca "All done".
     PHRASES: ClassVar = {
         **LADDER_PHRASES,
         "inspect": "inspect",
         "init-brief": "BRIEF.md",
         "brief-invalid": "BRIEF.md",
-        "format": "regras editoriais",
+        "format": "editorial rules",
         "brief-search": "abertura",
     }
 
@@ -799,7 +799,7 @@ class SummaryNextFollowsDo(unittest.TestCase):
             delivery.build_delivery(tmp)
             summary = run_cli(self, "status", "--project", tmp)["summary"]
         self.assertEqual("brief-search", summary["do"]["step"])
-        self.assertNotIn("Fluxo completo", summary["next"])
+        self.assertNotIn("All done", summary["next"])
         self.assertIn("reacao-publico", summary["next"])
 
     def test_every_ladder_rung_reads_the_same_in_next(self):
@@ -810,7 +810,7 @@ class SummaryNextFollowsDo(unittest.TestCase):
                 text = summary_next(do, state)
                 self.assertIn(self.PHRASES[step].lower(), text.lower(), (step, text))
                 if step != "done":
-                    self.assertNotIn("Fluxo completo", text)
+                    self.assertNotIn("All done", text)
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ class ManifestEntriesTests(TmpCase):
         self.assertEqual("unknown", inst.origin)
         with self.assertRaises(DataRootError) as caught:
             paths.manifest_entries(inst)
-        self.assertIn("não estão junto do pacote", str(caught.exception))
+        self.assertIn("are not next to the package", str(caught.exception))
         self.assertNotIn(str(self.tmp), str(caught.exception))
 
 

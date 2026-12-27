@@ -70,7 +70,7 @@ class CommitPinTests(InstallTestCase):
         git(repo, "tag", "dupla", self.tip)
         with self.assertRaises(ValueError) as context:
             install_mod.install(str(repo), confirm=False, ref="dupla")
-        self.assertIn("ambígua", str(context.exception))
+        self.assertIn("ambiguous", str(context.exception))
         self.assertIn("refs/heads/dupla", str(context.exception))
         preview = install_mod.install(str(repo), confirm=False, ref="refs/heads/dupla")
         self.assertEqual(self.first, preview["plugin"]["commit"])
@@ -79,7 +79,7 @@ class CommitPinTests(InstallTestCase):
         repo = self.repo()
         with self.assertRaises(ValueError) as context:
             install_mod.install(str(repo), confirm=False, ref="nao-existe")
-        self.assertIn("não existe", str(context.exception))
+        self.assertIn("does not exist at the origin", str(context.exception))
         self.assertEqual([], self.leftover_staging())
 
     def test_abbreviated_or_uppercase_commit_is_refused(self):
@@ -94,7 +94,7 @@ class CommitPinTests(InstallTestCase):
         repo = self.repo()
         with self.assertRaises(ValueError) as context:
             install_mod.install(str(repo), confirm=False, commit="0" * 40)
-        self.assertIn("não encontrado na origem", str(context.exception))
+        self.assertIn("not found at the origin", str(context.exception))
         self.assertFalse((self.home / "plugins" / "demo").exists())
         self.assertEqual([], self.leftover_staging())
 
@@ -113,20 +113,20 @@ class CommitPinTests(InstallTestCase):
 
     def test_local_git_folder_installs_committed_tree_and_warns(self):
         repo = self.repo()
-        (repo / "plugin.py").write_text(PLUGIN_CODE + "\n# não commitado\n", encoding="utf-8")
+        (repo / "plugin.py").write_text(PLUGIN_CODE + "\n# not committed\n", encoding="utf-8")
         preview = install_mod.install(str(repo), confirm=False)
         self.assertEqual(self.tip, preview["plugin"]["commit"])
-        warning = next(w for w in preview["plugin"]["warnings"] if "repositório git" in w)
+        warning = next(w for w in preview["plugin"]["warnings"] if "git repository" in w)
         self.assertIn(self.tip[:12], warning)
-        self.assertIn("não foi commitado", warning)
+        self.assertIn("was not committed", warning)
         install_mod.install(str(repo), confirm=True, expect=preview["plugin"]["sha256"])
         installed = (self.home / "plugins" / "demo" / "plugin.py").read_text(encoding="utf-8")
-        self.assertNotIn("não commitado", installed)
+        self.assertNotIn("not committed", installed)
 
     def test_pinned_commit_has_no_working_tree_warning(self):
         repo = self.repo()
         preview = install_mod.install(str(repo), confirm=False, commit=self.first)
-        self.assertFalse(any("árvore de trabalho" in w for w in preview["plugin"].get("warnings", [])))
+        self.assertFalse(any("working tree" in w for w in preview["plugin"].get("warnings", [])))
 
     def test_bare_repository_folder_is_a_git_origin(self):
         repo = self.repo()
@@ -145,7 +145,7 @@ class CommitPinTests(InstallTestCase):
             if args[0] == "fetch":
                 calls.append(args[-1])
                 if args[-1] in (self.first, self.tip):
-                    raise ValueError("git falhou (exit 128): Server does not allow request for unadvertised object")
+                    raise ValueError("git failed (exit 128): Server does not allow request for unadvertised object")
             return real(args, **kwargs)
 
         with patch.object(git_source, "git_text", side_effect=refuse_fetch_by_sha):
@@ -155,8 +155,8 @@ class CommitPinTests(InstallTestCase):
             # O commit pedido não é a ponta da ref: sem fetch por sha, recusa claramente.
             with self.assertRaises(ValueError) as context:
                 install_mod.install(str(repo), confirm=False, commit=self.first)
-        self.assertIn("não encontrado na origem", str(context.exception))
-        self.assertIn("ponta de HEAD", str(context.exception))
+        self.assertIn("not found at the origin", str(context.exception))
+        self.assertIn("the tip of HEAD", str(context.exception))
         self.assertEqual([], self.leftover_staging())
 
     def test_git_hardening_flags_are_on_every_git_call(self):
@@ -291,7 +291,7 @@ class UpdateFromOriginTests(InstallTestCase):
         self.install_at(folder)
         with self.assertRaises(ValueError) as context:
             install_mod.update("demo", confirm=False, commit="0" * 40)
-        self.assertIn("repositório git", str(context.exception))
+        self.assertIn("git repository", str(context.exception))
 
     def test_verify_hook_failure_leaves_no_staging(self):
         repo = self.repo()

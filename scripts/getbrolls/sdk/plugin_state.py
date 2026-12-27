@@ -74,10 +74,10 @@ def read_state():
         data = json_read.read(path, max_bytes=STATE_MAX_BYTES)
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
-            raise OSError(errno.EINVAL, "não é um arquivo comum", str(path)) from None
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         data = None
     shown = _paths.gb_home_label(path) or str(path)
-    invalid = f"plugins.json inválido em {shown}. Corrija ou apague o arquivo para recomeçar sem plugins."
+    invalid = f"plugins.json is not valid at {shown}. Fix or delete the file to start again without plugins."
     if isinstance(data, dict):
         version = versioning.read_schema(
             data, STATE_FAMILY, schemas.version(STATE_SCHEMA), label="plugins.json", invalid=invalid

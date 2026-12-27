@@ -5,11 +5,11 @@
   const key = "getbrolls-v2:" + data.project;
   const STATES = ["pending", "approved", "changes", "rejected", "alternative"];
   const LABELS = {
-    pending: "Pendente",
-    approved: "Aprovado",
-    changes: "Pedi ajuste",
-    rejected: "Não serve",
-    alternative: "Pedi outro vídeo",
+    pending: "Pending",
+    approved: "Approved",
+    changes: "Changes requested",
+    rejected: "Rejected",
+    alternative: "Another video requested",
   };
   let saved = {};
   let available = true;
@@ -44,7 +44,7 @@
   const summary = document.createElement("div");
   summary.className = "review-summary";
   summary.innerHTML =
-    '<div class="review-progress" role="progressbar" aria-label="Trechos decididos" aria-valuemin="0"><span></span></div><p data-summary></p><p class="last-decision"><span role="status"></span><button type="button" id="undo-decision" aria-keyshortcuts="Z" hidden>Desfazer</button></p><div class="summary-actions"><button type="button" id="next-pending">Próximo pendente →</button><button type="button" id="export-review" title="Baixa um arquivo com tudo o que você decidiu. É o que você manda de volta pro agente.">Salvar decisões</button><button type="button" id="print-review">Imprimir / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
+    '<div class="review-progress" role="progressbar" aria-label="Shots decided" aria-valuemin="0"><span></span></div><p data-summary></p><p class="last-decision"><span role="status"></span><button type="button" id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button></p><div class="summary-actions"><button type="button" id="next-pending">Next pending →</button><button type="button" id="export-review" title="Saves a file with everything you decided. It is what goes back to your agent.">Save decisions</button><button type="button" id="print-review">Print / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
   document.querySelector(".review-toolbar")?.remove();
   viewer.before(summary);
   const lastText = summary.querySelector(".last-decision [role=status]"),
@@ -74,11 +74,11 @@
     const quick = document.createElement("div");
     quick.className = "card-actions";
     quick.setAttribute("role", "group");
-    quick.setAttribute("aria-label", `Decidir: ${data.items[i].title}`);
+    quick.setAttribute("aria-label", `Decide: ${data.items[i].title}`);
     for (const [state, label, path] of [
-      ["rejected", "Reprovar", "m6.5 6.5 11 11m0-11-11 11"],
-      ["changes", "Pedir ajuste", "M5 19h3L18.5 8.5l-3-3L5 16zM13.5 7.5l3 3"],
-      ["approved", "Aprovar", "m5 12.5 4.5 4.5L19 7.5"],
+      ["rejected", "Reject", "m6.5 6.5 11 11m0-11-11 11"],
+      ["changes", "Ask for changes", "M5 19h3L18.5 8.5l-3-3L5 16zM13.5 7.5l3 3"],
+      ["approved", "Approve", "m5 12.5 4.5 4.5L19 7.5"],
     ]) {
       const button = document.createElement("button");
       button.type = "button";
@@ -94,7 +94,7 @@
   const pendingOnly = document.querySelector("#pending-only");
   const galleryEmpty = document.createElement("p");
   galleryEmpty.className = "gallery-empty";
-  galleryEmpty.textContent = "Nenhum trecho pendente.";
+  galleryEmpty.textContent = "No pending shots.";
   galleryEmpty.hidden = true;
   document.querySelector(".gallery")?.append(galleryEmpty);
 
@@ -175,10 +175,10 @@
       done = c.total - c.pending;
     const plural = (n, one, many) => (n ? ` · ${n} ${n === 1 ? one : many}` : "");
     const text =
-      `${done} de ${c.total} ${c.total === 1 ? "decidido" : "decididos"}` +
-      plural(c.approved, "aprovado", "aprovados") +
-      plural(c.changes, "com ajuste", "com ajuste") +
-      plural(c.rejected, "reprovado", "reprovados");
+      `${done} of ${c.total} ${c.total === 1 ? "decided" : "decided"}` +
+      plural(c.approved, "approved", "approved") +
+      plural(c.changes, "with changes", "with changes") +
+      plural(c.rejected, "rejected", "rejected");
     galleryEmpty.hidden = !pendingOnly?.checked || c.pending > 0;
     const bar = summary.querySelector(".review-progress");
     bar.setAttribute("aria-valuemax", String(c.total));
@@ -201,9 +201,9 @@
       (el) =>
         (el.textContent = available
           ? counts().pending === 0
-            ? "Tudo decidido. Clique em “Salvar decisões” e volte à conversa."
-            : "Suas escolhas ficam guardadas nesta aba. Clique em “Salvar decisões” quando terminar."
-          : "Esta aba não consegue guardar suas escolhas. Clique em “Salvar decisões” assim que terminar."),
+            ? "Everything is decided. Click “Save decisions” and go back to the chat."
+            : "Your choices are kept in this tab. Click “Save decisions” when you finish."
+          : "This tab cannot keep your choices. Click “Save decisions” as soon as you finish."),
     );
     paintGallery();
     paintPlayer();
@@ -301,7 +301,7 @@
         control.innerHTML = playing
           ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg>'
           : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
-        const label = playing ? "Pausar GIF" : "Reproduzir GIF";
+        const label = playing ? "Pause GIF" : "Play GIF";
         control.title = label;
         control.setAttribute("aria-label", label);
       };
@@ -321,7 +321,7 @@
     slot.replaceChildren(panel);
     const position = document.createElement("span");
     position.className = "position";
-    position.textContent = `${Number(select.value) + 1} de ${data.items.length}`;
+    position.textContent = `${Number(select.value) + 1} of ${data.items.length}`;
     panel.querySelector("h2").append(" ", position);
     const item = current(),
       d = decisions[item.id];
@@ -345,7 +345,7 @@
       wantOther.hidden = !asking;
       other.hidden = !(asking && alternative.checked);
       toggle.setAttribute("aria-expanded", String(open));
-      toggle.textContent = open ? "Fechar comentário" : comment.value ? "Ver comentário" : "Comentar";
+      toggle.textContent = open ? "Close comment" : comment.value ? "View comment" : "Comment";
     }
     function checkComment() {
       // Validação na hora: o bloqueio aparece onde a pessoa escreve, não no fim —
@@ -354,8 +354,8 @@
       const empty = !comment.value.trim();
       confirm.disabled = empty;
       confirm.textContent =
-        wanted() === "changes" ? "Confirmar pedido de ajuste" : "Confirmar: procure outro vídeo";
-      if (empty) status.textContent = "Me conta em uma linha o que você queria.";
+        wanted() === "changes" ? "Confirm the change request" : "Confirm: find another video";
+      if (empty) status.textContent = "Say in one line what you wanted.";
       else if (pending) status.textContent = "";
       else paint();
     }
@@ -363,7 +363,7 @@
       panel.querySelectorAll("[data-decision]").forEach((b) =>
         b.setAttribute("aria-pressed", String(pressed(b.dataset.decision, d.state))),
       );
-      status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · guardado nesta aba" : "");
+      status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · kept in this tab" : "");
     }
     toggle.onclick = () => {
       pending = null;
@@ -413,7 +413,7 @@
     });
     confirm.onclick = () => {
       if (!comment.value.trim()) {
-        status.textContent = "Me conta em uma linha o que você queria.";
+        status.textContent = "Say in one line what you wanted.";
         comment.focus();
         return;
       }
@@ -488,7 +488,7 @@
       document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
     for (const d of Object.values(decisions)) {
       if (["changes", "alternative"].includes(d.state) && !d.comment.trim()) {
-        note("Falta dizer o que mudar em um dos trechos. Abra o trecho e escreva uma linha.");
+        note("One shot still needs a note on what to change. Open it and write one line.");
         return;
       }
       if (d.suggestion) {
@@ -508,7 +508,7 @@
             !/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname);
         } catch {}
         if (!valid) {
-          note("O link de outro vídeo precisa ser um endereço https público, sem senha nem código de acesso. Corrija ou apague o link.");
+          note("The link to another video must be a public https address, with no password or access code. Fix the link or delete it.");
           return;
         }
       }
@@ -522,7 +522,7 @@
     if (save && save.url && save.token) {
       // Servido por `gb.py serve`: as decisões vão direto para dentro do projeto,
       // sem passar pela pasta de Downloads nem depender de a pessoa achar o arquivo.
-      note("Salvando no projeto…");
+      note("Saving to the project…");
       fetch(save.url, {
         method: "POST",
         headers: { "Content-Type": "application/json", [save.header]: save.token },
@@ -541,9 +541,9 @@
         .then((answer) => {
           note("");
           announce(
-            "Decisões salvas no projeto (" +
+            "Decisions saved in the project (" +
               answer.name +
-              "). É só voltar à conversa e dizer “salvei”.",
+              "). Go back to the chat and say “saved”.",
             answer.path,
           );
         })
@@ -552,8 +552,8 @@
           // vem depois, porque o download limpa o aviso ao terminar; o motivo só aparece
           // quando foi o servidor que o deu (um erro de rede do navegador não tem `reason`).
           download(result);
-          const fallback = "Não consegui salvar no projeto; baixei o arquivo em vez disso.";
-          note(error.reason ? fallback + " Motivo: " + error.reason : fallback);
+          const fallback = "Could not save to the project, so the file was downloaded instead.";
+          note(error.reason ? fallback + " Reason: " + error.reason : fallback);
         });
       return;
     }
@@ -572,8 +572,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     // O maior buraco da jornada era aqui: a página acabava e ninguém dizia pra voltar.
     announce(
-      "Decisões salvas em getbrolls-review.json (na sua pasta de Downloads). " +
-        "Agora volte à conversa e diga onde salvou.",
+      "Decisions saved to getbrolls-review.json (in your Downloads folder). " +
+        "Now go back to the chat and say where you saved it.",
       "getbrolls-review.json",
     );
     note("");
@@ -590,11 +590,11 @@
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "copy-path";
-    copy.textContent = "Copiar caminho";
-    copy.title = "Copia o caminho do arquivo de decisões para você colar na conversa.";
+    copy.textContent = "Copy path";
+    copy.title = "Copies the path of the decisions file so you can paste it in the chat.";
     copy.onclick = () =>
       navigator.clipboard.writeText(path).then(
-        () => (copy.textContent = "Caminho copiado"),
+        () => (copy.textContent = "Path copied"),
         () => (copy.textContent = path),
       );
     done.append(" ", copy);
@@ -618,17 +618,17 @@
       const d = decisions[item.id];
       for (const text of [
         item.asset_type && item.asset_type !== "video"
-          ? `Imagem estática${item.captured_at ? " · Capturada em " + item.captured_at : ""}`
+          ? `Still image${item.captured_at ? " · Captured on " + item.captured_at : ""}`
           : item.segment.start_s === null
-            ? "Intervalo a definir"
-            : `Trecho: ${item.segment.start_s}–${item.segment.end_s} s`,
-        item.source ? "Fonte: " + item.source : "Arquivo local",
-        item.creator ? "Autor: " + item.creator : "",
-        item.narration ? "Fala: “" + item.narration + "”" : "",
-        item.collection_reason ? "Coleta: " + item.collection_reason : "",
-        "Revisão: " + LABELS[d.state],
-        d.comment ? "Comentário: " + d.comment : "",
-        d.suggestion ? "Sugestão: " + d.suggestion : "",
+            ? "Range not set yet"
+            : `Range: ${item.segment.start_s}–${item.segment.end_s} s`,
+        item.source ? "Source: " + item.source : "Local file",
+        item.creator ? "Creator: " + item.creator : "",
+        item.narration ? "Script line: “" + item.narration + "”" : "",
+        item.collection_reason ? "Why this one: " + item.collection_reason : "",
+        "Review: " + LABELS[d.state],
+        d.comment ? "Comment: " + d.comment : "",
+        d.suggestion ? "Suggestion: " + d.suggestion : "",
       ].filter(Boolean)) {
         const p = document.createElement("p");
         p.textContent = text;

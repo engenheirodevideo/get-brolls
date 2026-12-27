@@ -47,9 +47,7 @@ def sample_plan():
     except (OSError, ValueError):
         root = _paths.data_root()
         shown = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
-        raise ValueError(
-            f"Não consegui ler o plano de exemplo {shown} do getbrolls. {_paths.data_repair_hint()}"
-        ) from None
+        raise ValueError(f"Could not read the sample plan {shown} of getbrolls. {_paths.data_repair_hint()}") from None
     return {**plan, "getbrolls_version": __version__}
 
 
@@ -72,29 +70,29 @@ def _shown(text):
 def _check_path(path, where):
     """Caminho POSIX relativo, curto, com cada pedaço sendo um nome de arquivo simples."""
     if type(path) is not str or not path:
-        raise ExportValidationError(f"{where}: o caminho tem que ser texto não vazio.")
+        raise ExportValidationError(f"{where}: the path must be non-empty text.")
     if len(path) > PATH_MAX_CHARS:
-        raise ExportValidationError(f"{where}: caminho com mais de {PATH_MAX_CHARS} caracteres.")
+        raise ExportValidationError(f"{where}: the path has more than {PATH_MAX_CHARS} characters.")
     if "\\" in path or path.startswith("/"):
-        raise ExportValidationError(f"{where}: {_shown(path)} tem que ser relativo, com / como separador.")
+        raise ExportValidationError(f"{where}: {_shown(path)} must be relative, with / as the separator.")
     segments = path.split("/")
     if len(segments) > PATH_MAX_SEGMENTS:
-        raise ExportValidationError(f"{where}: {_shown(path)} tem mais de {PATH_MAX_SEGMENTS} níveis.")
+        raise ExportValidationError(f"{where}: {_shown(path)} has more than {PATH_MAX_SEGMENTS} levels.")
     if any(bad_file_name(segment) for segment in segments):
         raise ExportValidationError(
-            f"{where}: {_shown(path)} tem um nome inválido; cada parte usa letras, números, '.', '_' ou '-', "
-            "sem começar por '.', sem '..', sem terminar em '.' e sem ser um nome reservado do Windows."
+            f"{where}: {_shown(path)} has a name that is not valid; each part uses letters, numbers, '.', '_' or '-', "
+            "not starting with '.', without '..', not ending in '.' and not a name reserved by Windows."
         )
     return segments
 
 
 def _check_text(text, where):
     if "\x00" in text:
-        raise ExportValidationError(f"{where}: o texto tem o caractere NUL.")
+        raise ExportValidationError(f"{where}: the text has the NUL character.")
     try:
         return len(text.encode("utf-8"))
     except UnicodeEncodeError:
-        raise ExportValidationError(f"{where}: o texto não é UTF-8 válido.") from None
+        raise ExportValidationError(f"{where}: the text is not valid UTF-8.") from None
 
 
 def _snapshot(value, copy):
@@ -103,67 +101,70 @@ def _snapshot(value, copy):
     try:
         return copy(value)
     except (RuntimeError, TypeError):
-        raise ExportValidationError("o resultado mudou enquanto era conferido; devolva valores prontos.") from None
+        raise ExportValidationError("the result changed while it was being checked; return finished values.") from None
 
 
 def _check_files(files):
     if type(files) is not dict:
-        raise ExportValidationError("files tem que ser um dict de caminho para texto.")
+        raise ExportValidationError("files must be a dict of path to text.")
     files = _snapshot(files, dict)
     if len(files) > FILES_MAX:
-        raise ExportValidationError(f"files passa de {FILES_MAX} arquivos.")
+        raise ExportValidationError(f"files has more than {FILES_MAX} files.")
     total = 0
     checked = {}
     for path, text in files.items():
         segments = _check_path(path, "files")
         if segments[0].casefold() == ASSETS_DIR:
-            raise ExportValidationError(f"files: {_shown(path)} está em assets/, reservado para a mídia.")
+            raise ExportValidationError(f"files: {_shown(path)} is in assets/, which is reserved for the media.")
         suffix = Path(segments[-1]).suffix
         if suffix not in FILE_EXTENSIONS:
             raise ExportValidationError(
-                f"files: {_shown(path)} tem extensão fora de {', '.join(FILE_EXTENSIONS)} (em minúsculas)."
+                f"files: {_shown(path)} has an extension that is not one of {', '.join(FILE_EXTENSIONS)} "
+                "(in lowercase)."
             )
         if type(text) is not str:
-            raise ExportValidationError(f"files: o conteúdo de {_shown(path)} tem que ser texto.")
+            raise ExportValidationError(f"files: the content of {_shown(path)} must be text.")
         size = _check_text(text, f"files: {_shown(path)}")
         if size > FILE_MAX_BYTES:
-            raise ExportValidationError(f"files: {_shown(path)} passa de {FILE_MAX_BYTES // (1024 * 1024)} MB.")
+            raise ExportValidationError(
+                f"files: {_shown(path)} is over the limit of {FILE_MAX_BYTES // (1024 * 1024)} MB."
+            )
         total += size
         if total > TOTAL_MAX_BYTES:
-            raise ExportValidationError(f"files passa de {TOTAL_MAX_BYTES // (1024 * 1024)} MB no total.")
+            raise ExportValidationError(f"files is over the limit of {TOTAL_MAX_BYTES // (1024 * 1024)} MB in total.")
         checked[path] = text
     return checked
 
 
 def _check_media(media):
     if type(media) is not list:
-        raise ExportValidationError("media tem que ser uma lista de MediaRequest.")
+        raise ExportValidationError("media must be a list of MediaRequest.")
     media = _snapshot(media, list)
     if len(media) > MEDIA_MAX:
-        raise ExportValidationError(f"media passa de {MEDIA_MAX} pedidos.")
+        raise ExportValidationError(f"media has more than {MEDIA_MAX} requests.")
     checked = []
     for request in media:
         if type(request) is not MediaRequest:
-            raise ExportValidationError("media: cada item tem que ser MediaRequest(media_id, dest).")
+            raise ExportValidationError("media: each item must be MediaRequest(media_id, dest).")
         media_id, dest = request.media_id, request.dest
         if type(media_id) is not str or not media_id or len(media_id) > MEDIA_ID_MAX_CHARS:
-            raise ExportValidationError(f"media: media_id tem que ser texto de 1 a {MEDIA_ID_MAX_CHARS} caracteres.")
+            raise ExportValidationError(f"media: media_id must be text of 1 to {MEDIA_ID_MAX_CHARS} characters.")
         _check_text(media_id, "media: media_id")
         segments = _check_path(dest, "media")
         if segments[0] != ASSETS_DIR or len(segments) < 2:  # noqa: PLR2004 - "assets/<arquivo>" no mínimo
-            raise ExportValidationError(f"media: {_shown(dest)} tem que ficar dentro de assets/.")
+            raise ExportValidationError(f"media: {_shown(dest)} must be inside assets/.")
         checked.append((media_id, dest))
     return tuple(checked)
 
 
 def _check_notes(notes, owner):
     if type(notes) is not list:
-        raise ExportValidationError("notes tem que ser uma lista de texto.")
+        raise ExportValidationError("notes must be a list of text.")
     notes = _snapshot(notes, list)
     if len(notes) > NOTES_MAX:
-        raise ExportValidationError(f"notes passa de {NOTES_MAX} itens.")
+        raise ExportValidationError(f"notes has more than {NOTES_MAX} items.")
     if any(type(note) is not str for note in notes):
-        raise ExportValidationError("notes: cada item tem que ser texto.")
+        raise ExportValidationError("notes: each item must be text.")
     return tuple(guard.sanitize_text(owner, note) for note in notes)
 
 
@@ -175,7 +176,7 @@ def _check_collisions(paths):
         key = path.casefold()
         if key in folded:
             raise ExportValidationError(
-                f"{_shown(path)} e {_shown(folded[key])} são o mesmo caminho num disco que não diferencia caixa."
+                f"{_shown(path)} and {_shown(folded[key])} are the same path on a disk that ignores case."
             )
         folded[key] = path
     for path in paths:
@@ -184,7 +185,7 @@ def _check_collisions(paths):
             parent = "/".join(parts[:depth])
             if parent in folded:
                 raise ExportValidationError(
-                    f"{_shown(folded[parent])} é arquivo e pasta de {_shown(path)} ao mesmo tempo."
+                    f"{_shown(folded[parent])} is a file and also the folder of {_shown(path)}."
                 )
 
 
@@ -195,7 +196,7 @@ def validate_export_result(result, owner=CORE):
     código do plugin. O conteúdo dos arquivos não é saneado — escapar o texto do
     plano no formato de saída é trabalho do exportador."""
     if type(result) is not ExportResult:
-        raise ExportValidationError("o exportador tem que devolver ExportResult(files, media, notes).")
+        raise ExportValidationError("the exporter must return ExportResult(files, media, notes).")
     files, media, notes = result.files, result.media, result.notes
     checked_files = _check_files(files)
     checked_media = _check_media(media)
@@ -204,7 +205,7 @@ def validate_export_result(result, owner=CORE):
     return ValidatedExport(checked_files, checked_media, checked_notes)
 
 
-NOTE_LABEL = "Nota do plugin"
+NOTE_LABEL = "Note from the plugin"
 
 
 def note_line(owner, text):
@@ -221,7 +222,7 @@ def _json_copy(value, what):
     try:
         return json.loads(json.dumps(value, allow_nan=False))
     except (TypeError, ValueError, RecursionError):
-        raise ValueError(f"{what} do export não é JSON válido.") from None
+        raise ValueError(f"{what} of the export is not valid JSON.") from None
 
 
 def _unavailable(registry, name):
@@ -234,9 +235,9 @@ def _unavailable(registry, name):
         None,
     ) or loader.declared_by(name, "exporters")
     if row is None:
-        return f"Exportador {name} não existe. Rode plugins --action list para ver os plugins instalados."
-    hint = loader.status_hint(row, "Rode plugins --action list / doctor.")
-    return f"Exportador {name} é do plugin {row['id']}, {loader.status_phrase(row)}. {hint}"
+        return f"Exporter {name} does not exist. Run plugins --action list to see the installed plugins."
+    hint = loader.status_hint(row, "Run plugins --action list / doctor.")
+    return f"Exporter {name} belongs to the plugin {row['id']}, {loader.status_phrase(row)}. {hint}"
 
 
 def run_exporter(registry, name, plan, options):
@@ -246,15 +247,15 @@ def run_exporter(registry, name, plan, options):
     regras — vira `ValueError` com `Plugin <id>: …`: o texto exato de um `PluginError`,
     só o tipo de qualquer outra exceção."""
     if type(name) is not str or not NAME_RE.fullmatch(name):
-        raise ValueError("Nome de exportador inválido; use 2–32 caracteres a-z, 0-9 e _.")
+        raise ValueError("The exporter name is not valid; use 2–32 characters a-z, 0-9 and _.")
     spec = registry.exporter(name)
     owner = registry.owner("exporter", name)
     if spec is None or owner is None:
         raise ValueError(_unavailable(registry, name))
     if owner != CORE and (registry.plugins.get(owner) or {}).get("status") != "enabled":
         raise ValueError(_unavailable(registry, name))
-    plan_copy = _json_copy(plan, "O plano")
-    options_copy = _json_copy(options, "As opções")
+    plan_copy = _json_copy(plan, "The plan")
+    options_copy = _json_copy(options, "The options object")
     result = guard.isolated(
         owner,
         spec.export,
@@ -264,14 +265,16 @@ def run_exporter(registry, name, plan, options):
         on_failure=lambda failure: ValueError(
             guard.prefixed(owner, failure.text)
             if failure.text
-            else f"Plugin {owner}: o exportador {name} falhou ({failure.type_name})."
+            else f"Plugin {owner}: the exporter {name} failed ({failure.type_name})."
         ),
     )
     try:
         validated = validate_export_result(result, owner)
     except ExportValidationError as exc:
         logs.event(_log, logging.WARNING, "plugin_export_refused", plugin=owner, exporter=name)
-        raise ValueError(f"Plugin {owner}: o exportador {name} devolveu um resultado fora das regras: {exc}") from None
+        raise ValueError(
+            f"Plugin {owner}: the exporter {name} returned a result that breaks the rules: {exc}"
+        ) from None
     logs.event(
         _log,
         logging.INFO,

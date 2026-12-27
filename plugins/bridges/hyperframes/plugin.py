@@ -5,13 +5,10 @@ que pé está a pasta do projeto pelos arquivos que o leitor do core listou. Nad
 processo (`tests/test_official_plugins_purity.py`). Nesta versão o pedido é só o LEIA-ME.
 """
 
-LEIA_ME = """# Pacote para o HyperFrames
+LEIA_ME = """# Package for HyperFrames
 
-Os caminhos deste pacote são relativos a esta pasta. O roteiro já foi revisado por uma pessoa: preserve a
-fala revisada e não publique nem renderize sem o ok dela.
-
-Paths in this package are relative to this folder. The script was reviewed by a person: keep the reviewed
-speech, and do not publish or render without their approval.
+Paths in this package are relative to this folder. The script was already reviewed by a person: keep the
+reviewed lines as they are, and do not publish or render without their approval.
 """
 
 
@@ -28,7 +25,7 @@ def readback(view):
     elif {"hyperframes.json", "index.html"} <= names:
         state, problems = "project", []
     else:
-        state, problems = "broken", ["A pasta do projeto não tem hyperframes.json e index.html."]
+        state, problems = "broken", ["The project folder does not have both hyperframes.json and index.html."]
     return {
         "state": state,
         "artifacts": [],
@@ -42,5 +39,8 @@ def readback(view):
 def register(api):
     """Registra a ponte `hyperframes`."""
     api.environment(
-        "hyperframes", package, readback, "Ponte para o HyperFrames: pedido de intenção e volta por arquivos"
+        "hyperframes",
+        package,
+        readback,
+        "Bridge to HyperFrames: writes the request and reads the project state from its files",
     )

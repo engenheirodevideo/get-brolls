@@ -285,7 +285,7 @@ class PluginsTests(Locked):
                 "git_source.parse_source": lambda: git_source.parse_source(str(folder)),
                 # Antes: "não instalado".
                 "remove._plugin_row": lambda: remove._plugin_row("plugin", folder),
-                "scaffold.new": lambda: scaffold.new("meu_plugin", "provider", parent=self.locked),
+                "scaffold.new": lambda: scaffold.new("my_plugin", "provider", parent=self.locked),
             }
         )
 
@@ -388,7 +388,7 @@ class ReadOnlyFolderTests(unittest.TestCase):
         recipes._freeze_files(version, warnings)
         # Antes (3.14): o arquivo ficava gravável e nenhum aviso dizia isso. Um aviso por caminho: a passada
         # das pastas não repete o do arquivo que a passada dos arquivos não conseguiu ver.
-        self.assertEqual(["sub/a.json: não consegui deixar somente leitura."], warnings)
+        self.assertEqual(["sub/a.json: could not make it read-only."], warnings)
 
 
 @NEEDS_EACCES
@@ -470,22 +470,26 @@ class DiagnosticsTests(Locked):
         # instalação estivesse incompleta, e não sem permissão de leitura.
         self.assertEqual(missing, report["data_missing"])
         self.assertEqual(unreadable, report["data_unreadable"])
-        rows = {entry["item"]: entry["note"] for entry in summary["missing"] if entry["item"].startswith("dados")}
+        rows = {
+            entry["item"]: entry["note"]
+            for entry in summary["missing"]
+            if entry["item"].startswith("installation data")
+        }
         # Um `item` por linha: quem indexa `summary.missing` pelo item não perde nenhuma.
         self.assertEqual(len(summary["missing"]), len({entry["item"] for entry in summary["missing"]}))
         self.assertEqual(
             {
-                "dados da instalação": "Faltam: " + ", ".join(missing),
-                "dados da instalação (sem permissão)": "Sem permissão de leitura: " + ", ".join(unreadable),
+                "installation data": "Missing: " + ", ".join(missing),
+                "installation data (no permission)": "No read permission: " + ", ".join(unreadable),
             },
             rows,
         )
         self.assertFalse(step["ok"])
         # O passo do `setup --check` traz também como repor o que falta: `commands` só leva comando executável.
         self.assertEqual(
-            "Faltam: "
+            "Missing: "
             + ", ".join(missing)
-            + ". Sem permissão de leitura: "
+            + ". No read permission: "
             + ", ".join(unreadable)
             + ". "
             + readiness.data_fix(),

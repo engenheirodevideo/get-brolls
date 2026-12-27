@@ -81,8 +81,8 @@ class UsageEdgeTests(HomeCase):
         self.assertEqual("", out)
         payload = json.loads(err)
         self.assertEqual("USAGE_ERROR", payload["error_code"])
-        self.assertIn("porta inválida: 'abc'", payload["error"])
-        self.assertIn("1 a 65535", payload["error"])
+        self.assertIn("argument --port: invalid port value: 'abc'", payload["error"])
+        self.assertIn("1 to 65535", payload["error"])
         self.assertFalse((self.home / "proj").exists())
 
 
@@ -144,7 +144,7 @@ class SymlinkLoopProjectTests(HomeCase):
                 self.assertEqual("", out)
                 payload = json.loads(err)
                 self.assertEqual("USAGE_ERROR", payload["error_code"])
-                self.assertIn("laço de links", payload["error"])
+                self.assertIn("loop of symbolic links", payload["error"])
                 self.assertIn(str(project), payload["error"])  # as typed
                 self.assertNotIn("Traceback", err)
 
@@ -158,12 +158,12 @@ class WindowsLinkLoopTests(HomeCase):
     def test_a_windows_link_loop_is_a_usage_error(self):
         loop = OSError(errno.EINVAL, "The name of the file cannot be resolved by the system")
         loop.winerror = 1921  # pyright: ignore[reportAttributeAccessIssue]  # set by hand: POSIX has no such attribute
-        with self.stat_fails(loop), self.assertRaisesRegex(UsageError, "laço de links"):
+        with self.stat_fails(loop), self.assertRaisesRegex(UsageError, "loop of symbolic links"):
             cli._refuse_link_loop("proj", self.home / "proj")
 
     def test_the_posix_loop_is_still_a_usage_error(self):
         loop = OSError(errno.ELOOP, "Too many levels of symbolic links")
-        with self.stat_fails(loop), self.assertRaisesRegex(UsageError, "laço de links"):
+        with self.stat_fails(loop), self.assertRaisesRegex(UsageError, "loop of symbolic links"):
             cli._refuse_link_loop("proj", self.home / "proj")
 
     def stat_by_name(self, answers):
@@ -192,7 +192,7 @@ class WindowsLinkLoopTests(HomeCase):
                 names = ["loop-a", *[f"sub{n}" for n in range(depth - 1)], "child"]
                 answers = dict.fromkeys(names[1:], missing)
                 answers["loop-a"] = loop
-                with self.stat_by_name(answers), self.assertRaisesRegex(UsageError, "laço de links"):
+                with self.stat_by_name(answers), self.assertRaisesRegex(UsageError, "loop of symbolic links"):
                     cli._refuse_link_loop("proj", self.home.joinpath(*names))
 
     def test_a_parent_that_stats_cleanly_ends_the_search(self):
@@ -236,7 +236,7 @@ class WindowsTildeTests(HomeCase):
         self.assertEqual((cli.EXIT_USAGE_ERROR, ""), (code, out))
         payload = json.loads(err)
         self.assertEqual("USAGE_ERROR", payload["error_code"])
-        self.assertIn("--project ~gbnouser_zz/p: não consegui expandir o `~`", payload["error"])
+        self.assertIn("--project ~gbnouser_zz/p: could not expand the `~`", payload["error"])
         self.assertFalse((self.home / "diagnostics.jsonl").exists())
 
 
@@ -277,7 +277,7 @@ class InternalErrorEdgeTests(HomeCase):
         payload = json.loads(err)
         self.assertEqual("INTERNAL_ERROR", payload["error_code"])
         self.assertEqual("RuntimeError", payload["type"])
-        self.assertIn("Não foi possível gravar diagnostics.jsonl.", payload["error"])
+        self.assertIn("Could not write diagnostics.jsonl.", payload["error"])
         self.assertIsNone(payload["log"])
         self.assertIsNone(payload["app_log"])
         self.assertNotIn("kaboom", err)

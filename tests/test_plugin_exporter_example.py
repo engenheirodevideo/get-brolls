@@ -64,7 +64,7 @@ class CortesTests(unittest.TestCase):
         self.assertEqual(["cena", "inicio_s", "duracao_s", "layout", "titulo", "fala"], rows[0])
         self.assertEqual([scene["id"] for scene in PLAN["scenes"]], [row[0] for row in rows[1:]])
         self.assertEqual(f"{PLAN['scenes'][0]['duration_s']:.2f}", rows[1][2])
-        self.assertIn(f"{len(PLAN['scenes'])} cena(s)", export_md)
+        self.assertIn(f"{len(PLAN['scenes'])} scene(s)", export_md)
 
     def test_the_csv_is_utf8_with_bom_and_semicolon_for_excel_in_portuguese(self):
         result = self.cortes(copy.deepcopy(PLAN), {"args": {}})
@@ -114,7 +114,7 @@ class CortesTests(unittest.TestCase):
 
     def test_an_unknown_export_version_is_a_plugin_error(self):
         plan = {**copy.deepcopy(PLAN), "export_version": 3}
-        with self.assertRaisesRegex(PluginError, "export_version 3 não é suportado"):
+        with self.assertRaisesRegex(PluginError, "export_version 3 is not supported"):
             self.cortes(plan, {"args": {}})
 
     def test_the_example_never_names_hyperframes(self):

@@ -46,16 +46,16 @@ def _text_target(url, allowed_hosts):
     host = (_host_of(url) or "-").lower()
     if not public_url(url):
         logs.event(_logger, logging.WARNING, "request_refused", host=host, reason="not_public_url")
-        raise ProviderError("A página precisa ser HTTPS pública, sem credenciais e fora da rede local")
+        raise ProviderError("The page must be public HTTPS, without credentials and outside the local network")
     if allowed_hosts is not None and host not in allowed_hosts:
         logs.event(_logger, logging.WARNING, "request_refused", host=host, reason="host_not_allowed")
-        raise ProviderError("O endereço levou a um host fora dos permitidos para esta leitura")
+        raise ProviderError("The address led to a host outside the ones allowed for this read")
     _network_url(url)
 
 
 def _late():
     return ProviderError(
-        f"A resposta passou do prazo de {TEXT_DEADLINE_S} s para chegar inteira; tente de novo mais tarde"
+        f"The response did not arrive complete within the time limit of {TEXT_DEADLINE_S} s; try again later"
     )
 
 
@@ -125,7 +125,7 @@ def _read_body(response, max_bytes, deadline, head_only=False) -> bytes:
     Um bloco cortado pelo prazo (o timer derrubou o socket) não passa por resposta inteira: termina
     na recusa de prazo. Com `head_only` (o `peek`), lê só até `max_bytes` e para, sem recusar.
     """
-    too_big = ProviderError(f"A página passa do limite de leitura de {max_bytes // 1024} KB")
+    too_big = ProviderError(f"The page is over the read limit of {max_bytes // 1024} KB")
     length = response.headers.get("Content-Length")
     if not head_only and length and length.isdigit() and int(length) > max_bytes:
         raise too_big
@@ -216,7 +216,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
             raise _late() from None
         if error.code in REDIRECT_CODES and location:
             return _Answer(b"", "", None, urllib.parse.urljoin(url, location.strip()))
-        raise ProviderError(f"A página respondeu HTTP {error.code}") from None
+        raise ProviderError(f"The page answered HTTP {error.code}") from None
     except ProviderError:
         raise
     except ValueError:
@@ -226,7 +226,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as error:
         if deadline.expired():
             raise _late() from None
-        raise ProviderError(f"Não foi possível abrir a página ({type(error).__name__})") from None
+        raise ProviderError(f"Could not open the page ({type(error).__name__})") from None
     finally:
         line["ms"] = round((time.monotonic() - started) * 1000)
         logs.event(_logger, logging.INFO, "request", **line, cache="off", attempt=1)
@@ -235,7 +235,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
 def _follow(url, max_bytes, allowed_hosts, head_only=False) -> tuple[str, _Answer]:
     """Segue até `TEXT_MAX_REDIRECTS` redirecionamentos, conferindo cada destino antes de conectar."""
     if max_bytes <= 0:
-        raise ProviderError("Limite de bytes inválido")
+        raise ProviderError("The byte limit is not valid")
     allowed = None if allowed_hosts is None else tuple(h.lower() for h in allowed_hosts)
     deadline_at = time.monotonic() + TEXT_DEADLINE_S
     current = url
@@ -247,7 +247,7 @@ def _follow(url, max_bytes, allowed_hosts, head_only=False) -> tuple[str, _Answe
         logs.event(_logger, logging.INFO, "redirect", host=_host_of(current), to_host=_host_of(answer.location))
         current = answer.location
     logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(url), reason="too_many_redirects")
-    raise ProviderError(f"A página passou de {TEXT_MAX_REDIRECTS} redirecionamentos")
+    raise ProviderError(f"The page has more than {TEXT_MAX_REDIRECTS} redirects")
 
 
 def get_text(url, max_bytes, allowed_hosts=None, *, encoding=None) -> tuple[str, str]:

@@ -30,7 +30,7 @@ from getbrolls.brief import validate_brief
 from getbrolls.brief_source import load_brief
 from getbrolls.sdk import jsonschema, schemas
 
-NEWER = "mais nova"
+NEWER = "newer version"
 FIXTURES = ROOT / "tests" / "fixtures"
 MARKER_BASE = {
     "export_version": 2,
@@ -84,7 +84,7 @@ class ProjectRoundTrip(unittest.TestCase):
         doc = layout.new_project_doc()
         del doc["schema"]
         (self.tmp / "project.json").write_text(json.dumps(doc), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "fora do schema"):
+        with self.assertRaisesRegex(ValueError, "does not match the schema"):
             layout.load_project(self.tmp)
 
 
@@ -103,7 +103,7 @@ class RecipeLockRoundTrip(test_recipe_init.RecipeInitCase):
         with self.assertRaisesRegex(ValueError, NEWER):
             recipe_init.validate_lock(newer)
         del lock["schema"]
-        with self.assertRaisesRegex(ValueError, "fora do schema"):
+        with self.assertRaisesRegex(ValueError, "does not match the schema"):
             recipe_init.validate_lock(lock)
 
 
@@ -265,7 +265,7 @@ class ReviewDecisionsRoundTrip(unittest.TestCase):
         payload = self.exported()
         del payload["templateVersion"]
         saved = test_review_edges._save(self.ledger, payload)  # pylint: disable=protected-access
-        with self.assertRaisesRegex(ValueError, "outra coleta"):
+        with self.assertRaisesRegex(ValueError, "another collection"):
             review.import_review(self.ledger, saved, "reviewer")
 
     def test_the_current_file_imports(self):
@@ -331,7 +331,7 @@ class BriefRoundTrip(unittest.TestCase):
             broken = {**data, "version": bad}
             if bad is None:
                 del broken["version"]
-            with self.subTest(version=bad), self.assertRaisesRegex(ValueError, '"version" tem que ser o número'):
+            with self.subTest(version=bad), self.assertRaisesRegex(ValueError, '"version" must be the number'):
                 validate_brief(broken)
 
 

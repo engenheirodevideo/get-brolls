@@ -15,15 +15,15 @@ class EstiloTests(unittest.TestCase):
     def test_direcao_points_to_estilo(self):
         meta, _, errors = roteiro_frontmatter.parse_frontmatter([*HEAD, "direcao: rampa-e-whip", "---"])
         self.assertNotIn("direcao", meta)
-        self.assertIn((5, '"direcao" agora se chama "estilo": troque `direcao:` por `estilo:`'), errors)
+        self.assertIn((5, '"direcao" is now called "estilo": replace `direcao:` with `estilo:`'), errors)
         _, _, errors = roteiro_frontmatter.parse_frontmatter([*HEAD, "Direção: rampa", "---"])
-        self.assertIn((5, '"Direção" agora se chama "estilo": troque `Direção:` por `estilo:`'), errors)
+        self.assertIn((5, '"Direção" is now called "estilo": replace `Direção:` with `estilo:`'), errors)
 
     def test_estilo_is_a_slug_key(self):
         meta, _, errors = roteiro_frontmatter.parse_frontmatter([*HEAD, "estilo: ritmo-seco", "---"])
         self.assertEqual(([], "ritmo-seco"), (errors, meta["estilo"]))
         _, _, errors = roteiro_frontmatter.parse_frontmatter([*HEAD, "estilo: Ritmo Seco", "---"])
-        self.assertTrue(any('"estilo" tem que ser um slug' in message for _, message in errors), errors)
+        self.assertTrue(any('"estilo" must be a slug' in message for _, message in errors), errors)
 
     def test_the_plan_and_export_versions(self):
         self.assertEqual(

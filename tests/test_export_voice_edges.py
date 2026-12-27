@@ -25,7 +25,7 @@ def probe_with(raw):
 class ProbeAnswerTests(unittest.TestCase):
     def test_file_without_a_video_stream_is_refused(self):
         raw = json.dumps({"streams": [{"codec_type": "audio"}], "format": {"duration": "3"}})
-        with self.assertRaisesRegex(ValueError, "arquivo sem vídeo"):
+        with self.assertRaisesRegex(ValueError, "the file has no video"):
             probe_with(raw)
 
     def test_unreadable_answers_are_refused(self):
@@ -35,15 +35,15 @@ class ProbeAnswerTests(unittest.TestCase):
             '{"streams": [1]}',
             '{"streams": [{"codec_type": "video"}], "format": "x"}',
         ):
-            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "resposta do ffprobe ilegível"):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "the ffprobe answer is not readable"):
                 probe_with(raw)
 
     def test_missing_or_non_positive_duration_is_refused(self):
         for duration in ("0", "-1", "nan", "inf"):
             raw = json.dumps({"streams": [{"codec_type": "video"}], "format": {"duration": duration}})
-            with self.subTest(duration=duration), self.assertRaisesRegex(ValueError, "duração ilegível"):
+            with self.subTest(duration=duration), self.assertRaisesRegex(ValueError, "the duration is not readable"):
                 probe_with(raw)
-        with self.assertRaisesRegex(ValueError, "duração ilegível"):
+        with self.assertRaisesRegex(ValueError, "the duration is not readable"):
             probe_with(json.dumps({"streams": [{"codec_type": "video"}]}))
 
     def test_duration_falls_back_to_the_stream_and_rounds(self):
@@ -54,14 +54,14 @@ class ProbeAnswerTests(unittest.TestCase):
         )
 
     def test_a_missing_executable_wrapped_by_media_run_is_a_probe_missing_error(self):
-        wrapped = ValueError("ffprobe não encontrado")
+        wrapped = ValueError("ffprobe not found")
         wrapped.__cause__ = FileNotFoundError("ffprobe")
         with (
             mock.patch.object(export_voice.media, "run", side_effect=wrapped),
             self.assertRaises(export_voice.ProbeMissingError) as caught,
         ):
             export_voice.probe_voice(Path("aroll/c01.mov"))
-        self.assertEqual("ffprobe não encontrado", str(caught.exception))
+        self.assertEqual("ffprobe not found", str(caught.exception))
 
     def test_other_value_errors_from_the_run_pass_through(self):
         with (
@@ -90,19 +90,21 @@ class SidecarReadFailureTests(unittest.TestCase):
     def assert_refused(self, reason):
         found, warnings = self.run_words()
         self.assertIsNone(found)
-        self.assertEqual([f"c03: aroll/c03.transcript.json inválido ({reason}): legenda estimada"], warnings)
+        self.assertEqual(
+            [f"c03: aroll/c03.transcript.json is not valid ({reason}): the captions are estimated"], warnings
+        )
 
     def test_lstat_failure_is_reported_as_unreadable(self):
         with mock.patch.object(Path, "lstat", side_effect=PermissionError(errno.EACCES, "negado")):
-            self.assert_refused("não consegui ler")
+            self.assert_refused("could not read it")
 
     def test_open_failure_is_reported_as_unreadable(self):
         with mock.patch.object(export_voice.os, "open", side_effect=PermissionError(errno.EACCES, "negado")):
-            self.assert_refused("não consegui ler")
+            self.assert_refused("could not read it")
 
     def test_open_loop_error_is_reported_as_a_link(self):
         with mock.patch.object(export_voice.os, "open", side_effect=OSError(errno.ELOOP, "laço")):
-            self.assert_refused("é um link")
+            self.assert_refused("is a link")
 
     def test_fstat_failure_is_reported_as_unreadable_and_closes_the_fd(self):
         closed = []
@@ -111,14 +113,14 @@ class SidecarReadFailureTests(unittest.TestCase):
             mock.patch.object(export_voice.os, "fstat", side_effect=OSError(errno.EIO, "io")),
             mock.patch.object(export_voice.os, "close", side_effect=lambda fd: (closed.append(fd), real_close(fd))),
         ):
-            self.assert_refused("não consegui ler")
+            self.assert_refused("could not read it")
         self.assertEqual(1, len(closed))
 
     def test_a_file_that_grows_past_the_limit_after_the_stat_is_refused_while_reading(self):
         self.sidecar.write_bytes(b" " * (export_voice.SIDECAR_MAX_BYTES + 10))
         os.utime(self.sidecar, ns=(2_000_000_000_000, 2_000_000_000_000))
         with mock.patch.object(export_voice, "_info_problem", return_value=None):  # tamanho do `stat` já velho
-            self.assert_refused("passa de 1 MiB")
+            self.assert_refused("is over 1 MiB")
 
     def test_a_file_swapped_for_a_hardlink_between_the_lstat_and_the_open_is_refused(self):
         real_fstat = os.fstat
@@ -128,11 +130,11 @@ class SidecarReadFailureTests(unittest.TestCase):
             return os.stat_result((info.st_mode, info.st_ino, info.st_dev, 2, *tuple(info)[4:]))
 
         with mock.patch.object(export_voice.os, "fstat", hardlinked):
-            self.assert_refused("é um link")
+            self.assert_refused("is a link")
 
     def test_voice_file_gone_after_the_sidecar_read_is_reported_as_unreadable(self):
         self.voice.unlink()
-        self.assert_refused("não consegui ler")
+        self.assert_refused("could not read it")
 
 
 class AnalysisFailureTests(unittest.TestCase):
@@ -168,22 +170,26 @@ class AnalysisFailureTests(unittest.TestCase):
         found, warnings = self.run_words()
         self.assertIsNone(found)
         self.assertEqual(1, len(warnings))
-        self.assertRegex(warnings[0], r"^c03: transcrição de analysis/ inválida \(\w+\): legenda estimada$")
-        self.assertNotIn("ilegível", warnings[0])
+        self.assertRegex(
+            warnings[0], r"^c03: the transcript in analysis/ is not valid \(\w+\): the captions are estimated$"
+        )
+        self.assertNotIn("not readable", warnings[0])
 
     def test_value_error_from_the_reader_is_a_warning_without_a_code(self):
         self.transcript(analysis_words(("analise", 0.0, 1.0)))
         with mock.patch.object(analysis, "read_component", side_effect=ValueError("id ruim")):
             found, warnings = self.run_words()
         self.assertIsNone(found)
-        self.assertEqual(["c03: transcrição de analysis/ inválida (ilegível): legenda estimada"], warnings)
+        self.assertEqual(
+            ["c03: the transcript in analysis/ is not valid (not readable): the captions are estimated"], warnings
+        )
 
     def test_transcript_with_too_many_words_is_refused(self):
         self.transcript(analysis_words(("a", 0.0, 0.5), ("b", 0.5, 1.0), ("c", 1.0, 1.5)))
         with mock.patch.object(export_voice, "MAX_ANALYSIS_WORDS", 2):
             found, warnings = self.run_words()
         self.assertIsNone(found)
-        self.assertEqual(["c03: transcrição de analysis/ com mais de 2 palavras"], warnings)
+        self.assertEqual(["c03: the transcript in analysis/ has more than 2 words"], warnings)
 
     def test_transcript_with_only_zero_length_words_is_a_silent_estimate(self):
         self.transcript(analysis_words(("a", 1.0, 1.0), ("b", 2.0, 2.0)))
@@ -193,7 +199,7 @@ class AnalysisFailureTests(unittest.TestCase):
         self.transcript(analysis_words(("fica", 0.0, 0.5), ("sai", 2.0, 3.0)))
         found, warnings = self.run_words(window=(10.0, 1.0))
         self.assertEqual(words(("fica", 10.0, 10.5)), found)
-        self.assertEqual(["c03: 1 palavra(s) da transcrição de analysis/ passam do fim da cena"], warnings)
+        self.assertEqual(["c03: 1 word(s) of the transcript in analysis/ go past the end of the scene"], warnings)
 
 
 if __name__ == "__main__":

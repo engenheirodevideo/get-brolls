@@ -76,8 +76,8 @@ class ShellEchoTests(QuietCase):
         with patch.object(subprocess, "run", side_effect=failing), self.assertRaises(ig.CollectError) as caught:
             ig.run(["ffmpeg", "-i", "x"], quiet=True)
         self.assertEqual(1, caught.exception.code)
-        self.assertIn("ffmpeg falhou (exit 3): boom: falhou feio", caught.exception.message)
-        self.assertIn("ERROR: ffmpeg falhou (exit 3)", self.err.getvalue())
+        self.assertIn("ffmpeg failed (exit 3): boom: falhou feio", caught.exception.message)
+        self.assertIn("ERROR: ffmpeg failed (exit 3)", self.err.getvalue())
 
 
 class UrlRefusalTests(QuietCase):
@@ -162,7 +162,7 @@ class UrlRefusalTests(QuietCase):
     def test_a_config_without_a_url_line_is_refused(self):
         conf = self.root / "c.conf"
         conf.write_text('# só comentário\noutput = "x.mp4"\n', encoding="utf-8")
-        with self.assertRaisesRegex(ig.CollectError, "linha url ausente no config curl"):
+        with self.assertRaisesRegex(ig.CollectError, "the url line is missing in the curl config"):
             ig.parse_curl_config(conf)
 
     def test_the_last_url_and_output_lines_win(self):
@@ -183,7 +183,7 @@ class StemAndPairTests(QuietCase):
         self.assertEqual(out / "solto.mp4", ig.infer_output_for_stem("solto", out, "auto"))
 
     def test_layout_student_demands_the_student_shape(self):
-        with self.assertRaisesRegex(ig.CollectError, "layout=student exige stem"):
+        with self.assertRaisesRegex(ig.CollectError, "layout=student needs a stem"):
             ig.infer_output_for_stem("solto", self.root / "out", "student")
 
     @needs_symlink
@@ -192,7 +192,7 @@ class StemAndPairTests(QuietCase):
         out.mkdir()
         fora.mkdir()
         (out / "aluno").symlink_to(fora)
-        with self.assertRaisesRegex(ig.CollectError, "dentro de --output-dir"):
+        with self.assertRaisesRegex(ig.CollectError, "inside --output-dir"):
             ig.infer_output_for_stem("aluno_01_AbC", out, "student")
 
     def test_pair_configs_pairs_by_stem_in_sorted_order(self):
@@ -204,16 +204,16 @@ class StemAndPairTests(QuietCase):
         self.assertEqual(self.root / "a_audio.conf", pairs[0][2])
 
     def test_a_video_config_without_its_audio_and_an_empty_folder_are_refused(self):
-        with self.assertRaisesRegex(ig.CollectError, "nenhum \\*_video.conf encontrado"):
+        with self.assertRaisesRegex(ig.CollectError, "no \\*_video.conf found"):
             ig.pair_configs(self.root)
         write_conf(self.root / "a_video.conf", "https://example.org/v")
-        with self.assertRaisesRegex(ig.CollectError, "config de áudio ausente para a"):
+        with self.assertRaisesRegex(ig.CollectError, "the audio config is missing for a"):
             ig.pair_configs(self.root)
 
     def test_ensure_tool_refuses_a_missing_command(self):
         with (
             patch.object(shutil, "which", return_value=None),
-            self.assertRaisesRegex(ig.CollectError, "comando obrigatório não encontrado: curl"),
+            self.assertRaisesRegex(ig.CollectError, "required command not found: curl"),
         ):
             ig.ensure_tool("curl")
         with patch.object(shutil, "which", return_value="/usr/bin/curl"):
@@ -261,15 +261,15 @@ class DownloadEdgeTests(QuietCase):
         ):
             self.download(conf, stage="video")
         self.assertFalse(caught.exception.cooldown)
-        self.assertIn("curl falhou para o config", caught.exception.message)
+        self.assertIn("curl failed for the config", caught.exception.message)
         self.assertNotIn("exit", caught.exception.message)
         self.assertEqual("video", self.rows(logged).one("pair_stage")["stage"])
 
     def test_the_config_is_named_by_its_label_so_the_prose_after_it_survives(self):
         conf = write_conf(self.root / "v.conf", "https://example.org/v")
         for failure, tail in (
-            (FileNotFoundError("curl"), "recapture URLs expiradas/proibidas e tente de novo"),
-            (curl_failure(22, "curl: (22) The requested URL returned error: 429"), "aguarde o cooldown"),
+            (FileNotFoundError("curl"), "recapture the expired/refused URLs and try again"),
+            (curl_failure(22, "curl: (22) The requested URL returned error: 429"), "wait for the cooldown"),
         ):
             with (
                 self.subTest(tail=tail),
@@ -296,7 +296,7 @@ class DownloadEdgeTests(QuietCase):
             with self.subTest(name=name):
                 with patch.object(subprocess, "run", side_effect=fake), self.assertRaises(ig.CollectError) as caught:
                     self.download(conf)
-                self.assertIn("mídia vazia para o config", caught.exception.message)
+                self.assertRegex(caught.exception.message, "the media of the config .* is empty")
                 self.assertFalse(self.part.exists())
                 self.assertEqual([], list(self.part.parent.iterdir()))
 
@@ -362,7 +362,7 @@ class DownloadEdgeTests(QuietCase):
         conf = write_conf(self.root / "v.conf", "https://example.org/v", output=source)
         with (
             patch.object(subprocess, "run", side_effect=curl_failure(1, "Invalid data")),
-            self.assertRaisesRegex(ig.CollectError, "parte reutilizada está corrompida; use --force-download"),
+            self.assertRaisesRegex(ig.CollectError, "the reused part is corrupted; use --force-download"),
         ):
             self.download(conf, prefer_config_output=True)
         self.assertFalse(self.part.exists())
@@ -403,9 +403,9 @@ class MergeAndVerifyTests(QuietCase):
         audio = {"codec_type": "audio", "codec_name": "aac"}
         video = {"codec_type": "video", "codec_name": "h264"}
         for streams, message in (
-            ([audio], "não tem stream de vídeo"),
-            ([video], "não tem stream de áudio"),
-            ([], "não tem stream de vídeo"),
+            ([audio], "has no video stream"),
+            ([video], "has no audio stream"),
+            ([], "has no video stream"),
         ):
             with (
                 self.subTest(message=message),
@@ -507,7 +507,7 @@ class SummaryWriteTests(QuietCase):
         blocker = self.root / "arquivo"
         blocker.write_text("não é pasta", encoding="utf-8")
         self.assertIsNone(ig.write_summary(blocker / "sub" / "s.json", {"a": 1}))
-        self.assertIn("WARNING: não foi possível gravar --summary-json", self.err.getvalue())
+        self.assertIn("WARNING: could not write --summary-json", self.err.getvalue())
         self.assertEqual("não é pasta", blocker.read_text(encoding="utf-8"))
 
     def test_the_summary_is_written_as_utf8_json(self):
@@ -523,21 +523,21 @@ class CooldownRecordTests(QuietCase):
 
     def test_a_missing_project_records_nothing(self):
         self.assertIsNone(ig.record_queue_cooldown(None, "403"))
-        self.assertIn("nenhum --project informado", self.err.getvalue())
+        self.assertIn("no --project given", self.err.getvalue())
 
     def test_missing_dependencies_and_lock_failures_are_warnings(self):
         with patch.dict(sys.modules, {"getbrolls.queue": None}):
             self.assertIsNone(ig.record_queue_cooldown(self.root, "403"))
-        self.assertIn("dependências indisponíveis", self.err.getvalue())
+        self.assertIn("dependencies not available", self.err.getvalue())
         with (
             patch("getbrolls.runtime.project_lock", side_effect=OSError("trava ocupada")),
             self.assertRaises(ig.QueueNotRecordedError),
         ):
             ig.record_queue_cooldown(self.root, "403")
-        self.assertIn("cooldown não registrado: Erro de E/S", self.err.getvalue())
+        self.assertIn("cooldown not recorded: I/O error", self.err.getvalue())
         with patch("getbrolls.queue.record_cooldown", side_effect=ValueError("fila ruim")):
             self.assertIsNone(ig.record_queue_cooldown(self.root, "403"))
-        self.assertIn("cooldown não registrado (fila ruim)", self.err.getvalue())
+        self.assertIn("cooldown not recorded (fila ruim)", self.err.getvalue())
         self.assertFalse(
             queue.load(queue.queue_path(self.root))["providers"].get("instagram", {}).get("cooldown_until")
         )
@@ -546,7 +546,7 @@ class CooldownRecordTests(QuietCase):
         empty = self.root / "outro"
         empty.mkdir()
         self.assertIsNone(ig.record_queue_cooldown(empty, "403"))
-        self.assertIn("nenhum work/queue.json", self.err.getvalue())
+        self.assertIn("no work/queue.json", self.err.getvalue())
 
 
 class BatchEdgeTests(QuietCase):
@@ -588,7 +588,7 @@ class BatchEdgeTests(QuietCase):
         with patch.object(ig, "process_one", side_effect=RuntimeError("quebrou")) as processed:
             self.assertEqual(1, ig.main(self.argv()))
         self.assertEqual(1, processed.call_count)
-        self.assertIn("-- lote interrompido: RuntimeError: quebrou", self.err.getvalue())
+        self.assertIn("-- batch stopped: RuntimeError: quebrou", self.err.getvalue())
         self.assertEqual(["failed", "skipped"], [item["status"] for item in self.summary()["results"]])
 
     def test_duplicate_audio_is_only_an_error_when_the_hashes_repeat(self):
@@ -599,31 +599,31 @@ class BatchEdgeTests(QuietCase):
             self.assertEqual(0, ig.main(self.argv("--fail-on-duplicate-audio")))
         with patch.object(ig, "process_one", side_effect=hashed(lambda kw: "igual")):
             self.assertEqual(1, ig.main(self.argv("--fail-on-duplicate-audio", "--output-dir", str(self.root / "o2"))))
-        self.assertIn("hash de áudio duplicado detectado", self.err.getvalue())
+        self.assertIn("duplicate audio hash found", self.err.getvalue())
 
     def assert_refused(self, argv, message):
         """A setup refusal ends like every batch error: exit 1 and the PT message, never a traceback."""
         self.assertEqual(1, ig.main(argv))
         self.assertIn(f"ERROR: {message}", self.err.getvalue())
-        self.assertIn(f"-- lote interrompido: {message}", self.err.getvalue())
+        self.assertIn(f"-- batch stopped: {message}", self.err.getvalue())
         self.assertEqual("", self.out.getvalue())
 
     def test_the_single_pair_mode_demands_audio_config_and_output(self):
         video = write_conf(self.root / "one_video.conf", "https://example.org/v")
         self.assert_refused(
             ["--video-config", str(video), "--audio-config", str(video)],
-            "--audio-config e --output são obrigatórios com --video-config",
+            "--audio-config and --output are required with --video-config",
         )
 
     def test_the_batch_mode_demands_the_output_dir(self):
-        self.assert_refused(["--config-dir", str(self.root / "configs")], "--output-dir é obrigatório com --config-dir")
+        self.assert_refused(["--config-dir", str(self.root / "configs")], "--output-dir is required with --config-dir")
 
     def test_a_config_dir_without_pairs_is_refused_with_exit_1(self):
         empty = self.root / "vazio"
         empty.mkdir()
         self.assert_refused(
             ["--config-dir", str(empty), "--output-dir", str(self.root / "out")],
-            f"nenhum *_video.conf encontrado em {empty}",
+            f"no *_video.conf found in {empty}",
         )
 
     def test_a_missing_tool_is_refused_with_exit_1(self):
@@ -636,7 +636,7 @@ class BatchEdgeTests(QuietCase):
                     patch.object(shutil, "which", side_effect=lambda name, t=tool: None if name == t else name),
                     patch.object(ig, "run_batch") as batch,
                 ):
-                    self.assert_refused(self.argv(), f"comando obrigatório não encontrado: {tool}")
+                    self.assert_refused(self.argv(), f"required command not found: {tool}")
                 batch.assert_not_called()
 
 

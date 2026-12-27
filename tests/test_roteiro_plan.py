@@ -78,14 +78,14 @@ class ScenePlanTests(unittest.TestCase):
         plan = self.plan("## F <!-- c04 -->\n[FULL: selo]\n")
         self.assertEqual(plan["beats"], [])
         self.assertEqual(plan["scenes"][0]["components"][0]["status"], "invalid")
-        self.assertIn("linha 8", plan["problems"][0])
-        self.assertIn("ambíguo", plan["problems"][0])
+        self.assertIn("line 8", plan["problems"][0])
+        self.assertIn("is ambiguous", plan["problems"][0])
 
     def test_invalid_component_name_never_raises(self):
         plan = self.plan("## C <!-- c01 -->\n[A-ROLL]\n[SFX: ../segredo]\n")
         row = plan["scenes"][0]["components"][1]
         self.assertEqual((row["status"], row["line"]), ("invalid", 9))
-        self.assertIn("inválido", plan["problems"][0])
+        self.assertIn("is not valid", plan["problems"][0])
 
     def test_aroll_convention_and_ugc_prompt(self):
         self.put("aroll/c01-t2.mp4")
@@ -119,9 +119,9 @@ class ScenePlanTests(unittest.TestCase):
             },
         )
         warnings = " ".join(plan["warnings"])
-        self.assertIn('c01: MUSICA "epica" pendente', warnings)
-        self.assertIn("licença não registrada", warnings)
-        self.assertNotIn('A-ROLL "c01" pendente', warnings)
+        self.assertIn('c01: MUSICA "epica" is pending', warnings)
+        self.assertIn("license not recorded", warnings)
+        self.assertNotIn('A-ROLL "c01" is pending', warnings)
 
     def test_anchors_and_extensions_are_exposed(self):
         body = "## A <!-- c01 -->\n[A-ROLL]\n[hf:zoom-in: 1.2]\nUm dois.\n[SFX: whoosh]\nTrês.\n"
@@ -152,7 +152,7 @@ class ScenePlanTests(unittest.TestCase):
     def test_scene_without_id_uses_none_and_line_label(self):
         plan = self.plan("## P\n[BROLL: x]\n")
         self.assertIsNone(plan["beats"][0]["id"])
-        self.assertEqual(plan["beats"][0]["scene"], "linha 7")
+        self.assertEqual(plan["beats"][0]["scene"], "line 7")
 
 
 class AspectTests(unittest.TestCase):
@@ -163,7 +163,7 @@ class AspectTests(unittest.TestCase):
         brief = {"video": {"delivery": {"format": "horizontal"}}}
         problems = roteiro_plan.aspect_problems(META, {"video_format": "reels"}, brief)
         self.assertEqual(len(problems), 1)
-        self.assertIn('"video.delivery.format" para "reels"', problems[0])
+        self.assertIn('"video.delivery.format" to "reels"', problems[0])
 
 
 class SplitPresenterTests(unittest.TestCase):
@@ -207,7 +207,7 @@ class SplitPresenterTests(unittest.TestCase):
         row = plan["scenes"][0]["components"][0]
         self.assertEqual((row["status"], row["path"], row["line"], row["side"]), ("invalid", None, 8, "b"))
         self.assertEqual(len(plan["problems"]), 1)
-        self.assertIn("linha 8", plan["problems"][0])
+        self.assertIn("line 8", plan["problems"][0])
         self.assertIn("take", plan["problems"][0])
         self.assertEqual([b["id"] for b in plan["beats"]], ["c04-a"])
 
@@ -216,15 +216,15 @@ class SplitPresenterTests(unittest.TestCase):
             with self.subTest(take=take):
                 plan = self.plan(f"## S <!-- c04 -->\n[SPLIT: mapa | A-ROLL: {take}]\n")
                 self.assertEqual(plan["scenes"][0]["components"][0]["status"], "invalid")
-                self.assertIn("reservado", plan["problems"][0])
+                self.assertIn("is reserved", plan["problems"][0])
 
     def test_reserved_take_on_layout_is_rejected(self):
         for take in ("a", "b", "A"):
             with self.subTest(take=take):
                 with self.assertRaises(roteiro.RoteiroError) as caught:
                     self.doc(f"## A <!-- c01 -->\n[A-ROLL: {take}]\n")
-                self.assertIn("linha 8", str(caught.exception))
-                self.assertIn(f'take "{take.lower()}" é reservado para o lado do SPLIT', str(caught.exception))
+                self.assertIn("line 8", str(caught.exception))
+                self.assertIn(f'take "{take.lower()}" is reserved for a side of SPLIT', str(caught.exception))
 
     def test_end_anchor_is_exposed(self):
         scene = self.plan("## A <!-- c01 -->\n[A-ROLL]\nUm dois.\n[SFX: whoosh]\n")["scenes"][0]
@@ -254,7 +254,7 @@ class AspectMissingTests(unittest.TestCase):
                 problems = roteiro_plan.aspect_problems(META, rules, brief)
                 self.assertEqual(len(problems), 1)
                 self.assertNotIn("None", problems[0])
-                self.assertIn("não definido", problems[0])
+                self.assertIn("is not set", problems[0])
 
 
 class PlanContractTests(unittest.TestCase):

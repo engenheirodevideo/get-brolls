@@ -318,7 +318,7 @@ class InstagramPairsBlockedLoggingTests(unittest.TestCase):
             self.assertEqual("403", exc.http_status)
 
     def test_record_failure_logs_blocked_with_http_status_and_recorded_flag(self):
-        exc = ig.CollectError("CDN recusou o config x com HTTP 429; pare o lote", cooldown=True)
+        exc = ig.CollectError("The CDN refused the config x with HTTP 429; stop the batch", cooldown=True)
         exc.http_status = "429"
 
         class Args:

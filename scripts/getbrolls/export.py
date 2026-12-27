@@ -42,24 +42,24 @@ _CLONE_METHODS = ("clone", "reflink-auto")
 # Os motivos comuns (permissão, disco) vêm de `labels.OS_REASONS`, o mesmo texto dos outros erros de E/S.
 _OS_REASONS = {
     **OS_REASONS,
-    errno.EEXIST: "o arquivo já existe",
-    errno.ENOENT: "o arquivo ou a pasta não existe",
-    errno.ENOTDIR: "um trecho do caminho não é uma pasta",
+    errno.EEXIST: "the file already exists",
+    errno.ENOENT: "the file or folder does not exist",
+    errno.ENOTDIR: "a part of the path is not a folder",
 }
-_CHANGED = "{name} mudou durante o export: repita."
+_CHANGED = "{name} changed during the export. Try again."
 _UNSAFE = {
     safe_copy.CHANGED: _CHANGED,
     safe_copy.TOO_BIG: _CHANGED,
     # Aberto sem seguir link: o acerto trocado por um link (ou apagado) não abre.
     safe_copy.OPEN_FAILED: _CHANGED,
-    safe_copy.NOT_REGULAR: "{name} deixou de ser um arquivo durante o export: repita.",
+    safe_copy.NOT_REGULAR: "{name} stopped being a file during the export. Try again.",
     safe_copy.LINKED: (
-        "{name} tem mais de um nome no disco (hardlink): o export não copia esse arquivo do plugin {store}."
+        "{name} has more than one name on disk (hardlink): the export does not copy this file from the plugin {store}."
     ),
-    safe_copy.OUTSIDE: "{name} está fora de permissions.paths do plugin {store}: o export não copia esse arquivo.",
-    safe_copy.TARGET_EXISTS: "{name} já existe no export em montagem: repita o export.",
+    safe_copy.OUTSIDE: "{name} is outside permissions.paths of the plugin {store}: the export does not copy this file.",
+    safe_copy.TARGET_EXISTS: "{name} already exists in the export being assembled. Run the export again.",
     safe_copy.TARGET_FAILED: (
-        "Não consegui criar {name} no export em montagem: confira as permissões e o espaço em disco e repita."
+        "Could not create {name} in the export being assembled. Check the permissions and the disk space and try again."
     ),
 }
 # Mídia de resolvedor fica legível como a de clone e cópia (o `copy_from_fd` cria 0o600 por padrão).
@@ -70,21 +70,21 @@ def _unavailable(registry, name):
     """Por que `--to <name>` não tem exporter agora, com a saída certa para cada caso."""
     row = loader.declared_by(name, "exporters")
     if row is None:
-        known = ", ".join(registry.exporter_names()) or "nenhum"
+        known = ", ".join(registry.exporter_names()) or "none"
         return (
-            f"Não há exporter {name} instalado. Exporters habilitados: {known}. "
-            "Veja plugins --action list e docs/SDK.md."
+            f"There is no exporter {name} installed. Enabled exporters: {known}. "
+            "See plugins --action list and docs/SDK.md."
         )
     if row.get("status") != "enabled":
         reason = guard.without_prefix(row["id"], (row.get("reason") or "").strip()).rstrip(" .")
         detail = f": {reason}" if reason else ""
-        hint = loader.status_hint(row, f"Habilite com plugins --action enable --id {row['id']}.")
-        return f"Plugin {row['id']} está {row['status']}{detail}. {hint}"
-    return f"Plugin {row['id']} não registrou o exporter {name}: rode plugins --action check --id {row['id']}."
+        hint = loader.status_hint(row, f"Enable it with plugins --action enable --id {row['id']}.")
+        return f"Plugin {row['id']} is {row['status']}{detail}. {hint}"
+    return f"Plugin {row['id']} did not register the exporter {name}: run plugins --action check --id {row['id']}."
 
 
 def _unsafe(exc, name, store):
-    template = _UNSAFE.get(exc.reason, "{name} não pôde ser copiado: repita.")
+    template = _UNSAFE.get(exc.reason, "{name} could not be copied. Try again.")
     return ValueError(template.format(name=name, store=store))
 
 
@@ -92,7 +92,7 @@ def copy_plugin(registry, source, dest):
     """Mídia de resolvedor: reabre o acerto dentro das raízes do resolvedor que o achou,
     confere `st_dev`/`st_ino`/tamanho no descritor e copia dele (nunca hardlink nem chmod)."""
     store = source["store"]
-    name = guard.plain_line(Path(source["path"]).name or "arquivo", limit=120)
+    name = guard.plain_line(Path(source["path"]).name or "file", limit=120)
     roots = [Path(root) for root in registry.resolver_roots(source["resolver"])]
     size = source["st_size"]
     try:
@@ -162,19 +162,19 @@ def _machine_paths(project, registry, sources):
             if len(trimmed) > 1:
                 found.setdefault(trimmed, (label, tag))
 
-    add(project, "a pasta do projeto", "<project>")
+    add(project, "the project folder", "<project>")
     for source in sources.values():
-        add(source["path"], "o caminho de uma mídia", "<mídia>")
+        add(source["path"], "the path of a media file", "<media>")
     for kind in RESOLVER_KINDS:
         for _, spec in registry.resolvers_for(kind):
             for root in registry.resolver_roots(spec.name):
-                add(root, "uma pasta de permissions.paths", "<permissions.paths>")
+                add(root, "a permissions.paths folder", "<permissions.paths>")
     _, client_root = assets.project_client(project)
     if client_root is not None:
-        add(client_root, "a pasta do cliente", "<client>")
-    add(home_dir(), "a pasta do getbrolls (GB_HOME)", "<GB_HOME>")
+        add(client_root, "the client folder", "<client>")
+    add(home_dir(), "the getbrolls folder (GB_HOME)", "<GB_HOME>")
     with contextlib.suppress(RuntimeError):
-        add(Path.home(), "a pasta pessoal", "<pasta pessoal>")
+        add(Path.home(), "the personal folder", "<personal folder>")
     # O mais longo primeiro: o projeto dentro da pasta pessoal é "a pasta do projeto".
     return dict(sorted(found.items(), key=lambda pair: len(pair[0]), reverse=True))
 
@@ -278,33 +278,33 @@ def _check_output(owner, name, validated, core_files, machine):
     reserved = sorted(path for path in validated.files if path.casefold() in export_folder.RESERVED_NAMES)
     if reserved:
         raise ValueError(
-            f"Plugin {owner}: o exportador {name} devolveu {', '.join(reserved)}, nome reservado do getbrolls "
-            "na pasta do export. Nada foi gravado."
+            f"Plugin {owner}: the exporter {name} returned {', '.join(reserved)}, a name reserved by getbrolls "
+            "in the export folder. Nothing was written."
         )
     plan_label = export_folder.PLAN_FILE
     hits = (
         _machine_hits(validated.files, machine, "files")
-        + _machine_hits(marker_base, machine, "marcador")
+        + _machine_hits(marker_base, machine, "marker")
         + _machine_hits(plan, machine, plan_label)
     )
     if hits:
         labels = ", ".join(dict.fromkeys(label for _, label in hits))
         positions = ", ".join(dict.fromkeys(position for position, _ in hits[:5]))
         raise ValueError(
-            f"O export ia gravar um caminho desta máquina ({labels}) em {positions}. Um export é para "
-            "compartilhar e não leva caminho do disco: se o caminho está no roteiro, tire-o do texto; senão, "
-            f"quem o escreveu foi o exportador {name} (plugin {owner}). Nada foi gravado."
+            f"The export was about to write a path of this computer ({labels}) in {positions}. An export is meant "
+            "to be shared, so it carries no disk path. If the path is in the script, take it out of the text; "
+            f"if not, the exporter {name} (plugin {owner}) wrote it. Nothing was written."
         )
     looks = (
         find_local_paths(validated.files, "files")
-        + find_local_paths(marker_base, "marcador")
+        + find_local_paths(marker_base, "marker")
         + find_local_paths(plan, plan_label)
     )
     if not looks:
         return []
     warning = (
-        f"{', '.join(looks[:5])}: texto com cara de caminho de disco (como ~/…, C:\\… ou /tmp/…); "
-        "ficou como está no export: confira antes de compartilhar"
+        f"{', '.join(looks[:5])}: text that looks like a disk path (such as ~/…, C:\\… or /tmp/…); "
+        "it stays in the export as it is: check it before you share the export"
     )
     return [warning]
 
@@ -312,14 +312,15 @@ def _check_output(owner, name, validated, core_files, machine):
 def _os_error(exc, project):
     """Erro do sistema de arquivos em pt-BR, sem `[Errno N]` nem caminho absoluto."""
     reason = _OS_REASONS.get(exc.errno) or (
-        f"erro do sistema: {exc.strerror}" if exc.strerror else "erro do sistema sem descrição"
+        f"system error: {exc.strerror}" if exc.strerror else "system error with no description"
     )
-    where = "um arquivo do export"
+    where = "a file of the export"
     if isinstance(exc.filename, (str, bytes)):
         path = Path(os.path.realpath(os.fsdecode(exc.filename)))
         where = path.relative_to(project).as_posix() if path.is_relative_to(project) else path.name
-    return OSError(  # pylint: disable=line-too-long  # mensagem em pt-BR; ruff format mantém numa linha só
-        f"Não consegui ler ou gravar {where} ({reason}). Confira as permissões e o espaço em disco e repita o export."
+    return OSError(
+        f"Could not read or write {where} ({reason}). Check the permissions and the disk space "
+        "and run the export again."
     )
 
 
@@ -332,16 +333,17 @@ def _predicted(source):
 
 
 def _megabytes(size):
-    return f"{size / 1_000_000:.1f}".replace(".", ",")
+    return f"{size / 1_000_000:.1f}"
 
 
 def _summary(out, files, written):
     cloned = any(m["method"] in _CLONE_METHODS for m in written["media"])
     amount = _megabytes(written["copied_bytes"])
-    copied = f"até {amount} MB copiados" if cloned else f"{amount} MB copiados de fato"
-    # pylint: disable-next=line-too-long  # mensagem em pt-BR; ruff format mantém numa linha só
-    line = f"Export {written['number']} em {out}: {len(files)} arquivo(s), {len(written['media'])} mídia(s) ({copied})."
-    return line + (f" Abra {out}/EXPORT.md." if "EXPORT.md" in files else "")
+    copied = f"up to {amount} MB copied" if cloned else f"{amount} MB actually copied"
+    line = (
+        f"Export {written['number']} in {out}: {len(files)} file(s), {len(written['media'])} media file(s) ({copied})."
+    )
+    return line + (f" Open {out}/EXPORT.md." if "EXPORT.md" in files else "")
 
 
 def run(args):
@@ -354,13 +356,15 @@ def run(args):
             f"export --to {name}",
             reason="export_environment",
             tail=(
-                " O getbrolls não monta a timeline: quem monta e renderiza é o HyperFrames (ou o seu editor). "
-                "Use os cortes finais em broll/ (brolls/clips/ no layout 0); "
-                "`export --to` fica para exporters de plugin."
+                " getbrolls does not assemble the timeline: HyperFrames (or your editor) assembles and renders the "
+                "video. Use the final cuts in broll/ (brolls/clips/ in layout 0); "
+                "`export --to` is only for plugin exporters."
             ),
         )
     if not isinstance(name, str) or not NAME_RE.fullmatch(name):
-        raise ValueError("--to espera o nome de um exporter (minúsculas, números e _), ex.: --to meu_exporter.")
+        raise ValueError(
+            "--to needs the name of an exporter (lowercase letters, numbers and _), example: --to my_exporter."
+        )
     project = Path(args.project).expanduser().resolve()
     from . import recipe_init, runtime  # local: recipe_init importa o roteiro inteiro
 
@@ -466,8 +470,8 @@ def _dry_run_result(ctx):
     sources, checked, validated = ctx["sources"], ctx["checked"], ctx["validated"]
     media = [{"media_id": m, "dest": d, "method": _predicted(sources[m])} for m, d in checked]
     line = (
-        f"Ensaio: {len(validated.files)} arquivo(s) e {len(media)} mídia(s) "
-        f"iriam para {ctx['out_dir']}; nada foi gravado."
+        f"Dry run: {len(validated.files)} file(s) and {len(media)} media file(s) "
+        f"would go to {ctx['out_dir']}; nothing was written."
     )
     return {**ctx["envelope"], "media": media, "summary": {"line": line}}
 

@@ -180,7 +180,7 @@ class RemotePreviewTests(unittest.TestCase):
                         prepare_source(ledger, c, 0, 6, tolerant=True, stage="scan")
                         self.assertAlmostEqual(c["local_duration_s"], 5.5, delta=0.2)
                     else:
-                        with self.assertRaisesRegex(ValueError, "Original não contém o intervalo solicitado"):
+                        with self.assertRaisesRegex(ValueError, "The original does not contain the requested range"):
                             prepare_source(ledger, c, 0, 6, tolerant=False, stage="scan")
 
     def test_a_ytdlp_segment_longer_than_asked_is_refused(self):
@@ -192,7 +192,7 @@ class RemotePreviewTests(unittest.TestCase):
             ledger = Ledger(Path(tmp) / "proj")
             c = providers.resolve("https://youtube.com/watch?v=abcdefghijk")
             with patch.object(social, "run", side_effect=ytdlp_delivering(10)):
-                with self.assertRaisesRegex(ProviderError, "não corresponde ao intervalo solicitado"):
+                with self.assertRaisesRegex(ProviderError, "does not match the requested range"):
                     prepare_source(ledger, c, 2, 4)
                 self.assertNotIn("local_path", c)
                 prepare_source(ledger, c, 0, 6, tolerant=True, stage="scan")
@@ -369,7 +369,7 @@ class MetadataWarningTests(unittest.TestCase):
                 found, warnings = self.metadata_with(raw)
                 self.assertEqual({}, found)
                 self.assertEqual(["YTDLP_WARNING"], [w["code"] for w in warnings])
-                self.assertIn("metadados não vieram desta página", warnings[0]["message"])
+                self.assertIn("no metadata came from this page", warnings[0]["message"])
 
     def test_valid_metadata_records_no_warning(self):
         found, warnings = self.metadata_with('{"title": "T", "duration": 12.5}')

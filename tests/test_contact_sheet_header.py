@@ -75,7 +75,7 @@ class DrawtextEscapingTests(unittest.TestCase):
         # Ele chega inteiro pelo arquivo, que é o caminho seguro.
         self.assertIn(HOSTILE, banner)
         self.assertIn("[youtube:abc]", banner)
-        self.assertIn("corte 0:00.0–0:02.0 de 1:35.0", banner)
+        self.assertIn("cut 0:00.0–0:02.0 of 1:35.0", banner)
 
     def test_control_characters_never_break_the_banner_lines(self):
         _, banner = self.sheet_call("Linha um\nlinha dois\x00\ttab")

@@ -24,7 +24,7 @@ from getbrolls.models import candidate
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-NEWER = "versão mais nova do getbrolls"
+NEWER = "newer version of getbrolls"
 
 
 class TempDirTestCase(unittest.TestCase):
@@ -49,7 +49,7 @@ class ReadVersionTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             versioning.read_version({"schema_version": 2}, "x.json", 1)
         self.assertEqual(
-            "x.json foi gravado por uma versão mais nova do getbrolls (schema_version 2); atualize antes de continuar.",
+            "x.json was written by a newer version of getbrolls (schema_version 2); update before you continue.",
             str(ctx.exception),
         )
 
@@ -57,7 +57,7 @@ class ReadVersionTests(unittest.TestCase):
         for bad in (True, 1.0, "1", 0, -1, None):
             with self.subTest(value=bad), self.assertRaises(ValueError) as ctx:
                 versioning.read_version({"schema_version": bad}, "x.json", 1)
-            self.assertIn("x.json é incompatível", str(ctx.exception))
+            self.assertIn("x.json is not compatible", str(ctx.exception))
             self.assertNotIn(NEWER, str(ctx.exception))
 
     def test_caller_message_replaces_the_invalid_one_only(self):
@@ -111,7 +111,7 @@ class ManifestTests(TempDirTestCase):
         for bad in (True, 1.0):
             with self.subTest(value=bad):
                 self.manifest(schema_version=bad)
-                with self.assertRaisesRegex(ValueError, "manifest.json inválido"):
+                with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
                     Ledger(self.tmp)
 
 
@@ -153,7 +153,7 @@ class ReferencesTests(TempDirTestCase):
         for bad in (True, 1.0):
             with self.subTest(value=bad):
                 self.path.write_text(json.dumps({"schema_version": bad, "items": []}), encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "references.json é incompatível"):
+                with self.assertRaisesRegex(ValueError, "references.json is not compatible"):
                     memory.load_references(self.ledger.root)
 
 
@@ -174,7 +174,7 @@ class RoteiroStateTests(TempDirTestCase):
         for bad in (True, 1.0):
             with self.subTest(value=bad):
                 self.write_json(self.path(), {"schema_version": bad, "next_id": 4, "scenes": {}})
-                with self.assertRaisesRegex(ValueError, "ilegível"):
+                with self.assertRaisesRegex(ValueError, "is not readable"):
                     roteiro_ids.read_state(self.tmp)
 
     def test_write_declares_the_version(self):
@@ -209,7 +209,7 @@ class QueueTests(TempDirTestCase):
         for bad in (True, 1.0):
             with self.subTest(value=bad):
                 self.write_json(self.path(), {"schema_version": bad, "items": [], "providers": {}})
-                with self.assertRaisesRegex(ValueError, "incompatível"):
+                with self.assertRaisesRegex(ValueError, "queue.json is not compatible"):
                     queue.load(self.path())
 
 
@@ -242,7 +242,7 @@ class LibraryIndexTests(TempDirTestCase):
         for bad in (True, 1.0):
             with self.subTest(value=bad):
                 self.write_json(library.index_path(), {"schema_version": bad})
-                with self.assertRaisesRegex(ValueError, "não é uma biblioteca"):
+                with self.assertRaisesRegex(ValueError, "is not a library"):
                     library.load_index()
 
 

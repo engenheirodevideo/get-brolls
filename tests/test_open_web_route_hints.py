@@ -120,7 +120,7 @@ class SuggestedRouteTests(_Offline):
                 route = self.route_of(page(f'<iframe src="{src}"></iframe>'))
                 self.assertEqual("player_embed", route["kind"])
                 self.assertIsNone(route["next_command"])
-                self.assertIn("outro site", route["reason"])
+                self.assertIn("another site", route["reason"])
                 self.assertIn("DevTools", route["alternatives"][0])
 
     def test_an_iframe_that_does_not_look_like_a_player_is_not_a_route(self):
@@ -132,7 +132,7 @@ class SuggestedRouteTests(_Offline):
         self.assertEqual("player_embed", tiktok["kind"])
         self.assertIsNone(tiktok["next_command"])
         self.assertIn("tiktok", tiktok["reason"])
-        self.assertIn("@usuario/video/ID", tiktok["alternatives"][0])
+        self.assertIn("@user/video/ID", tiktok["alternatives"][0])
 
     def test_the_iframe_host_is_looked_up_in_the_registry_not_in_a_list(self):
         # A pergunta vai a `source_for_host` (o registro): um host de plugin vira dica com o nome da fonte, e
@@ -151,7 +151,7 @@ class SuggestedRouteTests(_Offline):
         self.assertIn("fonte_plugin", route["alternatives"][0])
         self.assertEqual(["cdn.videos.plugin.example", "videos.plugin.example"], asked)
         self.assertEqual("player_embed", route_hint.for_page(PAGE, html)["kind"])
-        self.assertIn("outro site", route_hint.for_page(PAGE, html)["reason"])
+        self.assertIn("another site", route_hint.for_page(PAGE, html)["reason"])
 
     def test_an_embedded_player_tag_without_its_script_says_so(self):
         route = self.route_of(page(f'<{PLAYER_TAG} id="player-{PLAYER}"></{PLAYER_TAG}>'))
@@ -178,7 +178,7 @@ class SuggestedRouteTests(_Offline):
 
     def test_an_unreadable_page_still_carries_a_route(self):
         with (
-            patch.object(web_text, "get_text", side_effect=ProviderError("A página respondeu HTTP 403")),
+            patch.object(web_text, "get_text", side_effect=ProviderError("The page answered HTTP 403")),
             self.assertRaises(RouteRefusal) as caught,
         ):
             providers.resolve(PAGE)
@@ -365,7 +365,7 @@ class EmbeddedPlayerDecoyTests(_Offline):
                 message = next(
                     w["message"] for w in result["warnings"] if w["code"] == "EMBEDDED_PLAYER_DECOY_POSSIBLE"
                 )
-                self.assertIn("vídeo alternativo", message)
+                self.assertIn("a different video", message)
 
     def test_several_renditions_in_one_player_are_no_signal(self):
         # Só a chave do player conta: um player que lista várias rendições não é sinal de vídeo alternativo.
@@ -403,7 +403,7 @@ class PlaylistParserDifferentialTests(unittest.TestCase):
             with self.subTest(separator=repr(separator)):
                 line = f"https://pub.example{separator}@169.254.169.254/latest/meta-data"
                 message = self.assert_refused(MEDIA_PLAYLIST.replace("seg0.ts", line))
-                self.assertIn("controle", message)
+                self.assertIn("control character", message)
 
     def test_unicode_and_control_separators_in_a_key_uri_are_refused(self):
         for separator in ("\x0b", "\x85", " "):
@@ -483,7 +483,7 @@ class EmbeddedIpv4Tests(unittest.TestCase):
             with (
                 self.subTest(ip=ip),
                 patch.object(socket, "getaddrinfo", return_value=answer),
-                self.assertRaisesRegex(ProviderError, "Destino de rede"),
+                self.assertRaisesRegex(ProviderError, "Network destination"),
             ):
                 http.public_destination("https://videos.example/a.mp4")
 

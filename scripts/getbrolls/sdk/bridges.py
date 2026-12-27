@@ -36,46 +36,46 @@ def _json_copy(value, what):
     try:
         return json.loads(json.dumps(value, allow_nan=False))
     except (TypeError, ValueError, RecursionError):
-        raise BridgeResultError(f"{what} não é JSON válido.") from None
+        raise BridgeResultError(f"{what} is not valid JSON.") from None
 
 
 def _check_file(path, text, env):
     if type(path) is not str or type(text) is not str:
-        raise BridgeResultError("files é um dict de caminho (texto) para conteúdo (texto).")
+        raise BridgeResultError("files must be a dict of path (text) to content (text).")
     segments = path.split("/")
     if len(segments) > PATH_MAX_SEGMENTS or segments[0] != env or len(segments) < 2:  # noqa: PLR2004 - "<env>/<nome>"
-        raise BridgeResultError(f"files: {guard.plain_line(path, limit=120)!r} tem que ficar em {env}/, até 6 níveis.")
+        raise BridgeResultError(f"files: {guard.plain_line(path, limit=120)!r} must stay in {env}/, up to 6 levels.")
     if any(bad_file_name(segment) for segment in segments):
-        raise BridgeResultError(f"files: {guard.plain_line(path, limit=120)!r} tem um nome inválido.")
+        raise BridgeResultError(f"files: {guard.plain_line(path, limit=120)!r} has a name that is not valid.")
     if PurePosixPath(path).suffix not in FILE_EXTENSIONS:
-        raise BridgeResultError(f"files: {path!r} não é {', '.join(FILE_EXTENSIONS)}.")
+        raise BridgeResultError(f"files: {path!r} is not {', '.join(FILE_EXTENSIONS)}.")
     if "\x00" in text:
-        raise BridgeResultError(f"files: {path!r} tem o caractere NUL.")
+        raise BridgeResultError(f"files: {path!r} has the NUL character.")
     try:
         size = len(text.encode("utf-8"))
     except UnicodeEncodeError:
-        raise BridgeResultError(f"files: {path!r} não é UTF-8 válido.") from None
+        raise BridgeResultError(f"files: {path!r} is not valid UTF-8.") from None
     if size > FILE_MAX_BYTES:
-        raise BridgeResultError(f"files: {path!r} passa de {FILE_MAX_BYTES // 1024} KiB.")
+        raise BridgeResultError(f"files: {path!r} is over the limit of {FILE_MAX_BYTES // 1024} KiB.")
     return size
 
 
 def check_package(result, env) -> dict:
     """`{"files": {caminho: texto}, "notes": (...)}` conferido: só .md/.json/.txt em `<env>/`, até
     50 arquivos, 256 KiB cada e 1 MiB no total, com nomes POSIX relativos."""
-    result = _json_copy(result, "O resultado de package")
+    result = _json_copy(result, "The result of package")
     if type(result) is not dict or set(result) - {"files", "notes"} or type(result.get("files")) is not dict:
-        raise BridgeResultError('package devolve {"files": {...}, "notes": [...]}.')
+        raise BridgeResultError('package must return {"files": {...}, "notes": [...]}.')
     files, notes = result["files"], result.get("notes", [])
     if len(files) > FILES_MAX:
-        raise BridgeResultError(f"files passa de {FILES_MAX} arquivos.")
+        raise BridgeResultError(f"files has more than {FILES_MAX} files.")
     if len({path.casefold() for path in files}) != len(files):
-        raise BridgeResultError("files tem dois caminhos que só diferem na caixa.")
+        raise BridgeResultError("files has two paths that differ only in uppercase and lowercase.")
     total = sum(_check_file(path, text, env) for path, text in files.items())
     if total > TOTAL_MAX_BYTES:
-        raise BridgeResultError(f"files passa de {TOTAL_MAX_BYTES // 1024} KiB no total.")
+        raise BridgeResultError(f"files is over the limit of {TOTAL_MAX_BYTES // 1024} KiB in total.")
     if type(notes) is not list or len(notes) > NOTES_MAX or any(type(note) is not str for note in notes):
-        raise BridgeResultError(f"notes é uma lista de até {NOTES_MAX} textos.")
+        raise BridgeResultError(f"notes is a list of up to {NOTES_MAX} texts.")
     return {"files": files, "notes": tuple(guard.plain_line(note) for note in notes)}
 
 
@@ -92,26 +92,26 @@ def _readback_schema():
 def check_readback(result) -> dict:
     """O que `readback` devolve, conferido pelos mesmos nós do `schemas/handoff_return.schema.json`
     (estado fechado, até 50 itens, problemas de até 300 caracteres) e `env_detail` até 16 KiB."""
-    result = _json_copy(result, "O resultado de readback")
+    result = _json_copy(result, "The result of readback")
     found = errors(result, _readback_schema())
     if found:
-        raise BridgeResultError(f"readback fora do contrato: {found[0]}")
+        raise BridgeResultError(f"readback does not match the contract: {found[0]}")
     if len(json.dumps(result["env_detail"], ensure_ascii=False).encode("utf-8")) > ENV_DETAIL_MAX_BYTES:
-        raise BridgeResultError(f"env_detail passa de {ENV_DETAIL_MAX_BYTES // 1024} KiB.")
+        raise BridgeResultError(f"env_detail is over the limit of {ENV_DETAIL_MAX_BYTES // 1024} KiB.")
     return result
 
 
 def _bridge(registry, env):
     if type(env) is not str or not NAME_RE.fullmatch(env):
-        raise ValueError("Ambiente inválido; use o id do ambiente (a-z, 0-9, _).")
+        raise ValueError("The bridge name is not valid; use the id of the bridge (a-z, 0-9, _).")
     if registry.environment(env) is None and env in official_pins.PINS:
         row = official.load(registry, env)
         if row["status"] != "enabled":
-            raise PrerequisiteError(f"A ponte {env} está {row['status']}: {loader.status_hint(row, row['reason'])}")
+            raise PrerequisiteError(f"The bridge {env} is {row['status']}: {loader.status_hint(row, row['reason'])}")
     spec = registry.environment(env)
     owner = registry.owner("environment", env)
     if spec is None or owner is None or (registry.plugins.get(owner) or {}).get("status") != "enabled":
-        raise ValueError(f"O ambiente {env} não está disponível agora; rode plugins --action list para ver por quê.")
+        raise ValueError(f"The bridge {env} is not available now; run plugins --action list to see why.")
     return spec, owner
 
 
@@ -123,10 +123,10 @@ def _copied(owner, env, step, value):
         if failure.type_name in ("TypeError", "ValueError", "RecursionError"):
             logs.event(_log, logging.WARNING, "plugin_bridge_refused", plugin=owner, environment=env, step=step)
             return ValueError(
-                f"Plugin {owner}: {step} devolveu um resultado fora das regras: "
-                f"O resultado de {step} não é JSON válido."
+                f"Plugin {owner}: {step} returned a result that breaks the rules: "
+                f"The result of {step} is not valid JSON."
             )
-        return ValueError(f"Plugin {owner}: {step} falhou ({failure.type_name}).")
+        return ValueError(f"Plugin {owner}: {step} failed ({failure.type_name}).")
 
     return guard.isolated(
         owner,
@@ -142,12 +142,12 @@ def _isolated(owner, env, step, function, argument):
     result = guard.isolated(
         owner,
         function,
-        _json_copy(argument, f"A entrada de {step}"),
+        _json_copy(argument, f"The input of {step}"),
         log_fields={"environment": env, "step": step},
         on_failure=lambda failure: ValueError(
             guard.prefixed(owner, failure.text)
             if failure.text
-            else f"Plugin {owner}: {step} falhou ({failure.type_name})."
+            else f"Plugin {owner}: {step} failed ({failure.type_name})."
         ),
     )
     return _copied(owner, env, step, result)
@@ -159,7 +159,7 @@ def _checked(owner, env, step, check):
         checked = check()
     except BridgeResultError as exc:
         logs.event(_log, logging.WARNING, "plugin_bridge_refused", plugin=owner, environment=env, step=step)
-        raise ValueError(f"Plugin {owner}: {step} devolveu um resultado fora das regras: {exc}") from None
+        raise ValueError(f"Plugin {owner}: {step} returned a result that breaks the rules: {exc}") from None
     logs.event(_log, logging.INFO, "plugin_bridge", plugin=owner, environment=env, step=step)
     return checked
 

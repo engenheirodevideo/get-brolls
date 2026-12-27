@@ -251,13 +251,13 @@ def _add_client_arguments(p):
         required=True,
         choices=["add", "list", "show", "remove"],
         help=(
-            "add: cria (ou reaproveita) <root>/<slug>/ e registra; list/show: só leem o registro e o client.json; "
-            "remove: desregistra, sem apagar a pasta"
+            "add: create (or reuse) <root>/<slug>/ and register it; list/show: only read the registry and "
+            "client.json; remove: unregister, without deleting the folder"
         ),
     )
-    p.add_argument("--slug", help="Slug do cliente: minúsculas, números e - (add/show/remove)")
-    p.add_argument("--name", help="Nome de exibição do cliente novo (add); sem ele, o slug")
-    p.add_argument("--root", help="Pasta existente, em caminho absoluto, onde nasce <root>/<slug>/ (add)")
+    p.add_argument("--slug", help="Client slug: lowercase letters, numbers and - (add/show/remove)")
+    p.add_argument("--name", help="Display name of the new client (add); without it, the slug")
+    p.add_argument("--root", help="Existing folder, as an absolute path, where <root>/<slug>/ is created (add)")
 
 
 def _add_template_arguments(p):
@@ -266,7 +266,7 @@ def _add_template_arguments(p):
         "--action",
         required=True,
         choices=["freeze", "list", "show"],
-        help="Ações antigas, que agora só dizem o comando novo: freeze, list e show → recipe",
+        help="Old actions, which now only name the new command: freeze, list and show → recipe",
     )
     # A linha antiga inteira (`template --action freeze --from P --slug S …`) chega à recusa, nunca a
     # "argumentos não reconhecidos": as flags dela ficam aceitas e escondidas.
@@ -282,12 +282,12 @@ def _add_recipe_arguments(p):
         "--action",
         required=True,
         choices=["list", "show"],
-        help="list: as versões das receitas dos clientes registrados; show: uma versão, com o sha256 de cada arquivo",
+        help="list: the recipe versions of the registered clients; show: one version, with the sha256 of each file",
     )
     p.add_argument(
         "--ref",
         type=_checked(_recipe_ref),
-        help="Receita: <cliente>.<slug>[@N] ou cat:getbrolls/recipe/<cliente>.<slug>@<N>; sem @N, a última (show)",
+        help="Recipe: <client>.<slug>[@N] or cat:getbrolls/recipe/<client>.<slug>@<N>; without @N, the latest (show)",
     )
 
 
@@ -297,7 +297,7 @@ def _add_environment_arguments(p):
         "--action",
         required=True,
         choices=["list"],
-        help="list: as pontes de ambiente desta instalação, com versão, sha256 do pin e estado",
+        help="list: the bridges of this installation, with version, sha256 of the pin and state",
     )
 
 
@@ -308,7 +308,7 @@ _JSON_SHOWN = ("doctor", "setup", "capabilities", "profile")
 
 def _add_json_flag(p, name):
     """`--json` em todo subcomando (contrato §2): a saída já é JSON; não muda nada nesta versão."""
-    shown = "Aceito; a saída já é JSON (reservado para o modo humano)"
+    shown = "Accepted; the output is already JSON (reserved for the human mode)"
     p.add_argument("--json", action="store_true", help=shown if name in _JSON_SHOWN else argparse.SUPPRESS)
 
 
@@ -322,18 +322,18 @@ def machine_output(args, environ=None):
 def _add_setup_args(p):
     """Flags de `setup`: `--check`, `--upgrade` e `--where` se excluem."""
     mode = p.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="Só conferir, sem instalar nada")
+    mode.add_argument("--check", action="store_true", help="Only check, without installing anything")
     mode.add_argument(
         "--upgrade",
         choices=["ytdlp"],
-        help="Atualizar o yt-dlp do runtime gerenciado além da versão fixada",
+        help="Update the yt-dlp of the managed runtime beyond the pinned version",
     )
     mode.add_argument(
         "--where",
         nargs="?",
         const="all",
         choices=["all", "venv", "tools"],
-        help="Mostrar onde fica cada parte do runtime (JSON), sem instalar; sem valor, todas",
+        help="Show where each part of the runtime is (JSON), without installing; with no value, all of them",
     )
 
 
@@ -344,13 +344,13 @@ def _add_doctor_args(p):
     # largada. Aceito e ignorado — o diagnóstico é da instalação, não do projeto.
     p.add_argument(
         "--project",
-        help="Aceito por uniformidade e ignorado: o diagnóstico é da instalação, não do projeto",
+        help="Accepted for consistency and ignored: doctor checks the installation, not the project",
     )
     p.set_defaults(project_not_operated=True)
     p.add_argument(
         "--live",
         action="store_true",
-        help="Testar buscas reais/refresh; pode consumir quota de API",
+        help="Test real searches/refresh; may use API quota",
     )
 
 
@@ -360,57 +360,57 @@ def _add_plugins_more_args(p):
         "--all",
         action="store_true",
         help=(
-            "update: prévia das atualizações de todos os plugins instalados por marketplace, com o comando "
-            "de cada um (só prévia; confirme por id)"
+            "update: preview the updates of every plugin installed from a marketplace, with the command for "
+            "each one (preview only; confirm by id)"
         ),
     )
     p.add_argument(
         "--commit",
         help=(
-            "install/update: sha completo (40 hex) do commit a instalar; sem ele, a ref é resolvida na "
-            "origem (update com --commit volta a um commit anterior); marketplace-add/-update: commit do "
-            "índice"
+            "install/update: full sha (40 hex characters) of the commit to install; without it, the ref is "
+            "resolved at the origin (update with --commit can go back to an earlier commit); "
+            "marketplace-add/-update: commit of the index"
         ),
     )
     p.add_argument(
         "--ref",
         help=(
-            "install/marketplace-add: branch, tag ou refs/... a resolver na origem (padrão HEAD); o update "
-            "resolve a mesma"
+            "install/marketplace-add: branch, tag or refs/... to resolve at the origin (default HEAD); update "
+            "resolves the same one"
         ),
     )
-    p.add_argument("--subdir", help="install: pasta do plugin dentro do repositório git (ex.: plugins/demo)")
+    p.add_argument("--subdir", help="install: plugin folder inside the git repository (example: plugins/demo)")
     p.add_argument(
         "--allow-rollback",
         action="store_true",
         help=(
-            "marketplace-update: aceita fixar um commit do índice que não descende do fixado hoje "
-            "(volta atrás ou história reescrita)"
+            "marketplace-update: accept pinning a commit of the index that does not descend from the one pinned "
+            "today (going back, or rewritten history)"
         ),
     )
     p.add_argument(
         "--path",
-        help="check: pasta do plugin a validar (executa o register()); new: pasta onde criar o plugin",
+        help="check: folder of the plugin to validate (runs its register()); new: folder where the plugin is created",
     )
     p.add_argument(
         "--kind",
         choices=list(SCAFFOLD_KINDS),
-        help="Tipo do plugin gerado por new: fonte, fonte com rota de download, comando ou exportador",
+        help="Type of the plugin generated by new: source, source with a download route, command or exporter",
     )
     p.add_argument(
         "--yes",
         action="store_true",
         help=(
-            "Confirma enable/install/update/remove depois de mostrar manifesto, permissões e origem (ou o "
-            "que sai) à pessoa"
+            "Confirm enable/install/update/remove after showing the person the manifest, the permissions and the "
+            "origin (or what is removed)"
         ),
     )
     p.add_argument(
         "--expect",
         help=(
-            "sha256 mostrado na prévia (sem --yes) de install/update e do enable de um plugin cujo "
-            "conteúdo mudou desde o pin (suspenso ou desligado); obrigatório junto com --yes, "
-            "para confirmar que o conteúdo não mudou desde a prévia"
+            "sha256 shown in the preview (without --yes) of install/update, and of the enable of a plugin whose "
+            "content changed after the pin (suspended or disabled); required with --yes, to confirm that the "
+            "content did not change after the preview"
         ),
     )
 
@@ -436,43 +436,43 @@ def _add_plugins_args(p):
             "search",
         ],
         help=(
-            "list: inventário sem executar código; enable/disable: liga/desliga por id; check: valida uma "
-            "pasta; install/update: traz de pasta ou git, em dois passos; remove: tira a pasta e o estado, "
-            "em dois passos; new: gera um plugin mínimo; marketplace-add/-list/-remove/-update: índices de "
-            "plugins fixados por commit; search: procura nos índices em cache, sem rede"
+            "list: inventory, without running code; enable/disable: turn on/off by id; check: validate a folder; "
+            "install/update: get the plugin from a folder or git, in two steps; remove: remove the folder and the "
+            "state, in two steps; new: generate a minimal plugin; marketplace-add/-list/-remove/-update: plugin "
+            "indexes pinned by commit; search: look in the cached indexes, with no network"
         ),
     )
     p.add_argument(
         "--id",
-        help="Id do plugin (enable/disable/update/remove/new); install: <id>@<marketplace> instala pelo índice",
+        help="Plugin id (enable/disable/update/remove/new); install: <id>@<marketplace> installs from the index",
     )
     p.add_argument(
         "--source",
         help=(
-            "Pasta local ou URL git (https:// ou git@) do plugin a instalar (install) ou do repositório do "
-            "marketplace (marketplace-add)"
+            "Local folder or git URL (https:// or git@) of the plugin to install (install) or of the marketplace "
+            "repository (marketplace-add)"
         ),
     )
     p.add_argument(
         "--marketplace",
-        help=("Nome do marketplace (marketplace-remove; marketplace-update e search, que sem ele usam todos)"),
+        help=("Marketplace name (marketplace-remove; marketplace-update and search, which use all of them without it)"),
     )
-    p.add_argument("--query", help="search: trecho do id, da descrição ou do tipo de extensão a procurar")
+    p.add_argument("--query", help="search: part of the id, of the description or of the extension type to look for")
     _add_plugins_more_args(p)
 
 
 def _add_x_args(p):
     """Flags de `x`: o plugin, o comando dele e os argumentos."""
-    p.add_argument("plugin_id", nargs="?", metavar="plugin", help="Id do plugin dono do comando")
-    p.add_argument("plugin_command", nargs="?", metavar="comando", help="Nome do comando do plugin")
-    p.add_argument("--list", action="store_true", help="Listar os comandos dos plugins habilitados, sem rodar")
-    p.add_argument("--project", help="Pasta do projeto que o comando pode ler (somente leitura)")
+    p.add_argument("plugin_id", nargs="?", metavar="plugin", help="Id of the plugin that owns the command")
+    p.add_argument("plugin_command", nargs="?", metavar="command", help="Name of the plugin command")
+    p.add_argument("--list", action="store_true", help="List the commands of the enabled plugins, without running them")
+    p.add_argument("--project", help="Project folder that the command can read (read-only)")
     p.set_defaults(project_not_operated=True)
     p.add_argument(
         "--arg",
         action="append",
-        metavar="CHAVE=VALOR",
-        help="Argumento do comando; repita a flag para passar vários",
+        metavar="KEY=VALUE",
+        help="Command argument; repeat the flag to pass several",
     )
 
 
@@ -521,7 +521,7 @@ def _profile_renamed(args):
         f"profile {word}",
         f"profile --action {word}",
         "profile_positional",
-        tail=" O getbrolls.toml vai em `--path`.",
+        tail=" The getbrolls.toml goes in `--path`.",
         suggestion=f"--action {word}",
     )
 
@@ -532,14 +532,14 @@ def _add_profile_args(p):
         "--action",
         required=True,
         choices=list(PROFILE_ACTIONS),
-        help="show: valor e origem de cada campo; trust: confiar (prévia, depois --yes --expect); untrust: desfazer",
+        help="show: value and origin of each field; trust: trust it (preview, then --yes --expect); untrust: undo it",
     )
-    p.add_argument("--path", help="Caminho do getbrolls.toml (padrão: o descoberto)")
-    p.add_argument("--project", help="Pasta de onde a busca pelo getbrolls.toml começa (antes da pasta atual)")
+    p.add_argument("--path", help="Path of the getbrolls.toml (default: the one found)")
+    p.add_argument("--project", help="Folder where the search for getbrolls.toml starts (before the current folder)")
     # `--project` só dá o ponto de partida da busca: o comando não opera sobre o projeto nem lê o seu layout.
     p.set_defaults(project_not_operated=True)
-    p.add_argument("--yes", action="store_true", help="trust: confirma depois de mostrar a prévia à pessoa")
-    p.add_argument("--expect", help="trust: sha256 mostrado na prévia; obrigatório junto com --yes")
+    p.add_argument("--yes", action="store_true", help="trust: confirm after showing the preview to the person")
+    p.add_argument("--expect", help="trust: sha256 shown in the preview; required with --yes")
     # A forma posicional antiga (`profile show [arquivo]`) recusa com o comando novo.
     p.add_argument("legacy", nargs="*", help=argparse.SUPPRESS)
     p.renamed = _profile_renamed
@@ -548,7 +548,7 @@ def _add_profile_args(p):
 # Comandos de projeto em que um grupo de flags (os `dest` do argparse) substitui `--project`:
 # `init --client C --slug S` cria o projeto em `<pasta do cliente>/projetos/<slug>/`.
 PROJECT_ALTERNATIVES: dict[str, tuple[tuple[str, ...], ...]] = {"init": (("client", "slug"),)}
-_PROJECT_HELP = "Pasta do projeto que guarda brolls/, fora da instalação da skill"
+_PROJECT_HELP = "Project folder that holds brolls/, outside the skill installation"
 
 
 # As flags próprias de cada subcomando de `_add_toolchain_subcommands` (os demais só têm `--json`).
@@ -569,24 +569,24 @@ def build_parser():
     """Monta o parser: opções globais e um subparser por subcomando, com as flags específicas de cada um."""
     parser = GbArgumentParser(
         prog="getbrolls",
-        description="getbrolls — pesquisar, revisar e coletar trechos por fonte.",
-        epilog="Use `<subcomando> --help` para os argumentos de cada etapa.",
+        description="getbrolls: search, review and collect shots by source.",
+        epilog="Use `<subcommand> --help` for the arguments of each stage.",
     )
     parser.add_argument(
         "--env-file",
-        help="Arquivo .env explícito; sem ele: GB_ENV_FILE, depois o .env do checkout, depois $GB_HOME/.env",
+        help="Explicit .env file; without it: GB_ENV_FILE, then the .env of the checkout, then $GB_HOME/.env",
     )
     parser.add_argument(
         "--profile",
         help=(
-            "getbrolls.toml explícito, ou `off` para não usar perfil; sem ela: GB_PROFILE, depois "
-            "getbrolls.toml a partir de --project e da pasta atual"
+            "Explicit getbrolls.toml, or `off` to use no profile; without it: GB_PROFILE, then the "
+            "getbrolls.toml found from --project and from the current folder"
         ),
     )
     parser.add_argument(
         "--version",
         action=_VersionAction,
-        help="Mostrar a versão instalada, o Python e a origem dos dados (wheel ou checkout) e sair",
+        help="Show the installed version, the Python version and the origin of the data (wheel or checkout), and exit",
     )
     sub = parser.add_subparsers(dest="command", required=True)
     _add_toolchain_subcommands(sub)
@@ -631,7 +631,7 @@ def build_parser():
             required=not alternatives,
             help=_PROJECT_HELP
             if not alternatives
-            else "Pasta do projeto novo (ou --client e --slug: <pasta do cliente>/projetos/<slug>/)",
+            else "Folder of the new project (or --client and --slug: <client folder>/projetos/<slug>/)",
         )
         _add_project_subcommand_args(p, name)
 

@@ -35,7 +35,7 @@ class QueueRecordBusyError(QueueNotRecordedError):
     """The project lock stayed busy for `RECORD_LOCK_WAIT_S`: the refusal was not recorded."""
 
     def __init__(self, not_recorded: str):
-        super().__init__(not_recorded, "projeto ocupado por outro comando")
+        super().__init__(not_recorded, "another command is using this project")
 
 
 def _record_in_queue(project: Path | None, reason: str, function: str, not_recorded: str, what: str, **extra: str):
@@ -46,8 +46,7 @@ def _record_in_queue(project: Path | None, reason: str, function: str, not_recor
     """
     if project is None:
         print(
-            f"WARNING: {not_recorded} (nenhum --project informado; use --project para gravar {what} "
-            "em work/queue.json)",
+            f"WARNING: {not_recorded} (no --project given; use --project to write {what} to work/queue.json)",
             file=sys.stderr,
         )
         return None
@@ -56,7 +55,7 @@ def _record_in_queue(project: Path | None, reason: str, function: str, not_recor
         from .queue import record_cooldown, record_refusal
         from .runtime import project_lock
     except ImportError as exc:
-        print(f"WARNING: {not_recorded} (dependências indisponíveis: {redact(exc)})", file=sys.stderr)
+        print(f"WARNING: {not_recorded} (dependencies not available: {redact(exc)})", file=sys.stderr)
         return None
     try:
         with project_lock(project, wait_s=RECORD_LOCK_WAIT_S):
@@ -71,26 +70,26 @@ def _record_in_queue(project: Path | None, reason: str, function: str, not_recor
         # ganhou a parada nem o cooldown e a próxima execução pediria de novo, então o lote falha.
         cause = labels.os_message(exc, project=project)
         print(f"WARNING: {not_recorded}: {cause}", file=sys.stderr)
-        raise QueueNotRecordedError(not_recorded, "falha ao gravar o arquivo") from exc
+        raise QueueNotRecordedError(not_recorded, "could not write the file") from exc
     except ValueError as exc:
         # queue.json inválido: a próxima execução recusa ler a fila e não pede nada.
         print(f"WARNING: {not_recorded} ({redact(exc)})", file=sys.stderr)
         return None
     if not result:
-        print(f"WARNING: {not_recorded} (nenhum work/queue.json em {project})", file=sys.stderr)
+        print(f"WARNING: {not_recorded} (no work/queue.json in {project})", file=sys.stderr)
         return None
     return result.get("until") or result.get("at")
 
 
 def record_queue_cooldown(project: Path | None, reason: str) -> str | None:
     """Abre um cooldown em `<project>/work/queue.json`, sob a trava do projeto; None quando não registrado."""
-    return _record_in_queue(project, reason, "record_cooldown", "cooldown não registrado", "o cooldown")
+    return _record_in_queue(project, reason, "record_cooldown", "cooldown not recorded", "the cooldown")
 
 
 def record_queue_refusal(project: Path | None, reason: str, reason_class: str) -> str | None:
     """Registra a parada (sem cooldown) em `<project>/work/queue.json`; None quando não registrada."""
     return _record_in_queue(
-        project, reason, "record_refusal", "parada não registrada", "a parada", reason_class=reason_class
+        project, reason, "record_refusal", "stop not recorded", "the stop", reason_class=reason_class
     )
 
 
@@ -110,17 +109,21 @@ def _queue_hold(args) -> tuple[str, str] | None:
 
         stopped, cooldown_until = hold_of(project, "instagram")
     except ImportError as exc:
-        return "aborted", f"fila não consultada (dependências indisponíveis: {redact(exc)}); sem ela o lote não sai"
+        return (
+            "aborted",
+            f"the queue was not read (dependencies not available: {redact(exc)}); without it the batch does not start",
+        )
     except (OSError, ValueError) as exc:
-        return "aborted", f"fila do projeto ilegível ({redact(exc)}); sem ela o lote não sai"
+        return "aborted", f"the project queue is not readable ({redact(exc)}); without it the batch does not start"
     if stopped:
         return "aborted", (
-            f"fila do instagram parada em {stopped['at']} por recusa de acesso; esperar não autoriza retomar. "
-            "Diagnostique com a pessoa; só a confirmação dela, no chat, libera (queue --action resume)"
+            f"the instagram queue stopped at {stopped['at']}: access was refused, and waiting does not allow it to "
+            "resume. Find the cause with the person; only their confirmation, in the chat, clears the stop "
+            "(queue --action resume)"
         )
     if cooldown_until:
         return "cooldown", (
-            f"fila do instagram em cooldown até {cooldown_until}; o limite de ritmo ainda vale. "
-            "Aguarde esse horário e volte ao mesmo escopo; se o bloqueio voltar, pare"
+            f"the instagram queue is in cooldown until {cooldown_until}; the pace limit still applies. "
+            "Wait until that time and go back to the same scope; if the block comes back, stop"
         )
     return None

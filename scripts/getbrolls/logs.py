@@ -518,7 +518,7 @@ def timed(logger, event_name, **fields):
     `ValueError` before the block runs: two values for one key would be a `TypeError` later."""
     clash = sorted(TIMED_FIELDS & set(fields))
     if clash:
-        raise ValueError(f"logs.timed grava {', '.join(clash)} por conta própria; use outro nome de campo.")
+        raise ValueError(f"logs.timed writes {', '.join(clash)} itself; use another field name.")
     started = time.monotonic()
     try:
         yield
@@ -606,8 +606,8 @@ def _say_setup_failed(exc):
     Only the exception class: its message can carry a path. Never raises."""
     with contextlib.suppress(Exception):
         sys.stderr.write(
-            f"getbrolls: aviso: não consegui preparar o getbrolls.log ({type(exc).__name__}); "
-            "o comando segue sem registro de auditoria.\n"
+            f"getbrolls: warning: could not prepare getbrolls.log ({type(exc).__name__}); "
+            "the command continues without an audit record.\n"
         )
 
 

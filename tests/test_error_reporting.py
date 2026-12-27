@@ -66,11 +66,11 @@ class SocialErrorClassificationTests(unittest.TestCase):
 
     def test_private_or_removed_video(self):
         msg = self._run_with_stderr("ERROR: Private video. Sign in if you've been granted access")
-        self.assertIn("privado", msg.lower())
+        self.assertIn("is private or was removed", msg.lower())
 
     def test_unavailable_video(self):
         msg = self._run_with_stderr("ERROR: Video unavailable")
-        self.assertIn("indisponível", msg.lower())
+        self.assertIn("the video is not available", msg.lower())
 
     def test_geo_block(self):
         msg = self._run_with_stderr("ERROR: This video is not available in your country")
@@ -78,11 +78,11 @@ class SocialErrorClassificationTests(unittest.TestCase):
 
     def test_unsupported_format(self):
         msg = self._run_with_stderr("ERROR: Requested format is not available")
-        self.assertIn("formato", msg.lower())
+        self.assertIn("is not available for this source", msg.lower())
 
     def test_unsupported_url(self):
         msg = self._run_with_stderr("ERROR: Unsupported URL: foo://bar")
-        self.assertIn("não suportada", msg.lower())
+        self.assertIn("yt-dlp does not support this url", msg.lower())
 
     def test_login_phrase_matches_only_specific_wording(self):
         msg = self._run_with_stderr("ERROR: Sign in to confirm your age")
@@ -105,7 +105,7 @@ class SocialErrorClassificationTests(unittest.TestCase):
         ):
             social.run(["--dummy"], timeout=42)
         self.assertIn("42", str(ctx.exception))
-        self.assertIn("excedeu", str(ctx.exception).lower())
+        self.assertIn("took more than", str(ctx.exception).lower())
 
     def test_file_not_found_names_executable(self):
         with (
@@ -352,7 +352,7 @@ class RunErrorTests(unittest.TestCase):
             self.assertRaises(ig.CollectError) as ctx,
         ):
             ig.run(["ffmpeg", "x"], quiet=True)
-        self.assertIn("ffmpeg falhou (exit 7)", exit_message(ctx.exception))
+        self.assertIn("ffmpeg failed (exit 7)", exit_message(ctx.exception))
         self.assertIn("boom detail", exit_message(ctx.exception))
 
 
@@ -377,7 +377,7 @@ class ReuseValidityTests(unittest.TestCase):
                     force_download=False,
                     prefer_config_output=False,
                 )
-            self.assertIn("corrompida", exit_message(ctx.exception))
+            self.assertIn("the reused part is corrupted", exit_message(ctx.exception))
             self.assertIn("--force-download", exit_message(ctx.exception))
 
     def test_reused_part_accepted_when_ffprobe_succeeds(self):
@@ -492,7 +492,7 @@ class RateAndUnavailableRegexTests(unittest.TestCase):
 
     def test_removed_temporary_file_is_not_unavailable(self):
         msg = self._run_with_stderr("Deleting original file (pass -k to keep) removed temporary file")
-        self.assertNotIn("indisponível", msg.lower())
+        self.assertNotIn("the video is not available", msg.lower())
 
     def test_real_429_is_still_detected(self):
         msg = self._run_with_stderr("ERROR: HTTP Error 429: Too Many Requests")
@@ -740,7 +740,7 @@ class RecoveredWriteReportingTests(unittest.TestCase):
         self.assertIs(False, error["state_committed"])
         self.assertIs(True, error["recovered"])
         self.assertIn("RECOVERED_WRITE", [w["code"] for w in error["warnings"]])
-        self.assertNotIn("review para regenerar", error.get("hint", ""))
+        self.assertNotIn("run review to generate the page again", error.get("hint", ""))
         self.assertIn("recovered=true", error["hint"])
 
     def test_the_commit_hint_wins_when_the_command_also_recovered(self):
@@ -760,7 +760,7 @@ class RecoveredWriteReportingTests(unittest.TestCase):
         text = runtime._error_hint("preview", {"recovered": True}) or ""  # pylint: disable=protected-access
         self.assertIn("recovered=true", text)
         self.assertIn("state_committed=false", text)
-        self.assertNotIn("não gravou nada", text)
+        self.assertNotIn("without writing anything", text)
 
     def test_a_plain_failure_is_not_recovered(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -810,7 +810,7 @@ class DeliverConflictHintTests(unittest.TestCase):
         self.assertIs(True, error["state_committed"])
         self.assertNotIn("review", error["hint"])
         self.assertIn("deliver", error["hint"])
-        self.assertIn("conflito", error["hint"])
+        self.assertIn("conflict", error["hint"])
         # A marca que escolhe a dica é interna: não entra no JSON de erro.
         self.assertNotIn("delivery_conflicts", error)
 
@@ -831,7 +831,7 @@ class DeliverConflictHintTests(unittest.TestCase):
             self.assertFalse((Path(tmp) / "entrega").exists())
         self.assertIs(True, error["state_committed"])
         self.assertIn("BRIEF.md", error["error"])
-        self.assertNotIn("conflito", error["hint"])
+        self.assertNotIn("conflict", error["hint"])
         self.assertIn("review", error["hint"])
 
 

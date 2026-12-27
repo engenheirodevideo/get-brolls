@@ -180,7 +180,7 @@ exits with code `2` on stderr, in one of two formats, decided by stderr alone:
   name closest to what was typed (`serch` → `search`, `--limt` → `--limit`,
   `--projct` → `--project`) or `null`.
 - **stderr in a terminal**: the argparse usage line (`usage: …`) and
-  `getbrolls: error: <the message in error>` and, when there is a similar name, one more line
+  `<prog>: error: <the message in error>` and, when there is a similar name, one more line
   `Did you mean: <name>?`.
 
 The help and the errors call the CLI `getbrolls`, in the checkout too.
@@ -382,7 +382,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `PLUGIN_PATH_CHANGED` | A folder in `permissions.paths` does not match the one recorded in the pin and is ignored. |
 | `PLUGIN_SELECTION_BLOCKS` | `plugins --action install` installed and enabled the plugin, but the session selection (`plugins` in the profile or `GB_PLUGINS`) keeps it off. |
 | `PLUGIN_PIN_OUTDATED` | The pin of a plugin comes from an old version; run `plugins --action enable` again. |
-| `PREVIEW_LIMITATION` | The preview was generated with a limitation (only a static reference, for example). |
+| `PREVIEW_LIMITATION` | The preview was generated with a limitation (only a still reference, for example). |
 | `PROVIDER_ERROR` | A source failed and the command ended in an error. |
 | `PROVIDER_FAILED` | A source failed during the search; the others went on. |
 | `RECIPE_CLUTTER` | `recipe --action show` found system clutter in a sealed version (a `.DS_Store`, or the macOS `._<name>` next to a file of the version): it is not opened and does not count in any sha256, and the version is still intact. Any other extra item still counts as a problem. |

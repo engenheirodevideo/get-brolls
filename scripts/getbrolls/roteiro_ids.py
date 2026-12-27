@@ -20,10 +20,10 @@ log = logs.get("roteiro_ids")
 
 STATE_FILE = "roteiro-state.json"
 MAX_SCENE = 999
-_CEILING = f"O roteiro passou de c{MAX_SCENE}: divida o vídeo em dois projetos."
+_CEILING = f"The script went past c{MAX_SCENE}: split the video into two projects."
 _BAD_STATE = (
-    f"brolls/{STATE_FILE} ilegível: restaure a cópia ou apague o arquivo "
-    "(os ids em uso são recalculados do roteiro, do BRIEF.md e do manifesto)."
+    f"brolls/{STATE_FILE} is not readable: restore a copy or delete the file "
+    "(the ids in use are calculated again from the script, BRIEF.md and the manifest)."
 )
 
 
@@ -149,14 +149,16 @@ def _refusal(remaining, orphaned, next_id):
         return None
     lines = ", ".join(str(s.line) for s in remaining)
     fresh = (
-        f"dê a ela um id novo à mão: `<!-- c{next_id:02d} -->`."
+        f"give it a new id by hand: `<!-- c{next_id:02d} -->`."
         if next_id <= MAX_SCENE
-        else f"não há id novo livre (o roteiro passou de c{MAX_SCENE}): divida o vídeo em dois projetos."
+        else f"there is no free new id (the script went past c{MAX_SCENE}): split the video into two projects."
     )
     return (
-        f"Cena sem id (linha {lines}) e beat com candidatos que ficaria sem cena ({', '.join(orphaned)}). "
-        f"Se é a mesma cena de antes, devolva o comentário ao título (ex.: `## Título <!-- {orphaned[0]} -->`). "
-        f"Se a cena antiga saiu de propósito e esta é nova, {fresh}"
+        f"Scenes without an id: line {lines}. Beats with candidates that would be left without a scene: "
+        f"{', '.join(orphaned)}. "
+        "If it is the same scene as before, put the comment back in the title "
+        f"(example: `## Title <!-- {orphaned[0]} -->`). "
+        f"If the old scene was removed on purpose and this one is new, {fresh}"
     )
 
 

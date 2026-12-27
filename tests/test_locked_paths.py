@@ -23,7 +23,7 @@ class LockedCase(RecipeCase):
     def assert_labelled_io_error(self, refused):
         self.assertEqual("IO_ERROR", refused["error_code"], refused)
         self.assertNotIn("Errno", refused["error"])
-        self.assertTrue(refused["error"].startswith("Não consegui"), refused["error"])
+        self.assertTrue(refused["error"].startswith("Could not "), refused["error"])
         self.assertNotIn(str(self.tmp.parent), refused["error"].replace(str(self.tmp), "<tmp>"))
 
 
@@ -57,7 +57,7 @@ class LockedFolderMessageTests(LockedCase):
             with self.subTest(args=args):
                 refused = run_cli(*args, project=self.tmp / name / "p", expect=1)
                 self.assert_labelled_io_error(refused)
-                self.assertIn("o nome é longo demais", refused["error"])
+                self.assertIn("the name is too long", refused["error"])
 
 
 @NEEDS_EACCES
@@ -86,7 +86,7 @@ class ProjectThatIsAFileTests(LockedCase):
             with self.subTest(args=args):
                 refused = run_cli(*args, project=afile, expect=1)
                 self.assertEqual("INVALID_DATA", refused["error_code"])
-                self.assertIn("não é uma pasta", refused["error"])
+                self.assertIn("is not a folder", refused["error"])
                 self.assertIn(str(afile), refused["error"])  # as typed
 
 
@@ -117,7 +117,7 @@ class RecipeListProblemTests(LockedCase):
         self.assertEqual(1, len(found["clients_with_problems"]))
         entry = found["clients_with_problems"][0]
         self.assertEqual((OWNER, "link"), (entry["owner"], entry["problem_code"]))
-        self.assertIn('"atalho" é um link', entry["problem"])
+        self.assertIn('"atalho" is a link', entry["problem"])
         self.assertNotIn(str(self.tmp), entry["problem"])
 
     def test_a_linked_version_folder_is_a_row_with_a_problem(self):
@@ -129,7 +129,7 @@ class RecipeListProblemTests(LockedCase):
         self.assertEqual([1, 2], sorted(rows))
         self.assertIsNone(rows[1]["problem"])
         self.assertEqual("link", rows[2]["problem_code"])
-        self.assertIn("é um link", rows[2]["problem"])
+        self.assertIn("is a link", rows[2]["problem"])
         self.assertNotIn(str(self.tmp), rows[2]["problem"])
         self.assertIsNone(rows[2]["title"])
 
@@ -156,8 +156,8 @@ class LockWarningsLockedTests(RecipeInitCase):
         warnings = recipe_init.lock_warnings(self.new)
         self.assertTrue(warnings, warnings)
         for warning in warnings:
-            self.assertNotIn("sumiu", warning)
-            self.assertIn("não pôde ser lido", warning)
+            self.assertNotIn("disappeared", warning)
+            self.assertIn("could not be read", warning)
             self.assertNotIn(str(self.tmp), warning)
             self.assertNotIn("Errno", warning)
 
@@ -166,7 +166,7 @@ class LockWarningsLockedTests(RecipeInitCase):
         self.lock_path(self.new)
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn("não pôde ser lido", warnings[0])
+        self.assertIn("could not be read", warnings[0])
         self.assertNotIn("Errno", warnings[0])
         self.assertNotIn(str(self.tmp), warnings[0])
 

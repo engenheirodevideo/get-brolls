@@ -127,11 +127,11 @@ class RouteCallTests(LoaderTestCase):
 
     def test_provider_error_message_is_kept_without_a_double_prefix(self):
         def refused(item, work):
-            raise ProviderError("Plugin demo: host x não está em permissions.network.")
+            raise ProviderError("Plugin demo: host x is not in permissions.network.")
 
         with self.assertRaises(ProviderError) as caught:
             self.call(refused)
-        self.assertEqual("Plugin demo: host x não está em permissions.network.", str(caught.exception))
+        self.assertEqual("Plugin demo: host x is not in permissions.network.", str(caught.exception))
 
 
 class RegistryStillLoadsTests(LoaderTestCase):

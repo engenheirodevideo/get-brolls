@@ -31,26 +31,27 @@ def safe_preview_url(value):
 ICON_APPROVE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
 ICON_REJECT = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg>'
 REVIEW_PANEL = (
-    '<section class="review-panel"><h2>Esse trecho serve?</h2>'
+    '<section class="review-panel"><h2>Does this shot work?</h2>'
     '<div class="review-actions">'
     '<button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false"'
-    ' aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele.">'
+    ' aria-label="Reject" title="Reject: drops this shot. It will not be downloaded.">'
     f"{ICON_REJECT}</button>"
     '<button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false"'
-    ' title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button>'
+    ' title="You write what to change (another part of the video, or another video) and the agent redoes it.">'
+    "Ask for changes</button>"
     '<button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false"'
-    ' aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta.">'
+    ' aria-label="Approve" title="Approve: marks this shot as approved. It is downloaded to your folder later.">'
     f"{ICON_APPROVE}</button>"
     "</div>"
-    '<button class="comment-toggle" type="button" aria-expanded="false">Comentar</button>'
+    '<button class="comment-toggle" type="button" aria-expanded="false">Comment</button>'
     '<div class="review-fields" hidden>'
     '<label class="want-other" hidden><input type="checkbox" data-alternative>'
-    " Não é esse vídeo: procure outro</label>"
-    '<label>O que mudar<textarea data-comment rows="3"'
-    ' placeholder="Me conta em uma linha o que você queria…"></textarea></label>'
-    '<label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)'
+    " Not this video: find another one</label>"
+    '<label>What to change<textarea data-comment rows="3"'
+    ' placeholder="Say in one line what you wanted…"></textarea></label>'
+    '<label class="other-url" hidden>Found another video? Paste the link (optional)'
     '<input data-suggestion type="url" placeholder="https://…"></label>'
-    '<button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button>'
+    '<button class="confirm-review" type="button" hidden>Confirm the change request</button>'
     "</div>"
     '<p data-review-status class="feedback" role="status"></p></section>'
 )
@@ -66,8 +67,8 @@ def segment_label(c):
     if c["segment"]["start_s"] is not None:
         return f"{timecode(c['segment']['start_s'])}–{timecode(c['segment']['end_s'])}"
     if c.get("media", {}).get("kind") == "image":
-        return "Imagem parada"
-    return "vídeo inteiro"
+        return "Still image"
+    return "whole video"
 
 
 def source_domain(url):
@@ -86,19 +87,17 @@ def source_card(c, source, sheet, poster, esc):
         if thumb
         # O painel de detalhe é onde a frase comprida cabe: a galeria só mostra a
         # tarja "só imagem", e aqui a pessoa fica sabendo o que fazer a respeito.
-        else (
-            '<span class="source-thumbnail placeholder">Não consegui gerar o movimento — veja o original no link</span>'
-        )
+        else ('<span class="source-thumbnail placeholder">No moving preview. See the original at the link.</span>')
     )
     usage = {
-        "unknown": "ainda não conferido",
-        "permitted": "você anotou que pode",
-        "restricted": "uso restrito",
+        "unknown": "not checked yet",
+        "permitted": "you noted that you can use it",
+        "restricted": "restricted use",
     }.get(c["rights"]["status"], c["rights"]["status"])
     # O id é um hash: fica no title, fora do lugar nobre do card.
     details = [
         f"<strong>{esc(c['title'])}</strong>",
-        f'<code title="Identificador interno deste trecho">{esc(c["id"])}</code>',
+        f'<code title="Internal id of this shot">{esc(c["id"])}</code>',
     ]
     if c["segment"]["start_s"] is not None:
         details.append(f"<p>{esc(cut_label(c))}</p>")
@@ -107,25 +106,25 @@ def source_card(c, source, sheet, poster, esc):
             left = max(0.0, min(100.0, 100 * c["segment"]["start_s"] / duration))
             width = max(0.5, min(100.0 - left, 100 * (c["segment"]["end_s"] - c["segment"]["start_s"]) / duration))
             details.append(
-                f'<span class="cut-position" role="img" aria-label="Posição do corte no vídeo">'
+                f'<span class="cut-position" role="img" aria-label="Position of the cut in the video">'
                 f'<span style="left:{left:.2f}%;width:{width:.2f}%"></span></span>'
             )
     if c.get("creator", {}).get("name"):
-        details.append(f"<p>Autor: {esc(c['creator']['name'])}</p>")
+        details.append(f"<p>Creator: {esc(c['creator']['name'])}</p>")
     if c.get("captured_at"):
-        details.append(f"<p>Capturado em: {esc(c['captured_at'])}</p>")
-    details.append(f"<p>Por que eu escolhi este: {esc(c.get('match', {}).get('reason') or 'ainda não registrei')}</p>")
+        details.append(f"<p>Captured on: {esc(c['captured_at'])}</p>")
+    details.append(f"<p>Why this one: {esc(c.get('match', {}).get('reason') or 'not recorded yet')}</p>")
     if c["rights"].get("attribution"):
         details.append(f"<p>{esc(c['rights']['attribution'])}</p>")
-    details.append(f"<p>Pode usar? {esc(usage)} — quem confere a licença da fonte é você, antes de publicar.</p>")
+    details.append(f"<p>Can you use it? {esc(usage)}. You check the source's license before you publish.</p>")
     info = '<div class="source-link-info">'
     if source:
         info += f'<span class="source-domain">{esc(source_domain(source))}</span>'
     info += '<div class="source-details">' + "".join(details) + "</div>"
     info += (
-        '<span class="source-link-label">Abrir fonte original ↗</span>'
+        '<span class="source-link-label">Open the original source ↗</span>'
         if source
-        else '<span class="source-link-label">Gravação própria · sem fonte externa</span>'
+        else '<span class="source-link-label">Your own recording · no external source</span>'
     )
     info += "</div>"
     if source:
@@ -140,8 +139,8 @@ def script_bubble(narration, esc):
     if not narration:
         return ""
     return (
-        '<div class="caption-content review-script"><span class="script-label">Fala do roteiro</span>'
-        f'<blockquote tabindex="0" role="region" aria-label="Fala do roteiro">“{esc(narration)}”</blockquote></div>'
+        '<div class="caption-content review-script"><span class="script-label">Script line</span>'
+        f'<blockquote tabindex="0" role="region" aria-label="Script line">“{esc(narration)}”</blockquote></div>'
     )
 
 
@@ -156,11 +155,11 @@ def cut_label(candidate):
 
     seg = candidate["segment"]
     if seg["start_s"] is None:
-        return "corte a definir"
-    text = f"corte {clock(seg['start_s'])}–{clock(seg['end_s'])}"
+        return "cut not set yet"
+    text = f"cut {clock(seg['start_s'])}–{clock(seg['end_s'])}"
     duration = candidate.get("media", {}).get("duration_s")
     if duration:
-        text += f" de {clock(duration)}"
+        text += f" of {clock(duration)}"
     return text
 
 
@@ -169,9 +168,9 @@ def contact_sheet_figure(candidate, sheet, esc):
     preview = candidate["preview"]
     times = preview.get("frame_times_s") or []
     grid = preview.get("sheet_grid") or []
-    caption = f"Os quadros do trecho ({len(times)})" if times else "Os quadros do trecho"
+    caption = f"Frames of the shot ({len(times)})" if times else "Frames of the shot"
     if len(grid) == 2:  # noqa: PLR2004 - `grid` is [columns, rows]
-        caption += f" · grade {grid[0]}×{grid[1]}"
+        caption += f" · {grid[0]}×{grid[1]} grid"
     caption += " · " + cut_label(candidate)
     legend = ""
     if times and not preview.get("sheet_labels"):
@@ -179,8 +178,8 @@ def contact_sheet_figure(candidate, sheet, esc):
         legend = f'<p class="sheet-legend">{esc(cells)}</p>'
     return (
         f'<figure class="contact-sheet"><a href="{esc(sheet)}" target="_blank" rel="noopener">'
-        f'<img src="{esc(sheet)}" alt="Os quadros do trecho" loading="lazy"></a>'
-        f"<figcaption>{esc(caption)} · abrir em tamanho real</figcaption>{legend}</figure>"
+        f'<img src="{esc(sheet)}" alt="Frames of the shot" loading="lazy"></a>'
+        f"<figcaption>{esc(caption)} · open full size</figcaption>{legend}</figure>"
     )
 
 
@@ -196,7 +195,7 @@ def _render_credits_header():
         "tags: [get-brolls, credits]",
         "---",
         "",
-        "# Créditos da coleta",
+        "# Collection credits",
         "",
     ]
 
@@ -209,15 +208,15 @@ def _render_credit_lines(c, out):
     plugin = plugin_label(c)
     return [
         f"## {one_line(c['id'])}",
-        f"- Arquivo: {one_line(out)}",
+        f"- File: {one_line(out)}",
         # Fonte de plugin: o título do arquivo na fonte (ex.: nome do arquivo da
         # pasta local) entra também — built-in segue sem esta linha.
-        *([f"- Título na fonte: {inert(c.get('title') or 'não informado', plugin)}"] if plugin else []),
-        f"- Fonte: {one_line(source_label(c, plugin))}",
-        f"- Autor: {inert(c['creator'].get('name') or 'não informado', plugin)}",
-        f"- Licença: {inert(c['rights'].get('license_name') or 'ver evidência', plugin)}",
-        f"- Licença URL: {inert(c['rights'].get('license_url') or 'não informada', plugin)}",
-        f"- Evidência: {evidence_line(c['rights']['evidence'], plugin)}",
+        *([f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}"] if plugin else []),
+        f"- Source: {one_line(source_label(c, plugin))}",
+        f"- Creator: {inert(c['creator'].get('name') or 'not provided', plugin)}",
+        f"- License: {inert(c['rights'].get('license_name') or 'see the evidence', plugin)}",
+        f"- License URL: {inert(c['rights'].get('license_url') or 'not provided', plugin)}",
+        f"- Evidence: {evidence_line(c['rights']['evidence'], plugin)}",
         "",
     ]
 
@@ -242,8 +241,8 @@ def _render_item_content(c, esc):
     content = source_card(c, source, sheet, p, esc)
     if context and not _person_in_scene(c):
         content += (
-            f'<figure class="context-still"><img src="{esc(context)}" alt="Print da pessoa '
-            'para contexto" loading="lazy"><figcaption>Você em cena (contexto)</figcaption></figure>'
+            f'<figure class="context-still"><img src="{esc(context)}" alt="Frame of the person, '
+            'for context" loading="lazy"><figcaption>You on camera (context)</figcaption></figure>'
         )
     if sheet:
         content += contact_sheet_figure(c, sheet, esc)
@@ -251,13 +250,13 @@ def _render_item_content(c, esc):
         content += f'<p role="status">{esc(c["preview"]["warning"])}</p>'
     if not c.get("local_path"):
         content += (
-            '<p class="source-note">Aqui só tenho a imagem da fonte: pra gerar o movimento '
-            "eu precisaria do arquivo original no seu computador.</p>"
+            '<p class="source-note">Only the source\'s image is available here. '
+            "A moving preview needs the original file on your computer.</p>"
         )
     # A decisão fica por último: o `review.js` a prende no pé da tela, sempre à mão.
     return (
         script_bubble(c.get("narration"), esc)
-        + f'<section class="review-source"><h2>Fonte coletada</h2>{content}</section>'
+        + f'<section class="review-source"><h2>Source</h2>{content}</section>'
         + REVIEW_PANEL
     )
 
@@ -307,7 +306,7 @@ def _render_item(c, esc):
         "content": content,
         "presenter": p,
         "person": _person_in_scene(c),
-        "presenterLabel": "Trecho do vídeo" if has_preview else "Imagem da fonte · sem prévia em movimento",
+        "presenterLabel": "Shot from the video" if has_preview else "Source image · no moving preview",
         "no_preview": not has_preview,
         "gif": gif,
         "poster": None,
@@ -325,8 +324,9 @@ def _render_item(c, esc):
 FILE_NOTICE = (
     '<div id="gb-file-notice" hidden style="position:sticky;top:0;z-index:9;padding:10px 16px;'
     'background:#fff3cd;color:#3d2c00;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #e0c36b">'
-    "Este Storyboard é de um projeto com <code>project.json</code> (layout 1), que guarda os clipes finais "
-    "em <code>broll/</code>: aberto direto do disco, eles não aparecem. Abra pelo <code>serve</code> do getbrolls."
+    "This Storyboard belongs to a project with <code>project.json</code> (layout 1), which keeps the final clips "
+    "in <code>broll/</code>: opened straight from disk, the page does not show them. "
+    "Open it with the <code>serve</code> command of getbrolls."
     "</div>"
     '<script>if (location.protocol === "file:") '
     'document.getElementById("gb-file-notice").hidden = false;</script>'

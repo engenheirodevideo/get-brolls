@@ -35,14 +35,14 @@ _log = logs.get("profile")
 
 LOCK_TIMEOUT_S = 10.0
 _INSIDE_FOLDER = (
-    "`{field}` fica dentro da pasta do getbrolls.toml ({value}): quem grava nessa pasta (um repositório "
-    "compartilhado, por exemplo) pode deixar ali um `.env`, um `plugins.json` ou um runtime que o sha do "
-    "perfil não cobre. Prefira uma pasta fora do repositório; com `home` do perfil, o `.env` e o "
-    "`plugins.json` de lá só valem se forem seus e não graváveis por outros."
+    "`{field}` is inside the folder of getbrolls.toml ({value}): anyone who can write to that folder (a "
+    "shared repository, for example) can leave a `.env`, a `plugins.json` or a runtime there, and the sha of the "
+    "profile does not cover them. Prefer a folder outside the repository; with `home` from the profile, the `.env` "
+    "and the `plugins.json` in there only count if they are yours and other users cannot write to them."
 )
 _UNKNOWN_PLUGINS = (
-    "`plugins` cita ids que não estão instalados em {folder}: {ids}. Eles não têm efeito até serem "
-    "instalados e habilitados."
+    "`plugins` names ids that are not installed in {folder}: {ids}. They have no effect until they are "
+    "installed and enabled."
 )
 
 
@@ -129,7 +129,7 @@ def read_store(home: Path) -> dict:
     raw = _read_guarded(Path(home) / TRUST_FILE, TRUST_FILE, missing_ok=True)
     if raw is None:
         return {"schema_version": supported, "profiles": {}}
-    invalid = UsageError(f"{TRUST_FILE} está corrompido; apague o arquivo e confie de novo nos perfis.")
+    invalid = UsageError(f"{TRUST_FILE} is corrupted; delete the file and trust the profiles again.")
     try:
         data = json_read.loads(raw, max_bytes=MAX_BYTES)
     except json_read.JsonReadError:
@@ -177,9 +177,7 @@ def _target(path: Path | None, located: Located, action: str) -> Path:
     """O getbrolls.toml de `action` (`trust` ou `untrust`): o indicado, ou o que a busca achou."""
     target = path if path is not None else located.path
     if target is None:
-        raise _refused(
-            action, "no_profile", UsageError("Nenhum getbrolls.toml encontrado; indique o arquivo com `--profile`.")
-        )
+        raise _refused(action, "no_profile", UsageError("No getbrolls.toml was found; give the file with `--profile`."))
     return Path(target)
 
 
@@ -226,7 +224,7 @@ def _update_store(home: Path, change) -> bool:
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    busy = LockedError(f"Outro processo está gravando {TRUST_FILE}; tente de novo.")
+                    busy = LockedError(f"Another process is writing {TRUST_FILE}. Try again.")
                     raise runtime.lock_busy(lock_path.name, started, busy) from None
                 time.sleep(0.05)
         try:
@@ -277,13 +275,13 @@ def trust(path: Path | None, *, located: Located, yes: bool, expect: str | None)
         raise _refused(
             "trust",
             "expect_missing",
-            UsageError("`profile --action trust --yes` precisa de `--expect SHA256` da prévia."),
+            UsageError("`profile --action trust --yes` needs `--expect SHA256` from the preview."),
         )
     if expect != loaded.sha256:
         raise _refused(
             "trust",
             "expect_mismatch",
-            UsageError("O getbrolls.toml mudou desde a prévia; rode `profile --action trust` de novo e confira."),
+            UsageError("getbrolls.toml changed after the preview. Run `profile --action trust` again and check it."),
         )
     home = trust_home()
     entry = {"sha256": loaded.sha256, "trusted_at": datetime.now(UTC).isoformat()}

@@ -40,8 +40,8 @@ _LAYER_COMPONENT = {"SFX": "sfx", "MUSICA": "musica", "COMP": "composicao", "LET
 _EXPECTED_VIDEO = "(" + "|".join(ext.lstrip(".") for ext in assets.VIDEO) + ")"
 _ID_HASH_CHARS = 12
 NO_FFPROBE = (
-    "ffprobe não encontrado: instale FFmpeg/ffprobe ou aponte GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
-    f"verifique {_paths.cli_hint('doctor')}; as durações ficaram estimadas"
+    "ffprobe not found: install FFmpeg/ffprobe or set GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
+    f"check with {_paths.cli_hint('doctor')}; the durations are estimated"
 )
 # Caminho absoluto em texto de plugin (POSIX, `~/`, `C:\`, `\\servidor`, `file:`): vira `<caminho>`.
 _ABS_PATH_RE = re.compile(r"file:/+[^\s\"'<>|]*|(?<![\w.~:/\\-])(?:~?/|[A-Za-z]:[\\/]|\\\\)[^\s\"'<>|]+")
@@ -73,7 +73,7 @@ def named_id(prefix, name):
 
 
 def _scrub_paths(text):
-    return _ABS_PATH_RE.sub("<caminho>", text)
+    return _ABS_PATH_RE.sub("<path>", text)
 
 
 def _media_kind(ext):
@@ -111,12 +111,12 @@ def _clip_credit(c):
     title = one_line(c.get("title") or c["id"])
     url = c.get("source_url")
     if not url:
-        where = "original local"
+        where = "local original"
     elif _is_web_link(url):
         where = one_line(url)
     else:
-        where = "link sem http/https omitido"
-    return _credit(f"{title} — {c.get('provider') or 'fonte'} ({where})")
+        where = "link without http/https omitted"
+    return _credit(f"{title} — {c.get('provider') or 'source'} ({where})")
 
 
 def _license_credit(info):
@@ -159,7 +159,10 @@ class _Collector:
         return None
 
     def _link_warning(self, label, linked):
-        self.warnings.append(f"{label}: a pasta {linked}/ é um link: o export não segue link; troque pela pasta real")
+        self.warnings.append(
+            f"{label}: the folder {linked}/ is a link: the export does not follow links; "
+            "replace it with the real folder"
+        )
 
     def _source(self, media_id, path, method):
         info = path.lstat()
@@ -184,8 +187,8 @@ class _Collector:
             return path.relative_to(self.project).as_posix()
         if origin == "client":
             slug, _ = assets.project_client(self.project)
-            return f"cliente {slug}: {root.name}/{path.name}"
-        return f"biblioteca pessoal: {root.name}/{path.name}"
+            return f"client {slug}: {root.name}/{path.name}"
+        return f"personal library: {root.name}/{path.name}"
 
     # --- clipes -------------------------------------------------------------
 
@@ -215,17 +218,17 @@ class _Collector:
                 roots = layout.clip_roots(self.project)
                 path = layout.clip_file(self.project, rel, sha256=(c.get("output") or {}).get("sha256"))
         except layout.ClipConflictError:
-            return None, None, "o mesmo nome em broll/ e em brolls/clips/"
+            return None, None, "the same name in broll/ and in brolls/clips/"
         except ValueError:
             # A pasta de clipes do layout 1 recusada: `broll/` é link.
             linked = self._linked_dir(layout.CLIP_FOLDER)
-            return None, None, f"the folder {linked}/ is a link" if linked else "caminho fora de clips/"
+            return None, None, f"the folder {linked}/ is a link" if linked else "path outside clips/"
         return path, next(root for root in roots if path.is_relative_to(root)), None
 
     def _clip_problem(self, c):
         rel = (c.get("output") or {}).get("path")
         if not isinstance(rel, str) or not rel.startswith("clips/"):
-            return None, "caminho fora de clips/"
+            return None, "path outside clips/"
         path, root, problem = self._clip_file(c, rel)
         if path is None or root is None:
             return None, problem
@@ -245,9 +248,9 @@ class _Collector:
             clips_root = root.resolve()
         except (FileNotFoundError, NotADirectoryError):
             # Só a ausência de verdade "sumiu"; uma pasta sem permissão sobe como IO_ERROR.
-            return "o arquivo sumiu"
+            return "the file is missing"
         if not real.is_relative_to(clips_root) or not stat.S_ISREG(info.st_mode) or info.st_size == 0:
-            return f"não é um arquivo de {root.relative_to(self.project).as_posix()}/"
+            return f"not a file of {root.relative_to(self.project).as_posix()}/"
         return None
 
     def clips_by_beat(self, items):
@@ -259,12 +262,13 @@ class _Collector:
             shot = c.get("shot")
             if not valid_media_id(media_id):
                 self.warnings.append(
-                    f"{shot or 'sem beat'}: clipe {c['id']} com id fora do padrão: fica fora do export"
+                    f"{shot or 'no beat'}: the id of clip {c['id']} does not follow the pattern: "
+                    "it is left out of the export"
                 )
                 continue
             path, problem = self._clip_problem(c)
             if problem or path is None:
-                self.warnings.append(f"{shot or 'sem beat'}: clipe {c['id']} fora do export ({problem})")
+                self.warnings.append(f"{shot or 'no beat'}: clip {c['id']} left out of the export ({problem})")
                 self.media[media_id] = _row(
                     "video", "clip", problem="link" if problem and problem.endswith("is a link") else "changed"
                 )
@@ -301,9 +305,7 @@ class _Collector:
         try:
             found = assets.resolve(self.project, "aroll", name)
         except ValueError:
-            self.warnings.append(
-                f"{label}: aroll/{name}.* é ambíguo ou aponta para fora de aroll/: deixe um arquivo só"
-            )
+            self.warnings.append(f"{label}: aroll/{name}.* is ambiguous or points outside aroll/: keep only one file")
             self.media[media_id] = _row("video", "aroll", problem="unreadable")
             return
         entry, _, _ = self._entry("aroll", name) if found["status"] == "found" else (None, None, None)
@@ -313,7 +315,9 @@ class _Collector:
         ext = entry.suffix.lower()
         # lenient: link refusal: the export never follows links; probing the file raises if locked
         if entry.is_symlink():
-            self.warnings.append(f"{label}: aroll/{entry.name} é um link: o export não segue link; troque pelo arquivo")
+            self.warnings.append(
+                f"{label}: aroll/{entry.name} is a link: the export does not follow links; replace it with the file"
+            )
             self.media[media_id] = _row("video", "aroll", ext=ext, problem="link")
             return
         try:
@@ -324,7 +328,7 @@ class _Collector:
             self.media[media_id] = _row("video", "aroll", ext=ext, problem="no_ffprobe")
             return
         except ValueError:
-            self.warnings.append(f"{label}: não consegui ler aroll/{entry.name} (ffprobe): confira o arquivo")
+            self.warnings.append(f"{label}: could not read aroll/{entry.name} (ffprobe): check the file")
             self.media[media_id] = _row("video", "aroll", ext=ext, problem="unreadable")
             return
         self.media[media_id] = _row(
@@ -368,7 +372,9 @@ class _Collector:
         # lenient: link refusal: the export never follows links; probing the file raises if locked
         if entry.is_symlink():
             where = self._where(origin, root, entry)
-            self.warnings.append(f"{label}: {where} é um link: o export não segue link; troque pelo arquivo")
+            self.warnings.append(
+                f"{label}: {where} is a link: the export does not follow links; replace it with the file"
+            )
             self.media[media_id] = _row(media_kind, "asset", origin=origin, ext=ext, problem="link")
             return media_id
         self.media[media_id] = _row(
@@ -393,14 +399,16 @@ class _Collector:
         store = hit["store"]
         media_id = named_id(f"plugin:{store}:{kind}:", name)
         if not valid_media_id(media_id):
-            self.warnings.append(f"{label}: resposta do plugin {store} ignorada (id fora do padrão)")
+            self.warnings.append(
+                f"{label}: the answer from the plugin {store} was ignored (its id does not follow the pattern)"
+            )
             return None
         if media_id not in self.media:
             license_text = hit.get("license")
-            shown = one_line(license_text) if license_text else "não informada"
+            shown = one_line(license_text) if license_text else "not provided"
             self.media[media_id] = _row(
                 "audio", "plugin_store", store=store, ext=Path(hit["path"]).suffix.lower(), available=True,
-                has_audio=True, credit=_credit(f"Licença informada pelo plugin {store}: {shown}"),
+                has_audio=True, credit=_credit(f"License reported by the plugin {store}: {shown}"),
             )  # fmt: skip
             self.sources[media_id] = {
                 "path": hit["path"], "st_dev": hit["st_dev"], "st_ino": hit["st_ino"], "st_mtime_ns": None,
@@ -416,7 +424,7 @@ class _Collector:
         if slot["role"] == "broll":
             found = clips.get(slot["beat_id"], [])
             if not any(self.media[m]["available"] for m in found):
-                self.warnings.append(f"{label}: b-roll sem clipe coletado (beat {slot['beat_id']})")
+                self.warnings.append(f"{label}: B-roll without a collected clip (beat {slot['beat_id']})")
             return (found[0] if found else None), found[1:]
         if slot["component"] is None:
             return None, []
@@ -424,19 +432,19 @@ class _Collector:
         if slot["role"] == "presenter":
             media_id = self.aroll(row["name"], label)
             if self.media[media_id]["problem"] == "missing":
-                self.warnings.append(f"{label}: A-ROLL não gravado (grave {self.media[media_id]['expected']})")
+                self.warnings.append(f"{label}: A-ROLL not recorded (record {self.media[media_id]['expected']})")
             return media_id, []
         media_id = self.asset("marca", row, label)
         if media_id is not None and self.media[media_id]["problem"] == "missing":
             expected = self.media[media_id]["expected"]
-            self.warnings.append(f'{label}: marca "{row["name"]}" pendente (ponha o arquivo em {expected})')
+            self.warnings.append(f'{label}: brand "{row["name"]}" is pending (put the file in {expected})')
         return media_id, []
 
     def _voices(self, scene, slots):
         label = scene["id"]
         presenters = [s["media_id"] for s in slots if s["role"] == "presenter" and s["media_id"]]
         if len(presenters) > 1:
-            self.warnings.append(f"{label}: duas vozes na mesma cena: só o lado esquerdo tem som")
+            self.warnings.append(f"{label}: two voices in the same scene: only the left side has sound")
             return presenters[:1], presenters
         if presenters:
             return presenters, presenters
@@ -444,7 +452,9 @@ class _Collector:
             return [], []
         narration = self.aroll(scene["id"], label)
         if self.media[narration]["problem"] == "missing":
-            self.warnings.append(f"{label}: fala sem narração gravada (grave aroll/{scene['id']}.mp4|mov|m4v)")
+            self.warnings.append(
+                f"{label}: script line without a recorded narration (record aroll/{scene['id']}.mp4|mov|m4v)"
+            )
         return [narration], [narration]
 
     def _layer(self, scene, layer, window):
@@ -457,7 +467,9 @@ class _Collector:
         if component is not None and kind in ("SFX", "MUSICA"):
             media_id = self.asset(_LAYER_COMPONENT[kind], component, scene["id"])
             if media_id is None:
-                self.warnings.append(f'{scene["id"]}: {kind} "{name}" pendente (não achei em {_LAYER_COMPONENT[kind]})')
+                self.warnings.append(
+                    f'{scene["id"]}: {kind} "{name}" is pending (not found in {_LAYER_COMPONENT[kind]})'
+                )
         return {
             "kind": kind, "args": list(layer["args"]), "quoted": list(layer["quoted"]), "line": layer["line"],
             "anchor": layer["anchor"], "word_offset": layer["word_offset"],
@@ -470,7 +482,8 @@ class _Collector:
     def _extension(self, scene, ext, window, exporter):
         if ext["plugin"] != exporter:
             self.warnings.append(
-                f"{scene['id']}: diretiva [{ext['plugin']}:{ext['name']}] não é tratada pelo exporter {exporter}"
+                f"{scene['id']}: the directive [{ext['plugin']}:{ext['name']}] is not handled "
+                f"by the exporter {exporter}"
             )
         return {
             "plugin": ext["plugin"], "name": ext["name"], "args": list(ext["args"]), "quoted": list(ext["quoted"]),
@@ -486,7 +499,7 @@ class _Collector:
             return "estimate", None
         name = Path(self.sources[voice_ids[0]]["path"]).name
         if not voice["has_audio"]:
-            self.warnings.append(f"{label}: aroll/{name} não tem trilha de áudio")
+            self.warnings.append(f"{label}: aroll/{name} has no audio track")
             return "estimate", None
         found, warnings = timed_words(
             self.sources[voice_ids[0]]["path"], voice["duration_s"], window, label, project=self.project
@@ -536,12 +549,16 @@ def _timing(scenes):
 def check_refs(plan):
     """Problemas de consistência do plano: id de mídia fora da gramática ou referência sem linha em `media`."""
     media = plan.get("media") or {}
-    problems = [f"id de mídia fora do padrão: {media_id!r}" for media_id in media if not valid_media_id(media_id)]
+    problems = [
+        f"the media id does not follow the pattern: {media_id!r}" for media_id in media if not valid_media_id(media_id)
+    ]
     for scene in plan.get("scenes") or []:
         refs = [*scene["voice_media_ids"], *(layer["media_id"] for layer in scene["layers"])]
         for slot in scene["layout"]["slots"]:
             refs += [slot["media_id"], *slot["extra_media_ids"]]
-        problems += [f"{scene['id']}: mídia {ref!r} não está na tabela" for ref in refs if ref and ref not in media]
+        problems += [
+            f"{scene['id']}: the media {ref!r} is not in the table" for ref in refs if ref and ref not in media
+        ]
     return problems
 
 
@@ -576,7 +593,7 @@ def build(  # noqa: PLR0913 - keyword-only project id on top of the build inputs
     """
     match = OUT_DIR_RE.fullmatch(out_dir or "")
     if match is None:
-        raise ValueError(f"pasta de export inválida: {out_dir!r}")
+        raise ValueError(f"the export folder is not valid: {out_dir!r}")
     exporter = match.group(1)
     collector = _Collector(project, resolve_media)
     clips = collector.clips_by_beat(items)
@@ -590,5 +607,5 @@ def build(  # noqa: PLR0913 - keyword-only project id on top of the build inputs
     result = json.loads(json.dumps(result, ensure_ascii=False))
     problems = check_refs(result)
     if problems:
-        raise ValueError("Plano de export inconsistente (bug): " + "; ".join(problems[:5]))
+        raise ValueError("The export plan is not consistent (bug): " + "; ".join(problems[:5]))
     return result, collector.sources

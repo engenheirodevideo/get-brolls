@@ -20,7 +20,7 @@ import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: d
 from _paths import ROOT
 
 GB = ROOT / "scripts" / "gb.py"
-MESSAGE = "getbrolls precisa de Python 3.11 ou mais novo; você tem 3.10."
+MESSAGE = "getbrolls needs Python 3.11 or newer; you have 3.10."
 
 
 def _load_shim():
@@ -80,7 +80,7 @@ class InstallShGuardTests(unittest.TestCase):
 
     def test_install_ps1_has_the_same_guard(self):
         text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
-        self.assertIn("getbrolls precisa de Python 3.11 ou mais novo; você tem", text)
+        self.assertIn("getbrolls needs Python 3.11 or newer; you have", text)
         self.assertIn("exit 4", text)
 
 

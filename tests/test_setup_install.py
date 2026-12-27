@@ -399,7 +399,7 @@ class FailureTests(_Setup):
     def test_pip_failure_for_the_python_version(self):
         self.runner.fail["pip"] = (1, ["ERROR: Package 'x' requires a different Python: 3.10.0 not in '>=3.11'"])
         entry = self.failed(self.install())
-        self.assertIn("validado em Python 3.11–3.14", entry["error"])
+        self.assertIn("validated on Python 3.11–3.14", entry["error"])
         self.assertIn("Package 'x'", "\n".join(entry["output_tail"]))
 
     def test_pip_failure_for_the_network_or_index(self):
@@ -408,7 +408,7 @@ class FailureTests(_Setup):
             ["WARNING: Retrying ... NewConnectionError: Failed to establish a new connection"],
         )
         entry = self.failed(self.install())
-        self.assertIn("rede", entry["error"])
+        self.assertIn("network", entry["error"])
 
     HASH_MISMATCH = (
         (
@@ -456,7 +456,7 @@ class FailureTests(_Setup):
             ["WARNING: Retrying ... NewConnectionError: Failed to establish a new connection"],
         )
         entry = self.failed(self.install())
-        self.assertIn("rede", entry["error"])
+        self.assertIn("network", entry["error"])
         self.assertEqual(["venv", "pip-bootstrap"], self.labels(VENV_LABELS))
 
     def test_a_missing_hash_in_the_file_fails_through_the_existing_pip_error(self):
@@ -482,7 +482,7 @@ class FailureTests(_Setup):
     def test_step_timeout_is_reported(self):
         self.runner.fail["pip"] = (124, ["baixando…"])
         entry = self.failed(self.install())
-        self.assertIn("tempo", entry["error"])
+        self.assertIn("time limit", entry["error"])
 
     def test_probe_failure_is_a_failed_install(self):
         self.runner.fail["probe"] = (1, ["ModuleNotFoundError: No module named 'yt_dlp_ejs'"])
@@ -553,7 +553,7 @@ class ForeignAndPinTests(_Setup):
         os.environ["GB_RUNTIME_DIR"] = str(explicit)
         with self.assertRaises(UsageError) as caught:
             self.install()
-        self.assertIn("outra versão", str(caught.exception))
+        self.assertIn("another version", str(caught.exception))
         self.assertTrue((explicit / ".venv" / YTDLP_LAYOUT).exists())
         self.assertEqual([], self.runner.labels())
 
@@ -577,7 +577,7 @@ class ForeignAndPinTests(_Setup):
                     self.install()
             finally:
                 file_locks._release_lock(held)  # pylint: disable=protected-access
-        self.assertIn("Outro `setup`", str(caught.exception))
+        self.assertIn("Another `setup`", str(caught.exception))
         self.assertEqual([], self.runner.labels())
 
 
@@ -603,7 +603,7 @@ class ToolsTests(_Setup):
     def test_npm_timeout_is_reported(self):
         self.runner.fail["npm"] = (124, ["fetching…"])
         entry = self.failed_tools(self.install())
-        self.assertIn("tempo", entry["error"])
+        self.assertIn("time limit", entry["error"])
 
     def test_playwright_probe_failure_is_a_failed_install(self):
         self.runner.fail["playwright"] = (1, ["Error: Cannot find module"])
@@ -679,7 +679,7 @@ class ToolsTests(_Setup):
                     self.install()
             finally:
                 file_locks._release_lock(held)  # pylint: disable=protected-access
-        self.assertIn("Outro `setup`", str(caught.exception))
+        self.assertIn("Another `setup`", str(caught.exception))
         self.assertEqual([], self.labels(TOOLS_LABELS))
 
     def test_runtime_is_shared_across_plugin_updates(self):
@@ -834,7 +834,7 @@ class UpgradeTests(_Setup):
         self.runner.fail["upgrade"] = (1, ["ERROR: Could not find a version"])
         result = self.install(upgrade="ytdlp")
         self.assertEqual("failed", result["upgrade"]["status"])
-        self.assertIn("fixada", result["upgrade"]["error"])
+        self.assertIn("pinned version", result["upgrade"]["error"])
         self.assertEqual(
             ["version", "ejs-version", "upgrade", "venv", "pip-bootstrap", "pip", "probe", "version"],
             self.runner.labels(),

@@ -64,7 +64,7 @@ class InstallTests(MarketInstallCase):
         self.assertNotEqual(entry["content_sha256"], preview["expect"], "o plugin pede permissões")
         self.assertEqual(entry["content_sha256"], preview["plugin"]["sha256"])
         self.assertIn(f"--id {REF} --yes --expect {preview['expect']}", preview["next"])
-        self.assertIn("pessoa", preview["note"])
+        self.assertIn("to the person", preview["note"])
 
     def test_yes_without_expect_refused(self):
         self.market()
@@ -107,7 +107,7 @@ class InstallTests(MarketInstallCase):
         self.market(lambda e: {**e, "campo_de_versao_nova": True})
         with self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
-        self.assertIn("não serve nesta versão", str(ctx.exception))
+        self.assertIn("does not work in this version", str(ctx.exception))
         self.assertIn("campo_de_versao_nova", str(ctx.exception))
         self.assertEqual([], self.plugin_dirs())
 
@@ -117,8 +117,8 @@ class InstallTests(MarketInstallCase):
                 self.market(lambda e, tier=tier: {**e, "id": "hyperframes", "tier": tier})
                 with self.assertRaises(ValueError) as ctx:
                     mki.install("hyperframes@exemplo", confirm=False, expect=None)
-                self.assertIn("não serve nesta versão", str(ctx.exception))
-                self.assertIn("reservado para plugin oficial do getbrolls", str(ctx.exception))
+                self.assertIn("does not work in this version", str(ctx.exception))
+                self.assertIn("reserved for official getbrolls plugins", str(ctx.exception))
                 self.assertEqual([], self.plugin_dirs())
                 marketplace.remove("exemplo")
 
@@ -237,7 +237,7 @@ class InstallTests(MarketInstallCase):
         self.market(lambda e: {**e, "yanked": True})
         with self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
-        self.assertIn("retirad", str(ctx.exception))
+        self.assertIn("was withdrawn", str(ctx.exception))
         marketplace.remove("exemplo")
         self.market(lambda e: {**e, "deprecated": {"reason": "sem manutenção", "replacement": None}})
         preview = mki.install(REF, confirm=False, expect=None)
@@ -288,7 +288,7 @@ class InstallTests(MarketInstallCase):
         marketplace.set_policy(frozenset({"outro"}))
         with self.no_network(), self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
-        self.assertIn("perfil", str(ctx.exception))
+        self.assertIn("The workspace profile", str(ctx.exception))
 
     def test_bad_reference_is_a_usage_error(self):
         for ref in ("demo", "demo@", "@exemplo", "demo@engenheirodevideo", "a@b@c"):
@@ -398,7 +398,7 @@ class UpdateTests(MarketUpdateCase):
         self.assertTrue(preview["diff"]["permissions_increased"])
         self.assertEqual(["outro.example"], preview["diff"]["permissions_added"]["network"])
         self.assertNotEqual(entry["content_sha256"], preview["expect"], "o sha do índice não basta")
-        self.assertIn("permiss", preview["note"])
+        self.assertIn("The permissions increase", preview["note"])
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=True, expect=entry["content_sha256"])
         self.assertIn("permiss", str(ctx.exception))
@@ -435,12 +435,12 @@ class UpdateTests(MarketUpdateCase):
         marketplace.set_policy(frozenset())
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("perfil", str(ctx.exception))
+        self.assertIn("The workspace profile", str(ctx.exception))
         marketplace.set_policy(None)
         marketplace.remove("exemplo")
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("marketplace removido", str(ctx.exception))
+        self.assertIn("which was removed", str(ctx.exception))
 
     def odd(self, entry):
         """A mesma entrada com uma chave que esta versão não conhece."""
@@ -457,15 +457,15 @@ class UpdateTests(MarketUpdateCase):
         self.publish(mutate=self.odd)
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("não serve nesta versão", str(ctx.exception))
-        self.assertNotIn("não traz mais", str(ctx.exception))
+        self.assertIn("does not work in this version", str(ctx.exception))
+        self.assertNotIn("no longer lists", str(ctx.exception))
 
     def test_the_origin_notice_of_an_incompatible_entry_is_not_no_longer_listed(self):
         self.installed()
         self.publish(mutate=self.odd)
         notice = mki.plugin_origins()["demo"]["marketplace_notice"]
-        self.assertIn("não serve nesta versão", notice)
-        self.assertNotIn("não traz mais", notice)
+        self.assertIn("does not work in this version", notice)
+        self.assertNotIn("no longer lists", notice)
 
     def test_disabled_plugin_stays_disabled_after_marketplace_update(self):
         self.installed()
@@ -612,8 +612,8 @@ class OriginRowsTests(MarketUpdateCase):
                 "tier": "verified",
                 "index_commit": pin.commit,
                 "tier_verified": False,
-                "tier_note": "declarado pelo marketplace, não verificado",
-                "tier_label": "verified (declarado, não verificado)",
+                "tier_note": "declared by the marketplace, not verified",
+                "tier_label": "verified (declared, not verified)",
                 "marketplace_notice": None,
             },
             demo,
@@ -635,7 +635,7 @@ class OriginRowsTests(MarketUpdateCase):
         self.installed()
         marketplace.remove("exemplo")
         listed = run_cli("plugins", "--action", "list", env=self.env())["plugins"][0]
-        self.assertIn("removido", listed["origin"]["marketplace_notice"])
+        self.assertIn("was removed", listed["origin"]["marketplace_notice"])
         self.assertNotIn("marketplaces", run_cli("doctor", env=self.env()))
 
 

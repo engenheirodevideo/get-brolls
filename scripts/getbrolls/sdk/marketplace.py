@@ -60,8 +60,8 @@ CACHE_DIRNAME = "marketplaces"
 # cabem com folga em 1 MiB, bem abaixo do teto padrão do `json_read` (o pior caso de memória cai junto).
 STATE_MAX_BYTES = 1024 * 1024
 REMOVE_NOTE = (
-    "Os plugins já instalados deste marketplace continuam instalados e habilitados; "
-    "para tirar um, use plugins --action remove --id ID."
+    "The plugins already installed from this marketplace stay installed and enabled. "
+    "To remove one, use plugins --action remove --id ID."
 )
 RECORD_KEYS = ("source", "ref", "commit", "index_sha256", "added_at", "updated_at")
 
@@ -73,11 +73,11 @@ RECORD_KEYS = ("source", "ref", "commit", "index_sha256", "added_at", "updated_a
 # o que esta versão garante são os plugins do pacote, fixados por `official_pins`.
 OFFICIAL_INDEX_NAME = "getbrolls-plugins"
 OFFICIAL_INDEX_REPOS: tuple[str, ...] = ()
-TIER_NOT_VERIFIED = "declarado pelo marketplace, não verificado"
-TIER_LABEL_SUFFIX = "declarado, não verificado"
+TIER_NOT_VERIFIED = "declared by the marketplace, not verified"
+TIER_LABEL_SUFFIX = "declared, not verified"
 NOT_OFFICIAL_WARNING = (
-    "Este marketplace não é um índice oficial desta versão do getbrolls: o tier de cada plugin é declarado "
-    "por ele, não verificado, e nunca muda as regras de instalação."
+    "This marketplace is not an official index of this version of getbrolls: the tier of each plugin is declared "
+    "by the marketplace, not verified, and it never changes the installation rules."
 )
 
 
@@ -104,7 +104,7 @@ def set_policy(names: object) -> None:  # Collection[str], None ou PROFILE_POLIC
         _policy = names
         return
     if isinstance(names, str) or not isinstance(names, Collection):
-        raise TypeError("set_policy aceita um conjunto de nomes, None ou PROFILE_POLICY.")
+        raise TypeError("set_policy accepts a set of names, None or PROFILE_POLICY.")
     _policy = frozenset(names)
 
 
@@ -123,7 +123,7 @@ def allowed(name: str) -> bool:
 
 
 def _profile_hint():
-    return f"veja `{_paths.cli_hint('profile', '--action', 'show')}`"
+    return f"see `{_paths.cli_hint('profile', '--action', 'show')}`"
 
 
 def _refused(action, reason, exc, **fields):
@@ -133,7 +133,7 @@ def _refused(action, reason, exc, **fields):
 
 def not_allowed(name: str, action: str | None = None) -> ValueError:
     """Recusa de um marketplace fora do teto do perfil, com o comando que mostra o perfil."""
-    error = ValueError(f"O perfil de workspace não permite o marketplace {name}; {_profile_hint()}.")
+    error = ValueError(f"The workspace profile does not allow the marketplace {name}; {_profile_hint()}.")
     return _refused(action, "not_allowed", error, marketplace=name)
 
 
@@ -199,7 +199,7 @@ def read_state() -> dict:
     if not _paths.strict_exists(path):
         return _empty_state()
     invalid = (
-        f"marketplaces.json inválido em {labels.shown(path)}. Corrija ou apague o arquivo para recomeçar sem "
+        f"marketplaces.json is not valid at {labels.shown(path)}. Fix or delete the file to start again without "
         "marketplaces."
     )
     try:
@@ -207,7 +207,7 @@ def read_state() -> dict:
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
             raise _refused(
-                "state", "state_unreadable", OSError(errno.EINVAL, "não é um arquivo comum", str(path))
+                "state", "state_unreadable", OSError(errno.EINVAL, "not a regular file", str(path))
             ) from None
         raise _refused("state", "state_invalid", ValueError(invalid)) from None
     except OSError as exc:
@@ -265,8 +265,8 @@ def spec_for_add(source, ref, commit):
             "add",
             "source_not_git",
             ValueError(
-                "--source de um marketplace tem que ser um repositório git (URL https://, git@host:caminho ou "
-                "pasta local com .git); pasta comum não fixa commit."
+                "--source of a marketplace must be a git repository (an https:// URL, git@host:path or a local "
+                "folder with .git). A regular folder does not pin a commit."
             ),
         )
     return spec
@@ -282,8 +282,8 @@ def _recorded_spec(pin, commit):
             "update",
             "origin_unavailable",
             ValueError(
-                f"A origem do marketplace {pin.name} não é mais um repositório git acessível; "
-                f"remova com plugins --action marketplace-remove --marketplace {pin.name} e adicione de novo."
+                f"The origin of the marketplace {pin.name} is no longer a git repository that can be accessed. Remove "
+                f"it with plugins --action marketplace-remove --marketplace {pin.name} and add it again."
             ),
             marketplace=pin.name,
         )
@@ -302,8 +302,8 @@ def incompatible_entry(index, plugin_id):
 def incompatible_message(name, plugin_id, row):
     """A frase de uma entrada que esta versão do getbrolls não consegue ler."""
     return (
-        f"A entrada {plugin_id} do marketplace {name} não serve nesta versão do getbrolls "
-        f"({row['reason']}); atualize o getbrolls ou fale com quem mantém o marketplace."
+        f"The entry {plugin_id} of the marketplace {name} does not work in this version of getbrolls "
+        f"({row['reason']}). Update getbrolls or talk to whoever maintains the marketplace."
     )
 
 
@@ -317,8 +317,8 @@ def _note_incompatible(index):
         label = plain_line(row["id"] or f"#{row['position']}", limit=40)
         record_warning(
             "MARKETPLACE_ENTRY_INCOMPATIBLE",
-            f"Marketplace {index['name']}: a entrada {label} ficou de fora, porque esta versão do getbrolls "
-            f"não a entende ({row['reason']}).",
+            f"Marketplace {index['name']}: the entry {label} was left out, because this version of getbrolls "
+            f"does not understand it ({row['reason']}).",
         )
     return index
 
@@ -335,7 +335,7 @@ def _write_cache(name, data):
         raise _refused(
             "cache",
             "cache_link",
-            ValueError(f"{labels.shown(folder)} é um link; recusado. Apague o link e rode de novo."),
+            ValueError(f"{labels.shown(folder)} is a link, so it was refused. Delete the link and run it again."),
             marketplace=name,
         )
     effects.mkdir(folder, parents=True, exist_ok=True)
@@ -367,7 +367,7 @@ def tier_view(tier: str | None, official: bool) -> dict:
     """`tier` como o índice declara, `tier_verified` (só no índice oficial) e, fora dele, o rótulo.
 
     `tier_label` é o que um resumo humano mostra: o tier sozinho só quando verificado;
-    senão, com a ressalva ("official (declarado, não verificado)"). `tier` não muda.
+    senão, com a ressalva ("official (declared, not verified)"). `tier` não muda.
     """
     verified = bool(official and tier is not None)
     return {
@@ -396,7 +396,7 @@ def add(source: str, ref: str | None = None, commit: str | None = None) -> dict:
         raise _refused(
             "add",
             "ceiling_empty",
-            ValueError(f"O perfil de workspace não permite nenhum marketplace; {_profile_hint()}."),
+            ValueError(f"The workspace profile does not allow any marketplace; {_profile_hint()}."),
         )
     pinned, data, index = _fetch_index(spec)
     name = index["name"]
@@ -405,8 +405,8 @@ def add(source: str, ref: str | None = None, commit: str | None = None) -> dict:
             "add",
             "already_exists",
             ValueError(
-                f"O marketplace {name} já existe; use plugins --action marketplace-update --marketplace {name} "
-                "(ou remova o antigo antes)."
+                f"The marketplace {name} already exists; use plugins --action marketplace-update --marketplace {name} "
+                "(or remove the old one first)."
             ),
             marketplace=name,
         )
@@ -453,7 +453,7 @@ def _record(state, name):
         raise _refused(
             "lookup",
             "not_found",
-            ValueError(f"Marketplace {name} não encontrado; veja plugins --action marketplace-list."),
+            ValueError(f"Marketplace {name} not found; see plugins --action marketplace-list."),
             marketplace=name,
         )
     return record
@@ -461,12 +461,12 @@ def _record(state, name):
 
 def _read_cache(pin):
     path = cache_path(pin.name)
-    stale = f"rode plugins --action marketplace-update --marketplace {pin.name}."
+    stale = f"run plugins --action marketplace-update --marketplace {pin.name}."
     if is_link(path) or is_link(path.parent) or not _paths.strict_is_file(path):
         raise _refused(
             "read",
             "cache_missing",
-            ValueError(f"O índice em cache do marketplace {pin.name} sumiu ou não é um arquivo; {stale}"),
+            ValueError(f"The cached index of the marketplace {pin.name} is gone or is not a file; {stale}"),
             marketplace=pin.name,
         )
     data = path.read_bytes()
@@ -475,8 +475,8 @@ def _read_cache(pin):
             "read",
             "cache_changed",
             ValueError(
-                f"O índice em cache do marketplace {pin.name} mudou desde o commit {pin.commit[:12]} "
-                f"(sha256 não bate); {stale}"
+                f"The cached index of the marketplace {pin.name} changed after the commit {pin.commit[:12]} "
+                f"(the sha256 does not match); {stale}"
             ),
             marketplace=pin.name,
         )
@@ -579,8 +579,8 @@ def remove(name: str) -> dict:
             "remove",
             "cache_parent_link",
             ValueError(
-                f"$GB_HOME/{CACHE_DIRNAME} é um link; o getbrolls não apaga nada através de links. "
-                "Troque o link pela pasta de verdade e repita."
+                f"$GB_HOME/{CACHE_DIRNAME} is a link; getbrolls does not delete anything through links. "
+                "Replace the link with the real folder and try again."
             ),
         )
     state = read_state()
@@ -595,7 +595,8 @@ def remove(name: str) -> dict:
     if error is not None:
         logs.event(_log, logging.WARNING, "marketplace_cache_leftover", marketplace=name, error=error)
         note = (
-            f"{REMOVE_NOTE} Sobrou {labels.shown(folder)} (o índice em cache), que não consegui apagar; apague à mão."
+            f"{REMOVE_NOTE} Could not delete {labels.shown(folder)} (the cached index), so it is still there. "
+            "Delete it by hand."
         )
     installed = _installed_from(name)
     logs.event(_log, logging.INFO, "marketplace_removed", marketplace=name, installed_plugins=len(installed))
@@ -706,8 +707,8 @@ def _refresh_one(state, name, commit, allow_rollback=False):
             "update",
             "name_changed",
             ValueError(
-                f"O índice do marketplace {name} passou a se chamar {index['name']} no commit {pinned[:12]}; "
-                "recusado. Remova e adicione de novo se a troca de nome for esperada."
+                f"The index of the marketplace {name} is now called {index['name']} in the commit {pinned[:12]}, so it "
+                "was refused. If the name change is expected, remove the marketplace and add it again."
             ),
             marketplace=name,
         )
@@ -717,9 +718,9 @@ def _refresh_one(state, name, commit, allow_rollback=False):
             "update",
             "rollback",
             UsageError(
-                f"O commit {pinned[:12]} do índice do marketplace {name} não descende do fixado hoje "
-                f"({record['commit'][:12]}): é uma volta atrás ou a história foi reescrita. Se for isso mesmo, "
-                "rode de novo com --allow-rollback."
+                f"The commit {pinned[:12]} of the index of the marketplace {name} does not descend from the one pinned "
+                f"today ({record['commit'][:12]}): it goes back, or the history was rewritten. If that is what you "
+                "want, run it again with --allow-rollback."
             ),
             marketplace=name,
         )
@@ -772,7 +773,7 @@ def refresh(name: str | None = None, commit: str | None = None, allow_rollback: 
         raise _refused(
             "update",
             "commit_needs_marketplace",
-            UsageError("--commit em marketplace-update precisa de --marketplace NOME."),
+            UsageError("--commit in marketplace-update needs --marketplace NAME."),
         )
     if commit is not None:
         with usage_errors():  # o `git_source_refused` sai com o USAGE_ERROR que a CLI devolve
@@ -805,7 +806,7 @@ def refresh(name: str | None = None, commit: str | None = None, allow_rollback: 
         raise _refused(
             "update",
             "all_failed",
-            ValueError(f"Nenhum marketplace foi atualizado. {errors}"),
+            ValueError(f"No marketplace was updated. {errors}"),
             failed=len(failed),
         )
     return {"marketplaces": results, "failed": failed}
@@ -885,7 +886,7 @@ def search(query: str, marketplace: str | None = None) -> dict:
         raise _refused(
             "search",
             "empty_query",
-            UsageError("--query é obrigatório em plugins --action search (um trecho do id ou da descrição)."),
+            UsageError("--query is required in plugins --action search (a part of the id or of the description)."),
         )
     problems = []
     if marketplace is not None:

@@ -72,7 +72,7 @@ def names() -> tuple[str, ...]:
         entries = [entry.name for entry in (_paths.data_root() / "schemas").iterdir()]
     except OSError:
         raise _paths.DataRootError(
-            f"Falta a pasta de dados schemas do getbrolls. {_paths.data_repair_hint()}"
+            f"The schemas data folder of getbrolls is missing. {_paths.data_repair_hint()}"
         ) from None
     return tuple(sorted(entry.removesuffix(_SUFFIX) for entry in entries if entry.endswith(_SUFFIX)))
 
@@ -89,7 +89,7 @@ def __getattr__(attr: str):
 def load(name):
     """O schema `name` (um de `names()`) como dict, lido uma vez por processo."""
     if name not in names():
-        raise ValueError(f"Schema desconhecido: {name}")
+        raise ValueError(f"Unknown schema: {name}")
     return json.loads(_paths.data_path("schemas", f"{name}{_SUFFIX}").read_text(encoding="utf-8"))
 
 
@@ -98,7 +98,7 @@ def version_field(name: str) -> str:
     try:
         return VERSION_FIELD[name]
     except KeyError:
-        raise ValueError(f"Schema desconhecido: {name}") from None
+        raise ValueError(f"Unknown schema: {name}") from None
 
 
 def _whole(value) -> bool:
@@ -128,7 +128,7 @@ def version(name: str, field: str | None = None) -> int:
     if field is None:
         field = primary
     elif field != primary and field not in secondary:
-        raise ValueError(f"{name} não tem {field} como campo de versão")
+        raise ValueError(f"{name} does not have {field} as a version field")
     prop = load(name).get("properties", {}).get(field)
     found = _declared(prop) if isinstance(prop, dict) else None
     if found is None and field in secondary and isinstance(prop, dict) and "maximum" not in prop:
@@ -137,5 +137,5 @@ def version(name: str, field: str | None = None) -> int:
         floor = prop.get("default") if _whole(prop.get("default")) else prop.get("minimum")
         found = floor if _whole(floor) else None
     if found is None:
-        raise ValueError(f"O schema {name} não declara uma versão legível em {field}")
+        raise ValueError(f"The schema {name} does not declare a readable version in {field}")
     return found

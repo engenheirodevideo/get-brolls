@@ -1,4 +1,4 @@
-# getbrolls data manifest, formato 1: um arquivo por linha, relativo a _data/
+# getbrolls data manifest, format 1: one file per line, relative to _data/
 assets/brand-logo.png
 assets/review.css
 assets/review.js

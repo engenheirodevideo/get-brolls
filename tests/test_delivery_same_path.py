@@ -310,13 +310,13 @@ class LockedPlannedFileIsAConflict(unittest.TestCase):
             self.assertTrue(refused)
             msg = str(caught.exception)
             self.assertIn(media_a.name, msg)
-            self.assertIn("feche", msg)
+            self.assertIn("close it", msg)
             self.assertNotIn("it looks like your edit", msg)
             # O outro beat recebeu a revisão nova; o item preso fica como estava, e congelado.
             self.assertEqual(b"bytes de b na revisao 2", media_b.read_bytes())
             self.assertTrue(media_a.samefile(old))
             self.assertEqual(0o444, stat_module.S_IMODE(old.stat().st_mode))
-            conflicts = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8").split("## Conflitos", 1)[1]
+            conflicts = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8").split("## Conflicts", 1)[1]
             self.assertIn(media_a.name, conflicts)
             # Com o arquivo fechado, o `deliver` seguinte troca pela revisão nova.
             delivery.build_delivery(tmp)
@@ -335,7 +335,7 @@ class LockedPlannedFileIsAConflict(unittest.TestCase):
                 delivery.build_delivery(tmp)
             self.assertTrue(refused)
             self.assertIn(sheet.relative_to(Path(tmp) / "entrega").as_posix(), str(caught.exception))
-            self.assertIn("feche", str(caught.exception))
+            self.assertIn("close it", str(caught.exception))
             self.assertEqual(b"conteudo de previews/a.jpg", sheet.read_bytes())
 
 

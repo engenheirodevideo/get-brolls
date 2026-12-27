@@ -124,7 +124,7 @@ class StrictCommandTests(ProfileCliCase):
         write(self.toml, 'cache_dir = "outro"\n')
         done = self.run_cli("status", "--project", self.ws / "p")
         self.assertEqual(2, done.returncode, done.stderr)
-        self.assertIn("mudou", json.loads(done.stderr)["error"])
+        self.assertIn("changed after", json.loads(done.stderr)["error"])
         self.trust()
         removed = self.json_out(self.run_cli("profile", "--action", "untrust"))
         self.assertIs(True, removed["removed"])
@@ -138,7 +138,7 @@ class StrictCommandTests(ProfileCliCase):
         self.assertEqual(4, done.returncode, done.stderr)
         self.assertEqual("PREREQUISITE_MISSING", json.loads(done.stderr)["error_code"])
         doctor = self.json_out(self.run_cli("doctor"), 4)
-        entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "perfil getbrolls.toml")
+        entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "getbrolls.toml profile")
         self.assertIn(">=99", entry["note"])
         self.assertIs(False, doctor["install"]["profile"]["requires"]["ok"])
 
@@ -180,14 +180,14 @@ class DoctorTests(ProfileCliCase):
         self.assertEqual("trusted", block["trust"])
         self.assertEqual("profile", block["values"]["tools.ffprobe"]["source"])
         self.assertEqual(str(self.home / profile.TRUST_FILE), block["trust_file"])
-        self.assertNotIn("perfil getbrolls.toml", [e["item"] for e in doctor["summary"]["missing"]])
+        self.assertNotIn("getbrolls.toml profile", [e["item"] for e in doctor["summary"]["missing"]])
 
     def test_doctor_reports_an_untrusted_profile_as_missing_and_exits_4(self):
         write(self.toml, 'cache_dir = "c"\n')
         doctor = self.json_out(self.run_cli("doctor"), 4)
         self.assertIs(False, doctor["ready"])
         self.assertEqual("untrusted", doctor["install"]["profile"]["trust"])
-        entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "perfil getbrolls.toml")
+        entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "getbrolls.toml profile")
         self.assertIn("profile --action trust", entry["fix"])
         self.assertFalse((self.ws / "c").exists())
 
@@ -197,7 +197,7 @@ class DoctorTests(ProfileCliCase):
         block = doctor["install"]["profile"]
         self.assertEqual("invalid", block["trust"])
         self.assertIn("campo_que_nao_existe", block["error"])
-        entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "perfil getbrolls.toml")
+        entry = next(e for e in doctor["summary"]["missing"] if e["item"] == "getbrolls.toml profile")
         self.assertIn("profile --action show", entry["fix"])
 
 
@@ -283,7 +283,7 @@ class LayerOrderTests(ProfileCliCase):
         write(self.toml, 'cache_dir = "outro"\n')
         done = self.run_cli("status", "--project", self.ws / "p", env=inherited)
         self.assertEqual(2, done.returncode, done.stderr)
-        self.assertIn("mudou", json.loads(done.stderr)["error"])
+        self.assertIn("changed after", json.loads(done.stderr)["error"])
 
 
 class PluginCeilingTests(ProfileCliCase):
@@ -300,13 +300,13 @@ class PluginCeilingTests(ProfileCliCase):
         self.assertTrue(listed["plugins"])
         for row in listed["plugins"]:
             self.assertEqual(("disabled", loader.PROFILE_PLUGINS_REASON), (row["status"], row["reason"]), row)
-            self.assertIn("desligado pelo perfil do workspace (getbrolls.toml `plugins`)", row["reason"])
+            self.assertIn("turned off by the workspace profile (getbrolls.toml `plugins`)", row["reason"])
             self.assertNotIn("GB_PLUGINS", row["reason"])
         doctor = json.loads(self.run_cli("doctor").stdout)
         rows = [row for row in doctor["plugins"] if row.get("id") == MANIFEST["id"]]
         self.assertTrue(rows, doctor["plugins"])
         self.assertNotIn("GB_PLUGINS", json.dumps(rows, ensure_ascii=False))
-        self.assertIn("perfil", json.dumps(rows, ensure_ascii=False))
+        self.assertIn("workspace profile", json.dumps(rows, ensure_ascii=False))
         # Com GB_PLUGINS do próprio ambiente (sem perfil), o motivo continua o da variável.
         env = self.env(GB_PLUGINS="off", GB_PROFILE="off")
         listed = self.json_out(self.run_cli("plugins", "--action", "list", env=env))
@@ -328,16 +328,16 @@ class PluginCeilingTests(ProfileCliCase):
         )
         self.assertTrue(done["installed"])
         warning = next(w for w in done["warnings"] if w["code"] == "PLUGIN_SELECTION_BLOCKS")
-        self.assertIn("perfil do workspace", warning["message"])
+        self.assertIn("workspace profile", warning["message"])
 
     def test_loader_hint_names_the_profile_when_the_ceiling_is_its(self):
         row = {"id": "demo", "status": "disabled", "reason": loader.GB_PLUGINS_REASON}
         with patch.dict(os.environ, {"GB_PLUGINS": "off"}), patch.dict(_paths._PROFILE_ENV, {}, clear=True):  # pylint: disable=protected-access
-            self.assertIn("Inclua demo em GB_PLUGINS", loader.status_hint(row, "padrão"))
+            self.assertIn("Include demo in GB_PLUGINS", loader.status_hint(row, "padrão"))
             _paths.note_profile_env({"GB_PLUGINS": "off"})
             hint = loader.status_hint(row, "padrão")
-        self.assertIn("perfil getbrolls.toml", hint)
-        self.assertNotIn("Inclua demo em GB_PLUGINS", hint)
+        self.assertIn("getbrolls.toml profile", hint)
+        self.assertNotIn("Include demo in GB_PLUGINS", hint)
 
 
 class InProcessCase(ProfileCliCase):
@@ -479,7 +479,7 @@ class ProfileGrammarTests(ProfileCliCase):
         self.assertEqual("--action untrust", found.suggestion)
         done = self.run_cli("profile", "--action", "bogus")
         self.assertEqual(2, done.returncode, done.stderr)
-        self.assertNotIn("saiu", json.loads(done.stderr.strip().splitlines()[-1])["error"])
+        self.assertNotIn("was renamed", json.loads(done.stderr.strip().splitlines()[-1])["error"])
 
     def test_a_word_that_is_the_value_of_a_flag_is_not_the_old_command(self):
         for args in (
@@ -493,17 +493,17 @@ class ProfileGrammarTests(ProfileCliCase):
                 done = self.run_cli("profile", *args)
                 self.assertEqual(2, done.returncode, done.stderr)
                 error = json.loads(done.stderr.strip().splitlines()[-1])
-                self.assertNotIn("saiu", error["error"])
+                self.assertNotIn("was renamed", error["error"])
                 self.assertIn("--action", error["error"])
         for args in (("--yes", "trust"), ("--path", "x.toml", "show"), ("--pa", "x", "show")):
             with self.subTest(args=args):
                 done = self.run_cli("profile", *args)
-                self.assertIn("saiu", json.loads(done.stderr.strip().splitlines()[-1])["error"], args)
+                self.assertIn("was renamed", json.loads(done.stderr.strip().splitlines()[-1])["error"], args)
 
     def test_an_ambiguous_flag_prefix_does_not_hide_the_old_command(self):
         done = self.run_cli("profile", "--p", "trust")  # `--p` abbreviates --path and --project
         self.assertEqual(2, done.returncode, done.stderr)
-        self.assertIn("saiu", json.loads(done.stderr.strip().splitlines()[-1])["error"])
+        self.assertIn("was renamed", json.loads(done.stderr.strip().splitlines()[-1])["error"])
 
     def test_the_parse_time_refusal_has_the_full_envelope(self):
         done = self.run_cli("profile", "show")
@@ -515,7 +515,7 @@ class ProfileGrammarTests(ProfileCliCase):
         )
         self.assertTrue(error["at"])
         self.assertEqual(error["error"], error["message"])
-        self.assertIn("`profile show` saiu", error["error"])
+        self.assertIn("`profile show` was renamed", error["error"])
         self.assertIn("renamed", error["error_en"])
         self.assertIn("`profile --action show`", error["error_en"])
         self.assertNotIn("required", error["error_en"])

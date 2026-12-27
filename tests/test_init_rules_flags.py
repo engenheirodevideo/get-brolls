@@ -109,7 +109,7 @@ class InitRulesFlagTests(unittest.TestCase):
             self.assertEqual("per_item_evidence", rules["copyright"]["mode"])
             self.assertIsNone(rules["copyright"]["responsible_person"])
             again = run_cli("init-rules", "--project", tmp, expect=1)
-            self.assertIn("já existe", again["error"])
+            self.assertIn("already exists", again["error"])
 
     def test_flags_fill_the_json_block_and_keep_the_prose(self):
         with tempfile.TemporaryDirectory() as tmp:

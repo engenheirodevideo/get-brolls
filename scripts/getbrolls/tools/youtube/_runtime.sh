@@ -19,7 +19,7 @@ gb_where_executable() (
     return 1
   fi
   if [ -z "$json" ]; then
-    printf 'getbrolls setup --where %s não devolveu JSON; confira a instalação com o doctor.\n' "$part" >&2
+    printf 'getbrolls setup --where %s did not return JSON; check the installation with doctor.\n' "$part" >&2
     return 1
   fi
   printf '%s' "$json" | python3 -c '
@@ -27,7 +27,7 @@ import json, sys
 try:
     where = json.load(sys.stdin)
 except ValueError:
-    sys.exit("getbrolls setup --where devolveu algo que não é JSON; confira a instalação com o doctor.")
+    sys.exit("getbrolls setup --where returned something that is not JSON; check the installation with doctor.")
 print((where.get("in_use") or {}).get("executable") or "")
 '
 )

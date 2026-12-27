@@ -130,7 +130,7 @@ class ReadOnlyCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             done = _raw_run("status", project=tmp)
             self.assertEqual(1, done.returncode)
-            self.assertIn("Projeto não encontrado", done.stderr)
+            self.assertIn("Project not found", done.stderr)
             self.assertEqual([], list(Path(tmp).iterdir()), "status criou arquivos")
 
 

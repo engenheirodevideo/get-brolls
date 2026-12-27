@@ -55,7 +55,7 @@ class ContextFileTests(ResolveFixtureCase):
 
     def test_a_ready_composition_without_a_local_broll_is_refused(self):
         composition = self._file("composicao.mp4")
-        with self.assertRaisesRegex(ValueError, "exige um B-roll local"):
+        with self.assertRaisesRegex(ValueError, "needs a local B-roll"):
             search_commands._resolve_context_files(_candidate(), _args(full_preview_file=str(composition)))  # pylint: disable=protected-access
 
     def test_the_person_frame_is_accepted_for_a_remote_source(self):
@@ -68,7 +68,7 @@ class ContextFileTests(ResolveFixtureCase):
 
     def test_a_missing_context_file_is_refused(self):
         args = _args(file=str(self._file("a.mp4")), full_preview_file=str(self.base / "ausente.mp4"))
-        with self.assertRaisesRegex(ValueError, "não encontrado"):
+        with self.assertRaisesRegex(ValueError, "was not found"):
             search_commands._resolve_context_files(_candidate(), args)  # pylint: disable=protected-access
 
     def test_a_context_image_must_be_a_picture(self):
@@ -94,7 +94,7 @@ class LocalMetadataTests(ResolveFixtureCase):
         search_commands._resolve_local_metadata(item, _args())  # pylint: disable=protected-access
         self.assertEqual(_candidate(), item)
         for changes in ({"asset_type": "video"}, {"title": "t"}, {"captured_at": "2026-01-01"}):
-            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "exigem --file"):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "needs --file"):
                 search_commands._resolve_local_metadata(_candidate(), _args(**changes))  # pylint: disable=protected-access
 
     def test_the_asset_type_is_inferred_from_the_file_and_must_agree_with_it(self):
@@ -104,7 +104,7 @@ class LocalMetadataTests(ResolveFixtureCase):
         clip = _candidate()
         search_commands._resolve_local_metadata(clip, _args(file="/x/clip.mp4"))  # pylint: disable=protected-access
         self.assertEqual(("video", "video"), (clip["asset_type"], clip["media"]["kind"]))
-        with self.assertRaisesRegex(ValueError, "asset-type não corresponde"):
+        with self.assertRaisesRegex(ValueError, "asset-type does not match"):
             search_commands._resolve_local_metadata(
                 _candidate(), _args(file="/x/clip.mp4", asset_type="web_screenshot")
             )  # pylint: disable=protected-access
@@ -125,7 +125,7 @@ class SourceInfoAndShotTests(unittest.TestCase):
     def test_the_source_url_must_be_public_https_and_the_creator_is_recorded(self):
         with (
             patch("getbrolls.http.public_url", return_value=None),
-            self.assertRaisesRegex(ValueError, "URL HTTPS pública"),
+            self.assertRaisesRegex(ValueError, "public HTTPS URL"),
         ):
             search_commands._resolve_source_info(  # pylint: disable=protected-access
                 _candidate(), _args(file="/x/a.mp4", source_url="http://user:pw@example.test/")
@@ -142,7 +142,7 @@ class SourceInfoAndShotTests(unittest.TestCase):
         item = _candidate()
         search_commands._resolve_source_info(item, _args())  # pylint: disable=protected-access
         self.assertEqual(_candidate(), item)
-        with self.assertRaisesRegex(ValueError, "exclusivos de --file"):
+        with self.assertRaisesRegex(ValueError, "only apply with --file"):
             search_commands._resolve_source_info(_candidate(), _args(creator="creator"))  # pylint: disable=protected-access
 
     def test_only_a_creator_needs_no_url(self):

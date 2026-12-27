@@ -57,11 +57,11 @@ def in_form(text, form):
 def set_status(text, status):
     """Troca (ou insere) `status:` no frontmatter; os limites vêm do próprio `parse_frontmatter`."""
     if status not in STATUSES:
-        raise ValueError(f'status "{status}" não existe; use: {", ".join(STATUSES)}.')
+        raise ValueError(f'The status "{status}" does not exist; use one of: {", ".join(STATUSES)}.')
     lines = text.split("\n")
     _, body, errors = parse_frontmatter(lines)
     if errors:
-        raise ValueError("ROTEIRO.md com frontmatter inválido: rode `roteiro --action check` e corrija antes.")
+        raise ValueError("The frontmatter of ROTEIRO.md is not valid: run `roteiro --action check` and fix it first.")
     closing = body - 1
     for index in range(1, closing):
         if frontmatter_key(lines[index]) == "status":
@@ -80,11 +80,11 @@ def reviews_path(project):
 def check_review_args(by, channel, statement):
     """Recusa `--by`, `--channel` ou `--statement` que não servem para registrar uma revisão."""
     if not isinstance(by, str) or not by.strip():
-        raise ValueError("Informe em --by quem revisou o roteiro.")
+        raise ValueError("Say in --by who reviewed the script.")
     if channel != "chat":
-        raise ValueError("Revisão de roteiro só pelo chat por enquanto: use --channel chat.")
+        raise ValueError("For now, the script can only be reviewed in the chat: use --channel chat.")
     if not isinstance(statement, str) or not statement.strip():
-        raise ValueError("Revisão pelo chat exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Review in the chat needs --statement with the person's exact words.")
 
 
 def record_review(project, doc, by, channel, statement):

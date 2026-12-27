@@ -54,9 +54,11 @@ class DoctorReadyTests(unittest.TestCase):
         old = [row["message"] for row in payload.get("warnings", []) if row["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(old), payload.get("warnings"))
         self.assertIn("GETBROLLS_GIF_WIDTH", old[0])
-        self.assertTrue(old[0].startswith("o conjunto de variáveis GETBROLLS_GIF_WIDTH do ambiente é da forma antiga"))
+        self.assertTrue(
+            old[0].startswith("The set of variables GETBROLLS_GIF_WIDTH in the environment is in an old shape")
+        )
         # A frase de correção cita GETBROLLS_CACHE_DIR; ele só não pode entrar na lista de nomes ignorados.
-        self.assertNotIn("GETBROLLS_CACHE_DIR", old[0].split(" do ambiente")[0])
+        self.assertNotIn("GETBROLLS_CACHE_DIR", old[0].split(" in the environment")[0])
         clean = run_cli("doctor")
         self.assertEqual([], [row for row in clean.get("warnings", []) if row["code"] == "OLD_SHAPE"])
 
@@ -90,7 +92,7 @@ class DoctorReadyTests(unittest.TestCase):
     def test_missing_data_becomes_a_missing_entry(self):
         with patch.object(_paths, "data_inventory", return_value=(["docs/RULES.md"], [])), patch.dict(os.environ):
             result = cli.main(["doctor"])
-        entry = next(e for e in result["summary"]["missing"] if e["item"] == "dados da instalação")
+        entry = next(e for e in result["summary"]["missing"] if e["item"] == "installation data")
         self.assertIn("docs/RULES.md", entry["note"])
         self.assertTrue(entry["fix"])
         self.assertIs(False, result["ready"])
@@ -105,28 +107,28 @@ class DoctorReadyTests(unittest.TestCase):
         ):
             summary = commands.doctor_summary({}, (), ["assets/storyboard.js"])
             data = next(s for s in bootstrap.check()["steps"] if s["id"] == "data")
-        entry = next(e for e in summary["missing"] if e["item"] == "dados da instalação")
+        entry = next(e for e in summary["missing"] if e["item"] == "installation data")
         for fix in (entry["fix"], data["note"]):
             self.assertNotIn("install.sh", fix)
             self.assertIn(f"git clone --branch v{__version__} https://github.com/engenheirodevideo/get-brolls", fix)
             self.assertIn("plugin", fix)
         # Clonar de novo ou reinstalar o plugin: escolha da pessoa, não um comando só para executar.
         self.assertEqual([], data["commands"])
-        self.assertEqual("Faltam: assets/storyboard.js", entry["note"])
+        self.assertEqual("Missing: assets/storyboard.js", entry["note"])
 
     def test_missing_data_fix_in_a_wheel_is_the_reinstall(self):
         fake = _paths.Install("wheel", Path("pkg"), Path("pkg/_data"), None)
         with patch.object(_paths, "install", return_value=fake):
             summary = commands.doctor_summary({}, (), ["docs/RULES.md"])
-        entry = next(e for e in summary["missing"] if e["item"] == "dados da instalação")
+        entry = next(e for e in summary["missing"] if e["item"] == "installation data")
         source = "getbrolls"
         # O pacote pode ter vindo do `uv tool` ou do `pipx`: o conserto traz os dois, cada um executável como está.
         self.assertIn(f"`uv tool install --reinstall --python 3.13 {source}`", entry["fix"])
         self.assertIn(f"`pipx install --force --python python3 {source}`", entry["fix"])
-        self.assertNotIn("(ou", entry["fix"])
+        self.assertNotIn("(or", entry["fix"])
         self.assertTrue(_paths.DATA_REINSTALL.startswith(_paths.REINSTALL_HINT + ", "), _paths.DATA_REINSTALL)
         self.assertEqual(_paths.REINSTALL_HINT + ".", entry["fix"])
-        self.assertEqual("Faltam: docs/RULES.md", entry["note"])
+        self.assertEqual("Missing: docs/RULES.md", entry["note"])
 
 
 class RunnableCommandsTests(unittest.TestCase):

@@ -63,7 +63,7 @@ class ManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
             read_manifest(write_plugin(tmp, manifest))
         self.assertIn("hooks", str(caught.exception))
-        self.assertIn("ainda não é suportado", str(caught.exception))
+        self.assertIn("is not supported yet", str(caught.exception))
 
     def test_exporters_and_resolvers_are_supported(self):
         manifest = {**BASE, "contributes": {"exporters": ["acme_drive_html"], "resolvers": ["acme_drive"]}}
@@ -76,7 +76,7 @@ class ManifestTests(unittest.TestCase):
         manifest = {**BASE, "contributes": {"asset_kinds": ["acme_drive"]}}
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
             read_manifest(write_plugin(tmp, manifest))
-        self.assertIn("contributes só aceita", str(caught.exception))
+        self.assertIn("contributes only accepts", str(caught.exception))
 
     def test_folder_must_match_id_when_installed(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError):

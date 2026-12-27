@@ -328,7 +328,7 @@ class ProvidersTests(unittest.TestCase):
     def test_missing_key_and_unsupported_search(self):
         with self.assertRaisesRegex(ValueError, "PEXELS_API_KEY"):
             providers.search("pexels", "science")
-        with self.assertRaisesRegex(ValueError, "indisponível"):
+        with self.assertRaisesRegex(ValueError, "This source has no search"):
             providers.search("instagram", "science")
 
 
@@ -405,7 +405,7 @@ class HTTPTests(unittest.TestCase):
         builder.return_value.open.return_value.__enter__.return_value = response
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "clip.part"
-            with self.assertRaisesRegex(http.ProviderError, "limite"):
+            with self.assertRaisesRegex(http.ProviderError, "over the download limit"):
                 http.download("https://example.org/video.mp4", target, max_bytes=4)
             self.assertFalse(target.exists())
 
@@ -528,7 +528,7 @@ class CommonsFilePageTests(unittest.TestCase):
     def test_a_missing_file_says_so_instead_of_registering_nothing(self, _fetched):
         with self.assertRaises(ValueError) as caught:
             providers.resolve("https://commons.wikimedia.org/wiki/File:Nao_existe.jpg")
-        self.assertIn("Commons não tem o arquivo", str(caught.exception))
+        self.assertIn("Commons does not have the file", str(caught.exception))
 
     def test_a_page_that_is_not_a_file_is_refused_with_the_right_shape(self):
         with self.assertRaises(ValueError) as caught:
@@ -541,7 +541,7 @@ class CommonsFilePageTests(unittest.TestCase):
         payload["query"]["pages"]["123"]["imageinfo"][0]["mime"] = "audio/ogg"
         with patch.object(providers, "get_json", return_value=payload), self.assertRaises(ValueError) as caught:
             providers.resolve("https://commons.wikimedia.org/wiki/File:Som.ogg")
-        self.assertIn("não é vídeo nem imagem", str(caught.exception))
+        self.assertIn("is not a video or an image", str(caught.exception))
 
 
 NASA_SEARCH = {

@@ -58,13 +58,13 @@ class ValidatorTests(unittest.TestCase):
             pass
 
         self.refused(cast("ExportResult", {"files": {}}), "ExportResult")
-        self.refused(good(files=Files({"index.html": "x"})), "files tem que ser um dict")
-        self.refused(good(media=(MediaRequest("m1", "assets/a.wav"),)), "media tem que ser uma lista")
+        self.refused(good(files=Files({"index.html": "x"})), "files must be a dict")
+        self.refused(good(media=(MediaRequest("m1", "assets/a.wav"),)), "media must be a list")
         self.refused(good(media=[("m1", "assets/a.wav")]), "MediaRequest")
-        self.refused(good(notes="nota"), "notes tem que ser uma lista")
-        self.refused(good(notes=[3]), "cada item tem que ser texto")
-        self.refused(good(files={"index.html": b"x"}), "tem que ser texto")
-        self.refused(good(files={3: "x"}), "caminho tem que ser texto")
+        self.refused(good(notes="nota"), "notes must be a list")
+        self.refused(good(notes=[3]), "each item must be text")
+        self.refused(good(files={"index.html": b"x"}), "must be text")
+        self.refused(good(files={3: "x"}), "path must be non-empty text")
 
     def test_paths_are_relative_posix_names(self):
         cases = {
@@ -91,20 +91,20 @@ class ValidatorTests(unittest.TestCase):
     def test_file_extensions_are_a_lowercase_allowlist(self):
         for path in ("app.py", "index.HTML", "LEIAME", "video.mp4"):
             with self.subTest(path=path):
-                self.refused(good(files={path: "x"}), "extensão")
+                self.refused(good(files={path: "x"}), "extension")
         for path in ("a.html", "a.json", "a.css", "a.js", "a.md", "a.txt", "a.csv"):
             with self.subTest(path=path):
                 validate_export_result(good(files={path: "x"}))
 
     def test_collisions_ignore_case_and_files_cannot_be_folders(self):
-        self.refused(good(files={"Index.html": "a", "index.html": "b"}), "mesmo caminho")
+        self.refused(good(files={"Index.html": "a", "index.html": "b"}), "same path")
         self.refused(
-            good(media=[MediaRequest("m1", "assets/Som.wav"), MediaRequest("m2", "assets/som.wav")]), "mesmo caminho"
+            good(media=[MediaRequest("m1", "assets/Som.wav"), MediaRequest("m2", "assets/som.wav")]), "same path"
         )
-        self.refused(good(files={"a.html": "x", "a.html/b.css": "y"}), "arquivo e pasta")
+        self.refused(good(files={"a.html": "x", "a.html/b.css": "y"}), "is a file and also the folder")
         self.refused(
             good(media=[MediaRequest("m1", "assets/a.wav"), MediaRequest("m2", "assets/a.wav/b.wav")]),
-            "arquivo e pasta",
+            "is a file and also the folder",
         )
 
     def test_assets_is_reserved_for_media(self):
@@ -113,7 +113,7 @@ class ValidatorTests(unittest.TestCase):
         for dest in ("media/som.wav", "som.wav", "Assets/som.wav", "assets"):
             with self.subTest(dest=dest):
                 self.refused(good(media=[MediaRequest("m1", dest)]))
-        self.refused(good(media=[MediaRequest("m1", "/assets/som.wav")]), "relativo")
+        self.refused(good(media=[MediaRequest("m1", "/assets/som.wav")]), "relative")
 
     def test_text_must_be_strict_utf8_without_nul(self):
         self.refused(good(files={"index.html": "a\x00b"}), "NUL")
@@ -122,14 +122,14 @@ class ValidatorTests(unittest.TestCase):
 
     def test_caps(self):
         many = {f"f{index}.txt": "x" for index in range(201)}
-        self.refused(good(files=many), "200 arquivos")
+        self.refused(good(files=many), "200 files")
         self.refused(good(files={"big.txt": "x" * (FILE_MAX_BYTES + 1)}), "MB")
         near = "x" * (FILE_MAX_BYTES - 10)
-        self.refused(good(files={f"f{index}.txt": near for index in range(5)}), "no total")
-        self.refused(good(media=[MediaRequest(f"m{i}", f"assets/{i}.wav") for i in range(501)]), "500 pedidos")
+        self.refused(good(files={f"f{index}.txt": near for index in range(5)}), "in total")
+        self.refused(good(media=[MediaRequest(f"m{i}", f"assets/{i}.wav") for i in range(501)]), "500 requests")
         self.refused(good(media=[MediaRequest("m" * 201, "assets/a.wav")]), "media_id")
         self.refused(good(media=[MediaRequest("", "assets/a.wav")]), "media_id")
-        self.refused(good(notes=["nota"] * 51), "50 itens")
+        self.refused(good(notes=["nota"] * 51), "50 items")
 
     def test_snapshot_failure_is_a_normal_refusal(self):
         def changing(value):
@@ -137,7 +137,7 @@ class ValidatorTests(unittest.TestCase):
 
         with self.assertRaises(ExportValidationError) as caught:
             exporters._snapshot({"index.html": "x"}, changing)
-        self.assertIn("mudou enquanto era conferido", str(caught.exception))
+        self.assertIn("changed while it was being checked", str(caught.exception))
 
     def test_checked_files_are_a_snapshot(self):
         files = {"index.html": "x"}
@@ -153,7 +153,7 @@ class ValidatorTests(unittest.TestCase):
 
     def test_note_line_is_inert_and_prefixed(self):
         line = exporters.note_line("demo", "Veja [aqui](http://exemplo.com) <img src=x> **já**")
-        self.assertTrue(line.startswith("Nota do plugin demo: "))
+        self.assertTrue(line.startswith("Note from the plugin demo: "))
         self.assertIn("\\[aqui\\]", line)
         self.assertIn("\\<img", line)
         self.assertIn("\\*\\*já\\*\\*", line)
@@ -242,19 +242,19 @@ class RunExporterTests(unittest.TestCase):
 
     def test_invalid_result_names_the_plugin_and_the_rule(self):
         msg = self.failure(lambda plan, options: good(files={"/etc/x.html": "x"}))
-        self.assertTrue(msg.startswith("Plugin demo: o exportador demo_html devolveu um resultado fora das regras"))
-        self.assertIn("relativo", msg)
+        self.assertTrue(msg.startswith("Plugin demo: the exporter demo_html returned a result that breaks the rules"))
+        self.assertIn("relative", msg)
 
     def test_unknown_or_unloaded_exporter_is_refused(self):
         registry = export_registry(lambda plan, options: good())
         with self.assertRaises(ValueError) as caught:
             run_exporter(registry, "outro", PLAN, {})
-        self.assertIn("não existe", str(caught.exception))
+        self.assertIn("does not exist", str(caught.exception))
         with self.assertRaises(ValueError):
             run_exporter(registry, "../x", PLAN, {})
         with self.assertRaises(ValueError) as caught:
             self.run_with(lambda plan, options: good(), status="failed")
-        self.assertIn("que está failed", str(caught.exception))
+        self.assertIn("which is failed", str(caught.exception))
 
     def test_plan_must_be_json(self):
         with self.assertRaises(ValueError) as caught:
@@ -276,7 +276,7 @@ class RunExporterTests(unittest.TestCase):
             self.assertRaises(ValueError) as caught,
         ):
             self.run_with(lambda plan, options: good(), plan=deep)
-        self.assertIn("O plano do export não é JSON válido", str(caught.exception))
+        self.assertIn("The plan of the export is not valid JSON", str(caught.exception))
 
 
 class LocalPathScanTests(unittest.TestCase):
@@ -400,7 +400,7 @@ class CheckExporterTests(unittest.TestCase):
             testing.check_exporter(
                 ExporterSpec("demo_html", "Exporta", lambda plan, options: good(media=[MediaRequest("m", "a.wav")]))
             )
-        self.assertIn("plano de exemplo", str(caught.exception))
+        self.assertIn("sample plan", str(caught.exception))
         self.assertIn("assets/", str(caught.exception))
 
 
@@ -420,7 +420,7 @@ class ExporterAvailabilityTests(LoaderTestCase):
         folder = self.install(self.manifest(), code=BAD_DEST_CODE)
         with self.assertRaises(ValueError) as caught:
             testing.check_plugin(folder)
-        self.assertIn("contrato", str(caught.exception))
+        self.assertIn("contract", str(caught.exception))
         self.assertIn("assets/", str(caught.exception))
 
     def test_excluded_by_gb_plugins_names_the_variable(self):
@@ -428,7 +428,7 @@ class ExporterAvailabilityTests(LoaderTestCase):
         pin_plugins("demo")
         with patch.dict(os.environ, {"GB_PLUGINS": "outro"}), self.assertRaises(ValueError) as caught:
             run_exporter(get_registry(), "demo_html", PLAN, {"args": {}})
-        self.assertIn("Exportador demo_html é do plugin demo", str(caught.exception))
+        self.assertIn("Exporter demo_html belongs to the plugin demo", str(caught.exception))
         self.assertIn("GB_PLUGINS", str(caught.exception))
 
     def test_suspended_plugin_says_so(self):
@@ -438,7 +438,7 @@ class ExporterAvailabilityTests(LoaderTestCase):
         reset_registry()
         with patch.dict(os.environ, {"GB_PLUGINS": "demo"}), self.assertRaises(ValueError) as caught:
             run_exporter(get_registry(), "demo_html", PLAN, {"args": {}})
-        self.assertIn("que está suspended", str(caught.exception))
+        self.assertIn("which is suspended", str(caught.exception))
         self.assertIn("plugins --action list", str(caught.exception))
 
     def test_enabled_plugin_exports(self):

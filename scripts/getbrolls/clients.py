@@ -45,13 +45,13 @@ OLD_FOLDERS = ("components", "templates")
 # O que fazer à mão com cada pasta antiga: o `migrate` só adota o layout 1 e não move pastas.
 _OLD_FOLDER_FIX = {
     "components": (
-        "Mova cada pasta de `components/<tipo>/` para `assets/<tipo>/` dentro da pasta do cliente "
-        "e remova a `components/` vazia."
+        "Move each folder from `components/<type>/` to `assets/<type>/` inside the client folder "
+        "and remove the empty `components/`."
     ),
     "templates": (
-        "Ela não tem equivalente direto: as receitas ficam em `recipes/` e são seladas por um passo que esta "
-        "versão da CLI ainda não tem (hoje só existem recipe --action list e recipe --action show). "
-        "Deixe a `templates/` onde está ou guarde-a fora da pasta do cliente."
+        "It has no direct equivalent: recipes live in `recipes/` and are sealed by a step that this version "
+        "of the CLI does not have yet (today only recipe --action list and recipe --action show exist). "
+        "Leave `templates/` where it is, or keep it outside the client folder."
     ),
 }
 # Nunca são slug de cliente: `pessoal` é o dono das receitas pessoais nas refs (`pessoal.<slug>`),
@@ -65,7 +65,7 @@ _CLIENT_FILE_MAX = 1024 * 1024
 _REGISTRY_MAX = 16 * 1024 * 1024
 # Pastas de `$GB_HOME` onde uma pasta de cliente nunca pode morar.
 _HOME_RESERVED = ("plugins", "plugin-data", "runtime")
-_BUSY = "Outro comando está mudando o registro de clientes. Aguarde terminar antes de repetir."
+_BUSY = "Another command is changing the client registry. Wait for it to finish, then try again."
 
 
 def _refused(action, reason, exc):
@@ -109,7 +109,8 @@ def check_slug(slug):
     """`slug` de cliente válido (a regra de `cliente` do roteiro); `ValueError` senão."""
     if not isinstance(slug, str) or len(slug) > SLUG_MAX or not SLUG_RE.fullmatch(slug):
         raise ValueError(
-            f"O slug do cliente tem que ter minúsculas, números e -, até {SLUG_MAX} caracteres (ex.: acme-corp)."
+            f"The client slug must be lowercase letters, numbers and -, up to {SLUG_MAX} characters "
+            "(example: acme-corp)."
         )
     return slug
 
@@ -117,7 +118,7 @@ def check_slug(slug):
 def _check_name(name):
     text = unicodedata.normalize("NFC", name).strip() if isinstance(name, str) else ""
     if not text or len(text) > NAME_MAX or any(unicodedata.category(char) == "Cc" for char in text):
-        raise ValueError(f"--name tem que ser texto de uma linha, de 1 a {NAME_MAX} caracteres.")
+        raise ValueError(f"--name must be one line of text, from 1 to {NAME_MAX} characters.")
     return text
 
 
@@ -126,8 +127,8 @@ def _invalid_registry(path, reason):
         "registry",
         "registry_invalid",
         ValueError(
-            f"clients.json inválido em {_shown(path)}: {reason}. "
-            "Corrija o arquivo ou restaure uma cópia; nenhum cliente foi alterado."
+            f"clients.json is not valid at {_shown(path)}: {reason}. "
+            "Fix the file or restore a copy; no client was changed."
         ),
     )
 
@@ -152,29 +153,29 @@ def load_registry() -> dict:
         return {"schema": _schema_tag(REGISTRY_SCHEMA), "clients": []}
     try:
         if path.stat().st_size > _REGISTRY_MAX:
-            raise _invalid_registry(path, "arquivo grande demais")
+            raise _invalid_registry(path, "the file is too large")
         data = json.loads(path.read_bytes().decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        raise _invalid_registry(path, "não é um JSON legível") from None
+        raise _invalid_registry(path, "it is not readable JSON") from None
     if not isinstance(data, dict):
-        raise _invalid_registry(path, "o topo tem que ser um objeto")
+        raise _invalid_registry(path, "the top level must be an object")
     versioning.read_schema(
         data,
         REGISTRY_SCHEMA,
         schemas.version(REGISTRY_SCHEMA),
         label="clients.json",
-        invalid=lambda: _invalid_registry(path, f"schema tem que ser {_schema_tag(REGISTRY_SCHEMA)}"),
+        invalid=lambda: _invalid_registry(path, f"schema must be {_schema_tag(REGISTRY_SCHEMA)}"),
     )
     rows = data.get("clients")
     if not isinstance(rows, list) or not all(_valid_entry(row) for row in rows):
-        raise _invalid_registry(path, "clients tem que ser uma lista de {slug, root, added}")
+        raise _invalid_registry(path, "clients must be a list of {slug, root, added}")
     slugs = [row["slug"] for row in rows]
     if len(set(slugs)) != len(slugs):
-        raise _invalid_registry(path, "slug repetido")
+        raise _invalid_registry(path, "a slug is repeated")
     registry = {"schema": _schema_tag(REGISTRY_SCHEMA), "clients": rows}
     problems = _schema_problems(registry, REGISTRY_SCHEMA)
     if problems:
-        raise _invalid_registry(path, "fora do schema (" + "; ".join(problems[:3]) + ")")
+        raise _invalid_registry(path, "it does not match the schema (" + "; ".join(problems[:3]) + ")")
     return registry
 
 
@@ -207,36 +208,34 @@ def _read_client_file(folder, slug, shown=None):
     """`client.json` de `folder`, conferido; `ValueError` com o motivo. `shown` é a pasta como a
     mensagem a nomeia (a digitada, no `add`); sem ele, a marca de `_shown`."""
     path = folder / CLIENT_FILE
-    label = f"{CLIENT_FILE} do cliente {slug}"
+    label = f"{CLIENT_FILE} of the client {slug}"
     if is_link(path) or not _paths.strict_is_file(path):
         where = shown if shown is not None else _shown(folder)
-        raise _bad_client_file(ValueError(f"{label} não é um arquivo comum em {where}."))
+        raise _bad_client_file(ValueError(f"{label} is not a regular file in {where}."))
     try:
         if path.stat().st_size > _CLIENT_FILE_MAX:
-            raise ValueError(f"{label} é grande demais.")
+            raise ValueError(f"{label} is too large.")
         data = json.loads(path.read_bytes().decode("utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        raise _bad_client_file(
-            ValueError(f"{label} não é um JSON legível: corrija o arquivo ou restaure uma cópia.")
-        ) from None
+        raise _bad_client_file(ValueError(f"{label} is not readable JSON: fix the file or restore a copy.")) from None
     if not isinstance(data, dict):
-        raise _bad_client_file(ValueError(f"{label} tem que ser um objeto JSON."))
+        raise _bad_client_file(ValueError(f"{label} must be a JSON object."))
     version = versioning.read_schema(
         data,
         CLIENT_SCHEMA,
         schemas.version(CLIENT_SCHEMA),
         label=label,
-        invalid=f"{label}: schema tem que ser {_schema_tag(CLIENT_SCHEMA)} (veio {data.get('schema')!r}).",
+        invalid=f"{label}: schema must be {_schema_tag(CLIENT_SCHEMA)} (got {data.get('schema')!r}).",
     )
     if data.get("slug") != slug:
-        raise _bad_client_file(ValueError(f'{label} é do cliente "{data.get("slug")}", não de "{slug}".'))
+        raise _bad_client_file(ValueError(f'{label} belongs to the client "{data.get("slug")}", not to "{slug}".'))
     if not isinstance(data.get("name"), str):
-        raise _bad_client_file(ValueError(f"{label} precisa de name em texto."))
+        raise _bad_client_file(ValueError(f"{label} needs a name, as text."))
     current = dict(data)  # em memória, o padrão do campo ausente; o arquivo não muda
     current.setdefault(versioning.SCHEMA_FIELD, versioning.schema_name(CLIENT_SCHEMA, version))
     problems = _schema_problems(current, CLIENT_SCHEMA)
     if problems:
-        raise _bad_client_file(ValueError(f"{label} fora do schema: " + "; ".join(problems[:3]) + "."))
+        raise _bad_client_file(ValueError(f"{label} does not match the schema: " + "; ".join(problems[:3]) + "."))
     return data
 
 
@@ -246,14 +245,17 @@ def _checked_folder(folder, slug):
         raise _refused(
             "load",
             "folder_link",
-            ValueError(f"A pasta do cliente {slug} ({_shown(folder)}) virou link; o getbrolls não segue links ali."),
+            ValueError(
+                f"The folder of the client {slug} ({_shown(folder)}) is now a link; "
+                "getbrolls does not follow links there."
+            ),
         )
     if not _paths.strict_is_dir(folder):
         raise _refused(
             "load",
             "folder_missing",
             ValueError(
-                f"A pasta do cliente {slug} ({_shown(folder)}) não existe mais. Restaure a pasta ou rode "
+                f"The folder of the client {slug} ({_shown(folder)}) no longer exists. Restore the folder or run "
                 f"client --action remove --slug {slug}."
             ),
         )
@@ -266,7 +268,7 @@ def _registered(slug):
         raise _refused(
             "load",
             "not_registered",
-            ValueError(f'O cliente "{slug}" não está registrado. Rode client --action add antes.'),
+            ValueError(f'The client "{slug}" is not registered. Run client --action add first.'),
         )
     return entry
 
@@ -289,7 +291,7 @@ def _typed_form(value) -> bool:
 def _checked_typed(value) -> str:
     """`value` para gravar em `root_typed`; `ValueError` se não for absoluto nem começar com `~`."""
     if not _typed_form(value):
-        raise ValueError("A pasta do cliente como digitada precisa ser absoluta ou começar com ~.")
+        raise ValueError("The client folder as typed must be absolute or start with ~.")
     return value
 
 
@@ -315,8 +317,8 @@ def _moved(entry):
     if current == registered:
         return None
     return (
-        f"A pasta digitada no add agora leva a outra pasta ({_shown(current)}); o cliente continua registrado em "
-        f"{_shown(entry['root'])}. Confira o link no caminho ou registre o cliente de novo."
+        f"The folder typed in client --action add now leads to another folder ({_shown(current)}); the client is still "
+        f"registered in {_shown(entry['root'])}. Check the link in the path or register the client again."
     )
 
 
@@ -337,7 +339,7 @@ def _describe(entry):
     except ValueError as exc:
         return _view(entry, problem=str(exc), root=_typed_root(entry))
     except OSError as exc:
-        problem = f"A pasta do cliente {entry['slug']} não pôde ser lida ({labels.reason(exc)})."
+        problem = f"The folder of the client {entry['slug']} could not be read ({labels.reason(exc)})."
         return _view(entry, problem=problem, root=_typed_root(entry))
     return _view(entry, client, problem=_moved(entry), root=_typed_root(entry))
 
@@ -348,20 +350,20 @@ def _checked_base(root):
         raise _refused(
             "add",
             "root_not_absolute",
-            ValueError("--root tem que ser um caminho absoluto de uma pasta existente (sem ~)."),
+            ValueError("--root must be an absolute path to an existing folder (without ~)."),
         )
     base = Path(root)
     if is_link(base):
-        raise _refused("add", "root_link", ValueError("--root é um link; indique a pasta de verdade."))
+        raise _refused("add", "root_link", ValueError("--root is a link; give the real folder."))
     if not _paths.strict_is_dir(base):
-        raise _refused("add", "root_missing", ValueError("--root tem que ser uma pasta existente."))
+        raise _refused("add", "root_missing", ValueError("--root must be an existing folder."))
     resolved = base.resolve()
     if _too_broad(resolved):
         raise _refused(
             "add",
             "root_too_broad",
             ValueError(
-                "--root é ampla demais (raiz de disco, pasta pessoal ou uma que a contém); escolha uma subpasta."
+                "--root is too broad (a disk root, the home folder or a folder that contains it); choose a subfolder."
             ),
         )
     return resolved
@@ -376,13 +378,13 @@ def _check_placement(folder):
             raise _refused(
                 "add",
                 "inside_installation",
-                ValueError("A pasta do cliente não pode ficar dentro da instalação do getbrolls nem dos plugins."),
+                ValueError("The client folder cannot be inside the getbrolls installation or a plugin folder."),
             )
     if _inside(home.resolve(), folder):
         raise _refused(
             "add",
             "contains_home",
-            ValueError("A pasta do cliente não pode conter a pasta do getbrolls ($GB_HOME)."),
+            ValueError("The client folder cannot contain the getbrolls folder ($GB_HOME)."),
         )
 
 
@@ -390,10 +392,10 @@ def _ensure_dir(path, shown):
     """Cria `path` se faltar; recusa link e arquivo no lugar. `shown` é `path` como a pessoa o digitou."""
     if is_link(path):
         raise _refused(
-            "add", "folder_link", ValueError(f"{shown} é um link; o getbrolls não cria nada através de links.")
+            "add", "folder_link", ValueError(f"{shown} is a link; getbrolls does not create anything through links.")
         )
     if _paths.strict_exists(path) and not _paths.strict_is_dir(path):
-        raise _refused("add", "folder_not_dir", ValueError(f"{shown} existe e não é uma pasta."))
+        raise _refused("add", "folder_not_dir", ValueError(f"{shown} exists and is not a folder."))
     effects.mkdir(path, exist_ok=True)
 
 
@@ -405,10 +407,10 @@ def _prepare_folder(folder, slug, name, typed):
         raise _refused(
             "add",
             "folder_link",
-            ValueError(f"{_shown(typed)} é um link; o getbrolls não cria nada através de links."),
+            ValueError(f"{_shown(typed)} is a link; getbrolls does not create anything through links."),
         )
     if _paths.strict_exists(folder) and not _paths.strict_is_dir(folder):
-        raise _refused("add", "folder_not_dir", ValueError(f"{_shown(typed)} existe e não é uma pasta."))
+        raise _refused("add", "folder_not_dir", ValueError(f"{_shown(typed)} exists and is not a folder."))
     existing = _paths.strict_is_dir(folder) and _paths.strict_lexists(folder / CLIENT_FILE)
     client = _read_client_file(folder, slug, shown=str(typed)) if existing else None
     subfolders = [(ASSETS,), (PROJECTS,), (RECIPES,), *((ASSETS, sub) for sub in COMPONENT_FOLDERS)]
@@ -417,7 +419,9 @@ def _prepare_folder(folder, slug, name, typed):
             raise _refused(
                 "add",
                 "subfolder_link",
-                ValueError(f"{_shown(typed.joinpath(*parts))} é um link; o getbrolls não cria nada através de links."),
+                ValueError(
+                    f"{_shown(typed.joinpath(*parts))} is a link; getbrolls does not create anything through links."
+                ),
             )
     _ensure_dir(folder, typed)
     for parts in ((ASSETS,), *((ASSETS, sub) for sub in COMPONENT_FOLDERS), (PROJECTS,), (RECIPES,)):
@@ -442,7 +446,7 @@ def add(slug, root, name=None) -> dict:
         raise _refused(
             "add",
             "reserved_slug",
-            ValueError(f'"{slug}" é reservado do getbrolls ({", ".join(RESERVED_SLUGS)}): escolha outro slug.'),
+            ValueError(f'"{slug}" is reserved by getbrolls ({", ".join(RESERVED_SLUGS)}): choose another slug.'),
         )
     name = None if name is None else _check_name(name)
     folder = _checked_base(root) / slug
@@ -457,8 +461,8 @@ def add(slug, root, name=None) -> dict:
                 "add",
                 "already_registered",
                 ValueError(
-                    f'O cliente "{slug}" já está registrado em {_shown(taken["root"])}. '
-                    "Rode client --action remove antes."
+                    f'The client "{slug}" is already registered in {_shown(taken["root"])}. '
+                    "Run client --action remove first."
                 ),
             )
         client, created = _prepare_folder(folder, slug, name, typed)
@@ -477,13 +481,13 @@ def remove(slug) -> dict:
         rows = load_registry()["clients"]
         entry = next((row for row in rows if row["slug"] == slug), None)
         if entry is None:
-            raise _refused("remove", "not_registered", ValueError(f'O cliente "{slug}" não está registrado.'))
+            raise _refused("remove", "not_registered", ValueError(f'The client "{slug}" is not registered.'))
         _write_registry([row for row in rows if row["slug"] != slug])
     logs.event(_log, logging.INFO, "client_removed", clients=len(rows) - 1)
     return {
         "removed": _view(entry),
         "files_kept": True,
-        "message": f"Cliente {slug} desregistrado; a pasta dele não foi apagada.",
+        "message": f"The client {slug} is no longer registered; its folder was not deleted.",
     }
 
 
@@ -498,7 +502,7 @@ def warn_old_shape(slug, root):
         except OSError:
             continue  # a locked client folder: loading the client reports it; the hint must never fail a list
         if old:
-            renamed.old_shape(f"{name}/ do cliente {slug}", _OLD_FOLDER_FIX[name], where=str(root))
+            renamed.old_shape(f"{name}/ of the client {slug}", _OLD_FOLDER_FIX[name], where=str(root))
 
 
 def list_clients() -> dict:
@@ -527,7 +531,7 @@ def _required(args, flag):
     # lenient: dynamic getattr over argparse flag names, not an existence check on a path
     value = getattr(args, flag)
     if not value:
-        raise UsageError(f"--{flag} é obrigatório em client --action {args.action}.")
+        raise UsageError(f"--{flag} is required in client --action {args.action}.")
     return value
 
 

@@ -81,8 +81,8 @@ def _warn_old_env_names() -> None:
         from getbrolls import renamed
 
         renamed.old_shape(
-            "o conjunto de variáveis " + ", ".join(old_names) + " do ambiente",
-            "Troque cada GETBROLLS_X por GB_X (só GETBROLLS_CACHE_DIR, da 2.5, continua valendo).",
+            "The set of variables " + ", ".join(old_names) + " in the environment",
+            "Replace each GETBROLLS_X with GB_X (only GETBROLLS_CACHE_DIR, from 2.5, is still valid).",
         )
 
 

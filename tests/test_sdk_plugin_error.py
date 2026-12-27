@@ -130,7 +130,7 @@ class ExampleGuidanceTests(LoaderTestCase):
             os.environ.pop("BANCO_HTTP_TOKEN", None)
             with self.assertRaises(OperationError) as caught:
                 cli.main(["search", "--project", str(self.project), "--provider", "banco_http", "--query", "praia"])
-        self.assertIn("Configure BANCO_HTTP_TOKEN", str(caught.exception))
+        self.assertIn("Set BANCO_HTTP_TOKEN", str(caught.exception))
 
     def test_pasta_local_guidance_reaches_search_and_gb_x(self):
         self.copy_example("pasta_local", [str(self.media)])
@@ -139,14 +139,14 @@ class ExampleGuidanceTests(LoaderTestCase):
             os.environ.pop("PASTA_LOCAL_DIR", None)
             with self.assertRaises(OperationError) as caught:
                 cli.main(["search", "--project", str(self.project), "--provider", "pasta_local", "--query", "praia"])
-        self.assertIn("Configure PASTA_LOCAL_DIR", str(caught.exception))
+        self.assertIn("Set PASTA_LOCAL_DIR", str(caught.exception))
         pin_plugins("pasta_local")
         env = {"GB_HOME": str(self.home), "GB_PLUGINS": "pasta_local", "PASTA_LOCAL_DIR": str(self.media)}
         err = run_cli("x", "pasta_local", "recentes", "--arg", "limite=abc", project=self.project, expect=1, env=env)
-        self.assertIn("--arg limite=N espera um número inteiro", err["error"])
+        self.assertIn("--arg limite=N must be a whole number", err["error"])
 
     def test_scaffold_route_template_raises_plugin_error(self):
-        self.assertIn('raise PluginError("Configure __ENV__', ROUTE)
+        self.assertIn('raise PluginError("Set __ENV__', ROUTE)
         self.assertNotIn("raise ValueError", ROUTE)
 
 

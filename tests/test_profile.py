@@ -159,7 +159,7 @@ class ParseTests(ProfileCase):
             self.skipTest("symlinks indisponíveis")
         with self.assertRaises(UsageError) as caught:
             profile.load(link)
-        self.assertIn("link simbólico", str(caught.exception))
+        self.assertIn("symbolic link", str(caught.exception))
 
     def test_relative_dirs_resolve_against_the_located_folder_not_the_symlink_target(self):
         real = self.tmp / "real"
@@ -179,14 +179,14 @@ class ParseTests(ProfileCase):
             path.chmod(mode)
             with self.subTest(mode=oct(mode)), self.assertRaises(UsageError) as caught:
                 profile.load(path)
-            self.assertIn("gravável", str(caught.exception))
+            self.assertIn("can be written by other users", str(caught.exception))
 
     @unittest.skipUnless(POSIX, "dono POSIX")
     def test_profile_owned_by_another_user_is_refused(self):
         path = write_profile(self.tmp, 'home = "x"\n')
         with patch("os.getuid", return_value=POSIX_OS.getuid() + 1), self.assertRaises(UsageError) as caught:
             profile.load(path)
-        self.assertIn("dono", str(caught.exception))
+        self.assertIn("belongs to another user", str(caught.exception))
 
 
 class LocateTests(ProfileCase):
@@ -306,7 +306,7 @@ class TrustTests(ProfileCase):
             profile.trust(path, located=self._located(path), yes=True, expect=None)
         with self.assertRaises(UsageError) as caught:
             profile.trust(path, located=self._located(path), yes=True, expect="0" * 64)
-        self.assertIn("mudou", str(caught.exception))
+        self.assertIn("changed after", str(caught.exception))
         self.assertFalse(store.exists())
         done = profile.trust(path, located=self._located(path), yes=True, expect=sha)
         self.assertTrue(done["trusted"])
@@ -609,7 +609,7 @@ class BrokenDataRootTests(ProfileCase):
         doctor = build_parser().parse_args(["--profile", str(declared), "doctor"])
         active = profile.activate(doctor)
         self.assertEqual("invalid", active.trust)
-        self.assertIn("reinstale", (active.error or "").lower())
+        self.assertIn("reinstall", (active.error or "").lower())
         self.assertIn("GB_CACHE_DIR", profile.load(self.toml).values)
 
 

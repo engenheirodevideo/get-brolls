@@ -205,9 +205,9 @@ def process_one(  # noqa: PLR0913 - existing size; one field per stem/config/out
     compute_audio_hash: bool = True,
 ) -> dict:
     if not STEM_RE.fullmatch(stem) or ".." in stem:
-        die(f"stem de config inseguro: {stem}")
+        die(f"unsafe config stem: {stem}")
     if strict_exists(output):
-        die(f"a saída já existe; nada foi sobrescrito: {output}")
+        die(f"the output already exists; nothing was overwritten: {output}")
     safe_stem = stem
     video_part = parts_dir / f"{safe_stem}_video.mp4"
     audio_part = parts_dir / f"{safe_stem}_audio.mp4"
@@ -262,11 +262,11 @@ def process_one(  # noqa: PLR0913 - existing size; one field per stem/config/out
 def _add_source_arguments(parser: argparse.ArgumentParser) -> None:
     """The config inputs and the single-pair output paths."""
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--config-dir", type=Path, help="Diretório contendo pares *_video.conf e *_audio.conf.")
-    group.add_argument("--video-config", type=Path, help="Config curl de vídeo único.")
-    parser.add_argument("--audio-config", type=Path, help="Config curl de áudio único; obrigatório com --video-config.")
-    parser.add_argument("--output", type=Path, help="Único mp4 de saída; obrigatório com --video-config.")
-    parser.add_argument("--output-dir", type=Path, help="Diretório de saída do lote; obrigatório com --config-dir.")
+    group.add_argument("--config-dir", type=Path, help="Folder with pairs of *_video.conf and *_audio.conf")
+    group.add_argument("--video-config", type=Path, help="curl config of a single video")
+    parser.add_argument("--audio-config", type=Path, help="curl config of its audio; required with --video-config")
+    parser.add_argument("--output", type=Path, help="Single output mp4; required with --video-config")
+    parser.add_argument("--output-dir", type=Path, help="Output folder of the batch; required with --config-dir")
 
 
 def _add_location_arguments(parser: argparse.ArgumentParser) -> None:
@@ -275,28 +275,28 @@ def _add_location_arguments(parser: argparse.ArgumentParser) -> None:
         "--parts-dir",
         type=Path,
         default=Path("work/instagram_parts"),
-        help="Diretório temporário/reaproveitado das partes de vídeo/áudio.",
+        help="Temporary/reused folder of the video/audio parts",
     )
     parser.add_argument(
         "--config-output-root",
         type=Path,
         default=Path.cwd(),
-        help="Raiz usada para resolver as linhas output= (relativas) dos configs curl.",
+        help="Root used to resolve the (relative) output= lines of the curl configs",
     )
     parser.add_argument(
         "--project",
         type=Path,
         default=None,
         help=(
-            "Raiz do projeto que guarda work/queue.json; registra o cooldown (429) ou a parada (401/403) e, "
-            "com a fila parada, impede o lote de sair."
+            "Root of the project that keeps work/queue.json; records the cooldown (429) or the stop (401/403) and, "
+            "when the queue is stopped, keeps the batch from starting"
         ),
     )
     parser.add_argument(
         "--layout",
         choices=["auto", "flat", "student"],
         default="auto",
-        help="Layout da saída do lote. auto preserva pastas por usuário para stems '<username>_<rank>_<code>'.",
+        help="Layout of the batch output; auto keeps one folder per user for stems '<username>_<rank>_<code>'",
     )
 
 
@@ -305,24 +305,24 @@ def _add_processing_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--force-download",
         action="store_true",
-        help="Ignora arquivos de config output e partes existentes; baixa das URLs assinadas.",
+        help="Ignore config output files and existing parts; download from the signed URLs",
     )
     parser.add_argument(
         "--no-prefer-config-output",
         action="store_true",
-        help="Não reaproveita arquivos já apontados por output= nos configs curl.",
+        help="Do not reuse files that output= already points to in the curl configs",
     )
     parser.add_argument(
         "--copy",
         action="store_true",
-        help="Copia os streams de vídeo/áudio em vez de normalizar para h264 yuv420p + aac.",
+        help="Copy the video/audio streams instead of normalizing to h264 yuv420p + aac",
     )
     parser.add_argument(
         "--fail-on-duplicate-audio",
         action="store_true",
-        help="Falha o lote se duas saídas tiverem o mesmo hash SHA-256 do AAC extraído.",
+        help="Fail the batch if two outputs have the same sha256 of the extracted AAC",
     )
-    parser.add_argument("--summary-json", type=Path, help="Grava o resumo em JSON; reescrito a cada stem.")
+    parser.add_argument("--summary-json", type=Path, help="Write the summary as JSON; rewritten at every stem")
 
 
 def _add_pace_arguments(parser: argparse.ArgumentParser) -> None:
@@ -331,22 +331,22 @@ def _add_pace_arguments(parser: argparse.ArgumentParser) -> None:
         "--pace",
         default=DEFAULT_PACE,
         help=(
-            "Pausa aleatória em segundos entre stems, como MIN-MAX (padrão 20-60); "
-            "0 desabilita. Nunca antes do primeiro stem."
+            "Random pause in seconds between stems, as MIN-MAX (default 20-60); "
+            "0 turns it off; never before the first stem"
         ),
     )
     parser.add_argument(
         "--max-per-run",
         type=int,
         default=DEFAULT_MAX_PER_RUN,
-        help="Processa no máximo N stems por execução (padrão 25); o resto é registrado como pulado.",
+        help="Process at most N stems per run (default 25); the rest is recorded as skipped",
     )
     parser.add_argument(
         "--continue-on-error",
         action="store_true",
         help=(
-            "Registra um stem com falha e continua em vez de interromper o lote. "
-            "HTTP 401/403/429 sempre interrompe o lote."
+            "Record a stem that failed and continue instead of stopping the batch; "
+            "HTTP 401/403/429 always stops the batch"
         ),
     )
 
@@ -355,15 +355,15 @@ def build_parser() -> argparse.ArgumentParser:
     """Monta o parser de argumentos do comando de pares."""
     parser = argparse.ArgumentParser(
         description=(
-            "Baixa/mescla pares de configs curl de vídeo+áudio de Reels do Instagram sem imprimir URLs assinadas."
+            "Download/merge pairs of video+audio curl configs of Instagram Reels without printing signed URLs."
         ),
         epilog=(
-            "Lotes grandes: use --pace MIN-MAX (padrão 20-60s) e --max-per-run (padrão 25) para dividir "
-            "o lote em execuções menores e manter o ritmo. O resumo em --summary-json é sempre gravado de forma "
-            "incremental, com ou sem --continue-on-error; a flag só muda o que acontece após uma falha comum: "
-            "sem ela o lote é interrompido (401/403/429 sempre interrompe, com ou sem a flag); com ela, o lote segue "
-            "para o próximo stem. "
-            "Veja a seção Instagram (navegador/Playwright, dois streams e pares CDN) em docs/GUIDE.md."
+            "Large batches: use --pace MIN-MAX (default 20-60 s) and --max-per-run (default 25) to split "
+            "the batch into smaller runs and keep the pacing. The summary in --summary-json is always written "
+            "step by step, with or without --continue-on-error; the flag only changes what happens after an ordinary "
+            "failure: without it the batch stops (401/403/429 always stops it, with or without the flag); with it, "
+            "the batch goes on to the next stem. "
+            'See the section "Instagram: browser/Playwright, two streams and MP4" in docs/GUIDE.md.'
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -382,7 +382,7 @@ def write_summary(path: Path | None, summary: dict) -> None:
         effects.mkdir(path.parent, parents=True, exist_ok=True)
         effects.write_text(path, json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except OSError as exc:
-        print(f"WARNING: não foi possível gravar --summary-json ({redact(exc)})", file=sys.stderr)
+        print(f"WARNING: could not write --summary-json ({redact(exc)})", file=sys.stderr)
 
 
 def _build_summary(
@@ -438,8 +438,8 @@ def _recorded(args, record, *what):
     except QueueNotRecordedError as exc:
         args.queue_unrecorded = True
         print(
-            f"ERROR: a recusa NÃO foi registrada em work/queue.json ({exc.cause}); "
-            "registre-a à mão (queue --action mark --failed) antes de repetir o lote",
+            f"ERROR: the refusal was NOT recorded in work/queue.json ({exc.cause}); "
+            "record it by hand (queue --action mark --failed) before you run the batch again",
             file=sys.stderr,
         )
         return None
@@ -465,7 +465,7 @@ def _record_failure(
         stopped_at = _recorded(args, record_queue_refusal, reason, f"http_{status}")
         logs.event(_log, logging.WARNING, "refused", http_status=status, stop_recorded=bool(stopped_at))
         if stopped_at:
-            print("-- parada registrada em queue.json (sem cooldown: esperar não libera o acesso)", file=sys.stderr)
+            print("-- stop recorded in queue.json (no cooldown: waiting does not bring access back)", file=sys.stderr)
         return "aborted", exc
     if cooldown:
         until = _recorded(args, record_queue_cooldown, reason)
@@ -492,7 +492,7 @@ def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR09
     # pylint: disable=too-many-branches  # the same loop the noqa above names
     low, high = parse_pace(args.pace)
     if args.max_per_run < 1:
-        die("--max-per-run deve ser pelo menos 1")
+        die("--max-per-run must be at least 1")
     results: list[dict] = []
     stop_reason: str | None = None
     stopped_by: str | None = None
@@ -551,7 +551,7 @@ def run_batch(pairs, *, output_for, args) -> dict:  # noqa: C901, PLR0912, PLR09
         write_summary(args.summary_json, snapshot())
     summary = snapshot()
     if fatal is None and summary["refusal_not_recorded"]:
-        fatal = CollectError("a recusa não foi registrada em work/queue.json; o lote termina com falha")
+        fatal = CollectError("the refusal was not recorded in work/queue.json; the batch ends with a failure")
     logs.event(
         _log,
         logging.INFO,
@@ -588,11 +588,11 @@ def _plan(args):
     ensure_tool("ffprobe")
     if args.video_config:
         if not args.audio_config or not args.output:
-            die("--audio-config e --output são obrigatórios com --video-config")
+            die("--audio-config and --output are required with --video-config")
         stem = args.video_config.name.removesuffix("_video.conf")
         return [(stem, args.video_config, args.audio_config)], lambda _stem: args.output
     if not args.output_dir:
-        die("--output-dir é obrigatório com --config-dir")
+        die("--output-dir is required with --config-dir")
     return pair_configs(args.config_dir), lambda stem: infer_output_for_stem(stem, args.output_dir, args.layout)
 
 
@@ -620,19 +620,19 @@ def _main(argv: list[str] | None = None) -> int:
             for item in results:
                 h = item["audio_hash_sha256"]
                 if h in seen:
-                    die(f"hash de áudio duplicado detectado: {item['output']} e {seen[h]} compartilham {h}")
+                    die(f"duplicate audio hash found: {item['output']} and {seen[h]} share {h}")
                 seen[h] = item["output"]
     except CollectError as exc:
-        print(f"-- lote interrompido: {exc.message}", file=sys.stderr)
+        print(f"-- batch stopped: {exc.message}", file=sys.stderr)
         return exc.code
     except Exception as exc:  # noqa: BLE001 - batch must end with a clean message, not a raw traceback
-        print(f"-- lote interrompido: {type(exc).__name__}: {redact(str(exc))}", file=sys.stderr)
+        print(f"-- batch stopped: {type(exc).__name__}: {redact(str(exc))}", file=sys.stderr)
         return 1
 
     stopped_by = summary.get("stopped_by")
     print(
-        f"-- lote concluído: {summary['done']} feito(s), {summary['failed']} falha(s), "
-        f"{summary['skipped']} pulado(s); parado por: {stopped_by or 'nada (lote completo)'}",
+        f"-- batch finished: {summary['done']} done, {summary['failed']} failed, "
+        f"{summary['skipped']} skipped; stopped by: {stopped_by or 'nothing (the whole batch ran)'}",
         file=sys.stderr,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))

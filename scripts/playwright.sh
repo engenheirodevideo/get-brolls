@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/scripts/getbrolls/tools/youtube/_runtime.sh"
 CLI="$(gb_where_executable tools)" || CLI=""
 if [ -z "$CLI" ] || [ ! -x "$CLI" ]; then
-  printf 'Playwright CLI ausente. Rode python3 "%s/scripts/gb.py" setup\n' "$ROOT" >&2
+  printf 'The Playwright CLI is missing. Run python3 "%s/scripts/gb.py" setup\n' "$ROOT" >&2
   exit 1
 fi
 exec "$CLI" "$@"

@@ -155,29 +155,29 @@ class LabelsTests(unittest.TestCase):
         self.assertEqual("OSError", labels.reason(OSError()))
         self.assertEqual("<project>/x ruim", labels.reason(ValueError(f"{self.project}/x ruim"), project=self.project))
 
-    def test_os_message_gives_the_reason_in_portuguese_and_the_advice_of_the_errno(self):
+    def test_os_message_gives_the_reason_in_english_and_the_advice_of_the_errno(self):
         cases = {
-            errno.EACCES: ("sem permissão", "Confira as permissões"),
-            errno.EPERM: ("sem permissão", "Confira as permissões"),
-            errno.ENOSPC: ("o disco está cheio", "Libere espaço em disco"),
-            errno.EROFS: ("o disco está somente leitura", "Use um disco que aceite gravação"),
-            errno.ENAMETOOLONG: ("o nome é longo demais", "Use um nome mais curto"),
-            errno.EEXIST: ("o arquivo já existe", "Escolha um nome que ainda não exista"),
-            errno.EIO: ("Input/output error", "Confira o caminho e as permissões"),
+            errno.EACCES: ("permission denied", "Check the permissions"),
+            errno.EPERM: ("permission denied", "Check the permissions"),
+            errno.ENOSPC: ("the disk is full", "Free some disk space"),
+            errno.EROFS: ("the disk is read-only", "Use a disk that can be written to"),
+            errno.ENAMETOOLONG: ("the name is too long", "Use a shorter name"),
+            errno.EEXIST: ("the file already exists", "Choose a name that does not exist yet"),
+            errno.EIO: ("Input/output error", "Check the path and the permissions"),
         }
         for code, (reason, advice) in cases.items():
             with self.subTest(errno=code):
                 strerror = os.strerror(code)
                 named = labels.os_message(OSError(code, strerror, str(self.project / "x")), project=self.project)
-                self.assertEqual(f"Não consegui acessar <project>/x ({reason or strerror}). {advice} e repita.", named)
+                self.assertEqual(f"Could not access <project>/x ({reason or strerror}). {advice} and try again.", named)
                 bare = labels.os_message(OSError(code, strerror))
-                self.assertEqual(f"Erro de E/S ({reason or strerror}). {advice} e repita.", bare)
+                self.assertEqual(f"I/O error ({reason or strerror}). {advice} and try again.", bare)
 
     def test_os_message_reasons_are_the_ones_the_roteiro_and_the_export_use(self):
         from getbrolls import export, roteiro_commands  # pylint: disable=import-outside-toplevel
 
         self.assertIs(labels.OS_REASONS, roteiro_commands.labels.OS_REASONS)
-        self.assertEqual("sem permissão", export._OS_REASONS[errno.EACCES])  # pylint: disable=protected-access
+        self.assertEqual("permission denied", export._OS_REASONS[errno.EACCES])  # pylint: disable=protected-access
 
 
 class LinkedSpellingTests(unittest.TestCase):
@@ -232,8 +232,8 @@ class TypedSpellingTests(unittest.TestCase):
     """The folder the person typed for `--project` can be another spelling of the same folder (a link, or on
     Windows the 8.3 short name of a long folder): it is still `<project>`, and the rest of the sentence survives."""
 
-    SENTENCE = "Projeto não encontrado em {}; nenhum arquivo foi criado."
-    EXPECTED = "Projeto não encontrado em <project>; nenhum arquivo foi criado."
+    SENTENCE = "Project not found at {}; no file was created."
+    EXPECTED = "Project not found at <project>; no file was created."
 
     def setUp(self):
         self.addCleanup(labels.forget_typed_project)
@@ -299,7 +299,7 @@ class TypedSpellingTests(unittest.TestCase):
         project.mkdir()
         labels.note_typed_project(str(other), other)
         shown = labels.text(self.SENTENCE.format(other), project=project)
-        self.assertEqual("Projeto não encontrado em ~/outra/proj; nenhum arquivo foi criado.", shown)
+        self.assertEqual("Project not found at ~/outra/proj; no file was created.", shown)
 
     def test_without_a_typed_project_nothing_changes(self):
         project = self.tmp / "video"
@@ -314,8 +314,8 @@ class OutsideStopsAtASemicolonTests(unittest.TestCase):
         folder = "/Volumes/Externo/x/proj"
         hidden = labels.outside(folder)
         self.assertEqual(
-            f"Projeto não encontrado em {hidden}; nenhum arquivo foi criado.",
-            labels.outside(f"Projeto não encontrado em {folder}; nenhum arquivo foi criado."),
+            f"Project not found at {hidden}; no file was created.",
+            labels.outside(f"Project not found at {folder}; no file was created."),
         )
 
     def test_a_folder_name_with_a_semicolon_and_a_blank_never_leaves_a_fragment(self):

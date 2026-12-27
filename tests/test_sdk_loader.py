@@ -96,7 +96,7 @@ class DiscoveryTests(LoaderTestCase):
         preview = loader.enable("demo", confirm=False)
         self.assertFalse(preview["enabled"])
         self.assertEqual(["DEMO_TOKEN"], preview["plugin"]["permissions"]["env"])
-        self.assertIn("não é sandbox", preview["note"])
+        self.assertIn("is not a sandbox", preview["note"])
         self.assertFalse(loader.state_path().exists())
 
     def test_enabled_plugin_registers_provider_and_preset(self):

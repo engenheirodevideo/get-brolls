@@ -24,7 +24,7 @@ OUTSIDE = "<folder outside the project>"
 # arquivo dentro dele (ou de uma pasta acima, como a pasta travada) o devolve nas palavras dela (`as_typed`).
 _TYPED: list[tuple[str, tuple[Path, ...]]] = []
 # Marca do caminho digitado durante a redação: sem barra, nenhum padrão de pasta a toca.
-_TYPED_MARK = "\x00digitado\x00"
+_TYPED_MARK = "\x00typed\x00"
 # O `--project` digitado só como caminho inteiro e sem nada dentro dele (`em /x/proj;`, `'~/x'`): nunca
 # `/x/proj2` nem `/x/proj/brolls`, que são outros caminhos e vão pela marca.
 _TYPED_END = r"(?=$|[\s;,'\")\]:]|\.(?:$|\s))"
@@ -472,23 +472,23 @@ def reason(exc, *, project=None) -> str:
 
 # Motivo em português de cada `errno` conhecido; os outros caem no texto do sistema.
 OS_REASONS = {
-    errno.EACCES: "sem permissão",
-    errno.EPERM: "sem permissão",
-    errno.EROFS: "o disco está somente leitura",
-    errno.ENOSPC: "o disco está cheio",
+    errno.EACCES: "permission denied",
+    errno.EPERM: "permission denied",
+    errno.EROFS: "the disk is read-only",
+    errno.ENOSPC: "the disk is full",
 }
 _OS_REASONS_MORE = {
-    errno.EEXIST: "o arquivo já existe",
-    errno.ENAMETOOLONG: "o nome é longo demais",
+    errno.EEXIST: "the file already exists",
+    errno.ENAMETOOLONG: "the name is too long",
 }
 # O que fazer, conforme o `errno`; o resto pede só para conferir e repetir.
 _OS_ADVICE = {
-    errno.EACCES: "Confira as permissões",
-    errno.EPERM: "Confira as permissões",
-    errno.ENOSPC: "Libere espaço em disco",
-    errno.EROFS: "Use um disco que aceite gravação",
-    errno.ENAMETOOLONG: "Use um nome mais curto",
-    errno.EEXIST: "Escolha um nome que ainda não exista",
+    errno.EACCES: "Check the permissions",
+    errno.EPERM: "Check the permissions",
+    errno.ENOSPC: "Free some disk space",
+    errno.EROFS: "Use a disk that can be written to",
+    errno.ENAMETOOLONG: "Use a shorter name",
+    errno.EEXIST: "Choose a name that does not exist yet",
 }
 
 
@@ -496,11 +496,11 @@ def os_message(exc, *, project=None) -> str:
     """A mensagem de um `OSError` do sistema (permissão, nome longo, disco): onde e o motivo em português, sem o
     `[Errno N]` nem o caminho da máquina. O arquivo sai como a pessoa digitou o `--project` ou pela marca da pasta."""
     detail = OS_REASONS.get(exc.errno) or _OS_REASONS_MORE.get(exc.errno) or exc.strerror or type(exc).__name__
-    advice = _OS_ADVICE.get(exc.errno, "Confira o caminho e as permissões")
+    advice = _OS_ADVICE.get(exc.errno, "Check the path and the permissions")
     if exc.filename and isinstance(exc.filename, (str, os.PathLike)):
         where = as_typed(exc.filename) or shown(exc.filename, project=project)
-        return f"Não consegui acessar {where} ({detail}). {advice} e repita."
-    return f"Erro de E/S ({detail}). {advice} e repita."
+        return f"Could not access {where} ({detail}). {advice} and try again."
+    return f"I/O error ({detail}). {advice} and try again."
 
 
 def _real_parts(path):

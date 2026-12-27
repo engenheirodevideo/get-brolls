@@ -85,12 +85,12 @@ class RoteiroToExportJourney(JourneyCase):
         # Sem revisão humana nada anda: o export recusa e não cria a pasta.
         unreviewed = self.export(expect=1)
         self.assertEqual("INVALID_DATA", unreviewed["error_code"])
-        self.assertIn("revisão humana", unreviewed["error"])
+        self.assertIn("human review", unreviewed["error"])
         self.assertEqual([], self.exports())
         # O sync também exige a revisão: recusa e não escreve nada no BRIEF.md.
         brief_before = (self.project / "BRIEF.md").read_bytes()
         no_sync = self.gb("roteiro", "--action", "sync", expect=1)
-        self.assertIn("revisão humana", no_sync["error"])
+        self.assertIn("human review", no_sync["error"])
         self.assertEqual(brief_before, (self.project / "BRIEF.md").read_bytes())
         synced = self.reviewed_and_synced()
         self.assertEqual(["c02"], synced["new"])
@@ -105,7 +105,7 @@ class RoteiroToExportJourney(JourneyCase):
         # Ensaio: mostra o que faria e não grava; o aviso diz que falta o clipe do b-roll.
         dry = self.export("--dry-run")
         self.assertTrue(dry["dry_run"])
-        self.assertIn("c02: b-roll sem clipe coletado (beat c02)", dry["warnings"])
+        self.assertIn("c02: B-roll without a collected clip (beat c02)", dry["warnings"])
         self.assertEqual([], self.exports())
         # Coleta do b-roll do beat c02 pelo caminho comum e a gravação do A-ROLL.
         found = self.search("mar calmo", "c02")
@@ -120,8 +120,8 @@ class RoteiroToExportJourney(JourneyCase):
             (out["exporter"], out["out"], out["number"], out["latest"], out["dry_run"]),
         )
         self.assertEqual(["index.html"], out["files"])
-        self.assertEqual(["Nota do plugin demo_export: nota do demo"], out["notes"])
-        self.assertNotIn("c02: b-roll sem clipe coletado (beat c02)", out["warnings"])
+        self.assertEqual(["Note from the plugin demo_export: nota do demo"], out["notes"])
+        self.assertNotIn("c02: B-roll without a collected clip (beat c02)", out["warnings"])
         folder = self.project / out["out"]
         self.assertEqual(
             "O mar estava calmo.\nEntão o céu fechou.\n", (folder / "index.html").read_text(encoding="utf-8")
@@ -147,7 +147,7 @@ class RoteiroToExportJourney(JourneyCase):
         text = (self.project / "ROTEIRO.md").read_text(encoding="utf-8")
         (self.project / "ROTEIRO.md").write_text(text.replace("calmo.", "calmo demais."), encoding="utf-8")
         blocked = self.export(expect=1)
-        self.assertIn("mudou depois dela", blocked["error"])
+        self.assertIn("changed after the review", blocked["error"])
         self.assertEqual(exported, self.exports())
         self.reviewed_and_synced()
         second = self.export()

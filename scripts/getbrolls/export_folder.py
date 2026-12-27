@@ -37,8 +37,8 @@ RENAME_ATTEMPTS = 5
 BUSY_ATTEMPTS = 3
 BUSY_WAIT_S = 0.5
 BUSY_MESSAGE = (
-    "Não consegui renomear a pasta do export: outro programa está usando a pasta. "
-    "Feche o preview ou o antivírus que está usando a pasta e rode de novo."
+    "Could not rename the export folder: another program is using it. "
+    "Close the preview or the antivirus that is using the folder, then run the export again."
 )
 MARKER_MAX_BYTES = 1024 * 1024
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
@@ -57,11 +57,11 @@ def exporter_root(project, exporter):
     for path, label in ((base, "exports/"), (root, f"exports/{exporter}/")):
         if loader._is_link(path):  # pylint: disable=protected-access  # cross: helper privado do sdk (fora do escopo)
             raise ValueError(
-                f"{label} é um link: o export só grava numa pasta de verdade do projeto. "
-                "Troque o link por uma pasta e repita."
+                f"{label} is a link: the export only writes to a real folder of the project. "
+                "Replace the link with a folder and try again."
             )
         if strict_exists(path) and not strict_is_dir(path):
-            raise ValueError(f"{label} é um arquivo, não uma pasta: renomeie esse arquivo e repita.")
+            raise ValueError(f"{label} is a file, not a folder. Rename this file and try again.")
     return root
 
 
@@ -129,7 +129,7 @@ def changed_sources(marker, sources, project, number=None):
         return []
     project = Path(project).expanduser().resolve()
     by_id = {row.get("media_id"): row for row in (marker.get("media") or {}).values() if isinstance(row, dict)}
-    now = f"o {folder_name(number)}" if number is not None else "este export"
+    now = f"export {folder_name(number)}" if number is not None else "this export"
     warnings = []
     for media_id, source in sources.items():
         before = by_id.get(media_id)
@@ -137,7 +137,7 @@ def changed_sources(marker, sources, project, number=None):
             continue
         path = Path(source["path"])
         shown = path.relative_to(project).as_posix() if path.is_relative_to(project) else path.name
-        warnings.append(f"{shown} mudou depois do export {marker.get('number')}: {now} usa a versão atual")
+        warnings.append(f"{shown} changed after export {marker.get('number')}: {now} uses the current version")
     return warnings
 
 
@@ -245,7 +245,9 @@ def sweep_abandoned(root):
                 if path.is_symlink() or strict_is_file(path):
                     effects.unlink(path)
             except OSError as exc:
-                warnings.append(f"{shown} sobrou de um export anterior e não consegui apagar ({_reason(exc)})")
+                warnings.append(
+                    f"{shown} was left over from an earlier export and could not be deleted ({_reason(exc)})"
+                )
             continue
         if not path.name.startswith(STAGING_PREFIX):
             continue
@@ -253,14 +255,16 @@ def sweep_abandoned(root):
         # lenient: an entry it cannot stat gets the no-marker warning below and stays in place
         marker = None if is_link or not path.is_dir() else _read_marker(path / MARKER)
         if marker is None:
-            warnings.append(f"{shown} não tem o marcador do getbrolls: ficou onde está (apague se for seu)")
+            warnings.append(
+                f"{shown} does not have the getbrolls marker: it stayed where it is (delete it if it is yours)"
+            )
             continue
         try:
             remove_staging(path, _recorded_sources(root, path, marker))
         except OSError as exc:
             warnings.append(
-                f"{shown} é um export abandonado do getbrolls, mas não consegui apagar ({_reason(exc)}): "
-                "ficou marcado, apague à mão quando puder"
+                f"{shown} is an abandoned getbrolls export, but it could not be deleted ({_reason(exc)}): "
+                "it is still marked, delete it by hand when you can"
             )
     return warnings
 
@@ -286,7 +290,8 @@ def _utf8(text, where):
         return text.encode("utf-8")
     except UnicodeEncodeError:
         raise ValueError(
-            f"{where} tem um caractere que não existe em UTF-8 (surrogate solto): corrija a origem do texto e repita."
+            f"{where} has a character that does not exist in UTF-8 (a lone surrogate). "
+            "Fix the source of the text and try again."
         ) from None
 
 
@@ -296,9 +301,9 @@ def _inside(staging, relative):
     # `isprintable()` recusa NUL, controle e surrogate solto (que o `os.open` não codifica).
     bad = pure.is_absolute() or ".." in pure.parts or "\\" in relative or not relative.isprintable()
     if bad or not pure.parts:
-        raise ValueError(f"Caminho de export inválido: {relative!r}.")
+        raise ValueError(f"The export path is not valid: {relative!r}.")
     if len(pure.parts) == 1 and relative.casefold() in RESERVED_NAMES:
-        raise ValueError(f"{relative!r} é um nome reservado do getbrolls na pasta do export: use outro nome.")
+        raise ValueError(f"{relative!r} is a name reserved by getbrolls in the export folder. Use another name.")
     return staging.joinpath(*pure.parts)
 
 
@@ -312,7 +317,7 @@ def _marker_bytes(base, state, number, media):
         "number": folder_name(number),
         "media": media,
     }
-    return _utf8(json.dumps(body, ensure_ascii=False, indent=2, sort_keys=True) + "\n", "O marcador do export")
+    return _utf8(json.dumps(body, ensure_ascii=False, indent=2, sort_keys=True) + "\n", "The export marker")
 
 
 def _rewrite_marker(staging, base, state, number, media):
@@ -337,8 +342,8 @@ def _moved(wanted, number):
     old, new = folder_name(wanted), folder_name(number)
     return [
         (
-            f"a pasta {old} apareceu durante o export: este ficou em {new}; "
-            f"nos comandos do EXPORT.md, troque {old} por {new}"
+            f"the folder {old} appeared during the export, so this one is in {new}; "
+            f"in the commands of EXPORT.md, replace {old} with {new}"
         )
     ]
 
@@ -365,7 +370,7 @@ def _rename_free(staging, target):
                 return False
             if not isinstance(exc, PermissionError):
                 raise ValueError(  # noqa: TRY004 - classifica o erro de I/O; a falha é ValueError (saída 1)
-                    f"Não consegui renomear a pasta do export ({_reason(exc)}): rode de novo."
+                    f"Could not rename the export folder ({_reason(exc)}). Run the export again."
                 ) from None
             time.sleep(BUSY_WAIT_S)
         else:
@@ -383,7 +388,7 @@ def _promote(root, staging, number, marker):
             return number, _moved(wanted, number)
         number += 1
     raise ValueError(
-        f"Não consegui criar a pasta do export: {RENAME_ATTEMPTS} números seguidos apareceram no meio. Repita."
+        f"Could not create the export folder: {RENAME_ATTEMPTS} numbers in a row were taken in the meantime. Try again."
     )
 
 
@@ -393,7 +398,7 @@ def _write_latest(root, number):
     shown = f"{EXPORTS_DIR}/{root.name}/{LATEST}"
     # lenient: link test; the strict checks on the same line raise for a locked folder
     if path.is_symlink() or (strict_exists(path) and not strict_is_file(path)):
-        return [f"{shown} não é um arquivo: não mexi nele"]
+        return [f"{shown} is not a file: it was not changed"]
     tmp = root / f"{LATEST}.tmp-{uuid.uuid4().hex[:8]}"
     try:
         _write_new(tmp, (folder_name(number) + "\n").encode("utf-8"))
@@ -402,8 +407,8 @@ def _write_latest(root, number):
         with contextlib.suppress(OSError):
             effects.unlink(tmp, missing_ok=True)
         warning = (
-            f"não consegui atualizar {shown} ({_reason(exc)}): o export novo é o {folder_name(number)} "
-            "e o LATEST ficou como estava: não mexi nele"
+            f"could not update {shown} ({_reason(exc)}): the new export is {folder_name(number)}, "
+            "and LATEST was not changed"
         )
         return [warning]
     return []
@@ -413,7 +418,7 @@ def _write_plain_files(staging, files):
     """Grava cada arquivo de texto do export dentro do staging, criando as subpastas que faltarem."""
     for relative, text in files.items():
         target = _inside(staging, relative)
-        data = _utf8(text, f"O texto de {relative}")
+        data = _utf8(text, f"The text of {relative}")
         effects.mkdir(target.parent, parents=True, exist_ok=True)
         _write_new(target, data)
 
@@ -457,7 +462,7 @@ def write_export(root, number, content, marker_base, place):
     try:
         _write_new(staging / MARKER, _marker_bytes(marker_base, "staging", number, {}))
         if content.get("plan") is not None:
-            _write_new(staging / PLAN_FILE, _utf8(content["plan"], "O plano do export"))
+            _write_new(staging / PLAN_FILE, _utf8(content["plan"], "The export plan"))
         _write_plain_files(staging, content["files"])
         spec = {"root": root, "staging": staging, "marker_base": marker_base, "number": number, "place": place}
         media, placed, copied = _place_media(spec, content["placements"], sources_by_rel)

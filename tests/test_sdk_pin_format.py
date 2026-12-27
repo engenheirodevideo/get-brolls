@@ -83,7 +83,7 @@ class OldFormatPinTests(LoaderTestCase):
         self.write_state(enabled={"demo": old_entry(folder)})
         row = loader.inventory()[0]
         self.assertEqual("suspended", row["status"])
-        self.assertIn("formato", row["reason"])
+        self.assertIn("old format", row["reason"])
         self.assertIn("plugins --action enable --id demo", row["reason"])
         self.assertNotIn("demo", get_registry().provider_names())
 
@@ -98,7 +98,7 @@ class OldFormatPinTests(LoaderTestCase):
         self.write_state(enabled={"demo": old_entry(folder)})
         preview = loader.enable("demo", confirm=False)
         self.assertEqual({"added": [], "removed": [], "changed": []}, preview["diff"]["files"])
-        self.assertIn("formato", preview["diff"]["note"])
+        self.assertIn("old format", preview["diff"]["note"])
         self.assertIn("--expect", preview["note"])
         with self.assertRaises(UsageError):
             loader.enable("demo", confirm=True)
@@ -113,7 +113,7 @@ class OldFormatPinTests(LoaderTestCase):
         self.write_state(last_pins={"demo": old_entry(folder)})
         self.assertEqual("disabled", loader.inventory()[0]["status"])
         preview = loader.enable("demo", confirm=False)
-        self.assertIn("formato", preview["diff"]["note"])
+        self.assertIn("old format", preview["diff"]["note"])
         with self.assertRaises(UsageError):
             loader.enable("demo", confirm=True)
 

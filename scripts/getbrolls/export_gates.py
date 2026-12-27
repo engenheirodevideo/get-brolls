@@ -17,14 +17,16 @@ from .roteiro_plan import format_problems, scene_plan
 from .roteiro_review import review_state
 from .rules import load_rules
 
-NOT_ROTEIRO = "O export precisa de um ROTEIRO.md do getbrolls (frontmatter com type: roteiro)."
+NOT_ROTEIRO = "The export needs a getbrolls ROTEIRO.md (frontmatter with type: roteiro)."
 BRIEF_OUTSIDE = (
-    "O export lê o BRIEF.md da pasta do projeto: tire GB_BRIEF_FILE do ambiente "
-    "(ou troque o link por um arquivo) e repita."
+    "The export reads the BRIEF.md in the project folder. Remove GB_BRIEF_FILE from the environment "
+    "(or replace the link with a file) and try again."
 )
-OUT_OF_SYNC = "O BRIEF.md não reflete o roteiro: rode `roteiro --action plan` e `roteiro --action sync` e repita."
+OUT_OF_SYNC = (
+    "BRIEF.md does not match the script. Run `roteiro --action plan` and `roteiro --action sync`, and try again."
+)
 # O sync simulado recusou (BRIEF.md inválido depois do sync, por exemplo): o texto dele vai junto.
-SYNC_CHECK_FAILED = "O export não conseguiu conferir o BRIEF.md contra o roteiro: {} Conserte e repita o export."
+SYNC_CHECK_FAILED = "The export could not check BRIEF.md against the script: {} Fix it and run the export again."
 # Qualquer um destes no plano do sync (sem gravar) quer dizer que o BRIEF.md ainda não é o roteiro de agora.
 _PENDING_LISTS = ("new", "target_changed", "speech_changed", "retired", "reactivated")
 _PENDING_MAPS = ("ids_to_assign", "readopted")
@@ -77,7 +79,7 @@ def check(project, plugins=None):
     plan = scene_plan(project, doc)
     problems = plan["problems"] + format_problems(project, doc, load_rules(project), load_brief(project))
     if problems:
-        raise ValueError("ROTEIRO.md com problema; o export não começa:\n" + "\n".join(problems))
+        raise ValueError("ROTEIRO.md needs fixing; the export does not start:\n" + "\n".join(problems))
     if not review_state(project, doc)["reviewed"]:
         raise ValueError(roteiro_sync.REVIEW_MISSING)
     if not _in_sync(project, plugins):

@@ -79,13 +79,13 @@ def _brief_beats(project, rules=None):
         data, _ = validate_brief(load_brief(project), rules, project=project)
     except ValueError as exc:
         raise ValueError(
-            f"Não refiz entrega/ (nada foi mexido nela): o BRIEF.md é que diz a ordem e o nome "
-            f"das pastas, e ele não está válido. {labels.reason(exc)}"
+            "entrega/ was not rebuilt (nothing in it was changed): BRIEF.md gives the folders their order and "
+            f"names, and it is not valid. {labels.reason(exc)}"
         ) from exc
     return [b["resolved"] for b in data["beats"]]
 
 
-RETIRED_REASON = "beat aposentado pelo roteiro"
+RETIRED_REASON = "beat retired by the script"
 
 
 def _drop_retired(project, collected, retired=None, log_event="deliver_skipped"):
@@ -134,15 +134,15 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                 {
                     "id": c["id"],
                     "reason": (
-                        "o arquivo em brolls/ não confere mais com o que foi coletado: restaure o "
-                        "original, ou apague esse arquivo e rode `fetch` de novo; depois, `verify`."
+                        "the file in brolls/ no longer matches what was collected: restore the original, or delete "
+                        "that file and run `fetch` again; then run `verify`."
                     ),
                 }
             )
             logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
             continue
         if (c.get("approval") or {}).get("status") == "rejected":
-            skipped.append({"id": c["id"], "reason": "candidato foi rejeitado: não entra na entrega."})
+            skipped.append({"id": c["id"], "reason": "the candidate was rejected: it is left out of the delivery."})
             logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="rejected")
             continue
         collected.append(c)
@@ -202,7 +202,7 @@ def _plan(project, items, retired=None, rules=None):
             {
                 "beat": None,
                 "narration": None,
-                "target": "trechos sem beat no brief",
+                "target": "clips without a beat in the brief",
                 "dir": NO_BEAT,
                 "items": orphans,
             }
@@ -226,9 +226,8 @@ def _deliver_refuse_symlink(root):
         return
     logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_symlink")
     raise ValueError(
-        f"{labels.shown(root)} é um link simbólico: apague o link antes de rodar `deliver`. A pasta "
-        "de entrega precisa ser uma pasta real dentro do projeto, nunca um atalho para "
-        "outro lugar."
+        f"{labels.shown(root)} is a symbolic link. Delete that link before you run `deliver`. The delivery "
+        "folder must be a real folder inside the project, never a shortcut to another place."
     )
 
 
@@ -249,11 +248,11 @@ class _ClipMissingError(ValueError):
 
     def __init__(self, label):
         # Linha curta para o README; a mensagem inteira vai para o erro do `deliver`.
-        self.note = f"o clipe `{label}` sumiu; rode `verify` e depois `fetch` de novo"
+        self.note = f"the clip `{label}` is missing; run `verify` and then `fetch` again"
         super().__init__(
-            f"O clipe {label} sumiu: o manifesto diz que ele foi coletado e conferido, mas o "
-            "arquivo não está lá. Restaure o arquivo, ou rode `verify` (ele marca o clipe "
-            "como não conferido) e depois `fetch` de novo."
+            f"The clip {label} is missing: the manifest says that it was collected and checked, but the file "
+            "is not there. Restore the file, or run `verify` (it marks the clip as not checked) and then "
+            "`fetch` again."
         )
 
 
@@ -345,7 +344,7 @@ def _drop_stale_revision(ctx, dest):
         return False
     clip, same_inode = match
     if not ctx.dry_run:
-        _make_room(dest, "a revisão nova", clip if same_inode else None)
+        _make_room(dest, "the new revision", clip if same_inode else None)
     return True
 
 
@@ -363,9 +362,8 @@ def _make_room(dest, what, linked=None):
             _unlink_keeping_mode(dest, linked)
     except OSError as exc:
         raise ValueError(
-            f"Não consegui tirar {labels.shown(dest)} de entrega/ para pôr {what} ({labels.reason(exc)}): "
-            "se ele está aberto num "
-            "editor, feche e rode `deliver` de novo."
+            f"Could not remove {labels.shown(dest)} from entrega/ to put {what} there ({labels.reason(exc)}). "
+            "If it is open in an editor, close it and run `deliver` again."
         ) from exc
 
 
@@ -407,7 +405,7 @@ def _place_sheet(ctx, c, sheet, dest):
             raise
         if ctx.dry_run:
             return None
-        _make_room(dest, "o contact sheet novo")
+        _make_room(dest, "the new contact sheet")
         link_or_copy(sheet, dest)
     from .ledger import digest
 
@@ -430,9 +428,9 @@ def _sheet_we_left(c, dest):
         return digest(dest) == recorded
     except OSError as exc:
         raise ValueError(
-            f"Não consegui comparar {labels.shown(dest)} com o contact sheet entregue antes "
-            f"({labels.reason(exc)}): confira "
-            "permissão ou disponibilidade do arquivo e rode `deliver` de novo."
+            f"Could not compare {labels.shown(dest)} with the contact sheet delivered before "
+            f"({labels.reason(exc)}). Check the permissions and that the file is available, and run "
+            "`deliver` again."
         ) from exc
 
 
@@ -514,7 +512,7 @@ def _deliver_process_item(ctx, group, index, c, acc):
     )
     acc["rows"].append(
         {
-            "beat": group["beat"] or "sem beat",
+            "beat": group["beat"] or "no beat",
             "narration": group["narration"],
             "target": group.get("target_label", group["target"]),
             "file": f"{group['dir']}/{names['media']}",
@@ -707,15 +705,15 @@ def _edited_orphan(ctx, rel, c):
     )
     if vanished:
         return (
-            f"{(ctx.root / rel).as_posix()} saiu do plano da entrega e o clipe dele sumiu de brolls/ ({vanished}): "
-            "este arquivo pode ser a única cópia, e eu não apago. Copie esse arquivo de volta para "
-            f"{vanished} e rode `verify`, ou guarde-o fora de `entrega/`; depois rode `deliver` de novo."
-        ), (f"o clipe `{vanished}` sumiu e este pode ser a única cópia dele; não apaguei")
+            f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan, and its clip is missing from "
+            f"brolls/ ({vanished}). This file may be the only copy, so it was not deleted. Copy it back to "
+            f"{vanished} and run `verify`, or move it out of `entrega/`; then run `deliver` again."
+        ), (f"the clip `{vanished}` is missing and this may be its only copy, so it was not deleted")
     return (
-        f"{(ctx.root / rel).as_posix()} saiu do plano da entrega e não bate com nenhum arquivo de brolls/ "
-        "(pode ser edição sua): eu não apago. Guarde esse arquivo fora de `entrega/` e rode "
-        "`deliver` de novo."
-    ), "saiu do plano e não bate com nenhum arquivo de `brolls/` (pode ser edição sua); não apaguei"
+        f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any file in "
+        "brolls/ (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
+        "`deliver` again."
+    ), "no longer in the plan, and it does not match any file in `brolls/` (it may be your edit), so it was not deleted"
 
 
 def _deliver_sweep(ctx, items, acc):

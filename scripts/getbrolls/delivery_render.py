@@ -13,17 +13,17 @@ from .runtime import one_line
 
 # Aviso do ORIGEM.md quando o arquivo é uma cópia independente.
 COPY_NOTE = (
-    "**Esta é uma cópia independente** (`GB_DELIVERY_COPY`, ou porque o sistema não "
-    "deixou criar link): edite à vontade, o original em `brolls/` não é afetado. Rodar "
-    "`deliver` de novo não mexe numa cópia que você editou — ele para e diz o nome dela."
+    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not "
+    "allow a link). Edit it freely: the original in `brolls/` does not change. Running "
+    "`deliver` again does not touch a copy that you edited: it stops and tells you its name."
 )
 
 # Aviso que vai no README.md e em cada ORIGEM.md: hardlink é o mesmo arquivo.
 EDIT_WARNING = (
-    "**Editar aqui é editar o original.** Estes arquivos são o mesmo arquivo de "
-    "`brolls/` com outro nome (hardlink), e por isso vêm marcados como somente-leitura: "
-    "copie antes de mexer. Se você quiser editar dentro de `entrega/`, rode o `deliver` "
-    "com `GB_DELIVERY_COPY=1` e receba cópias independentes."
+    "**Editing here is editing the original.** These files are the same files as in "
+    "`brolls/` under another name (hardlinks), and that is why they are read-only: "
+    "copy a file before you change it. If you want to edit inside `entrega/`, run "
+    "`deliver` with `GB_DELIVERY_COPY=1` to get independent copies."
 )
 
 
@@ -56,8 +56,8 @@ def _segment_label(c):
     start = (c.get("segment") or {}).get("start_s")
     end = (c.get("segment") or {}).get("end_s")
     if start is None or end is None:
-        return "não definido"
-    return f"{start:g}s → {end:g}s"
+        return "not set"
+    return f"{start:g} s → {end:g} s"
 
 
 def _author(c):
@@ -75,7 +75,7 @@ def _author(c):
     ):
         if isinstance(value, str) and value.strip():
             return value.strip()
-    return "não informado"
+    return "not provided"
 
 
 def plugin_label(c):
@@ -146,8 +146,8 @@ def source_label(c, plugin):
     `plugin` é o `plugin_label(c)` que quem chama já calculou."""
     url = c.get("source_url")
     if plugin is None:
-        return url or "original local"
-    return f"plugin {plugin} ({inert(url, plugin) if url else 'arquivo local'})"
+        return url or "local original"
+    return f"plugin {plugin} ({inert(url, plugin) if url else 'local file'})"
 
 
 def render_origin(c, media_name, created=None, method="hardlink", canonical=None):
@@ -165,30 +165,30 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
     # com quebra de linha (plugin ou ledger editado à mão) nunca forja outra linha
     # "- Direitos:"/"- Aprovado por:" neste registro. Texto normal sai idêntico.
     lines += [
-        f"# Origem de {one_line(media_name)}",
+        f"# Origin of {one_line(media_name)}",
         "",
-        f"- Arquivo: `{one_line(media_name)}`",
-        f"- Candidato: `{one_line(c['id'])}`",
-        f"- Título na fonte: {inert(c.get('title') or 'não informado', plugin)}",
-        f"- Fonte: {one_line(source_label(c, plugin))}",
-        f"- Autor: {inert(_author(c), plugin)}",
-        f"- Trecho usado: {_segment_label(c)}",
-        f"- Direitos: {one_line(rights.get('status') or 'unknown')}",
-        f"- Licença: {inert(rights.get('license_name') or 'ver evidência', plugin)}",
-        f"- Licença URL: {inert(rights.get('license_url') or 'não informada', plugin)}",
-        "- Evidência: " + (evidence_line(rights.get("evidence"), plugin) or "não registrada"),
-        f"- Aprovado por: {one_line(approval.get('by') or 'não registrado')}"
+        f"- File: `{one_line(media_name)}`",
+        f"- Candidate: `{one_line(c['id'])}`",
+        f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}",
+        f"- Source: {one_line(source_label(c, plugin))}",
+        f"- Creator: {inert(_author(c), plugin)}",
+        f"- Range used: {_segment_label(c)}",
+        f"- Rights: {one_line(rights.get('status') or 'unknown')}",
+        f"- License: {inert(rights.get('license_name') or 'see the evidence', plugin)}",
+        f"- License URL: {inert(rights.get('license_url') or 'not provided', plugin)}",
+        "- Evidence: " + (evidence_line(rights.get("evidence"), plugin) or "not recorded"),
+        f"- Approved by: {one_line(approval.get('by') or 'not recorded')}"
         + (f" ({one_line(approval.get('channel'))})" if approval.get("channel") else ""),
-        f"- sha256 do arquivo coletado: `{one_line((c.get('output') or {}).get('sha256') or 'não calculado')}`",
-        "- Original canônico: `"
+        f"- sha256 of the collected file: `{one_line((c.get('output') or {}).get('sha256') or 'not calculated')}`",
+        "- Canonical original: `"
         + (one_line(canonical) if canonical else f"brolls/{one_line((c.get('output') or {}).get('path'))}")
         + "`",
         "",
         EDIT_WARNING if method in ("hardlink", "symlink") else COPY_NOTE,
         "",
         (
-            "Este arquivo é gerado por `deliver`. A pasta `entrega/` inteira pode ser apagada "
-            "e refeita: o que vale é `brolls/`."
+            "This file is written by `deliver`. The whole `entrega/` folder can be deleted "
+            "and rebuilt: what counts is `brolls/`."
         ),
         "",
     ]
@@ -199,15 +199,15 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
 # diz "editar aqui é editar o original" sobre arquivos que são cópias independentes, o
 # outro diz o contrário sobre hardlinks. A resposta vira coluna, linha a linha.
 MIXED_NOTE = (
-    "**Esta entrega tem os dois casos.** Parte dos arquivos é o mesmo arquivo de "
-    "`brolls/` com outro nome (hardlink) e parte é cópia independente — o sistema não "
-    "deixou criar link para todos. A coluna **Edição** diz qual é qual: "
-    "`original compartilhado` vem somente-leitura e editar ali edita o original "
-    "(copie antes de mexer); `editável` você muda à vontade. Para receber tudo como "
-    "cópia, rode o `deliver` com `GB_DELIVERY_COPY=1`."
+    "**This delivery has both cases.** Some files are the same files as in "
+    "`brolls/` under another name (hardlinks), and some are independent copies, because the "
+    "system did not allow a link for all of them. The **Editing** column says which is which: "
+    "`shared original` is read-only, and editing it edits the original "
+    "(copy it before you change it); `editable` is yours to change freely. To get everything "
+    "as copies, run `deliver` with `GB_DELIVERY_COPY=1`."
 )
 # Rótulo por linha quando a entrega é misturada.
-EDIT_LABELS = {"copy": "editável", "hardlink": "original compartilhado", "symlink": "original compartilhado"}
+EDIT_LABELS = {"copy": "editable", "hardlink": "shared original", "symlink": "shared original"}
 
 
 def _mixed(rows):
@@ -220,18 +220,18 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
     """`entrega/README.md`: a tabela que responde “onde estão meus arquivos”."""
     mixed = _mixed(rows)
     columns = ["beat", "narration", "target", "file", "state", "rights"]
-    headers = ["Beat", "Narração", "Alvo", "Arquivo", "Estado", "Direitos"]
+    headers = ["Beat", "Narration", "Target", "File", "State", "Rights"]
     if mixed:
         columns.append("edit")
-        headers.append("Edição")
+        headers.append("Editing")
     lines = _frontmatter("delivery-index", created, ["get-brolls", "entrega"])
     lines += [
-        "# Seus trechos",
+        "# Your clips",
         "",
         (
-            "Cada pasta é um trecho do vídeo, na ordem do BRIEF.md. É só arrastar o `.mp4` "
-            "para o seu editor; o `ORIGEM.md` ao lado diz de onde ele veio e o que você me "
-            "disse sobre poder usar."
+            "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` "
+            "into your editor; the `ORIGEM.md` next to it says where it came from and what you "
+            "said about being allowed to use it."
         ),
         "",
         MIXED_NOTE if mixed else (COPY_NOTE if copies else EDIT_WARNING),
@@ -250,25 +250,25 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
         # A linha vazia sai das mesmas colunas do cabeçalho: contar células à mão
         # deixava a tabela torta (5 células para 6 colunas) em todo projeto sem clipe.
         empty = dict.fromkeys(columns, "—")
-        empty["file"] = "nenhum trecho coletado ainda"
+        empty["file"] = "no clip collected yet"
         lines.append("| " + " | ".join(empty[key] for key in columns) + " |")
     if conflicts:
         # Texto puro é arquivo editado pela pessoa; `(arquivo, motivo)` é outro motivo.
         edited = [item for item in conflicts if isinstance(item, str)]
         other = [item for item in conflicts if not isinstance(item, str)]
-        lines += ["", "## Conflitos", ""]
+        lines += ["", "## Conflicts", ""]
         if edited:
             lines += [
                 (
-                    "Estes trechos não foram refeitos porque o arquivo em `entrega/` tem conteúdo "
-                    "diferente do que está em `brolls/` — parece edição sua e eu não sobrescrevo. "
-                    "Renomeie ou apague o arquivo e rode `deliver` de novo:"
+                    "These clips were not rebuilt because the file in `entrega/` differs from the one in "
+                    "`brolls/`: it looks like your edit, so it was not overwritten. "
+                    "Rename or delete the file and run `deliver` again:"
                 ),
                 "",
             ]
             lines += [f"- `{item}`" for item in edited]
         if other:
-            lines += [*([""] if edited else []), "Estes trechos ficaram de fora pelo motivo dito em cada linha:", ""]
+            lines += [*([""] if edited else []), "These clips were left out for the reason given on each line:", ""]
             lines += [f"- `{path}`: {note}" for path, note in other]
-    lines += ["", "## Próximo passo", "", for_human or "Nada pendente por aqui.", ""]
+    lines += ["", "## Next step", "", for_human or "Nothing pending here.", ""]
     return "\n".join(lines)

@@ -14,8 +14,8 @@ from getbrolls import http
 
 PROXY_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
 HINT = (
-    "curl e yt-dlp usam o proxy do ambiente nas transferências HTTPS; o navegador segue o proxy do sistema, não o do "
-    "ambiente; o transporte HTTP interno conecta direto"
+    "curl and yt-dlp use the proxy from the environment for HTTPS transfers; the browser follows the system proxy, "
+    "not the one in the environment; the internal HTTP transport connects directly"
 )
 SHAPE = {"honored_by": ["curl", "yt-dlp", "browser"], "ignored_by": ["http"]}
 SECRET_PROXY = "http://usuario:senha-do-proxy@proxy.example.test:3128"
@@ -75,9 +75,9 @@ class ProxyReportTests(unittest.TestCase):
         self.assertEqual(HINT, self.present(HTTP_PROXY="http://p:2", HTTPS_PROXY="http://p:3")["hint"])
 
     def test_the_hint_says_who_follows_the_environment_and_who_does_not(self):
-        self.assertIn("curl e yt-dlp usam o proxy do ambiente", HINT)
-        self.assertIn("navegador segue o proxy do sistema", HINT)
-        self.assertIn("transporte HTTP interno conecta direto", HINT)
+        self.assertIn("curl and yt-dlp use the proxy from the environment", HINT)
+        self.assertIn("browser follows the system proxy", HINT)
+        self.assertIn("internal HTTP transport connects directly", HINT)
 
     def test_no_proxy_alone_is_listed_but_gives_no_reason_for_the_hint(self):
         self.assertEqual({"env": ["NO_PROXY"], **SHAPE}, self.report(NO_PROXY="example.org"))

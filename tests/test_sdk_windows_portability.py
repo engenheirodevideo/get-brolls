@@ -154,9 +154,9 @@ class WindowsNameTests(InstallTestCase):
         cases = (
             ("plugin.py.", evil, "plugin.py."),
             ("plugin.py ", evil, "plugin.py "),
-            ("CON", b"x", "reservado"),
-            ("aux.txt", b"x", "reservado"),
-            ("dados/Nul.json", b"{}", "reservado"),
+            ("CON", b"x", "reserved by Windows"),
+            ("aux.txt", b"x", "reserved by Windows"),
+            ("dados/Nul.json", b"{}", "reserved by Windows"),
         )
         for path, content, expected in cases:
             with self.subTest(path=path):
@@ -172,14 +172,14 @@ class WindowsNameTests(InstallTestCase):
         outro sha256 (o install pelo marketplace falharia só lá). `CONIN$`, `CONOUT$`, `COM¹`–`COM³`
         e `LPT¹`–`LPT³` também são dispositivos no Windows, em arquivo ou em pasta."""
         cases = (
-            ("LEIAME.md.", "ponto ou espaço no fim"),
-            ("dados./x.json", "ponto ou espaço no fim"),
-            ("notas /a.txt", "ponto ou espaço no fim"),
-            ("CONIN$", "reservado"),
-            ("conout$.txt", "reservado"),
-            ("COM¹.txt", "reservado"),
-            ("lpt³/x.py", "reservado"),
-            ("dados/aux/x.py", "reservado"),
+            ("LEIAME.md.", "a period or a space at the end"),
+            ("dados./x.json", "a period or a space at the end"),
+            ("notas /a.txt", "a period or a space at the end"),
+            ("CONIN$", "reserved by Windows"),
+            ("conout$.txt", "reserved by Windows"),
+            ("COM¹.txt", "reserved by Windows"),
+            ("lpt³/x.py", "reserved by Windows"),
+            ("dados/aux/x.py", "reserved by Windows"),
         )
         for path, expected in cases:
             with self.subTest(path=path):
@@ -187,7 +187,7 @@ class WindowsNameTests(InstallTestCase):
                 with self.assertRaises(ValueError) as caught:
                     install_mod.install(str(repo), confirm=False)
                 self.assertIn(expected, str(caught.exception))
-                self.assertIn("renomeie o arquivo ou a pasta", str(caught.exception))
+                self.assertIn("Rename the file or the folder", str(caught.exception))
                 self.assertEqual([], self.leftover_staging())
                 self.assertFalse((self.home / "plugins" / "demo").exists())
         materialize._refuse_tree_collisions(["a.b/c.py", ".oculto/x.txt", "com10.txt", "lpt.txt", "conin.txt"])
@@ -197,7 +197,7 @@ class WindowsNameTests(InstallTestCase):
             with self.subTest(pair=pair):
                 with self.assertRaises(ValueError) as caught:
                     materialize._refuse_tree_collisions(pair)
-                self.assertIn("colidem", str(caught.exception))
+                self.assertIn("collide", str(caught.exception))
         materialize._refuse_tree_collisions(["plugin.py", "plugin.pyc.txt", "console.py", "auxiliar/x.py"])
 
 

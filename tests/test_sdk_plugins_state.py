@@ -184,7 +184,7 @@ class RemoveLeftoverTests(MarketplaceTestCase):
         self.assertTrue(done["removed"])
         self.assertIsNotNone(done["leftover"])
         self.assertTrue(done["leftover"].startswith(".removed-"))
-        self.assertIn("sobrou", done["note"])
+        self.assertIn("could not be fully deleted", done["note"])
         self.assertNotIn("demo", loader.read_state()["enabled"])
         self.assertFalse((loader.plugins_root() / "demo").exists())
 
@@ -193,7 +193,7 @@ class RemoveLeftoverTests(MarketplaceTestCase):
         install_mod.install(str(source), confirm=True, expect=install_mod.content_digest(str(source))[0])
         with patch.object(Path, "replace", side_effect=PermissionError("x")), self.assertRaises(ValueError) as context:
             remove.remove("demo", confirm=True)
-        self.assertIn("nada foi mudado", str(context.exception))
+        self.assertIn("nothing was changed", str(context.exception))
         self.assertIn("demo", loader.read_state()["enabled"])
         self.assertTrue((loader.plugins_root() / "demo").is_dir())
         self.assertEqual(json.loads((self.home / "plugins.json").read_text(encoding="utf-8")), loader.read_state())

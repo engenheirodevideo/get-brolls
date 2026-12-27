@@ -45,12 +45,12 @@ RETIRED_KINDS = {
     "brief_templates": "contributes.templates",
     "roteiro_templates": "contributes.templates",
     "themes": "contributes.styles",
-    "capturers": "contributes.environments (a captura agora é do plugin de ambiente)",
+    "capturers": "contributes.environments (the capture now belongs to the bridge plugin)",
 }
 # Tipos que esta versão do SDK sabe carregar; os outros ficam para versões futuras.
 SUPPORTED_KINDS = SUPPORTED_PLURAL
 OFFICIAL_ONLY_KINDS = tuple(plural(kind) for kind in OFFICIAL_ONLY_SINGULAR)
-RESERVED_KIND = "contributes.{kind} é reservado a plugin oficial nesta versão."
+RESERVED_KIND = "contributes.{kind} is reserved for official plugins in this version."
 # Campos de topo do `sdk_api` 1, congelados: campo novo só dentro de `metadata` ou
 # com um `sdk_api` novo. Um campo fora desta lista continua sendo erro.
 TOP_LEVEL = frozenset(
@@ -82,8 +82,8 @@ FUTURE_FIELDS = ("schema", "signed_fields")
 PERMISSION_KEYS = ("network", "env", "paths", "project_write")
 # Chaves de `permissions` que saíram nesta versão: recusam com o motivo, mesmo vazias (sem alias).
 RETIRED_PERMISSIONS = {
-    "host_paths": "plugin não pede pastas do computador nesta versão; tire a chave `host_paths`.",
-    "run": "o core não roda programa por plugin nesta versão; tire a chave `run`.",
+    "host_paths": "a plugin cannot ask for folders of the computer in this version; remove the key `host_paths`.",
+    "run": "the core does not run programs for a plugin in this version; remove the key `run`.",
 }
 # Áreas do projeto em que um plugin pode pedir para gravar (`permissions.project_write`).
 PROJECT_WRITE_AREAS = ("analysis",)
@@ -112,7 +112,7 @@ REQUIREMENT_RE = re.compile(
     rf"(?P<spec>{_VERSION_CLAUSE}(?:,{_VERSION_CLAUSE})*)?"
 )
 REQUIRES_KEYS = ("python", "binaries", "runtimes", "services")
-ENGINES_RETIRED = "engines foi substituído por requires (requires.runtimes); veja docs/SDK.md#manifest."
+ENGINES_RETIRED = "engines was replaced by requires (requires.runtimes); see docs/SDK.md#manifest."
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
 ENTRY_RE = re.compile(r"[A-Za-z0-9_]{1,64}\.py")
 HOST_RE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
@@ -140,23 +140,23 @@ def _fail(folder_name, message) -> NoReturn:
 
 def _names(folder_name, field, value):
     if not isinstance(value, list) or len(set(map(str, value))) != len(value):
-        _fail(folder_name, f"{field} tem que ser uma lista sem repetição.")
+        _fail(folder_name, f"{field} must be a list without repetition.")
     for item in value:
         if not isinstance(item, str) or not NAME_RE.fullmatch(item):
-            _fail(folder_name, f"{field}: nome inválido {item!r}.")
+            _fail(folder_name, f"{field}: the name {item!r} is not valid.")
     return list(value)
 
 
 def _contributes(folder_name, raw, official):
     if isinstance(raw, dict):
         for old in sorted(set(raw) & set(RETIRED_KINDS)):
-            _fail(folder_name, f"contributes.{old} saiu: agora é {RETIRED_KINDS[old]}.")
+            _fail(folder_name, f"contributes.{old} was removed: it is now {RETIRED_KINDS[old]}.")
     if not isinstance(raw, dict) or set(raw) - set(CONTRIBUTION_KINDS):
-        _fail(folder_name, f"contributes só aceita: {', '.join(CONTRIBUTION_KINDS)}.")
+        _fail(folder_name, f"contributes only accepts: {', '.join(CONTRIBUTION_KINDS)}.")
     result = {kind: _names(folder_name, f"contributes.{kind}", raw.get(kind, [])) for kind in CONTRIBUTION_KINDS}
     for kind in CONTRIBUTION_KINDS:
         if result[kind] and kind not in SUPPORTED_KINDS:
-            _fail(folder_name, f"contributes.{kind} ainda não é suportado nesta versão do SDK.")
+            _fail(folder_name, f"contributes.{kind} is not supported yet in this version of the SDK.")
         if result[kind] and kind in OFFICIAL_ONLY_KINDS and not official:
             _fail(folder_name, RESERVED_KIND.format(kind=kind))
     return result
@@ -221,22 +221,22 @@ def validate_permissions(where: str, raw: object) -> dict:
     marketplace usa a mesma regra para a entrada de cada plugin."""
     if isinstance(raw, dict):
         for old in sorted(set(raw) & set(RETIRED_PERMISSIONS)):
-            _fail(where, f"permissions.{old} saiu nesta versão: {RETIRED_PERMISSIONS[old]}")
+            _fail(where, f"permissions.{old} was removed in this version: {RETIRED_PERMISSIONS[old]}")
     if not isinstance(raw, dict) or set(raw) - set(PERMISSION_KEYS):
-        _fail(where, "permissions só aceita network, env, paths e project_write.")
+        _fail(where, "permissions only accepts network, env, paths and project_write.")
     network = raw.get("network", [])
     env = raw.get("env", [])
     paths = raw.get("paths", [])
     project_write = raw.get("project_write", [])
     if not isinstance(network, list) or any(not isinstance(h, str) or not HOST_RE.fullmatch(h) for h in network):
-        _fail(where, "permissions.network aceita só nomes de host (api.exemplo.com), sem esquema nem caminho.")
+        _fail(where, "permissions.network only accepts host names (api.example.com), without a scheme or a path.")
     if not isinstance(env, list) or any(not isinstance(k, str) or not ENV_RE.fullmatch(k) for k in env):
-        _fail(where, "permissions.env aceita só nomes de variável em MAIÚSCULAS.")
+        _fail(where, "permissions.env only accepts variable names in UPPERCASE.")
     if not isinstance(paths, list) or not all(_root_ok(p) for p in paths):
         _fail(
             where,
-            "permissions.paths aceita só pastas específicas, absolutas ou começando por ~/, sem '..' "
-            "(nunca /, a raiz de uma unidade como C:\\, ~ nem a pasta pessoal inteira).",
+            "permissions.paths only accepts specific folders, absolute or starting with ~/, without '..' "
+            "(never /, the root of a drive such as C:\\, ~ or the whole home folder).",
         )
     if (
         not isinstance(project_write, list)
@@ -245,8 +245,8 @@ def validate_permissions(where: str, raw: object) -> dict:
     ):
         _fail(
             where,
-            f"permissions.project_write aceita só {', '.join(PROJECT_WRITE_AREAS)}, sem repetição "
-            "(a área do projeto em que o plugin pode gravar).",
+            f"permissions.project_write only accepts {', '.join(PROJECT_WRITE_AREAS)}, without repetition "
+            "(the area of the project that the plugin can write to).",
         )
     return {
         "network": list(network),
@@ -267,11 +267,11 @@ class _ListRule(NamedTuple):
 def _unique_strings(where, field, raw, rule):
     """Lista de textos únicos que casam com `rule.pattern`, com no máximo `rule.limit` itens."""
     if not isinstance(raw, list) or len(raw) > rule.limit:
-        _fail(where, f"{field} tem que ser uma lista com até {rule.limit} itens.")
+        _fail(where, f"{field} must be a list of up to {rule.limit} items.")
     if any(not isinstance(item, str) or not rule.pattern.fullmatch(item) for item in raw):
         _fail(where, f"{field}: {rule.hint}")
     if len(set(raw)) != len(raw):
-        _fail(where, f"{field} não pode ter itens repetidos.")
+        _fail(where, f"{field} cannot have repeated items.")
     return list(raw)
 
 
@@ -290,10 +290,10 @@ def validate_requires(where: str, raw: object) -> dict:
     `binaries` nomes de executável (nunca caminho), `runtimes` `{nome: faixa de versão}` e
     `services` nomes informativos (`postgres`)."""
     if not isinstance(raw, dict) or set(raw) - set(REQUIRES_KEYS):
-        _fail(where, f"requires só aceita {', '.join(REQUIRES_KEYS)}.")
+        _fail(where, f"requires only accepts {', '.join(REQUIRES_KEYS)}.")
     python = raw.get("python", [])
     if isinstance(python, list) and any(isinstance(req, str) and len(req) > REQUIREMENT_MAX_CHARS for req in python):
-        _fail(where, f"requires.python: cada requisito tem até {REQUIREMENT_MAX_CHARS} caracteres.")
+        _fail(where, f"requires.python: each requirement must have up to {REQUIREMENT_MAX_CHARS} characters.")
     python = _unique_strings(
         where,
         "requires.python",
@@ -301,17 +301,17 @@ def validate_requires(where: str, raw: object) -> dict:
         _ListRule(
             REQUIREMENT_RE,
             REQUIRES_LIST_MAX,
-            'use o nome da distribuição com extras e versão opcionais (ex.: "psycopg[binary]>=3.1"); '
-            "sem URL, caminho nem marcador de ambiente.",
+            'use the distribution name, with optional extras and version (example: "psycopg[binary]>=3.1"); '
+            "without a URL, a path or an environment marker.",
         ),
     )
     if len({requirement_name(req).lower() for req in python}) != len(python):
-        _fail(where, "requires.python não pode ter itens repetidos.")
+        _fail(where, "requires.python cannot have repeated items.")
     binaries = _unique_strings(
         where,
         "requires.binaries",
         raw.get("binaries", []),
-        _ListRule(BINARY_RE, REQUIRES_LIST_MAX, 'use só o nome do executável (ex.: "node"), nunca um caminho.'),
+        _ListRule(BINARY_RE, REQUIRES_LIST_MAX, 'use only the name of the executable (example: "node"), never a path.'),
     )
     runtimes = raw.get("runtimes", {})
     if (
@@ -322,14 +322,14 @@ def validate_requires(where: str, raw: object) -> dict:
     ):
         _fail(
             where,
-            f"requires.runtimes é um objeto {{nome: faixa}} com até {REQUIRES_LIST_MAX} itens "
-            '(ex.: {"node": ">=18"}).',
+            f"requires.runtimes must be an object {{name: range}} with up to {REQUIRES_LIST_MAX} items "
+            '(example: {"node": ">=18"}).',
         )
     services = _unique_strings(
         where,
         "requires.services",
         raw.get("services", []),
-        _ListRule(SERVICE_RE, SERVICES_MAX, 'use nomes curtos em minúsculas (ex.: "postgres").'),
+        _ListRule(SERVICE_RE, SERVICES_MAX, 'use short names in lowercase (example: "postgres").'),
     )
     return {"python": python, "binaries": binaries, "runtimes": dict(runtimes), "services": services}
 
@@ -343,7 +343,7 @@ def requirement_parts(req: str) -> tuple[str, str | None]:
     """`(nome, faixa ou None)` de um requisito já validado: `"psycopg[binary]>=3.1"` → `("psycopg", ">=3.1")`."""
     match = REQUIREMENT_RE.fullmatch(req)
     if match is None:
-        raise ManifestError(f"requisito inválido: {req!r}.")
+        raise ManifestError(f"the requirement {req!r} is not valid.")
     return match["name"], match["spec"]
 
 
@@ -355,7 +355,7 @@ def validate_platforms(where: str, raw: object) -> list[str]:
         or any(not isinstance(item, str) or item not in PLATFORMS for item in raw)
         or len(set(raw)) != len(raw)
     ):
-        _fail(where, f"platforms tem que ser uma lista não vazia, sem repetição, de: {', '.join(PLATFORMS)}.")
+        _fail(where, f"platforms must be a non-empty list, without repetition, of: {', '.join(PLATFORMS)}.")
     return [name for name in PLATFORMS if name in raw]
 
 
@@ -379,7 +379,7 @@ def _homepage(where, raw):
     if not ok:
         _fail(
             where,
-            f"homepage tem que ser uma URL https:// sem usuário nem senha, com até {HOMEPAGE_MAX_CHARS} caracteres.",
+            f"homepage must be an https:// URL without a user or password, of up to {HOMEPAGE_MAX_CHARS} characters.",
         )
     return raw
 
@@ -389,7 +389,7 @@ def validate_license(where: str, raw: object) -> str | None:
     if raw is None:
         return None
     if not isinstance(raw, str) or not LICENSE_RE.fullmatch(raw) or not raw.strip():
-        _fail(where, "license tem que ser um identificador SPDX (ex.: Apache-2.0), com até 128 caracteres.")
+        _fail(where, "license must be an SPDX identifier (example: Apache-2.0), of up to 128 characters.")
     return raw
 
 
@@ -397,21 +397,21 @@ def _author(where, raw):
     if raw is None:
         return None
     if not isinstance(raw, str) or not 0 < len(raw.strip()) <= AUTHOR_MAX_CHARS or not raw.isprintable():
-        _fail(where, f"author tem que ser texto, com até {AUTHOR_MAX_CHARS} caracteres.")
+        _fail(where, f"author must be text of up to {AUTHOR_MAX_CHARS} characters.")
     return raw.strip()
 
 
 def _optional_fields(where, raw):
     """Campos opcionais do topo, normalizados; `metadata` é conferido e descartado."""
     if "metadata" in raw and not isinstance(raw["metadata"], dict):
-        _fail(where, "metadata tem que ser um objeto JSON (o core não lê o conteúdo).")
+        _fail(where, "metadata must be a JSON object (the core does not read its content).")
     if raw.get("engines", {}) != {}:
         _fail(where, ENGINES_RETIRED)
     keywords = _unique_strings(
         where,
         "keywords",
         raw.get("keywords", []),
-        _ListRule(KEYWORD_RE, KEYWORDS_MAX, "use minúsculas, dígitos e hífen."),
+        _ListRule(KEYWORD_RE, KEYWORDS_MAX, "use lowercase letters, numbers and hyphens."),
     )
     platforms = raw.get("platforms")
     return {
@@ -427,7 +427,11 @@ def _optional_fields(where, raw):
 def _identity(folder, raw, official):
     ident = raw.get("id")
     if not isinstance(ident, str) or not NAME_RE.fullmatch(ident) or ident == CORE:
-        _fail(folder.name, "id inválido; use 2–32 caracteres a-z, 0-9 e _, começando por letra (e diferente de core).")
+        _fail(
+            folder.name,
+            "the id is not valid; use 2–32 characters a-z, 0-9 and _, starting with a letter "
+            "(and different from core).",
+        )
     if ident in RESERVED_IDS or (official_claim(ident) and not official):
         _fail(folder.name, reserved_id_message(ident))
     return ident
@@ -436,24 +440,26 @@ def _identity(folder, raw, official):
 def reserved_id_message(ident):
     """Frase que recusa um id reservado do getbrolls ou de plugin oficial, listando os reservados."""
     if ident in OFFICIAL_IDS:
-        return f'id "{ident}" é reservado para plugin oficial do getbrolls ({", ".join(OFFICIAL_IDS)}): escolha outro.'
+        return (
+            f'id "{ident}" is reserved for official getbrolls plugins ({", ".join(OFFICIAL_IDS)}): choose another one.'
+        )
     if official := official_claim(ident):
         return (
-            f'id "{ident}" usa o prefixo "{official}_", reservado para plugin oficial do getbrolls '
-            f"({', '.join(OFFICIAL_IDS)}): escolha outro."
+            f'id "{ident}" uses the prefix "{official}_", reserved for official getbrolls plugins '
+            f"({', '.join(OFFICIAL_IDS)}): choose another one."
         )
-    return f'id "{ident}" é reservado do getbrolls ({", ".join(RESERVED_IDS)}): escolha outro.'
+    return f'id "{ident}" is reserved by getbrolls ({", ".join(RESERVED_IDS)}): choose another one.'
 
 
 def _basic_fields(ident, raw):
     if not isinstance(raw.get("name"), str) or not 0 < len(raw["name"].strip()) <= NAME_MAX_CHARS:
-        _fail(ident, "name é obrigatório, com até 80 caracteres.")
+        _fail(ident, "name is required, with up to 80 characters.")
     if not isinstance(raw.get("version"), str) or not VERSION_RE.fullmatch(raw["version"]):
-        _fail(ident, "version tem que ser X.Y.Z.")
+        _fail(ident, "version must be X.Y.Z.")
     if type(raw.get("sdk_api")) is not int:
-        _fail(ident, "sdk_api tem que ser um inteiro.")
+        _fail(ident, "sdk_api must be a whole number.")
     if not isinstance(raw.get("requires_getbrolls"), str):
-        _fail(ident, f'requires_getbrolls é obrigatório (ex.: "{RANGE_EXAMPLE}").')
+        _fail(ident, f'requires_getbrolls is required (example: "{RANGE_EXAMPLE}").')
     satisfies(__version__, raw["requires_getbrolls"])
 
 
@@ -461,7 +467,7 @@ def _entry_field(folder, ident, raw):
     entry = raw.get("entry")
     # lenient: beside the manifest that strict_is_file just read
     if not isinstance(entry, str) or not ENTRY_RE.fullmatch(entry) or not (folder / entry).is_file():
-        _fail(ident, "entry tem que ser um arquivo .py na raiz da pasta do plugin.")
+        _fail(ident, "entry must be a .py file at the root of the plugin folder.")
     return entry
 
 
@@ -470,7 +476,7 @@ def _description(ident, raw):
     if value is None:
         return None
     if not isinstance(value, str) or len(value.strip()) > DESCRIPTION_MAX_CHARS:
-        _fail(ident, "description tem que ser texto, com até 500 caracteres.")
+        _fail(ident, "description must be text of up to 500 characters.")
     return value
 
 
@@ -503,20 +509,20 @@ def _no_constant(name):
 
 def _load_json(folder_name, path):
     if path.stat().st_size > MANIFEST_MAX_BYTES:
-        _fail(folder_name, f"{MANIFEST_NAME} passa de {MANIFEST_MAX_BYTES // 1024} KB.")
+        _fail(folder_name, f"{MANIFEST_NAME} is over the limit of {MANIFEST_MAX_BYTES // 1024} KB.")
     data = path.read_bytes()[: MANIFEST_MAX_BYTES + 1]
     if data.startswith(b"\xef\xbb\xbf"):
-        _fail(folder_name, f"{MANIFEST_NAME} começa com BOM; salve o arquivo em UTF-8 sem BOM.")
+        _fail(folder_name, f"{MANIFEST_NAME} starts with a BOM; save the file as UTF-8 without a BOM.")
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
     except _ConstantError as exc:
-        _fail(folder_name, f"{MANIFEST_NAME} tem {exc.args[0]}, que não é JSON válido.")
+        _fail(folder_name, f"{MANIFEST_NAME} has {exc.args[0]}, which is not valid JSON.")
     except _RepeatedKeyError as exc:
-        _fail(folder_name, f"{MANIFEST_NAME} tem chave repetida {exc.args[0]!r}; cada chave só pode aparecer uma vez.")
+        _fail(folder_name, f"{MANIFEST_NAME} has the repeated key {exc.args[0]!r}; each key can appear only once.")
     except (ValueError, UnicodeDecodeError):
-        _fail(folder_name, f"{MANIFEST_NAME} não é JSON válido em UTF-8.")
+        _fail(folder_name, f"{MANIFEST_NAME} is not valid JSON in UTF-8.")
     except (RecursionError, MemoryError):
-        _fail(folder_name, f"{MANIFEST_NAME} tem aninhamento fundo demais.")
+        _fail(folder_name, f"{MANIFEST_NAME} has too many levels of nesting.")
 
 
 def read_manifest(folder: Path, require_folder_match: bool = True, *, official: bool = False) -> dict:
@@ -528,21 +534,21 @@ def read_manifest(folder: Path, require_folder_match: bool = True, *, official: 
     `contributes.environments`, que toda outra origem recusa."""
     path = folder / MANIFEST_NAME
     if not _paths.strict_is_file(path):
-        _fail(folder.name, f"{MANIFEST_NAME} não encontrado.")
+        _fail(folder.name, f"{MANIFEST_NAME} not found.")
     raw = _load_json(folder.name, path)
     if not isinstance(raw, dict):
-        _fail(folder.name, "o manifesto tem que ser um objeto JSON.")
+        _fail(folder.name, "the manifest must be a JSON object.")
     unknown = set(raw) - TOP_LEVEL
     if unknown:
-        _fail(folder.name, f"campo desconhecido no manifesto: {', '.join(sorted(unknown))}.")
+        _fail(folder.name, f"unknown field in the manifest: {', '.join(sorted(unknown))}.")
     ident = _identity(folder, raw, official)
     if require_folder_match and folder.name != ident:
-        _fail(folder.name, f"a pasta tem que se chamar {ident}, igual ao id.")
+        _fail(folder.name, f"the folder must be named {ident}, the same as the id.")
     _basic_fields(ident, raw)
     entry = _entry_field(folder, ident, raw)
     for field in FUTURE_FIELDS:
         if raw.get(field, {}) != {}:
-            _fail(ident, f"{field} ainda não é suportado nesta versão do SDK.")
+            _fail(ident, f"{field} is not supported yet in this version of the SDK.")
     optional = _optional_fields(ident, raw)
     permissions = validate_permissions(ident, raw.get("permissions", {}))
     _check_schema(ident, raw)
@@ -575,7 +581,7 @@ def _check_schema(ident, raw):
     except DataRootError as exc:
         _fail(ident, str(exc))
     if problems:
-        _fail(ident, "fora do formato do manifesto: " + "; ".join(problems[:3]) + ".")
+        _fail(ident, "it does not match the manifest format: " + "; ".join(problems[:3]) + ".")
 
 
 def _as_tuple(text):
@@ -587,7 +593,7 @@ def _clauses(spec):
     """`[(operador, versão em tupla)]` de `spec`; spec inválida vira `ManifestError`."""
     parsed = [CLAUSE_RE.fullmatch(clause) for clause in spec.split(",")]
     if any(m is None for m in parsed):
-        raise ManifestError(f'requires_getbrolls inválido: {spec!r}; use cláusulas como "{RANGE_EXAMPLE}".')
+        raise ManifestError(f'requires_getbrolls is not valid: {spec!r}; use clauses such as "{RANGE_EXAMPLE}".')
     return [(m[1], _as_tuple(m[2])) for m in parsed if m]
 
 
@@ -617,8 +623,8 @@ def line_problem(spec: str) -> str | None:
     if closed:
         return None
     return (
-        f"requires_getbrolls {spec} aceita uma linha mais nova do que esta versão do getbrolls ({__version__}) "
-        f'suporta; o plugin precisa fechar a faixa até "<{LINE_CEILING}" (ex.: "{RANGE_EXAMPLE}").'
+        f"requires_getbrolls {spec} accepts a newer line than this version of getbrolls ({__version__}) supports; "
+        f'the plugin must limit the range to "<{LINE_CEILING}" (example: "{RANGE_EXAMPLE}").'
     )
 
 
@@ -627,13 +633,15 @@ def compatibility_problem(manifest: dict, version: str = __version__) -> str | N
 
     A linha (`line_problem`) vale para a versão instalada, não para `version`."""
     if manifest["sdk_api"] != SDK_API:
-        return f"sdk_api {manifest['sdk_api']} não é suportado; esta versão do getbrolls fala sdk_api {SDK_API}."
+        return (
+            f"sdk_api {manifest['sdk_api']} is not supported; this version of getbrolls works with sdk_api {SDK_API}."
+        )
     beyond = line_problem(manifest["requires_getbrolls"])
     if beyond:
         return beyond
     if not satisfies(version, manifest["requires_getbrolls"]):
-        return f"exige getbrolls {manifest['requires_getbrolls']}; instalado: {version}."
+        return f"needs getbrolls {manifest['requires_getbrolls']}; installed: {version}."
     platforms = manifest.get("platforms")
     if platforms is not None and current_platform() not in platforms:
-        return f"platforms {', '.join(platforms)}: não roda neste sistema ({current_platform()})."
+        return f"platforms {', '.join(platforms)}: does not run on this system ({current_platform()})."
     return None

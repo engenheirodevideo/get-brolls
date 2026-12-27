@@ -277,7 +277,7 @@ class InvalidTargetError(ProviderError):
 
 def _refuse_target(host):
     logs.event(_logger, logging.WARNING, "request_refused", host=host or "-", reason="invalid_target")
-    return InvalidTargetError("HTTPS público obrigatório")
+    return InvalidTargetError("Public HTTPS is required")
 
 
 def _network_url(url):
@@ -292,7 +292,7 @@ def _network_url(url):
 
 
 # Texto da recusa de destino privado/local; `providers` o troca por uma frase sobre o link.
-PRIVATE_DESTINATION = "Destino de rede não permitido"
+PRIVATE_DESTINATION = "Network destination not allowed"
 
 
 def _safe_network(url):
@@ -304,7 +304,7 @@ def _safe_network(url):
         raise _refuse_target(p.hostname) from None
     except OSError:
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="dns_resolution_failed")
-        raise ProviderError("Falha ao resolver provedor") from None
+        raise ProviderError("Could not resolve the address of the source") from None
     if not addresses or any(not public_address(row[4][0]) for row in addresses):
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="private_address")
         raise ProviderError(PRIVATE_DESTINATION)
@@ -344,7 +344,7 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
                 except BaseException:
                     sock.close()
                     raise
-            raise last_error or OSError("Nenhum endereço público disponível")
+            raise last_error or OSError("No public address available")
 
         def connection(host, **kwargs):
             # effect-exempt: connection of the pinned opener; get_json and download log it (net.get/download)
@@ -377,8 +377,8 @@ def _opener():
 PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
 HINT_VARIABLES = ("HTTPS_PROXY", "ALL_PROXY")
 PROXY_HINT = (
-    "curl e yt-dlp usam o proxy do ambiente nas transferências HTTPS; o navegador segue o proxy do sistema, não o do "
-    "ambiente; o transporte HTTP interno conecta direto"
+    "curl and yt-dlp use the proxy from the environment for HTTPS transfers; the browser follows the system proxy, "
+    "not the one in the environment; the internal HTTP transport connects directly"
 )
 
 
@@ -412,7 +412,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     # Legado: assinatura fixa de `HTTPRedirectHandler.redirect_request` (corpo idêntico ao código anterior à 2.6.0).
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ARG002, PLR0913, PLR0917
         logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(req.full_url), reason="redirect_refused")
-        raise ProviderError("Redirecionamento de API não permitido")
+        raise ProviderError("API redirect not allowed")
 
 
 _EMBEDDED_URL = re.compile(r"(?i)https?://[^\s\"'<>]+")
@@ -448,7 +448,7 @@ def _scrub(value, keep_signed=False, strict=False):
         return public_url(value, allow_signed=keep_signed, strict=strict)
     if strict and not keep_signed:
         return _EMBEDDED_URL.sub(
-            lambda m: m.group(0) if public_url(m.group(0), strict=True) else "[URL omitida]", value
+            lambda m: m.group(0) if public_url(m.group(0), strict=True) else "[URL omitted]", value
         )
     return value
 
@@ -496,7 +496,8 @@ def _get_json_from_cache(cache_path, cache_ttl, host):
     except (ValueError, OSError) as error:
         record_warning(
             "CACHE_UNAVAILABLE",
-            f"Cache local ilegível ({type(error).__name__}); ignorado, buscando na fonte.",
+            f"The local cache is not readable ({type(error).__name__}). "
+            "It was ignored, and the source is asked instead.",
         )
         return _NO_CACHE
     logs.event(
@@ -555,7 +556,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
     not incidental complexity.
     """
     if keep_signed and cache_ttl:
-        raise ProviderError("keep_signed exige cache desligado (cache_ttl=0): URL assinada não vai para o disco.")
+        raise ProviderError("keep_signed needs the cache off (cache_ttl=0): a signed URL is not written to disk.")
     quiet_errors = quiet_errors or keep_signed
     _network_url(url)
     if params:
@@ -580,7 +581,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
             with effects.op("net.get", url) as fetching, opener.open(request, timeout=30) as response:
                 raw = response.read(8 * 1024 * 1024 + 1)
                 if len(raw) > 8 * 1024 * 1024:
-                    raise ProviderError("Resposta excede limite de 8 MB")
+                    raise ProviderError("The response is over the limit of 8 MB")
                 status_code = getattr(response, "status", None)
                 raw_len = len(raw)
                 fetching.set(bytes=raw_len)
@@ -617,7 +618,8 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                     attempt=attempt + 1,
                 )
                 raise ProviderError(
-                    f"Autenticação/permissão ou quota recusada pelo provedor (HTTP {code}){suffix}"
+                    "The source refused the request because of authentication, "
+                    f"permission or quota (HTTP {code}){suffix}"
                 ) from None
             if code == 429:  # noqa: PLR2004 - HTTP 429 Too Many Requests
                 # Honour a short Retry-After once; never sleep past the CLI budget.
@@ -643,9 +645,9 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                 )
                 if wait is not None:
                     raise ProviderError(
-                        f"Quota atingida (HTTP 429); o provedor pede {wait} s de espera antes de repetir"
+                        f"Quota reached (HTTP 429); the source asks you to wait {wait} s before you try again"
                     ) from None
-                raise ProviderError("Quota atingida (HTTP 429); aguarde o limite do provedor") from None
+                raise ProviderError("Quota reached (HTTP 429); wait for the source's limit to pass") from None
             # 500: first of the provider-side 5xx statuses
             if code < 500 or attempt == LAST_ATTEMPT_INDEX:  # noqa: PLR2004
                 logs.event(
@@ -660,7 +662,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                     cache=cache_mode,
                     attempt=attempt + 1,
                 )
-                raise ProviderError(f"Provedor retornou HTTP {code}{suffix}") from None
+                raise ProviderError(f"The source returned HTTP {code}{suffix}") from None
             logs.event(
                 _logger,
                 logging.WARNING,
@@ -688,7 +690,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                     attempt=attempt + 1,
                 )
                 raise ProviderError(
-                    f"Provedor indisponível após três tentativas ({_transport_detail(error, quiet_errors)})"
+                    f"The source is not available after three attempts ({_transport_detail(error, quiet_errors)})"
                 ) from None
             logs.event(
                 _logger,
@@ -714,12 +716,12 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                 cache=cache_mode,
                 attempt=attempt + 1,
             )
-            raise ProviderError("Resposta JSON inválida do provedor") from None
+            raise ProviderError("The JSON response of the source is not valid") from None
         time.sleep(0.5 * (2**attempt))
     if data is None:
         # Defensive: every branch above should already raise before the loop is exhausted;
         # this guards against a future edit silently turning that into a bare None return.
-        raise ProviderError("Provedor não respondeu com dados válidos após as tentativas.")
+        raise ProviderError("The source did not answer with valid data after the attempts.")
     logs.event(
         _logger,
         logging.INFO,
@@ -797,7 +799,7 @@ def _download_write_body(response, output, target, max_bytes, too_big):
             output.write(chunk)
         except OSError as error:
             raise ProviderError(
-                f"Falha ao gravar arquivo (errno {error.errno}): {labels.shown(error.filename or target)}"
+                f"Could not write the file (errno {error.errno}): {labels.shown(error.filename or target)}"
             ) from error
     return received
 
@@ -816,14 +818,14 @@ def download(  # noqa: C901, PLR0912, PLR0915
     """
     if not public_url(url, allow_signed=allow_signed):
         logs.event(_logger, logging.WARNING, "request_refused", host=_host_of(url), reason="not_public_url")
-        raise ProviderError("URL de mídia pública sem credenciais obrigatória")
+        raise ProviderError("A public media URL without credentials is required")
     host = _host_of(url)
     # Defensive for every host, not only NASA: a path with a space (or any other
     # character outside RFC 3986) would otherwise reach http.client and be refused.
     url = encoded_url(url)
     target = Path(target)
     if max_bytes <= 0:
-        raise ProviderError("Limite de bytes inválido")
+        raise ProviderError("The byte limit is not valid")
 
     def too_big(size=None):
         """Diz o tamanho e o teto, em MB, e o que fazer — não manda ler RULES.md.
@@ -833,12 +835,12 @@ def download(  # noqa: C901, PLR0912, PLR0915
         existe lá, e a mensagem não dizia nem quanto o arquivo tinha.
         """
         cap = max_bytes / (1024 * 1024)
-        actual = f"{size / (1024 * 1024):.1f} MB" if size else "tamanho acima do teto"
+        actual = f"{size / (1024 * 1024):.1f} MB" if size else "over the limit"
         logs.event(_logger, logging.WARNING, "download_aborted", host=host, reason="size_cap", limit_mb=round(cap))
         return DownloadTooLargeError(
-            f"Mídia excede limite de download: o arquivo tem {actual} e o teto desta "
-            f"coleta é {cap:.0f} MB. Escolha um trecho menor com `preview --start` e `--end` "
-            "antes do `fetch`, ou use uma variante de resolução mais baixa da mesma fonte."
+            f"The media is over the download limit: the file size is {actual} and the limit of this "
+            f"collection is {cap:.0f} MB. Choose a shorter range with `preview --start` and `--end` "
+            "before `fetch`, or use a lower resolution variant of the same source."
         )
 
     created = False
@@ -862,16 +864,16 @@ def download(  # noqa: C901, PLR0912, PLR0915
                 output = target.open("xb")
             except OSError as error:
                 raise ProviderError(
-                    f"Falha ao gravar arquivo (errno {error.errno}): {labels.shown(error.filename or target)}"
+                    f"Could not write the file (errno {error.errno}): {labels.shown(error.filename or target)}"
                 ) from error
             with output:
                 created = True
                 received_bytes = _download_write_body(response, output, target, max_bytes, too_big)
                 fetching.set(bytes=received_bytes)
                 if not received_bytes:
-                    raise ProviderError("Mídia vazia")
+                    raise ProviderError("The media is empty")
                 if length and received_bytes != int(length):
-                    raise ProviderError("Download incompleto")
+                    raise ProviderError("The download is incomplete")
         success = True
         logs.event(
             _logger,
@@ -912,7 +914,7 @@ def download(  # noqa: C901, PLR0912, PLR0915
             cache="off",
             attempt=1,
         )
-        raise ProviderError(f"Provedor retornou HTTP {error.code} ao baixar mídia{suffix}") from None
+        raise ProviderError(f"The source returned HTTP {error.code} for the media download{suffix}") from None
     except (urllib.error.URLError, TimeoutError) as error:
         reason = getattr(error, "reason", None) or error
         logs.event(
@@ -927,7 +929,7 @@ def download(  # noqa: C901, PLR0912, PLR0915
             cache="off",
             attempt=1,
         )
-        raise ProviderError(f"Falha de rede ao baixar mídia ({type(error).__name__}: {reason})") from None
+        raise ProviderError(f"Network failure while downloading the media ({type(error).__name__}: {reason})") from None
     except ValueError as error:
         logs.event(
             _logger,
@@ -952,7 +954,7 @@ def download(  # noqa: C901, PLR0912, PLR0915
             header_error = type(error).__name__
         else:
             raise ProviderError(
-                f"Não foi possível obter o arquivo público ({type(error).__name__}: {redact(str(error))})"
+                f"Could not get the public file ({type(error).__name__}: {redact(str(error))})"
             ) from error
     except (http.client.HTTPException, OSError) as error:
         # Only real transport/IO failures land here (broken connections, TLS errors...).
@@ -971,9 +973,7 @@ def download(  # noqa: C901, PLR0912, PLR0915
             cache="off",
             attempt=1,
         )
-        raise ProviderError(
-            f"Não foi possível obter o arquivo público ({type(error).__name__}: {redact(str(error))})"
-        ) from error
+        raise ProviderError(f"Could not get the public file ({type(error).__name__}: {redact(str(error))})") from error
     finally:
         # Runs for any exception, including BaseException (e.g. KeyboardInterrupt), which the
         # except clauses above deliberately do not catch.
@@ -983,5 +983,5 @@ def download(  # noqa: C901, PLR0912, PLR0915
         # Raised only here, after the try/except/finally above has fully exited: no
         # exception is "in flight" at this point, so `__context__` is None too, not
         # just `__cause__` — see the comment on the `except ValueError` branch.
-        raise ProviderError(f"Falha ao enviar cabeçalhos ao provedor ({header_error})") from None
+        raise ProviderError(f"Could not send the headers to the source ({header_error})") from None
     return target

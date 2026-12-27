@@ -25,21 +25,21 @@ def load_references(root):
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"{REFERENCES_FILE} é incompatível: esperado um objeto JSON."
+            f"{REFERENCES_FILE} is not compatible: it must be a JSON object."
         )
     versioning.read_version(data, REFERENCES_FILE, schemas.version("references"))
     if jsonschema.errors(data, schemas.load("references")):
-        raise ValueError(f"{REFERENCES_FILE} é incompatível: o formato não segue o schema `references`.")
+        raise ValueError(f"{REFERENCES_FILE} is not compatible: it does not match the schema `references`.")
     return data
 
 
 def remember(ledger, c, decision, reason, by):
     if not reason.strip() or not by.strip():
-        raise ValueError("Referência exige motivo e responsável.")
+        raise ValueError("A reference needs a reason and the person responsible.")
     if decision == "approved" and (
         c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c)
     ):
-        raise ValueError("Aprove este insert antes de guardá-lo como referência positiva.")
+        raise ValueError("Approve this shot before you keep it as a positive reference.")
     path = ledger.root / REFERENCES_FILE
     data = versioning.stamp(load_references(ledger.root), schemas.version("references"))
     entry = {

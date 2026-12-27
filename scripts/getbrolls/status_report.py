@@ -34,7 +34,7 @@ def status_journal(root):
         return {
             "events": len(lines),
             "last": None,
-            "error": "events.jsonl contém JSON inválido no último registro. Preserve o histórico e restaure o log.",
+            "error": "The last record of events.jsonl is not valid JSON. Keep the history and restore the log.",
         }
     return {"events": len(lines), "last": last}
 
@@ -50,7 +50,7 @@ def status_references(root):
         data = None
     items = data.get("items") if isinstance(data, dict) else None
     if not isinstance(items, list):
-        return 0, ("references.json inválido ou incompatível. Preserve o arquivo e restaure uma cópia válida.")
+        return 0, ("references.json is not valid or not compatible. Keep the file and restore a valid copy.")
     return len(items), None
 
 
@@ -89,10 +89,10 @@ def blocked_entries(beats):
 def retired_beat_message(shot):
     """Frase de recusa para um beat aposentado pelo roteiro, igual em search, resolve e brief."""
     return (
-        f'O beat "{shot}" foi aposentado pelo roteiro ("retired": true no BRIEF.md): a cena '
-        "saiu do ROTEIRO.md, então não busco material para ele. Se a cena voltou, ajuste o "
-        "ROTEIRO.md e rode `roteiro --action sync --project PROJETO`; `status --project PROJETO` "
-        "mostra os beats ativos."
+        f'The beat "{shot}" was retired by the script ("retired": true in BRIEF.md): the scene '
+        "left ROTEIRO.md, so there is no footage to look for. If the scene came back, update "
+        "ROTEIRO.md and run `roteiro --action sync --project PROJECT`; `status --project PROJECT` "
+        "shows the active beats."
     )
 
 
@@ -377,22 +377,22 @@ def deliver_report(ledger, rules, dry_run=False):
         conflicts=conflicts,
         dry_run=bool(dry_run),
     )
-    verb = "Organizaria" if dry_run else "Organizei"
+    verb = "Would organize" if dry_run else "Organized"
     beats = len({item["beat"] for item in report["items"]})
     line = (
-        f"{verb} {_count(len(report['items']), 'trecho', 'trechos')} em "
-        + _count(beats, "pasta", "pastas")
-        + f" dentro de {labels.shown(report['delivery'])}."
+        f"{verb} {_count(len(report['items']), 'clip', 'clips')} in "
+        + _count(beats, "folder", "folders")
+        + f" inside {labels.shown(report['delivery'])}."
     )
     if report["removed"]:
-        line += " " + _count(len(report["removed"]), "link órfão removido", "links órfãos removidos") + "."
+        line += " " + _count(len(report["removed"]), "orphan link removed", "orphan links removed") + "."
     if report["kept"]:
-        line += " Deixei intocado o que você criou lá: " + ", ".join(report["kept"]) + "."
+        line += " What you created there was left untouched: " + ", ".join(report["kept"]) + "."
     if conflicts:
         line += (
             " "
-            + _count(conflicts, "conflito faria", "conflitos fariam")
-            + " a entrega de verdade falhar (veja `conflicts`)."
+            + _count(conflicts, "conflict would make", "conflicts would make")
+            + " the real delivery fail (see `conflicts`)."
         )
     # Mesma escada de `status` e `brief`: a pessoa ouve a mesma frase em qualquer comando.
     return {"summary": {"line": line, "next": _flow_next(ledger, rules)}, **report}
@@ -411,9 +411,9 @@ def _delivery_next(ledger, rules):
     pending = sum(1 for c in items if STAGE_TESTS["pending"](c))
     if delivered and pending:
         return (
-            f"Entrega pronta ({_count(delivered, 'trecho', 'trechos')}). "
-            f"Há {_count(pending, 'prévia', 'prévias')} sem decisão no projeto — "
-            "decida ou rejeite."
+            f"The delivery is ready ({_count(delivered, 'clip', 'clips')}). "
+            f"The project has {_count(pending, 'preview', 'previews')} without a decision: "
+            "decide or reject."
         )
     return _flow_next(ledger, rules)
 
@@ -547,12 +547,12 @@ def _status_summary(ctx, queue, review_page, brief):
     ledger, rules, counts, format_pending = ctx.ledger, ctx.rules, ctx.counts, ctx.format_pending
     line = _status_line({"counts": counts})
     if brief and brief.get("roteiro_no_broll"):
-        line += f" Sem beats ativos: {ROTEIRO_NO_BROLL}."
+        line += f" No active beats: {ROTEIRO_NO_BROLL}."
     if ledger.recovered:
-        line += " Há uma gravação interrompida pendente; o próximo comando de escrita a concluirá."
+        line += " There is an interrupted write in this project; the next command that writes will finish it."
     if queue and queue.get("error"):
         # queue.hint devolveu {"error": ...} (queue.json inválido/OSError): não some do resumo.
-        line += f" Fila indisponível: {queue['error']}"
+        line += f" The queue is not available: {queue['error']}"
     elif queue and queue.get("line"):
         # Uma linha da fila social, lida sem gravar: contagens e próximo horário permitido.
         line += " " + queue["line"]

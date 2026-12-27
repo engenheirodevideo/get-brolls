@@ -11,7 +11,7 @@ from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys
 
 from getbrolls import _paths, rules
 
-OLD_MESSAGE = 'Em RULES.md, "version" tem que ser o número 1. Ajuste essa linha.'
+OLD_MESSAGE = 'In RULES.md, "version" must be the number 1. Fix that line.'
 
 
 def write_block(path, data):
@@ -53,7 +53,7 @@ class RulesVersionTests(unittest.TestCase):
         self.assertEqual(1, self.load(version=1, schema_version=2)["version"])
 
     def test_newer_version_uses_the_standard_phrase(self):
-        with self.assertRaisesRegex(ValueError, "RULES.md foi gravado por uma versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "RULES.md was written by a newer version of getbrolls"):
             self.load(version=2)
 
     def test_wrong_type_keeps_the_old_message_byte_for_byte(self):

@@ -49,8 +49,8 @@ def empty_index():
 
 
 OFF_NOTE = (
-    "Biblioteca desligada por GB_LIBRARY=off: nada foi lido nem gravado em "
-    "~/.getbrolls/library. Apague a variável para voltar a usá-la."
+    "The library is turned off by GB_LIBRARY=off: nothing was read from or written to "
+    "~/.getbrolls/library. Delete the variable to use it again."
 )
 
 
@@ -103,7 +103,7 @@ def project_client(project):
         if declared is None and _roteiro_names_a_client(Path(project)):
             return (
                 None,
-                'o "cliente" do ROTEIRO.md não é um slug válido; rode `roteiro --action check --project PROJETO`',
+                'the "cliente" of ROTEIRO.md is not a valid slug; run `roteiro --action check --project PROJECT`',
             )
     else:
         declared = found.doc.get("client")
@@ -118,8 +118,8 @@ def _recording_client(project):
     client, problem = project_client(project)
     if problem:
         raise ValueError(
-            f"O cliente deste projeto não pôde ser lido do project.json ou do ROTEIRO.md ({problem}). Conserte-o "
-            "antes de guardar na biblioteca: sem ele não há como saber de qual cliente é a entrada."
+            f"The client of this project could not be read from project.json or ROTEIRO.md ({problem}). Fix it "
+            "before you save to the library: without it there is no way to know which client the entry belongs to."
         )
     return client
 
@@ -152,15 +152,15 @@ def load_index():
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
             # Pasta ou FIFO no lugar do índice é E/S (IO_ERROR), como a leitura direta respondia: nada de apagar.
-            raise OSError(errno.EINVAL, "não é um arquivo comum", str(path)) from None
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         raise ValueError(
-            f"{labels.shown(path)} está com JSON inválido. Preserve o arquivo e conserte-o, ou "
-            "apague-o para começar uma biblioteca nova; nenhum projeto depende dele."
+            f"{labels.shown(path)} is not valid JSON. Keep the file and fix it, or "
+            "delete it to start a new library; no project depends on it."
         ) from None
     current = schemas.version("library_index")
     invalid = (
-        f"{labels.shown(path)} não é uma biblioteca da versão {current}. Preserve o "
-        "arquivo e conserte-o, ou apague-o para começar uma biblioteca nova."
+        f"{labels.shown(path)} is not a library of version {current}. Keep the "
+        "file and fix it, or delete it to start a new library."
     )
     if not isinstance(data, dict):
         raise ValueError(invalid)  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
@@ -388,8 +388,8 @@ def _locked():
                 timeout=True,
             )
             raise LockedError(
-                f"{labels.shown(path)} está travado há tempo demais por outro getbrolls. "
-                f"Espere a outra execução terminar ou apague esse arquivo.{_locked_detail(blocked, aside)}"
+                f"{labels.shown(path)} has been locked for too long by another getbrolls. "
+                f"Wait for the other run to finish or delete that file.{_locked_detail(blocked, aside)}"
             ) from None
         time.sleep(0.02)
     logs.event(
@@ -411,8 +411,8 @@ def _locked_detail(blocked, aside):
     if blocked is None:
         return ""
     if aside:
-        return f" A trava de outra execução não pôde voltar ao lugar: {labels.reason(blocked)}."
-    return f" Não foi possível remover a trava velha: {labels.reason(blocked)}."
+        return f" The lock of another run could not be put back: {labels.reason(blocked)}."
+    return f" Could not remove the old lock: {labels.reason(blocked)}."
 
 
 def _update(mutate):
@@ -460,12 +460,12 @@ def learn_query(  # noqa: PLR0913 - the four fields of a search record, `auto`, 
     """Registra que uma busca acertou ou não numa fonte (sob o cliente do projeto, se ele tiver um)."""
     query = _clean_query(query)
     if not query:
-        raise ValueError("Informe a busca real em --query.")
+        raise ValueError("Give the real search text in --query.")
     if outcome not in ("hit", "miss"):
-        raise ValueError("--outcome aceita hit ou miss.")
+        raise ValueError("--outcome accepts hit or miss.")
     provider = (provider or "").strip()
     if not provider:
-        raise ValueError("Informe a fonte em --provider.")
+        raise ValueError("Give the source in --provider.")
     if not enabled():
         result = _off(entry=None)
         logs.event(_log, logging.INFO, "library", action="learn", entries=0, disabled=True)
@@ -529,7 +529,7 @@ def learn_preference(text, by=None, project=None):
     """Guarda uma preferência editorial dita por uma pessoa (sob o cliente do projeto, se ele tiver um)."""
     text = (text or "").strip()
     if len(text) < 5:  # noqa: PLR2004 - matches the "pelo menos 5 caracteres" message below
-        raise ValueError("Escreva a preferência como ela foi dita, com pelo menos 5 caracteres.")
+        raise ValueError("Write the preference the way it was said, with at least 5 characters.")
     if not enabled():
         result = _off(entry=None)
         logs.event(_log, logging.INFO, "library", action="learn", entries=0, disabled=True)
@@ -568,9 +568,9 @@ def learn_from_candidate(project, ident, shot=None):
     references = [r for r in items if r.get("id") == ident]
     if not references:
         raise ValueError(
-            "Este candidato ainda não tem decisão registrada na memória do projeto. "
-            "Rode `remember --candidate " + ident + " --decision approved --reason "
-            '"…" --by NOME --project PROJETO` (ou `--decision rejected`) antes de guardá-lo na biblioteca.'
+            "This candidate has no decision recorded in the project memory yet. "
+            "Run `remember --candidate " + ident + " --decision approved --reason "
+            '"…" --by NAME --project PROJECT` (or `--decision rejected`) before you save it to the library.'
         )
     reference = references[-1]
     if not enabled():
@@ -655,7 +655,7 @@ def search(term, limit=5, project=None):
     """
     term = (term or "").strip()
     if not term:
-        raise ValueError("Informe o que procurar em --search.")
+        raise ValueError("Give the text to search for in --search.")
     # Um project.json ilegível lê como contexto da própria pessoa: o que é de cliente fica escondido.
     client = project_client(project)[0]
     if not enabled():
@@ -740,8 +740,8 @@ def hints(query, limit=5, project=None):
 
         record_warning(
             "LIBRARY_INDEX_UNREADABLE",
-            f"Biblioteca de aprendizados ({labels.shown(index_path())}) não pôde ser lida; pistas ignoradas nesta "
-            f"busca: {labels.reason(error)}",
+            f"The learning library ({labels.shown(index_path())}) could not be read; its hints are ignored in this "
+            f"search: {labels.reason(error)}",
         )
         return []
     out = [

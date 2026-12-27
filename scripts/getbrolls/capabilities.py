@@ -141,7 +141,7 @@ def describe(parser):
         "version": __version__,
         "prog": parser.prog,
         "invocation": _invocation(),
-        "output": {"stdout": "JSON do resultado", "stderr": "JSON do erro, com error_code"},
+        "output": {"stdout": "JSON of the result", "stderr": "JSON of the error, with error_code"},
         "global_options": [_option(a) for a in _described_actions(parser) if a.option_strings],
         "commands": [_command(name, subparsers[name]) for name in sorted(subparsers)],
         "exit_codes": [

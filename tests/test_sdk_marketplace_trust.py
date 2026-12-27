@@ -24,7 +24,7 @@ from getbrolls.sdk import install as install_mod
 from getbrolls.sdk import marketplace
 from getbrolls.sdk import marketplace_install as mki
 
-NOT_VERIFIED = "declarado pelo marketplace, não verificado"
+NOT_VERIFIED = "declared by the marketplace, not verified"
 
 
 class TierTests(MarketInstallCase):
@@ -48,7 +48,7 @@ class TierTests(MarketInstallCase):
     def test_a_spoofed_official_tier_is_shown_as_declared(self):
         repo = self.official_named()
         added = marketplace.add(str(repo))
-        self.assertTrue(any("oficial" in warning for warning in added["warnings"]))
+        self.assertTrue(any("not an official index" in warning for warning in added["warnings"]))
         self.assertFalse(added["marketplace"]["official"])
         row = marketplace.search("demo")["results"][0]
         self.assertEqual(("official", False, NOT_VERIFIED), (row["tier"], row["tier_verified"], row["tier_note"]))
@@ -56,8 +56,8 @@ class TierTests(MarketInstallCase):
         block = preview["marketplace"]
         self.assertEqual(("official", False, NOT_VERIFIED), (block["tier"], block["tier_verified"], block["tier_note"]))
         # O campo que um resumo humano mostra nunca diz "official" sem a ressalva.
-        self.assertEqual("official (declarado, não verificado)", row["tier_label"])
-        self.assertEqual("official (declarado, não verificado)", block["tier_label"])
+        self.assertEqual("official (declared, not verified)", row["tier_label"])
+        self.assertEqual("official (declared, not verified)", block["tier_label"])
         self.assertFalse(marketplace.summary()[0]["official"])
 
     def test_the_official_index_is_verified(self):
@@ -94,7 +94,7 @@ class TierTests(MarketInstallCase):
             self.assertEqual(
                 ("verified", False, NOT_VERIFIED), (origin["tier"], origin["tier_verified"], origin["tier_note"])
             )
-            self.assertEqual("verified (declarado, não verificado)", origin["tier_label"])
+            self.assertEqual("verified (declared, not verified)", origin["tier_label"])
         capabilities = run_cli("capabilities", env=self.env())
         self.assertFalse(capabilities["marketplaces"][0]["official"])
 
@@ -150,7 +150,7 @@ class TipWarningTests(MarketInstallCase):
         self.commit_index(repo, "exemplo", [{**entry, "source": {**entry["source"], "ref": "estavel"}}])
         marketplace.add(str(repo))
         preview = mki.install(REF, confirm=False, expect=None)
-        self.assertTrue(any("não é a ponta de estavel" in w for w in preview["plugin"]["warnings"]))
+        self.assertTrue(any("is not the tip of estavel" in w for w in preview["plugin"]["warnings"]))
 
     def test_install_source_ref_tip_check(self):
         repo = write_plugin(self.work / "repo")
@@ -162,9 +162,9 @@ class TipWarningTests(MarketInstallCase):
         git(repo, "commit", "--quiet", "-am", "0.2.0")
         git(repo, "branch", "estavel")
         old = install_mod.install(str(repo), confirm=False, commit=first, ref="estavel")
-        self.assertTrue(any("não é a ponta de estavel" in w for w in old["plugin"]["warnings"]))
+        self.assertTrue(any("is not the tip of estavel" in w for w in old["plugin"]["warnings"]))
         tip = install_mod.install(str(repo), confirm=False, commit=head(repo), ref="estavel")
-        self.assertFalse(any("ponta" in w for w in tip["plugin"].get("warnings", [])))
+        self.assertFalse(any("the tip of" in w for w in tip["plugin"].get("warnings", [])))
 
 
 if __name__ == "__main__":

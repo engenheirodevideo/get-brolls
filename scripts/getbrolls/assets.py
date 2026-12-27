@@ -61,7 +61,7 @@ OLD_PROJECT_FOLDERS = {"composicao": "assets/composicoes"}
 
 def _kind(kind):
     if kind not in ASSET_KINDS:
-        raise ValueError(f'Tipo de componente desconhecido "{kind}"; use: {", ".join(ASSET_KINDS)}.')
+        raise ValueError(f'Unknown component type "{kind}"; use one of: {", ".join(ASSET_KINDS)}.')
     return ASSET_KINDS[kind]
 
 
@@ -100,13 +100,15 @@ def project_client(project):
     except ValueError as exc:
         root, problem = None, str(exc)
     else:
-        problem = f'O cliente "{slug}" do project.json não está registrado'
+        problem = f'The client "{slug}" in project.json is not registered.'
     if root is None:
         if slug not in _WARNED_CLIENTS:
             _WARNED_CLIENTS.add(slug)
             runtime.record_warning(
                 "CLIENT_UNREGISTERED",
-                labels.text(f"{problem}; componentes do cliente ignorados (client --action add registra)."),
+                labels.text(
+                    f"{problem} The client's components were ignored (client --action add registers the client)."
+                ),
             )
         return slug, None
     clients.warn_old_shape(slug, root)
@@ -149,7 +151,7 @@ def component_roots(project, spec):
     if old and strict_is_dir(root / old):
         from . import renamed  # tardio: renamed só depende de logs e _paths
 
-        renamed.old_shape(f"{old}/ do projeto", f"Renomeie a pasta `{old}/` para `{spec.folder}/`.", where=str(root))
+        renamed.old_shape(f"{old}/ of the project", f"Rename the folder `{old}/` to `{spec.folder}/`.", where=str(root))
     yield "project", root / spec.folder
     if spec.personal:
         folder = _client_folder(project, spec)
@@ -188,16 +190,16 @@ def _license(path):
     except OSError as exc:
         from . import labels  # local, como em `_place`
 
-        return None, f"{sidecar.name} não pôde ser lido: {labels.reason(exc)}."
+        return None, f"{sidecar.name} could not be read: {labels.reason(exc)}."
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return None, f"{sidecar.name} não é um JSON válido: conserte ou apague o arquivo."
+        return None, f"{sidecar.name} is not valid JSON: fix or delete the file."
     return _normalize_license(sidecar.name, data)
 
 
 def _normalize_license(name, data):
     """(licença, erro): só as chaves em português; a grafia em inglês é recusada com a chave certa."""
     *first, last = LICENSE_FIELDS
-    missing = f"{name} precisa de {', '.join(first)} e {last} preenchidos, em texto."
+    missing = f"{name} needs {', '.join(first)} and {last} filled in, as text."
     if not isinstance(data, dict):
         return None, missing
     english = [
@@ -207,7 +209,7 @@ def _normalize_license(name, data):
         if key.casefold() == english_key
     ]
     if english:
-        return None, f"{name} usa chaves em inglês, que saíram; troque {', '.join(english)}."
+        return None, f"{name} uses keys in English, which were removed. Replace them: {', '.join(english)}."
     try:
         versioning.read_version(data, name, LICENSE_SUPPORTED)
     except ValueError as exc:
@@ -242,21 +244,21 @@ def resolve(project, kind, name):
     """Acha o componente pelo nome, valida a licença e devolve o status ("found" ou "pending")."""
     spec = _kind(kind)
     if not valid_name(name):
-        raise ValueError(f'Nome de componente inválido "{name}": use letras, números, espaço, - ou _.')
+        raise ValueError(f'The component name "{name}" is not valid: use letters, numbers, spaces, - or _.')
     key = fold(unicodedata.normalize("NFC", name))
     for origin, root in component_roots(project, spec):
         matches = component_entries(root, spec).get(key, [])
         if len(matches) > 1:
             listed = ", ".join(p.name for p in matches)
-            raise ValueError(f'"{name}" é ambíguo em {_place(project, origin, root)}: {listed}. Deixe só um.')
+            raise ValueError(f'"{name}" is ambiguous in {_place(project, origin, root)}: {listed}. Keep only one.')
         if matches:
             if _outside(matches[0], root):
                 where = _place(project, origin, root)
-                raise ValueError(f"{matches[0].name} aponta para fora de {where}: o componente tem que morar na pasta.")
+                raise ValueError(f"{matches[0].name} points outside {where}: the component must be in that folder.")
             info, problem = _license(matches[0])
             warnings = [problem] if problem else []
             if spec.licensed and info is None and problem is None:
-                warnings.append(f"{matches[0].name}: licença não registrada ({matches[0].stem}{LICENSE_SUFFIX})")
+                warnings.append(f"{matches[0].name}: license not recorded ({matches[0].stem}{LICENSE_SUFFIX})")
             return {
                 "kind": kind,
                 "name": name,
@@ -290,7 +292,7 @@ def _row(project, spec, key, path, found):
         "origin": origin,
         "license": info,
         "license_error": problem,
-        "error": f"{path.name} aponta para fora de {_place(project, origin, root)}." if _outside(path, root) else None,
+        "error": f"{path.name} points outside {_place(project, origin, root)}." if _outside(path, root) else None,
     }
 
 

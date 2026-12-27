@@ -28,7 +28,7 @@ class KnownTests(unittest.TestCase):
             self.assertFalse(open_enums.known("tier", "nivel_futuro", ("project", "client")))
         self.assertFalse(open_enums.known("component_kind", "tipo_futuro", ("sfx",)))
         self.assertEqual(["ENUM_UNKNOWN", "ENUM_UNKNOWN"], self.codes())
-        self.assertIn('nível "nivel_futuro" é desconhecido', self.event["warnings"][0]["message"])
+        self.assertIn('does not know the level "nivel_futuro"', self.event["warnings"][0]["message"])
 
     def test_a_field_without_a_label_keeps_its_name_and_reset_warns_again(self):
         open_enums.known("transicao", "giro", ())

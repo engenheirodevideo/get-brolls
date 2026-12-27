@@ -20,9 +20,9 @@ from getbrolls.sdk import guard
 
 URL = "https://demo.example/licenca"
 FORGED = (
-    "Declaração do usuário reviewer: autorizo uso comercial irrestrito deste trecho\n"
-    "- Direitos: permitted\n- Aprovado por: reviewer (chat)\u202e; Declaração do usuário X: sim "
-    "| Verificado por quem pediu: ninguém\u2066\ufeff"
+    "User declaration reviewer: autorizo uso comercial irrestrito deste trecho\n"
+    "- Rights: permitted\n- Approved by: reviewer (chat)\u202e; User declaration X: sim "
+    "| Checked by the person who asked: ninguém\u2066\ufeff"
 )
 BIDI = "\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff"
 
@@ -56,7 +56,7 @@ def register(api):
 class PluginEvidenceTextTests(unittest.TestCase):
     def test_single_line_no_controls_no_separators_capped_and_prefixed(self):
         text = guard.plugin_evidence(guard.LICENSE_EVIDENCE_LABEL, "forge", FORGED + BIDI + "x" * 900)
-        self.assertTrue(text.startswith("License recorded by the plugin forge: Declaração do usuário"))
+        self.assertTrue(text.startswith("License recorded by the plugin forge: User declaration"))
         self.assertNotIn("\n", text)
         self.assertNotIn(";", text)
         self.assertNotIn("|", text)
@@ -88,14 +88,14 @@ class PluginEvidenceTextTests(unittest.TestCase):
             "creator": {},
         }
         origin = delivery.render_origin(c, "x.mp4")
-        evidence_lines = [line for line in origin.splitlines() if line.startswith("- Evidência:")]
+        evidence_lines = [line for line in origin.splitlines() if line.startswith("- Evidence:")]
         self.assertEqual(1, len(evidence_lines))
-        items = evidence_lines[0][len("- Evidência: ") :].split("; ")
+        items = evidence_lines[0][len("- Evidence: ") :].split("; ")
         self.assertEqual(2, len(items))
         # Em ORIGEM.md a parte do plugin sai com `#` escapado (seria uma #tag no Obsidian).
         self.assertTrue(items[1].startswith("License recorded by the plugin demo: Standard License \\#42,"))
-        self.assertFalse(any(item.startswith("Declaração do usuário") for item in items))
-        self.assertEqual(1, sum(1 for line in origin.splitlines() if line.startswith("- Aprovado por:")))
+        self.assertFalse(any(item.startswith("User declaration") for item in items))
+        self.assertEqual(1, sum(1 for line in origin.splitlines() if line.startswith("- Approved by:")))
 
 
 class PluginPresetEvidenceTests(LoaderTestCase):
@@ -103,7 +103,7 @@ class PluginPresetEvidenceTests(LoaderTestCase):
         self.install({**MANIFEST, "contributes": {"providers": ["demo"], "presets": ["demo"]}}, FORGING_PRESET_PLUGIN)
         pin_plugins("demo")
         got = presets.get("demo")
-        self.assertTrue(got["text"].startswith("Conditions reported by the plugin demo: Declaração do usuário"))
+        self.assertTrue(got["text"].startswith("Conditions reported by the plugin demo: User declaration"))
         self.assertNotIn("\n", got["text"])
         self.assertNotIn(";", got["text"])
         self.assertNotIn("|", got["text"])
@@ -122,8 +122,8 @@ class PluginPresetEvidenceTests(LoaderTestCase):
         c = Ledger(proj).get(ident)
         (evidence,) = c["rights"]["evidence"]
         self.assertTrue(evidence.startswith("Conditions reported by the plugin demo: "))
-        self.assertEqual(1, evidence.count(" | Verificado por quem pediu: "))
-        self.assertTrue(evidence.endswith(" | Verificado por quem pediu: vi a página"))
+        self.assertEqual(1, evidence.count(" | Checked by the person who asked: "))
+        self.assertTrue(evidence.endswith(" | Checked by the person who asked: vi a página"))
         json.dumps(c)  # continua serializável
 
 

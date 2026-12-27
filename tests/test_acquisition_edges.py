@@ -81,7 +81,7 @@ class SourceIndexTests(AcquisitionCase):
         self.assertEqual({"a": [], "b": [{"sha": "x"}]}, acquisition._load_index(self.cache))
 
     def test_saving_something_that_is_not_an_index_is_a_bug_and_writes_nothing(self):
-        with self.assertRaisesRegex(TypeError, "Índice de fontes inválido"):
+        with self.assertRaisesRegex(TypeError, "The source index is not valid"):
             acquisition._save_index(self.cache, [])
         self.assertEqual([], list(self.cache.iterdir()))
 
@@ -253,7 +253,7 @@ class MoveIntoCacheTests(AcquisitionCase):
         final = self.media_file(f"{acquisition.id_stem('yt:1')}-{sha}.mp4", b"corrompido")
         with (
             self.assertLogs("getbrolls.acquisition", level="WARNING") as cm,
-            self.assertRaisesRegex(ValueError, "Cache de mídia inconsistente"),
+            self.assertRaisesRegex(ValueError, "The media cache is inconsistent"),
         ):
             acquisition._move_into_cache(self.cache, "yt:1", target, sha, ".mp4")
         self.assertEqual(b"corrompido", final.read_bytes())
@@ -262,7 +262,7 @@ class MoveIntoCacheTests(AcquisitionCase):
 
 class DirectDownloadTests(AcquisitionCase):
     def test_a_candidate_without_a_file_url_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "não está mais disponível"):
+        with self.assertRaisesRegex(ValueError, "no longer available at the source"):
             acquisition._direct_download({"media_url": None}, refresh=False)
 
     def test_a_refresh_that_finds_nothing_falls_back_to_the_stored_url(self):
@@ -294,7 +294,7 @@ class WorkingCopyTests(AcquisitionCase):
         path = self.media_file("foto.jpg", b"jpg")
         self.item.update(local_path=str(path), local_sha256=digest(path))
         path.write_bytes(b"outra coisa")
-        with self.assertRaisesRegex(ValueError, "Fonte de trabalho alterada"):
+        with self.assertRaisesRegex(ValueError, "The working media changed"):
             acquisition.prepare_image_source(self.ledger, self.item)
 
     def test_a_missing_photo_is_downloaded_and_its_size_recorded(self):
@@ -313,7 +313,7 @@ class WorkingCopyTests(AcquisitionCase):
     def test_a_changed_working_copy_is_refused_when_checking_the_interval(self):
         path = self.media_file("trabalho.mp4", b"video")
         self.item.update(local_path=str(path), local_sha256="outro-hash")
-        with self.assertRaisesRegex(ValueError, "Fonte de trabalho alterada"):
+        with self.assertRaisesRegex(ValueError, "The working media changed"):
             acquisition._ready_locally(self.item, 0, 3)
 
     def test_a_working_copy_covers_only_the_interval_it_holds(self):
@@ -327,7 +327,7 @@ class WorkingCopyTests(AcquisitionCase):
         item["acquisition"] = {"method": "https"}
         with (
             patch("getbrolls.providers.refresh", return_value={"media_url": None}),
-            self.assertRaisesRegex(ValueError, "não está mais disponível"),
+            self.assertRaisesRegex(ValueError, "no longer available at the source"),
         ):
             acquisition._acquire(
                 item, self.cache / "source.mp4", (0, 3), contextlib.ExitStack(), (self.ledger, "preview")
@@ -365,7 +365,7 @@ class RouteOwnershipTests(AcquisitionCase):
         item["acquisition"] = {"method": "plugin:r"}
         with (
             patch("getbrolls.sdk.registry.get_registry", return_value=self._registry("outro")),
-            self.assertRaisesRegex(ValueError, "não pertence à fonte youtube"),
+            self.assertRaisesRegex(ValueError, "does not belong to the source youtube"),
         ):
             acquisition._route_for(item)
 
@@ -419,7 +419,7 @@ class FetchRoutedSourceCacheTests(AcquisitionCase):
         item = candidate("acervo", "1", "Foguete")
         final = self.cache / f"{acquisition.id_stem('acervo:1')}-fetch-{sha}.mp4"
         final.write_bytes(b"corrompido")
-        with self.assertRaisesRegex(ValueError, "Cache de mídia inconsistente"):
+        with self.assertRaisesRegex(ValueError, "The media cache is inconsistent"):
             self._fetch(item, plugin_source)
         self.assertEqual(b"corrompido", final.read_bytes())
         self.assertFalse((self.cache / acquisition.INDEX_NAME).exists())

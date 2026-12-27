@@ -82,7 +82,7 @@ class FrozenFieldsTests(unittest.TestCase):
     def test_unknown_top_level_field_is_still_an_error(self):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "icon": "x.png"})
-        self.assertIn("campo desconhecido no manifesto: icon", str(caught.exception))
+        self.assertIn("unknown field in the manifest: icon", str(caught.exception))
 
 
 class OptionalFieldsTests(unittest.TestCase):
@@ -122,12 +122,12 @@ class OptionalFieldsTests(unittest.TestCase):
         for bad in ([], "x", 1, None):
             with self.subTest(bad=bad), self.assertRaises(ManifestError) as caught:
                 _read({**BASE, "metadata": bad})
-            self.assertIn("metadata tem que ser um objeto", str(caught.exception))
+            self.assertIn("metadata must be a JSON object", str(caught.exception))
 
     def test_engines_with_content_points_to_requires(self):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "engines": {"hyperframes": ">=0.8"}})
-        self.assertIn("engines foi substituído por requires (requires.runtimes)", str(caught.exception))
+        self.assertIn("engines was replaced by requires (requires.runtimes)", str(caught.exception))
         self.assertIn("docs/SDK.md#manifest.", str(caught.exception))
         self.assertEqual("acme_drive", _read({**BASE, "engines": {}})["id"])
 
@@ -242,7 +242,7 @@ class ProjectWriteTests(unittest.TestCase):
     def test_unknown_permission_key_is_refused(self):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "permissions": {"network": [], "write": ["x"]}})
-        self.assertIn("permissions só aceita network, env, paths e project_write", str(caught.exception))
+        self.assertIn("permissions only accepts network, env, paths and project_write", str(caught.exception))
 
 
 class WrongPlatformTests(LoaderTestCase):
@@ -281,7 +281,7 @@ class DuplicateKeyTests(unittest.TestCase):
                 folder = write_plugin(tmp, BASE)
                 (folder / "getbrolls-plugin.json").write_text(text, encoding="utf-8")
                 read_manifest(folder)
-            self.assertIn("chave repetida", str(caught.exception))
+            self.assertIn("repeated key", str(caught.exception))
 
 
 class ExampleManifestTests(unittest.TestCase):

@@ -51,7 +51,7 @@ class FrontmatterTests(unittest.TestCase):
                 _, _, errors = roteiro.parse_frontmatter(head)
                 self.assertEqual(1, len(errors))
                 self.assertIn("duracao_alvo_s", errors[0][1])
-                self.assertIn("5 a 600", errors[0][1])
+                self.assertIn("from 5 to 600", errors[0][1])
 
     def test_errors_carry_line_numbers(self):
         cases = {
@@ -62,8 +62,8 @@ class FrontmatterTests(unittest.TestCase):
             "legenda: talvez": "legenda",
             "cliente: Acme Corp": "slug",
             "estilo: rampa_e_whip": "slug",
-            "Tema: outro": "chave `Tema`: use `tema`",
-            "  - item": "lista",
+            "Tema: outro": "key `Tema`: use `tema`",
+            "  - item": "a list",
             "status: gravado": "status",
         }
         for line, fragment in cases.items():
@@ -76,7 +76,7 @@ class FrontmatterTests(unittest.TestCase):
                 self.assertTrue(errors, line)
                 self.assertEqual(errors[0][0], len(head) - 1)
                 self.assertIn(fragment, errors[0][1])
-                self.assertNotIn("repetida", errors[0][1])
+                self.assertNotIn("is repeated", errors[0][1])
 
     def test_obsidian_properties_are_ignored_with_their_lists(self):
         head = [
@@ -102,14 +102,14 @@ class FrontmatterTests(unittest.TestCase):
 
     def test_typos_of_get_brolls_keys_are_errors_with_a_suggestion(self):
         cases = {
-            "Tema: outro": "chave `Tema`: use `tema`",
-            "LEGENDA: false": "chave `LEGENDA`: use `legenda`",
-            "duração_alvo_s: 30": "chave `duração_alvo_s`: use `duracao_alvo_s`",
-            "Duracao Alvo S: 30": "chave `Duracao Alvo S`: use `duracao_alvo_s`",
-            "direção: rampa-e-whip": '"direção" agora se chama "estilo": troque `direção:` por `estilo:`',
-            "legendas: false": "chave desconhecida `legendas`: quis dizer `legenda`?",
-            'aspeto: "16:9"': "chave desconhecida `aspeto`: quis dizer `aspecto`?",
-            "client: acme": "chave desconhecida `client`: quis dizer `cliente`?",
+            "Tema: outro": "key `Tema`: use `tema`",
+            "LEGENDA: false": "key `LEGENDA`: use `legenda`",
+            "duração_alvo_s: 30": "key `duração_alvo_s`: use `duracao_alvo_s`",
+            "Duracao Alvo S: 30": "key `Duracao Alvo S`: use `duracao_alvo_s`",
+            "direção: rampa-e-whip": '"direção" is now called "estilo": replace `direção:` with `estilo:`',
+            "legendas: false": "unknown key `legendas`: did you mean `legenda`?",
+            'aspeto: "16:9"': "unknown key `aspeto`: did you mean `aspecto`?",
+            "client: acme": "unknown key `client`: did you mean `cliente`?",
         }
         for line, message in cases.items():
             with self.subTest(line=line):
@@ -135,7 +135,7 @@ class FrontmatterTests(unittest.TestCase):
         head = [*VALID_HEAD[:-1], "tags: x", "status: draft", "  - item", "---"]
         _, _, errors = roteiro.parse_frontmatter(head)
         self.assertEqual([(len(head) - 1, errors[0][1])], errors)
-        self.assertIn("lista", errors[0][1])
+        self.assertIn("a list", errors[0][1])
 
     def test_client_and_direction_are_slugs_in_meta(self):
         head = [*VALID_HEAD[:-1], "cliente: acme-corp", 'estilo: "rampa-e-whip"', "---"]
@@ -150,12 +150,12 @@ class FrontmatterTests(unittest.TestCase):
         head = [line for line in VALID_HEAD if not line.startswith("tema")]
         head = [*head[:-1], "tema:", "---"]
         _, _, errors = roteiro.parse_frontmatter(head)
-        self.assertIn("valor", errors[0][1])
+        self.assertIn("needs a value", errors[0][1])
 
     def test_repeated_key_is_error(self):
         head = [*VALID_HEAD[:-1], "genero: reels", "---"]
         _, _, errors = roteiro.parse_frontmatter(head)
-        self.assertIn("repetida", errors[0][1])
+        self.assertIn("is repeated", errors[0][1])
 
     def test_missing_required_and_missing_fence(self):
         _, _, errors = roteiro.parse_frontmatter(["---", "type: roteiro", "---"])
@@ -225,13 +225,13 @@ class SceneTests(unittest.TestCase):
         ):
             with self.subTest(line=line), self.assertRaises(roteiro.RoteiroError) as caught:
                 roteiro.parse(_doc(f"## A\n[A-ROLL]\n{line}\nOi.\n"), plugins=frozenset())
-            self.assertIn("reservado para a próxima versão", str(caught.exception))
+            self.assertIn("is reserved for the next version", str(caught.exception))
 
     def test_reserved_names_without_a_colon_are_refused_too(self):
         for line in ("[TRANSIÇÃO whip]", "[velocidade 2x]", "[RITMO — rápido]", "[direção respiro]"):
             with self.subTest(line=line), self.assertRaises(roteiro.RoteiroError) as caught:
                 roteiro.parse(_doc(f"## A\n[A-ROLL]\n{line}\nOi.\n"), plugins=frozenset())
-            self.assertIn("reservado para a próxima versão", str(caught.exception))
+            self.assertIn("is reserved for the next version", str(caught.exception))
 
     def test_a_note_that_only_starts_like_a_reserved_name_is_still_a_note(self):
         body = "## A\n[A-ROLL]\n[ritmo acelerado aqui]\n[velocidade da luz]\nOi.\n"
@@ -241,13 +241,13 @@ class SceneTests(unittest.TestCase):
     def test_directive_errors(self):
         cases = {
             "## Sem layout\nSó fala.\n": "layout",
-            "## Dois\n[A-ROLL]\n[BROLL: x]\n": "mais de um layout",
+            "## Dois\n[A-ROLL]\n[BROLL: x]\n": "more than one layout",
             "## X\n[SPLTI: a | b]\n": "SPLIT",
-            "## X\n[SPLIT: só um lado]\n": "dois lados",
-            "## X\n[BROLL]\n": "alvo",
-            "## X\n[A-ROLL]\n[LETTERING: sem aspas]\n": "aspas",
+            "## X\n[SPLIT: só um lado]\n": "two sides",
+            "## X\n[BROLL]\n": "needs a target",
+            "## X\n[A-ROLL]\n[LETTERING: sem aspas]\n": "in quotes",
             "## X <!-- c01 -->\n[A-ROLL]\n## Y <!-- c01 -->\n[A-ROLL]\n": "c01",
-            "texto solto antes\n## X\n[A-ROLL]\n": "fora de cena",
+            "texto solto antes\n## X\n[A-ROLL]\n": "text outside a scene",
         }
         for body, fragment in cases.items():
             with self.subTest(body=body):
@@ -260,7 +260,7 @@ class SceneTests(unittest.TestCase):
         body = "\n## X <!-- c01 -->\n[A-ROLL]\n## Y <!-- c01 -->\n[A-ROLL]\n"
         with self.assertRaises(roteiro.RoteiroError) as ctx:
             roteiro.parse(_doc(body))
-        self.assertIn("linhas 10 e 12", str(ctx.exception))
+        self.assertIn("lines 10 and 12", str(ctx.exception))
 
     def test_three_digit_ids_and_h1(self):
         doc = roteiro.parse(_doc("\n# Título do vídeo\n## X <!-- c100 -->\n[A-ROLL]\n"))
@@ -285,14 +285,14 @@ class EstimateTests(unittest.TestCase):
         long_body = "\n## X\n[A-ROLL]\n" + " ".join(["palavra"] * 400) + "\n"
         doc = roteiro.parse(_doc(long_body))
         text = " ".join(doc.warnings)
-        self.assertIn("divida a cena", text)
+        self.assertIn("split the scene", text)
         self.assertIn("duracao_alvo_s", text)
 
 
 class ObsidianCommentTests(unittest.TestCase):
     """`%%comentário%%` some no modo leitura do Obsidian: a revisão não veria o texto que viraria fala."""
 
-    MESSAGE = "comentário do Obsidian (%%) esconde texto da revisão"
+    MESSAGE = "an Obsidian comment (%%) hides text from the review"
 
     def test_percent_in_the_frontmatter_is_not_a_comment(self):
         text = "\n".join(VALID_HEAD).replace("editando reels #1", "100%% certo") + "\n\n## A\n[A-ROLL]\nOi.\n"
@@ -309,7 +309,7 @@ class ObsidianCommentTests(unittest.TestCase):
             with self.subTest(body=body):
                 with self.assertRaises(roteiro.RoteiroError) as ctx:
                     roteiro.parse(_doc(body), plugins=frozenset())
-                self.assertIn(f"linha {line}: {self.MESSAGE}", str(ctx.exception))
+                self.assertIn(f"line {line}: {self.MESSAGE}", str(ctx.exception))
 
 
 class TakePrefixTests(unittest.TestCase):
@@ -320,7 +320,7 @@ class TakePrefixTests(unittest.TestCase):
             with self.subTest(take=take):
                 with self.assertRaises(roteiro.RoteiroError) as ctx:
                     roteiro.parse(_doc(f"\n## A\n[A-ROLL: {take}]\n"), plugins=frozenset())
-                self.assertIn(f'take "{take.lower()}" começa com "a-" ou "b-"', str(ctx.exception))
+                self.assertIn(f'take "{take.lower()}" starts with "a-" or "b-"', str(ctx.exception))
         self.assertIsNotNone(roteiro.take_problem("a-1"))
         self.assertIsNone(roteiro.take_problem("ab-1"))
         self.assertIsNone(roteiro.take_problem("t-a"))

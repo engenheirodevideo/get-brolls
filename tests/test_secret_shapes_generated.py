@@ -331,7 +331,7 @@ class TypedPathTests(unittest.TestCase):
         self.addCleanup(labels.forget_typed_project)
         for exc in (
             PermissionError(errno.EACCES, "Permission denied", typed + "/brolls"),
-            ValueError(f"Projeto não encontrado em {typed}; nada criado."),
+            ValueError(f"Project not found at {typed}; nothing created."),
         ):
             with self.subTest(exc=type(exc).__name__):
                 out = labels.message_of(exc)

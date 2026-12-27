@@ -42,7 +42,7 @@ class PluginStateReadTests(unittest.TestCase):
         if expected_errno is not None:
             self.assertEqual(expected_errno, caught.exception.errno)
         self.assertEqual(str(self.path), str(caught.exception.filename))
-        self.assertNotIn("apague", str(caught.exception))
+        self.assertNotIn("delete", str(caught.exception))
         return caught.exception
 
     def unreadable(self):
@@ -70,8 +70,8 @@ class PluginStateReadTests(unittest.TestCase):
                 self.path.write_bytes(raw)
                 with self.assertRaises(ValueError) as caught:
                     plugin_state.read_state()
-                self.assertIn("plugins.json inválido em $GB_HOME/plugins.json", str(caught.exception))
-                self.assertIn("apague", str(caught.exception))
+                self.assertIn("plugins.json is not valid at $GB_HOME/plugins.json", str(caught.exception))
+                self.assertIn("delete", str(caught.exception))
 
     def test_a_valid_state_reads_the_same(self):
         state = {"enabled": {"demo": {"sha256": "a" * 64, "version": "0.1.0"}}, "sources": {}}
@@ -97,7 +97,7 @@ class PluginStateCliTests(unittest.TestCase):
     def assert_io_error(self, error):
         self.assertEqual("IO_ERROR", error["error_code"])
         self.assertIn("$GB_HOME/plugins.json", error["error"])
-        self.assertNotIn("apague", error["error"])
+        self.assertNotIn("delete", error["error"])
         self.assertNotIn(str(self.home), error["error"])
 
     def test_list_and_disable_report_a_folder_as_io_error(self):
@@ -117,7 +117,7 @@ class PluginStateCliTests(unittest.TestCase):
         self.path.write_text("{", encoding="utf-8")
         error = self.run_plugins("--action", "list")
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("plugins.json inválido em $GB_HOME/plugins.json", error["error"])
+        self.assertIn("plugins.json is not valid at $GB_HOME/plugins.json", error["error"])
 
 
 class PluginStateDiagnosticsTests(unittest.TestCase):
@@ -159,7 +159,7 @@ class PluginStateDiagnosticsTests(unittest.TestCase):
                 payload = run_cli(command, env={"GB_HOME": str(home)})
                 error = payload["plugins_error"]
                 self.assertIn("$GB_HOME/plugins.json", error)
-                self.assertNotIn("apague", error)
+                self.assertNotIn("delete", error)
                 self.assertNotIn(str(home), error)
                 yield payload
 

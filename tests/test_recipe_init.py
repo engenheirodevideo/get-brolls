@@ -54,7 +54,7 @@ class InitBySlugRefusalTests(RecipeInitCase):
             link.symlink_to(target, target_is_directory=True)
             refused = self.init_slug()
             self.assertEqual(
-                "<client>/projetos/s2 é um link; o getbrolls não cria projeto através de links.", refused["error"]
+                "<client>/projetos/s2 is a link; getbrolls does not create projects through links.", refused["error"]
             )
             self.assertEqual([], list(elsewhere.iterdir()))
             self.assertFalse((self.tmp / "nao-existe").exists())
@@ -64,7 +64,7 @@ class InitBySlugRefusalTests(RecipeInitCase):
         (self.client / "projetos").rmdir()
         (self.client / "projetos").write_text("x", encoding="utf-8")
         refused = self.init_slug()
-        self.assertEqual("<client>/projetos existe e não é uma pasta.", refused["error"])
+        self.assertEqual("<client>/projetos exists and is not a folder.", refused["error"])
 
     @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")
     def test_a_read_only_projetos_or_client_folder_is_a_labelled_io_error(self):
@@ -92,7 +92,9 @@ class InitTests(RecipeInitCase):
         plain = run_cli("init", project=self.new, expect=1)
         self.assertEqual("INVALID_DATA", recipe["error_code"])
         self.assertEqual(recipe["error"], plain["error"])
-        self.assertEqual(f"project.json já existe em {self.new}; este projeto já foi criado.", recipe["error"])
+        self.assertEqual(
+            f"project.json already exists in {self.new}; this project was already created.", recipe["error"]
+        )
         self.assertFalse((self.tmp / "nao-existe").exists())
 
     def test_tree_roteiro_and_lock_are_valid(self):
@@ -111,7 +113,7 @@ class InitTests(RecipeInitCase):
             tuple(parsed.meta[key] for key in ("genero", "tema", "cliente", "status", "legenda")),
         )
         self.assertEqual(["Gancho", "Marca"], [scene.title for scene in parsed.scenes])
-        self.assertEqual("{fala da cena}", parsed.scenes[0].speech)
+        self.assertEqual("{line of the scene}", parsed.scenes[0].speech)
         lock = self.lock()
         self.assertEqual([], jsonschema.errors(lock, _schema("recipe_lock")))
         self.assertEqual([], jsonschema.errors(lock, close(_schema("recipe_lock"))))
@@ -260,12 +262,12 @@ class InitTests(RecipeInitCase):
         self.assertFalse((other / "project.json").exists())
 
     def test_unknown_version_or_other_client_is_refused(self):
-        self.assertIn("não existe", self.init(expect=1, ref="reels-split@4")["error"])
+        self.assertIn("does not have the recipe", self.init(expect=1, ref="reels-split@4")["error"])
         refused = run_cli(
             "init", "--recipe", "reels-split@1", "--client", "ghost", "--tema", "x", project=self.new, expect=1
         )
         self.assertIn("ghost", refused["error"])
-        self.assertIn("é do cliente", self.init(expect=1, ref="outro-cliente.reels-split@1")["error"])
+        self.assertIn("belongs to the client", self.init(expect=1, ref="outro-cliente.reels-split@1")["error"])
 
 
 class RenamedTests(RecipeInitCase):
@@ -275,7 +277,7 @@ class RenamedTests(RecipeInitCase):
             project=self.new, expect=2,
         )  # fmt: skip
         self.assertEqual("USAGE_ERROR", refused["error_code"])
-        self.assertIn("`init --template` saiu: agora é `init --recipe RECEITA`", refused["error"])
+        self.assertIn("`init --template` was renamed: it is now `init --recipe RECIPE`", refused["error"])
         self.assertIn("recipe --action list", refused["error"])
         self.assertNotIn("migrate", refused["error"])
         self.assertFalse(self.new.exists())
@@ -286,7 +288,7 @@ class RenamedTests(RecipeInitCase):
             "--title", "T", "--engine-ref", "cat:hyperframes/recipe/x@1", "--by", "reviewer", expect=2,
         )  # fmt: skip
         self.assertEqual("USAGE_ERROR", refused["error_code"])
-        self.assertIn("não tem substituto nesta versão", refused["error"])
+        self.assertIn("has no replacement in this version", refused["error"])
         self.assertIn("recipe --action list", refused["error"])
         self.assertNotIn("capture", refused["error"])
         self.assertNotIn("recipe --action freeze", refused["error"])
@@ -316,7 +318,7 @@ class RenamedTests(RecipeInitCase):
         path = shown["path"].replace("\\", "/")  # one of the fields the contract leaves absolute
         self.assertTrue(path.endswith("/recipes/reels-split/1"), path)
         refused = run_cli("recipe", "--action", "show", "--ref", "reels-split", expect=2)
-        self.assertIn("Diga de quem é a receita", refused["error"])
+        self.assertIn("Say whose recipe it is", refused["error"])
         self.assertEqual("USAGE_ERROR", run_cli("recipe", "--action", "show", expect=2)["error_code"])
         described = run_cli("capabilities")
         command = next(row for row in described["commands"] if row["name"] == "recipe")
@@ -332,8 +334,8 @@ class RenamedTests(RecipeInitCase):
         found = layout.info(self.new)
         self.assertEqual(0, found.version)
         assert found.problem is not None
-        self.assertIn('chave "template"', found.problem)
-        self.assertIn('troque "template" por "recipe"', found.problem)
+        self.assertIn('the "template" key', found.problem)
+        self.assertIn('replace "template" with "recipe"', found.problem)
         self.assertNotIn("migrate", found.problem)
 
     def test_a_project_json_with_both_keys_is_not_read_as_a_recipe_project(self):
@@ -345,8 +347,8 @@ class RenamedTests(RecipeInitCase):
         found = layout.info(self.new)
         self.assertEqual(0, found.version)
         assert found.problem is not None
-        self.assertIn('chave "template"', found.problem)
-        self.assertIn('Apague a chave "template"', found.problem)
+        self.assertIn('the "template" key', found.problem)
+        self.assertIn('Delete the "template" key', found.problem)
         self.assertNotIn("migrate", found.problem)
         with self.assertRaises(ValueError):
             layout.load_project(self.new)
@@ -357,8 +359,8 @@ class RenamedTests(RecipeInitCase):
         status = run_cli("status", project=self.new)
         old = [w["message"] for w in status["warnings"] if w["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(old), status["warnings"])
-        self.assertIn("template.lock.json do projeto", old[0])
-        self.assertIn("Apague o template.lock.json", old[0])
+        self.assertIn("template.lock.json of the project", old[0])
+        self.assertIn("Delete template.lock.json", old[0])
         self.assertIn("init --recipe", old[0])
         self.assertNotIn("migrate", old[0])
 
@@ -371,7 +373,7 @@ class RenamedTests(RecipeInitCase):
         recipes.list_recipes()
         old = [w["message"] for w in event["warnings"] if w["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(old), event["warnings"])
-        self.assertIn("templates/ do cliente cliente-exemplo", old[0])
+        self.assertIn("templates/ of the client cliente-exemplo", old[0])
         self.assertIn("recipe --action list", old[0])
         self.assertNotIn("migrate", old[0])
         self.assertNotIn("capture", old[0])
@@ -412,8 +414,8 @@ class LockDriftTests(RecipeInitCase):
         (self.new / "assets" / "sfx" / "whoosh.wav").unlink()
         warnings = [w for w in recipe_init.lock_warnings(self.new) if "whoosh" in w]
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn("sumiu", warnings[0])
-        self.assertNotIn("mudou", warnings[0])
+        self.assertIn("disappeared", warnings[0])
+        self.assertNotIn("changed", warnings[0])
 
     def test_unchanged_components_are_not_hashed_again(self):
         self.init()
@@ -490,7 +492,7 @@ class HostileRecipeTests(RecipeInitCase):
             with self.subTest(change=change):
                 self.rewrite(change)
                 refused = self.init(expect=1)
-                self.assertIn("receita", refused["error"])
+                self.assertIn("recipe", refused["error"])
                 self.assertFalse((self.new / "ROTEIRO.md").exists())
 
 

@@ -94,7 +94,7 @@ class MessageTests(InstallTestCase):
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(repo), confirm=False)
         self.assertNotIn(".install-", str(ctx.exception))
-        self.assertIn("campo desconhecido", str(ctx.exception))
+        self.assertIn("unknown field", str(ctx.exception))
         err = run_cli("plugins", "--action", "install", "--source", str(repo), expect=1, env=self.env())
         self.assertNotIn(".install-", json.dumps(err, ensure_ascii=False))
 

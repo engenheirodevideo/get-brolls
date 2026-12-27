@@ -10,45 +10,45 @@ PERMIT_PRESETS = {
     "youtube": {
         "url": "https://www.youtube.com/t/terms",
         "text": (
-            "Condições gerais do YouTube: cada vídeo pode estar sob a licença padrão "
-            "(todos os direitos reservados) ou Creative Commons CC BY; a licença real "
-            "aparece na página do próprio vídeo — check the source page: "
+            "General conditions of YouTube: each video can be under the standard license "
+            "(all rights reserved) or Creative Commons CC BY. The real license appears "
+            "on the page of the video itself; check the source page: "
             "https://www.youtube.com/t/terms"
         ),
     },
     "nasa": {
         "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
         "text": (
-            "Condições gerais da NASA: o material costuma ser de domínio público para "
-            "uso não comercial, mas há exceções (logotipos, marcas, imagens de pessoas "
-            "e material de terceiros) — check the source page: "
+            "General conditions of NASA: the material is usually in the public domain for "
+            "non-commercial use, but there are exceptions (logos, trademarks, images of "
+            "people and third-party material); check the source page: "
             "https://www.nasa.gov/nasa-brand-center/images-and-media/"
         ),
     },
     "commons": {
         "url": "https://commons.wikimedia.org/wiki/Commons:Licensing",
         "text": (
-            "Condições gerais do Wikimedia Commons: cada arquivo tem sua própria "
-            "licença livre (CC BY, CC BY-SA, domínio público) com exigência de crédito "
-            "e, às vezes, de compartilhar igual — check the source page: "
+            "General conditions of Wikimedia Commons: each file has its own free license "
+            "(CC BY, CC BY-SA, public domain) that requires credit and, sometimes, "
+            "share-alike; check the source page: "
             "https://commons.wikimedia.org/wiki/Commons:Licensing"
         ),
     },
     "pexels": {
         "url": "https://www.pexels.com/license/",
         "text": (
-            "Condições gerais do Pexels: uso gratuito, inclusive comercial, sem crédito "
-            "obrigatório, mas proibido revender o arquivo como está ou usar pessoas e "
-            "marcas identificáveis de forma ofensiva — check the source page: "
+            "General conditions of Pexels: free use, including commercial use, with no "
+            "credit required, but you may not resell the file as it is or use "
+            "identifiable people and brands in an offensive way; check the source page: "
             "https://www.pexels.com/license/"
         ),
     },
     "pixabay": {
         "url": "https://pixabay.com/service/license-summary/",
         "text": (
-            "Condições gerais do Pixabay: uso gratuito, inclusive comercial, sem crédito "
-            "obrigatório, mas proibido redistribuir o arquivo como está ou usar pessoas e "
-            "marcas identificáveis de forma ofensiva — check the source page: "
+            "General conditions of Pixabay: free use, including commercial use, with no "
+            "credit required, but you may not redistribute the file as it is or use "
+            "identifiable people and brands in an offensive way; check the source page: "
             "https://pixabay.com/service/license-summary/"
         ),
     },
@@ -82,7 +82,7 @@ def get(name):
     registry = registry_state.get()
     preset = registry.preset(name)
     if preset is None:
-        raise ValueError(f"Preset desconhecido: {name}. Use um de: {', '.join(names())}.")
+        raise ValueError(f"Unknown preset: {name}. Use one of: {', '.join(names())}.")
     owner = registry.owner("preset", name)
     if owner in (None, CORE):
         return {"url": preset.url, "text": preset.text}

@@ -103,7 +103,7 @@ def validate_commit(commit):
         raise _refused(
             "commit_format",
             ValueError(
-                "--commit tem que ser o sha completo do commit: 40 caracteres hexadecimais minúsculos "
+                "--commit must be the full sha of the commit: 40 lowercase hexadecimal characters "
                 "(git rev-parse <ref>)."
             ),
         )
@@ -112,24 +112,24 @@ def validate_commit(commit):
 
 def _ref_problem(ref):
     if len(ref) > REF_MAX_CHARS:
-        return f"mais de {REF_MAX_CHARS} caracteres"
+        return f"it has more than {REF_MAX_CHARS} characters"
     if not REF_RE.fullmatch(ref):
-        return "só letras, dígitos e . _ / + -, começando por letra ou dígito"
+        return "use only letters, digits and . _ / + -, starting with a letter or digit"
     if ".." in ref or "//" in ref or "@{" in ref:
-        return "sem '..', '//' nem '@{'"
+        return "it cannot have '..', '//' or '@{'"
     if ref.endswith(("/", ".")):
-        return "sem '/' ou '.' no fim"
+        return "it cannot end in '/' or '.'"
     for part in ref.split("/"):
         if part.startswith(".") or part.endswith(".lock"):
-            return "nenhuma parte começando por '.' ou terminando em '.lock'"
+            return "no part can start with '.' or end in '.lock'"
     return None
 
 
 def validate_ref(ref):
     """`ref` como veio (branch, tag, `HEAD` ou `refs/…`), se for um nome de ref seguro."""
-    problem = "vazia" if not isinstance(ref, str) or not ref else _ref_problem(ref)
+    problem = "it is empty" if not isinstance(ref, str) or not ref else _ref_problem(ref)
     if problem:
-        raise _refused("ref_format", ValueError(f"--ref inválida ({problem}): {str(ref)[:80]!r}."))
+        raise _refused("ref_format", ValueError(f"--ref is not valid ({problem}): {str(ref)[:80]!r}."))
     return ref
 
 
@@ -142,17 +142,17 @@ def validate_repo_path(path, flag="--subdir"):
         raise _refused(
             "repo_path_format",
             ValueError(
-                f"{flag} tem que ser um caminho relativo com letras, dígitos e . _ -, separado por / "
-                f"(até {SUBDIR_MAX_CHARS} caracteres): {str(path)[:80]!r}."
+                f"{flag} must be a relative path with letters, digits and . _ -, separated by / "
+                f"(up to {SUBDIR_MAX_CHARS} characters): {str(path)[:80]!r}."
             ),
         )
     for part in path.split("/"):
         if part in (".", ".."):
-            raise _refused("repo_path_dots", ValueError(f"{flag} não pode ter '.' nem '..' como componente: {path!r}."))
+            raise _refused("repo_path_dots", ValueError(f"{flag} cannot have '.' or '..' as a component: {path!r}."))
         if part.casefold().rstrip(". ") in VCS_DIRNAMES:
             raise _refused(
                 "repo_path_vcs",
-                ValueError(f"{flag} não pode passar por uma pasta de controle de versão (.git, .hg, .svn): {path!r}."),
+                ValueError(f"{flag} cannot go through a version control folder (.git, .hg, .svn): {path!r}."),
             )
     return path
 
@@ -164,7 +164,7 @@ def _refuse_query_or_fragment(raw):
     if "?" in raw or "#" in raw:
         raise _refused(
             "query_or_fragment",
-            ValueError("URL git não pode ter query (?) nem fragmento (#); use uma URL sem esses caracteres."),
+            ValueError("A git URL cannot have a query (?) or a fragment (#). Use a URL without these characters."),
         )
 
 
@@ -175,20 +175,21 @@ def validate_url(raw):
     if not isinstance(raw, str) or not GIT_URL_RE.fullmatch(raw):
         raise _refused(
             "protocol",
-            ValueError("--source tem que ser uma pasta local ou uma URL git (https://… ou git@host:caminho)."),
+            ValueError("--source must be a local folder or a git URL (https://… or git@host:path)."),
         )
     _refuse_query_or_fragment(raw)
     if raw.startswith("https://"):
         parts = urlsplit(raw)
         if parts.username or parts.password or "@" in parts.netloc:
             raise _refused(
-                "credentials", ValueError("URL git com usuário/senha não é aceita; use uma URL sem credencial.")
+                "credentials",
+                ValueError("A git URL with a username/password is not accepted. Use a URL without credentials."),
             )
         if not parts.hostname:
-            raise _refused("no_host", ValueError("URL git sem host; use https://<host>/<caminho>."))
+            raise _refused("no_host", ValueError("The git URL has no host. Use https://<host>/<path>."))
     elif raw[len("git@") :].startswith("-"):
         # `git@-oProxyCommand=…:x` viraria opção do ssh.
-        raise _refused("ssh_option", ValueError("O host de uma URL git@host:caminho não pode começar por '-'."))
+        raise _refused("ssh_option", ValueError("The host of a git@host:path URL cannot start with '-'."))
     return raw
 
 
@@ -305,9 +306,10 @@ def _refuse_unconfirmed_gitfile(folder):
         raise _refused(
             "invalid_worktree",
             ValueError(
-                "A pasta tem um .git que não é a pasta de um repositório nem o gitfile de uma worktree ou "
-                "submódulo desta pasta (link, gitfile copiado ou quebrado); recusado. Aponte --source para a "
-                "raiz do repositório, ou tire o .git para instalar a pasta como pasta comum."
+                "The folder has a .git that is neither the folder of a repository nor the gitfile of a worktree "
+                "or submodule of this folder (a link, or a copied or broken gitfile), so it was refused. Point "
+                "--source to the root of the repository, or remove the .git to install the folder as a regular "
+                "folder."
             ),
         )
 
@@ -337,8 +339,8 @@ def parse_source(raw, *, commit=None, ref=None, subdir=None):
             raise _refused(
                 "pin_flags_on_folder",
                 ValueError(
-                    "--commit, --ref e --subdir só valem para repositório git; para uma pasta comum, aponte "
-                    "--source direto para a pasta do plugin (--source PASTA/SUBPASTA)."
+                    "--commit, --ref and --subdir only apply to a git repository. For a regular folder, point "
+                    "--source straight to the plugin folder (--source FOLDER/SUBFOLDER)."
                 ),
             )
         return FolderSource(str(folder))
@@ -505,7 +507,7 @@ def run_git(args, cwd=None, ssh=False, binary=False, local=False):
     git = shutil.which("git")
     if not git:
         raise _refused(
-            "git_missing", ValueError("git não encontrado no PATH; instale o git ou use --source com uma pasta local.")
+            "git_missing", ValueError("git was not found in PATH. Install git, or use --source with a local folder.")
         )
     command = [git, *GIT_HARDENING, *(LOCAL_PROTOCOL if local else []), *args]
     env = git_env(ssh=ssh)
@@ -539,12 +541,14 @@ def _spawn_git(command, args, cwd, env, binary):
         )
     except subprocess.TimeoutExpired as exc:
         _log_git(args, started, "timeout", None)
-        raise ValueError(f"git excedeu {GIT_TIMEOUT_S} s; confira a rede e a URL do repositório.") from exc
+        raise ValueError(
+            f"git passed its time limit ({GIT_TIMEOUT_S} s). Check the network and the repository URL."
+        ) from exc
     if done.returncode != 0:
         _log_git(args, started, "error", done.returncode)
         stderr = done.stderr if binary is False else (done.stderr or b"").decode("utf-8", errors="replace")
         detail = stderr_tail(stderr)
-        raise ValueError(f"git falhou (exit {done.returncode})" + (f": {detail}" if detail else "."))
+        raise ValueError(f"git failed (exit {done.returncode})" + (f": {detail}" if detail else "."))
     _log_git(args, started, "ok", done.returncode)
     return done.stdout
 
@@ -586,20 +590,22 @@ def resolve_ref(spec):
     found = {name: listed.get(f"{name}^{{}}") or listed[name] for name in names if name in listed}
     if not found:
         raise _refused(
-            "ref_not_found", ValueError(f"A ref {ref!r} não existe na origem; confira o nome da branch ou da tag.")
+            "ref_not_found",
+            ValueError(f"The ref {ref!r} does not exist at the origin. Check the name of the branch or tag."),
         )
     if len(found) > 1:
         raise _refused(
             "ref_ambiguous",
             ValueError(
-                f"A ref {ref!r} é ambígua na origem (branch e tag com o mesmo nome); use --ref refs/heads/{ref} "
-                f"ou --ref refs/tags/{ref}."
+                f"The ref {ref!r} is ambiguous at the origin (a branch and a tag with the same name). "
+                f"Use --ref refs/heads/{ref} or --ref refs/tags/{ref}."
             ),
         )
     ((name, sha),) = found.items()
     if not COMMIT_RE.fullmatch(sha):
         raise _refused(
-            "ref_not_commit", ValueError(f"A ref {ref!r} não aponta para um commit SHA-1 de 40 caracteres; recusado.")
+            "ref_not_commit",
+            ValueError(f"The ref {ref!r} does not point to a SHA-1 commit of 40 characters, so it was refused."),
         )
     return name, sha
 
@@ -637,13 +643,14 @@ def _fetch_ref_tip(spec, clone, sha, ref_name):
     try:
         _fetch_one(spec, clone, ref_name)
     except ValueError as exc:
-        raise ValueError(f"Não consegui buscar o commit {sha[:12]} na origem: {labels.reason(exc)}") from exc
+        raise ValueError(f"Could not fetch the commit {sha[:12]} from the origin: {labels.reason(exc)}") from exc
     if _peeled_commit(clone, "FETCH_HEAD") != sha:
         raise _refused(
             "ref_tip_mismatch",
             ValueError(
-                f"Commit {sha[:12]} não encontrado na origem: o servidor não entrega commit por sha e ele não é "
-                f"a ponta de {ref_name}. Confira o --commit (ou use --ref com a branch/tag que aponta para ele)."
+                f"Commit {sha[:12]} not found at the origin: the server does not deliver a commit by sha, and this "
+                f"commit is not the tip of {ref_name}. Check --commit (or use --ref with the branch or tag that points "
+                "to it)."
             ),
         )
 
@@ -662,9 +669,7 @@ def _fetch_commit(spec, clone):
         via = "ref_tip"
         _fetch_ref_tip(spec, clone, sha, ref_name)
     if _peeled_commit(clone, sha) != sha:
-        raise _refused(
-            "commit_not_found", ValueError(f"Commit {sha[:12]} não encontrado na origem; confira o --commit.")
-        )
+        raise _refused("commit_not_found", ValueError(f"Commit {sha[:12]} not found at the origin. Check --commit."))
     logs.event(_log, logging.INFO, "git_pin_verified", commit=sha[:12], pinned=spec.commit is not None, via=via)
     return sha
 
@@ -756,13 +761,13 @@ def tip_warning(spec, commit):
     except ValueError as exc:
         logs.event(_log, logging.WARNING, "git_tip_warning", reason="unresolvable", commit=commit[:12])
         return (
-            f"Não consegui conferir a ponta de {spec.ref} na origem ({labels.reason(exc)}); confira se o commit vem do "
-            "repositório certo."
+            f"Could not check the tip of {spec.ref} at the origin ({labels.reason(exc)}). Check that the commit comes "
+            "from the right repository."
         )
     if tip == commit:
         return None
     logs.event(_log, logging.WARNING, "git_tip_warning", reason="not_tip", commit=commit[:12])
     return (
-        f"O commit {commit[:12]} não é a ponta de {spec.ref} (a ponta é {tip[:12]}): confira se vem do "
-        "repositório certo."
+        f"The commit {commit[:12]} is not the tip of {spec.ref} (the tip is {tip[:12]}). Check that it comes from "
+        "the right repository."
     )

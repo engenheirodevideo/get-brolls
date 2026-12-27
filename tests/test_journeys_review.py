@@ -68,7 +68,7 @@ class StoryboardJourney(JourneyCase):
         self.assertEqual("rejected", self.item(FIRST)["approval"]["status"])
         self.permit(FIRST)
         refused = self.gb("fetch", "--candidate", FIRST, expect=1)
-        self.assertIn("Aprovação humana ausente", refused["error"])
+        self.assertIn("There is no valid human approval", refused["error"])
         self.approve(FIRST)
         self.assertTrue(self.gb("fetch", "--candidate", FIRST)["output"]["verified"])
 
@@ -80,7 +80,7 @@ class StoryboardJourney(JourneyCase):
         self.assertEqual([(FIRST, "signature_mismatch")], [(row["id"], row["reason"]) for row in skipped])
         self.assertEqual("pending", self.item(FIRST)["approval"]["status"])
         self.permit(FIRST)
-        self.assertIn("Aprovação humana ausente", self.gb("fetch", "--candidate", FIRST, expect=1)["error"])
+        self.assertIn("There is no valid human approval", self.gb("fetch", "--candidate", FIRST, expect=1)["error"])
         # Recuperação: página nova, decisão nova, trecho novo.
         self.save(self.exported({FIRST: "approved"}), "20261029-130000.json")
         again = self.gb(
@@ -96,7 +96,7 @@ class StoryboardJourney(JourneyCase):
         snapshot = self.ledger_bytes()
         error = self.gb("import-review", "--by", "reviewer", expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("intervalo", error["error"])
+        self.assertIn("range before you approve", error["error"])
         self.assertEqual(snapshot, self.ledger_bytes())
         # Recuperação: o mesmo arquivo sem o item sem prévia entra.
         self.save(self.exported({FIRST: "approved"}))

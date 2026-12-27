@@ -44,9 +44,11 @@ _VERSION_MAX = 999_999_999  # o maior que `_VERSION_NUMBER_RE` aceita
 _HANDOFF_NUMBER_RE = re.compile(r"[0-9]{3,9}")
 _SEG_RE = re.compile(r"seg_[0-9a-f]{10}")
 _MEDIA_RE = re.compile(r"[0-9a-f]{16}")
-_SHAPE = "use tipo:valor ou cat:motor/tipo/id@versão"
-_LATER = 'ref "{kind}:" ainda não é aceita; valem cat:motor/tipo/id@versão, asset:, handoff:, seg: e media:'
-_RECIPE_SHAPE = "use <slug>[@N], <dono>.<slug>[@N] ou cat:getbrolls/recipe/<dono>.<slug>@<N>"
+_SHAPE = "use type:value or cat:engine/type/id@version"
+_LATER = (
+    'the ref "{kind}:" is not accepted yet; accepted: cat:engine/type/id@version, asset:, handoff:, seg: and media:'
+)
+_RECIPE_SHAPE = "use <slug>[@N], <owner>.<slug>[@N] or cat:getbrolls/recipe/<owner>.<slug>@<N>"
 _ECHO_MAX = 80
 
 
@@ -80,19 +82,19 @@ def decode(text: str) -> str:
         char = text[index]
         if char == "%":
             if not _PCT_RE.match(text, index):
-                raise ValueError("%XX inválido")
+                raise ValueError("a %XX sequence is not valid")
             out.append(int(text[index + 1 : index + 3], 16))
             index += 3
             continue
         if _needs_escape(char):
             shown = char if char.isprintable() and not char.isspace() else f"U+{ord(char):04X}"
-            raise ValueError(f'"{shown}" precisa ser escrito como %XX')
+            raise ValueError(f'"{shown}" must be written as %XX')
         out.extend(char.encode("utf-8"))
         index += 1
     try:
         decoded = out.decode("utf-8")
     except UnicodeDecodeError:
-        raise ValueError("%XX inválido") from None
+        raise ValueError("a %XX sequence is not valid") from None
     return unicodedata.normalize("NFC", decoded)
 
 
@@ -102,25 +104,25 @@ def _echo(text):
 
 
 def _invalid(text, reason):
-    return ValueError(f'Referência inválida "{_echo(text)}": {reason}.')
+    return ValueError(f'The reference "{_echo(text)}" is not valid: {reason}.')
 
 
 def _check_value(value, label):
     """Motivo de um id ou versão decodificado inválido; `None` quando vale."""
     if not value:
-        return "valor vazio"
+        return "empty value"
     if len(value) > MAX_VALUE:
-        return f"{label} passou de {MAX_VALUE} caracteres"
+        return f"{label} has more than {MAX_VALUE} characters"
     return None
 
 
 def _check_catalog(engine, tipo, ident, version):
-    for label, name in (("motor", engine), ("tipo", tipo)):
+    for label, name in (("engine", engine), ("type", tipo)):
         if not isinstance(name, str) or not _NAME_RE.fullmatch(name):
-            return f'{label} "{_echo(name)}" tem que ter de 1 a 32 caracteres a-z, 0-9, _ ou -, começando por letra'
-    for label, value in (("id", ident), ("versão", version)):
+            return f'{label} "{_echo(name)}" must have 1 to 32 characters a-z, 0-9, _ or -, starting with a letter'
+    for label, value in (("id", ident), ("version", version)):
         if not isinstance(value, str):
-            return f"{label} tem que ser texto"
+            return f"{label} must be text"
         problem = _check_value(value, label)
         if problem:
             return problem
@@ -132,12 +134,12 @@ def _split_local(kind, body):
     if kind == "asset":
         tipo, colon, name = body.partition(":")
         if not colon:
-            raise ValueError("use asset:<tipo>:<nome>")
+            raise ValueError("use asset:<type>:<name>")
         return tipo, name
     if kind == "handoff":
         env, slash, number = body.partition("/")
         if not slash:
-            raise ValueError("use handoff:<ambiente>/<NNN>")
+            raise ValueError("use handoff:<bridge>/<NNN>")
         return env, number
     return (body,)
 
@@ -150,23 +152,23 @@ def _local_problem(kind, parts):  # noqa: PLR0911 - one return per ref kind rule
 
     expected = 2 if kind in ("asset", "handoff") else 1
     if len(parts) != expected or not all(isinstance(part, str) and part for part in parts):
-        return "valor vazio"
+        return "empty value"
     if kind == "asset":
         tipo, name = parts
         if not _NAME_RE.fullmatch(tipo):
-            return f'tipo "{_echo(tipo)}" tem que ter de 1 a 32 caracteres a-z, 0-9, _ ou -, começando por letra'
+            return f'type "{_echo(tipo)}" must have 1 to 32 characters a-z, 0-9, _ or -, starting with a letter'
         if name != name.strip() or not valid_name(name):
-            return "o nome do componente usa letras, números, espaço, - ou _, até 80 caracteres"
+            return "the component name uses letters, numbers, spaces, - or _, up to 80 characters"
         return None
     if kind == "handoff":
         env, number = parts
         if not NAME_RE.fullmatch(env):
-            return f'ambiente "{_echo(env)}" tem que ter de 2 a 32 caracteres a-z, 0-9 e _, começando por letra'
+            return f'bridge "{_echo(env)}" must have 2 to 32 characters a-z, 0-9 and _, starting with a letter'
         if not _HANDOFF_NUMBER_RE.fullmatch(number):
-            return "o número do hand-off tem de 3 a 9 dígitos (ex.: 003)"
+            return "the hand-off number has 3 to 9 digits (example: 003)"
         return None
     pattern, example = (_SEG_RE, "seg_3f9a1c2b7d") if kind == "seg" else (_MEDIA_RE, "0123456789abcdef")
-    return None if pattern.fullmatch(parts[0]) else f"o id tem a forma {example}"
+    return None if pattern.fullmatch(parts[0]) else f"the id has the form {example}"
 
 
 def _parse_local(text, kind, body):
@@ -185,7 +187,7 @@ def parse(text: str) -> Ref:
     if not isinstance(text, str):
         raise _invalid(text, _SHAPE)
     if len(text) > MAX_REF:
-        raise _invalid(text, f"passou de {MAX_REF} caracteres")
+        raise _invalid(text, f"it has more than {MAX_REF} characters")
     kind, colon, body = text.partition(":")
     if not colon or not kind:
         raise _invalid(text, _SHAPE)
@@ -194,7 +196,7 @@ def parse(text: str) -> Ref:
     if kind in LOCAL_KINDS:
         raise _invalid(text, _LATER.format(kind=kind))
     if kind != CATALOG:
-        raise _invalid(text, f'tipo "{_echo(kind)}" não existe')
+        raise _invalid(text, f'type "{_echo(kind)}" does not exist')
     pieces = body.split("/")
     if len(pieces) != _CATALOG_PARTS or pieces[2].count("@") != 1:
         raise _invalid(text, _SHAPE)
@@ -236,7 +238,7 @@ def format_ref(ref: Ref) -> str:
     # `_check_catalog` já garantiu texto nos dois; `str()` só informa o tipo ao pyright.
     text = f"{CATALOG}:{engine}/{tipo}/{encode(str(ident))}@{encode(str(version))}"
     if len(text) > MAX_REF:
-        raise _invalid(shown, f"passou de {MAX_REF} caracteres")
+        raise _invalid(shown, f"it has more than {MAX_REF} characters")
     return text
 
 
@@ -260,22 +262,25 @@ def same(a: str, b: str) -> bool:
 
 def _recipe_problem(owner, slug, number):
     """Motivo de dono, slug ou versão de receita fora da regra; dono e versão `None` não são conferidos."""
-    for label, value in (("dono", owner), ("slug", slug)):
-        if value is None and label == "dono":
+    for label, value in (("owner", owner), ("slug", slug)):
+        if value is None and label == "owner":
             continue
         if not isinstance(value, str) or len(value) > SLUG_MAX or not SLUG_RE.fullmatch(value):
-            return f"o {label} da receita tem que ser um slug: minúsculas, números e -, até {SLUG_MAX} caracteres"
+            return (
+                f"the {label} of the recipe must be a slug: lowercase letters, numbers and -, "
+                f"up to {SLUG_MAX} characters"
+            )
     if number is not None and (type(number) is not int or not 1 <= number <= _VERSION_MAX):
-        return f"a versão da receita tem que ser um inteiro de 1 a {_VERSION_MAX}"
+        return f"the version of the recipe must be a whole number from 1 to {_VERSION_MAX}"
     return None
 
 
 def recipe_ref(owner: str, slug: str, number: int) -> str:
     """`cat:getbrolls/recipe/<dono>.<slug>@<n>`; `ValueError` com dono, slug ou versão fora da regra."""
     if owner is None:
-        raise _invalid("cat:getbrolls/recipe/…", "falta o dono: a ref canônica traz <dono>.<slug>")
+        raise _invalid("cat:getbrolls/recipe/…", "the owner is missing: the canonical ref has <owner>.<slug>")
     if number is None:
-        raise _invalid("cat:getbrolls/recipe/…", "falta a versão: a ref canônica traz @<N>")
+        raise _invalid("cat:getbrolls/recipe/…", "the version is missing: the canonical ref has @<N>")
     problem = _recipe_problem(owner, slug, number)
     if problem:
         raise _invalid(f"cat:{RECIPE_ENGINE}/{RECIPE_TYPE}/{_echo(owner)}.{_echo(slug)}@{number}", problem)
@@ -295,19 +300,21 @@ def recipe_parts(text: str) -> tuple[str | None, str, int | None]:
     if ":" in text:
         ref = parse(text)
         if ref.kind != CATALOG or ref.parts[:2] != (RECIPE_ENGINE, RECIPE_TYPE):
-            raise _invalid(text, f"receita é cat:{RECIPE_ENGINE}/{RECIPE_TYPE}/<dono>.<slug>@<versão>")
+            raise _invalid(text, f"a recipe is cat:{RECIPE_ENGINE}/{RECIPE_TYPE}/<owner>.<slug>@<version>")
         ident, raw_number = ref.parts[2], ref.version or ""
         if "." not in ident:
-            raise _invalid(text, f"a ref canônica traz o dono: cat:{RECIPE_ENGINE}/{RECIPE_TYPE}/<dono>.<slug>@<N>")
+            raise _invalid(
+                text, f"the canonical ref includes the owner: cat:{RECIPE_ENGINE}/{RECIPE_TYPE}/<owner>.<slug>@<N>"
+            )
     else:
         ident, at, raw_number = text.partition("@")
         if at and not raw_number:
             raise _invalid(text, _RECIPE_SHAPE)
     if raw_number and not _VERSION_NUMBER_RE.fullmatch(raw_number):
-        raise _invalid(text, "a versão da receita tem que ser um inteiro a partir de 1")
+        raise _invalid(text, "the version of the recipe must be a whole number of 1 or more")
     pieces = ident.split(".")
     if len(pieces) > _RECIPE_PIECES:
-        raise _invalid(text, "a receita tem no máximo um ponto, entre o dono e o slug")
+        raise _invalid(text, "a recipe has at most one dot, between the owner and the slug")
     owner, slug = (None, pieces[0]) if len(pieces) == 1 else (pieces[0], pieces[1])
     number = int(raw_number) if raw_number else None
     problem = _recipe_problem(owner, slug, number)

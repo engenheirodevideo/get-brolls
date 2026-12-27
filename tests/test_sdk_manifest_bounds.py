@@ -66,7 +66,7 @@ class ManifestBoundsTests(LoaderTestCase):
         with patch.object(manifest.json, "loads", side_effect=RecursionError()):
             row = loader.inventory()[0]
         self.assertEqual("invalid", row["status"])
-        self.assertIn("aninhamento", row["reason"])
+        self.assertIn("levels of nesting", row["reason"])
 
 
 if __name__ == "__main__":

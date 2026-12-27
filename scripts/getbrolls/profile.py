@@ -130,7 +130,7 @@ def doctor_problems(active: Active | None) -> list[dict]:
     """Linhas de `summary.missing` do `doctor`: perfil inválido, não confiável ou `requires`."""
     if active is None:
         return []
-    item = "perfil getbrolls.toml"
+    item = "getbrolls.toml profile"
     path = active.profile.path if active.profile is not None else active.located.path
     if active.trust == "invalid":
         show = (
@@ -138,7 +138,7 @@ def doctor_problems(active: Active | None) -> list[dict]:
             if path is not None
             else _command("profile", "--action", "show")
         )
-        note = f"{active.error} Corrija o arquivo ou ignore o perfil com `--profile off`."
+        note = f"{active.error} Fix the file or ignore the profile with `--profile off`."
         return [{"item": item, "fix": show, "note": note}]
     if active.trust in MESSAGES and path is not None:
         return [
@@ -165,8 +165,8 @@ def run(args: Namespace) -> dict:
         from . import renamed  # tardio: o perfil é lido antes do resto da CLI
 
         raise renamed.usage(
-            f"profile --action {args.action} <arquivo>",
-            f"profile --action {args.action} --path ARQUIVO",
+            f"profile --action {args.action} <file>",
+            f"profile --action {args.action} --path FILE",
             reason="profile_positional",
         )
     active = current() or activate(args)

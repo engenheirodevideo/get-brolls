@@ -54,7 +54,7 @@ MAX_BYTES = 200 * 1024 * 1024
 # Entrada de `git ls-tree` que não é arquivo regular: 120000 é link simbólico
 # (o alvo pode apontar pra fora da pasta do plugin), 160000 é gitlink/submódulo
 # (aponta pra outro repositório, não é conteúdo que materializamos aqui).
-_REFUSED_TREE_MODES = {"120000": "link simbólico", "160000": "submódulo (gitlink)"}
+_REFUSED_TREE_MODES = {"120000": "a symbolic link", "160000": "a submodule (gitlink)"}
 _ALLOWED_TREE_MODES = {"100644", "100755"}
 
 
@@ -78,7 +78,7 @@ def _refuse_links_and_bytecode(folder, tolerated=frozenset()):
     marcaria a pasta `invalid`. `tolerated`: o bytecode do instalador num exemplo do pacote."""
     problem = loader.content_problem(folder, tolerated)
     if problem is not None:
-        raise _refused(problem[0], ValueError(loader.content_reason(problem, "rode a prévia de novo")))
+        raise _refused(problem[0], ValueError(loader.content_reason(problem, "run the preview again")))
 
 
 def _tree_entries(dest, treeish):
@@ -112,9 +112,7 @@ def _refuse_non_nfc(path, where):
     if "\ufffd" in path or not unicodedata.is_normalized("NFC", path):
         raise _refused(
             "non_nfc",
-            ValueError(
-                f"Nome de arquivo fora da forma Unicode NFC (ou que não é UTF-8) {where}: {path!r}; renomeie o arquivo."
-            ),
+            ValueError(f"File name not in the Unicode NFC form (or not in UTF-8) {where}: {path!r}. Rename the file."),
         )
 
 
@@ -123,8 +121,8 @@ def _refuse_lfs_pointer(path, content):
         raise _refused(
             "lfs_pointer",
             ValueError(
-                f"O plugin tem um ponteiro do Git LFS em {path!r}, não o arquivo de verdade; o install não roda o "
-                "Git LFS. Commite o arquivo sem LFS (ou tire-o do plugin)."
+                f"The plugin has a Git LFS pointer at {path!r}, not the real file, and install does not run Git LFS. "
+                "Commit the file without LFS (or remove it from the plugin)."
             ),
         )
 
@@ -141,19 +139,18 @@ def _refuse_git_path_component(path):
     histórico git ficariam fora do hash do pin; nenhum deles é conteúdo de
     plugin — na melhor das hipóteses é lixo, na pior é metadado plantado que outra
     ferramenta trataria como especial mais adiante."""
-    _refuse_non_nfc(path, "no histórico git")
+    _refuse_non_nfc(path, "in the git history")
     for part in path.split("/"):
         if ":" in part or "\\" in part:
             raise _refused(
-                "path_chars", ValueError(f"Caminho com ':' ou '\\' no histórico git não é aceito: {path!r}.")
+                "path_chars", ValueError(f"A path with ':' or '\\' in the git history is not accepted: {path!r}.")
             )
         folded = part.casefold()
         if folded.rstrip(". ") in loader.VCS_DIRNAMES or folded in _VCS_SHORT_ALIASES:
             raise _refused(
                 "vcs_path",
                 ValueError(
-                    "Caminho não pode ter um componente de controle de versão (.git, .hg, .svn) no histórico git: "
-                    f"{path!r}."
+                    f"A path cannot have a version control component (.git, .hg, .svn) in the git history: {path!r}."
                 ),
             )
 
@@ -164,8 +161,8 @@ def _refuse_bytecode_path(path):
         raise _refused(
             "bytecode",
             ValueError(
-                f"O plugin tem bytecode Python ({path!r}) no histórico git; o Python pode rodá-lo no lugar da "
-                "fonte revisada. Tire __pycache__/.pyc/.pyo do repositório."
+                f"The plugin has Python bytecode ({path!r}) in the git history; Python can run it in place of the "
+                "reviewed source. Remove __pycache__/.pyc/.pyo from the repository."
             ),
         )
 
@@ -178,7 +175,9 @@ def _refuse_oversized_blob(path, size):
     if size is not None and size > MAX_BYTES:
         raise _refused(
             "oversized_blob",
-            ValueError(f"O plugin tem um arquivo de mais de {MAX_BYTES // (1024 * 1024)} MB ({path!r}); recusado."),
+            ValueError(
+                f"The plugin has a file of more than {MAX_BYTES // (1024 * 1024)} MB ({path!r}), so it was refused."
+            ),
         )
 
 
@@ -199,16 +198,17 @@ def _refuse_windows_name(path):
             raise _refused(
                 "reserved_name",
                 ValueError(
-                    f"O plugin tem um nome reservado do Windows ({path!r}: CON, PRN, AUX, NUL, CONIN$, CONOUT$, "
-                    "COM0-9 ou LPT0-9, também com ¹ ² ³, com ou sem extensão); renomeie o arquivo ou a pasta."
+                    f"The plugin has a name reserved by Windows ({path!r}: CON, PRN, AUX, NUL, CONIN$, CONOUT$, "
+                    "COM0-9 or LPT0-9, also with ¹ ² ³, with or without an extension). Rename the file or the folder."
                 ),
             )
         if part.endswith((".", " ")):
             raise _refused(
                 "trailing_dot",
                 ValueError(
-                    f"O plugin tem um nome com ponto ou espaço no fim ({path!r}), que o Windows apaga ao gravar: "
-                    "lá o plugin chegaria com outro nome; renomeie o arquivo ou a pasta."
+                    f"The plugin has a name with a period or a space at the end ({path!r}), which Windows removes when "
+                    "it writes the file: there the plugin would arrive with another name. Rename the file or the "
+                    "folder."
                 ),
             )
 
@@ -234,14 +234,14 @@ def _refuse_tree_collisions(paths):
             raise _refused(
                 "path_collision",
                 ValueError(
-                    f"Caminhos do plugin colidem (maiúsc./minúsc. ou ponto/espaço no fim): "
-                    f"{seen_files[folded]!r} e {path!r}."
+                    f"Paths of the plugin collide (uppercase/lowercase, or a period/space at the end): "
+                    f"{seen_files[folded]!r} and {path!r}."
                 ),
             )
         if folded in seen_dir_prefixes:
             raise _refused(
                 "path_collision",
-                ValueError(f"Caminhos do plugin colidem (arquivo x pasta): {seen_dir_prefixes[folded]!r} e {path!r}."),
+                ValueError(f"Paths of the plugin collide (file x folder): {seen_dir_prefixes[folded]!r} and {path!r}."),
             )
         parts = folded.split("/")
         for i in range(1, len(parts)):
@@ -249,7 +249,7 @@ def _refuse_tree_collisions(paths):
             if prefix in seen_files:
                 raise _refused(
                     "path_collision",
-                    ValueError(f"Caminhos do plugin colidem (pasta x arquivo): {seen_files[prefix]!r} e {path!r}."),
+                    ValueError(f"Paths of the plugin collide (folder x file): {seen_files[prefix]!r} and {path!r}."),
                 )
             seen_dir_prefixes.setdefault(prefix, path)
         seen_files[folded] = path
@@ -264,7 +264,7 @@ def _write_tree_entry(dest, root, path, mode, content):
     com o caminho e o motivo em vez de deixar o traceback cru vazar."""
     target = (dest / path).resolve()
     if root not in target.parents:
-        raise _refused("outside_folder", ValueError(f"Caminho fora da pasta do plugin no histórico git: {path!r}."))
+        raise _refused("outside_folder", ValueError(f"Path outside the plugin folder in the git history: {path!r}."))
     try:
         effects.mkdir(target.parent, parents=True, exist_ok=True)
         effects.write_bytes(target, content)
@@ -272,7 +272,7 @@ def _write_tree_entry(dest, root, path, mode, content):
             target.chmod(target.stat().st_mode | 0o111)
     except OSError as exc:
         raise _refused(
-            "write_failed", ValueError(f"Não consegui gravar {path!r} do histórico git ({type(exc).__name__}).")
+            "write_failed", ValueError(f"Could not write {path!r} from the git history ({type(exc).__name__}).")
         ) from exc
 
 
@@ -304,10 +304,10 @@ def _materialize_tree(clone, dest, treeish, paths_only=None):
     total_bytes = 0
     for mode, sha, path, size in entries:
         if mode not in _ALLOWED_TREE_MODES:
-            reason = _REFUSED_TREE_MODES.get(mode, f"modo {mode}")
+            reason = _REFUSED_TREE_MODES.get(mode, f"an entry of mode {mode}")
             raise _refused(
                 "submodule" if mode == "160000" else "link" if mode == "120000" else "tree_mode",
-                ValueError(f"O plugin tem {reason} em {path!r} no histórico git; isso não é aceito."),
+                ValueError(f"The plugin has {reason} at {path!r} in the git history; that is not accepted."),
             )
         _refuse_git_path_component(path)
         _refuse_bytecode_path(path)
@@ -315,10 +315,15 @@ def _materialize_tree(clone, dest, treeish, paths_only=None):
         if paths_only is None:
             total_files += 1
             if total_files > MAX_FILES:
-                raise _refused("too_many_files", ValueError(f"O plugin tem mais de {MAX_FILES} arquivos; recusado."))
+                raise _refused(
+                    "too_many_files", ValueError(f"The plugin has more than {MAX_FILES} files, so it was refused.")
+                )
             total_bytes += size or 0
             if total_bytes > MAX_BYTES:
-                raise _refused("too_large", ValueError(f"O plugin passa de {MAX_BYTES // (1024 * 1024)} MB; recusado."))
+                raise _refused(
+                    "too_large",
+                    ValueError(f"The plugin is over the limit of {MAX_BYTES // (1024 * 1024)} MB, so it was refused."),
+                )
         content = _git_blob(clone, sha)
         _refuse_lfs_pointer(path, content)
         _write_tree_entry(dest, root, path, mode, content)
@@ -378,7 +383,7 @@ def _refuse_nested_vcs(folder):
     if nested is not None:
         raise _refused(
             "nested_vcs",
-            ValueError(f"O plugin tem uma pasta de controle de versão aninhada ({nested}); tire-a antes de instalar."),
+            ValueError(f"The plugin has a nested version control folder ({nested}). Remove it before you install."),
         )
 
 
@@ -390,12 +395,17 @@ def _guard_folder_cap(folder):
     total_bytes = 0
     for total_files, (rel, path) in enumerate(counted_files(folder), start=1):
         if total_files > MAX_FILES:
-            raise _refused("too_many_files", ValueError(f"O plugin tem mais de {MAX_FILES} arquivos; recusado."))
-        _refuse_non_nfc(rel.as_posix(), "na pasta")
+            raise _refused(
+                "too_many_files", ValueError(f"The plugin has more than {MAX_FILES} files, so it was refused.")
+            )
+        _refuse_non_nfc(rel.as_posix(), "in the folder")
         size = path.stat().st_size
         total_bytes += size
         if total_bytes > MAX_BYTES:
-            raise _refused("too_large", ValueError(f"O plugin passa de {MAX_BYTES // (1024 * 1024)} MB; recusado."))
+            raise _refused(
+                "too_large",
+                ValueError(f"The plugin is over the limit of {MAX_BYTES // (1024 * 1024)} MB, so it was refused."),
+            )
         if size <= LFS_POINTER_MAX_BYTES:
             _refuse_lfs_pointer(rel.as_posix(), path.read_bytes())
 
@@ -406,11 +416,13 @@ def _subdir_tree(clone, commit, subdir):
         return commit
     entry = git_source.tree_entry(clone, commit, subdir)
     if entry is None:
-        raise _refused("subdir_missing", ValueError(f"--subdir {subdir!r} não existe no commit {commit[:12]}."))
+        raise _refused("subdir_missing", ValueError(f"--subdir {subdir!r} does not exist at the commit {commit[:12]}."))
     if entry[1] != "tree" or entry[0] != "040000":
         raise _refused(
             "subdir_not_folder",
-            ValueError(f"--subdir {subdir!r} não é uma pasta no commit {commit[:12]}; aponte para a pasta do plugin."),
+            ValueError(
+                f"--subdir {subdir!r} is not a folder at the commit {commit[:12]}. Point it to the plugin folder."
+            ),
         )
     return f"{commit}:{subdir}"
 
@@ -418,8 +430,8 @@ def _subdir_tree(clone, commit, subdir):
 def local_repository_warning(commit, ref):
     """Aviso da prévia quando a origem é uma pasta local que é repositório git."""
     return (
-        f"A pasta é um repositório git: entra o commit {commit[:12]} ({ref or 'HEAD'}), não a árvore de "
-        "trabalho; o que não foi commitado fica de fora."
+        f"The folder is a git repository: the commit {commit[:12]} ({ref or 'HEAD'}) is what goes in, not the "
+        "working tree. What was not committed is left out."
     )
 
 
@@ -436,9 +448,7 @@ def _copy_folder(folder, dest, compat=True):
     try:
         effects.copytree(folder, dest, symlinks=True, ignore=ignored)
     except OSError as exc:
-        raise _refused(
-            "copy_failed", ValueError(f"Não consegui copiar a pasta do plugin ({type(exc).__name__}).")
-        ) from exc
+        raise _refused("copy_failed", ValueError(f"Could not copy the plugin folder ({type(exc).__name__}).")) from exc
     _refuse_links_and_bytecode(dest)
 
 
@@ -479,8 +489,8 @@ def fetch_file(source, path, max_bytes):
     commit de `source`, sem checkout: recusa o que não é arquivo regular e o que
     passa de `max_bytes` antes de ler o conteúdo."""
     if not isinstance(source, git_source.GitSource):
-        raise _refused("not_git", ValueError("fetch_file só lê de um repositório git."))
-    git_source.validate_repo_path(path, "caminho")
+        raise _refused("not_git", ValueError("fetch_file only reads from a git repository."))
+    git_source.validate_repo_path(path, "path")
     full = f"{source.subdir}/{path}" if source.subdir else path
     tmp = Path(effects.mkdtemp(prefix="gb-fetch-"))
     try:
@@ -489,12 +499,14 @@ def fetch_file(source, path, max_bytes):
         entry = git_source.tree_entry(clone, commit, full)
         if entry is None or entry[0] not in _ALLOWED_TREE_MODES:
             raise _refused(
-                "not_regular_file", ValueError(f"{full!r} não é um arquivo regular no commit {commit[:12]}.")
+                "not_regular_file", ValueError(f"{full!r} is not a regular file at the commit {commit[:12]}.")
             )
         if entry[3] is None or entry[3] > max_bytes:
             raise _refused(
                 "file_too_large",
-                ValueError(f"{full!r} passa de {max_bytes} bytes no commit {commit[:12]}; recusado."),
+                ValueError(
+                    f"{full!r} is over the limit of {max_bytes} bytes at the commit {commit[:12]}, so it was refused."
+                ),
             )
         return commit, _git_blob(clone, entry[2])
     finally:

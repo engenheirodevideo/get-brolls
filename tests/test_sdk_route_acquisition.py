@@ -280,7 +280,7 @@ class RouteAcquisitionTests(LoaderTestCase):
         self.enable()
         with patch.object(acquisition, "ROUTE_MAX_BYTES", 10), self.assertRaises(ProviderError) as caught:
             acquisition.prepare_source(Ledger(self.project), self.candidate(), 0, 2)
-        self.assertIn("teto", str(caught.exception))
+        self.assertIn("the limit is", str(caught.exception))
 
     def test_route_of_an_unloaded_plugin_names_the_problem(self):
         self.enable()
@@ -289,7 +289,7 @@ class RouteAcquisitionTests(LoaderTestCase):
             reset_registry()
             with self.assertRaises(ValueError) as caught:
                 acquisition.prepare_source(Ledger(self.project), c, 0, 2)
-        self.assertIn("não está carregada", str(caught.exception))
+        self.assertIn("is not loaded", str(caught.exception))
 
     def test_full_flow_fetches_only_after_approval_and_permit(self):
         self.enable(FETCH_PLUGIN)
@@ -357,7 +357,7 @@ class RouteAcquisitionTests(LoaderTestCase):
         self.assertEqual([], sorted((self.project / "brolls" / "previews").glob("download-*")))
         with self.assertRaises(OperationError) as caught:
             cli.main(["fetch", "--project", project, "--candidate", ident])
-        self.assertIn("já está coletada", str(caught.exception))
+        self.assertIn("is already collected", str(caught.exception))
         # A recusa acontece antes de rodar a rota de novo: nenhuma chamada extra ao plugin.
         self.assertEqual(["demo:1"], self.calls_made())
 

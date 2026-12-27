@@ -19,7 +19,7 @@ from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys
 from getbrolls import layout, rendering, serve
 from getbrolls.ledger import Ledger
 
-NOTICE = "Abra pelo <code>serve</code> do getbrolls"
+NOTICE = "Open it with the <code>serve</code> command of getbrolls"
 
 
 @contextmanager

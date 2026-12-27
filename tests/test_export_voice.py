@@ -110,40 +110,42 @@ class TimedWordsTests(unittest.TestCase):
         self.sidecar(words(("a", 0.0, 1.0), ("b", 4.9, 5.04), ("c", 5.0, 5.04)))
         found, warnings = self.run_words(duration=5.0, window=(10.0, 5.0))
         self.assertEqual(words(("a", 10.0, 11.0), ("b", 14.9, 15.0)), found)
-        self.assertEqual(["c03: 1 palavra(s) de aroll/c03.transcript.json passam do fim da cena"], warnings)
+        self.assertEqual(["c03: 1 word(s) of aroll/c03.transcript.json go past the end of the scene"], warnings)
 
     def test_older_sidecar_is_ignored_with_a_warning(self):
         path = self.sidecar(words(("a", 0.0, 1.0)))
         os.utime(path, ns=(500_000_000_000, 500_000_000_000))
         found, warnings = self.run_words()
         self.assertIsNone(found)
-        self.assertIn("mais velha que o A-ROLL", warnings[0])
+        self.assertIn("older than the A-ROLL", warnings[0])
 
     def test_bad_shapes_fall_back_to_the_estimate(self):
         cases = [
-            ("não é JSON UTF-8", None, b"\xff\xfe nada"),
-            ("não é JSON UTF-8", None, b'[{"text": "a", "start": 0, "end": ' + b"1" * 5000 + b"}]"),
-            ("não é JSON UTF-8", None, b"[" * 200_000 + b"]" * 200_000),
-            ("não é uma lista de palavras", {"words": []}, None),
-            ("item 0 não é objeto", ["oi"], None),
-            ("item 0 sem texto", words(("  ", 0.0, 1.0)), None),
+            ("is not JSON in UTF-8", None, b"\xff\xfe nada"),
+            ("is not JSON in UTF-8", None, b'[{"text": "a", "start": 0, "end": ' + b"1" * 5000 + b"}]"),
+            ("is not JSON in UTF-8", None, b"[" * 200_000 + b"]" * 200_000),
+            ("is not a list of words", {"words": []}, None),
+            ("item 0 is not an object", ["oi"], None),
+            ("item 0 has no text", words(("  ", 0.0, 1.0)), None),
             (
-                "item 1 com texto longo demais ou em mais de uma linha",
+                "item 1 has text that is too long or on more than one line",
                 words(("a", 0.0, 1.0), ("b\nc", 1.0, 2.0)),
                 None,
             ),
-            ("item 0 com tempo inválido", words(("a", 1.0, 1.0)), None),
-            ("item 0 com tempo inválido", None, b'[{"text": "a", "start": 0, "end": 1' + b"0" * 400 + b"}]"),
-            ("item 1 começa antes do anterior", words(("a", 1.0, 2.0), ("b", 0.5, 2.5)), None),
-            ("passa da duração do vídeo", words(("a", 0.0, 5.2)), None),
-            ("passa da duração do vídeo", words(("a", 0.0, 100.0), ("b", 1.0, 2.0)), None),
+            ("item 0 has a time that is not valid", words(("a", 1.0, 1.0)), None),
+            ("item 0 has a time that is not valid", None, b'[{"text": "a", "start": 0, "end": 1' + b"0" * 400 + b"}]"),
+            ("item 1 starts before the previous one", words(("a", 1.0, 2.0), ("b", 0.5, 2.5)), None),
+            ("goes past the end of the video", words(("a", 0.0, 5.2)), None),
+            ("goes past the end of the video", words(("a", 0.0, 100.0), ("b", 1.0, 2.0)), None),
         ]
         for index, (reason, data, raw) in enumerate(cases):
             with self.subTest(index=index, reason=reason):
                 self.sidecar(data, raw)
                 found, warnings = self.run_words(duration=5.0)
                 self.assertIsNone(found)
-                self.assertEqual([f"c03: aroll/c03.transcript.json inválido ({reason}): legenda estimada"], warnings)
+                self.assertEqual(
+                    [f"c03: aroll/c03.transcript.json is not valid ({reason}): the captions are estimated"], warnings
+                )
 
     def test_bool_and_nan_times_are_refused(self):
         for bad in (True, float("nan"), float("inf"), "1"):
@@ -152,15 +154,16 @@ class TimedWordsTests(unittest.TestCase):
                 self.sidecar(None, raw)
                 found, warnings = self.run_words()
                 self.assertIsNone(found)
+                reason = "item 0 has a time that is not valid"
                 self.assertEqual(
-                    ["c03: aroll/c03.transcript.json inválido (item 0 com tempo inválido): legenda estimada"],
-                    warnings,
+                    [f"c03: aroll/c03.transcript.json is not valid ({reason}): the captions are estimated"], warnings
                 )
 
     def test_empty_sidecar_is_an_estimate_with_a_warning(self):
         self.sidecar([])
         self.assertEqual(
-            (None, ["c03: transcrição vazia: legenda estimada (aroll/c03.transcript.json)"]), self.run_words()
+            (None, ["c03: the transcript is empty: the captions are estimated (aroll/c03.transcript.json)"]),
+            self.run_words(),
         )
 
     def test_same_mtime_sidecar_is_accepted(self):
@@ -175,9 +178,9 @@ class TimedWordsTests(unittest.TestCase):
 
     def test_too_many_words_and_too_big_file(self):
         self.sidecar(words(*((f"w{i}", i * 0.001, i * 0.001 + 0.0005) for i in range(5001))))
-        self.assertIn("mais de 5000 palavras", self.run_words(duration=10.0)[1][0])
+        self.assertIn("more than 5000 words", self.run_words(duration=10.0)[1][0])
         self.sidecar(None, b"[" + b" " * (1024 * 1024) + b"]")
-        self.assertIn("passa de 1 MiB", self.run_words()[1][0])
+        self.assertIn("is over 1 MiB", self.run_words()[1][0])
 
     def test_link_sidecar_is_refused(self):
         real = self.root / "outro.json"
@@ -189,7 +192,7 @@ class TimedWordsTests(unittest.TestCase):
             self.skipTest("este sistema não cria symlink")
         found, warnings = self.run_words()
         self.assertIsNone(found)
-        self.assertIn("(é um link)", warnings[0])
+        self.assertIn("(is a link)", warnings[0])
 
     def refused_reason(self):
         found, warnings = self.run_words()
@@ -202,7 +205,7 @@ class TimedWordsTests(unittest.TestCase):
             (self.root / "c03.transcript.json").symlink_to(self.root / "sumiu.json")
         except OSError:
             self.skipTest("este sistema não cria symlink")
-        self.assertIn("(é um link)", self.refused_reason())
+        self.assertIn("(is a link)", self.refused_reason())
 
     def test_hardlink_sidecar_is_refused(self):
         real = self.root / "outro.json"
@@ -212,16 +215,16 @@ class TimedWordsTests(unittest.TestCase):
             os.link(real, self.root / "c03.transcript.json")
         except OSError:
             self.skipTest("este sistema não cria hardlink")
-        self.assertIn("(é um link)", self.refused_reason())
+        self.assertIn("(is a link)", self.refused_reason())
 
     def test_directory_sidecar_is_refused(self):
         (self.root / "c03.transcript.json").mkdir()
-        self.assertIn("(não é um arquivo)", self.refused_reason())
+        self.assertIn("(is not a file)", self.refused_reason())
 
     @unittest.skipIf(os.name == "nt", "FIFO não existe no Windows")
     def test_fifo_sidecar_is_refused_without_blocking(self):
         POSIX_OS.mkfifo(self.root / "c03.transcript.json")
-        self.assertIn("(não é um arquivo)", self.refused_reason())
+        self.assertIn("(is not a file)", self.refused_reason())
 
 
 PRODUCER = {"tool": "whisper_local", "model": "large-v3", "version": "0.3.0"}
@@ -271,7 +274,8 @@ class AnalysisTranscriptTests(unittest.TestCase):
         found, warnings = self.run_words()
         self.assertEqual(words(("analise", 9.6, 10.6)), found)
         self.assertEqual(
-            ["c03: aroll/c03.transcript.json inválido (não é uma lista de palavras): legenda estimada"], warnings
+            ["c03: aroll/c03.transcript.json is not valid (is not a list of words): the captions are estimated"],
+            warnings,
         )
 
     def test_stale_analysis_warns_and_estimates(self):
@@ -279,13 +283,15 @@ class AnalysisTranscriptTests(unittest.TestCase):
         self.voice.write_bytes(b"outro take, outra fala")
         found, warnings = self.run_words()
         self.assertIsNone(found)
-        self.assertEqual(["c03: analysis/ é de outra versão do A-ROLL: rode analysis --action register"], warnings)
+        self.assertEqual(
+            ["c03: analysis/ is from another version of the A-ROLL: run analysis --action register"], warnings
+        )
 
     def test_partial_transcript_is_used_with_a_warning(self):
         self.transcript(analysis_words(("meio", 0.0, 1.0)), status="done_partial")
         found, warnings = self.run_words()
         self.assertEqual(words(("meio", 9.6, 10.6)), found)
-        self.assertEqual(["c03: transcrição de analysis/ parcial"], warnings)
+        self.assertEqual(["c03: the transcript in analysis/ is partial"], warnings)
 
     def test_failed_states_estimate_silently(self):
         for status, reason in (("no_speech", None), ("failed", "sem áudio"), ("unavailable", "sem modelo")):
@@ -305,8 +311,9 @@ class AnalysisTranscriptTests(unittest.TestCase):
         self.transcript(analysis_words(("longe", 0.0, 9.0)))
         found, warnings = self.run_words(duration=5.0)
         self.assertIsNone(found)
+        reason = "goes past the end of the video"
         self.assertEqual(
-            ["c03: transcrição de analysis/ inválida (passa da duração do vídeo): legenda estimada"], warnings
+            [f"c03: the transcript in analysis/ is not valid ({reason}): the captions are estimated"], warnings
         )
 
 

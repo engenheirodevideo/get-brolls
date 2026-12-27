@@ -19,7 +19,7 @@ from getbrolls.ledger import Ledger
 from getbrolls.models import candidate
 
 PROJECT = "/tmp/projeto-sem-brief"
-NO_BRIEF_OPENING = "Antes de buscar qualquer coisa"
+NO_BRIEF_OPENING = "Before I search for anything"
 
 
 def no_brief_state(**counts):
@@ -111,7 +111,7 @@ class NoBriefDeliveryReadme(unittest.TestCase):
             run_cli("verify", project=root)
             delivered = run_cli("deliver", project=root)
             self.assertNotIn(NO_BRIEF_OPENING, delivered["summary"]["next"])
-            self.assertIn("Fluxo completo", delivered["summary"]["next"])
+            self.assertIn("All done", delivered["summary"]["next"])
             readme = (root / "entrega" / "README.md").read_text(encoding="utf-8")
             self.assertNotIn(NO_BRIEF_OPENING, readme)
             self.assertEqual("done", run_cli("status", project=root)["summary"]["do"]["step"])
@@ -148,14 +148,14 @@ class ApprovedItemsComeBeforeLeftoverPreviews(unittest.TestCase):
                 full = dict(no_brief_state(candidates=4, previews=1, **counts)["counts"])
                 phrase = status_next(full, 0, pending_preview=3, undelivered=undelivered)
                 self.assertIn(step, phrase)
-                self.assertNotIn("Gere prévias", phrase)
+                self.assertNotIn("Generate previews", phrase)
 
     def test_without_any_approval_leftovers_still_get_a_preview(self):
         state = with_brief_state(candidates=4, previews=0)
         state["pending_preview"] = 4
         self.assertEqual("preview", next_action(state)["step"])
         counts = dict(state["counts"])
-        self.assertIn("Gere prévias", status_next(counts, 0, pending_preview=4, undelivered=0))
+        self.assertIn("Generate previews", status_next(counts, 0, pending_preview=4, undelivered=0))
 
 
 LOCAL_BRIEF = {
@@ -179,9 +179,9 @@ LOCAL_BRIEF = {
 
 # O que só o humano diria: o teste faz o papel dele e preenche os lugares em MAIÚSCULAS.
 HUMAN_FILLS = {
-    '"FRASE EXATA DITA POR ELE"': "Aprovo este trecho para o vídeo.",
-    "NOME": "Fixture Humano",
-    "EVIDENCIA_REAL": "Vídeo sintético gerado localmente pelo teste",
+    '"THEIR EXACT WORDS"': "Aprovo este trecho para o vídeo.",
+    "NAME": "Fixture Humano",
+    "REAL_EVIDENCE": "Vídeo sintético gerado localmente pelo teste",
 }
 LADDER_ORDER = ("preview", "approve", "permit", "fetch", "verify", "deliver", "done")
 

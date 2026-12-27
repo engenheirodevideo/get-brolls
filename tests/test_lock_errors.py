@@ -58,8 +58,8 @@ class MissingProjectTests(unittest.TestCase):
             missing = Path(tmp) / "naoexiste"
             error = run_cli("approve", "--candidate", "x", "--by", "reviewer", project=missing, expect=1)
             self.assertEqual("INVALID_DATA", error["error_code"])
-            self.assertIn("Projeto não encontrado em", error["error"])
-            self.assertIn("nenhum arquivo foi criado", error["error"])
+            self.assertIn("Project not found at", error["error"])
+            self.assertIn("no file was created", error["error"])
             self.assertFalse(missing.exists())
 
     def test_every_stage_command_refuses_a_folder_that_does_not_exist(self):
@@ -72,7 +72,7 @@ class MissingProjectTests(unittest.TestCase):
                             argparse.Namespace(command=command, project=str(missing)),
                             lambda _args: self.fail("o comando não pode rodar"),
                         )
-                    self.assertIn("Projeto não encontrado em", raised.exception.payload["message"])
+                    self.assertIn("Project not found at", raised.exception.payload["message"])
                     self.assertFalse(missing.exists())
 
     def test_a_stage_command_still_runs_in_an_existing_folder_without_brolls(self):

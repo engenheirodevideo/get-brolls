@@ -1,7 +1,7 @@
 {
   "id": "pasta_local",
-  "name": "Pasta local de B-rolls",
-  "description": "Exemplo do SDK: busca vídeos por nome numa pasta do seu computador e entrega o arquivo para a prévia.",
+  "name": "Local B-roll folder",
+  "description": "SDK example: searches for videos by name in a folder on your computer and delivers the file for the preview.",
   "version": "0.2.0",
   "sdk_api": 1,
   "requires_getbrolls": ">=2.5,<2.7",

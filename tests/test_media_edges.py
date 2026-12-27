@@ -27,7 +27,7 @@ class RunFailureTests(unittest.TestCase):
         with (
             patch.object(media.effects, "run", side_effect=PermissionError("sem permissão")),
             self.assertLogs("getbrolls.media", level="WARNING") as cm,
-            self.assertRaisesRegex(ValueError, "Falha de mídia") as raised,
+            self.assertRaisesRegex(ValueError, "Media failure") as raised,
         ):
             media.run(["ffprobe", "-version"], op="probe")
         self.assertIsInstance(raised.exception.__cause__, PermissionError)
@@ -111,13 +111,13 @@ class FindFontTests(TempCase):
 class ProbeAndCutRefusalTests(TempCase):
     def test_probe_refuses_a_file_without_a_video_stream(self):
         audio_only = json.dumps({"streams": [{"codec_type": "audio"}], "format": {"duration": "3"}})
-        with patch.object(media, "run", return_value=audio_only), self.assertRaisesRegex(ValueError, "sem vídeo"):
+        with patch.object(media, "run", return_value=audio_only), self.assertRaisesRegex(ValueError, "has no video"):
             media.probe(self.root / "a.m4a")
 
     def test_cut_refuses_to_overwrite_an_existing_file(self):
         dst = self.root / "final.mp4"
         dst.write_bytes(b"original")
-        with patch.object(media, "run") as run_mock, self.assertRaisesRegex(ValueError, "já existe"):
+        with patch.object(media, "run") as run_mock, self.assertRaisesRegex(ValueError, "already exists"):
             media.cut(self.root / "src.mp4", dst, 1, 3)
         run_mock.assert_not_called()
         self.assertEqual(b"original", dst.read_bytes())
@@ -128,7 +128,7 @@ class ProbeAndCutRefusalTests(TempCase):
         with (
             patch.object(media, "run") as run_mock,
             patch.object(media, "probe", return_value=probed),
-            self.assertRaisesRegex(ValueError, "Duração do corte"),
+            self.assertRaisesRegex(ValueError, "The duration of the cut"),
         ):
             media.cut(self.root / "src.mp4", dst, 1, 3)
         self.assertEqual(["cut"], [call.kwargs["op"] for call in run_mock.call_args_list])
@@ -136,20 +136,20 @@ class ProbeAndCutRefusalTests(TempCase):
 
     def test_preview_fails_when_ffmpeg_wrote_no_image(self):
         dst = self.root / "prev.jpg"
-        with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "prévia"):
+        with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "Could not create the preview"):
             media.preview(self.root / "src.mp4", dst, 0, 2)
         self.assertFalse(dst.exists())
 
 
 class ScanSheetRefusalTests(TempCase):
     def test_scan_refuses_a_span_of_zero(self):
-        with patch.object(media, "run") as run_mock, self.assertRaisesRegex(ValueError, "duração conhecida"):
+        with patch.object(media, "run") as run_mock, self.assertRaisesRegex(ValueError, "known duration"):
             media.scan_sheet(self.root / "src.mp4", self.root / "previews", "x", 0, 0)
         run_mock.assert_not_called()
 
     def test_scan_fails_when_ffmpeg_wrote_no_sheet_and_leaves_no_file(self):
         directory = self.root / "previews"
-        with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "varrer"):
+        with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "Could not scan the video"):
             media.scan_sheet(self.root / "src.mp4", directory, "x", 0, 30)
         self.assertEqual([], list(directory.iterdir()))
 
@@ -168,7 +168,7 @@ class SniffAndCopyImageTests(TempCase):
         src.write_bytes(b"nova")
         dst = self.root / "dst.png"
         dst.write_bytes(b"antiga")
-        with self.assertRaisesRegex(ValueError, "já existe"):
+        with self.assertRaisesRegex(ValueError, "already exists"):
             media.copy_image(src, dst)
         self.assertEqual(b"antiga", dst.read_bytes())
 
@@ -184,7 +184,7 @@ class SniffAndCopyImageTests(TempCase):
             patch.object(media.effects, "copy_file", corrupting_copy),
             patch.object(media, "probe"),
             patch.object(media, "run"),
-            self.assertRaisesRegex(ValueError, "não confere"),
+            self.assertRaisesRegex(ValueError, "does not match the original"),
         ):
             media.copy_image(src, dst)
         self.assertFalse(dst.exists())

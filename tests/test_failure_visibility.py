@@ -150,7 +150,7 @@ class LiveChecksClassificationTests(unittest.TestCase):
         self.assertIn("KeyError", entry["detail"])
         self.assertIn("bug", entry["detail"].lower())
         # Must not read like the network/provider branch's wording (config/connectivity check).
-        self.assertNotIn("Consulte configuração, conectividade", entry["detail"])
+        self.assertNotIn("Check the configuration, the connection", entry["detail"])
 
     def test_missing_key_is_not_tested_and_never_calls_search(self):
         with patch.object(health.providers, "search", return_value=[]) as search_mock:
@@ -312,11 +312,11 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
 
     def test_static_url_placeholders_in_our_own_messages_survive(self):
         # Our help text cites the URL shape ("https://…", "URL https://, git@…"), not a URL:
-        # there is no host to hide, and "[URL omitida]" there makes the hint unreadable.
+        # there is no host to hide, and "[URL omitted]" there makes the hint unreadable.
         for text in (
-            "--source tem que ser uma pasta local ou uma URL git (https://… ou git@host:caminho).",
-            "um repositório git (URL https://, git@host:caminho ou pasta local com .git)",
-            "use https://<host>/<caminho>.git",
+            "--source must be a local folder or a git URL (https://… or git@host:path).",
+            "a git repository (an https:// URL, git@host:path or a local folder with .git)",
+            "Use https://<host>/<path>.",
         ):
             with self.subTest(text=text):
                 self.assertEqual(text, runtime.redact(text))
@@ -329,7 +329,7 @@ class RedactExtendedScrubbingTests(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 result = runtime.redact(text)
-                self.assertIn("[URL omitida]", result)
+                self.assertIn("[URL omitted]", result)
                 self.assertNotIn("example", result)
 
     def test_idempotent(self):

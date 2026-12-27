@@ -56,7 +56,7 @@ def _refused(reason, exc, **fields):
 def _frontmatter_value(text, flag):
     value = unicodedata.normalize("NFC", text).strip() if isinstance(text, str) else ""
     if not value or any(unicodedata.category(char) == "Cc" for char in value):
-        raise ValueError(f"Informe {flag} numa linha só.")
+        raise ValueError(f"Give {flag} on a single line.")
     return value.replace('"', '\\"')
 
 
@@ -64,7 +64,8 @@ def roteiro_text(doc, owner, tema):
     """`ROTEIRO.md` novo de uma receita: frontmatter com tema e cliente, uma cena por cena da receita."""
     if doc["genero"] not in roteiro.GENRES:
         raise _refused(
-            "genre_unknown", ValueError(f'A receita é do gênero "{doc["genero"]}", que esta versão não conhece.')
+            "genre_unknown",
+            ValueError(f'The recipe is of the genre "{doc["genero"]}", which this version does not know.'),
         )
     head = [
         "---", "type: roteiro", f"genero: {doc['genero']}", f'aspecto: "{doc["aspecto"]}"',
@@ -77,7 +78,9 @@ def roteiro_text(doc, owner, tema):
         if any(unicodedata.category(char) == "Cc" for line in lines for char in line):
             raise _refused(
                 "control_char",
-                ValueError(f"A cena {scene['id']} da receita tem caractere de controle; a receita não serve."),
+                ValueError(
+                    f"The scene {scene['id']} of the recipe has a control character; the recipe cannot be used."
+                ),
             )
         body += [f"## {scene['title']}", scene["layout"], *scene["layers"], recipes.SPEECH_PLACEHOLDER, ""]
     return "\n".join(head + body)
@@ -89,7 +92,7 @@ def _checked_roteiro(doc, text):
         parsed = roteiro.parse(text, plugins=frozenset())
     except roteiro.RoteiroError as exc:
         raise _refused(
-            "roteiro_invalid", ValueError(f"O roteiro gerado pela receita não passou no check: {exc}")
+            "roteiro_invalid", ValueError(f"The script made from the recipe did not pass check: {exc}")
         ) from None
     scenes = [
         (s.title, roteiro.directive_text(s.layout), [roteiro.directive_text(x) for x in s.layers])
@@ -99,7 +102,9 @@ def _checked_roteiro(doc, text):
     if scenes != wanted:
         raise _refused(
             "scenes_differ",
-            ValueError("As cenas da receita não viram as mesmas cenas no roteiro; a receita não serve."),
+            ValueError(
+                "The scenes of the recipe do not become the same scenes in the script; the recipe cannot be used."
+            ),
         )
     return parsed
 
@@ -143,8 +148,8 @@ def _install(project, folder, owner, items, created):
             placed = target
             if spec.licensed:
                 warnings.append(
-                    f"{path}: licença não transferida pela receita; registre {source.stem}{assets.LICENSE_SUFFIX} "
-                    "antes de usar."
+                    f"{path}: the recipe does not transfer the license; write {source.stem}{assets.LICENSE_SUFFIX} "
+                    "before you use it."
                 )
         seen = placed.stat()
         installed.append(
@@ -166,12 +171,12 @@ def validate_lock(doc, label=LOCK_FILE):
     """Confere `doc` contra o schema publicado do `recipe.lock.json`; `ValueError` senão."""
     if not isinstance(doc, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"{label} tem que ser um objeto JSON."
+            f"{label} must be a JSON object."
         )
     versioning.read_schema(doc, LOCK_FAMILY, schemas.version(LOCK_FAMILY), label=label)
     problems = errors(doc, schemas.load(LOCK_FAMILY))
     if problems:
-        raise ValueError(f"{label} fora do schema: " + "; ".join(problems[:5]))
+        raise ValueError(f"{label} does not match the schema: " + "; ".join(problems[:5]))
     return doc
 
 
@@ -205,7 +210,7 @@ def plan_instance(project, ref, client, tema, *, canvas=None, fps=None, typed=No
         raise _refused(
             "not_intact",
             ValueError(
-                f"A receita {shown['ref']} do cliente {client} não está íntegra: " + "; ".join(shown["problems"][:5])
+                f"The recipe {shown['ref']} of the client {client} is not intact: " + "; ".join(shown["problems"][:5])
             ),
             problems=len(shown["problems"]),
         )
@@ -264,11 +269,11 @@ def _result(plan, installed, folders, seeded, typed):
         "items": installed,
         "summary": {
             "line": (
-                f"Projeto criado da receita {shown['ref']} do cliente {shown['owner']}: ROTEIRO.md com "
-                f"{len(shown['recipe']['scenes'])} cena(s) para preencher, {LOCK_FILE} e project.json. Licenças e "
-                "aprovações não vêm da receita. Próximo passo: preencher o ROTEIRO.md e rodar "
+                f"Created the project from the recipe {shown['ref']} of the client {shown['owner']}: ROTEIRO.md with "
+                f"{len(shown['recipe']['scenes'])} scene(s) to fill in, {LOCK_FILE} and project.json. Licenses and "
+                "approvals do not come from the recipe. Next step: fill in ROTEIRO.md and run "
                 "roteiro --action check."
-                + (f' RULES.md criado em "{_format(shown["recipe"])}", o formato do roteiro.' if seeded else "")
+                + (f' Created RULES.md in "{_format(shown["recipe"])}", the format of the script.' if seeded else "")
             ),
             "do": guidance.roteiro_check_step(typed or project),
         },
@@ -338,7 +343,7 @@ def _make_folders(project, created):
 
 
 def _refuse_constant(token):
-    raise ValueError(f"{token} não é um número JSON válido.")
+    raise ValueError(f"{token} is not a valid JSON number.")
 
 
 def lock_warnings(project) -> list:
@@ -352,27 +357,27 @@ def lock_warnings(project) -> list:
     try:
         if strict_lexists(root / OLD_LOCK_FILE):
             renamed.old_shape(
-                f"{OLD_LOCK_FILE} do projeto",
+                f"{OLD_LOCK_FILE} of the project",
                 (
-                    f"Apague o {OLD_LOCK_FILE}; o vínculo com uma receita é o {LOCK_FILE}, "
-                    "que init --recipe grava num projeto novo."
+                    f"Delete {OLD_LOCK_FILE}; the link to a recipe is {LOCK_FILE}, "
+                    "which init --recipe writes in a new project."
                 ),
             )
         if not strict_lexists(path):
             return []
         if is_link(path) or path.stat().st_size > LOCK_MAX:
-            raise ValueError("não é um arquivo comum")
+            raise ValueError("not a regular file")
         lock = validate_lock(json.loads(path.read_text(encoding="utf-8"), parse_constant=_refuse_constant))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         # O texto de um `OSError` traz o caminho absoluto do arquivo: só o motivo vai para o aviso.
-        what = f"não pôde ser lido ({labels.reason(exc)})" if isinstance(exc, OSError) else f"ilegível ({exc})"
-        return [labels.text(f"{LOCK_FILE} {what}; não dá para conferir os componentes da receita.")]
+        what = f"could not be read ({labels.reason(exc)})" if isinstance(exc, OSError) else f"is not readable ({exc})"
+        return [labels.text(f"{LOCK_FILE} {what}; the components of the recipe cannot be checked.")]
     out = []
     found = layout.info(project)
     declared = found.doc or {}
     owner = refs.recipe_parts(lock["recipe"])[0]
     if (declared.get("client"), declared.get("recipe")) != (owner, lock["recipe"]):
-        out.append(f"{LOCK_FILE} é da receita {lock['recipe']}, diferente do project.json.")
+        out.append(f"{LOCK_FILE} belongs to the recipe {lock['recipe']}, not to the one in project.json.")
     if found.problem:
         # Sem o cliente do project.json o nível `client` não resolve: conferir os itens só acusaria deriva falsa.
         return out
@@ -394,22 +399,22 @@ def _item_warning(project, root, recipe, item):
     try:
         return _item_state(project, root, recipe, item, label)
     except OSError as exc:  # a folder the system will not open is not a missing file
-        return labels.text(f"{label} da receita {recipe} não pôde ser lido ({labels.reason(exc)}).")
+        return labels.text(f"{label} of the recipe {recipe} could not be read ({labels.reason(exc)}).")
 
 
 def _item_state(project, root, recipe, item, label):
     """`_item_warning` de um item conhecido; o `OSError` de uma pasta que não abre sobe para quem chamou."""
     if item["tier"] == "project" and not strict_lexists(root.joinpath(*item["path"].split("/"))):
         # A cópia do init sumiu: outro arquivo com o mesmo nome achado em outro lugar não é "mudou".
-        return f"{label} da receita {recipe} sumiu de {item['path']} desde o init."
+        return f"{label} of the recipe {recipe} disappeared from {item['path']} after init."
     try:
         found = assets.resolve(project, item["kind"], item["name"])
     except ValueError as exc:
-        return labels.text(f"{label} da receita: {exc}")
+        return labels.text(f"{label} of the recipe: {exc}")
     if found["status"] != "found":
-        return f"{label} da receita {recipe} sumiu desde o init."
+        return f"{label} of the recipe {recipe} disappeared after init."
     if not _same_component(Path(found["path"]), item):
-        return f"{label} mudou desde o init: o sha256 não é o do {LOCK_FILE} ({recipe})."
+        return f"{label} changed after init: its sha256 is not the one in {LOCK_FILE} ({recipe})."
     return None
 
 

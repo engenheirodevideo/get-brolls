@@ -26,14 +26,14 @@ log = logs.get("roteiro_sync")
 
 OWNED = ("target", "narration", "duration_hint_s")
 # Campos da pessoa que descrevem o alvo: continuam dela depois do sync, mas ficam velhos quando o alvo muda.
-STALE_FIELDS = (("queries", "as buscas (queries)"), ("notes", "as notas (notes)"))
+STALE_FIELDS = (("queries", "the queries"), ("notes", "the notes"))
 PENDING = ".pending-transaction.json"
 # Cópia do sync; `ROTEIRO.md.bak`/`BRIEF.md.bak` são de `roteiro new --force` e nunca mudam aqui.
 SYNC_BAK = ".sync.bak"
 REVIEW_MISSING = (
-    "O roteiro atual não tem revisão humana registrada (ou mudou depois dela). Mostre o texto e o review.sha256 "
-    "do check à pessoa e registre com "
-    '`roteiro --action review --by NOME --channel chat --statement "FRASE EXATA" --expect REVIEW_SHA256`.'
+    "The current script has no recorded human review (or it changed after the review). Show the person the text and "
+    "the review.sha256 from check, and record the review with "
+    '`roteiro --action review --by NAME --channel chat --statement "exact words" --expect REVIEW_SHA256`.'
 )
 
 
@@ -62,9 +62,9 @@ def ensure_no_pending(project):
         raise _refused(
             "pending_transaction",
             ValueError(
-                "Há uma gravação interrompida neste projeto (brolls/.pending-transaction.json) e este comando só "
-                "lê. Rode um comando que grava (ex.: `review --project PROJETO`, que só regenera o Storyboard) "
-                "para concluir a recuperação e repita."
+                "There is an interrupted write in this project (brolls/.pending-transaction.json), and this command "
+                "only reads. Run a command that writes (example: `review --project PROJECT`, which only generates the "
+                "Storyboard again) to finish the recovery, and try again."
             ),
         )
 
@@ -152,37 +152,37 @@ def _brief(project, rules):
     # lenient: link refusal; the strict_is_file below raises for a folder it cannot see
     if local.is_symlink():
         real = local.resolve()
-        where = f"para {real.relative_to(home)}" if real.is_relative_to(home) else "para fora do projeto"
+        where = f"to {real.relative_to(home)}" if real.is_relative_to(home) else "to a file outside the project"
         raise _refused(
             "brief_link",
             ValueError(
-                f"O BRIEF.md do projeto é um link {where}: o sync do roteiro só grava num arquivo de verdade. "
-                "Troque o link pelo arquivo de verdade (copie o conteúdo para BRIEF.md) e repita."
+                f"The BRIEF.md of the project is a link {where}: the script sync writes only to a real file. "
+                "Replace the link with the real file (copy the content to BRIEF.md) and try again."
             ),
         )
     if path != local:
-        where = f"para {path.relative_to(home)}" if path.is_relative_to(home) else "para fora do projeto"
+        where = f"to {path.relative_to(home)}" if path.is_relative_to(home) else "to a file outside the project"
         raise _refused(
             "brief_elsewhere",
             ValueError(
-                f"GB_BRIEF_FILE aponta {where}: o sync do roteiro só grava no BRIEF.md da pasta do "
-                "projeto. Para seguir, apague a variável GB_BRIEF_FILE ou mova o BRIEF.md para dentro do projeto "
-                "e repita."
+                f"GB_BRIEF_FILE points {where}: the script sync writes only to the BRIEF.md in the project folder. "
+                "To go on, delete the variable GB_BRIEF_FILE or move BRIEF.md into the project, "
+                "and try again."
             ),
         )
     if not strict_is_file(path):
         raise _refused(
             "brief_missing",
             ValueError(
-                "O sync precisa de um BRIEF.md: vídeo, direitos e fontes são decisões da pessoa. Rode "
-                '`/get-brolls:get-brolls-brief` antes (com ROTEIRO.md, a entrevista escreve "beats": []).'
+                "Sync needs a BRIEF.md: the video, the rights and the sources are the person's decisions. Run "
+                '`/get-brolls:get-brolls-brief` first (with ROTEIRO.md, the interview writes "beats": []).'
             ),
         )
     data = read_json_block(
         path,
-        missing="O BRIEF.md precisa de exatamente um bloco ```json: conserte antes do sync.",
-        syntax="O bloco json do BRIEF.md está com erro de digitação: conserte e rode `brief --validate` antes do sync.",
-        not_object="O bloco json do BRIEF.md tem que ser um objeto.",
+        missing="BRIEF.md must have exactly one ```json block: fix it before sync.",
+        syntax="The json block in BRIEF.md has a typing mistake: fix it and run `brief --validate` before sync.",
+        not_object="The json block in BRIEF.md must be an object.",
     )
     validate_brief(data, rules, project=project)
     return path, path.read_text(encoding="utf-8"), data
@@ -195,7 +195,7 @@ def _replace_block(raw, data):
     """
     spans = json_block_spans(raw)
     if not spans:
-        raise ValueError("O BRIEF.md não tem o bloco ```json que o sync troca: conserte e repita.")
+        raise ValueError("BRIEF.md does not have the ```json block that sync replaces: fix it and try again.")
     start, end = spans[0]
     return raw[:start] + json.dumps(data, ensure_ascii=False, indent=2) + raw[end:]
 
@@ -207,7 +207,7 @@ def _stale(old_beats, merge):
     for i in merge["target_changed"]:
         labels = [label for key, label in STALE_FIELDS if (by_id.get(i) or {}).get(key)]
         if labels:
-            stale[i] = " e ".join(labels)
+            stale[i] = " and ".join(labels)
     return stale
 
 
@@ -224,28 +224,31 @@ def _warnings(plan, merge, gated_beats, with_material, extra):
     warnings = list(plan["warnings"])
     for i in merge["target_changed"]:
         if i in gated_beats:
-            warnings.append(f"alvo mudou em {i}: as aprovações deste beat voltam a pendente")
+            warnings.append(f"the target changed in {i}: the approvals of this beat go back to pending")
         else:
-            warnings.append(f"alvo mudou em {i}: candidatos antigos deste beat podem não servir mais")
+            warnings.append(f"the target changed in {i}: the old candidates of this beat may no longer work")
         if i in extra["stale"]:
-            warnings.append(f"alvo mudou em {i}: {extra['stale'][i]} ainda são do alvo antigo — revise antes de buscar")
+            warnings.append(
+                f"the target changed in {i}: {extra['stale'][i]} are still about the old target; "
+                "review them before you search"
+            )
     warnings += [
-        f"{i} já tem candidatos no manifesto de antes: confira se ainda servem ao alvo novo"
+        f"{i} already has earlier candidates in the manifest: check whether they still work for the new target"
         for i in with_material
         if i not in gated_beats
     ]
-    warnings += [f"fala mudou em {i}: confira se o clipe ainda serve" for i in merge["speech_changed"]]
+    warnings += [f"the script line changed in {i}: check whether the clip still works" for i in merge["speech_changed"]]
     for i in merge["retired"]:
         if i in extra["brand"]:
             target = extra["brand"][i]
             warnings.append(
-                f'FULL "{target}" virou componente de marca porque assets/marca/{target} existe: '
-                f"beat {i} aposentado; candidatos e clipes ficam"
+                f'FULL "{target}" became a brand component because assets/marca/{target} exists: '
+                f"the beat {i} was retired; its candidates and clips stay"
             )
         else:
-            warnings.append(f"{i} saiu do roteiro: beat aposentado; candidatos e clipes ficam")
+            warnings.append(f"{i} left the script: its beat was retired; its candidates and clips stay")
     if merge["order_changed"]:
-        warnings.append("a ordem dos beats mudou: o próximo deliver renumera as pastas de entrega/")
+        warnings.append("the order of the beats changed: the next deliver renumbers the folders of entrega/")
     return warnings
 
 
@@ -354,7 +357,7 @@ def _finish_write(project, ctx, result, write_ctx, confirm):
     if problems:
         raise _refused(
             "problems",
-            ValueError("O roteiro ainda tem problema; o sync não grava nada:\n" + "\n".join(problems)),
+            ValueError("The script still needs fixing; sync writes nothing:\n" + "\n".join(problems)),
             problems=len(problems),
         )
     hits = write_ctx["hits"]
@@ -363,8 +366,8 @@ def _finish_write(project, ctx, result, write_ctx, confirm):
         raise _refused(
             "approvals_affected",
             ValueError(
-                f"O roteiro muda o alvo de beat com aprovação já dada: {listed}. Explique à pessoa que essas "
-                "aprovações voltam a pendente; com o sim dela, repita com --confirm-target-change."
+                f"The script changes the target of beats that are already approved: {listed}. Tell the person that "
+                "these approvals go back to pending. If they agree, run it again with --confirm-target-change."
             ),
             approvals=len(hits),
         )

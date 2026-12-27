@@ -138,7 +138,7 @@ class ProfileTomlRoundTrip(_HomeCase):
 
     def test_a_newer_profile_is_the_existing_usage_refusal(self):
         newer = schemas.version("profile_toml") + 1
-        with self.assertRaisesRegex(UsageError, "schema_version do getbrolls.toml"):
+        with self.assertRaisesRegex(UsageError, "schema_version in getbrolls.toml"):
             profile.load(self.write(f"schema_version = {newer}\n"))
 
 
@@ -184,13 +184,13 @@ class PluginsStateRoundTrip(_HomeCase):
         newer = versioning.schema_name("plugins", schemas.version("plugins_state") + 1)
         text = json.dumps({"schema": newer, "enabled": {}})
         loader.state_path().write_text(text, encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             loader.read_state()
         self.assertEqual(text, loader.state_path().read_text(encoding="utf-8"))
 
     def test_a_pin_outside_the_schema_is_an_invalid_state(self):
         loader.state_path().write_text(json.dumps({"enabled": {"demo": {**PIN, "digest": "dois"}}}), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "plugins.json inválido"):
+        with self.assertRaisesRegex(ValueError, "plugins.json is not valid"):
             loader.read_state()
 
     def test_the_digest_enum_is_the_pin_format_of_the_code(self):
@@ -218,7 +218,7 @@ class MarketplacesRoundTrip(_HomeCase):
     def test_a_newer_state_is_refused(self):
         newer = versioning.schema_name("marketplaces", schemas.version("marketplaces") + 1)
         marketplace.state_path().write_text(json.dumps({"schema": newer, "marketplaces": {}}), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             marketplace.read_state()
 
 
@@ -247,7 +247,7 @@ class MarketplaceIndexRoundTrip(unittest.TestCase):
 
     def test_a_newer_index_is_refused(self):
         newer = versioning.schema_name(marketplace_index.FAMILY, schemas.version("marketplace_index") + 1)
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             marketplace_index.validate_index({"schema": newer, "name": "loja", "plugins": [], "renames": {}})
 
     def test_the_entry_api_floor_is_the_one_the_schema_declares(self):
@@ -274,14 +274,14 @@ class PluginManifestRoundTrip(unittest.TestCase):
             raw["sdk_api"] = schemas.version("plugin_manifest") + 1
             raw["a_field_of_the_next_api"] = True
             path.write_text(json.dumps(raw), encoding="utf-8")
-            with self.assertRaisesRegex(ManifestError, "campo desconhecido"):
+            with self.assertRaisesRegex(ManifestError, "unknown field"):
                 read_manifest(Path(tmp) / "demo_plugin")
             del raw["a_field_of_the_next_api"]
             path.write_text(json.dumps(raw), encoding="utf-8")
             manifest = read_manifest(Path(tmp) / "demo_plugin")
         problem = compatibility_problem(manifest)
         assert problem is not None
-        self.assertIn("não é suportado", problem)
+        self.assertIn("is not supported", problem)
 
 
 class ClientsRoundTrip(_HomeCase):
@@ -322,7 +322,7 @@ class RecipesRoundTrip(RecipeCase):
         self.seal()
         recipe = json.loads((self.slug_dir() / "1" / recipes.RECIPE_FILE).read_text(encoding="utf-8"))
         recipe["schema"] = versioning.schema_name(recipes.FAMILY, schemas.version("recipe") + 1)
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             recipes.validate_recipe(recipe)
 
 

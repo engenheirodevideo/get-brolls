@@ -302,7 +302,7 @@ class TimingAndVoiceTests(ExportPlanTestCase):
         self.assertEqual(["aroll:c04-a-t2"], c04["voice_media_ids"])
         self.assertEqual(["aroll:c04-a-t2", "aroll:c04-b"], [s["media_id"] for s in c04["layout"]["slots"]])
         self.assertEqual((3.9, "aroll"), (c04["duration_s"], c04["duration_source"]))
-        self.assertIn("c04: duas vozes na mesma cena: só o lado esquerdo tem som", plan["warnings"])
+        self.assertIn("c04: two voices in the same scene: only the left side has sound", plan["warnings"])
 
     def test_missing_presenter_and_missing_narration_are_expected_with_warnings(self):
         plan, _, scenes = self.full()
@@ -312,9 +312,9 @@ class TimingAndVoiceTests(ExportPlanTestCase):
             (False, "missing", "aroll/c02.(mp4|mov|m4v)"),
             (narration["available"], narration["problem"], narration["expected"]),
         )
-        self.assertIn("c02: fala sem narração gravada (grave aroll/c02.mp4|mov|m4v)", plan["warnings"])
+        self.assertIn("c02: script line without a recorded narration (record aroll/c02.mp4|mov|m4v)", plan["warnings"])
         self.assertEqual("missing", plan["media"]["aroll:c07"]["problem"])
-        self.assertIn("c07: A-ROLL não gravado (grave aroll/c07.(mp4|mov|m4v))", plan["warnings"])
+        self.assertIn("c07: A-ROLL not recorded (record aroll/c07.(mp4|mov|m4v))", plan["warnings"])
         self.assertEqual([], scenes["c06"]["voice_media_ids"])
 
     def test_voice_without_audio_track_and_unreadable_and_link(self):
@@ -331,9 +331,9 @@ class TimingAndVoiceTests(ExportPlanTestCase):
         plan = Project(self.root).plan(text)
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, sources = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
-        self.assertIn("c03: aroll/c03.mp4 não tem trilha de áudio", result["warnings"])
+        self.assertIn("c03: aroll/c03.mp4 has no audio track", result["warnings"])
         self.assertEqual("unreadable", result["media"]["aroll:c07"]["problem"])
-        self.assertIn("c07: não consegui ler aroll/c07.mov (ffprobe): confira o arquivo", result["warnings"])
+        self.assertIn("c07: could not read aroll/c07.mov (ffprobe): check the file", result["warnings"])
         self.assertEqual("link", result["media"]["aroll:c08"]["problem"])
         self.assertNotIn("aroll:c08", sources)
 
@@ -368,7 +368,7 @@ class SlotAndClipTests(ExportPlanTestCase):
         plan, _, scenes = self.full()
         slots = scenes["c03"]["layout"]["slots"]
         self.assertEqual(("broll", "c03-a", None), (slots[0]["role"], slots[0]["beat_id"], slots[0]["media_id"]))
-        self.assertIn("c03: b-roll sem clipe coletado (beat c03-a)", plan["warnings"])
+        self.assertIn("c03: B-roll without a collected clip (beat c03-a)", plan["warnings"])
 
     def test_vanished_clip_is_kept_as_changed_after_the_good_ones(self):
         plan, items = full_project(self.root)
@@ -379,7 +379,7 @@ class SlotAndClipTests(ExportPlanTestCase):
         slot = result["scenes"][1]["layout"]["slots"][0]
         self.assertEqual(("clip:pixabay:2", ["clip:pexels:1"]), (slot["media_id"], slot["extra_media_ids"]))
         self.assertEqual("changed", result["media"]["clip:pexels:1"]["problem"])
-        self.assertIn("c02: clipe pexels:1 fora do export (o arquivo sumiu)", result["warnings"])
+        self.assertIn("c02: clip pexels:1 left out of the export (the file is missing)", result["warnings"])
 
     def test_clip_outside_clips_folder_or_link_is_refused(self):
         plan, items = full_project(self.root)
@@ -391,8 +391,8 @@ class SlotAndClipTests(ExportPlanTestCase):
             self.skipTest("este sistema não cria symlink")
         with mock.patch.object(export_plan, "probe_voice", fake_probe):
             result, _ = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
-        self.assertIn("c02: clipe pexels:1 fora do export (caminho fora de clips/)", result["warnings"])
-        self.assertIn("c02: clipe pixabay:2 fora do export (is a link)", result["warnings"])
+        self.assertIn("c02: clip pexels:1 left out of the export (path outside clips/)", result["warnings"])
+        self.assertIn("c02: clip pixabay:2 left out of the export (is a link)", result["warnings"])
         problems = {name: result["media"][name]["problem"] for name in ("clip:pexels:1", "clip:pixabay:2")}
         self.assertEqual({"clip:pexels:1": "changed", "clip:pixabay:2": "link"}, problems)
 
@@ -420,7 +420,7 @@ class SlotAndClipTests(ExportPlanTestCase):
         self.assertEqual((False, "missing"), (logo["available"], logo["problem"]))
         self.assertTrue(logo["expected"].startswith("assets/marca/logo."))
         self.assertIn(
-            'c08: marca "logo" pendente (ponha o arquivo em assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)',
+            'c08: brand "logo" is pending (put the file in assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)',
             plan["warnings"],
         )
         self.assertFalse(any(w.startswith("c05: marca") for w in plan["warnings"]))
@@ -492,7 +492,7 @@ class LayoutOneClipTests(ExportPlanTestCase):
             (result["media"]["clip:pexels:123"]["available"], result["media"]["clip:pexels:123"]["problem"]),
         )
         self.assertNotIn("clip:pexels:123", sources)
-        self.assertIn("c02: clipe pexels:123 fora do export (the folder broll/ is a link)", result["warnings"])
+        self.assertIn("c02: clip pexels:123 left out of the export (the folder broll/ is a link)", result["warnings"])
 
     def test_same_name_in_both_folders_without_a_matching_hash_is_left_out(self):
         plan, items = self.layout_one()
@@ -504,7 +504,8 @@ class LayoutOneClipTests(ExportPlanTestCase):
         self.assertEqual("changed", result["media"]["clip:pexels:123"]["problem"])
         self.assertNotIn("clip:pexels:123", sources)
         self.assertIn(
-            "c02: clipe pexels:123 fora do export (o mesmo nome em broll/ e em brolls/clips/)", result["warnings"]
+            "c02: clip pexels:123 left out of the export (the same name in broll/ and in brolls/clips/)",
+            result["warnings"],
         )
 
 
@@ -553,7 +554,7 @@ class LayerTests(ExportPlanTestCase):
         self.assertEqual("plugin:exporter_example:musica:lofi", music["media_id"])
         row = plan["media"]["plugin:exporter_example:musica:lofi"]
         self.assertEqual(("plugin_store", "exporter_example", ".mp3"), (row["source"], row["store"], row["ext"]))
-        self.assertEqual("Licença informada pelo plugin exporter_example: media-use bgm [x](http://a)", row["credit"])
+        self.assertEqual("License reported by the plugin exporter_example: media-use bgm [x](http://a)", row["credit"])
         self.assertEqual(
             ("plugin", 1, 2),
             (
@@ -569,7 +570,7 @@ class LayerTests(ExportPlanTestCase):
         )
         self.assertIsNone(scenes["c05"]["layers"][0]["media_id"])
         self.assertIn("c05: Plugin exporter_example: sfx pop não achado", plan["warnings"])
-        self.assertIn('c05: SFX "pop" pendente (não achei em sfx)', plan["warnings"])
+        self.assertIn('c05: SFX "pop" is pending (not found in sfx)', plan["warnings"])
 
     def test_without_resolver_nothing_from_plugins(self):
         plan, _ = build(self.root, full_project)
@@ -578,7 +579,9 @@ class LayerTests(ExportPlanTestCase):
     def test_other_plugin_extension_is_a_warning_and_kept(self):
         plan, _, scenes = self.full()
         self.assertEqual(["exporter_example", "outro"], [e["plugin"] for e in scenes["c02"]["extensions"]])
-        self.assertIn("c02: diretiva [outro:brilho] não é tratada pelo exporter exporter_example", plan["warnings"])
+        self.assertIn(
+            "c02: the directive [outro:brilho] is not handled by the exporter exporter_example", plan["warnings"]
+        )
         self.assertNotIn("zoom-in", " ".join(plan["warnings"]))
 
 
@@ -605,8 +608,8 @@ class ContractTests(ExportPlanTestCase):
         plan, _, _ = self.full()
         plan["media"]["clip:com espaço"] = plan["media"].pop("clip:pixabay:2")
         problems = export_plan.check_refs(plan)
-        self.assertIn("id de mídia fora do padrão: 'clip:com espaço'", problems)
-        self.assertIn("c02: mídia 'clip:pixabay:2' não está na tabela", problems)
+        self.assertIn("the media id does not follow the pattern: 'clip:com espaço'", problems)
+        self.assertIn("c02: the media 'clip:pixabay:2' is not in the table", problems)
 
     def test_media_id_grammar(self):
         for good in ("clip:pexels:123", "aroll:c01-a-t2", "asset:sfx:minha%20trilha", "plugin:hf:musica:lofi"):
@@ -685,7 +688,8 @@ class LinkedFolderTests(ExportPlanTestCase):
         self.assert_link(result, sources, "asset:sfx:whoosh")
         self.assert_link(result, sources, "asset:marca:selo")
         self.assertIn(
-            "c01: a pasta assets/ é um link: o export não segue link; troque pela pasta real", result["warnings"]
+            "c01: the folder assets/ is a link: the export does not follow links; replace it with the real folder",
+            result["warnings"],
         )
 
     def test_linked_aroll_folder_is_not_followed_nor_its_transcript(self):
@@ -696,27 +700,31 @@ class LinkedFolderTests(ExportPlanTestCase):
         self.assertEqual(("estimate", None), (scenes["c01"]["words_source"], scenes["c01"]["words_timed"]))
         self.assertEqual("estimate", result["timing"])
         self.assertIn(
-            "c01: a pasta aroll/ é um link: o export não segue link; troque pela pasta real", result["warnings"]
+            "c01: the folder aroll/ is a link: the export does not follow links; replace it with the real folder",
+            result["warnings"],
         )
 
     def test_linked_brolls_folder_is_not_followed(self):
         result, sources = self.linked("brolls")
         self.assert_link(result, sources, "clip:pexels:1")
         self.assert_link(result, sources, "clip:pixabay:2")
-        self.assertIn("c02: clipe pexels:1 fora do export (the folder brolls/ is a link)", result["warnings"])
+        self.assertIn("c02: clip pexels:1 left out of the export (the folder brolls/ is a link)", result["warnings"])
 
     def test_linked_asset_kind_folder_is_not_followed(self):
         result, sources = self.linked("assets/sfx")
         self.assert_link(result, sources, "asset:sfx:whoosh")
         self.assertTrue(result["media"]["asset:marca:selo"]["available"])
         self.assertIn(
-            "c01: a pasta assets/sfx/ é um link: o export não segue link; troque pela pasta real", result["warnings"]
+            "c01: the folder assets/sfx/ is a link: the export does not follow links; replace it with the real folder",
+            result["warnings"],
         )
 
     def test_linked_clips_folder_is_not_followed(self):
         result, sources = self.linked("brolls/clips")
         self.assert_link(result, sources, "clip:pexels:1")
-        self.assertIn("c02: clipe pexels:1 fora do export (the folder brolls/clips/ is a link)", result["warnings"])
+        self.assertIn(
+            "c02: clip pexels:1 left out of the export (the folder brolls/clips/ is a link)", result["warnings"]
+        )
 
     def test_personal_library_may_be_a_link_and_is_cloned(self):
         disk = Path(tempfile.mkdtemp(prefix="gb-export-disk-"))
@@ -794,7 +802,7 @@ class ResolverHygieneTests(ExportPlanTestCase):
         self.assertNotIn("fulana", raw)
         self.assertEqual([], find_local_paths(plan))
         self.assertIn("https://example.com/a", raw)
-        self.assertIn("<caminho>", raw)
+        self.assertIn("<path>", raw)
 
     def test_resolver_is_called_once_per_kind_and_name(self):
         calls = []
@@ -809,7 +817,7 @@ class ResolverHygieneTests(ExportPlanTestCase):
         self.assertEqual(1, sum("sfx pop não achado" in w for w in result["warnings"]))
         c06 = next(s for s in result["scenes"] if s["id"] == "c06")
         self.assertEqual([None, "plugin:exporter_example:musica:lofi"], [layer["media_id"] for layer in c06["layers"]])
-        self.assertIn('c06: SFX "pop" pendente (não achei em sfx)', result["warnings"])
+        self.assertIn('c06: SFX "pop" is pending (not found in sfx)', result["warnings"])
 
 
 class MissingProbeTests(ExportPlanTestCase):
@@ -820,11 +828,11 @@ class MissingProbeTests(ExportPlanTestCase):
         self.assertEqual([], errors(result, SCHEMA))
         self.assertEqual(1, result["warnings"].count(export_plan.NO_FFPROBE))
         self.assertEqual(
-            "ffprobe não encontrado: instale FFmpeg/ffprobe ou aponte GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
-            "verifique python3 scripts/gb.py doctor; as durações ficaram estimadas",
+            "ffprobe not found: install FFmpeg/ffprobe or set GB_FFMPEG_PATH/GB_FFPROBE_PATH; "
+            "check with python3 scripts/gb.py doctor; the durations are estimated",
             export_plan.NO_FFPROBE,
         )
-        self.assertFalse(any("não consegui ler" in w for w in result["warnings"]), result["warnings"])
+        self.assertFalse(any("could not read" in w for w in result["warnings"]), result["warnings"])
         for name in ("aroll:c01", "aroll:c03", "aroll:c04-a-t2", "aroll:c04-b"):
             row = result["media"][name]
             self.assertEqual((False, "no_ffprobe"), (row["available"], row["problem"]), name)
@@ -855,7 +863,7 @@ class CreditTests(ExportPlanTestCase):
         self.assertEqual("Segundo <b>clipe</b> — pixabay (https://example.com/2)", media["clip:pixabay:2"]["credit"])
         self.assertEqual(f"{self.HOSTILE} — CC0 (banco [y](http://b))", media["asset:sfx:whoosh"]["credit"])
         self.assertEqual(
-            "Licença informada pelo plugin exporter_example: media-use bgm [x](http://a)",
+            "License reported by the plugin exporter_example: media-use bgm [x](http://a)",
             media["plugin:exporter_example:musica:lofi"]["credit"],
         )
         self.assertNotIn("\\", json.dumps([row["credit"] for row in media.values()], ensure_ascii=False))
@@ -878,7 +886,7 @@ class CreditTests(ExportPlanTestCase):
         shown = {name: result["media"][f"clip:meuplug:{name}"]["credit"] for name in urls}
         for name in ("js", "data", "file", "ftp"):
             with self.subTest(name=name):
-                self.assertEqual("T — meuplug (link sem http/https omitido)", shown[name])
+                self.assertEqual("T — meuplug (link without http/https omitted)", shown[name])
         self.assertEqual("T — meuplug (http://e.com/x)", shown["http"])
         self.assertEqual("T — meuplug (HTTPS://e.com/y)", shown["https"])
 

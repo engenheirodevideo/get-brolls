@@ -1,17 +1,17 @@
-# Fim de linha estável: o checkout do Windows não pode transformar um script
-# de shell em CRLF (bash recusa) nem tirar o CRLF de um script do PowerShell.
+# Stable line endings: the Windows checkout must not turn a shell script into
+# CRLF (bash refuses it) or remove the CRLF from a PowerShell script.
 * text=auto
 *.sh text eol=lf
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
-# Plugins oficiais: o pin é o hash dos bytes, então o checkout do Windows não pode trocar o fim de linha.
+# Official plugins: the pin is the hash of the bytes, so the Windows checkout must not change the line endings.
 plugins/bridges/** text eol=lf
 plugins/getbrolls/** text eol=lf
-# Modelos que `init-rules`/`init-brief` copiam: o mesmo texto (e hash) no checkout do Windows e no wheel.
+# Templates that `init-rules`/`init-brief` copy: the same text (and hash) in the Windows checkout and in the wheel.
 docs/RULES.md text eol=lf
 docs/BRIEF.md text eol=lf
 
-# Ouro da 2.5: bytes exatos em todo sistema (sem conversão de fim de linha).
+# The 2.5 golden files: exact bytes on every system (no line ending conversion).
 tests/fixtures/golden_v25/** -text
 # A project made by 2.6.5: the same rule.
 tests/fixtures/project_2_6_5/** -text

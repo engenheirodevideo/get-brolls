@@ -233,7 +233,7 @@ class ExportHappyPathTests(ExportCase):
             (out["exporter"], out["plugin"], out["out"], out["number"], out["latest"], out["dry_run"]),
         )
         self.assertEqual(["EXPORT.md", "index.html"], out["files"])
-        self.assertEqual(["Nota do plugin demo_export: nota do demo"], out["notes"])
+        self.assertEqual(["Note from the plugin demo_export: nota do demo"], out["notes"])
         self.assertEqual("001\n", (folder.parent / "LATEST").read_text(encoding="utf-8"))
         self.assertEqual("# Export exports/demo_export/001\n", (folder / "EXPORT.md").read_text(encoding="utf-8"))
         methods = {m["dest"]: m["method"] for m in out["media"]}
@@ -249,7 +249,7 @@ class ExportHappyPathTests(ExportCase):
             ("complete", "demo_export", "0.1.0"), (marker["state"], marker["plugin"], marker["plugin_version"])
         )
         self.assertRegex(
-            out["summary"]["line"], r"^Export 001 em exports/demo_export/001: 2 arquivo\(s\), 2 mídia\(s\)"
+            out["summary"]["line"], r"^Export 001 in exports/demo_export/001: 2 file\(s\), 2 media file\(s\)"
         )
 
     def test_writable_clip_is_cloned_never_hardlinked_and_keeps_its_mode(self):
@@ -305,16 +305,16 @@ class ExportHappyPathTests(ExportCase):
         self.install()
         out = self.export()
         voice = (self.project / "aroll" / "c01.mp4").stat().st_size
-        shown = f"{voice / 1_000_000:.1f}".replace(".", ",")
+        shown = f"{voice / 1_000_000:.1f}"
         method = {m["dest"]: m["method"] for m in out["media"]}["assets/aroll-c01.mp4"]
-        # O clone conta inteiro (num disco que não clona o `cp` copia de verdade): "até N MB".
-        prefix = "até " if method in ("clone", "reflink-auto") else ""
-        self.assertIn(f"({prefix}{shown} MB copiados", out["summary"]["line"])
+        # O clone conta inteiro (num disco que não clona o `cp` copia de verdade): "up to N MB".
+        copied = f"up to {shown} MB copied" if method in ("clone", "reflink-auto") else f"{shown} MB actually copied"
+        self.assertIn(f"({copied})", out["summary"]["line"])
 
     def test_warnings_carry_the_plan_warnings(self):
         self.install()
         out = self.export()
-        self.assertIn("c03: b-roll sem clipe coletado (beat c03-a)", out["warnings"])
+        self.assertIn("c03: B-roll without a collected clip (beat c03-a)", out["warnings"])
 
     def test_written_files_have_no_absolute_path(self):
         self.install()
@@ -347,13 +347,13 @@ class ExportHappyPathTests(ExportCase):
         self.assertIn(
             {"media_id": "aroll:c01", "dest": "assets/aroll-c01.mp4", "method": WRITABLE_METHOD}, out["media"]
         )
-        self.assertIn("nada foi gravado", out["summary"]["line"])
+        self.assertIn("nothing was written", out["summary"]["line"])
 
     def test_dry_run_holds_the_project_lock(self):
         self.install()
         with project_lock(self.project):
             out = self.export("--dry-run", expect=1)
-        self.assertIn("Outro comando está usando este projeto", out["message"])
+        self.assertIn("Another command is using this project", out["message"])
 
     def test_changed_voice_since_latest_is_a_warning_naming_the_new_folder(self):
         self.install()
@@ -361,7 +361,9 @@ class ExportHappyPathTests(ExportCase):
         voice = self.project / "aroll" / "c01.mp4"
         voice.unlink()
         synth_video(voice, size="160x284", duration=3)
-        self.assertIn("aroll/c01.mp4 mudou depois do export 001: o 002 usa a versão atual", self.export()["warnings"])
+        self.assertIn(
+            "aroll/c01.mp4 changed after export 001: export 002 uses the current version", self.export()["warnings"]
+        )
 
     def test_pending_music_comes_from_the_plugin_resolver_as_a_copy(self):
         self.install()
@@ -387,13 +389,13 @@ class ExportHappyPathTests(ExportCase):
 class ExportRefusalTests(ExportCase):
     def test_exporter_not_installed(self):
         out = self.export(expect=1)
-        self.assertIn("Não há exporter demo_export instalado", out["message"])
+        self.assertIn("There is no exporter demo_export installed", out["message"])
         self.assertNotIn("traceback", out)
 
     def test_installed_but_disabled(self):
         self.install(enable=False)
         out = self.export(expect=1)
-        self.assertIn("Plugin demo_export está disabled", out["message"])
+        self.assertIn("Plugin demo_export is disabled", out["message"])
         self.assertIn("plugins --action enable --id demo_export", out["message"])
 
     def test_outside_gb_plugins_points_at_the_variable(self):
@@ -406,13 +408,13 @@ class ExportRefusalTests(ExportCase):
         folder = self.install()
         with (folder / "plugin.py").open("a", encoding="utf-8") as stream:
             stream.write("\n# mudou depois do enable\n")
-        self.assertIn("Plugin demo_export está suspended", self.export(expect=1)["message"])
+        self.assertIn("Plugin demo_export is suspended", self.export(expect=1)["message"])
 
     def test_gates_run_before_the_registry(self):
         self.install()
         self.edit("Todo mundo trava.", "Todo mundo trava muito.")
         self.review()
-        self.assertIn("O BRIEF.md não reflete o roteiro", self.export(expect=1)["message"])
+        self.assertIn("BRIEF.md does not match the script", self.export(expect=1)["message"])
         self.assertFalse((self.project / "exports").exists())
 
     def test_invalid_brief_after_sync_gets_an_export_message(self):
@@ -420,7 +422,7 @@ class ExportRefusalTests(ExportCase):
         brief = self.project / "BRIEF.md"
         brief.write_text(brief.read_text(encoding="utf-8").replace('"version": 1', '"version": 2'), encoding="utf-8")
         out = self.export(expect=1)
-        self.assertIn("O export não conseguiu conferir o BRIEF.md contra o roteiro", out["message"])
+        self.assertIn("The export could not check BRIEF.md against the script", out["message"])
         self.assertIn('"version"', out["message"])
         self.assertNotIn("traceback", out)
         self.assertFalse((self.project / "exports").exists())
@@ -442,7 +444,7 @@ class ExportRefusalTests(ExportCase):
 
     def test_bad_exporter_name_is_refused_before_loading_plugins(self):
         out = run_cli("export", "--to", "../x", project=self.project, expect=1)
-        self.assertIn("--to espera o nome de um exporter", out["message"])
+        self.assertIn("--to needs the name of an exporter", out["message"])
 
     def test_path_like_speech_exports_with_one_warning(self):
         self.install(code=SPEECH_CODE)
@@ -451,7 +453,7 @@ class ExportRefusalTests(ExportCase):
         self.sync()
         out = self.export()
         self.assertIn("~/Movies/aula.", (self.folder("001") / "index.html").read_text(encoding="utf-8"))
-        flagged = [w for w in out["warnings"] if "cara de caminho" in w]
+        flagged = [w for w in out["warnings"] if "looks like a disk path" in w]
         self.assertEqual(1, len(flagged), out["warnings"])
         self.assertIn("index.html", flagged[0])
         self.assertNotIn("Plugin demo_export", flagged[0])
@@ -459,7 +461,7 @@ class ExportRefusalTests(ExportCase):
     def test_paths_equal_but_for_case_are_a_clear_refusal(self):
         self.install(code=CASE_CODE)
         out = self.export(expect=1)
-        self.assertIn("mesmo caminho", out["message"])
+        self.assertIn("same path", out["message"])
         self.assertNotIn("FileExistsError", json.dumps(out))
         self.assertFalse((self.project / "exports").exists())
 
@@ -522,7 +524,7 @@ class ExportPlanFileTests(ExportCase):
         before = {p: p.read_bytes() for p in watched}
         for extra in ((), ("--dry-run",)):
             with self.subTest(extra=extra):
-                self.assertIn("gravação interrompida", self.export(*extra, expect=1)["message"].lower())
+                self.assertIn("interrupted write", self.export(*extra, expect=1)["message"].lower())
                 self.assertEqual(before, {p: p.read_bytes() for p in watched})
         self.assertFalse((self.project / "exports").exists())
 
@@ -562,7 +564,7 @@ class ExportPlanFileTests(ExportCase):
                 self.assertRaises(ValueError) as caught,
             ):
                 export.run(self.args())
-            self.assertIn(f"{name}, nome reservado do getbrolls", str(caught.exception))
+            self.assertIn(f"{name}, a name reserved by getbrolls", str(caught.exception))
         self.assertFalse((self.project / "exports").exists())
 
     def test_a_machine_path_in_the_plan_is_refused_even_if_no_file_has_it(self):
@@ -577,7 +579,7 @@ class ExportPlanFileTests(ExportCase):
         with mock.patch.object(export.export_plan, "build", side_effect=build), self.assertRaises(ValueError) as caught:
             export.run(self.args())
         message = str(caught.exception)
-        self.assertIn("caminho desta máquina", message)
+        self.assertIn("a path of this computer", message)
         self.assertIn(export_folder.PLAN_FILE, message)
         self.assertFalse((self.project / "exports").exists())
 
@@ -598,7 +600,7 @@ class ExportWriteGuardTests(ExportCase):
 
         with mock.patch.object(export, "run_exporter", side_effect=swap_root), self.assertRaises(ValueError) as caught:
             export.run(self.args())
-        self.assertIn("exports/demo_export/ é um link", str(caught.exception))
+        self.assertIn("exports/demo_export/ is a link", str(caught.exception))
         self.assertEqual([], list(elsewhere.iterdir()))
 
     def test_io_error_while_writing_is_short_and_has_no_absolute_path(self):
@@ -611,7 +613,7 @@ class ExportWriteGuardTests(ExportCase):
         with mock.patch.object(export_folder, "_write_new", side_effect=denied), self.assertRaises(OSError) as caught:
             export.run(self.args())
         message = str(caught.exception)
-        self.assertIn("sem permissão", message)
+        self.assertIn("permission denied", message)
         self.assertIn("exports/demo_export/x", message)
         self.assertNotIn(str(self.project), message)
         self.assertNotIn("Errno", message)
@@ -631,7 +633,7 @@ class ExportWriteGuardTests(ExportCase):
         }  # fmt: skip
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(registry, row, dest)
-        self.assertIn("lofi.mp3 mudou durante o export", str(caught.exception))
+        self.assertIn("lofi.mp3 changed during the export", str(caught.exception))
         self.assertNotIn(str(self.media_dir), str(caught.exception))
         self.assertFalse(dest.exists())
         export.copy_plugin(registry, {**row, "st_size": info.st_size}, dest)
@@ -658,7 +660,7 @@ class ExportWriteGuardTests(ExportCase):
         dest = self.project / "copia.mp3"
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(get_registry(), self.plugin_row(track), dest)
-        self.assertIn("lofi.mp3 tem mais de um nome no disco (hardlink)", str(caught.exception))
+        self.assertIn("lofi.mp3 has more than one name on disk (hardlink)", str(caught.exception))
         self.assertFalse(dest.exists())
 
     def test_plugin_copy_refuses_a_hit_swapped_for_a_link(self):
@@ -673,7 +675,7 @@ class ExportWriteGuardTests(ExportCase):
         dest = self.project / "copia.mp3"
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(get_registry(), row, dest)
-        self.assertIn("lofi.mp3 mudou durante o export", str(caught.exception))
+        self.assertIn("lofi.mp3 changed during the export", str(caught.exception))
         self.assertNotIn(str(self.media_dir), str(caught.exception))
         self.assertFalse(dest.exists())
 
@@ -700,7 +702,7 @@ class ExportWriteGuardTests(ExportCase):
                 ):
                     export.run(self.args())
                 message = str(caught.exception)
-                self.assertIn("caminho desta máquina", message)
+                self.assertIn("a path of this computer", message)
                 self.assertIn("index.html", message)
                 self.assertNotIn(text, message)
                 self.assertFalse((self.project / "exports").exists())
@@ -722,7 +724,7 @@ class ExportWriteGuardTests(ExportCase):
         ):
             export.run(self.args())
         message = str(caught.exception)
-        self.assertIn("caminho desta máquina (a pasta do projeto)", message)
+        self.assertIn("a path of this computer (the project folder)", message)
         self.assertNotIn(short, message)
         self.assertFalse((self.project / "exports").exists())
         if Path(real).is_relative_to(Path.home().resolve()):
@@ -740,7 +742,7 @@ class ExportWriteGuardTests(ExportCase):
         shown = " ".join(out["notes"]).replace("\\", "")
         for text in (str(self.project.resolve()), str(self.project), str(self.home)):
             self.assertNotIn(text, shown)
-        self.assertIn("Nota do plugin demo_export:", shown)
+        self.assertIn("Note from the plugin demo_export:", shown)
 
     def test_a_known_path_inside_a_longer_word_is_not_a_machine_path(self):
         # HOME=/root não é "/root" dentro de "github.com/rootless-containers".
@@ -784,7 +786,7 @@ class ExportWriteGuardTests(ExportCase):
         }  # fmt: skip
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(get_registry(), row, dest)
-        self.assertIn("fora de permissions.paths do plugin demo_export", str(caught.exception))
+        self.assertIn("outside permissions.paths of the plugin demo_export", str(caught.exception))
         self.assertFalse(dest.exists())
 
 
@@ -794,24 +796,27 @@ class ExportTextTests(unittest.TestCase):
     def test_summary_points_at_export_md_only_when_it_was_written(self):
         written = {"number": "001", "media": [], "copied_bytes": 0}
         self.assertNotIn("EXPORT.md", export._summary("exports/x/001", {"index.html": ""}, written))
-        self.assertIn("Abra exports/x/001/EXPORT.md.", export._summary("exports/x/001", {"EXPORT.md": ""}, written))
+        self.assertIn("Open exports/x/001/EXPORT.md.", export._summary("exports/x/001", {"EXPORT.md": ""}, written))
 
     def test_summary_says_up_to_when_a_clone_ran_and_exact_otherwise(self):
         cloned = {"number": "001", "media": [{"method": "clone"}], "copied_bytes": 2_500_000}
         linked = {"number": "001", "media": [{"method": "hardlink"}, {"method": "copy"}], "copied_bytes": 1_000_000}
-        self.assertIn("(até 2,5 MB copiados)", export._summary("exports/x/001", {"index.html": ""}, cloned))
-        self.assertIn("(1,0 MB copiados de fato)", export._summary("exports/x/001", {"index.html": ""}, linked))
+        self.assertIn("(up to 2.5 MB copied)", export._summary("exports/x/001", {"index.html": ""}, cloned))
+        self.assertIn("(1.0 MB actually copied)", export._summary("exports/x/001", {"index.html": ""}, linked))
 
     def test_official_environment_names_the_tool_that_assembles_the_timeline(self):
         project = Path(tempfile.mkdtemp(prefix="gb-export-env-")).resolve()
         self.addCleanup(shutil.rmtree, project, ignore_errors=True)
-        tail = "O getbrolls não monta a timeline: quem monta e renderiza é o HyperFrames (ou o seu editor). Use os "
-        tail += "cortes finais em broll/ (brolls/clips/ no layout 0); `export --to` fica para exporters de plugin."
+        tail = "getbrolls does not assemble the timeline: HyperFrames (or your editor) assembles and renders the "
+        tail += "video. Use the final cuts in broll/ (brolls/clips/ in layout 0); "
+        tail += "`export --to` is only for plugin exporters."
         for name in ("hyperframes", "DaVinci"):
             with self.subTest(name=name):
                 out = run_cli("export", "--to", name, project=project, expect=2)
                 self.assertEqual("USAGE_ERROR", out["error_code"])
-                self.assertEqual(f"`export --to {name}` saiu e não tem substituto nesta versão. {tail}", out["error"])
+                self.assertEqual(
+                    f"`export --to {name}` was removed and has no replacement in this version. {tail}", out["error"]
+                )
                 self.assertFalse((project / "exports").exists())
 
     def test_predicted_method_follows_the_platform(self):
@@ -821,16 +826,16 @@ class ExportTextTests(unittest.TestCase):
                 self.assertEqual("hardlink", export._predicted({"method": "hardlink"}))
                 self.assertEqual("copy", export._predicted({"method": "plugin"}))
 
-    def test_os_errors_are_pt_br_without_errno_type_or_absolute_path(self):
+    def test_os_errors_are_english_without_errno_type_or_absolute_path(self):
         project = Path(tempfile.mkdtemp(prefix="gb-export-oserr-")).resolve()
         self.addCleanup(shutil.rmtree, project, ignore_errors=True)
         inside = str(project / "exports" / "x" / "001")
         cases = (
-            (FileExistsError(errno.EEXIST, "File exists", inside), "já existe"),
-            (FileNotFoundError(errno.ENOENT, "No such file or directory", inside), "não existe"),
-            (NotADirectoryError(errno.ENOTDIR, "Not a directory", inside), "não é uma pasta"),
-            (OSError(errno.EIO, "Input/output error", inside), "erro do sistema: Input/output error"),
-            (OSError("sem detalhe"), "erro do sistema"),
+            (FileExistsError(errno.EEXIST, "File exists", inside), "the file already exists"),
+            (FileNotFoundError(errno.ENOENT, "No such file or directory", inside), "the file or folder does not exist"),
+            (NotADirectoryError(errno.ENOTDIR, "Not a directory", inside), "a part of the path is not a folder"),
+            (OSError(errno.EIO, "Input/output error", inside), "system error: Input/output error"),
+            (OSError("sem detalhe"), "system error with no description"),
         )
         for exc, fragment in cases:
             with self.subTest(fragment):
@@ -850,8 +855,8 @@ class MachinePathMatchTests(unittest.TestCase):
     BO = "/".join(("", "srv", "bo"))  # noqa: FLY002 - ver o comentário acima
     AN = "/".join(("", "home", "an"))  # noqa: FLY002 - ver o comentário acima
 
-    def machine(self, path, tag="<pasta pessoal>"):
-        return {path: ("a pasta pessoal", tag)}
+    def machine(self, path, tag="<personal folder>"):
+        return {path: ("the personal folder", tag)}
 
     def hits(self, text, path):
         return export._machine_hits({"index.html": text}, self.machine(path), "files")
@@ -880,19 +885,19 @@ class MachinePathMatchTests(unittest.TestCase):
         )
         for text, path in cases:
             with self.subTest(text=text):
-                self.assertEqual([("files['index.html']", "a pasta pessoal")], self.hits(text, path))
+                self.assertEqual([("files['index.html']", "the personal folder")], self.hits(text, path))
                 self.assertNotIn(path.casefold(), export._scrub(text, self.machine(path)).casefold())
 
     def test_scrub_keeps_the_sentence_dot_and_the_rest_of_the_path(self):
         self.assertEqual(
-            "Salve em <pasta pessoal>. E <pasta pessoal>/aula.mov",
+            "Salve em <personal folder>. E <personal folder>/aula.mov",
             export._scrub(f"Salve em {self.BO}. E {self.BO}/aula.mov", self.machine(self.BO)),
         )
 
     def test_a_relative_path_through_dots_is_still_a_hit(self):
         # Caminho relativo tipo "../../<pasta>/x": um "." logo antes não deve mais blindar o caminho.
         text = f"../..{self.AN}/x"
-        self.assertEqual([("files['index.html']", "a pasta pessoal")], self.hits(text, self.AN))
+        self.assertEqual([("files['index.html']", "the personal folder")], self.hits(text, self.AN))
         self.assertNotIn(self.AN.casefold(), export._scrub(text, self.machine(self.AN)).casefold())
 
 
@@ -905,15 +910,16 @@ class MachinePathSpellingTests(unittest.TestCase):
     WINDOWS = "\\".join(("C:", "Users", "Review Team"))  # noqa: FLY002 - ver o comentário acima
 
     def machine(self, *paths):
-        return dict.fromkeys(paths, ("a pasta pessoal", "<pasta pessoal>"))
+        return dict.fromkeys(paths, ("the personal folder", "<personal folder>"))
 
     def assert_refused_and_scrubbed(self, text, path):
         machine = self.machine(path)
         self.assertEqual(
-            [("files['index.html']", "a pasta pessoal")], export._machine_hits({"index.html": text}, machine, "files")
+            [("files['index.html']", "the personal folder")],
+            export._machine_hits({"index.html": text}, machine, "files"),
         )
         scrubbed = export._scrub(text, machine)
-        self.assertIn("<pasta pessoal>", scrubbed)
+        self.assertIn("<personal folder>", scrubbed)
         self.assertEqual([], export._machine_hits({"index.html": scrubbed}, machine, "files"))
 
     def test_each_alternative_spelling_is_refused(self):

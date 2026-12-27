@@ -29,16 +29,16 @@ def read_rules_block(path):
     return read_json_block(
         path,
         missing=(
-            "O RULES.md precisa de exatamente um bloco ```json — apague os blocos "
-            "extras ou rode `init-rules --force` para gerar um arquivo limpo."
+            "RULES.md must have exactly one ```json block. Delete the extra blocks, "
+            "or rename the file and run `init-rules --project PROJECT` to create a clean one."
         ),
         syntax=(
-            "O bloco json do RULES.md está com erro de digitação (vírgula ou aspas "
-            "sobrando). Rode `init-rules --force` para gerar um arquivo limpo."
+            "The json block in RULES.md has a typing mistake (an extra comma or quote). "
+            "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
         ),
         not_object=(
-            "O bloco json do RULES.md tem que ser um objeto entre chaves. Rode "
-            "`init-rules --force` para gerar um arquivo limpo."
+            "The json block in RULES.md must be an object in braces. "
+            "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
         ),
     )
 
@@ -76,9 +76,9 @@ def _strip_never_inherited(shown, data, warnings, label):
         if key in data:
             del data[key]
             warnings.append(
-                f'"{key}" do RULES.md {label} ({shown}) foi ignorado: '
-                "responsabilidade e declaração valem só no projeto em que o "
-                "vídeo é feito. Preencha no RULES.md deste projeto."
+                f'"{key}" in the {label} RULES.md ({shown}) was ignored: '
+                "responsibility and declaration only count in the project where the "
+                "video is made. Set it in the RULES.md of this project."
             )
             logs.event(log, logging.INFO, "rules_key_not_inherited", rule=key, layer=label)
     return data
@@ -108,8 +108,8 @@ def rules_layers(project):
             raise
         except ValueError as e:
             raise ValueError(
-                f"O RULES.md global ({labels.shown(global_path)}) não pôde ser lido: {labels.reason(e)} Conserte "
-                "esse arquivo ou apague-o para usar apenas as regras deste projeto."
+                f"The global RULES.md ({labels.shown(global_path)}) could not be read: {labels.reason(e)} Fix "
+                "that file, or delete it to use only the rules of this project."
             ) from None
         layers.append(
             (
@@ -122,14 +122,14 @@ def rules_layers(project):
         middle = Path(middle)
         if not _paths.strict_exists(middle):
             raise ValueError(
-                "GB_RULES_FILE aponta para um arquivo que não existe: corrija o caminho "
-                "ou apague essa variável para usar o RULES.md da pasta do trabalho."
+                "GB_RULES_FILE points to a file that does not exist. Fix the path, "
+                "or delete the variable to use the RULES.md in the project folder."
             )
         # GB_RULES_FILE também é de fora do projeto: não pode assinar por ninguém.
         layers.append(
             (
                 middle,
-                _strip_never_inherited(str(middle), read_rules_block(middle), warnings, "de GB_RULES_FILE"),
+                _strip_never_inherited(str(middle), read_rules_block(middle), warnings, "GB_RULES_FILE"),
             )
         )
     if project_path is not None:
@@ -196,7 +196,7 @@ def _validate_version(r):
         declared,
         "RULES.md",
         _schemas().version("rules_block"),
-        invalid='Em RULES.md, "version" tem que ser o número 1. Ajuste essa linha.',
+        invalid='In RULES.md, "version" must be the number 1. Fix that line.',
     )
 
 
@@ -206,7 +206,7 @@ def _validate_schema(r):
 
     problems = jsonschema.errors(r, _schemas().load("rules_block"))
     if problems:
-        raise ValueError("Em RULES.md, o bloco json está fora do formato: " + "; ".join(problems[:3]) + ".")
+        raise ValueError("In RULES.md, the json block does not match the format: " + "; ".join(problems[:3]) + ".")
 
 
 def _validate_asset_types(r):
@@ -217,23 +217,21 @@ def _validate_asset_types(r):
         or any(not isinstance(t, str) or t not in TYPES for t in r["asset_types"])
     ):
         raise ValueError(
-            'Em RULES.md, "asset_types" tem que ser uma lista com pelo menos um destes: '
-            + ", ".join(sorted(TYPES))
-            + "."
+            'In RULES.md, "asset_types" must be a list with at least one of these: ' + ", ".join(sorted(TYPES)) + "."
         )
 
 
 def _validate_video_format(r):
     """Exige `video_format` em um dos três valores aceitos."""
     if r.get("video_format") not in vocab.FORMATS:
-        raise ValueError('Em RULES.md, "video_format" tem que ser "native", "reels" ou "horizontal".')
+        raise ValueError('In RULES.md, "video_format" must be "native", "reels" or "horizontal".')
 
 
 def _effective_preferred_providers(intent, v, providers, warnings):
     """Filtra `preferred_providers[intent]`, avisando (sem quebrar) fontes de plugin suspenso."""
     base_error = ValueError(
-        'Em RULES.md, a lista de "preferred_providers.' + intent + '" só aceita, '
-        "sem repetir: " + ", ".join(sorted(providers)) + "."
+        'In RULES.md, the list "preferred_providers.' + intent + '" only accepts, '
+        "without repetition: " + ", ".join(sorted(providers)) + "."
     )
     if not isinstance(v, list) or any(not isinstance(x, str) for x in v) or len(set(v)) != len(v):
         raise base_error
@@ -251,11 +249,11 @@ def _effective_preferred_providers(intent, v, providers, warnings):
             raise base_error
         from .sdk.loader import status_hint, status_phrase
 
-        hint = status_hint(row, "Rode plugins --action list / doctor.")
+        hint = status_hint(row, "Run plugins --action list / doctor.")
         message = (
-            f'Em RULES.md, "preferred_providers.{intent}" listava "{name}", fonte do '
-            f"plugin {row['id']}, {status_phrase(row)}; removida da lista "
-            f"efetiva até o plugin voltar a carregar. {hint}"
+            f'In RULES.md, "preferred_providers.{intent}" listed "{name}", a source of the '
+            f"plugin {row['id']}, {status_phrase(row)}; it was removed from the "
+            f"effective list until the plugin loads again. {hint}"
         )
         warnings.append(message)
         logs.event(log, logging.INFO, "rule_source_skipped", provider=name, plugin=row["id"], status=row["status"])
@@ -266,8 +264,8 @@ def _validate_preferred_providers(r, warnings, providers):
     """Valida e filtra `preferred_providers.literal`/`.illustrative` contra as fontes carregáveis."""
     if not isinstance(r.get("preferred_providers"), dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            'Em RULES.md, "preferred_providers" tem que ter as chaves "literal" e '
-            '"illustrative", cada uma com uma lista de fontes.'
+            'In RULES.md, "preferred_providers" must have the keys "literal" and '
+            '"illustrative", each one with a list of sources.'
         )
     for intent in ("literal", "illustrative"):
         v = r["preferred_providers"].get(intent)
@@ -282,15 +280,15 @@ def _validate_domains(r):
             for v in r[key]
         ):
             raise ValueError(
-                "Em RULES.md, " + key + " só aceita domínios em minúsculas como "
-                '"youtube.com" — sem "https://" e sem caminho depois da barra.'
+                "In RULES.md, " + key + " only accepts domains in lowercase, like "
+                '"youtube.com", without "https://" and without a path after the slash.'
             )
 
 
 def _validate_editorial_rules(r):
     """Exige `editorial_rules` como lista de frases."""
     if not isinstance(r.get("editorial_rules"), list) or any(not isinstance(v, str) for v in r["editorial_rules"]):
-        raise ValueError('Em RULES.md, "editorial_rules" tem que ser uma lista de frases entre aspas.')
+        raise ValueError('In RULES.md, "editorial_rules" must be a list of sentences in quotes.')
 
 
 def _validate_copyright(r):
@@ -301,22 +299,22 @@ def _validate_copyright(r):
         "user_declaration",
     ):
         raise ValueError(
-            'Em RULES.md, "copyright.mode" tem que ser "per_item_evidence" (você confere '
-            'fonte por fonte) ou "user_declaration" (você assume a responsabilidade).'
+            'In RULES.md, "copyright.mode" must be "per_item_evidence" (you check '
+            'source by source) or "user_declaration" (you take responsibility).'
         )
     for key in ("responsible_person", "declaration"):
         if rights.get(key) is not None and not isinstance(rights[key], str):
             raise ValueError(
-                'Em RULES.md, "copyright.responsible_person" e "copyright.declaration" '
-                "têm que ser texto entre aspas (ou null)."
+                'In RULES.md, "copyright.responsible_person" and "copyright.declaration" '
+                "must be text in quotes (or null)."
             )
     if rights["mode"] == "user_declaration" and any(
         not (rights.get(k) or "").strip() for k in ("responsible_person", "declaration")
     ):
         raise ValueError(
-            "No modo user_declaration, alguém assume a responsabilidade: rode "
-            '`init-rules --responsible "SEU NOME" --declaration "..." '
-            "--mode user_declaration --force` ou preencha esses dois campos no RULES.md."
+            "In the user_declaration mode, someone takes responsibility: run "
+            '`init-rules --responsible "YOUR NAME" --declaration "..." '
+            "--mode user_declaration --force`, or fill in these two fields in RULES.md."
         )
 
 
@@ -329,12 +327,12 @@ def _validate_browser(r):
         or not isinstance(browser.get("full_page"), bool)
     ):
         raise ValueError(
-            'Em RULES.md, "browser" precisa de "viewport" ("mobile" ou "desktop") e de "full_page" (true ou false).'
+            'In RULES.md, "browser" needs "viewport" ("mobile" or "desktop") and "full_page" (true or false).'
         )
     for key in ("mobile_width", "mobile_height", "desktop_width", "desktop_height"):
         value = browser.get(key)
         if type(value) is not int or not 240 <= value <= 3840:  # noqa: PLR2004 - ints do msg abaixo
-            raise ValueError("Em RULES.md, " + key + " tem que ser um número inteiro entre 240 e 3840.")
+            raise ValueError("In RULES.md, " + key + " must be a whole number between 240 and 3840.")
 
 
 def load_rules(project):
@@ -485,14 +483,14 @@ def sync_formats(ledger, rules, confirm=False):
     ]
     if invalidated and not confirm:
         raise ValueError(
-            "Mudar o formato-alvo para "
+            "Changing the target format to "
             + rules["video_format"]
-            + " invalidaria "
+            + " would invalidate "
             + str(len(invalidated))
-            + " aprovação(ões) já dada(s): "
+            + " approval(s) already given: "
             + ", ".join(invalidated)
-            + ". Se for isso mesmo, repita o comando com --confirm-format-change; "
-            "senão, volte o video_format no RULES.md antes de continuar."
+            + ". If that is what you want, run the command again with --confirm-format-change; "
+            "if not, put back the old video_format in RULES.md before you continue."
         )
     invalidated_ids = set(invalidated)
     changed = []

@@ -104,7 +104,7 @@ class BeginnerPathTests(CliCase):
         do = self.cli("status")["summary"]["do"]
         self.assertEqual("roteiro-sync", do["step"])
         synced = self.follow(do)
-        self.assertTrue(synced["summary"]["line"].startswith("Sincronizado"))
+        self.assertTrue(synced["summary"]["line"].startswith("Synced"))
         after = self.cli("status")["summary"]["do"]
         self.assertNotIn(after["step"], ("roteiro-check", "roteiro-sync"))
 
@@ -114,11 +114,11 @@ class BeginnerPathTests(CliCase):
         self.cli("init-brief")
         do = self.cli("status")["summary"]["do"]
         self.assertEqual("roteiro-check", do["step"])
-        self.assertIn("Edite o ROTEIRO.md", do["for_human"])
-        self.assertIn("esqueleto", do["why"])
+        self.assertIn("Edit ROTEIRO.md", do["for_human"])
+        self.assertIn("starter text", do["why"])
         self.fill_skeleton()
         do = self.cli("status")["summary"]["do"]
-        self.assertNotIn("esqueleto", do["why"])
+        self.assertNotIn("starter text", do["why"])
 
 
 if __name__ == "__main__":

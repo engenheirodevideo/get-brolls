@@ -14,7 +14,7 @@ from test_sdk_loader import MANIFEST, LoaderTestCase
 from getbrolls import __version__, _paths
 from getbrolls.sdk import environments, official, official_pins
 
-DOOR = "`hyperframes` é plugin oficial e vem com o getbrolls: veja `environment --action list`"
+DOOR = "`hyperframes` is an official plugin and comes with getbrolls: see `environment --action list`"
 
 
 class EnvironmentListTests(LoaderTestCase):
@@ -92,4 +92,4 @@ class DoorTests(LoaderTestCase):
 
     def test_other_ids_keep_their_usual_answers(self):
         refused = run_cli("plugins", "--action", "enable", "--id", "nao_instalado", expect=1, env=self.env())
-        self.assertNotIn("plugin oficial", refused["error"])
+        self.assertNotIn("official plugin", refused["error"])

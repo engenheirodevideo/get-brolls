@@ -19,7 +19,7 @@ from .official_pins import PINS
 
 _log = logs.get("sdk")
 
-OFFICIAL_BROKEN = "A ponte oficial {ident} não confere com o pin do getbrolls ({why}) e não roda. {fix}"
+OFFICIAL_BROKEN = "The official bridge {ident} does not match the getbrolls pin ({why}) and does not run. {fix}"
 
 
 def official_roots():
@@ -36,24 +36,24 @@ def official_folder(ident):
 
 def _content_why(folder):
     if loader.nested_vcs(folder) is not None:
-        return "há uma pasta de controle de versão dentro dela"
+        return "there is a version control folder inside it"
     problem = loader.content_problem(folder, loader.installer_bytecode(folder) or frozenset())
     if problem is not None:
-        return "tem link" if problem[0] == "link" else "tem bytecode que o instalador não gera"
+        return "it has a link" if problem[0] == "link" else "it has bytecode that the installer does not generate"
     return None
 
 
 def check_folder(ident, folder):
     """`(motivo, manifesto)`: por que a pasta oficial não vale (motivo `None` quando vale) e o manifesto."""
     if not _paths.strict_is_dir(folder):
-        return "a pasta não está no pacote", None
+        return "the folder is not in the package", None
     try:
         manifest = read_manifest(folder, official=True)
     except ManifestError:
-        return "o manifesto não passa", None
+        return "the manifest is not valid", None
     if manifest["id"] != ident or manifest["contributes"]["environments"] != [ident]:
-        return "o manifesto não é o da ponte", None
-    why = _content_why(folder) or (None if loader.official_digest(folder) == PINS[ident] else "um arquivo mudou")
+        return "the manifest does not belong to this bridge", None
+    why = _content_why(folder) or (None if loader.official_digest(folder) == PINS[ident] else "a file changed")
     return (why, None) if why else (None, manifest)
 
 
@@ -64,9 +64,9 @@ def _row(ident, selection):
         folder = official_folder(ident)
         why, manifest = check_folder(ident, folder)
     except DataRootError:
-        why, manifest = "faltam os dados do pacote", None
+        why, manifest = "the package data is missing", None
     except (OSError, loader.DigestLimitError) as exc:
-        why, manifest = f"não consegui ler: {type(exc).__name__}", None
+        why, manifest = f"could not read it: {type(exc).__name__}", None
     if manifest is None:
         reason = OFFICIAL_BROKEN.format(ident=ident, why=why, fix=_paths.data_repair_hint())
         row = {"id": ident, "folder": ident, "version": None, "status": "invalid", "reason": reason, "contributes": {}}
@@ -115,7 +115,7 @@ def load(registry, ident):
         if outcome.failure is not None:
             registry.remove_owner(ident)
             logs.event(_log, logging.WARNING, "plugin_failed", plugin=ident, error=outcome.failure.type_name)
-            row = {**row, "status": "failed", "reason": outcome.failure.text or f"A ponte {ident} falhou ao carregar."}
+            row = {**row, "status": "failed", "reason": outcome.failure.text or f"The bridge {ident} failed to load."}
         elif outcome.value is not None:
             row = {
                 **row,

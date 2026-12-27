@@ -31,10 +31,10 @@ def errors_of(body, plugins=frozenset()):
 class HiddenTextTests(unittest.TestCase):
     def test_heading_comment_must_be_the_trailing_id(self):
         cases = {
-            "## A <!-- c01 --> resto\n[A-ROLL]\n": "só vale no fim",
-            "## A <!-- nota --> <!-- c01 -->\n[A-ROLL]\n": "só vale no fim",
-            "## A <!-- x -->\n[A-ROLL]\n": 'id de cena "x" inválido',
-            "## A -->\n[A-ROLL]\n": "só vale no fim",
+            "## A <!-- c01 --> resto\n[A-ROLL]\n": "only valid at the end",
+            "## A <!-- nota --> <!-- c01 -->\n[A-ROLL]\n": "only valid at the end",
+            "## A <!-- x -->\n[A-ROLL]\n": 'the scene id "x" is not valid',
+            "## A -->\n[A-ROLL]\n": "only valid at the end",
         }
         for body, fragment in cases.items():
             with self.subTest(body=body):
@@ -45,7 +45,7 @@ class HiddenTextTests(unittest.TestCase):
     def test_html_comment_in_body_is_an_error(self):
         found = errors_of("## A <!-- c01 -->\n[A-ROLL]\nFala <!-- escondida --> visível.\n")
         self.assertEqual(found[0][0], 8)
-        self.assertIn("esconde texto", found[0][1])
+        self.assertIn("hides text", found[0][1])
 
     def test_multiline_comment_is_caught_on_its_first_line(self):
         found = errors_of("## A\n[A-ROLL]\n<!--\n[BROLL: escondido]\n-->\n")
@@ -55,7 +55,7 @@ class HiddenTextTests(unittest.TestCase):
         body = "# Titulo <!--\n## Escondida\n[BROLL: segredo]\nfala escondida\n-->\n## Visivel\n[A-ROLL]\nOi."
         found = errors_of(body)
         self.assertEqual([n for n, _ in found], [6, 10])
-        self.assertIn("esconde texto", found[0][1])
+        self.assertIn("hides text", found[0][1])
 
 
 class EncodingTests(unittest.TestCase):
@@ -91,7 +91,7 @@ class EncodingTests(unittest.TestCase):
         (self.project / "ROTEIRO.md").write_bytes("---\ntema: ação\n".encode("latin-1"))
         with self.assertRaises(ValueError) as ctx:
             roteiro.load_text(self.project)
-        self.assertEqual(str(ctx.exception), "ROTEIRO.md não está em UTF-8: salve o arquivo como UTF-8 e rode de novo.")
+        self.assertEqual(str(ctx.exception), "ROTEIRO.md is not in UTF-8. Save the file as UTF-8 and try again.")
 
 
 class DirectiveArgsTests(unittest.TestCase):
@@ -113,7 +113,7 @@ class DirectiveArgsTests(unittest.TestCase):
             with self.subTest(body=body):
                 found = errors_of(body)
                 self.assertEqual(len(found), 1, found)
-                self.assertNotIn("precisa de um layout", found[0][1])
+                self.assertNotIn("needs a layout", found[0][1])
 
     def test_aroll_take_is_optional_and_validated(self):
         plain = parse("## A\n[A-ROLL]\n").scenes[0].layout
@@ -121,13 +121,13 @@ class DirectiveArgsTests(unittest.TestCase):
         take = parse("## A\n[A-ROLL: T2]\n").scenes[0].layout
         self.assertEqual(take.args, ("t2",))
         self.assertIn("take", errors_of("## A\n[A-ROLL: take 2!]\n")[0][1])
-        self.assertIn("no máximo um take", errors_of("## A\n[A-ROLL: t1 | t2]\n")[0][1])
+        self.assertIn("at most one take", errors_of("## A\n[A-ROLL: t1 | t2]\n")[0][1])
 
     def test_pipe_inside_single_quotes_is_text(self):
-        self.assertIn("dois lados", errors_of("## A\n[SPLIT: 'x | y']\n")[0][1])
+        self.assertIn("two sides", errors_of("## A\n[SPLIT: 'x | y']\n")[0][1])
         lettering = parse("## A\n[A-ROLL]\n[LETTERING: 'a | b' | neon]\n").scenes[0].layers[0]
         self.assertEqual((lettering.args, lettering.quoted), (("a | b", "neon"), (True, False)))
-        self.assertIn("BROLL aceita no máximo 1", errors_of("## A\n[BROLL: copo d'água | x]\n")[0][1])
+        self.assertIn("BROLL accepts at most 1", errors_of("## A\n[BROLL: copo d'água | x]\n")[0][1])
         apostrophe = parse('## A\n[A-ROLL]\n[LETTERING: "d\'água" | neon]\n').scenes[0].layers[0]
         self.assertEqual(apostrophe.args, ("d'água", "neon"))
         self.assertEqual(parse("## A\n[BROLL: Sampa's skyline]\n").scenes[0].layout.args, ("Sampa's skyline",))
@@ -139,9 +139,9 @@ class PluginAndNotesTests(unittest.TestCase):
         ext = doc.scenes[0].extensions[0]
         self.assertEqual((ext.plugin, ext.name, ext.args), ("hf", "zoom-in", ("1.2", "lento")))
         found = errors_of("## A\n[A-ROLL]\n[hff:zoom-in]\n", plugins=frozenset({"hf"}))
-        self.assertIn("quis dizer hf:zoom-in", found[0][1])
+        self.assertIn("did you mean hf:zoom-in", found[0][1])
         found = errors_of("## A\n[A-ROLL]\n[hf:zoom-in]\n")
-        self.assertIn("não está habilitado", found[0][1])
+        self.assertIn("is not enabled", found[0][1])
 
     def test_enabled_plugins_reads_the_preload_inventory(self):
         rows = [{"id": "hf", "status": "enabled"}, {"id": "velho", "status": "disabled"}]
@@ -157,8 +157,8 @@ class PluginAndNotesTests(unittest.TestCase):
         self.assertEqual(scene.speech_clean, "Oi gente.\nTchau.")
         self.assertEqual(scene.notes, ("pausa", "risos", "olha pra câmera"))
         text = " ".join(doc.warnings)
-        self.assertIn('linha 8: "[pausa]" não é diretiva', text)
-        self.assertIn('linha 10: "[olha pra câmera]"', text)
+        self.assertIn('line 8: "[pausa]" is not a directive', text)
+        self.assertIn('line 10: "[olha pra câmera]"', text)
 
     def test_links_wikilinks_and_checkboxes_are_not_notes(self):
         scene = parse("## A\n[A-ROLL]\n- [ ] tarefa [[Nota]] e [site](https://a.b)\n").scenes[0]
@@ -166,7 +166,7 @@ class PluginAndNotesTests(unittest.TestCase):
         self.assertEqual(scene.speech_clean, "- [ ] tarefa [[Nota]] e [site](https://a.b)")
 
     def test_typo_of_a_directive_is_still_an_error(self):
-        self.assertIn("quis dizer LETTERING", errors_of('## A\n[A-ROLL]\n[LETERING: "x"]\n')[0][1])
+        self.assertIn("did you mean LETTERING", errors_of('## A\n[A-ROLL]\n[LETERING: "x"]\n')[0][1])
 
 
 class HeadingTests(unittest.TestCase):
@@ -194,7 +194,7 @@ class HeadingTests(unittest.TestCase):
         for bad in ("c00", "c000", "c٠١"):
             with self.subTest(bad=bad):
                 self.assertIsNone(roteiro.SCENE_ID_RE.fullmatch(bad))
-                self.assertIn("inválido", errors_of(f"## A <!-- {bad} -->\n[A-ROLL]\n")[0][1])
+                self.assertIn("is not valid", errors_of(f"## A <!-- {bad} -->\n[A-ROLL]\n")[0][1])
         self.assertIsNone(roteiro.SCENE_BEAT_RE.fullmatch("c00-a"))
         self.assertIsNotNone(roteiro.SCENE_BEAT_RE.fullmatch("c07-b"))
 
@@ -205,7 +205,7 @@ class FrontmatterCommentTests(unittest.TestCase):
             ["---", "type: roteiro", "genero: reels # meu gênero", "tema: t", "---"]
         )
         self.assertEqual(found[0][0], 3)
-        self.assertIn("comentário no fim da linha", found[0][1])
+        self.assertIn("comment at the end of the line", found[0][1])
         meta, _, found = roteiro.parse_frontmatter(["---", "type: roteiro", "genero: reels", 'tema: "IA #1"', "---"])
         self.assertEqual((found, meta["tema"]), ([], "IA #1"))
 
@@ -236,11 +236,11 @@ class AnchorTests(unittest.TestCase):
     def test_placeholder_left_from_skeleton_warns(self):
         doc = parse("## A\n[BROLL: {o que aparece}]\n{a dor}\n")
         text = " ".join(doc.warnings)
-        self.assertIn("linha 7: {o que aparece} parece texto do esqueleto", text)
-        self.assertIn("linha 8: {a dor}", text)
+        self.assertIn("line 7: {o que aparece} looks like starter text", text)
+        self.assertIn("line 8: {a dor}", text)
 
 
-HTML_ERROR = "HTML no roteiro pode esconder texto da revisão; escreva em texto puro"
+HTML_ERROR = "HTML in the script can hide text from the review; write in plain text"
 
 
 class HtmlAndInvisibleTests(unittest.TestCase):

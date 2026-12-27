@@ -628,7 +628,7 @@
       "duration_s": null,
       "width": null,
       "height": null,
-      "credit": "Licença informada pelo plugin exporter_example: media-use bgm [x](http://a)",
+      "credit": "License reported by the plugin exporter_example: media-use bgm [x](http://a)",
       "expected": null
     },
     "aroll:c03": {
@@ -745,14 +745,14 @@
     }
   },
   "warnings": [
-    "c02: fala sem narração gravada (grave aroll/c02.mp4|mov|m4v)",
-    "c02: diretiva [outro:brilho] não é tratada pelo exporter exporter_example",
-    "c03: b-roll sem clipe coletado (beat c03-a)",
-    "c04: duas vozes na mesma cena: só o lado esquerdo tem som",
+    "c02: script line without a recorded narration (record aroll/c02.mp4|mov|m4v)",
+    "c02: the directive [outro:brilho] is not handled by the exporter exporter_example",
+    "c03: B-roll without a collected clip (beat c03-a)",
+    "c04: two voices in the same scene: only the left side has sound",
     "c05: Plugin exporter_example: sfx pop não achado",
-    "c05: SFX \"pop\" pendente (não achei em sfx)",
-    "c07: A-ROLL não gravado (grave aroll/c07.(mp4|mov|m4v))",
-    "c08: marca \"logo\" pendente (ponha o arquivo em assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)",
-    "c08: fala sem narração gravada (grave aroll/c08.mp4|mov|m4v)"
+    "c05: SFX \"pop\" is pending (not found in sfx)",
+    "c07: A-ROLL not recorded (record aroll/c07.(mp4|mov|m4v))",
+    "c08: brand \"logo\" is pending (put the file in assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)",
+    "c08: script line without a recorded narration (record aroll/c08.mp4|mov|m4v)"
   ]
 }

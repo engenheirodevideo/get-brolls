@@ -169,7 +169,7 @@ class PastaLocalExampleTests(LoaderTestCase):
         item = self.gb("search", "--provider", "pasta_local", "--query", "praia", "--limit", "1")["items"][0]
         with self.assertRaises(OperationError) as caught:
             self.gb("preview", "--candidate", item["id"], "--start", "0", "--end", "2")
-        self.assertIn("fora de permissions.paths", str(caught.exception))
+        self.assertIn("outside permissions.paths", str(caught.exception))
 
     def test_recentes_command_returns_json(self):
         for name in ("a.mp4", "b.mov", "nota.txt"):

@@ -164,7 +164,7 @@ class DownloadRenditionTests(unittest.TestCase):
             del target, kwargs
             tried.append(url)
             if len(tried) == 1:
-                raise http.DownloadTooLargeError("acima do teto")
+                raise http.DownloadTooLargeError("over the limit")
 
         with (
             patch.object(http, "download", side_effect=download),
@@ -180,7 +180,7 @@ class DownloadRenditionTests(unittest.TestCase):
     def test_the_smallest_rendition_over_the_cap_raises_after_one_fallback_line_per_larger_one(self):
         fresh = {"media_url": "https://a.example.org/1", "media_url_fallbacks": ["https://b.example.org/2"]}
         with (
-            patch.object(http, "download", side_effect=http.DownloadTooLargeError("acima do teto")) as downloaded,
+            patch.object(http, "download", side_effect=http.DownloadTooLargeError("over the limit")) as downloaded,
             self.assertLogs("getbrolls.http", level="INFO") as cm,
             self.assertRaises(http.DownloadTooLargeError),
         ):
@@ -194,7 +194,7 @@ class SafeNetworkTests(unittest.TestCase):
         with (
             patch.object(http.socket, "getaddrinfo", side_effect=socket.gaierror("sem DNS")),
             self.assertLogs("getbrolls.http", level="WARNING") as cm,
-            self.assertRaisesRegex(ProviderError, "resolver"),
+            self.assertRaisesRegex(ProviderError, "Could not resolve"),
         ):
             http._safe_network("https://api.example.org/v1?key=segredo")
         event = _logs.events(cm.output, "request_refused")[0]
@@ -254,7 +254,7 @@ class PinnedConnectionTests(unittest.TestCase):
         request = urllib.request.Request("https://example.org/")
         with (
             patch.object(http.socket, "getaddrinfo", return_value=[address(PUBLIC), address("10.0.0.5")]),
-            self.assertRaisesRegex(ProviderError, "Destino de rede"),
+            self.assertRaisesRegex(ProviderError, "Network destination"),
         ):
             handler.https_open(request)
 
@@ -279,7 +279,7 @@ class GetJsonEdgeTests(unittest.TestCase):
     def test_a_body_that_is_not_json_is_refused_without_retrying_and_is_logged(self):
         with (
             self.assertLogs("getbrolls.http", level="WARNING") as cm,
-            self.assertRaisesRegex(ProviderError, "JSON inválida"),
+            self.assertRaisesRegex(ProviderError, "JSON response of the source is not valid"),
         ):
             self.get(FakeResponse(b"<html>nao e json</html>"))
         self.assertEqual(1, self.opener.calls)
@@ -288,7 +288,7 @@ class GetJsonEdgeTests(unittest.TestCase):
 
     def test_a_429_with_retry_after_on_the_last_attempt_ends_without_data(self):
         steps = (http_error(500), http_error(500), http_error(429, retry_after="1"))
-        with self.assertRaisesRegex(ProviderError, "não respondeu"):
+        with self.assertRaisesRegex(ProviderError, "did not answer"):
             self.get(*steps)
         self.assertEqual(3, self.opener.calls)
         self.assertEqual([1], [call.args[0] for call in self.sleep.call_args_list][-1:])
@@ -309,25 +309,25 @@ class DownloadEdgeTests(unittest.TestCase):
             return http.download(self.URL, self.target, **kwargs)
 
     def test_an_empty_body_is_refused_and_leaves_no_file(self):
-        with self.assertRaisesRegex(ProviderError, "Mídia vazia"):
+        with self.assertRaisesRegex(ProviderError, "The media is empty"):
             self.download(FakeResponse(b""))
         self.assertFalse(self.target.exists())
 
     def test_a_body_shorter_than_content_length_is_refused_and_leaves_no_file(self):
-        with self.assertRaisesRegex(ProviderError, "Download incompleto"):
+        with self.assertRaisesRegex(ProviderError, "The download is incomplete"):
             self.download(FakeResponse(b"12345", headers={"Content-Length": "10"}))
         self.assertFalse(self.target.exists())
 
     def test_a_non_positive_byte_limit_is_refused_before_any_request(self):
         with (
-            self.assertRaisesRegex(ProviderError, "Limite de bytes inválido"),
+            self.assertRaisesRegex(ProviderError, "The byte limit is not valid"),
             patch.object(http, "_opener", side_effect=AssertionError("não devia abrir a rede")),
         ):
             http.download(self.URL, self.target, max_bytes=0)
         self.assertFalse(self.target.exists())
 
     def test_a_value_error_from_the_transport_without_headers_names_its_type_and_message(self):
-        with self.assertRaisesRegex(ProviderError, r"arquivo público \(ValueError: url quebrada\)"):
+        with self.assertRaisesRegex(ProviderError, r"public file \(ValueError: url quebrada\)"):
             self.download(ValueError("url quebrada"))
         self.assertFalse(self.target.exists())
 

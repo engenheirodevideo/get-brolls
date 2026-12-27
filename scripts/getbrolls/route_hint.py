@@ -20,14 +20,16 @@ SNIPPET_MAX = 2048
 EXAMINE_LIMIT = 4 * SCAN_LIMIT
 
 DEVTOOLS_HINT = (
-    "Abra a página no navegador, DevTools > Network, filtre por m3u8 (ou mp4), dê play e passe o link direto "
-    "da requisição com `resolve --url LINK --referer PÁGINA`."
+    "Open the page in the browser, open DevTools > Network, filter by m3u8 (or mp4), press play and give the "
+    "direct link of the request with `resolve --url LINK --referer PAGE`."
 )
-SEARCH_HINT = "Sem vídeo na página, use a busca de um banco (`search --provider FONTE`) ou o original local."
-FILE_HINT = "Peça o arquivo original a quem publicou e importe com `resolve --file`."
+SEARCH_HINT = (
+    "If the page has no video, use the search of a stock library (`search --provider SOURCE`) or the local original."
+)
+FILE_HINT = "Ask whoever published it for the original file and import it with `resolve --file`."
 OFFICIAL_CLIP_HINT = (
-    "Busque o trailer ou um trecho oficial do mesmo vídeo no YouTube ou no Instagram e passe esse link "
-    "com `resolve --url`."
+    "Find the trailer or an official clip of the same video on YouTube or Instagram and give that link "
+    "with `resolve --url`."
 )
 
 # Endereço citado no texto: o esquema (opcional) e o resto até um separador de atributo ou de texto.
@@ -63,7 +65,7 @@ def drm():
     """DRM de CDM (Widevine, FairPlay, PlayReady): não há comando; a saída é outra fonte do mesmo vídeo."""
     return route(
         "drm",
-        "O vídeo usa DRM de navegador (Widevine, FairPlay ou PlayReady), e o getbrolls não contorna DRM.",
+        "The video uses browser DRM (Widevine, FairPlay or PlayReady), and getbrolls does not get around DRM.",
         alternatives=(OFFICIAL_CLIP_HINT, FILE_HINT),
     )
 
@@ -72,7 +74,7 @@ def unknown_host():
     """Host que nenhuma fonte reclama, numa chamada que não abre páginas (a fila)."""
     return route(
         "unknown_host",
-        "Nenhuma fonte do getbrolls reconhece este host, e esta chamada não abre páginas.",
+        "No getbrolls source recognizes this host, and this call does not open pages.",
         alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
     )
 
@@ -81,7 +83,7 @@ def page_unreadable():
     """A página não abriu: só as dicas, sem comando."""
     return route(
         "page_unreadable",
-        "Não consegui ler a página para procurar o vídeo.",
+        "Could not read the page to look for the video.",
         alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
     )
 
@@ -227,9 +229,9 @@ def for_page(page_url, html, embedded_player=False, source_for_host=None):
     if links:
         return route(
             "direct_link",
-            "A página cita um link direto de vídeo; o getbrolls resolve esse link com a página como referer.",
+            "The page has a direct link to a video; getbrolls resolves that link with the page as the referer.",
             ["resolve", "--url", links[0], "--referer", referer_for(page_url)],
-            [f"Outros links diretos na página: {len(links) - 1}."] if len(links) > 1 else [],
+            [f"Other direct links on the page: {len(links) - 1}."] if len(links) > 1 else [],
         )
     if source_for_host is not None:
         source_for_host = _once_per_host(source_for_host)
@@ -238,35 +240,36 @@ def for_page(page_url, html, embedded_player=False, source_for_host=None):
         if supported:
             return route(
                 "player_embed",
-                f"A página embute um vídeo da fonte {name}, que o getbrolls resolve pela URL dele.",
+                f"The page embeds a video from the source {name}, which getbrolls resolves by its URL.",
                 ["resolve", "--url", supported],
             )
     if embedded_player:
         return route(
             "embedded_player",
-            "A página tem um player embutido, mas o endereço do vídeo não está no script público dele.",
+            "The page has an embedded player, but the address of the video is not in its public script.",
             alternatives=(DEVTOOLS_HINT,),
         )
     for name, _ in embeds:
         if name is not None:
             how = (
-                "Abra o vídeo no TikTok e passe a URL completa @usuario/video/ID com `resolve --url`."
+                "Open the video on TikTok and give the full URL @user/video/ID with `resolve --url`."
                 if name == "tiktok"
-                else f"Abra o vídeo na própria fonte ({name}) e passe a URL da página dele com `resolve --url`."
+                else f"Open the video at the source itself ({name}) and give the URL of its page with `resolve --url`."
             )
             return route(
                 "player_embed",
-                f"A página embute um player da fonte {name}, que o getbrolls não lê pelo endereço do player.",
+                f"The page embeds a player from the source {name}, which getbrolls does not read "
+                "from the player address.",
                 alternatives=(how, SEARCH_HINT),
             )
     if embeds:
         return route(
             "player_embed",
-            "A página embute um player de outro site, que o getbrolls não lê pela página.",
+            "The page embeds a player from another site, which getbrolls does not read from the page.",
             alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
         )
     return route(
         "no_video",
-        "A página não traz link de vídeo nem player que o getbrolls reconheça no HTML.",
+        "The page has no video link and no player that getbrolls recognizes in the HTML.",
         alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
     )

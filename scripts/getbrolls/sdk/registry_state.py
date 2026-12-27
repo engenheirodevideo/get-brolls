@@ -12,7 +12,7 @@ from typing import Any
 
 def _not_installed() -> Any:
     """Construtor enquanto `getbrolls.sdk.registry` não foi importado (ele instala o seu ao ser importado)."""
-    raise RuntimeError("getbrolls.sdk.registry ainda não foi importado.")
+    raise RuntimeError("getbrolls.sdk.registry has not been imported yet.")
 
 
 _STATE: dict[str, Any] = {"registry": None, "build": _not_installed}

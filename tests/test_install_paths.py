@@ -96,7 +96,7 @@ class DetectTests(unittest.TestCase):
                     paths.data_root()
                 self.assertIsInstance(caught.exception, PrerequisiteError)
                 message = str(caught.exception)
-                self.assertIn("Reinstale", message)
+                self.assertIn("Reinstall", message)
                 self.assertNotIn(tmp, message)
                 self.assertNotIn(str(Path.home()), message)
                 with self.assertRaises(DataRootError):
@@ -147,7 +147,7 @@ class DetectTests(unittest.TestCase):
                 paths.data_path("docs", "RULES.md")
         message = str(caught.exception)
         self.assertIn("docs/RULES.md", message)
-        self.assertIn("Reinstale", message)
+        self.assertIn("Reinstall", message)
         self.assertNotIn(tmp, message)
 
 
@@ -336,7 +336,7 @@ class EnvFileOrderTests(unittest.TestCase):
         with self.assertRaises(UsageError) as caught:
             paths.env_file()
         self.assertEqual(
-            "GB_ENV_FILE aponta para um arquivo que não existe. Confira o caminho ou remova a variável.",
+            "GB_ENV_FILE points to a file that does not exist. Check the path or remove the variable.",
             str(caught.exception),
         )
 
@@ -344,7 +344,7 @@ class EnvFileOrderTests(unittest.TestCase):
         with self.assertRaises(UsageError) as caught:
             paths.env_file(str(self.base / "nada.env"))
         self.assertIsInstance(caught.exception, ValueError)
-        self.assertEqual("--env-file não existe. Confira o caminho.", str(caught.exception))
+        self.assertEqual("The file given in --env-file does not exist. Check the path.", str(caught.exception))
 
     def test_nothing_found_is_reported_not_silent(self):
         self.checkout_env.unlink()
@@ -492,7 +492,7 @@ class QuotingTests(unittest.TestCase):
         hint = paths.installer_hint()
         self.assertIn(str(ROOT / "scripts" / "install.sh"), hint)
         self.assertIn("install.ps1", hint)
-        self.assertIn("no Windows", hint)
+        self.assertIn("on Windows", hint)
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, "install", return_value=_fake_wheel(Path(tmp))):
             self.assertIn("getbrolls setup", paths.installer_hint())
 

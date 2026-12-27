@@ -77,7 +77,7 @@ class CandidateSchemaContractTests(unittest.TestCase):
     def test_unknown_top_level_field_is_refused(self):
         item = providers.resolve("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
         item["campo_solto"] = 1
-        self.assertIn("$.campo_solto: campo não previsto no schema", errors(item, schemas.load("candidate")))
+        self.assertIn("$.campo_solto: field not defined in the schema", errors(item, schemas.load("candidate")))
 
     @skip_unless_ffmpeg
     def test_full_local_lifecycle_matches(self):
@@ -158,10 +158,10 @@ class BriefSchemaContractTests(unittest.TestCase):
             (Path(tmp) / "BRIEF.md").write_text(raw, encoding="utf-8")
             data = brief_module.load_brief(tmp)
         baseline, _ = brief_module.validate_brief(json.loads(json.dumps(data)))
-        data["ext"] = {"meu_plugin": {"x": 1}}
+        data["ext"] = {"my_plugin": {"x": 1}}
         data["campo_novo"] = "qualquer coisa"
         data["video"]["campo_novo"] = 1
-        data["beats"][0]["ext"] = {"meu_plugin": {"y": 2}}
+        data["beats"][0]["ext"] = {"my_plugin": {"y": 2}}
         data["beats"][0]["campo_novo"] = [1, 2]
         normalized, _ = brief_module.validate_brief(data)
         self.assertEqual(baseline, normalized)

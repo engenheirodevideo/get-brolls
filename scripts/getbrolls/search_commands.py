@@ -62,24 +62,24 @@ def search_summary_line(  # noqa: PLR0913, PLR0917 - existing size; one field pe
     houve encurtamento automático, que ele aconteceu.
     """
     if not rows:
-        line = "Nenhum candidato veio dessa busca."
+        line = "This search returned no candidates."
         if query_used:
-            line += f' A fonte procurou por "{query_used}".'
+            line += f' The source searched for "{query_used}".'
         if retry:
             line += " " + retry["note"]
         else:
-            line += " Tente termos mais curtos (entidade + ação), ou registre a URL direto com `resolve --url`."
+            line += " Try shorter terms (entity + action), or record the URL directly with `resolve --url`."
     else:
         titles = [str(r.get("title") or r.get("id")) for r in rows[:SEARCH_SUMMARY_PREVIEW_TITLES]]
-        line = f"{_count(len(rows), 'candidato', 'candidatos')}: " + ", ".join(titles) + "."
+        line = f"{_count(len(rows), 'candidate', 'candidates')}: " + ", ".join(titles) + "."
         if len(rows) > SEARCH_SUMMARY_PREVIEW_TITLES:
-            line += f" (+{len(rows) - SEARCH_SUMMARY_PREVIEW_TITLES} na lista)"
+            line += f" (+{len(rows) - SEARCH_SUMMARY_PREVIEW_TITLES} in the list)"
     if excluded:
-        line += f" {_count(excluded, 'excluído pelas regras', 'excluídos pelas regras')}."
+        line += f" {_count(excluded, 'left out by the rules', 'left out by the rules')}."
     if errors:
-        line += f" {_count(len(errors), 'fonte falhou', 'fontes falharam')}."
+        line += f" {_count(len(errors), 'source failed', 'sources failed')}."
     if dry_run:
-        line += " Diagnóstico: nada foi registrado no projeto."
+        line += " Dry run: nothing was recorded in the project."
     if rows and retry:
         line += " " + retry["note"]
     return line
@@ -113,22 +113,22 @@ def _beat_search_names(project, shot, rules, provider, names):
         if provider in allowed:
             return names
         route = (
-            f"Busque com --provider {searchable[0]} (ou --provider auto, que fica nas fontes do beat)."
+            f"Search with --provider {searchable[0]} (or --provider auto, which stays within the sources of the beat)."
             if searchable
-            else f"Nenhuma dessas fontes tem busca por API: registre o material com "
-            f"`resolve --url URL_PUBLICA --shot {shot}` ou `resolve --file ARQUIVO --shot {shot}`."
+            else f"None of these sources has a search API: record the footage with "
+            f"`resolve --url PUBLIC_URL --shot {shot}` or `resolve --file FILE --shot {shot}`."
         )
         raise ValueError(
-            f'O beat "{shot}" do BRIEF.md só aceita material de {", ".join(allowed)}, e {provider} '
-            f"não está nessa lista. {route} Se {provider} também serve para esse trecho, "
-            "acrescente a fonte em allowed_sources do beat e rode `brief --validate`."
+            f'The beat "{shot}" in BRIEF.md only accepts footage from {", ".join(allowed)}, and {provider} '
+            f"is not in that list. {route} If {provider} also works for this shot, "
+            "add the source to allowed_sources of the beat and run `brief --validate`."
         )
     chosen = [name for name in names if name in allowed] or searchable
     if not chosen:
         raise ValueError(
-            f'O beat "{shot}" do BRIEF.md só aceita {", ".join(allowed)}, e nenhuma dessas '
-            f"fontes tem busca por API: registre o material com `resolve --url URL_PUBLICA "
-            f"--shot {shot}` ou `resolve --file ARQUIVO --shot {shot}`."
+            f'The beat "{shot}" in BRIEF.md only accepts {", ".join(allowed)}, and none of these '
+            f"sources has a search API: record the footage with `resolve --url PUBLIC_URL "
+            f"--shot {shot}` or `resolve --file FILE --shot {shot}`."
         )
     return chosen
 
@@ -168,7 +168,7 @@ def _search_keep_candidates(ctx, candidates):
         c["format"] = format_report(c, rules)
         c["match"] = {
             "kind": args.intent,
-            "reason": "Candidato de busca: correspondência visual deve ser revisada.",
+            "reason": "Search candidate: the visual match must be reviewed.",
         }
         if ctx.shot:
             c["id"] += ":shot:" + ctx.shot
@@ -268,16 +268,16 @@ def _search_with_shortening(ctx):
 
         short = search_query({"target": args.query, "queries": []}, SEARCH_QUERY_TOKENS)
         # Veio e foi barrado não é "não trouxe nada": a nota diz qual dos dois aconteceu.
-        outcome = "só trouxe material barrado pelas regras" if ctx.excluded else "não trouxe nada"
+        outcome = "returned only footage blocked by the rules" if ctx.excluded else "returned nothing"
         items, errors, retry_answered = _search_sweep(ctx, short, retry=True)
         answered = answered + retry_answered
         retry = {
             "from": args.query,
             "to": short,
             "note": (
-                f'A busca por "{args.query}" {outcome}, então repeti uma vez '
-                f'com as {SEARCH_QUERY_TOKENS} primeiras palavras ("{short}"): '
-                "banco e YouTube casam por palavra, não por frase inteira."
+                f'The search for "{args.query}" {outcome}, so it was repeated once '
+                f'with the first {SEARCH_QUERY_TOKENS} words ("{short}"): '
+                "stock libraries and YouTube match by word, not by whole sentence."
             ),
         }
         query_used = short
@@ -324,8 +324,8 @@ def _build_search_result(ctx, outcome):
         result["retry"] = retry
     if dry_run:
         result["note"] = (
-            "Busca de diagnóstico: nada foi registrado no projeto. Repita sem "
-            "`--dry-run` para guardar os candidatos que você quiser."
+            "Dry run: nothing was recorded in the project. Run it again without "
+            "`--dry-run` to keep the candidates that you want."
         )
     # Pistas da biblioteca são memória editorial, não permissão: cada uma
     # repete `rights_not_transferable` e nenhuma toca no candidato.
@@ -341,9 +341,7 @@ def _search_names(args, rules, shot):
     if shot:
         names = _beat_search_names(args.project, shot, rules, args.provider, names)
     if not names:
-        raise ValueError(
-            "Nenhuma fonte configurada: use resolve --file, Commons/NASA ou configure a chave de um banco."
-        )
+        raise ValueError("No source is set up: use resolve --file, Commons/NASA or set the key of a stock library.")
     return names
 
 
@@ -353,16 +351,16 @@ def _execute_search(args, rules, ledger):
         return {
             "items": [],
             "errors": [],
-            "note": "APIs atuais pesquisam vídeos. Para imagem/notícia use importação local ou browser-plan.",
+            "note": "The current APIs search for videos. For an image or a news story, use a local import or browser-plan.",
         }
     args.provider = {"pixel": "pexels", "getbrolls": "auto"}.get(args.provider, args.provider)
-    if not 1 <= args.limit <= 50:  # noqa: PLR2004 - matches the "--limit entre 1 e 50" message below
-        raise ValueError("Use --limit entre 1 e 50.")
+    if not 1 <= args.limit <= 50:  # noqa: PLR2004 - matches the "--limit from 1 to 50" message below
+        raise ValueError("Use a --limit from 1 to 50.")
     shot = (getattr(args, "shot", None) or "").strip() or None
     # Mesma regra de `resolve --shot`: o beat vira sufixo do id, e é isso que
     # liga o candidato ao BRIEF.md sem precisar re-registrar por URL depois.
     if shot and not re.fullmatch(SHOT_RE, shot):
-        raise ValueError("--shot: use 1–80 letras, números, hífen ou underscore.")
+        raise ValueError("--shot: use 1–80 letters, numbers, hyphens or underscores.")
     dry_run = bool(getattr(args, "dry_run", False))
     names = _search_names(args, rules, shot)
     ctx = _SearchContext(args, rules, ledger, names, shot, dry_run)
@@ -386,9 +384,9 @@ def _resolve_build_candidate(args):
     if args.file:
         path = Path(args.file).expanduser().resolve()
         if not _paths.strict_is_file(path):
-            raise ValueError("Arquivo local inexistente.")
+            raise ValueError("The local file does not exist.")
         if getattr(args, "referer", None):
-            raise ValueError("--referer vale só com --url (o link direto do vídeo).")
+            raise ValueError("--referer only applies with --url (the direct link to the video).")
         sha = digest(path)
         c = candidate("local", sha[:16], path.name)
         c["local_path"] = str(path)
@@ -416,12 +414,12 @@ def _resolve_context_files(c, args):
             continue
         # O quadro da pessoa serve a qualquer fonte; a composição pronta tem de casar com o arquivo local.
         if field == "full_preview" and not args.file:
-            raise ValueError("A composição pronta exige um B-roll local em --file.")
+            raise ValueError("The finished composition needs a local B-roll in --file.")
         auxiliary = Path(argument).expanduser().resolve()
         if not _paths.strict_is_file(auxiliary):
-            raise ValueError("Arquivo de contexto/composição não encontrado.")
+            raise ValueError("The context/composition file was not found.")
         if field == "context_image" and auxiliary.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
-            raise ValueError("--context-image deve ser um print PNG/JPG/WebP.")
+            raise ValueError("--context-image must be a PNG/JPG/WebP image.")
         c[field + "_path"] = str(auxiliary)
         c[field + "_sha256"] = digest(auxiliary)
         c[field + "_media"] = probe(auxiliary)
@@ -431,13 +429,13 @@ def _resolve_local_metadata(c, args):
     """Infere/valida asset-type, título e data de captura para um `resolve --file`."""
     if not args.file:
         if args.asset_type or args.title or args.captured_at:
-            raise ValueError("Metadados locais exigem --file.")
+            raise ValueError("Local metadata needs --file.")
         return
     path = Path(args.file).expanduser().resolve()
     inferred = "image" if path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff") else "video"
     c["asset_type"] = args.asset_type or inferred
     if (c["asset_type"] == "video") != (inferred == "video"):
-        raise ValueError("asset-type não corresponde ao formato do arquivo.")
+        raise ValueError("asset-type does not match the format of the file.")
     c["media"]["kind"] = "video" if c["asset_type"] == "video" else "image"
     if args.title:
         c["title"] = args.title
@@ -453,13 +451,13 @@ def _resolve_source_info(c, args):
     if not (args.source_url or args.creator):
         return
     if not args.file:
-        raise ValueError("--source-url/--creator são exclusivos de --file.")
+        raise ValueError("--source-url/--creator only apply with --file.")
     if args.source_url:
         from getbrolls.http import public_url
 
         url = public_url(args.source_url)
         if not url:
-            raise ValueError("Fonte deve ser URL HTTPS pública sem credenciais.")
+            raise ValueError("The source must be a public HTTPS URL without credentials.")
         c["source_url"] = url
     if args.creator:
         c["creator"]["name"] = args.creator
@@ -470,7 +468,7 @@ def _resolve_shot_suffix(c, args):
     if not args.shot:
         return
     if not re.fullmatch(SHOT_RE, args.shot):
-        raise ValueError("--shot: use 1–80 letras, números, hífen ou underscore.")
+        raise ValueError("--shot: use 1–80 letters, numbers, hyphens or underscores.")
     c["id"] += ":shot:" + args.shot
     c["shot"] = args.shot
 
@@ -481,7 +479,7 @@ def _execute_resolve(args, rules, ledger):
 
     for flag, value in (("--file", args.file), ("--url", args.url)):
         if value is not None and not value.strip():
-            raise ValueError(f"{flag} não pode ser vazio: informe o caminho ou a URL real.")
+            raise ValueError(f"{flag} cannot be empty: give the real path or URL.")
     if args.shot:
         # Antes de ler o arquivo ou a URL: nada novo entra num beat aposentado.
         _refuse_retired_shot(args.project, args.shot)
@@ -494,9 +492,9 @@ def _execute_resolve(args, rules, ledger):
     _resolve_source_info(c, args)
     _resolve_shot_suffix(c, args)
     if c.get("asset_type") in ("news_screenshot", "web_screenshot") and not c.get("source_url"):
-        raise ValueError("Screenshot exige --source-url para manter a origem.")
+        raise ValueError("A screenshot needs --source-url to keep its origin.")
     if not allowed(c, rules):
-        raise ValueError("Fonte ou tipo de asset bloqueado pelas regras do usuário.")
+        raise ValueError("This source or asset type is blocked by your rules.")
     c["format"] = format_report(c, rules)
     c = ledger.add(c)
     ledger.save("resolve", c)

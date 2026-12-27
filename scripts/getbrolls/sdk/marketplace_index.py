@@ -132,13 +132,13 @@ def _no_duplicates(pairs):
     seen = {}
     for key, value in pairs:
         if key in seen:
-            raise MarketplaceIndexError(f"Índice: chave repetida {key[:80]!r}.")
+            raise MarketplaceIndexError(f"Index: repeated key {key[:80]!r}.")
         seen[key] = value
     return seen
 
 
 def _no_constant(name):
-    raise MarketplaceIndexError(f"Índice: {name} não é JSON válido.")
+    raise MarketplaceIndexError(f"Index: {name} is not valid JSON.")
 
 
 def parse_index(data: bytes) -> dict:
@@ -147,35 +147,31 @@ def parse_index(data: bytes) -> dict:
     Recusa arquivo acima de `INDEX_MAX_BYTES`, texto fora de UTF-8, chave repetida,
     NaN/Infinity e aninhamento acima de `INDEX_MAX_DEPTH` antes de validar."""
     if not isinstance(data, bytes | bytearray):
-        raise _refused("not_bytes", MarketplaceIndexError("Índice: esperado o conteúdo em bytes."))
+        raise _refused("not_bytes", MarketplaceIndexError("Index: the content must be in bytes."))
     size = len(data)
     if size > INDEX_MAX_BYTES:
         raise _refused(
             "too_large",
-            MarketplaceIndexError(f"Índice: {INDEX_NAME} passa de {INDEX_MAX_BYTES // 1024} KB."),
+            MarketplaceIndexError(f"Index: {INDEX_NAME} is over the limit of {INDEX_MAX_BYTES // 1024} KB."),
             bytes=size,
         )
     try:
         text = bytes(data).decode("utf-8")
         raw = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
     except UnicodeDecodeError:
-        raise _refused(
-            "not_utf8", MarketplaceIndexError(f"Índice: {INDEX_NAME} não está em UTF-8."), bytes=size
-        ) from None
+        raise _refused("not_utf8", MarketplaceIndexError(f"Index: {INDEX_NAME} is not in UTF-8."), bytes=size) from None
     except (RecursionError, MemoryError):
         raise _refused(
-            "too_deep", MarketplaceIndexError(f"Índice: {INDEX_NAME} tem aninhamento fundo demais."), bytes=size
+            "too_deep", MarketplaceIndexError(f"Index: {INDEX_NAME} is nested too deeply."), bytes=size
         ) from None
     except json.JSONDecodeError:
         raise _refused(
-            "not_json", MarketplaceIndexError(f"Índice: {INDEX_NAME} não é JSON válido."), bytes=size
+            "not_json", MarketplaceIndexError(f"Index: {INDEX_NAME} is not valid JSON."), bytes=size
         ) from None
     except MarketplaceIndexError as exc:  # chave repetida ou NaN: `_no_duplicates` e `_no_constant`
         raise _refused("not_json", exc, bytes=size) from None
     if _depth(raw) > INDEX_MAX_DEPTH:
-        raise _refused(
-            "too_deep", MarketplaceIndexError(f"Índice: {INDEX_NAME} tem aninhamento fundo demais."), bytes=size
-        )
+        raise _refused("too_deep", MarketplaceIndexError(f"Index: {INDEX_NAME} is nested too deeply."), bytes=size)
     try:
         index = validate_index(raw)
     except MarketplaceIndexError as exc:
@@ -198,17 +194,17 @@ def validate_marketplace_name(name: object, where: str = "marketplace") -> str:
     if not isinstance(name, str) or not MARKETPLACE_NAME_RE.fullmatch(name):
         _fail(
             where,
-            "name tem que ter 1–64 caracteres a-z, 0-9 e hífen, começando e terminando por letra ou dígito "
-            f"(veio {str(name)[:80]!r}).",
+            "name must have 1–64 characters a-z, 0-9 and hyphen, starting and ending with a letter or digit "
+            f"(got {str(name)[:80]!r}).",
         )
     if name in RESERVED_MARKETPLACE_NAMES:
-        _fail(where, f"o nome {name!r} é reservado (é o marketplace de plugins do Claude Code); escolha outro.")
+        _fail(where, f"the name {name!r} is reserved (it is the Claude Code plugin marketplace); choose another one.")
     return name
 
 
 def _plugin_id(raw, where, field="id"):
     if not isinstance(raw, str) or not NAME_RE.fullmatch(raw) or raw == CORE or raw in RESERVED_IDS:
-        _fail(where, f"{field} inválido ou reservado: {str(raw)[:80]!r}.")
+        _fail(where, f"{field} is not valid or is reserved: {str(raw)[:80]!r}.")
     if official_claim(raw):
         # Plugin oficial só vem da instalação do getbrolls: nenhum índice, de nenhum tier, anuncia o id.
         _fail(where, f"{field}: {reserved_id_message(raw)}")
@@ -217,13 +213,13 @@ def _plugin_id(raw, where, field="id"):
 
 def _exact_keys(where, field, raw, keys):
     if not isinstance(raw, dict):
-        _fail(where, f"{field} tem que ser um objeto.")
+        _fail(where, f"{field} must be an object.")
     missing = [key for key in keys if key not in raw]
     unknown = sorted(set(raw) - set(keys))
     if missing:
-        _fail(where, f"{field}: falta {', '.join(missing)}.")
+        _fail(where, f"{field}: missing {', '.join(missing)}.")
     if unknown:
-        _fail(where, f"{field}: chave desconhecida {', '.join(unknown)}.")
+        _fail(where, f"{field}: unknown key {', '.join(unknown)}.")
 
 
 def validate_repo(raw: object, where: str) -> str:
@@ -238,8 +234,8 @@ def validate_repo(raw: object, where: str) -> str:
         return raw
     _fail(
         where,
-        'source.repo tem que ser https://… (sem usuário, senha, ? nem #), git@host:caminho ou "."; '
-        f"caminho local e file:// não valem num índice (veio {str(raw)[:80]!r}).",
+        'source.repo must be https://… (without username, password, ? or #), git@host:path or "."; '
+        f"a local path and file:// are not accepted in an index (got {str(raw)[:80]!r}).",
     )
 
 
@@ -257,10 +253,10 @@ def _repo_url_ok(raw: str) -> bool:
 def _source(raw, where):
     _exact_keys(where, "source", raw, SOURCE_KEYS)
     if raw["type"] != "git":
-        _fail(where, 'source.type tem que ser "git".')
+        _fail(where, 'source.type must be "git".')
     commit = raw["commit"]
     if not isinstance(commit, str) or not COMMIT_RE.fullmatch(commit):
-        _fail(where, "source.commit tem que ser o sha completo: 40 caracteres hexadecimais minúsculos.")
+        _fail(where, "source.commit must be the full sha: 40 lowercase hexadecimal characters.")
     try:
         ref = None if raw["ref"] is None else validate_ref(raw["ref"])
         subdir = None if raw["subdir"] is None else validate_repo_path(raw["subdir"], "source.subdir")
@@ -277,7 +273,7 @@ def _contributes(raw, where):
     ):
         _fail(
             where,
-            f"contributes é a lista em ordem alfabética, sem repetição, dos tipos no singular "
+            f"contributes must be the list, in alphabetical order and without repetition, of the types in the singular "
             f"({', '.join(kinds.THIRD_PARTY_SINGULAR)}).",
         )
     return list(raw)
@@ -298,8 +294,8 @@ def _maintainers(raw, where):
     ):
         _fail(
             where,
-            f"maintainers é uma lista de até {MAINTAINERS_MAX} nomes, sem repetição, cada um com até "
-            f"{MAINTAINER_MAX_CHARS} caracteres.",
+            f"maintainers is a list of up to {MAINTAINERS_MAX} names, without repetition, each with up to "
+            f"{MAINTAINER_MAX_CHARS} characters.",
         )
     return list(raw)
 
@@ -310,7 +306,7 @@ def _deprecated(raw, where):
     _exact_keys(where, "deprecated", raw, DEPRECATED_KEYS)
     reason = raw["reason"]
     if not isinstance(reason, str) or not 0 < len(reason.strip()) <= DESCRIPTION_MAX_CHARS:
-        _fail(where, f"deprecated.reason é texto, com até {DESCRIPTION_MAX_CHARS} caracteres.")
+        _fail(where, f"deprecated.reason must be text of up to {DESCRIPTION_MAX_CHARS} characters.")
     replacement = raw["replacement"]
     if replacement is not None:
         replacement = _plugin_id(replacement, where, "deprecated.replacement")
@@ -321,7 +317,7 @@ def _description(raw, where):
     if raw is None:
         return None
     if not isinstance(raw, str) or len(raw.strip()) > DESCRIPTION_MAX_CHARS:
-        _fail(where, f"description é texto, com até {DESCRIPTION_MAX_CHARS} caracteres.")
+        _fail(where, f"description must be text of up to {DESCRIPTION_MAX_CHARS} characters.")
     return raw
 
 
@@ -329,7 +325,7 @@ def _manifest_rules(raw, where):
     """Campos que seguem as regras do manifesto: `ManifestError` vira erro do índice."""
     try:
         if not isinstance(raw["requires_getbrolls"], str):
-            raise ManifestError(f'requires_getbrolls tem que ser uma faixa como "{RANGE_EXAMPLE}".')
+            raise ManifestError(f'requires_getbrolls must be a range like "{RANGE_EXAMPLE}".')
         satisfies("0.0.0", raw["requires_getbrolls"])
         rules = {
             "permissions": validate_permissions(where, raw["permissions"]),
@@ -358,22 +354,22 @@ def validate_entry(raw: object, where: str) -> dict:
     """Uma entrada de `plugins[]` validada e normalizada, com as chaves na ordem de `ENTRY_KEYS`.
 
     `where` nomeia a entrada nas mensagens (`Index <where>: ...`)."""
-    _exact_keys(where, "a entrada", raw, ENTRY_KEYS)
+    _exact_keys(where, "the entry", raw, ENTRY_KEYS)
     assert isinstance(raw, dict)  # noqa: S101  # _exact_keys já recusou o que não é objeto
     ident = _plugin_id(raw["id"], where)
     if not isinstance(raw["version"], str) or not VERSION_RE.fullmatch(raw["version"]):
-        _fail(where, "version tem que ser X.Y.Z.")
+        _fail(where, "version must be X.Y.Z.")
     if raw["tier"] not in TIERS:
-        _fail(where, f"tier tem que ser {', '.join(TIERS)}.")
+        _fail(where, f"tier must be one of: {', '.join(TIERS)}.")
     if not isinstance(raw["content_sha256"], str) or not SHA256_RE.fullmatch(raw["content_sha256"]):
-        _fail(where, "content_sha256 tem que ter 64 caracteres hexadecimais minúsculos.")
+        _fail(where, "content_sha256 must have 64 lowercase hexadecimal characters.")
     floor = _entry_api_floor()
     if type(raw["sdk_api"]) is not int or raw["sdk_api"] < floor:
-        _fail(where, f"sdk_api tem que ser um inteiro a partir de {floor}.")
+        _fail(where, f"sdk_api must be a whole number of {floor} or more.")
     if raw["attestation"] is not None:
-        _fail(where, "attestation tem que ser null nesta versão (assinatura fica para uma versão futura).")
+        _fail(where, "attestation must be null in this version (the signature is left for a future version).")
     if type(raw["yanked"]) is not bool:
-        _fail(where, "yanked tem que ser true ou false.")
+        _fail(where, "yanked must be true or false.")
     rules = _manifest_rules(raw, where)
     return {
         "id": ident,
@@ -398,21 +394,21 @@ def validate_entry(raw: object, where: str) -> dict:
 
 def _renames(raw, ids, where):
     if not isinstance(raw, dict):
-        _fail(where, "renames tem que ser um objeto {id antigo: id novo}.")
+        _fail(where, "renames must be an object {old id: new id}.")
     for old, new in raw.items():
-        _plugin_id(old, where, "renames (id antigo)")
+        _plugin_id(old, where, "renames (old id)")
         _plugin_id(new, where, f"renames.{old}")
         if old in ids:
-            _fail(where, f"renames.{old}: o id antigo ainda é uma entrada de plugins.")
+            _fail(where, f"renames.{old}: the old id is still an entry in plugins.")
     for old in raw:
         seen, current = {old}, raw[old]
         while current in raw:
             if current in seen:
-                _fail(where, f"renames tem um ciclo passando por {old}.")
+                _fail(where, f"renames has a cycle that goes through {old}.")
             seen.add(current)
             current = raw[current]
         if current not in ids:
-            _fail(where, f"renames.{old} aponta para {current}, que não está em plugins.")
+            _fail(where, f"renames.{old} points to {current}, which is not in plugins.")
     return dict(raw)
 
 
@@ -439,7 +435,7 @@ def _read_plugins(plugins, name):
         entry_id = valid["id"] if valid is not None else (odd or {}).get("id")
         if entry_id is not None:
             if entry_id in seen_ids:
-                _fail(name, f"o id {entry_id} aparece mais de uma vez em plugins.")
+                _fail(name, f"the id {entry_id} appears more than once in plugins.")
             seen_ids.add(entry_id)
         if valid is None:
             incompatible.append(odd)
@@ -451,24 +447,24 @@ def _read_plugins(plugins, name):
 def validate_index(raw: object) -> dict:
     """Índice validado e normalizado: topo estrito, ids únicos, `renames` sem ciclo e com alvo presente."""
     if not isinstance(raw, dict):
-        raise MarketplaceIndexError("Índice: o arquivo tem que ser um objeto JSON.")
+        raise MarketplaceIndexError("Index: the file must be a JSON object.")
     missing = [key for key in TOP_LEVEL_REQUIRED if key not in raw]
     if missing:
-        raise MarketplaceIndexError(f"Índice: falta {', '.join(missing)} no topo.")
+        raise MarketplaceIndexError(f"Index: missing {', '.join(missing)} at the top level.")
     versioning.read_schema(
         raw,
         FAMILY,
         supported=schemas.version(FAMILY),
         label=INDEX_NAME,
-        invalid=lambda: MarketplaceIndexError(f"Índice: schema tem que ser {_index_schema()!r}."),
+        invalid=lambda: MarketplaceIndexError(f"Index: schema must be {_index_schema()!r}."),
     )
     name = validate_marketplace_name(raw["name"])
     description = _description(raw.get("description"), name)
     if "metadata" in raw and not isinstance(raw["metadata"], dict):
-        _fail(name, "metadata tem que ser um objeto JSON (o core não lê o conteúdo).")
+        _fail(name, "metadata must be a JSON object (the core does not read its content).")
     plugins = raw["plugins"]
     if not isinstance(plugins, list) or len(plugins) > PLUGINS_MAX:
-        _fail(name, f"plugins tem que ser uma lista com até {PLUGINS_MAX} entradas.")
+        _fail(name, f"plugins must be a list of up to {PLUGINS_MAX} entries.")
     entries, incompatible = _read_plugins(plugins, name)
     known = {entry["id"] for entry in entries} | {row["id"] for row in incompatible if row["id"]}
     result = {
@@ -494,7 +490,7 @@ def entry_from_manifest(
     `ENTRY_KEYS`: o mesmo manifesto gera sempre os mesmos bytes."""
     unknown = set(source) - set(SOURCE_KEYS)
     if unknown:
-        raise MarketplaceIndexError(f"source: chave desconhecida {', '.join(sorted(unknown))}.")
+        raise MarketplaceIndexError(f"source: unknown key {', '.join(sorted(unknown))}.")
     raw = {
         "id": manifest["id"],
         "version": manifest["version"],
@@ -544,7 +540,7 @@ def _differences(entry, manifest, fields):
     found = []
     for field in fields:
         if entry.get(field) != view[field]:
-            detail = f"{field}: índice {json.dumps(entry.get(field), ensure_ascii=False)}, manifesto " + json.dumps(
+            detail = f"{field}: index {json.dumps(entry.get(field), ensure_ascii=False)}, manifest " + json.dumps(
                 view[field], ensure_ascii=False
             )
             found.append(detail if len(detail) <= DETAIL_MAX_CHARS else detail[: DETAIL_MAX_CHARS - 3] + "...")
@@ -554,7 +550,7 @@ def _differences(entry, manifest, fields):
 def manifest_mismatches(entry: dict, manifest: dict) -> list[str]:
     """Campos de `MISMATCH_FIELDS` em que a entrada e o manifesto divergem (`[]` quando batem).
 
-    Cada item começa pelo nome do campo (`"permissions: índice …, manifesto …"`).
+    Cada item começa pelo nome do campo (`"permissions: index …, manifest …"`).
     Qualquer item aqui recusa o install pelo marketplace."""
     return _differences(entry, manifest, MISMATCH_FIELDS)
 
@@ -567,12 +563,12 @@ def manifest_warnings(entry: dict, manifest: dict) -> list[str]:
 def parse_plugin_ref(text: str) -> tuple[str, str]:
     """`"<id>@<marketplace>"` → `(id, marketplace)`; forma inválida é `UsageError`."""
     if not isinstance(text, str) or text.count("@") != 1:
-        raise UsageError(f"Use <id>@<marketplace> (ex.: demo@exemplo); veio {str(text)[:80]!r}.")
+        raise UsageError(f"Use <id>@<marketplace> (example: demo@example); got {str(text)[:80]!r}.")
     plugin_id, _, name = text.partition("@")
     if not NAME_RE.fullmatch(plugin_id) or not MARKETPLACE_NAME_RE.fullmatch(name):
-        raise UsageError(f"Use <id>@<marketplace> (ex.: demo@exemplo); veio {text[:80]!r}.")
+        raise UsageError(f"Use <id>@<marketplace> (example: demo@example); got {text[:80]!r}.")
     if name in RESERVED_MARKETPLACE_NAMES:
-        raise UsageError(f"{name} é o marketplace de plugins do Claude Code, não um índice do getbrolls.")
+        raise UsageError(f"{name} is the Claude Code plugin marketplace, not a getbrolls index.")
     return plugin_id, name
 
 

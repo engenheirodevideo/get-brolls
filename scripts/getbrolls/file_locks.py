@@ -67,7 +67,9 @@ _LOCK_FLAGS = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0
 
 
 def _open_lock_file(path):
-    refusal = ValueError(f"{path.name} em {labels.shown(path.parent)} é um link; apague o link e repita o comando.")
+    refusal = ValueError(
+        f"{path.name} in {labels.shown(path.parent)} is a link. Delete the link and run the command again."
+    )
     # lenient: link refusal where O_NOFOLLOW is missing; the open below raises on a locked folder
     if not getattr(os, "O_NOFOLLOW", 0) and path.is_symlink():
         raise refusal

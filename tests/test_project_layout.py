@@ -21,7 +21,7 @@ from getbrolls.ledger import Ledger, existing_project_id
 from getbrolls.sdk import schemas
 from getbrolls.sdk.jsonschema import check_schema, errors
 
-NEWER = "versão mais nova do getbrolls"
+NEWER = "newer version of getbrolls"
 PROJECT_SCHEMA = ROOT / "schemas" / "project.schema.json"
 
 
@@ -49,8 +49,8 @@ class ReadSchemaTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             versioning.read_schema({"schema": "getbrolls.project/2"}, "project", 1, label="project.json")
         self.assertEqual(
-            "project.json foi gravado por uma versão mais nova do getbrolls (schema getbrolls.project/2); "
-            "atualize antes de continuar.",
+            "project.json was written by a newer version of getbrolls (schema getbrolls.project/2); "
+            "update before you continue.",
             str(ctx.exception),
         )
 
@@ -58,7 +58,7 @@ class ReadSchemaTests(unittest.TestCase):
         for bad in ("getbrolls.client/1", "getbrolls.project/0", "getbrolls.project/01", "project/1", 1, None, True):
             with self.subTest(value=bad), self.assertRaises(ValueError) as ctx:
                 versioning.read_schema({"schema": bad}, "project", 1, label="project.json")
-            self.assertIn("project.json é incompatível", str(ctx.exception))
+            self.assertIn("project.json is not compatible", str(ctx.exception))
             self.assertNotIn(NEWER, str(ctx.exception))
 
     def test_invalid_hook_replaces_only_the_invalid_case(self):
@@ -173,7 +173,7 @@ class WriteTests(TempProject):
         first = layout.new_project_doc()
         layout.write_project(self.project, first)
         before = (self.project / layout.PROJECT_FILE).read_bytes()
-        with self.assertRaisesRegex(ValueError, "já existe"):
+        with self.assertRaisesRegex(ValueError, "already exists"):
             layout.write_project(self.project, layout.new_project_doc())
         self.assertEqual(before, (self.project / layout.PROJECT_FILE).read_bytes())
 
@@ -296,7 +296,7 @@ class SchemaFileTests(unittest.TestCase):
         closed = copy.deepcopy(schemas.load("project"))
         _close(closed)
         doc = {**layout.new_project_doc(), "solto": 1}
-        self.assertIn("$.solto: campo não previsto no schema", errors(doc, closed))
+        self.assertIn("$.solto: field not defined in the schema", errors(doc, closed))
 
 
 if __name__ == "__main__":

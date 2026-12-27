@@ -35,7 +35,7 @@ def _check_name(kind: str, name: object) -> None:
     # como chave de dicionário rodaria `__eq__`/`__hash__` dela em cada consulta do core.
     if type(name) is not str or not NAME_RE.fullmatch(name):
         raise RegistryError(
-            f"Nome de {kind} inválido: {name!r}; use 2–32 caracteres a-z, 0-9 e _, começando por letra."
+            f"The {kind} name is not valid: {name!r}; use 2–32 characters a-z, 0-9 and _, starting with a letter."
         )
 
 
@@ -85,9 +85,9 @@ def _plain_capabilities(name: str, caps: ProviderCapabilities) -> ProviderCapabi
             values[key] = texts
     if problems:
         raise RegistryError(
-            f"Provider {name!r}: capabilities.{problems[0]} com tipo errado "
-            "(bool para search/resolve_url/download, texto para os demais, tupla de textos para "
-            "media_kinds/url_hosts, None ou texto para env_key/route)."
+            f"Provider {name!r}: capabilities.{problems[0]} has the wrong type "
+            "(bool for search/resolve_url/download, text for the others, a tuple of texts for "
+            "media_kinds/url_hosts, None or text for env_key/route)."
         )
     return ProviderCapabilities(**values)  # type: ignore[arg-type] - tipos conferidos acima
 
@@ -145,7 +145,9 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
     def _claim(self, kind: str, name: str, owner: str) -> None:
         current = self._owners[kind].get(name)
         if current is not None:
-            raise RegistryError(f"{kind} {name!r} já registrado por {current}; registro de {owner} recusado.")
+            raise RegistryError(
+                f"{kind} {name!r} is already registered by {current}; the registration by {owner} was refused."
+            )
 
     def add_provider(self, provider: Provider, owner: str = CORE) -> None:
         """Registra uma fonte e os hosts dela; a de plugin vira um `PluginProvider` com capabilities conferidas."""
@@ -154,16 +156,18 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         name = cast("str", name)
         caps = getattr(provider, "capabilities", None)
         if not isinstance(caps, ProviderCapabilities):
-            raise RegistryError(f"Provider {name!r}: capabilities tem que ser ProviderCapabilities.")
+            raise RegistryError(f"Provider {name!r}: capabilities must be ProviderCapabilities.")
         if owner != CORE:
             caps = _plain_capabilities(name, caps)
             provider = cast("Provider", PluginProvider(name, caps, provider))
         if caps.match_kind not in MATCH_KINDS or not set(caps.media_kinds) <= set(MEDIA_KINDS):
-            raise RegistryError(f"Provider {name!r}: match_kind ou media_kinds fora do contrato.")
+            raise RegistryError(f"Provider {name!r}: match_kind or media_kinds does not match the contract.")
         self._claim("provider", name, owner)
         taken = [host for host in caps.url_hosts if host in self._hosts]
         if taken:
-            raise RegistryError(f"Host {taken[0]} já pertence à fonte {self._hosts[taken[0]]}; {name!r} recusado.")
+            raise RegistryError(
+                f"Host {taken[0]} already belongs to the source {self._hosts[taken[0]]}; {name!r} was refused."
+            )
         self._items["provider"][name] = provider
         self._owners["provider"][name] = owner
         for host in caps.url_hosts:
@@ -186,9 +190,9 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         """Registra um preset de condições; o texto tem que terminar apontando a página da fonte."""
         _check_name("preset", name)
         if type(url) is not str:
-            raise RegistryError(f"Preset {name!r}: url tem que ser texto.")
+            raise RegistryError(f"Preset {name!r}: url must be text.")
         if type(text) is not str or not text.rstrip().endswith(tuple(f"{end}: {url}" for end in PRESET_ENDINGS)):
-            raise RegistryError(f'Preset {name!r}: o texto tem que terminar em "{PRESET_ENDINGS[0]}: {url}".')
+            raise RegistryError(f'Preset {name!r}: the text must end with "{PRESET_ENDINGS[0]}: {url}".')
         self._claim("preset", name, owner)
         self._items["preset"][name] = Preset(name, url, text)
         self._owners["preset"][name] = owner
@@ -204,13 +208,13 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
     def add_route(self, route: Route, owner: str = CORE) -> None:
         """Registra uma rota; o estágio (`preview` ou `fetch`) é lido uma vez, aqui."""
         name = getattr(route, "name", None)
-        _check_name("rota", name)
+        _check_name("route", name)
         name = cast("str", name)
         stage = getattr(route, "stage", None)
         if type(stage) is not str or stage not in ROUTE_STAGES:
-            raise RegistryError(f'Rota {name!r}: stage tem que ser "preview" ou "fetch".')
+            raise RegistryError(f'Route {name!r}: stage must be "preview" or "fetch".')
         if not callable(getattr(route, "prepare", None)):
-            raise RegistryError(f"Rota {name!r}: falta o método prepare(item, workdir).")
+            raise RegistryError(f"Route {name!r}: the method prepare(item, workdir) is missing.")
         self._claim("route", name, owner)
         self._items["route"][name] = route
         self._owners["route"][name] = owner
@@ -231,13 +235,13 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
     def add_command(self, spec: CommandSpec, owner: str) -> None:
         """Registra um comando no espaço do plugin dono (`getbrolls x <plugin> <comando>`)."""
         if not isinstance(spec, CommandSpec):
-            raise RegistryError("Comando tem que ser CommandSpec.")
+            raise RegistryError("The command must be a CommandSpec.")
         name, help_text, handler = spec.name, spec.help, spec.handler
-        _check_name("comando", name)
+        _check_name("command", name)
         if type(help_text) is not str or not 0 < len(help_text.strip()) <= HELP_MAX_CHARS:
-            raise RegistryError(f"Comando {name!r}: help é obrigatório, com até {HELP_MAX_CHARS} caracteres.")
+            raise RegistryError(f"Command {name!r}: help is required, with up to {HELP_MAX_CHARS} characters.")
         if not callable(handler):
-            raise RegistryError(f"Comando {name!r}: handler tem que ser chamável.")
+            raise RegistryError(f"Command {name!r}: handler must be callable.")
         # Cópia simples: o core nunca mais lê atributo de um CommandSpec (ou subclasse) do plugin.
         spec = CommandSpec(name, help_text, handler)
         # Comandos vivem no espaço do plugin (`getbrolls x <plugin> <comando>`): a chave
@@ -258,13 +262,13 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
     def add_exporter(self, spec: ExporterSpec, owner: str) -> None:
         """Registra um exportador."""
         if not isinstance(spec, ExporterSpec):
-            raise RegistryError("Exportador tem que ser ExporterSpec.")
+            raise RegistryError("The exporter must be an ExporterSpec.")
         name, description, export = spec.name, spec.description, spec.export
-        _check_name("exportador", name)
+        _check_name("exporter", name)
         if type(description) is not str or not 0 < len(description.strip()) <= HELP_MAX_CHARS:
-            raise RegistryError(f"Exportador {name!r}: description é obrigatória, com até {HELP_MAX_CHARS} caracteres.")
+            raise RegistryError(f"Exporter {name!r}: description is required, with up to {HELP_MAX_CHARS} characters.")
         if not callable(export):
-            raise RegistryError(f"Exportador {name!r}: export tem que ser chamável.")
+            raise RegistryError(f"Exporter {name!r}: export must be callable.")
         # Cópia simples: o core nunca mais lê atributo do objeto que o plugin entregou.
         spec = ExporterSpec(name, description, export)
         self._claim("exporter", name, owner)
@@ -274,13 +278,13 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
     def add_environment(self, spec: EnvironmentSpec, owner: str) -> None:
         """Registra uma ponte de ambiente."""
         if not isinstance(spec, EnvironmentSpec):
-            raise RegistryError("Ambiente tem que ser EnvironmentSpec.")
+            raise RegistryError("The bridge must be an EnvironmentSpec.")
         name, description = spec.name, spec.description
-        _check_name("ambiente", name)
+        _check_name("bridge", name)
         if type(description) is not str or not 0 < len(description.strip()) <= HELP_MAX_CHARS:
-            raise RegistryError(f"Ambiente {name!r}: description é obrigatória, com até {HELP_MAX_CHARS} caracteres.")
+            raise RegistryError(f"Bridge {name!r}: description is required, with up to {HELP_MAX_CHARS} characters.")
         if not callable(spec.package) or not callable(spec.readback):
-            raise RegistryError(f"Ambiente {name!r}: package e readback têm que ser chamáveis.")
+            raise RegistryError(f"Bridge {name!r}: package and readback must be callable.")
         # Cópia simples: o core nunca mais lê atributo do objeto que o plugin entregou.
         spec = EnvironmentSpec(name, description, spec.package, spec.readback)
         self._claim("environment", name, owner)
@@ -311,19 +315,19 @@ class Registry:  # pylint: disable=too-many-public-methods  # um par registrar/c
         `roots_changed`: alguma raiz do dono ficou de fora por não conferir com o pin do
         enable (a recusa do resolvedor sem raiz diz isso, não "nenhuma pasta vale")."""
         if not isinstance(spec, ResolverSpec):
-            raise RegistryError("Resolvedor tem que ser ResolverSpec.")
+            raise RegistryError("The resolver must be a ResolverSpec.")
         name, kinds, resolve = spec.name, spec.kinds, spec.resolve
-        _check_name("resolvedor", name)
+        _check_name("resolver", name)
         items = _texts(kinds)
         if not items or len(set(items)) != len(items) or not set(items) <= set(RESOLVER_KINDS):
             raise RegistryError(
-                f"Resolvedor {name!r}: kinds tem que ser uma lista não vazia, sem repetição, "
-                f"só com {', '.join(RESOLVER_KINDS)}."
+                f"Resolver {name!r}: kinds must be a non-empty list, without repetition, "
+                f"of: {', '.join(RESOLVER_KINDS)}."
             )
         if not callable(resolve):
-            raise RegistryError(f"Resolvedor {name!r}: resolve tem que ser chamável.")
+            raise RegistryError(f"Resolver {name!r}: resolve must be callable.")
         if type(roots) is not tuple or any(type(root) is not str or not root for root in roots):
-            raise RegistryError(f"Resolvedor {name!r}: roots tem que ser uma tupla de caminhos.")
+            raise RegistryError(f"Resolver {name!r}: roots must be a tuple of paths.")
         spec = ResolverSpec(name, items, resolve)
         self._claim("resolver", name, owner)
         self._items["resolver"][name] = spec

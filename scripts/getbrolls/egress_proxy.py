@@ -128,7 +128,7 @@ def _connect(host, rows):
             except OSError as error:
                 last_error = error
                 upstream.close()
-        raise last_error or OSError("sem endereço")
+        raise last_error or OSError("no address")
 
 
 def _relay(client, upstream):

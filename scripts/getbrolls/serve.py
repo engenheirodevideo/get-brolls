@@ -259,7 +259,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         # Nenhum caminho servido é uma listagem: até dentro de previews/clips, só
         # arquivos individuais são alcançáveis. `path` vem da assinatura da stdlib.
         del path
-        return self._head_error(404, "Não encontrado.")
+        return self._head_error(404, "Not found.")
 
     def _local_request(self):
         """Só aceita pedidos endereçados a esta máquina, nesta porta.
@@ -295,34 +295,34 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):  # noqa: PLR0911 - existing size; one early return per refusal/response
         if not self._local_request():
-            self._refuse_unread(403, "Pedido de outra origem; este servidor só atende esta máquina.")
+            self._refuse_unread(403, "Request from another origin; this server only answers this computer.")
             return
         if self.path.split("?")[0] != SAVE_PATH:
-            self._refuse_unread(404, "Endereço desconhecido.")
+            self._refuse_unread(404, "Unknown address.")
             return
         token = self.headers.get(TOKEN_HEADER) or ""
         expected = cast("_ExclusiveServer", self.server).save_token
         # `compare_digest` de texto explode com caracteres fora de ASCII: um
         # cabeçalho qualquer não pode virar 500, é só mais um token errado.
         if not expected or not token.isascii() or not hmac.compare_digest(token, expected):
-            self._refuse_unread(403, "Token da sessão ausente ou inválido.")
+            self._refuse_unread(403, "The session token is missing or not valid.")
             return
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            self._refuse(400, "Tamanho do corpo inválido.")
+            self._refuse(400, "The body size is not valid.")
             return
         if length <= 0 or length > MAX_SAVE_BYTES:
-            self._refuse_unread(413, "Corpo grande demais para um arquivo de decisões.")
+            self._refuse_unread(413, "The body is too large for a decisions file.")
             return
         raw = self.rfile.read(length)
         try:
             data = json.loads(raw.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            self._refuse(400, "O corpo precisa ser JSON.")
+            self._refuse(400, "The body must be JSON.")
             return
         if not isinstance(data, dict):
-            self._refuse(400, "O corpo precisa ser um objeto JSON.")
+            self._refuse(400, "The body must be a JSON object.")
             return
         self._save_and_answer(data)
 
@@ -337,7 +337,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
             self._refuse(409, str(exc))
             return
         except OSError as exc:
-            self._refuse(500, f"Não consegui gravar as decisões: {exc.strerror or type(exc).__name__}.")
+            self._refuse(500, f"Could not write the decisions: {exc.strerror or type(exc).__name__}.")
             return
         body = json.dumps({"path": str(path), "name": path.name}, ensure_ascii=False).encode("utf-8")
         self._send_headers(200, "application/json; charset=utf-8", body)
@@ -345,7 +345,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         if not self._local_request():
-            return self._head_error(403, "Pedido de outra origem; este servidor só atende esta máquina.")
+            return self._head_error(403, "Request from another origin; this server only answers this computer.")
         if self.path.split("?")[0] == PING_PATH:
             # Identidade do servidor: é assim que `status`/`stop` sabem que o PID
             # gravado ainda é deste servidor, e não de um processo que reusou o número.
@@ -366,14 +366,14 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
                 return self._head_file(200, "text/html; charset=utf-8", body)
         path_only = self.path.split("?")[0]
         if not self._served_file_allowed(path_only):
-            return self._head_error(404, "Não encontrado.")
+            return self._head_error(404, "Not found.")
         try:
             return super().send_head()
         except ValueError:
             # The stdlib opens the file before sending any header, so a name it cannot
             # open (embedded NUL on platforms where the check above did not see it)
             # still gets a clean 404 instead of a dropped connection.
-            return self._head_error(404, "Não encontrado.")
+            return self._head_error(404, "Not found.")
 
     def end_headers(self):
         # Em toda resposta (página, prévia, JSON de erro ou de __save): o Storyboard
@@ -404,7 +404,7 @@ def clean_line(line) -> str:
         return labels.outside(runtime.scrub_home(labels.text(runtime.redact(line, limit=None))))
     # logging must never break the server
     except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-        return "<linha omitida>"
+        return "<line omitted>"
 
 
 class RedactedStream:
@@ -513,7 +513,7 @@ def save_review(directory, data):
     # lenient: link refusal; the open, copy or mkdir that follows raises the EACCES of a locked folder
     if reviews.is_symlink():
         raise ValueError(
-            f"{reviews} é um link simbólico; a pasta de decisões precisa ser uma pasta de verdade dentro do projeto."
+            f"{reviews} is a symbolic link; the decisions folder must be a real folder inside the project."
         )
     effects.mkdir(reviews, parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -530,8 +530,8 @@ def save_review(directory, data):
             # lenient: link refusal; the open, copy or mkdir that follows raises the EACCES of a locked folder
             if path.is_symlink():
                 raise ValueError(
-                    f"{labels.shown(path)} é um link simbólico; apague esse link antes de salvar as "
-                    "decisões — o arquivo tem que ficar dentro do projeto."
+                    f"{labels.shown(path)} is a symbolic link. Delete that link before you save the "
+                    "decisions; the file must stay inside the project."
                 )
             try:
                 handle = os.open(path, flags, 0o600)
@@ -541,8 +541,8 @@ def save_review(directory, data):
                     # Alguém plantou um link no nome que íamos usar: nada de escrever
                     # através dele, nem de escolher outro nome como se fosse normal.
                     raise ValueError(
-                        f"{labels.shown(path)} é um link simbólico; apague esse link antes de salvar as "
-                        "decisões — o arquivo tem que ficar dentro do projeto."
+                        f"{labels.shown(path)} is a symbolic link. Delete that link before you save the "
+                        "decisions; the file must stay inside the project."
                     ) from None
                 extra += 1
                 if extra > 50:  # noqa: PLR2004 - cap on alternative-name attempts before giving up
@@ -550,8 +550,8 @@ def save_review(directory, data):
                 continue
             except OSError as exc:
                 raise ValueError(
-                    f"Não consegui gravar as decisões em {labels.shown(path)}: {exc.strerror}. "
-                    "Confira se não há um link simbólico no lugar do arquivo."
+                    f"Could not write the decisions in {labels.shown(path)}: {exc.strerror}. "
+                    "Check that there is no symbolic link in place of the file."
                 ) from exc
             try:
                 with effects.owned_stream(handle) as stream:
@@ -576,7 +576,7 @@ def start(project, port: int = DEFAULT_PORT):
     review = directory / "review.html"
     if not _paths.strict_is_file(review):
         where = labels.shown(review, project=project)
-        raise ValueError(f"Storyboard não encontrado em {where}. Gere-o antes com o comando `review`.")
+        raise ValueError(f"Storyboard not found at {where}. Generate it first with the `review` command.")
     handler = partial(
         _NoCacheHandler,
         directory=str(directory),
@@ -862,7 +862,7 @@ def _payload_in(output: str) -> dict | None:
 def _tail(output: str, lines: int = 20) -> str:
     """O fim do log junto do erro: sem isso, a falha do filho fica invisível."""
     text = "\n".join(output.splitlines()[-lines:]).strip()
-    return f"\n\nÚltimas linhas do log:\n{text}" if text else ""
+    return f"\n\nLast lines of the log:\n{text}" if text else ""
 
 
 def start_background(project, port: int = DEFAULT_PORT):
@@ -875,7 +875,7 @@ def start_background(project, port: int = DEFAULT_PORT):
     review = directory / "review.html"
     if not _paths.strict_is_file(review):
         where = labels.shown(review, project=project)
-        raise ValueError(f"Storyboard não encontrado em {where}. Gere-o antes com o comando `review`.")
+        raise ValueError(f"Storyboard not found at {where}. Generate it first with the `review` command.")
     # Antes de subir outro servidor, a pergunta tem que ser respondida com folga: um
     # servidor vivo e ocupado classificado como morto viraria uma segunda instância.
     current = state(project, timeout=PING_TIMEOUT_ACT_S)
@@ -919,8 +919,8 @@ def start_background(project, port: int = DEFAULT_PORT):
         payload = _payload_in(output)
         if process.poll() is not None and not payload:
             raise ValueError(
-                "O servidor do Storyboard não subiu. Rode `serve` sem `--background` "
-                f"para ver o erro; a saída ficou em {labels.shown(log)}.{_tail(output)}"
+                "The Storyboard server did not start. Run `serve` without `--background` "
+                f"to see the error; the output is in {labels.shown(log)}.{_tail(output)}"
             )
         if payload:
             break
@@ -929,8 +929,8 @@ def start_background(project, port: int = DEFAULT_PORT):
         with effects.op("proc.kill", command, pid=process.pid):
             process.terminate()
         raise ValueError(
-            "O servidor do Storyboard não respondeu a tempo. Rode `serve` sem "
-            f"`--background` para ver o que aconteceu (saída em {labels.shown(log)})."
+            "The Storyboard server did not answer in time. Run `serve` without "
+            f"`--background` to see what happened (output in {labels.shown(log)})."
             f"{_tail(log.read_text(encoding='utf-8', errors='replace'))}"
         )
     record = {

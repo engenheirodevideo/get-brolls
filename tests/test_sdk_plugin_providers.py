@@ -182,7 +182,7 @@ class PluginProviderTests(PluginTestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             providers.resolve("https://desconhecido.example/v/1")
-        self.assertIn("Fonte de URL não suportada", str(caught.exception))
+        self.assertIn("Unsupported URL source", str(caught.exception))
 
     def test_search_on_a_suspended_plugin_source_names_plugin_and_status(self):
         """Pin quebrado suspende o plugin; a busca por esse nome de fonte tem
@@ -212,7 +212,7 @@ class PluginProviderTests(PluginTestCase):
         self.enable()
         with self.assertRaises(ProviderError) as caught:
             providers.search("inexistente", "mar", 1)
-        self.assertIn("Busca indisponível nesta fonte", str(caught.exception))
+        self.assertIn("This source has no search", str(caught.exception))
 
     def test_refresh_only_takes_media_url_from_plugin(self):
         self.enable()
@@ -291,7 +291,7 @@ class PluginProviderTests(PluginTestCase):
         with self.assertRaises(ProviderError) as caught:
             providers.search("demo", "mar", 1)
         self.assertIn("Plugin demo", str(caught.exception))
-        self.assertIn("tem que devolver uma lista de candidatos", str(caught.exception))
+        self.assertIn("must return a list of candidates", str(caught.exception))
 
     def test_nan_media_duration_becomes_provider_error(self):
         """NaN/Infinity sobrevivem a um `json.dumps` padrão (não é JSON

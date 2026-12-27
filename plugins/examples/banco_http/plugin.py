@@ -31,7 +31,7 @@ class BancoHttp:
         """Cabeçalho `Authorization` com o token da conta, ou `PluginError` se ele não estiver configurado."""
         token = self.api.env("BANCO_HTTP_TOKEN")
         if not token:
-            raise PluginError("Configure BANCO_HTTP_TOKEN com o token da sua conta no banco.")
+            raise PluginError("Set BANCO_HTTP_TOKEN to your account token at the stock library.")
         return {"Authorization": f"Bearer {token}"}
 
     def search(self, query, limit, media):  # pylint: disable=unused-argument  # noqa: ARG002 - assinatura fixa de Provider.search; este banco só tem vídeo

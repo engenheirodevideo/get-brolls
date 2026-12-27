@@ -138,8 +138,8 @@ def _import_review_result(review_state):
 # Teto do arquivo de decisões: a página salva bem menos que isso.
 _REVIEW_MAX_BYTES = 2000000
 _TOO_LARGE = (
-    "Esse arquivo de escolhas passa de 2 MB — não parece ser o que a página "
-    "salvou. Confira se apontou para o getbrolls-review.json certo."
+    "This decisions file is over the limit of 2 MB. It does not look like the one the page saved. "
+    "Check that you pointed to the right getbrolls-review.json."
 )
 
 
@@ -149,10 +149,10 @@ def _resolve_review_file(ledger, file):
         found = latest_review_file(ledger.root)
         if found is None:
             raise ValueError(
-                "Não achei nenhuma decisão salva em "
+                "No saved decisions were found in "
                 + str(Path(ledger.root) / "reviews")
-                + ". Abra o Storyboard (`serve --background`), clique em “Salvar "
-                "decisões” e rode este comando de novo — ou aponte o arquivo com --file."
+                + ". Open the Storyboard (`serve --background`), click “Save decisions” "
+                "and run this command again, or point to the file with --file."
             )
         file = found
     path = Path(file)
@@ -170,12 +170,12 @@ def _read_review_file(path):
         return json_read.read(path, max_bytes=_REVIEW_MAX_BYTES)
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
-            raise OSError(errno.EINVAL, "não é um arquivo comum", str(path)) from None
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         if exc.reason == "too_large":
             raise ValueError(_TOO_LARGE) from None
         raise ValueError(
-            "Esse arquivo de escolhas não é um JSON válido. Volte à página do Storyboard, "
-            "clique em “Salvar decisões” e importe o arquivo novo."
+            "This decisions file is not valid JSON. Go back to the Storyboard page, "
+            "click “Save decisions” and import the new file."
         ) from None
 
 
@@ -191,8 +191,8 @@ def _load_review_items(ledger, path):
         and declared > supported
     ):
         raise ValueError(
-            "Esse arquivo de escolhas foi gravado por uma versão mais nova do getbrolls "
-            f"(templateVersion {declared}); atualize antes de continuar."
+            "This decisions file was written by a newer version of getbrolls "
+            f"(templateVersion {declared}); update before you continue."
         )
     # `type(...) is not int` keeps `True` (`== 1`) and a float like `2.0` (`== 2`)
     # from passing as the real int, mirroring `ledger.validate_manifest`'s strictness.
@@ -204,17 +204,17 @@ def _load_review_items(ledger, path):
         or data.get("project") != project_id(ledger)
     ):
         raise ValueError(
-            "Esse arquivo de escolhas é de outra coleta. Abra a página desta pasta "
-            "com `review`, decida ali e salve de novo."
+            "This decisions file belongs to another collection. Open the page of this folder "
+            "with `review`, decide there and save again."
         )
     items = data.get("items")
     if not isinstance(items, list) or not items:
         raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
+            "The decisions file is empty. Go back to the page, decide the shots and click “Save decisions”."
         )
     problems = jsonschema.errors(data, schemas.load("review_decisions"))
     if problems:
-        raise ValueError("Esse arquivo de escolhas está fora do formato: " + "; ".join(problems[:5]))
+        raise ValueError("This decisions file does not match the format: " + "; ".join(problems[:5]))
     return items
 
 
@@ -222,22 +222,21 @@ def _check_item_identity(item, seen):
     """Falha o arquivo todo se o trecho vem sem id, repetido ou sem assinatura."""
     if not isinstance(item, dict) or not isinstance(item.get("id"), str):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            "Tem um trecho sem identificação no arquivo de decisões. Volte à "
-            "página, salve de novo e me passe o arquivo novo."
+            "One shot in the decisions file has no identification. "
+            "Go back to the page, save again and import the new file."
         )
     if item["id"] in seen:
         raise ValueError(
-            "O trecho " + item["id"] + " aparece duas vezes no arquivo de decisões. "
-            "Volte à página e salve de novo, sem juntar arquivos."
+            "Shot " + item["id"] + " appears twice in the decisions file. "
+            "Go back to the page and save again, without joining files."
         )
     seen.add(item["id"])
     if "signature" not in item or "reviewEpoch" not in item:
         # Falta a assinatura em si: o arquivo não veio do board desta coleta.
         raise ValueError(
-            "O trecho " + item["id"] + " veio sem assinatura no arquivo de "
-            "decisões: ou alguma coisa mudou depois que você decidiu, ou o arquivo "
-            "não saiu desta página. Rode `review` de novo e salve as decisões da "
-            "página nova."
+            "Shot " + item["id"] + " has no signature in the decisions file: either something "
+            "changed after you decided, or the file did not come from this page. "
+            "Run `review` again and save the decisions from the new page."
         )
 
 
@@ -246,15 +245,15 @@ def _stale_item_skip(item, c):
     if item.get("signature") != signature(c):
         return (
             "signature_mismatch",
-            "O trecho " + c["id"] + " mudou depois que você decidiu (intervalo ou "
-            "fonte). Rode `review` de novo e decida este de novo.",
+            "Shot " + c["id"] + " changed after you decided (range or source). "
+            "Run `review` again and decide this one again.",
         )
     if item.get("reviewEpoch") not in (review_epoch(c), legacy_review_epoch(c)):
         return (
             "stale_epoch",
-            "A decisão do trecho " + c["id"] + " é de uma versão anterior da "
-            "coleta: alguma coisa mudou depois que você decidiu. Nada se perdeu — "
-            "rode `review` de novo e confirme este trecho.",
+            "The decision for shot " + c["id"] + " is from an earlier version of the collection: "
+            "something changed after you decided. Nothing was lost. "
+            "Run `review` again and confirm this shot.",
         )
     return None
 
@@ -264,8 +263,8 @@ def _decision_fields_skip(c, state, comment, suggestion):
     if state not in ("pending", "approved", "changes", "alternative", "rejected"):
         return (
             "invalid_item",
-            "Decisão desconhecida no trecho " + c["id"] + ". Use a página do "
-            "Storyboard para decidir; não edite o arquivo de decisões à mão.",
+            "Unknown decision for shot " + c["id"] + ". Use the Storyboard page "
+            "to decide; do not edit the decisions file by hand.",
         )
     if (
         not isinstance(comment, str)
@@ -275,14 +274,14 @@ def _decision_fields_skip(c, state, comment, suggestion):
     ):
         return (
             "invalid_item",
-            "O comentário ou o link do trecho " + c["id"] + " está grande demais "
-            "(limite de 10 mil e 2 mil caracteres). Encurte e salve de novo.",
+            "The comment or the link of shot " + c["id"] + " is too large "
+            "(limits of 10,000 and 2,000 characters). Shorten it and save again.",
         )
     if state in ("changes", "alternative") and not comment.strip():
         return (
             "invalid_item",
-            "Faltou dizer o que mudar no trecho " + c["id"] + ". Abra a página, "
-            "escreva uma linha no pedido de ajuste e salve de novo.",
+            "Shot " + c["id"] + " still needs a note on what to change. Open the page, "
+            "write one line in the change request and save again.",
         )
     if suggestion:
         from .http import public_url
@@ -290,9 +289,9 @@ def _decision_fields_skip(c, state, comment, suggestion):
         if not public_url(suggestion):
             return (
                 "invalid_item",
-                "O link que você colou no trecho " + c["id"] + " precisa ser um "
-                "endereço https público, sem senha nem código de acesso. "
-                "Corrija ou apague o link e salve de novo.",
+                "The link you pasted in shot " + c["id"] + " must be a public "
+                "https address, with no password or access code. "
+                "Fix the link or delete it, and save again.",
             )
     return None
 
@@ -303,7 +302,7 @@ def _apply_decision(c, state, by, rules):
         from .rules import allowed
 
         if rules is not None and not allowed(c, rules):
-            return ("invalid_item", "Asset bloqueado pelas regras atuais do usuário: " + c["id"] + ".")
+            return ("invalid_item", "Shot " + c["id"] + " is blocked by your current rules.")
         approve(c, by, "storyboard")
     elif state == "rejected":
         # Same transition as the CLI `reject` command, recorded with the reviewer.
@@ -354,7 +353,7 @@ def _log_import_review(file_source, item_log, skipped):
 def import_review(ledger, file, by, rules=None):
     """Importa as decisões salvas pela página de revisão; devolve o resumo e o que foi pulado."""
     if not by.strip():
-        raise ValueError('Diga quem revisou: acrescente --by "seu nome" ao comando.')
+        raise ValueError('Say who reviewed: add --by "your name" to the command.')
     file_source = "explicit" if file is not None else "latest"
     path = _resolve_review_file(ledger, file)
     items = _load_review_items(ledger, path)
@@ -387,7 +386,7 @@ def import_review(ledger, file, by, rules=None):
         changes.append(c)
     if not changes:
         # Nada aplicado: o comando falha e diz, item a item, o que impediu cada um.
-        raise ValueError("Nenhuma decisão pôde ser importada. " + " ".join(entry["detail"] for entry in skipped))
+        raise ValueError("No decision could be imported. " + " ".join(entry["detail"] for entry in skipped))
     # Só o que passou em toda a validação chega ao disco, num único registro.
     updates = {c["id"]: c for c in changes}
     ledger.data["items"] = [updates.get(c["id"], c) for c in ledger.data["items"]]

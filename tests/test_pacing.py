@@ -135,7 +135,7 @@ class PairsBatchTests(unittest.TestCase):
             summary = json.loads((root / "work/summary.json").read_text(encoding="utf-8"))
             self.assertEqual(["done", "failed", "done"], [item["status"] for item in summary["results"]])
             self.assertNotIn("cdn.example", json.dumps(summary))
-            self.assertIn("URL omitida", summary["results"][1]["reason"])
+            self.assertIn("URL omitted", summary["results"][1]["reason"])
             # Sem a flag, a falha interrompe o lote (exit 1) e os demais ficam registrados como pulados,
             # mas o resumo já persistido não desaparece: main() converte CollectError em código de saída.
             with patch.object(ig, "process_one", side_effect=flaky):
@@ -247,7 +247,7 @@ class PairsBatchTests(unittest.TestCase):
                 patch.object(subprocess, "run", side_effect=limited),
             ):
                 self.assertEqual(1, ig.main(batch_args(root, "--pace", "0", project=False)))
-            self.assertIn("WARNING: cooldown não registrado", stderr.getvalue())
+            self.assertIn("WARNING: cooldown not recorded", stderr.getvalue())
 
     def test_warning_printed_when_project_has_no_queue_json(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -264,7 +264,7 @@ class PairsBatchTests(unittest.TestCase):
                 patch.object(subprocess, "run", side_effect=limited),
             ):
                 self.assertEqual(1, ig.main(batch_args(root, "--pace", "0")))
-            self.assertIn("WARNING: cooldown não registrado", stderr.getvalue())
+            self.assertIn("WARNING: cooldown not recorded", stderr.getvalue())
 
     def test_other_curl_failures_do_not_trigger_cooldown(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -429,7 +429,7 @@ class RetryAfterTests(unittest.TestCase):
     @patch.object(http.urllib.request, "build_opener")
     def test_429_without_retry_after_keeps_the_existing_error(self, builder, safe, sleep):
         builder.return_value.open.side_effect = [self.response(429, {})]
-        with self.assertRaisesRegex(http.ProviderError, "Quota atingida"):
+        with self.assertRaisesRegex(http.ProviderError, "Quota reached"):
             http.get_json("https://example.org/")
         sleep.assert_not_called()
         self.assertEqual(1, builder.return_value.open.call_count)

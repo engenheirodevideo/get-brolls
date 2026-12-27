@@ -52,7 +52,7 @@ class RulesTests(unittest.TestCase):
             r["copyright"]["mode"] = "user_declaration"
             p = Path(d) / "RULES.md"
             p.write_text("```json\n" + json.dumps(r) + "\n```", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "responsabilidade"):
+            with self.assertRaisesRegex(ValueError, "takes responsibility"):
                 load_rules(d)
 
     def test_browser_plan_and_memory(self):
@@ -100,7 +100,7 @@ class RulesTests(unittest.TestCase):
             path = Path(d) / "review.json"
             path.write_text(json.dumps(data), encoding="utf-8")
             r["blocked_domains"] = ["example.org"]
-            with self.assertRaisesRegex(ValueError, "bloqueado"):
+            with self.assertRaisesRegex(ValueError, "is blocked by your current rules"):
                 import_review(led, path, "reviewer", r)
             r["video_format"] = "reels"
             # A mudança derruba uma aprovação humana: só passa com o sim explícito.

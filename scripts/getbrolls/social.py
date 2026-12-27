@@ -73,7 +73,7 @@ def sleep_settings():
         values = ()
     bad_count = len(values) != 3  # noqa: PLR2004 - "requests,min,max": exatamente 3 campos
     if bad_count or any(v < 0 for v in values) or values[1] > values[2]:
-        raise ValueError('GB_YTDLP_SLEEP: use "requests,min,max" em segundos inteiros, com min <= max.')
+        raise ValueError('GB_YTDLP_SLEEP: use "requests,min,max" in whole seconds, with min <= max.')
     return values
 
 
@@ -88,17 +88,17 @@ def _from_checkout():
 def _ytdlp_missing_text():
     if _from_checkout():
         return (
-            "yt-dlp ausente: execute bash scripts/install.sh (ou install.ps1) na raiz da skill/plugin "
-            f"({_paths.cli_hint('setup')} faz o mesmo); o runtime fica em $GB_HOME/runtime e sobrevive "
-            f"ao /plugin update. Confira com {_paths.cli_hint('doctor')}."
+            "yt-dlp is missing: run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin "
+            f"({_paths.cli_hint('setup')} does the same); the runtime lives in $GB_HOME/runtime and survives "
+            f"a /plugin update. Check with {_paths.cli_hint('doctor')}."
         )
-    return f"yt-dlp ausente: {_paths.installer_hint()}. Confira com {_paths.cli_hint('doctor')}."
+    return f"yt-dlp is missing: {_paths.installer_hint()}. Check with {_paths.cli_hint('doctor')}."
 
 
 def _tool_not_found_text(name):
     if _from_checkout():
-        return f"{name} não encontrado: execute bash scripts/install.sh (ou install.ps1) na raiz da skill/plugin."
-    return f"{name} não encontrado: {_paths.installer_hint()}."
+        return f"{name} not found: run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin."
+    return f"{name} not found: {_paths.installer_hint()}."
 
 
 def _instagram_pairs_command():
@@ -106,8 +106,8 @@ def _instagram_pairs_command():
     if _from_checkout():
         return "scripts/getbrolls/instagram_pairs.py"
     return (
-        "Use o Python indicado em install.cli.argv[0] entre aspas, seguido de "
-        "-P -m getbrolls.instagram_pairs (no PowerShell, comece com &)."
+        "Use the Python given in install.cli.argv[0], in quotes, followed by "
+        "-P -m getbrolls.instagram_pairs (in PowerShell, start with &)."
     )
 
 
@@ -127,9 +127,9 @@ def local_ytdlp(root=None):
     if explicit:
         # Pin explícito é promessa: sem yt-dlp dentro, nada de voltar ao PATH.
         raise ValueError(
-            f"GB_VENV_PATH: {base} não contém yt-dlp (procurado em "
+            f"GB_VENV_PATH: {base} does not contain yt-dlp (looked in "
             + ", ".join(LAYOUTS)
-            + "). Instale o yt-dlp nessa venv ou remova a variável."
+            + "). Install yt-dlp in that venv or remove the variable."
         )
     return None
 
@@ -223,13 +223,13 @@ def _classify_ytdlp_error(exc):
         message = "The source blocked the IP of this network for this post; the download did not finish."
     elif "not available in your country" in detail:
         category = "geo_block"
-        message = "Vídeo bloqueado geograficamente (geo-block) para esta região."
+        message = "The video is blocked in this region (geo-block)."
     elif "requested format is not available" in detail:
         category = "format_unavailable"
-        message = "Formato solicitado não está disponível para esta fonte."
+        message = "The requested format is not available for this source."
     elif "unsupported url" in detail:
         category = "unsupported_url"
-        message = "URL não suportada por yt-dlp."
+        message = "yt-dlp does not support this URL."
     elif _LOGIN_RE.search(detail):
         category = "login_required"
         message = (
@@ -238,10 +238,13 @@ def _classify_ytdlp_error(exc):
         )
     elif _UNAVAILABLE_RE.search(detail):
         category = "unavailable"
-        message = "Vídeo indisponível, privado ou removido."
+        message = "The video is not available, is private or was removed."
     else:
         category = "unknown"
-        message = "yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma."
+        message = (
+            "yt-dlp did not finish the extraction; check that the post is available "
+            "and follow the guide for this platform."
+        )
     error = ProviderError(_with_tail(message, stderr))
     # Category returned alongside the error (not attached to it — ProviderError is owned
     # by http.py) so `run()` can log it as `class=` without re-parsing stderr or changing
@@ -291,7 +294,7 @@ def run(arguments, timeout=180, *, op=None):
         proc = effects.run(cmd, check=True, timeout=timeout, **effects.TEXT_OUTPUT, **env)
     except subprocess.TimeoutExpired as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
-        raise ProviderError(f"yt-dlp excedeu {timeout}s; a fonte pode estar lenta ou bloqueando.") from exc
+        raise ProviderError(f"yt-dlp took more than {timeout} s; the source may be slow or blocking.") from exc
     except subprocess.CalledProcessError as exc:
         classified, category = _classify_ytdlp_error(exc)
         logs.event(
@@ -310,12 +313,12 @@ def run(arguments, timeout=180, *, op=None):
     except PermissionError as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
         name = exc.filename or (cmd[0] if cmd else "yt-dlp")
-        raise ProviderError(f"Permissão negada ao executar {name}.") from exc
+        raise ProviderError(f"Permission denied while running {name}.") from exc
     except (subprocess.SubprocessError, OSError) as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
         raise ProviderError(
-            "yt-dlp não concluiu: confira dependências, disponibilidade do vídeo e sessão exigida "
-            "pela fonte. Para Instagram, use o fluxo navegador → pares CDN descrito em docs/GUIDE.md."
+            "yt-dlp did not finish: check the dependencies, the availability of the video and the session that "
+            "the source requires. For Instagram, use the browser → CDN pairs flow described in docs/GUIDE.md."
         ) from exc
     _log_subprocess(op, started, status="ok", exit_code=proc.returncode)
     return proc.stdout, _extract_warnings(proc.stderr)
@@ -329,7 +332,7 @@ def search(query, limit):
         data = json.loads(raw)
         return [r for r in data.get("entries", []) if isinstance(r, dict)]
     except (ValueError, AttributeError):
-        raise ProviderError("yt-dlp retornou metadados inválidos.") from None
+        raise ProviderError("yt-dlp returned metadata that is not valid.") from None
 
 
 SUBTITLE_LANGS = ("pt", "en")
@@ -414,7 +417,7 @@ def metadata(url):
         with _egress(open_web):
             raw, warnings = run(["--dump-single-json", "--skip-download", "--", target], timeout=60, op="metadata")
     except (ProviderError, OSError) as exc:
-        record_warning("YTDLP_WARNING", f"metadados não vieram desta página: {exc}")
+        record_warning("YTDLP_WARNING", f"no metadata came from this page: {exc}")
         return {}
     for w in warnings:
         record_warning("YTDLP_WARNING", w)
@@ -423,7 +426,7 @@ def metadata(url):
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        record_warning("YTDLP_WARNING", "metadados não vieram desta página: o yt-dlp devolveu metadados inválidos.")
+        record_warning("YTDLP_WARNING", "no metadata came from this page: yt-dlp returned metadata that is not valid.")
         return {}
     duration = data.get("duration")
     # `uploader_id` do TikTok já vem como `@handle`; o do YouTube é o id do canal.
@@ -442,7 +445,7 @@ def _referer_args(referer):
     if referer is None:
         return []
     if not public_url(referer):
-        raise ProviderError("A página de origem do vídeo precisa ser HTTPS pública, sem credenciais.")
+        raise ProviderError("The page the video comes from must be public HTTPS, without credentials.")
     return ["--referer", referer]
 
 
@@ -548,9 +551,9 @@ def probe_remote(  # noqa: C901 - existing size; one branch per cache/retry/subt
         try:
             data = json.loads(raw)
         except ValueError:
-            raise ProviderError("yt-dlp retornou metadados inválidos.") from None
+            raise ProviderError("yt-dlp returned metadata that is not valid.") from None
         if not isinstance(data, dict):
-            raise ProviderError("yt-dlp retornou metadados inválidos.")
+            raise ProviderError("yt-dlp returned metadata that is not valid.")
         found = {_language_from(v.name): v for v in sorted(Path(work).glob("*.vtt"))}
         # Na ordem pedida em `langs`: o primeiro idioma é o preferido quando dois
         # trazem os mesmos tempos, e é essa ordem que `candidate_windows` respeita.
@@ -674,10 +677,10 @@ def download_segment(url, target, start, end, referer=None):
     via = _referer_args(referer)
     source, open_web = _ytdlp_target(url)
     if not all(math.isfinite(v) for v in (start, end)) or start < 0 or end <= start:
-        raise ProviderError("Intervalo inválido para download social.")
+        raise ProviderError("The range is not valid for a social download.")
     target = Path(target)
     if _paths.strict_exists(target):
-        raise ProviderError("Destino existente; não foi sobrescrito.")
+        raise ProviderError("The destination already exists; it was not overwritten.")
     effects.mkdir(target.parent, parents=True, exist_ok=True)
     with effects.temp_dir(folder=target.parent) as folder:
         output = Path(folder) / "source.mp4"
@@ -717,6 +720,6 @@ def doctor():
         "source": source,
         "javascript_runtime": "deno" if shutil.which("deno") else "node" if shutil.which("node") else None,
         "youtube_api_key_required": False,
-        "instagram": "Navegador/Playwright → configs vídeo+áudio → " + _instagram_pairs_command(),
-        "scope": "Disponibilidade de executáveis; não comprova extração ao vivo nem versão/runtime EJS.",
+        "instagram": "Browser/Playwright → video+audio configs → " + _instagram_pairs_command(),
+        "scope": "Availability of the executables; it does not prove a live extraction or the EJS version/runtime.",
     }

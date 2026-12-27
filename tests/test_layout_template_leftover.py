@@ -53,7 +53,7 @@ def readers(project):
         (["verify"], 0),
         (["deliver"], 0),
         (["review"], None),
-        (["export", "--to", "meu_exporter", "--dry-run"], None),
+        (["export", "--to", "my_exporter", "--dry-run"], None),
         (["migrate", "--action", "plan"], None),
     ]
 
@@ -81,11 +81,11 @@ class NullTemplateLeftoverTests(TemplateKeyCase):
         old = self.old_shape(status)
         self.assertEqual(1, len(old), status["warnings"])
         self.assertIn('"template"', old[0])
-        self.assertIn("Apague", old[0])
+        self.assertIn("Delete", old[0])
         self.assertNotIn("migrate", old[0])
-        self.assertIn("a chave é ignorada", old[0])
-        self.assertNotIn("não é lido", old[0])
-        self.assertNotIn("forma antiga", old[0])
+        self.assertIn("the key is ignored", old[0])
+        self.assertNotIn("is not read", old[0])
+        self.assertNotIn("old shape", old[0])
 
     def test_assets_list_keeps_the_client_components(self):
         listed = run_cli("assets", "--action", "list", "--project", self.project)
@@ -99,11 +99,11 @@ class NullTemplateLeftoverTests(TemplateKeyCase):
                 result = self.run_any(args)
                 old = self.old_shape(result)
                 self.assertEqual(1, len(old), result.get("warnings"))
-                self.assertIn("Apague", old[0])
+                self.assertIn("Delete", old[0])
 
     def test_migrate_has_nothing_to_convert(self):
         planned = run_cli("migrate", "--action", "plan", "--project", self.project)
-        self.assertNotIn("não pôde ser usado", json.dumps(planned, ensure_ascii=False))
+        self.assertNotIn("could not be used", json.dumps(planned, ensure_ascii=False))
 
     def test_the_warning_comes_once_per_project_in_one_process(self):
         with_event = {"warnings": []}
@@ -142,7 +142,7 @@ class NonNullTemplateTests(TemplateKeyCase):
         found = layout.info(self.project)
         self.assertEqual(0, found.version)
         assert found.problem is not None
-        self.assertIn('Apague a chave "template"', found.problem)
+        self.assertIn('Delete the "template" key', found.problem)
         old = self.old_shape(run_cli("status", project=self.project))
         self.assertEqual(1, len(old), old)
 
@@ -150,8 +150,8 @@ class NonNullTemplateTests(TemplateKeyCase):
         self.rewrite(template=RECIPE_REF, recipe=None)
         found = layout.info(self.project)
         assert found.problem is not None
-        self.assertNotIn("já tem", found.problem)
-        self.assertIn('"recipe" é nulo', found.problem)
+        self.assertNotIn("already has", found.problem)
+        self.assertIn('"recipe" is null', found.problem)
         self.assertIn("cat:getbrolls/recipe/", found.problem)
 
     def test_both_keys_say_to_drop_the_template(self):
@@ -159,8 +159,8 @@ class NonNullTemplateTests(TemplateKeyCase):
         found = layout.info(self.project)
         assert found.problem is not None
         self.assertIn('"template"', found.problem)
-        self.assertIn("apague", found.problem.lower())
-        self.assertIn('o projeto já tem "recipe"', found.problem)
+        self.assertIn("delete", found.problem.lower())
+        self.assertIn('the project already has "recipe"', found.problem)
 
     def test_status_shows_the_problem_and_the_warning(self):
         self.rewrite(template=RECIPE_REF)
@@ -186,7 +186,7 @@ class NonNullTemplateTests(TemplateKeyCase):
         refused = run_cli(
             "init", "--recipe", "reels-split@1", "--client", OWNER, "--tema", "T", project=self.project, expect=1
         )
-        self.assertIn("project.json já existe", refused["error"])
+        self.assertIn("project.json already exists", refused["error"])
         self.assertEqual(1, len(self.old_shape(refused)), refused.get("warnings"))
 
     def test_migrate_does_not_point_at_itself(self):

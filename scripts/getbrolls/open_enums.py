@@ -14,7 +14,7 @@ from . import logs
 _log = logs.get("open_enums")
 
 # Campo → como a mensagem o chama.
-OPEN_FIELDS = {"component_kind": "tipo de componente", "tier": "nível"}
+OPEN_FIELDS = {"component_kind": "component type", "tier": "level"}
 _SEEN: set[tuple[str, str]] = set()
 
 
@@ -29,7 +29,7 @@ def known(field: str, value: str, allowed) -> bool:
         label = OPEN_FIELDS.get(field, field)
         runtime.record_warning(
             "ENUM_UNKNOWN",
-            f'{label} "{value}" é desconhecido nesta versão do getbrolls: esse item não é usado. Atualize o getbrolls.',
+            f'This version of getbrolls does not know the {label} "{value}": this item is not used. Update getbrolls.',
         )
         logs.event(_log, logging.INFO, "enum_unknown", field=field)
     return False

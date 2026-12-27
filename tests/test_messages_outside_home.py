@@ -152,10 +152,10 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         (self.client / "recipes").symlink_to(elsewhere, target_is_directory=True)
         found = run_cli("recipe", "--action", "list")
         problem = found["clients_with_problems"][0]["problem"]
-        self.assertTrue(problem.startswith("<client>/recipes é um link"), problem)
+        self.assertTrue(problem.startswith("<client>/recipes is a link"), problem)
         self.assert_no_machine_path(json.dumps(found, ensure_ascii=False))
         error = run_cli("recipe", "--action", "show", "--ref", init_tests.REF, expect=1)
-        self.assertIn("<client>/recipes é um link", error["error"])
+        self.assertIn("<client>/recipes is a link", error["error"])
         self.assert_no_machine_path(error["error"])
 
     def test_init_through_a_project_folder_that_is_a_link_is_named_under_the_project(self):
@@ -165,7 +165,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         self.new.mkdir()
         (self.new / "assets").symlink_to(self.tmp / "fora", target_is_directory=True)
         error = self.init(expect=1)
-        self.assertIn("assets/ é um link", error["error"])
+        self.assertIn("assets/ is a link", error["error"])
         self.assert_no_machine_path(error["error"])
         self.assertEqual([], list((self.tmp / "fora").iterdir()))
 
@@ -184,7 +184,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         with self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
         self.assertEqual(
-            "<project>/assets/sfx é um link; o getbrolls não lê nem grava receitas através de links.",
+            "<project>/assets/sfx is a link; getbrolls does not read or write recipes through links.",
             str(ctx.exception),
         )
         self.assertEqual([], list((self.tmp / "fora").iterdir()))
@@ -205,7 +205,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         with patch.object(recipe_init, "_make_folders", side_effect=then_link), self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
         self.assertEqual(
-            "<project>/assets/sfx é um link; o getbrolls não lê nem grava receitas através de links.",
+            "<project>/assets/sfx is a link; getbrolls does not read or write recipes through links.",
             str(ctx.exception),
         )
         self.assertEqual([], list((self.tmp / "fora").iterdir()))
@@ -213,7 +213,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
     def test_a_component_already_in_the_new_project_is_named_under_the_project(self):
         self.put(self.new / "assets" / "sfx", "whoosh.wav", b"RIFF-outro")
         error = self.init(expect=1)
-        self.assertEqual("<project>/assets/sfx/whoosh.wav já existe; nada foi sobrescrito.", error["error"])
+        self.assertEqual("<project>/assets/sfx/whoosh.wav already exists; nothing was overwritten.", error["error"])
         self.assert_no_machine_path(error["error"])
         self.assertEqual(b"RIFF-outro", (self.new / "assets" / "sfx" / "whoosh.wav").read_bytes())
 
@@ -224,14 +224,14 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         self.put(self.new / "assets" / "sfx", "whoosh.wav", b"RIFF-outro")
         with self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
-        self.assertEqual("<project>/assets/sfx/whoosh.wav já existe; nada foi sobrescrito.", str(ctx.exception))
+        self.assertEqual("<project>/assets/sfx/whoosh.wav already exists; nothing was overwritten.", str(ctx.exception))
 
     def test_an_ambiguous_client_component_is_named_under_the_client(self):
         self.init()
         self.put(self.client / "assets" / "marca", "logo.png", b"png")
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn('"logo" é ambíguo em <client>/assets/marca: logo.png, logo.svg.', warnings[0])
+        self.assertIn('"logo" is ambiguous in <client>/assets/marca: logo.png, logo.svg.', warnings[0])
         self.assert_no_machine_path(warnings[0])
 
     @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "chmod 000 POSIX, sem root")
@@ -243,7 +243,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
         self.assertTrue(
-            warnings[0].startswith(f"{recipe_init.LOCK_FILE} não pôde ser lido (Permission denied)"), warnings
+            warnings[0].startswith(f"{recipe_init.LOCK_FILE} could not be read (Permission denied)"), warnings
         )
         self.assert_no_machine_path(warnings[0])
 
@@ -251,7 +251,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         self.put(self.project / "assets" / "sfx", "whoosh.mp3", b"ID3")
         with self.assertRaises(ValueError) as ctx:
             assets.resolve(self.project, "sfx", "whoosh")
-        self.assertIn("é ambíguo em <project>/assets/sfx:", str(ctx.exception))
+        self.assertIn("is ambiguous in <project>/assets/sfx:", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
     def test_a_project_only_kind_never_looks_up_the_client_and_keeps_its_own_error(self):
@@ -261,7 +261,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
             self.assertRaises(ValueError) as ctx,
         ):
             assets.resolve(self.project, "aroll", "c01")
-        self.assertEqual('"c01" é ambíguo em <project>/aroll: c01.mov, c01.mp4. Deixe só um.', str(ctx.exception))
+        self.assertEqual('"c01" is ambiguous in <project>/aroll: c01.mov, c01.mp4. Keep only one.', str(ctx.exception))
 
     def test_an_ambiguous_personal_component_is_named_under_gb_home(self):
         personal = Path(os.environ["GB_HOME"]) / "assets" / "sfx"
@@ -271,7 +271,7 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         with self.assertRaises(ValueError) as ctx:
             assets.resolve(self.project, "sfx", "ding")
         self.assertEqual(
-            '"ding" é ambíguo em $GB_HOME/assets/sfx: ding.mp3, ding.wav. Deixe só um.', str(ctx.exception)
+            '"ding" is ambiguous in $GB_HOME/assets/sfx: ding.mp3, ding.wav. Keep only one.', str(ctx.exception)
         )
 
     def test_a_component_link_that_leaves_its_folder_is_named_under_the_project(self):
@@ -280,10 +280,10 @@ class RefusalsOutsideHomeTests(init_tests.RecipeInitCase):
         outside = self.put(self.tmp / "fora", "boom.wav", b"RIFF")
         (self.project / "assets" / "sfx" / "boom.wav").symlink_to(outside)
         rows = [row for row in assets.listing(self.project, "sfx") if row["name"] == "boom"]
-        self.assertEqual("boom.wav aponta para fora de <project>/assets/sfx.", rows[0]["error"])
+        self.assertEqual("boom.wav points outside <project>/assets/sfx.", rows[0]["error"])
         with self.assertRaises(ValueError) as ctx:
             assets.resolve(self.project, "sfx", "boom")
-        self.assertIn("aponta para fora de <project>/assets/sfx:", str(ctx.exception))
+        self.assertIn("points outside <project>/assets/sfx:", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
 
@@ -413,7 +413,7 @@ class GbHomeOutsideHomeTests(unittest.TestCase):
         for row in (clients.show("acme")["client"], clients.list_clients()["clients"][0]):
             with self.subTest(row=row["slug"]):
                 self.assertEqual(str(link / "Clientes" / "acme"), row["root"])
-                self.assertIn("agora leva a outra pasta", row["problem"] or "")
+                self.assertIn("now leads to another folder", row["problem"] or "")
                 self.assert_no_machine_path(row["problem"])
 
     def test_the_typed_root_is_written_only_as_an_absolute_or_tilde_path(self):
@@ -468,7 +468,7 @@ class GbHomeOutsideHomeTests(unittest.TestCase):
     def test_a_broken_client_registry_is_named_under_gb_home(self):
         (self.home / "clients.json").write_text("{", encoding="utf-8")
         error = run_cli("client", "--action", "list", expect=1)
-        self.assertIn("clients.json inválido em $GB_HOME/clients.json", error["error"])
+        self.assertIn("clients.json is not valid at $GB_HOME/clients.json", error["error"])
         self.assert_no_machine_path(error["error"])
 
     def test_gb_home_label_is_none_outside_gb_home_or_without_a_usable_one(self):
@@ -480,14 +480,14 @@ class GbHomeOutsideHomeTests(unittest.TestCase):
     def test_a_broken_plugins_json_is_named_under_gb_home(self):
         (self.home / "plugins.json").write_text("{", encoding="utf-8")
         error = run_cli("plugins", "--action", "list", expect=1)
-        self.assertIn("plugins.json inválido em $GB_HOME/plugins.json", error["error"])
+        self.assertIn("plugins.json is not valid at $GB_HOME/plugins.json", error["error"])
         self.assert_no_machine_path(error["error"])
         # The loader's own message, before any envelope labels it (`capabilities` and `doctor` show it too).
         from getbrolls.sdk import loader  # pylint: disable=import-outside-toplevel
 
         with self.assertRaises(ValueError) as caught:
             loader.read_state()
-        self.assertIn("plugins.json inválido em $GB_HOME/plugins.json.", str(caught.exception))
+        self.assertIn("plugins.json is not valid at $GB_HOME/plugins.json.", str(caught.exception))
 
 
 if __name__ == "__main__":

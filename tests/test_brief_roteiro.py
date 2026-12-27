@@ -33,9 +33,7 @@ BASE = {
         {"id": "manual-1", "target": "algo"},
     ],
 }  # fmt: skip
-EMPTY_MESSAGE = (
-    'Em BRIEF.md, "beats" tem que ser uma lista com pelo menos um beat; cada beat precisa de "id" e "target".'
-)
+EMPTY_MESSAGE = 'In BRIEF.md, "beats" must be a list with at least one beat; each beat needs "id" and "target".'
 
 
 ROTEIRO_HEAD = '---\ntype: roteiro\ngenero: reels\ntema: "t"\n---\n'
@@ -80,7 +78,7 @@ class ValidateBriefTests(unittest.TestCase):
         duplicated = with_beats([{"id": "c01", "target": "a"}, {"id": "c01", "target": "b", "retired": True}])
         with self.assertRaises(ValueError) as ctx:
             brief.validate_brief(duplicated, project=self.project)
-        self.assertIn("repetido", str(ctx.exception))
+        self.assertIn("appears more than once", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             brief.validate_brief(with_beats([{"id": "c01", "target": "a", "retired": "sim"}]), project=self.project)
         self.assertIn("beats[0].retired", str(ctx.exception))
@@ -174,7 +172,7 @@ class DocsAndSchemaTests(unittest.TestCase):
         )
 
 
-RETIRED_REASON = "beat aposentado pelo roteiro"
+RETIRED_REASON = "beat retired by the script"
 
 
 def run_cli(test, *args):
@@ -305,8 +303,8 @@ class RetiredDeliveryTests(unittest.TestCase):
         run_cli(self, "deliver", "--project", self.project)
         status = run_cli(self, "status", "--project", self.project)
         self.assertNotEqual(status["summary"]["do"]["step"], "deliver")
-        self.assertNotIn("entrega/ com deliver", status["summary"]["next"])
-        self.assertIn("Fluxo completo", status["summary"]["next"])
+        self.assertNotIn("entrega/ with deliver", status["summary"]["next"])
+        self.assertIn("All done", status["summary"]["next"])
 
 
 BRIEF_STEPS = {"brief-search", "brief-exhausted", "brief-unavailable", "brief-resolve"}
@@ -381,7 +379,7 @@ class RetiredBeatLadderTests(unittest.TestCase):
         self.write(["youtube"], retired=True, variant="search")
         report = brief_report(types.SimpleNamespace(project=str(self.project), validate=False, beat=None))
         self.assertEqual([b["id"] for b in report["beats"]], ["c01", "manual-1"])
-        self.assertIn("2 beats, 2 com candidato e 0 sem", report["summary"]["line"])
+        self.assertIn("2 beats, 2 with a candidate and 0 without", report["summary"]["line"])
         self.assertNotIn("c02", " ".join(report["summary"]["problems"]))
 
     def test_beat_progress_skips_a_raw_retired_beat(self):
@@ -406,7 +404,7 @@ class SearchRetiredShotTests(unittest.TestCase):
         )  # fmt: skip
         self.assertNotEqual(done.returncode, 0)
         error = json.loads(done.stderr or done.stdout)
-        self.assertIn('O beat "c02" foi aposentado pelo roteiro', error["error"])
+        self.assertIn('The beat "c02" was retired by the script', error["error"])
         self.assertIn("roteiro --action sync", error["error"])
         self.assertFalse(error["state_committed"])
         manifest = project / "brolls" / "manifest.json"
@@ -450,7 +448,7 @@ class RetiredWithoutFullValidationTests(unittest.TestCase):
         # O agente é mandado consertar o brief, não rodar `deliver`, e `summary.next` sai do
         # mesmo degrau de `summary.do`.
         self.assertEqual(status["summary"]["do"]["step"], "brief-invalid")
-        self.assertNotIn("entrega/ com deliver", status["summary"]["next"])
+        self.assertNotIn("entrega/ with deliver", status["summary"]["next"])
 
     def test_raw_reading_ignores_bad_ids_and_unreadable_json(self):
         data = copy.deepcopy(BASE)
@@ -487,7 +485,7 @@ class RetiredShotEverywhereTests(unittest.TestCase):
         clip.write_bytes(b"nao e video")
         resolved = self.failed("resolve", "--file", clip, "--shot", "c02")
         searched = self.failed("search", "--query", "mapa", "--shot", "c02", "--provider", "youtube")
-        self.assertIn('O beat "c02" foi aposentado pelo roteiro', resolved["error"])
+        self.assertIn('The beat "c02" was retired by the script', resolved["error"])
         self.assertEqual(resolved["error"], searched["error"])
         self.assertFalse(resolved["state_committed"])
         manifest = self.project / "brolls" / "manifest.json"
@@ -496,11 +494,11 @@ class RetiredShotEverywhereTests(unittest.TestCase):
 
     def test_brief_beat_on_a_retired_beat_says_it_was_retired(self):
         error = self.failed("brief", "--beat", "c02")["error"]
-        self.assertIn('O beat "c02" foi aposentado pelo roteiro', error)
+        self.assertIn('The beat "c02" was retired by the script', error)
         self.assertNotIn("search --", error)
         with self.assertRaises(ValueError) as ctx:
             brief_report(types.SimpleNamespace(project=str(self.project), validate=False, beat="nenhum"))
-        self.assertIn("não tem o beat", str(ctx.exception))
+        self.assertIn("does not have the beat", str(ctx.exception))
 
 
 class ZeroBeatsWithRoteiroTests(unittest.TestCase):
@@ -525,15 +523,15 @@ class ZeroBeatsWithRoteiroTests(unittest.TestCase):
     def test_plain_brief_points_to_sync(self):
         result = run_cli(self, "brief", "--project", self.project)
         self.assertIn("sync", result["summary"]["next"])
-        self.assertNotIn("buscar as fontes", result["summary"]["next"])
+        self.assertNotIn("search the sources", result["summary"]["next"])
 
     def test_validate_is_consistent(self):
         result = run_cli(self, "brief", "--validate", "--project", self.project)
         self.assertTrue(result["valid"])
-        self.assertNotIn("para resolver", result["summary"]["line"])
+        self.assertNotIn("must be resolved", result["summary"]["line"])
         self.assertIn("ROTEIRO.md", result["summary"]["line"])
         self.assertIn("roteiro --action sync", result["summary"]["next"])
-        self.assertNotIn("repita", result["summary"]["next"])
+        self.assertNotIn("Resolve the points", result["summary"]["next"])
 
 
 class RoteiroOwnershipTests(unittest.TestCase):

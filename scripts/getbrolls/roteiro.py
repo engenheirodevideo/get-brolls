@@ -137,8 +137,8 @@ class RoteiroError(ValueError):
 
     def __init__(self, errors):
         self.errors = list(errors)
-        lines = [f"linha {n}: {msg}" if n else msg for n, msg in self.errors]
-        super().__init__("ROTEIRO.md com problema:\n" + "\n".join(lines))
+        lines = [f"line {n}: {msg}" if n else msg for n, msg in self.errors]
+        super().__init__("ROTEIRO.md needs fixing:\n" + "\n".join(lines))
 
 
 def _refused(action, reason, exc, **fields):
@@ -163,12 +163,12 @@ def path_problem(path):
         except OSError:
             target = "?"
         return (
-            f"{labels.shown(path)} é um link quebrado: aponta para {labels.shown(target)}, que não existe ou não é "
-            "um arquivo. "
-            "Conserte o link (ou troque-o pelo arquivo de verdade) e repita."
+            f"{labels.shown(path)} is a broken link: it points to {labels.shown(target)}, which does not exist or is "
+            "not a file. "
+            "Fix the link (or replace it with the real file) and try again."
         )
     if strict_exists(path):
-        return f"{labels.shown(path)} é uma pasta, não um arquivo: renomeie a pasta e repita."
+        return f"{labels.shown(path)} is a folder, not a file: rename the folder and try again."
     return None
 
 
@@ -182,13 +182,15 @@ def load_text(project):
         raise _refused(
             "load",
             "missing",
-            ValueError("Este projeto não tem ROTEIRO.md. Crie com `roteiro --action new --genero reels --tema TEMA`."),
+            ValueError(
+                "This project has no ROTEIRO.md. Create it with `roteiro --action new --genero reels --tema TOPIC`."
+            ),
         )
     try:
         return path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
     except UnicodeDecodeError:
         raise _refused(
-            "load", "not_utf8", ValueError("ROTEIRO.md não está em UTF-8: salve o arquivo como UTF-8 e rode de novo.")
+            "load", "not_utf8", ValueError("ROTEIRO.md is not in UTF-8. Save the file as UTF-8 and try again.")
         ) from None
 
 
@@ -274,11 +276,11 @@ def _split_args(raw):
 def take_problem(take):
     """Erro do take de A-ROLL (já dobrado com `fold`), ou None; vale no layout e no lado do SPLIT."""
     if not _TAKE.fullmatch(take):
-        return "take do A-ROLL: use letras, números, - ou _ (ex.: [A-ROLL: t2])"
+        return "A-ROLL take: use letters, numbers, - or _ (example: [A-ROLL: t2])"
     if take in RESERVED_TAKES:
-        return f'take "{take}" é reservado para o lado do SPLIT: use outro nome'
+        return f'the take "{take}" is reserved for a side of SPLIT: use another name'
     if take.startswith(SIDE_PREFIXES):
-        return f'take "{take}" começa com "a-" ou "b-", que são os nomes dos lados do SPLIT: use outro nome'
+        return f'the take "{take}" starts with "a-" or "b-", the names of the sides of SPLIT: use another name'
     return None
 
 
@@ -287,12 +289,12 @@ def _arity_problem(kind, count):
     if low <= count <= high:
         return None
     if kind == "SPLIT":
-        return "SPLIT precisa de dois lados: [SPLIT: esquerda | direita]"
+        return "SPLIT needs two sides: [SPLIT: left | right]"
     if kind == "A-ROLL":
-        return "A-ROLL aceita no máximo um take: [A-ROLL] ou [A-ROLL: t2]"
+        return "A-ROLL accepts at most one take: [A-ROLL] or [A-ROLL: t2]"
     if count < low:
-        return f"{kind} precisa de um alvo: [{kind}: ...]"
-    return f"{kind} aceita no máximo {high} argumento(s); se o | faz parte do texto, ponha o texto entre aspas"
+        return f"{kind} needs a target: [{kind}: ...]"
+    return f"{kind} accepts at most {high} argument(s); if the | is part of the text, put the text in quotes"
 
 
 def _extension(match, inner, number, plugins):
@@ -300,11 +302,11 @@ def _extension(match, inner, number, plugins):
     if prefix not in plugins:
         guess = difflib.get_close_matches(prefix, sorted(plugins), n=1, cutoff=0.6)
         hint = (
-            f" — quis dizer {guess[0]}:{name}?"
+            f"; did you mean {guess[0]}:{name}?"
             if guess
-            else "; habilite o plugin (plugins --action list) ou tire a diretiva"
+            else "; enable the plugin (plugins --action list) or remove the directive"
         )
-        return None, f'"[{inner}]": o plugin "{prefix}" não está habilitado{hint}', None
+        return None, f'"[{inner}]": the plugin "{prefix}" is not enabled{hint}', None
     pairs = [_unquote(a) for a in _split_args(match.group(3) or "")]
     args, flags = tuple(text for text, _ in pairs), tuple(quoted for _, quoted in pairs)
     return Directive("EXT", args, number, plugin=prefix, name=name, quoted=flags), None, None
@@ -336,7 +338,7 @@ def _directive(inner, number, plugins):  # noqa: PLR0911 - one return per valida
     head = inner.partition(":")[0]
     reserved = _reserved_directive(head)
     if reserved:
-        message = f'"[{inner}]": {reserved} é reservado para a próxima versão do getbrolls; tire a diretiva'
+        message = f'"[{inner}]": {reserved} is reserved for the next version of getbrolls; remove the directive'
         return None, message, None
     ext = _EXT.match(inner.strip())
     if ext and NAME_RE.fullmatch(ext.group(1)) and canonical(ext.group(1)) is None:
@@ -346,7 +348,7 @@ def _directive(inner, number, plugins):  # noqa: PLR0911 - one return per valida
     if kind is None:
         guess = _guess(head)
         if guess:
-            return None, f'"[{inner}]" não é uma diretiva — quis dizer {guess}?', None
+            return None, f'"[{inner}]" is not a directive; did you mean {guess}?', None
         return None, None, inner.strip()
     raw_args = _split_args(rest)
     problem = _arity_problem(kind, len(raw_args))
@@ -355,7 +357,7 @@ def _directive(inner, number, plugins):  # noqa: PLR0911 - one return per valida
     pairs = [_unquote(value) for value in raw_args]
     texts, flags = [text for text, _ in pairs], tuple(quoted for _, quoted in pairs)
     if kind == "LETTERING" and not flags[0]:
-        return None, 'o texto do LETTERING vai entre aspas: [LETTERING: "texto" | estilo]', None
+        return None, 'the LETTERING text goes in quotes: [LETTERING: "text" | style]', None
     if kind == "A-ROLL" and texts:
         texts = [fold(texts[0])]
         problem = take_problem(texts[0])
@@ -377,7 +379,7 @@ def skeleton_scenes(doc):
         texts = (*scene.layout.args, scene.speech_clean)
         left = sorted(f for f in roteiro_frontmatter.SKELETON_FRAGMENTS if any(f in text for text in texts))
         if left:
-            found.append((scene.scene_id or f"linha {scene.line}", " e ".join(left)))
+            found.append((scene.scene_id or f"line {scene.line}", " and ".join(left)))
     return found
 
 
@@ -388,9 +390,9 @@ def skeleton_refusal(doc):
         return None
     listed = "; ".join(f"{label} ({text})" for label, text in found)
     return (
-        f"O roteiro ainda tem texto de esqueleto do `roteiro --action new`: {listed}. O review e o sync só seguem "
-        "depois que você trocar o texto entre chaves pelo conteúdo real (alvo do b-roll e fala de cada cena) "
-        "no ROTEIRO.md; confira com `roteiro --action check`."
+        f"The script still has the starter text of `roteiro --action new`: {listed}. The review and the sync only "
+        "go on after you replace the text in braces with the real content (the B-roll target and the line of each "
+        "scene) in ROTEIRO.md. Check it with `roteiro --action check`."
     )
 
 
@@ -406,7 +408,7 @@ def directive_text(directive):
         head = f"{directive.plugin}:{directive.name}"
         return f"[{head}: {args}]" if args else f"[{head}]"
     if directive.kind not in (*LAYOUTS, *LAYERS):
-        raise ValueError(f"{directive.kind} não é diretiva de layout, camada ou plugin.")
+        raise ValueError(f"{directive.kind} is not a layout, layer or plugin directive.")
     return f"[{directive.kind}: {args}]" if args else f"[{directive.kind}]"
 
 
@@ -420,7 +422,7 @@ def _heading(line):
         return None
     rest = text[2:]
     if rest and not rest[0].isspace():
-        return None, None, "título de cena precisa de espaço depois de ##: `## Título`"
+        return None, None, "a scene title needs a space after ##: `## Title`"
     rest = rest.strip()
     scene_id = None
     if rest.endswith("-->"):
@@ -429,9 +431,13 @@ def _heading(line):
             scene_id = rest[start + 4 : -3].strip()
             rest = rest[:start].rstrip()
     if "<!--" in rest or "-->" in rest:
-        return None, None, "comentário no título só vale no fim e só com o id: `## Título <!-- c01 -->`"
+        return (
+            None,
+            None,
+            "a comment in the title is only valid at the end, and only with the id: `## Title <!-- c01 -->`",
+        )
     if not rest:
-        return None, None, "título de cena vazio: escreva `## Título`"
+        return None, None, "the scene title is empty: write `## Title`"
     return rest, scene_id, None
 
 
@@ -445,13 +451,13 @@ def _open_scene(heading, number, errors, ids):
         errors.append((number, problem))
         return scene
     if scene_id is not None and not SCENE_ID_RE.fullmatch(scene_id):
-        errors.append((number, f'id de cena "{scene_id}" inválido: use c01, c02… (até c999)'))
+        errors.append((number, f'the scene id "{scene_id}" is not valid: use c01, c02… (up to c999)'))
         scene_id = None
     if scene_id is not None:
         if scene_id in ids:
             message = (
-                f"id {scene_id} repetido nas linhas {ids[scene_id]} e {number}: "
-                "apague o comentário da cópia e rode o sync para ganhar um id novo"
+                f"the id {scene_id} is repeated on lines {ids[scene_id]} and {number}: "
+                "delete the comment in the copy and run sync to get a new id"
             )
             errors.append((number, message))
         ids.setdefault(scene_id, number)
@@ -463,11 +469,13 @@ def _spoken_count(scene):
     return sum(1 for line in scene["speech"] if strip_notes(line))
 
 
-_HTML = "HTML no roteiro pode esconder texto da revisão; escreva em texto puro"
-_LONE_CR = "retorno de carro (CR) solto esconde texto da revisão: salve o arquivo com fim de linha LF ou CRLF"
-_HIDDEN = "comentário HTML esconde texto da revisão: apague o <!-- ... --> (só o id no fim do título vale)"
+_HTML = "HTML in the script can hide text from the review; write in plain text"
+_LONE_CR = "a stray carriage return (CR) hides text from the review: save the file with LF or CRLF line endings"
+_HIDDEN = (
+    "an HTML comment hides text from the review: delete the <!-- ... --> (only the id at the end of the title is valid)"
+)
 # `%%texto%%` some no modo leitura do Obsidian: a pessoa revisaria sem ver o que vira fala.
-_OBSIDIAN = "comentário do Obsidian (%%) esconde texto da revisão: apague os %% (ou o trecho inteiro)"
+_OBSIDIAN = "an Obsidian comment (%%) hides text from the review: delete the %% (or the whole comment)"
 
 
 def _body_line(scene, line, number, plugins, found):
@@ -475,7 +483,9 @@ def _body_line(scene, line, number, plugins, found):
     errors, warnings = found
     placeholder = _PLACEHOLDER.search(line)
     if placeholder:
-        warnings.append(f"linha {number}: {placeholder.group(0)} parece texto do esqueleto; troque pelo conteúdo real")
+        warnings.append(
+            f"line {number}: {placeholder.group(0)} looks like starter text; replace it with the real content"
+        )
     stripped = line.strip()
     whole = _WHOLE.match(stripped)
     if whole and whole.group(1).strip():
@@ -487,7 +497,10 @@ def _body_line(scene, line, number, plugins, found):
                 scene["layout_error"] = True
         elif note is not None:
             scene["notes"].append(note)
-            warnings.append(f'linha {number}: "[{note}]" não é diretiva: tratei como nota de cena (fica fora da fala)')  # pylint: disable=line-too-long
+            warnings.append(
+                f'line {number}: "[{note}]" is not a directive: it was read as a scene note '
+                "(it is left out of the script line)"
+            )
         else:
             scene["directives"].append((directive, _spoken_count(scene)))
         return
@@ -506,7 +519,7 @@ def _line(scene, line, number, plugins, found):
     if scene is None:
         stripped = line.strip()
         if stripped and not (stripped.startswith("# ") and not stripped.startswith("##")):
-            errors.append((number, "texto fora de cena: toda fala vai depois de um título ## Cena"))
+            errors.append((number, "text outside a scene: every script line goes after a `## Scene` title"))
         return
     _body_line(scene, line, number, plugins, found)
 
@@ -517,10 +530,10 @@ def _close(scene, errors):
     layouts = [d for d, _ in scene["directives"] if d.kind in LAYOUTS]
     if not layouts:
         if not scene["layout_error"]:
-            errors.append((scene["line"], f'a cena "{scene["title"]}" precisa de um layout: {", ".join(LAYOUTS)}'))
+            errors.append((scene["line"], f'the scene "{scene["title"]}" needs a layout: {", ".join(LAYOUTS)}'))
         return None
     if len(layouts) > 1:
-        errors.append((layouts[1].line, "mais de um layout na mesma cena; separe em duas cenas"))
+        errors.append((layouts[1].line, "more than one layout in the same scene; split it into two scenes"))
         return None
     # Mesmo critério de `_spoken_count`: a âncora indexa as linhas de `speech_clean`.
     clean = [text for text in (strip_notes(line) for line in scene["speech"]) if text]
@@ -578,7 +591,7 @@ def _invisible_problems(lines):
     for index, line in enumerate(lines):
         for ch in dict.fromkeys(ch for ch in line if ch in _INVISIBLE):
             name = f"{unicodedata.name(ch)} (U+{ord(ch):04X})"
-            errors.append((index + 1, f"caractere invisível {name} esconde texto da revisão: apague-o"))
+            errors.append((index + 1, f"the invisible character {name} hides text from the review: delete it"))
         if "\r" in line:
             errors.append((index + 1, _LONE_CR))
     return errors
@@ -598,12 +611,12 @@ def parse(text, plugins=None):
     if errors:
         raise _refused("parse", "invalid", RoteiroError(sorted(errors)), problems=len(errors))
     warnings += [
-        f'linha {s.line}: a cena "{s.title}" passa de {int(MAX_HINT_S)} s — divida a cena'
+        f'line {s.line}: the scene "{s.title}" is over {int(MAX_HINT_S)} s; split the scene'
         for s in scenes
         if s.over_cap  # pylint: disable=line-too-long  # mensagem em pt-BR; ruff format só quebra a linha com o comentário
     ]
     total = round(sum(s.duration_s for s in scenes), 1)
     target = meta.get("duracao_alvo_s")
     if target and total > target:
-        warnings.append(f"duração estimada {total} s passa do duracao_alvo_s ({target} s)")
+        warnings.append(f"the estimated duration of {total} s is over duracao_alvo_s ({target} s)")
     return Roteiro(meta=meta, scenes=tuple(scenes), warnings=tuple(warnings))

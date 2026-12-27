@@ -35,7 +35,7 @@ class ReviewDecisionsReadTests(unittest.TestCase):
     def _assert_invalid_data(self, raw=None, tamper=None):
         error, untouched = self._refused(raw, tamper)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("arquivo de escolhas", error["error"])
+        self.assertIn("decisions file", error["error"])
         self.assertNotIn("Traceback", error["error"])
         self.assertTrue(untouched)
 
@@ -67,7 +67,7 @@ class ReviewDecisionsReadTests(unittest.TestCase):
             folder.mkdir(parents=True)
             error = run_cli("import-review", "--file", str(folder), "--by", "reviewer", project=tmp, expect=1)
             self.assertEqual("IO_ERROR", error["error_code"])
-            self.assertIn("não é um arquivo comum", error["error"])
+            self.assertIn("not a regular file", error["error"])
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO só existe em POSIX")
     def test_a_fifo_in_place_of_the_file_is_an_io_error_without_blocking(self):
@@ -78,7 +78,7 @@ class ReviewDecisionsReadTests(unittest.TestCase):
             POSIX_OS.mkfifo(fifo)
             error = run_cli("import-review", "--file", str(fifo), "--by", "reviewer", project=tmp, expect=1)
             self.assertEqual("IO_ERROR", error["error_code"])
-            self.assertIn("não é um arquivo comum", error["error"])
+            self.assertIn("not a regular file", error["error"])
 
     def test_a_valid_file_still_imports_the_same_way(self):
         with tempfile.TemporaryDirectory() as tmp:

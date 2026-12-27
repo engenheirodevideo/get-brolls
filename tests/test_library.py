@@ -300,10 +300,10 @@ class LibraryCommandTests(LibraryBase):
             "brief": {"beats": 1, "covered": 1, "missing": [], "conflicts": []},
         }
         plain = next_action(state)
-        self.assertNotIn("biblioteca", plain["for_human"])
+        self.assertNotIn("check the library", plain["for_human"])
         library.learn_query("foguete decolando", "youtube", "hit")
         with_library = next_action(state)
-        self.assertIn("biblioteca", with_library["for_human"])
+        self.assertIn("check the library", with_library["for_human"])
         self.assertEqual(plain["command"], with_library["command"])
         build_parser().parse_args(shlex.split(with_library["command"])[2:])
 

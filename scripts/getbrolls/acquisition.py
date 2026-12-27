@@ -47,7 +47,7 @@ def _load_index(cache):
     except OSError as error:
         record_warning(
             "SOURCE_INDEX_UNREADABLE",
-            f"Índice de fontes ilegível ({type(error).__name__}); tratado como vazio.",
+            f"The source index is not readable ({type(error).__name__}); treated as empty.",
         )
         return {}
     try:
@@ -55,7 +55,7 @@ def _load_index(cache):
     except ValueError:
         record_warning(
             "SOURCE_INDEX_UNREADABLE",
-            "Índice de fontes corrompido (JSON inválido); renomeado para .bad e tratado como vazio.",
+            "The source index is corrupted (it is not valid JSON); renamed to .bad and treated as empty.",
         )
         with contextlib.suppress(OSError):
             effects.replace(path, path.with_name(path.name + ".bad"))
@@ -66,9 +66,9 @@ def _load_index(cache):
     # or malformed one means a file this version cannot read: treated as empty (the cache is rebuilt by the
     # next save), never a refusal, and the file is not renamed.
     try:
-        versioning.read_version(data, "Índice de fontes", schemas.version("source_index"))
+        versioning.read_version(data, "The source index", schemas.version("source_index"))
     except ValueError as error:
-        record_warning("SOURCE_INDEX_UNREADABLE", f"{error} Tratado como vazio.")
+        record_warning("SOURCE_INDEX_UNREADABLE", f"{error} Treated as empty.")
         return {}
     data = {key: value for key, value in data.items() if key != versioning.FIELD}
     # Valid JSON with the wrong shape (a value that is not a list, an entry that is not an
@@ -83,7 +83,7 @@ def _save_index(cache, index):
     """Atomic write via a unique temp file (mkstemp, not a fixed name shared by every writer)."""
     # Só o core chama, com o que `_load_index` devolveu (sempre um dict): tipo errado aqui é bug, não dado da pessoa.
     if not isinstance(index, dict):
-        raise TypeError("Índice de fontes inválido: esperado objeto {candidato: [entradas]}.")
+        raise TypeError("The source index is not valid: expected an object {candidate: [entries]}.")
     path = cache / INDEX_NAME
     document = versioning.stamp(index, schemas.version("source_index"))
     with effects.op("fs.write", path):
@@ -151,7 +151,7 @@ def _reuse_from_index(cache, candidate_id, start, end):
         if digest(path) != entry.get("sha"):
             record_warning(
                 "SOURCE_CACHE_STALE",
-                f"Cache de fonte para {candidate_id} tem sha divergente; ignorado, não reutilizado.",
+                f"The source cache of {candidate_id} has a different sha256; ignored, not reused.",
             )
             logs.event(log, logging.INFO, "source_cache", candidate=candidate_id, result="stale", reason="sha_mismatch")
             continue
@@ -192,12 +192,12 @@ def candidate_arg(candidate):
 def fetch_stage_message(candidate):
     """Frase para um candidato cuja rota só entrega o arquivo no `fetch`: como revisar agora."""
     # Foto não tem trecho: a prévia de referência dela vai sem `--start/--end`.
-    span = "" if (candidate.get("media") or {}).get("kind") == "image" else " --start INICIO --end FIM"
+    span = "" if (candidate.get("media") or {}).get("kind") == "image" else " --start START --end END"
     return (
-        f"A fonte {candidate.get('provider')} só entrega o arquivo no `fetch`, depois da aprovação e do "
-        "permit (baixar consome licença ou cota). Para revisar agora, use "
+        f"The source {candidate.get('provider')} delivers the file only in `fetch`, after the approval and the "
+        "permit (downloading uses a license or quota). To review it now, use "
         f"`preview --candidate {candidate_arg(candidate)}{span} --reference-only`; "
-        "depois approve, permit e fetch."
+        "then approve, permit and fetch."
     )
 
 
@@ -224,11 +224,11 @@ def _route_for(candidate):
     owner = registry.owner("route", name)
     if route is None or owner is None:
         raise ValueError(
-            f"A rota {name} não está carregada: o plugin dela está desligado, suspenso ou falhou. "
-            "Rode plugins --action list / doctor."
+            f"The route {name} is not loaded: its plugin is off, suspended or failed. "
+            "Run plugins --action list / doctor."
         )
     if registry.owner("provider", candidate.get("provider")) != owner:
-        raise ValueError(f"A rota {name} não pertence à fonte {candidate.get('provider')}; refaça a busca.")
+        raise ValueError(f"The route {name} does not belong to the source {candidate.get('provider')}; search again.")
     return owner, name, route, registry.route_stage(name)
 
 
@@ -243,29 +243,31 @@ def verified_route_file(raw_path, workdir, owner, route):
         path = root / path
     # lenient: a link returned or cached in place of a file is refused or not reused, never followed
     if path.is_symlink():
-        raise ProviderError(f"Plugin {owner}: a rota {route} devolveu um link simbólico, não o arquivo.")
+        raise ProviderError(f"Plugin {owner}: the route {route} returned a symbolic link, not the file.")
     real = path.resolve()
     if not real.is_relative_to(root) or not strict_is_file(real):
-        raise ProviderError(f"Plugin {owner}: a rota {route} devolveu um arquivo fora da pasta de trabalho.")
+        raise ProviderError(f"Plugin {owner}: the route {route} returned a file outside the working folder.")
     stat = real.stat()
     if stat.st_nlink != 1:
         raise ProviderError(
-            f"Plugin {owner}: a rota {route} devolveu um hardlink; copie o arquivo para a pasta de trabalho."
+            f"Plugin {owner}: the route {route} returned a hardlink; copy the file to the working folder."
         )
     size = stat.st_size
     if not size:
-        raise ProviderError(f"Plugin {owner}: a rota {route} devolveu um arquivo vazio.")
+        raise ProviderError(f"Plugin {owner}: the route {route} returned an empty file.")
     if size > ROUTE_MAX_BYTES:
         raise ProviderError(
-            f"Plugin {owner}: a rota {route} devolveu {size / (1024 * 1024):.1f} MB; "
-            f"o teto é {ROUTE_MAX_BYTES // (1024 * 1024)} MB."
+            f"Plugin {owner}: the route {route} returned {size / (1024 * 1024):.1f} MB; "
+            f"the limit is {ROUTE_MAX_BYTES // (1024 * 1024)} MB."
         )
     try:
         probe(real)
     except PrerequisiteError:
         raise  # ffprobe ausente é da instalação (saída 4), não culpa do plugin
     except ValueError as exc:
-        raise ProviderError(f"Plugin {owner}: a rota {route} devolveu algo que não é vídeo nem imagem.") from exc
+        raise ProviderError(
+            f"Plugin {owner}: the route {route} returned something that is not a video or an image."
+        ) from exc
     return real
 
 
@@ -392,21 +394,21 @@ def _reuse_fetched(cache, candidate):
 def route_consumed_message(candidate, consumed_at):
     """Frase para uma licença já consumida cujo arquivo sumiu do cache: nunca roda a rota de novo."""
     return (
-        f"A licença da fonte {candidate.get('provider')} para {candidate.get('id')} já foi consumida em "
-        f"{consumed_at}, e o arquivo licenciado não está mais no cache privado do projeto "
-        "(.getbrolls-sources/). Não rodei a rota de novo: isso consumiria outra licença ou cota. "
-        "Restaure a pasta .getbrolls-sources/ do projeto; ou, se a pessoa confirmar uma nova aquisição, "
-        f"rode `fetch --candidate {candidate_arg(candidate)} --reacquire`."
+        f"The license of the source {candidate.get('provider')} for {candidate.get('id')} was already consumed at "
+        f"{consumed_at}, and the licensed file is no longer in the project's private cache "
+        "(.getbrolls-sources/). The route was not run again: that would consume another license or quota. "
+        "Restore the project's .getbrolls-sources/ folder. Or, if the person confirms a new acquisition, "
+        f"run `fetch --candidate {candidate_arg(candidate)} --reacquire`."
     )
 
 
 def route_started_message(candidate, started_at):
     """Frase para uma rota de `fetch` que começou e não deixou o arquivo no cache: nunca roda de novo sozinha."""
     return (
-        f"A rota da fonte {candidate.get('provider')} para {candidate.get('id')} começou em {started_at} "
-        "e o arquivo não chegou ao cache privado do projeto: o comando foi interrompido, ou o core recusou "
-        "o que a rota devolveu. A licença ou a cota pode já ter sido consumida, então não rodei a rota de novo. "
-        f"Se a pessoa confirmar uma nova aquisição, rode `fetch --candidate {candidate_arg(candidate)} --reacquire`."
+        f"The route of the source {candidate.get('provider')} for {candidate.get('id')} started at {started_at} "
+        "and the file did not reach the project's private cache: the command was interrupted, or the core refused "
+        "what the route returned. The license or quota may already have been consumed, so the route was not run again. "
+        f"If the person confirms a new acquisition, run `fetch --candidate {candidate_arg(candidate)} --reacquire`."
     )
 
 
@@ -496,7 +498,7 @@ def fetch_routed_source(ledger, candidate, reacquire=False):  # pylint: disable=
             effects.replace(routed.path, final)
             final.chmod(0o600)
         elif digest(final) != sha:
-            raise ValueError("Cache de mídia inconsistente; não foi sobrescrito.")
+            raise ValueError("The media cache is inconsistent; it was not overwritten.")
         plugin, license_text = routed.plugin, routed.license
     index = _load_index(cache)
     entries = index.setdefault(candidate["id"] + FETCH_INDEX_SUFFIX, [])
@@ -555,7 +557,7 @@ def _move_into_cache(cache, candidate_id, target, sha, suffix):
         logs.event(
             log, logging.WARNING, "source_cache", candidate=candidate_id, result="stale", reason="digest_mismatch"
         )
-        raise ValueError("Cache de mídia inconsistente; não foi sobrescrito.")
+        raise ValueError("The media cache is inconsistent; it was not overwritten.")
     return final
 
 
@@ -590,7 +592,7 @@ def _direct_download(candidate, refresh):
         fresh = refresh_candidate(candidate) or {}
         url = fresh.get("media_url") or url
     if not url:
-        raise ValueError("Arquivo do provedor não está mais disponível.")
+        raise ValueError("The file is no longer available at the source.")
     return fresh if fresh.get("media_url") else {"media_url": url}
 
 
@@ -661,7 +663,7 @@ def prepare_image_source(ledger, candidate, *, stage="preview"):
     # lenient: working copy: one it cannot read is materialized again, which raises on a locked folder
     if path and Path(path).is_file():
         if digest(path) != c["local_sha256"]:
-            raise ValueError("Fonte de trabalho alterada; importe novamente antes de revisar.")
+            raise ValueError("The working media changed; import it again before you review.")
         return
     final = cache_direct_media(ledger, c, stage=stage)
     info = probe(final)
@@ -678,7 +680,7 @@ def _ready_locally(candidate, start, end):
     if not (path and Path(path).is_file()):
         return False
     if digest(path) != candidate["local_sha256"]:
-        raise ValueError("Fonte de trabalho alterada; importe novamente antes de revisar.")
+        raise ValueError("The working media changed; import it again before you review.")
     offset = candidate.get("local_start_s", 0)
     duration = candidate.get("local_duration_s")
     return duration is not None and start >= offset and end <= offset + duration + 0.05
@@ -720,7 +722,7 @@ def _acquire(candidate, target, span, route_stack, source):
 
         fresh = refresh(candidate)
         if not fresh.get("media_url"):
-            raise ValueError("Arquivo do provedor não está mais disponível.")
+            raise ValueError("The file is no longer available at the source.")
         download_rendition(fresh, target)
         return target, _cached_suffix(candidate, target), 0
     if route_name(candidate) is not None:
@@ -728,7 +730,7 @@ def _acquire(candidate, target, span, route_stack, source):
         # o resto — ffprobe, sha256, cache, índice — segue igual às outras fontes.
         ledger, stage = source
         return route_stack.enter_context(plugin_source(ledger, candidate, stage)).path, ".mp4", 0
-    raise ValueError(f"Esta fonte requer importação do original local (method={method!r}).")
+    raise ValueError(f"This source needs the local original to be imported (method={method!r}).")
 
 
 def _refuse_a_longer_segment(info, span):
@@ -736,7 +738,7 @@ def _refuse_a_longer_segment(info, span):
     from .http import ProviderError
 
     if info["duration_s"] - (span[1] - span[0]) > max(0.25, 2 / (info["fps"] or 10)):
-        raise ProviderError("O trecho social não corresponde ao intervalo solicitado.")
+        raise ProviderError("The downloaded video does not match the requested range.")
 
 
 def _acquire_into_cache(cache, candidate, span, tolerant, source):
@@ -750,7 +752,7 @@ def _acquire_into_cache(cache, candidate, span, tolerant, source):
         target, suffix, offset = _acquire(candidate, Path(work) / "source.mp4", span, route_stack, source)
         info = probe(target)
         if span[1] - offset > info["duration_s"] + 0.1 and not tolerant:
-            raise ValueError("Original não contém o intervalo solicitado.")
+            raise ValueError("The original does not contain the requested range.")
         if not tolerant and candidate["acquisition"].get("method") == "yt-dlp":
             _refuse_a_longer_segment(info, span)
         sha = digest(target)

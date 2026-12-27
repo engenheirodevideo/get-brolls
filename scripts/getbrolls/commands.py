@@ -95,7 +95,7 @@ def _rules_block(text):
     """O único bloco ```json de um RULES.md: (texto cru, dados)."""
     blocks = re.findall(r"```json\s*\n(.*?)\n```", text, re.DOTALL)
     if len(blocks) != 1:
-        raise ValueError("Modelo de RULES.md precisa de exatamente um bloco JSON.")
+        raise ValueError("RULES.md must have exactly one ```json block.")
     return blocks[0], json.loads(blocks[0])
 
 
@@ -103,11 +103,11 @@ def _missing_copyright(video_format):
     """Recusa de `init-rules --force` num RULES.md sem `copyright`, com o comando pronto."""
     shown = f" --format {video_format}" if video_format else ""
     return (
-        'Este RULES.md não tem o bloco "copyright", e todo RULES.md de projeto precisa dele: '
-        "o do RULES.md global não vale aqui. Nada foi gravado. Escolha o modo junto: "
-        f"`init-rules --force --mode per_item_evidence{shown} --project PROJETO` (você confere "
-        'fonte por fonte) ou `--mode user_declaration --responsible "SEU NOME" --declaration "..."` '
-        "(você assume a responsabilidade)."
+        'This RULES.md does not have the "copyright" block, and every project RULES.md needs it: '
+        "the one in the global RULES.md does not count here. Nothing was written. Choose the mode in the same command: "
+        f"`init-rules --force --mode per_item_evidence{shown} --project PROJECT` (you check "
+        'source by source) or `--mode user_declaration --responsible "YOUR NAME" --declaration "..."` '
+        "(you take responsibility)."
     )
 
 
@@ -139,7 +139,7 @@ def rules_from_flags(  # noqa: PLR0913, PLR0917 - one parameter per init-rules f
         if rights["mode"] == "user_declaration" and not (
             (rights.get("responsible_person") or "").strip() and (rights.get("declaration") or "").strip()
         ):
-            raise ValueError("Modo user_declaration exige --responsible NOME e --declaration TEXTO.")
+            raise ValueError("The user_declaration mode needs --responsible NAME and --declaration TEXT.")
     if not isinstance(data.get("copyright"), dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
             _missing_copyright(video_format)
@@ -156,7 +156,7 @@ def library_command(args):
 
     if args.command == "library":
         if not 1 <= args.limit <= 20:  # noqa: PLR2004 - matches the "--limit entre 1 e 20" message below
-            raise ValueError("Use --limit entre 1 e 20.")
+            raise ValueError("Use a --limit from 1 to 20.")
         return library.search(args.search, limit=args.limit, project=args.project)
     given = [
         flag
@@ -169,8 +169,8 @@ def library_command(args):
     ]
     if len(given) != 1:
         raise ValueError(
-            "Diga o que aprender, uma coisa por vez: --query (com --provider e "
-            '--outcome), --preference "frase" ou --from-candidate ID.'
+            "Say what to learn, one thing at a time: --query (with --provider and "
+            '--outcome), --preference "sentence" or --from-candidate ID.'
         )
     if args.query:
         return library.learn_query(args.query, args.provider, args.outcome, note=args.note, project=args.project)
@@ -275,11 +275,11 @@ def _execute_init_rules(args):
     has_flags = bool(args.mode or args.responsible or args.declaration or video_format)
     if _paths.strict_exists(dest) and not args.force:
         raise ValueError(
-            "RULES.md já existe; edite sem sobrescrever suas regras. "
-            "Use --force com --mode/--responsible/--declaration/--format para regravar só o bloco JSON."
+            "RULES.md already exists; edit it without overwriting your rules. "
+            "Use --force with --mode/--responsible/--declaration/--format to rewrite only the JSON block."
         )
     if args.force and not has_flags:
-        raise ValueError("--force só regrava o bloco JSON: informe --mode, --responsible, --declaration ou --format.")
+        raise ValueError("--force only rewrites the JSON block: give --mode, --responsible, --declaration or --format.")
     template = _paths.data_path("docs", "RULES.md")
     if has_flags:
         from getbrolls.brief import read_utf8
@@ -315,7 +315,7 @@ def _execute_status_or_queue(cmd, args):
         if not _paths.strict_is_dir(project / "brolls"):
             # A pasta como a pessoa a digitou: resolvida, um link no caminho mudaria a grafia.
             typed = getattr(args, "project_typed", None) or args.project
-            raise ValueError(f"Projeto não encontrado em {typed}; nenhum arquivo foi criado.")
+            raise ValueError(f"Project not found at {typed}; no file was created.")
         rules = None
         rules_error = None
         try:
@@ -334,9 +334,10 @@ def _execute_status_or_queue(cmd, args):
             # Handing out an item paces the next request: with the rules unreadable, the faster default
             # pacing would be a silent loosening. An absent RULES.md is not an error (load_rules reads defaults).
             raise ValueError(
-                f"RULES.md inválido; `queue next` não entrega item sem o ritmo dele: {labels.reason(exc)}"
+                "RULES.md is not valid; `queue next` does not hand out an item without its pacing: "
+                f"{labels.reason(exc)}"
             ) from exc
-        record_warning("RULES_UNAVAILABLE", f"RULES.md ignorado para o ritmo: {labels.reason(exc)}")
+        record_warning("RULES_UNAVAILABLE", f"RULES.md was ignored for the pacing: {labels.reason(exc)}")
     return queue_execute(args, rules)
 
 
@@ -350,15 +351,18 @@ def _execute_init_brief(args):
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
     if _paths.strict_exists(dest):
         raise ValueError(
-            f"{labels.shown(dest)} já existe; edite o plano deste vídeo sem sobrescrever o que "
-            "você já respondeu. Rode `brief --validate --project PROJETO` para conferi-lo."
+            f"{labels.shown(dest)} already exists; edit the plan of this video without overwriting what "
+            "you already answered. Run `brief --validate --project PROJECT` to check it."
         )
     template = _paths.data_path("docs", "BRIEF.md")
     from getbrolls.roteiro_frontmatter import is_roteiro, roteiro_format
 
     if not is_roteiro(args.project):
         effects.copy_file(template, dest)
-        return {"brief": str(dest), "summary": {"line": "BRIEF.md criado do modelo: preencha o plano e os beats."}}
+        return {
+            "brief": str(dest),
+            "summary": {"line": "Created BRIEF.md from the template: fill in the plan and the beats."},
+        }
     # Com ROTEIRO.md do getbrolls, os beats nascem do sync e o formato é o do roteiro:
     # nada de beat de exemplo, nem "native" contra um roteiro em 9:16.
     text = template.read_text(encoding="utf-8")
@@ -369,13 +373,13 @@ def _execute_init_brief(args):
         data["video"]["delivery"]["format"] = video_format
     data["beats"] = []
     effects.write_text(dest, text.replace(block, json.dumps(data, ensure_ascii=False, indent=2), 1), encoding="utf-8")
-    shown = f'"{video_format}"' if video_format else "o do modelo"
+    shown = f'"{video_format}" from ROTEIRO.md' if video_format else "of the template"
     return {
         "brief": str(dest),
         "summary": {
             "line": (
-                f"BRIEF.md criado com o formato {shown} do ROTEIRO.md e sem beats: eles nascem do "
-                "roteiro --action sync, depois da revisão."
+                f"Created BRIEF.md with the format {shown} and no beats: the beats come from "
+                "roteiro --action sync, after the review."
             )
         },
     }
@@ -473,7 +477,7 @@ def _execute_verify(args, rules, ledger):
     except (ValueError, OSError) as exc:
         record_warning(
             "DELIVERY_LINK_FAILED",
-            f"Os arquivos estão íntegros, mas não consegui refazer entrega/: {labels.reason(exc)}",
+            f"The files are intact, but entrega/ could not be rebuilt: {labels.reason(exc)}",
         )
     return {"verified": checked, "count": len(checked)}
 

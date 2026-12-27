@@ -832,7 +832,7 @@ class EverySchemaIsWellFormed(unittest.TestCase):
     def test_the_versioning_helpers_still_take_the_number_from_the_caller(self):
         self.assertEqual(2, versioning.read_version({"schema_version": 2}, "x", supported=schemas.version("queue")))
         self.assertEqual({"schema_version": 2}, versioning.stamp({}, schemas.version("queue")))
-        with self.assertRaisesRegex(ValueError, "mais nova"):
+        with self.assertRaisesRegex(ValueError, "newer version"):
             versioning.read_version({"schema_version": 3}, "x", supported=schemas.version("queue"))
 
 

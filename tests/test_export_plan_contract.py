@@ -125,7 +125,7 @@ class PublishedSchemaTests(unittest.TestCase):
         for where in LEVELS:
             with self.subTest(where=where):
                 found = errors(_with_extra(where), strict())
-                self.assertTrue(any("campo_futuro: campo não previsto" in item for item in found), found)
+                self.assertTrue(any("campo_futuro: field not defined" in item for item in found), found)
 
 
 class MetaReservationTests(unittest.TestCase):
@@ -255,7 +255,7 @@ class CheckExporterGuardTests(unittest.TestCase):
             spec = ExporterSpec("demo_html", "Exporta", lambda plan, options, files=files: ExportResult(files))
             with self.subTest(name=name), self.assertRaises(AssertionError) as caught:
                 testing.check_exporter(spec)
-            self.assertIn("nome reservado do getbrolls", str(caught.exception))
+            self.assertIn("name reserved by getbrolls", str(caught.exception))
 
     def test_a_missing_example_plan_is_a_clear_error(self):
 
@@ -266,7 +266,7 @@ class CheckExporterGuardTests(unittest.TestCase):
             self.assertRaises(ValueError) as caught,
         ):
             sample_plan()
-        self.assertIn("plano de exemplo", str(caught.exception))
+        self.assertIn("sample plan", str(caught.exception))
         self.assertIn("examples/plans/sumiu.plan.json", str(caught.exception))
 
     def test_an_unreadable_example_plan_names_the_package_and_how_to_reinstall_it(self):
@@ -280,7 +280,7 @@ class CheckExporterGuardTests(unittest.TestCase):
             ):
                 sample_plan()
         message = str(caught.exception)
-        self.assertIn("do getbrolls", message)
+        self.assertIn("of getbrolls", message)
         self.assertIn(_paths.REINSTALL_COMMAND, message)
         self.assertIn(_paths.DATA_REINSTALL, message)
         # O repositório se chama get-brolls; a prosa e o comando de instalação dizem "getbrolls".
@@ -303,17 +303,17 @@ class EvolutionDocTests(unittest.TestCase):
         return namespace
 
     def test_the_doc_example_refuses_an_unknown_export_version(self):
-        exporta = self.doc_exporter(0)["exporta"]
+        export_plan = self.doc_exporter(0)["export_plan"]
         self.assertEqual([], errors(sample_plan(), strict()))
-        testing.check_exporter(ExporterSpec("demo_html", "Exporta", exporta))
+        testing.check_exporter(ExporterSpec("demo_html", "Exporta", export_plan))
         with self.assertRaises(PluginError) as caught:
-            exporta({**sample_plan(), "export_version": 3}, {"args": {}})
+            export_plan({**sample_plan(), "export_version": 3}, {"args": {}})
         self.assertIn("export_version 3 is not supported", str(caught.exception))
 
     def test_the_second_doc_example_registers_under_the_manifest_id(self):
         """O segundo exemplo ('Com mídia') roda como está — dentro de `def register(api):`, sem
-        `NameError` — e registra um nome igual ao `id` do plugin do tutorial (`meu_exporter`) ou
-        começando por `meu_exporter_`, como a regra do manifesto exige (teste cego do exemplo do
+        `NameError` — e registra um nome igual ao `id` do plugin do tutorial (`my_exporter`) ou
+        começando por `my_exporter_`, como a regra do manifesto exige (teste cego do exemplo do
         manifesto: o exemplo antigo chamava `api.exporter(...)` solto, fora de `register`, e com
         um nome que violava essa regra)."""
         namespace = self.doc_exporter(1)
@@ -327,9 +327,9 @@ class EvolutionDocTests(unittest.TestCase):
 
         namespace["register"](FakeApi())
         self.assertEqual(1, len(registered))
-        name, exporta = registered[0]
-        self.assertTrue(name == "meu_exporter" or name.startswith("meu_exporter_"), name)
-        result = exporta(sample_plan(), {"args": {}})
+        name, export_plan = registered[0]
+        self.assertTrue(name == "my_exporter" or name.startswith("my_exporter_"), name)
+        result = export_plan(sample_plan(), {"args": {}})
         self.assertIsInstance(result, ExportResult)
 
     def test_sdk_doc_states_the_policy(self):

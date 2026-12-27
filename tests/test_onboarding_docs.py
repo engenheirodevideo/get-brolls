@@ -324,7 +324,7 @@ class DocsTableTests(unittest.TestCase):
 class ReinstallTests(unittest.TestCase):
     def test_reinstall_follows_the_pinned_routes(self):
         for name, heading, new_version in (
-            ("docs/MANUAL.md", "\n## Reinstall\n", "new version"),
+            ("docs/MANUAL.md", "\n## Reinstall\n", r"(?i)\bnew(?:er)?\s+version\b"),
             ("docs/MANUAL.pt-BR.md", "\n## Reinstalar\n", "versão nova"),
         ):
             manual = _read(name)
@@ -332,7 +332,7 @@ class ReinstallTests(unittest.TestCase):
             section = section[: section.index("\n---")]
             self.assertNotIn("git pull", section, name)
             self.assertNotIn("/plugin update", section, name)
-            self.assertNotIn(new_version, section, name)
+            self.assertNotRegex(section, new_version, name)
             tag = f"v{__version__}"
             self.assertIn(f"git clone --branch {tag} --depth 1", section, name)
             self.assertIn(f"/plugin marketplace add engenheirodevideo/get-brolls#{tag}", section, name)

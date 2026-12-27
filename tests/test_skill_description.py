@@ -24,6 +24,11 @@ PHRASES = [
     ("preciso de inserts pra cobrir o corte", "inserts"),
     ("baixa um stock video de café", "stock video"),
     ("pega umas screen grabs da matéria", "screen grabs"),
+    ("collect some b-roll for the new video", "b-roll"),
+    ("I need supporting footage for this lesson", "supporting footage"),
+    ("find me a clip of the CEO talking about chips", "a clip of X talking about Y"),
+    ("get a screenshot of a website for the intro", "a screenshot of a website"),
+    ("grab images of the news story", "a news story"),
 ]
 
 # O limite também é gatilho: sem ele a skill é chamada para editar o vídeo. A partir
@@ -31,7 +36,8 @@ PHRASES = [
 # dizer "não monta": só que ela nunca renderiza nem edita o vídeo final.
 BOUNDARY = "Does not render or edit the finished video"
 BOUNDARY_PT = "Não renderiza nem edita o vídeo final."
-ROTEIRO_TRIGGER = "roteiros de reels"
+ROTEIRO_TRIGGERS = ("roteiros de reels", "writes and organizes reels scripts")
+EXPORT_TRIGGERS = ("exporta o projeto", "exports the project")
 
 
 def description(path):
@@ -64,9 +70,9 @@ class DescriptionTriggerTests(unittest.TestCase):
         novo não pode apagar o outro."""
         for path in SKILLS:
             text = description(path).lower()
-            self.assertIn(ROTEIRO_TRIGGER, text)
-            self.assertIn("exporta o projeto", text)
-            self.assertNotIn("via plugin (hyperframes)", text)  # a entrega ao HyperFrames chega pela ponte oficial
+            for trigger in (*ROTEIRO_TRIGGERS, *EXPORT_TRIGGERS):
+                self.assertIn(trigger, text)
+            self.assertNotRegex(text, r"plugins? \(hyperframes\)")  # a entrega ao HyperFrames chega pela ponte oficial
             self.assertIn("b-roll", text)
 
     def test_descriptions_match_between_root_and_mirror(self):

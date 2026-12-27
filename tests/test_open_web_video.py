@@ -146,7 +146,7 @@ class DirectVideoRouteTests(unittest.TestCase):
         private = [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("10.0.0.5", 443))]
         with (
             patch.object(socket, "getaddrinfo", return_value=private),
-            self.assertRaisesRegex(ProviderError, "rede privada ou local"),
+            self.assertRaisesRegex(ProviderError, "private or local network"),
         ):
             providers.resolve("https://interno.example/a.m3u8")
 
@@ -158,7 +158,7 @@ class DirectVideoRouteTests(unittest.TestCase):
         self.assertTrue(caps["embedded_player"]["resolve_url"])
         self.assertFalse(caps["embedded_player"]["search"])
         self.assertIn("yt-dlp", caps["embedded_player"]["transport"])
-        with self.assertRaisesRegex(ProviderError, "Busca indisponível"):
+        with self.assertRaisesRegex(ProviderError, "This source has no search"):
             providers.search("direct_stream", "aula", 1)
 
 
@@ -213,7 +213,7 @@ class EmbeddedPlayerReaderTests(unittest.TestCase):
     def test_page_without_a_player_tells_how_to_find_the_direct_link(self):
         msg, calls = self.refusal_with({PAGE: "<html><body><video src='blob:x'></video></body></html>"})
         self.assertEqual(1, len(calls))
-        self.assertIn("Fonte de URL não suportada", msg)
+        self.assertIn("Unsupported URL source", msg)
         self.assertIn(".m3u8", msg)
         self.assertIn(".mp4", msg)
         self.assertIn("DevTools", msg)
@@ -222,11 +222,11 @@ class EmbeddedPlayerReaderTests(unittest.TestCase):
 
     def test_an_unreachable_page_keeps_the_refusal_and_the_hint(self):
         def unreachable(url, max_bytes, allowed_hosts=None):
-            raise ProviderError("Falha ao resolver provedor")
+            raise ProviderError("Could not resolve the address of the source")
 
         with patch.object(web_text, "get_text", side_effect=unreachable), self.assertRaises(ProviderError) as caught:
             providers.resolve(PAGE)
-        self.assertIn("Fonte de URL não suportada", str(caught.exception))
+        self.assertIn("Unsupported URL source", str(caught.exception))
         self.assertIn("DevTools", str(caught.exception))
 
     def test_the_log_line_names_only_the_host(self):
@@ -254,7 +254,7 @@ class EmbeddedPlayerReaderTests(unittest.TestCase):
         ):
             providers.resolve(PAGE)
         self.assertIn("reason=drm", "\n".join(cm.output))
-        self.assertIn("não contorna", str(caught.exception))
+        self.assertIn("does not get around", str(caught.exception))
         route = caught.exception.suggested_route
         self.assertEqual("drm", route["kind"])
         self.assertIsNone(route["next_command"])
@@ -329,12 +329,12 @@ class GetTextTransportTests(unittest.TestCase):
 
     def test_a_body_over_the_cap_is_refused(self):
         self.exercise([b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + b"x" * 2048])
-        with self.assertRaisesRegex(ProviderError, "limite"):
+        with self.assertRaisesRegex(ProviderError, "over the read limit"):
             web_text.get_text("https://pagina.example/grande", 1024)
 
     def test_a_declared_length_over_the_cap_is_refused_before_reading(self):
         self.exercise([response(b"x" * 2048)])
-        with self.assertRaisesRegex(ProviderError, "limite"):
+        with self.assertRaisesRegex(ProviderError, "over the read limit"):
             web_text.get_text("https://pagina.example/grande", 1024)
 
     def test_redirect_to_a_private_ip_is_refused_without_connecting(self):
@@ -348,7 +348,7 @@ class GetTextTransportTests(unittest.TestCase):
             [response(b"", "301 Moved", ["Location: https://interno.example/x"])],
             answers={"interno.example": "10.0.0.7"},
         )
-        with self.assertRaisesRegex(ProviderError, "Destino de rede"):
+        with self.assertRaisesRegex(ProviderError, "Network destination"):
             web_text.get_text("https://pagina.example/curto", 1024)
         self.assertEqual([(PUBLIC_IP, 443)], wire["connections"])
         self.assertEqual(["pagina.example", "interno.example"], wire["lookups"])
@@ -367,7 +367,7 @@ class GetTextTransportTests(unittest.TestCase):
 
     def test_a_redirect_outside_the_allowlist_is_refused(self):
         wire = self.exercise([response(b"", "302 Found", ["Location: https://outro.example/player.js"])])
-        with self.assertRaisesRegex(ProviderError, "fora"):
+        with self.assertRaisesRegex(ProviderError, "outside the ones allowed"):
             web_text.get_text(PLAYER_JS, 1024, allowed_hosts=(PLAYER_HOST,))
         self.assertEqual(1, len(wire["connections"]))
 
@@ -379,7 +379,7 @@ class GetTextTransportTests(unittest.TestCase):
     def test_too_many_redirects_are_refused(self):
         hop = response(b"", "302 Found", ["Location: /de-novo"])
         self.exercise([hop] * 10)
-        with self.assertRaisesRegex(ProviderError, "redirecionamentos"):
+        with self.assertRaisesRegex(ProviderError, "redirects"):
             web_text.get_text("https://pagina.example/curto", 1024)
 
     def test_an_http_error_names_the_status(self):
@@ -391,7 +391,7 @@ class GetTextTransportTests(unittest.TestCase):
         self.exercise([b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + b"x" * 4096])
         with (
             patch.object(page_video, "PAGE_MAX_BYTES", 1024),
-            self.assertRaisesRegex(ProviderError, "Fonte de URL não suportada"),
+            self.assertRaisesRegex(ProviderError, "Unsupported URL source"),
         ):
             providers.resolve("https://pagina.example/grande")
 
@@ -530,7 +530,7 @@ class QueueDoesNotOpenPagesTests(unittest.TestCase):
     def test_queue_add_refuses_an_unknown_page_without_reading_it(self):
         with (
             patch.object(web_text, "get_text", side_effect=AssertionError("a fila não abre página")),
-            self.assertRaisesRegex(ValueError, "Fonte de URL não suportada"),
+            self.assertRaisesRegex(ValueError, "Unsupported URL source"),
         ):
             queue.add(queue.empty_state(), "instagram", [PAGE])
 
@@ -652,7 +652,7 @@ class StreamCheckTests(unittest.TestCase):
             with self.subTest(line=line):
                 body = MEDIA_PLAYLIST.replace("seg0.ts", line)
                 msg, _ = self.refusal_with({STREAM: body})
-                self.assertIn("rede", msg)
+                self.assertIn("outside the public internet", msg)
 
     def test_key_map_and_rendition_uris_are_checked_too(self):
         for old, new in (
@@ -662,16 +662,16 @@ class StreamCheckTests(unittest.TestCase):
         ):
             with self.subTest(new=new):
                 msg, _ = self.refusal_with({STREAM: MEDIA_PLAYLIST.replace(old, new)})
-                self.assertIn("rede", msg)
+                self.assertIn("outside the public internet", msg)
         master = MASTER_PLAYLIST.replace('URI="audio/index.m3u8"', 'URI="http://10.0.0.1/audio.m3u8"')
         msg, calls = self.refusal_with({STREAM: master})
-        self.assertIn("rede", msg)
+        self.assertIn("outside the public internet", msg)
         self.assertEqual([STREAM], [c["url"] for c in calls])
 
     def test_a_segment_host_that_resolves_private_is_refused(self):
         self.dns.side_effect = dns_by_host({"cdn2.videos.example"})
         msg, _ = self.refusal_with({STREAM: MEDIA_PLAYLIST})
-        self.assertIn("rede", msg)
+        self.assertIn("outside the public internet", msg)
 
     def test_a_hostile_variant_is_refused(self):
         hostile = MEDIA_PLAYLIST.replace("seg0.ts", "http://127.0.0.1:18082/internal/admin/action.ts")
@@ -682,7 +682,7 @@ class StreamCheckTests(unittest.TestCase):
             "https://videos.example/curso/360/index.m3u8": MEDIA_PLAYLIST,
         }
         msg, _ = self.refusal_with(pages)
-        self.assertIn("rede", msg)
+        self.assertIn("outside the public internet", msg)
 
     def test_a_variant_that_is_itself_a_master_is_refused(self):
         pages = {
@@ -692,14 +692,14 @@ class StreamCheckTests(unittest.TestCase):
             "https://videos.example/curso/360/index.m3u8": MEDIA_PLAYLIST,
         }
         msg, _ = self.refusal_with(pages)
-        self.assertIn("variante", msg)
+        self.assertIn("another playlist of variants", msg)
 
     def test_too_many_variants_or_hosts_are_refused_without_reading_them(self):
         lines = ["#EXTM3U"]
         for n in range(stream_check.VARIANT_LIMIT + 1):
             lines += ["#EXT-X-STREAM-INF:BANDWIDTH=1", f"v{n}/index.m3u8"]
         msg, calls = self.refusal_with({STREAM: "\n".join(lines)})
-        self.assertIn("variantes", msg)
+        self.assertIn(f"more than {stream_check.VARIANT_LIMIT} variants", msg)
         self.assertEqual(1, len(calls))
         segments = ["#EXTM3U"] + [f"#EXTINF:1,\nhttps://h{n}.example/s.ts" for n in range(stream_check.HOST_LIMIT + 1)]
         msg, _ = self.refusal_with({STREAM: "\n".join(segments)})
@@ -721,7 +721,7 @@ class StreamCheckTests(unittest.TestCase):
                 body = MEDIA_PLAYLIST.replace("#EXT-X-TARGETDURATION:6", key + "\n#EXT-X-TARGETDURATION:6")
                 msg, _ = self.refusal_with({STREAM: body})
                 self.assertIn("DRM", msg)
-                self.assertIn("não contorna", msg)
+                self.assertIn("does not get around", msg)
 
     def test_aes_128_and_keys_without_a_cdm_format_are_attempted(self):
         for key in (
@@ -737,7 +737,7 @@ class StreamCheckTests(unittest.TestCase):
 
     def test_an_unreadable_playlist_says_what_to_do(self):
         def unreadable(url, max_bytes, allowed_hosts=None, *, encoding=None):
-            raise ProviderError("A página respondeu HTTP 403")
+            raise ProviderError("The page answered HTTP 403")
 
         with patch.object(web_text, "get_text", side_effect=unreadable), self.assertRaises(ProviderError) as caught:
             stream_check.vet(STREAM)
@@ -834,7 +834,7 @@ class YtDlpGetsOnlyVettedStreamsTests(unittest.TestCase):
                 patch.object(socket, "getaddrinfo", side_effect=public_dns),
                 patch.object(web_text, "get_text", side_effect=get_text),
                 patch.object(social, "run", side_effect=AssertionError("yt-dlp não roda")),
-                self.assertRaisesRegex(ProviderError, "rede"),
+                self.assertRaisesRegex(ProviderError, "outside the public internet"),
             ):
                 call()
 
@@ -928,7 +928,10 @@ class GetTextDeadlineAndPeekTests(unittest.TestCase):
 
     def test_a_slow_body_past_the_total_deadline_is_refused(self):
         wire = self.exercise([response(b"x" * (3 * web_text.TEXT_CHUNK))])
-        with patch.object(web_text, "TEXT_DEADLINE_S", 0), self.assertRaisesRegex(ProviderError, "prazo"):
+        with (
+            patch.object(web_text, "TEXT_DEADLINE_S", 0),
+            self.assertRaisesRegex(ProviderError, "within the time limit"),
+        ):
             web_text.get_text("https://pagina.example/lenta", 4 * web_text.TEXT_CHUNK)
         self.assertEqual([socket.SHUT_RDWR], wire["shutdowns"])
 
@@ -957,7 +960,7 @@ class GetTextDeadlineAndPeekTests(unittest.TestCase):
             [response(b"", "302 Found", ["Location: https://interno.example/a.mp4"])],
             answers={"interno.example": "10.0.0.7"},
         )
-        with self.assertRaisesRegex(ProviderError, "Destino de rede"):
+        with self.assertRaisesRegex(ProviderError, "Network destination"):
             web_text.peek("https://videos.example/a.mp4", 64)
         self.assertEqual(1, len(wire["connections"]))
 

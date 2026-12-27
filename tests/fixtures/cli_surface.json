@@ -1,7 +1,7 @@
 {
   "subcommands": {
     "analysis": {
-      "help": "Registrar mídias do projeto em analysis/ (id por conteúdo) e listar ou conferir os arquivos de análise",
+      "help": "Register the project's media in analysis/ (id from the content) and list or check the analysis files",
       "options": [
         {
           "action": "_HelpAction",
@@ -33,7 +33,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -49,7 +49,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "list: mídias registradas; check: confere os arquivos de analysis/; register: calcula o id por conteúdo e grava media.json (list e check só leem)",
+          "help": "list: registered media; check: check the files of analysis/; register: calculate the id from the content and write media.json (list and check only read)",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -61,7 +61,7 @@
           "choices": null,
           "default": null,
           "dest": "path",
-          "help": "Mídia a registrar, relativa ao projeto, com / (ex.: aroll/c01.mp4) (register)",
+          "help": "Media to register, as a path relative to the project, with / (example: aroll/c01.mp4) (register)",
           "nargs": null,
           "option_strings": [
             "--path"
@@ -83,7 +83,7 @@
           ],
           "default": null,
           "dest": "role",
-          "help": "Papel da mídia (register); sem ele, vem da pasta: aroll/, broll/, assets/musica/, assets/sfx/",
+          "help": "Role of the media (register); without it, the folder gives it: aroll/, broll/, assets/musica/, assets/sfx/",
           "nargs": null,
           "option_strings": [
             "--role"
@@ -93,7 +93,7 @@
       ]
     },
     "approve": {
-      "help": "Registrar aprovação humana já recebida para o intervalo atual",
+      "help": "Record a human approval already received for the current range",
       "options": [
         {
           "action": "_HelpAction",
@@ -125,7 +125,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -137,7 +137,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -149,7 +149,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato a aprovar; repita a flag para aprovar vários (ou use --all)",
+          "help": "Id of the candidate to approve; repeat the flag to approve several (or use --all)",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -161,7 +161,7 @@
           "choices": null,
           "default": null,
           "dest": "start",
-          "help": "Início do trecho na origem, em segundos",
+          "help": "Start of the range in the source, in seconds",
           "nargs": null,
           "option_strings": [
             "--start"
@@ -173,7 +173,7 @@
           "choices": null,
           "default": null,
           "dest": "end",
-          "help": "Fim do trecho na origem, em segundos",
+          "help": "End of the range in the source, in seconds",
           "nargs": null,
           "option_strings": [
             "--end"
@@ -185,7 +185,7 @@
           "choices": null,
           "default": null,
           "dest": "by",
-          "help": "Nome de quem já aprovou explicitamente o trecho",
+          "help": "Name of the person who already approved the shot explicitly",
           "nargs": null,
           "option_strings": [
             "--by"
@@ -197,7 +197,7 @@
           "choices": null,
           "default": false,
           "dest": "all",
-          "help": "Aplicar a mesma aprovação a todo candidato com prévia gerada e sem aprovação válida; use só quando todos eles foram mostrados à pessoa",
+          "help": "Apply the same approval to every candidate with a generated preview and no valid approval; use it only when all of them were shown to the person",
           "nargs": 0,
           "option_strings": [
             "--all"
@@ -212,7 +212,7 @@
           ],
           "default": "chat",
           "dest": "channel",
-          "help": "Por onde a decisão humana chegou; padrão chat",
+          "help": "How the human decision arrived; default chat",
           "nargs": null,
           "option_strings": [
             "--channel"
@@ -224,7 +224,7 @@
           "choices": null,
           "default": null,
           "dest": "statement",
-          "help": "Frase exata dita por quem aprovou, registrada literalmente",
+          "help": "The exact words of the person who approved, recorded literally",
           "nargs": null,
           "option_strings": [
             "--statement"
@@ -234,7 +234,7 @@
       ]
     },
     "assets": {
-      "help": "Listar componentes do projeto (marca, lettering, sfx, música, imagem, composições, A-ROLL) e resolver nomes",
+      "help": "List the project components (brand, titles, sfx, music, image, compositions, A-ROLL) and resolve names",
       "options": [
         {
           "action": "_HelpAction",
@@ -266,7 +266,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -281,7 +281,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "list: inventário; where: onde um nome resolve",
+          "help": "list: inventory; where: where a name resolves",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -301,7 +301,7 @@
           ],
           "default": null,
           "dest": "kind",
-          "help": "Tipo de componente",
+          "help": "Component type",
           "nargs": null,
           "option_strings": [
             "--kind"
@@ -313,7 +313,7 @@
           "choices": null,
           "default": null,
           "dest": "name",
-          "help": "Nome do componente, sem extensão (where)",
+          "help": "Component name, without the extension (where)",
           "nargs": null,
           "option_strings": [
             "--name"
@@ -323,7 +323,7 @@
       ]
     },
     "brief": {
-      "help": "Mostrar os beats do vídeo e o comando pronto de cada um",
+      "help": "Show the beats of the video and the command to run for each one",
       "options": [
         {
           "action": "_HelpAction",
@@ -355,7 +355,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -379,7 +379,7 @@
           "choices": null,
           "default": false,
           "dest": "validate",
-          "help": "Só conferir o BRIEF.md e dizer o que está errado, sem listar comandos",
+          "help": "Only check BRIEF.md and say what is wrong, without listing commands",
           "nargs": 0,
           "option_strings": [
             "--validate"
@@ -391,7 +391,7 @@
           "choices": null,
           "default": null,
           "dest": "beat",
-          "help": "Mostrar apenas este beat, pelo id gravado no BRIEF.md",
+          "help": "Show only this beat, by the id written in BRIEF.md",
           "nargs": null,
           "option_strings": [
             "--beat"
@@ -401,7 +401,7 @@
       ]
     },
     "browser-plan": {
-      "help": "Planejar a captura de uma página pelo navegador autorizado",
+      "help": "Plan the capture of a page through the authorized browser",
       "options": [
         {
           "action": "_HelpAction",
@@ -433,7 +433,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -445,7 +445,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -457,7 +457,7 @@
           "choices": null,
           "default": null,
           "dest": "url",
-          "help": "URL pública da página a capturar",
+          "help": "Public URL of the page to capture",
           "nargs": null,
           "option_strings": [
             "--url"
@@ -467,7 +467,7 @@
       ]
     },
     "capabilities": {
-      "help": "Descrever em JSON os comandos, flags, códigos de saída e comandos de plugin desta instalação (para agentes)",
+      "help": "Describe in JSON the commands, flags, exit codes and plugin commands of this installation (for agents)",
       "options": [
         {
           "action": "_HelpAction",
@@ -487,7 +487,7 @@
           "choices": null,
           "default": false,
           "dest": "json",
-          "help": "Aceito; a saída já é JSON (reservado para o modo humano)",
+          "help": "Accepted; the output is already JSON (reserved for the human mode)",
           "nargs": 0,
           "option_strings": [
             "--json"
@@ -497,7 +497,7 @@
       ]
     },
     "client": {
-      "help": "Registrar, listar, mostrar ou desregistrar pastas de cliente (prateleira em assets/, projetos/) no $GB_HOME/clients.json",
+      "help": "Register, list, show or unregister client folders (shelf in assets/, projetos/) in $GB_HOME/clients.json",
       "options": [
         {
           "action": "_HelpAction",
@@ -534,7 +534,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "add: cria (ou reaproveita) <root>/<slug>/ e registra; list/show: só leem o registro e o client.json; remove: desregistra, sem apagar a pasta",
+          "help": "add: create (or reuse) <root>/<slug>/ and register it; list/show: only read the registry and client.json; remove: unregister, without deleting the folder",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -546,7 +546,7 @@
           "choices": null,
           "default": null,
           "dest": "slug",
-          "help": "Slug do cliente: minúsculas, números e - (add/show/remove)",
+          "help": "Client slug: lowercase letters, numbers and - (add/show/remove)",
           "nargs": null,
           "option_strings": [
             "--slug"
@@ -558,7 +558,7 @@
           "choices": null,
           "default": null,
           "dest": "name",
-          "help": "Nome de exibição do cliente novo (add); sem ele, o slug",
+          "help": "Display name of the new client (add); without it, the slug",
           "nargs": null,
           "option_strings": [
             "--name"
@@ -570,7 +570,7 @@
           "choices": null,
           "default": null,
           "dest": "root",
-          "help": "Pasta existente, em caminho absoluto, onde nasce <root>/<slug>/ (add)",
+          "help": "Existing folder, as an absolute path, where <root>/<slug>/ is created (add)",
           "nargs": null,
           "option_strings": [
             "--root"
@@ -580,7 +580,7 @@
       ]
     },
     "deliver": {
-      "help": "Organizar os trechos coletados em entrega/, uma pasta por beat",
+      "help": "Organize the collected clips in entrega/, one folder per beat",
       "options": [
         {
           "action": "_HelpAction",
@@ -612,7 +612,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -624,7 +624,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -636,7 +636,7 @@
           "choices": null,
           "default": false,
           "dest": "dry_run",
-          "help": "Mostrar o que iria para entrega/ sem criar, ligar ou apagar nada",
+          "help": "Show what would go into entrega/ without creating, linking or deleting anything",
           "nargs": 0,
           "option_strings": [
             "--dry-run"
@@ -646,7 +646,7 @@
       ]
     },
     "doctor": {
-      "help": "Diagnosticar dependências, caminhos fixados e fontes utilizáveis",
+      "help": "Diagnose dependencies, pinned paths and usable sources",
       "options": [
         {
           "action": "_HelpAction",
@@ -666,7 +666,7 @@
           "choices": null,
           "default": false,
           "dest": "json",
-          "help": "Aceito; a saída já é JSON (reservado para o modo humano)",
+          "help": "Accepted; the output is already JSON (reserved for the human mode)",
           "nargs": 0,
           "option_strings": [
             "--json"
@@ -678,7 +678,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Aceito por uniformidade e ignorado: o diagnóstico é da instalação, não do projeto",
+          "help": "Accepted for consistency and ignored: doctor checks the installation, not the project",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -690,7 +690,7 @@
           "choices": null,
           "default": false,
           "dest": "live",
-          "help": "Testar buscas reais/refresh; pode consumir quota de API",
+          "help": "Test real searches/refresh; may use API quota",
           "nargs": 0,
           "option_strings": [
             "--live"
@@ -700,7 +700,7 @@
       ]
     },
     "environment": {
-      "help": "Listar os ambientes que vêm com o getbrolls (pontes oficiais, hoje o HyperFrames): versão, procedência e estado, sem rodar código delas",
+      "help": "List the bridges that come with getbrolls (official bridges, today HyperFrames): version, provenance and state, without running their code",
       "options": [
         {
           "action": "_HelpAction",
@@ -734,7 +734,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "list: as pontes de ambiente desta instalação, com versão, sha256 do pin e estado",
+          "help": "list: the bridges of this installation, with version, sha256 of the pin and state",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -744,7 +744,7 @@
       ]
     },
     "export": {
-      "help": "Transformar o roteiro revisado num projeto de edição por um exporter de plugin de terceiros, numa pasta nova em exports/",
+      "help": "Turn the reviewed script into an editing project through a third-party plugin exporter, in a new folder in exports/",
       "options": [
         {
           "action": "_HelpAction",
@@ -776,7 +776,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -788,7 +788,7 @@
           "choices": null,
           "default": null,
           "dest": "to",
-          "help": "Exporter de destino, de um plugin de terceiros habilitado (ex.: meu_exporter)",
+          "help": "Target exporter, from an enabled third-party plugin (example: my_exporter)",
           "nargs": null,
           "option_strings": [
             "--to"
@@ -800,7 +800,7 @@
           "choices": null,
           "default": false,
           "dest": "dry_run",
-          "help": "Mostrar a pasta, os arquivos e a mídia que o export gravaria, sem gravar nada",
+          "help": "Show the folder, the files and the media that the export would write, without writing anything",
           "nargs": 0,
           "option_strings": [
             "--dry-run"
@@ -810,7 +810,7 @@
       ]
     },
     "fetch": {
-      "help": "Produzir o corte final aprovado e permitido (broll/ no layout 1, brolls/clips/ no 0)",
+      "help": "Produce the approved and permitted final cut (broll/ in layout 1, brolls/clips/ in layout 0)",
       "options": [
         {
           "action": "_HelpAction",
@@ -842,7 +842,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -854,7 +854,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -866,7 +866,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato retornado por search/resolve",
+          "help": "Id of the candidate returned by search/resolve",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -878,7 +878,7 @@
           "choices": null,
           "default": false,
           "dest": "reacquire",
-          "help": "Rota de plugin cuja licença já foi consumida e cujo arquivo sumiu do cache: roda a rota de novo (nova licença/cota), só com o ok da pessoa",
+          "help": "Plugin route whose license was already used and whose file is gone from the cache: run the route again (new license/quota), only if the person agrees",
           "nargs": 0,
           "option_strings": [
             "--reacquire"
@@ -888,7 +888,7 @@
       ]
     },
     "import-review": {
-      "help": "Importar o JSON de decisões exportado pelo Storyboard",
+      "help": "Import the decisions JSON saved from the Storyboard",
       "options": [
         {
           "action": "_HelpAction",
@@ -920,7 +920,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -932,7 +932,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -944,7 +944,7 @@
           "choices": null,
           "default": null,
           "dest": "file",
-          "help": "JSON de decisões; sem esta flag usa o mais recente de brolls/reviews/",
+          "help": "Decisions JSON; without this flag, the most recent one in brolls/reviews/ is used",
           "nargs": null,
           "option_strings": [
             "--file"
@@ -956,7 +956,7 @@
           "choices": null,
           "default": null,
           "dest": "by",
-          "help": "Nome de quem revisou e assinou as decisões",
+          "help": "Name of the person who reviewed and signed the decisions",
           "nargs": null,
           "option_strings": [
             "--by"
@@ -966,7 +966,7 @@
       ]
     },
     "init": {
-      "help": "Criar um projeto novo de layout 1: project.json, aroll/, assets/, broll/ e analysis/ (--recipe: a partir de uma receita do cliente)",
+      "help": "Create a new project in layout 1: project.json, aroll/, assets/, broll/ and analysis/ (--recipe: from a recipe of the client)",
       "options": [
         {
           "action": "_HelpAction",
@@ -998,7 +998,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto novo (ou --client e --slug: <pasta do cliente>/projetos/<slug>/)",
+          "help": "Folder of the new project (or --client and --slug: <client folder>/projetos/<slug>/)",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1010,7 +1010,7 @@
           "choices": null,
           "default": null,
           "dest": "client",
-          "help": "Slug do cliente registrado do projeto (ex.: cliente-exemplo); obrigatório com --recipe",
+          "help": "Slug of the registered client of the project (example: acme); required with --recipe",
           "nargs": null,
           "option_strings": [
             "--client"
@@ -1022,7 +1022,7 @@
           "choices": null,
           "default": null,
           "dest": "slug",
-          "help": "Slug do projeto novo; com --client, ele nasce em <pasta do cliente>/projetos/<slug>/ (no lugar de --project)",
+          "help": "Slug of the new project; with --client, it is created in <client folder>/projetos/<slug>/ (in place of --project)",
           "nargs": null,
           "option_strings": [
             "--slug"
@@ -1034,7 +1034,7 @@
           "choices": null,
           "default": null,
           "dest": "recipe",
-          "help": "Criar o projeto da receita do cliente --client: <slug>[@N], <cliente>.<slug>[@N] ou cat:getbrolls/recipe/<cliente>.<slug>@<N> (sem @N, a última versão)",
+          "help": "Create the project from a recipe of the client in --client: <slug>[@N], <client>.<slug>[@N] or cat:getbrolls/recipe/<client>.<slug>@<N> (without @N, the latest version)",
           "nargs": null,
           "option_strings": [
             "--recipe"
@@ -1058,7 +1058,7 @@
           "choices": null,
           "default": null,
           "dest": "tema",
-          "help": "Tema do ROTEIRO.md criado da receita (obrigatório com --recipe)",
+          "help": "Topic of the ROTEIRO.md created from the recipe (required with --recipe)",
           "nargs": null,
           "option_strings": [
             "--tema"
@@ -1070,7 +1070,7 @@
           "choices": null,
           "default": null,
           "dest": "canvas",
-          "help": "Tamanho da tela em pixels, LARGURAxALTURA (ex.: 1080x1920)",
+          "help": "Canvas size in pixels, WIDTHxHEIGHT (example: 1080x1920)",
           "nargs": null,
           "option_strings": [
             "--canvas"
@@ -1082,7 +1082,7 @@
           "choices": null,
           "default": null,
           "dest": "fps",
-          "help": "Quadros por segundo: inteiro (30) ou fração (30000/1001)",
+          "help": "Frames per second: whole number (30) or fraction (30000/1001)",
           "nargs": null,
           "option_strings": [
             "--fps"
@@ -1092,7 +1092,7 @@
       ]
     },
     "init-brief": {
-      "help": "Criar um BRIEF.md editável com o plano deste vídeo",
+      "help": "Create an editable BRIEF.md with the plan of this video",
       "options": [
         {
           "action": "_HelpAction",
@@ -1124,7 +1124,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1146,7 +1146,7 @@
       ]
     },
     "init-rules": {
-      "help": "Criar um RULES.md editável no projeto (--format muda o formato-alvo)",
+      "help": "Create an editable RULES.md in the project (--format changes the target format)",
       "options": [
         {
           "action": "_HelpAction",
@@ -1178,7 +1178,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1205,7 +1205,7 @@
           ],
           "default": null,
           "dest": "mode",
-          "help": "Modo de direitos gravado no bloco JSON; padrão per_item_evidence",
+          "help": "Rights mode written in the JSON block; default per_item_evidence",
           "nargs": null,
           "option_strings": [
             "--mode"
@@ -1217,7 +1217,7 @@
           "choices": null,
           "default": null,
           "dest": "responsible",
-          "help": "Nome de quem assume a responsabilidade no modo user_declaration",
+          "help": "Name of the person who takes responsibility in user_declaration mode",
           "nargs": null,
           "option_strings": [
             "--responsible"
@@ -1229,7 +1229,7 @@
           "choices": null,
           "default": null,
           "dest": "declaration",
-          "help": "Texto literal da declaração de responsabilidade do usuário",
+          "help": "Literal text of the person's declaration of responsibility",
           "nargs": null,
           "option_strings": [
             "--declaration"
@@ -1245,7 +1245,7 @@
           ],
           "default": null,
           "dest": "video_format",
-          "help": "Formato-alvo gravado em video_format; regravar exige --force",
+          "help": "Target format written in video_format; writing it again needs --force",
           "nargs": null,
           "option_strings": [
             "--format"
@@ -1257,7 +1257,7 @@
           "choices": null,
           "default": false,
           "dest": "force",
-          "help": "Regravar o RULES.md existente com as escolhas informadas",
+          "help": "Write the existing RULES.md again with the choices given",
           "nargs": 0,
           "option_strings": [
             "--force"
@@ -1267,7 +1267,7 @@
       ]
     },
     "inspect": {
-      "help": "Analisar a fonte (duração, capítulos, legendas) antes de coletar",
+      "help": "Analyze the source (duration, chapters, captions) before you collect",
       "options": [
         {
           "action": "_HelpAction",
@@ -1299,7 +1299,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1323,7 +1323,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato já registrado; grava só media.duration_s",
+          "help": "Id of a recorded candidate; writes only media.duration_s",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -1335,7 +1335,7 @@
           "choices": null,
           "default": null,
           "dest": "url",
-          "help": "URL pública da fonte, sem registrar candidato",
+          "help": "Public URL of the source, without recording a candidate",
           "nargs": null,
           "option_strings": [
             "--url"
@@ -1347,7 +1347,7 @@
           "choices": null,
           "default": null,
           "dest": "query",
-          "help": "Fala ou alvo do trecho; pontua as janelas candidatas",
+          "help": "Line or target of the shot; scores the candidate windows",
           "nargs": null,
           "option_strings": [
             "--query"
@@ -1359,7 +1359,7 @@
           "choices": null,
           "default": 3,
           "dest": "max_windows",
-          "help": "Quantas janelas candidatas devolver, 1–20 (padrão 3)",
+          "help": "How many candidate windows to return, 1–20 (default 3)",
           "nargs": null,
           "option_strings": [
             "--max-windows"
@@ -1369,7 +1369,7 @@
       ]
     },
     "learn": {
-      "help": "Guardar busca, preferência ou trecho útil na biblioteca entre projetos",
+      "help": "Save a search, a preference or a useful shot in the cross-project library",
       "options": [
         {
           "action": "_HelpAction",
@@ -1401,7 +1401,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1425,7 +1425,7 @@
           "choices": null,
           "default": null,
           "dest": "query",
-          "help": "Busca real que você fez, como digitada na fonte",
+          "help": "Real search that you ran, as typed in the source",
           "nargs": null,
           "option_strings": [
             "--query"
@@ -1437,7 +1437,7 @@
           "choices": null,
           "default": null,
           "dest": "provider",
-          "help": "Fonte onde essa busca rodou (exige --query)",
+          "help": "Source where that search ran (needs --query)",
           "nargs": null,
           "option_strings": [
             "--provider"
@@ -1452,7 +1452,7 @@
           ],
           "default": null,
           "dest": "outcome",
-          "help": "hit: a busca rendeu material usável; miss: não rendeu (exige --query)",
+          "help": "hit: the search gave usable footage; miss: it did not (needs --query)",
           "nargs": null,
           "option_strings": [
             "--outcome"
@@ -1464,7 +1464,7 @@
           "choices": null,
           "default": null,
           "dest": "preference",
-          "help": "Preferência editorial dita pela pessoa, literal",
+          "help": "Editorial preference stated by the person, literal",
           "nargs": null,
           "option_strings": [
             "--preference"
@@ -1476,7 +1476,7 @@
           "choices": null,
           "default": null,
           "dest": "from_candidate",
-          "help": "ID do candidato já memorizado com `remember`, guardado como ponteiro",
+          "help": "Id of a candidate already saved with `remember`, kept as a pointer",
           "nargs": null,
           "option_strings": [
             "--from-candidate"
@@ -1488,7 +1488,7 @@
           "choices": null,
           "default": null,
           "dest": "shot",
-          "help": "Beat em que esse trecho foi usado",
+          "help": "Beat where that shot was used",
           "nargs": null,
           "option_strings": [
             "--shot"
@@ -1500,7 +1500,7 @@
           "choices": null,
           "default": null,
           "dest": "note",
-          "help": "Observação livre, gravada em notes/<sha>.md",
+          "help": "Free note, written to notes/<sha>.md",
           "nargs": null,
           "option_strings": [
             "--note"
@@ -1512,7 +1512,7 @@
           "choices": null,
           "default": null,
           "dest": "by",
-          "help": "Nome de quem disse a preferência",
+          "help": "Name of the person who stated the preference",
           "nargs": null,
           "option_strings": [
             "--by"
@@ -1522,7 +1522,7 @@
       ]
     },
     "library": {
-      "help": "Consultar a biblioteca entre projetos antes de sair buscando",
+      "help": "Look up the cross-project library before you search the sources",
       "options": [
         {
           "action": "_HelpAction",
@@ -1554,7 +1554,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1578,7 +1578,7 @@
           "choices": null,
           "default": null,
           "dest": "search",
-          "help": "Termo procurado entre assets, buscas e preferências guardadas",
+          "help": "Term to look for in the saved assets, searches and preferences",
           "nargs": null,
           "option_strings": [
             "--search"
@@ -1590,7 +1590,7 @@
           "choices": null,
           "default": 5,
           "dest": "limit",
-          "help": "Máximo de resultados por tipo, 1–20 (padrão 5)",
+          "help": "Maximum number of results per type, 1–20 (default 5)",
           "nargs": null,
           "option_strings": [
             "--limit"
@@ -1600,7 +1600,7 @@
       ]
     },
     "migrate": {
-      "help": "Adotar o layout 1 num projeto antigo: só acrescenta o project.json, sem mover nada (--action plan mostra antes; apply grava)",
+      "help": "Adopt layout 1 in an old project: it only adds project.json, without moving anything (--action plan shows it first; apply writes it)",
       "options": [
         {
           "action": "_HelpAction",
@@ -1632,7 +1632,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1647,7 +1647,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "plan: mostra o project.json que seria gravado, sem gravar; apply: grava",
+          "help": "plan: show the project.json that would be written, without writing it; apply: write it",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -1659,7 +1659,7 @@
           "choices": null,
           "default": null,
           "dest": "client",
-          "help": "Slug do cliente (padrão: o cliente do frontmatter do ROTEIRO.md, se houver)",
+          "help": "Client slug (default: the client in the frontmatter of ROTEIRO.md, if there is one)",
           "nargs": null,
           "option_strings": [
             "--client"
@@ -1669,7 +1669,7 @@
       ]
     },
     "permit": {
-      "help": "Registrar as condições reais de uso do trecho antes da coleta",
+      "help": "Record the real conditions of use of the shot before you collect it",
       "options": [
         {
           "action": "_HelpAction",
@@ -1701,7 +1701,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -1713,7 +1713,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -1725,7 +1725,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato retornado por search/resolve",
+          "help": "Id of the candidate returned by search/resolve",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -1737,7 +1737,7 @@
           "choices": null,
           "default": null,
           "dest": "preset",
-          "help": "Condições genéricas da fonte, sempre com o pedido de conferir a página original. Nomes embutidos: commons, nasa, pexels, pixabay, youtube; ou o nome de um preset de plugin habilitado.",
+          "help": "Generic conditions of the source, always with the request to check the original page; built-in names: commons, nasa, pexels, pixabay, youtube; or the name of a preset of an enabled plugin",
           "nargs": null,
           "option_strings": [
             "--preset"
@@ -1749,7 +1749,7 @@
           "choices": null,
           "default": null,
           "dest": "evidence",
-          "help": "Evidência real fornecida ou verificada",
+          "help": "Real evidence, provided or verified",
           "nargs": null,
           "option_strings": [
             "--evidence"
@@ -1761,7 +1761,7 @@
           "choices": null,
           "default": false,
           "dest": "declaration",
-          "help": "Registrar declaração que o usuário preencheu em RULES.md",
+          "help": "Record the declaration that the person wrote in RULES.md",
           "nargs": 0,
           "option_strings": [
             "--declaration"
@@ -1773,7 +1773,7 @@
           "choices": null,
           "default": null,
           "dest": "declared_by",
-          "help": "Nome de quem declarou a responsabilidade pelo uso, dito no chat",
+          "help": "Name, given in the chat, of the person who declared responsibility for the use",
           "nargs": null,
           "option_strings": [
             "--declared-by"
@@ -1785,7 +1785,7 @@
           "choices": null,
           "default": null,
           "dest": "declaration_text",
-          "help": "Frase literal da declaração de responsabilidade, com 20 caracteres ou mais",
+          "help": "Literal words of the declaration of responsibility, with 20 characters or more",
           "nargs": null,
           "option_strings": [
             "--declaration-text"
@@ -1795,7 +1795,7 @@
       ]
     },
     "plugins": {
-      "help": "Listar, instalar (de pasta, git ou marketplace), atualizar, remover, criar, habilitar, desabilitar ou validar plugins do SDK ($GB_HOME/plugins, padrão ~/.getbrolls/plugins), procurar nos marketplaces e gerenciá-los",
+      "help": "List, install (from a folder, git or a marketplace), update, remove, create, enable, disable or validate SDK plugins ($GB_HOME/plugins, default ~/.getbrolls/plugins), search the marketplaces and manage them",
       "options": [
         {
           "action": "_HelpAction",
@@ -1841,7 +1841,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "list: inventário sem executar código; enable/disable: liga/desliga por id; check: valida uma pasta; install/update: traz de pasta ou git, em dois passos; remove: tira a pasta e o estado, em dois passos; new: gera um plugin mínimo; marketplace-add/-list/-remove/-update: índices de plugins fixados por commit; search: procura nos índices em cache, sem rede",
+          "help": "list: inventory, without running code; enable/disable: turn on/off by id; check: validate a folder; install/update: get the plugin from a folder or git, in two steps; remove: remove the folder and the state, in two steps; new: generate a minimal plugin; marketplace-add/-list/-remove/-update: plugin indexes pinned by commit; search: look in the cached indexes, with no network",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -1853,7 +1853,7 @@
           "choices": null,
           "default": null,
           "dest": "id",
-          "help": "Id do plugin (enable/disable/update/remove/new); install: <id>@<marketplace> instala pelo índice",
+          "help": "Plugin id (enable/disable/update/remove/new); install: <id>@<marketplace> installs from the index",
           "nargs": null,
           "option_strings": [
             "--id"
@@ -1865,7 +1865,7 @@
           "choices": null,
           "default": null,
           "dest": "source",
-          "help": "Pasta local ou URL git (https:// ou git@) do plugin a instalar (install) ou do repositório do marketplace (marketplace-add)",
+          "help": "Local folder or git URL (https:// or git@) of the plugin to install (install) or of the marketplace repository (marketplace-add)",
           "nargs": null,
           "option_strings": [
             "--source"
@@ -1877,7 +1877,7 @@
           "choices": null,
           "default": null,
           "dest": "marketplace",
-          "help": "Nome do marketplace (marketplace-remove; marketplace-update e search, que sem ele usam todos)",
+          "help": "Marketplace name (marketplace-remove; marketplace-update and search, which use all of them without it)",
           "nargs": null,
           "option_strings": [
             "--marketplace"
@@ -1889,7 +1889,7 @@
           "choices": null,
           "default": null,
           "dest": "query",
-          "help": "search: trecho do id, da descrição ou do tipo de extensão a procurar",
+          "help": "search: part of the id, of the description or of the extension type to look for",
           "nargs": null,
           "option_strings": [
             "--query"
@@ -1901,7 +1901,7 @@
           "choices": null,
           "default": false,
           "dest": "all",
-          "help": "update: prévia das atualizações de todos os plugins instalados por marketplace, com o comando de cada um (só prévia; confirme por id)",
+          "help": "update: preview the updates of every plugin installed from a marketplace, with the command for each one (preview only; confirm by id)",
           "nargs": 0,
           "option_strings": [
             "--all"
@@ -1913,7 +1913,7 @@
           "choices": null,
           "default": null,
           "dest": "commit",
-          "help": "install/update: sha completo (40 hex) do commit a instalar; sem ele, a ref é resolvida na origem (update com --commit volta a um commit anterior); marketplace-add/-update: commit do índice",
+          "help": "install/update: full sha (40 hex characters) of the commit to install; without it, the ref is resolved at the origin (update with --commit can go back to an earlier commit); marketplace-add/-update: commit of the index",
           "nargs": null,
           "option_strings": [
             "--commit"
@@ -1925,7 +1925,7 @@
           "choices": null,
           "default": null,
           "dest": "ref",
-          "help": "install/marketplace-add: branch, tag ou refs/... a resolver na origem (padrão HEAD); o update resolve a mesma",
+          "help": "install/marketplace-add: branch, tag or refs/... to resolve at the origin (default HEAD); update resolves the same one",
           "nargs": null,
           "option_strings": [
             "--ref"
@@ -1937,7 +1937,7 @@
           "choices": null,
           "default": null,
           "dest": "subdir",
-          "help": "install: pasta do plugin dentro do repositório git (ex.: plugins/demo)",
+          "help": "install: plugin folder inside the git repository (example: plugins/demo)",
           "nargs": null,
           "option_strings": [
             "--subdir"
@@ -1949,7 +1949,7 @@
           "choices": null,
           "default": false,
           "dest": "allow_rollback",
-          "help": "marketplace-update: aceita fixar um commit do índice que não descende do fixado hoje (volta atrás ou história reescrita)",
+          "help": "marketplace-update: accept pinning a commit of the index that does not descend from the one pinned today (going back, or rewritten history)",
           "nargs": 0,
           "option_strings": [
             "--allow-rollback"
@@ -1961,7 +1961,7 @@
           "choices": null,
           "default": null,
           "dest": "path",
-          "help": "check: pasta do plugin a validar (executa o register()); new: pasta onde criar o plugin",
+          "help": "check: folder of the plugin to validate (runs its register()); new: folder where the plugin is created",
           "nargs": null,
           "option_strings": [
             "--path"
@@ -1978,7 +1978,7 @@
           ],
           "default": null,
           "dest": "kind",
-          "help": "Tipo do plugin gerado por new: fonte, fonte com rota de download, comando ou exportador",
+          "help": "Type of the plugin generated by new: source, source with a download route, command or exporter",
           "nargs": null,
           "option_strings": [
             "--kind"
@@ -1990,7 +1990,7 @@
           "choices": null,
           "default": false,
           "dest": "yes",
-          "help": "Confirma enable/install/update/remove depois de mostrar manifesto, permissões e origem (ou o que sai) à pessoa",
+          "help": "Confirm enable/install/update/remove after showing the person the manifest, the permissions and the origin (or what is removed)",
           "nargs": 0,
           "option_strings": [
             "--yes"
@@ -2002,7 +2002,7 @@
           "choices": null,
           "default": null,
           "dest": "expect",
-          "help": "sha256 mostrado na prévia (sem --yes) de install/update e do enable de um plugin cujo conteúdo mudou desde o pin (suspenso ou desligado); obrigatório junto com --yes, para confirmar que o conteúdo não mudou desde a prévia",
+          "help": "sha256 shown in the preview (without --yes) of install/update, and of the enable of a plugin whose content changed after the pin (suspended or disabled); required with --yes, to confirm that the content did not change after the preview",
           "nargs": null,
           "option_strings": [
             "--expect"
@@ -2012,7 +2012,7 @@
       ]
     },
     "preview": {
-      "help": "Gerar prévia (GIF/contact sheet) do intervalo escolhido",
+      "help": "Generate a preview (GIF/contact sheet) of the chosen range",
       "options": [
         {
           "action": "_HelpAction",
@@ -2044,7 +2044,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2056,7 +2056,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -2068,7 +2068,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato retornado por search/resolve",
+          "help": "Id of the candidate returned by search/resolve",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -2080,7 +2080,7 @@
           "choices": null,
           "default": null,
           "dest": "start",
-          "help": "Início do trecho na origem, em segundos",
+          "help": "Start of the range in the source, in seconds",
           "nargs": null,
           "option_strings": [
             "--start"
@@ -2092,7 +2092,7 @@
           "choices": null,
           "default": null,
           "dest": "end",
-          "help": "Fim do trecho na origem, em segundos",
+          "help": "End of the range in the source, in seconds",
           "nargs": null,
           "option_strings": [
             "--end"
@@ -2104,7 +2104,7 @@
           "choices": null,
           "default": false,
           "dest": "scan",
-          "help": "Varrer o vídeo inteiro num contact sheet de baixa resolução, sem definir intervalo",
+          "help": "Scan the whole video into a low-resolution contact sheet, without setting a range",
           "nargs": 0,
           "option_strings": [
             "--scan"
@@ -2116,7 +2116,7 @@
           "choices": null,
           "default": false,
           "dest": "reference_only",
-          "help": "Gerar apenas referência estática, sem obter trecho remoto",
+          "help": "Generate only a still reference, without getting the remote footage",
           "nargs": 0,
           "option_strings": [
             "--reference-only"
@@ -2128,7 +2128,7 @@
           "choices": null,
           "default": null,
           "dest": "narration",
-          "help": "Fala exata do roteiro",
+          "help": "Exact line of the script",
           "nargs": null,
           "option_strings": [
             "--narration"
@@ -2140,7 +2140,7 @@
           "choices": null,
           "default": null,
           "dest": "reason",
-          "help": "Decisão de coleta desta fonte",
+          "help": "Reason for collecting from this source",
           "nargs": null,
           "option_strings": [
             "--reason"
@@ -2150,7 +2150,7 @@
       ]
     },
     "profile": {
-      "help": "Mostrar o perfil getbrolls.toml em vigor (valor e origem de cada campo) ou confiar/desconfiar dele",
+      "help": "Show the getbrolls.toml profile in effect (value and origin of each field), trust it or stop trusting it",
       "options": [
         {
           "action": "_HelpAction",
@@ -2170,7 +2170,7 @@
           "choices": null,
           "default": false,
           "dest": "json",
-          "help": "Aceito; a saída já é JSON (reservado para o modo humano)",
+          "help": "Accepted; the output is already JSON (reserved for the human mode)",
           "nargs": 0,
           "option_strings": [
             "--json"
@@ -2186,7 +2186,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "show: valor e origem de cada campo; trust: confiar (prévia, depois --yes --expect); untrust: desfazer",
+          "help": "show: value and origin of each field; trust: trust it (preview, then --yes --expect); untrust: undo it",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -2198,7 +2198,7 @@
           "choices": null,
           "default": null,
           "dest": "path",
-          "help": "Caminho do getbrolls.toml (padrão: o descoberto)",
+          "help": "Path of the getbrolls.toml (default: the one found)",
           "nargs": null,
           "option_strings": [
             "--path"
@@ -2210,7 +2210,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta de onde a busca pelo getbrolls.toml começa (antes da pasta atual)",
+          "help": "Folder where the search for getbrolls.toml starts (before the current folder)",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2222,7 +2222,7 @@
           "choices": null,
           "default": false,
           "dest": "yes",
-          "help": "trust: confirma depois de mostrar a prévia à pessoa",
+          "help": "trust: confirm after showing the preview to the person",
           "nargs": 0,
           "option_strings": [
             "--yes"
@@ -2234,7 +2234,7 @@
           "choices": null,
           "default": null,
           "dest": "expect",
-          "help": "trust: sha256 mostrado na prévia; obrigatório junto com --yes",
+          "help": "trust: sha256 shown in the preview; required with --yes",
           "nargs": null,
           "option_strings": [
             "--expect"
@@ -2254,7 +2254,7 @@
       ]
     },
     "providers": {
-      "help": "Listar fontes disponíveis, transporte e chaves configuradas",
+      "help": "List the available sources, their transport and the configured keys",
       "options": [
         {
           "action": "_HelpAction",
@@ -2284,7 +2284,7 @@
       ]
     },
     "queue": {
-      "help": "Enfileirar URLs sociais e ditar o ritmo do lote (add, next, mark, status, resume)",
+      "help": "Queue social URLs and set the pacing of the batch (add, next, mark, status, resume)",
       "options": [
         {
           "action": "_HelpAction",
@@ -2316,7 +2316,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2346,7 +2346,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "add: enfileirar URLs; next: próximo item ou tempo de espera; mark: registrar resultado; status: contagens, cooldown e paradas; resume: com --provider, --by, --phrase e --expect, limpa a parada de um provedor depois que a pessoa confirmou, no chat, que o acesso voltou",
+          "help": "add: queue URLs; next: next item or how long to wait; mark: record the result; status: counts, cooldown and stops; resume: with --provider, --by, --phrase and --expect, clear the stop of a provider after the person confirmed, in the chat, that access is back",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -2362,7 +2362,7 @@
           ],
           "default": null,
           "dest": "provider",
-          "help": "Fonte das URLs em add; em next, limita a fila a essa fonte; em resume, o provedor a retomar",
+          "help": "Source of the URLs in add; in next, limits the queue to that source; in resume, the provider to resume",
           "nargs": null,
           "option_strings": [
             "--provider"
@@ -2374,7 +2374,7 @@
           "choices": null,
           "default": null,
           "dest": "urls",
-          "help": "URLs públicas a enfileirar (add); repetidas são ignoradas",
+          "help": "Public URLs to queue (add); repeated ones are ignored",
           "nargs": "*",
           "option_strings": [],
           "required": null
@@ -2384,7 +2384,7 @@
           "choices": null,
           "default": null,
           "dest": "url",
-          "help": "URL pública a enfileirar (add); pode repetir",
+          "help": "Public URL to queue (add); can be repeated",
           "nargs": null,
           "option_strings": [
             "--url"
@@ -2396,7 +2396,7 @@
           "choices": null,
           "default": null,
           "dest": "id",
-          "help": "ID do item retornado por next (mark)",
+          "help": "Id of the item returned by next (mark)",
           "nargs": null,
           "option_strings": [
             "--id"
@@ -2408,7 +2408,7 @@
           "choices": null,
           "default": false,
           "dest": "done",
-          "help": "mark: item coletado com sucesso; zera o cooldown",
+          "help": "mark: item collected successfully; resets the cooldown",
           "nargs": 0,
           "option_strings": [
             "--done"
@@ -2420,7 +2420,7 @@
           "choices": null,
           "default": false,
           "dest": "failed",
-          "help": "mark: item falhou; motivo com 429, 'rate limit', 'too many requests' ou 'limite de requisições' abre cooldown (ritmo); motivo com login, challenge, captcha, 401/403 ou as mensagens de bloqueio da própria skill (sessão de acesso, IP bloqueado) para a fila do provedor, sem cooldown e sem horário para voltar",
+          "help": "mark: the item failed; a reason with 429, 'rate limit', 'request limit' or 'too many requests' opens a cooldown (pacing); a reason with login, challenge, checkpoint, captcha, 401/403, unauthorized, forbidden, 'access denied' or the skill's own block messages ('signed-in session', 'blocked the IP', 'IP blocked') stops the provider's queue, with no cooldown and no set time to resume",
           "nargs": 0,
           "option_strings": [
             "--failed"
@@ -2432,7 +2432,7 @@
           "choices": null,
           "default": false,
           "dest": "skipped",
-          "help": "mark: item pulado sem tentar",
+          "help": "mark: item skipped without trying",
           "nargs": 0,
           "option_strings": [
             "--skipped"
@@ -2444,7 +2444,7 @@
           "choices": null,
           "default": null,
           "dest": "reason",
-          "help": "Motivo real registrado no item (mark)",
+          "help": "Real reason recorded in the item (mark)",
           "nargs": null,
           "option_strings": [
             "--reason"
@@ -2456,7 +2456,7 @@
           "choices": null,
           "default": null,
           "dest": "by",
-          "help": "resume: nome de quem confirmou, no chat, que o acesso voltou",
+          "help": "resume: name of the person who confirmed, in the chat, that access is back",
           "nargs": null,
           "option_strings": [
             "--by"
@@ -2468,7 +2468,7 @@
           "choices": null,
           "default": null,
           "dest": "statement",
-          "help": "resume: frase exata dita por essa pessoa, registrada literalmente",
+          "help": "resume: that person's exact words, recorded literally",
           "nargs": null,
           "option_strings": [
             "--phrase"
@@ -2480,7 +2480,7 @@
           "choices": null,
           "default": null,
           "dest": "expect",
-          "help": "resume: o instante `at` da parada que a pessoa viu (status: stopped.at)",
+          "help": "resume: the time `at` of the stop that the person saw (status: stopped.at)",
           "nargs": null,
           "option_strings": [
             "--expect"
@@ -2490,7 +2490,7 @@
       ]
     },
     "recipe": {
-      "help": "Listar e mostrar as receitas seladas dos clientes, conferindo a integridade de cada arquivo (só leem)",
+      "help": "List and show the clients' sealed recipes, checking that each file is intact (read-only)",
       "options": [
         {
           "action": "_HelpAction",
@@ -2525,7 +2525,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "list: as versões das receitas dos clientes registrados; show: uma versão, com o sha256 de cada arquivo",
+          "help": "list: the recipe versions of the registered clients; show: one version, with the sha256 of each file",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -2537,7 +2537,7 @@
           "choices": null,
           "default": null,
           "dest": "ref",
-          "help": "Receita: <cliente>.<slug>[@N] ou cat:getbrolls/recipe/<cliente>.<slug>@<N>; sem @N, a última (show)",
+          "help": "Recipe: <client>.<slug>[@N] or cat:getbrolls/recipe/<client>.<slug>@<N>; without @N, the latest (show)",
           "nargs": null,
           "option_strings": [
             "--ref"
@@ -2547,7 +2547,7 @@
       ]
     },
     "references": {
-      "help": "Consultar as referências memorizadas do projeto",
+      "help": "Look up the references saved in the project",
       "options": [
         {
           "action": "_HelpAction",
@@ -2579,7 +2579,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2601,7 +2601,7 @@
       ]
     },
     "reject": {
-      "help": "Marcar candidatos como rejeitados e invalidar suas revisões (--candidate repetível)",
+      "help": "Mark candidates as rejected and invalidate their reviews (--candidate can be repeated)",
       "options": [
         {
           "action": "_HelpAction",
@@ -2633,7 +2633,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2645,7 +2645,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -2657,7 +2657,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato a rejeitar; repita a flag para rejeitar vários",
+          "help": "Id of the candidate to reject; repeat the flag to reject several",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -2669,7 +2669,7 @@
           "choices": null,
           "default": null,
           "dest": "reason",
-          "help": "Por que este material foi descartado; fica gravado no candidato",
+          "help": "Why this footage was discarded; recorded in the candidate",
           "nargs": null,
           "option_strings": [
             "--reason"
@@ -2679,7 +2679,7 @@
       ]
     },
     "remember": {
-      "help": "Registrar referência aprovada ou rejeitada na memória do projeto",
+      "help": "Record an approved or rejected reference in the project memory",
       "options": [
         {
           "action": "_HelpAction",
@@ -2711,7 +2711,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2723,7 +2723,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -2735,7 +2735,7 @@
           "choices": null,
           "default": null,
           "dest": "candidate",
-          "help": "ID do candidato retornado por search/resolve",
+          "help": "Id of the candidate returned by search/resolve",
           "nargs": null,
           "option_strings": [
             "--candidate"
@@ -2750,7 +2750,7 @@
           ],
           "default": null,
           "dest": "decision",
-          "help": "Decisão humana registrada para esta referência",
+          "help": "Human decision recorded for this reference",
           "nargs": null,
           "option_strings": [
             "--decision"
@@ -2762,7 +2762,7 @@
           "choices": null,
           "default": null,
           "dest": "reason",
-          "help": "Motivo real da decisão registrada",
+          "help": "Real reason for the recorded decision",
           "nargs": null,
           "option_strings": [
             "--reason"
@@ -2774,7 +2774,7 @@
           "choices": null,
           "default": null,
           "dest": "by",
-          "help": "Nome de quem decidiu",
+          "help": "Name of the person who decided",
           "nargs": null,
           "option_strings": [
             "--by"
@@ -2784,7 +2784,7 @@
       ]
     },
     "resolve": {
-      "help": "Registrar um candidato a partir de URL pública ou arquivo local",
+      "help": "Record a candidate from a public URL or a local file",
       "options": [
         {
           "action": "_HelpAction",
@@ -2816,7 +2816,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -2828,7 +2828,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -2840,7 +2840,7 @@
           "choices": null,
           "default": null,
           "dest": "context_image",
-          "help": "Quadro da pessoa (PNG/JPG/WebP) para a cena montada no Storyboard",
+          "help": "Frame of the presenter (PNG/JPG/WebP) for the scene assembled in the Storyboard",
           "nargs": null,
           "option_strings": [
             "--context-image"
@@ -2852,7 +2852,7 @@
           "choices": null,
           "default": null,
           "dest": "full_preview_file",
-          "help": "Composição pronta contendo apenas este insert, usada em GB_GIF_SCOPE=full",
+          "help": "Finished composition with only this insert, used in GB_GIF_SCOPE=full",
           "nargs": null,
           "option_strings": [
             "--full-preview-file"
@@ -2869,7 +2869,7 @@
           ],
           "default": null,
           "dest": "asset_type",
-          "help": "Tipo do arquivo local; padrão é inferido pela extensão",
+          "help": "Type of the local file; the default is inferred from the extension",
           "nargs": null,
           "option_strings": [
             "--asset-type"
@@ -2881,7 +2881,7 @@
           "choices": null,
           "default": null,
           "dest": "title",
-          "help": "Título do asset/notícia",
+          "help": "Title of the asset/news story",
           "nargs": null,
           "option_strings": [
             "--title"
@@ -2893,7 +2893,7 @@
           "choices": null,
           "default": null,
           "dest": "captured_at",
-          "help": "Data da captura, ISO 8601",
+          "help": "Capture date, ISO 8601",
           "nargs": null,
           "option_strings": [
             "--captured-at"
@@ -2905,7 +2905,7 @@
           "choices": null,
           "default": null,
           "dest": "source_url",
-          "help": "URL pública original do arquivo local",
+          "help": "Original public URL of the local file",
           "nargs": null,
           "option_strings": [
             "--source-url"
@@ -2917,7 +2917,7 @@
           "choices": null,
           "default": null,
           "dest": "creator",
-          "help": "Autor informado da fonte",
+          "help": "Creator given for the source",
           "nargs": null,
           "option_strings": [
             "--creator"
@@ -2929,7 +2929,7 @@
           "choices": null,
           "default": null,
           "dest": "referer",
-          "help": "Página HTTPS de onde veio o link direto .m3u8/.mp4 (vai como referer ao yt-dlp); só com --url",
+          "help": "HTTPS page where the direct .m3u8/.mp4 link came from (goes to yt-dlp as the referer); only with --url",
           "nargs": null,
           "option_strings": [
             "--referer"
@@ -2941,7 +2941,7 @@
           "choices": null,
           "default": null,
           "dest": "shot",
-          "help": "Identificador único do insert, ex.: insert-02",
+          "help": "Unique identifier of the insert, example: insert-02",
           "nargs": null,
           "option_strings": [
             "--shot"
@@ -2956,7 +2956,7 @@
           ],
           "default": "literal",
           "dest": "intent",
-          "help": "literal: entidade nomeada; illustrative: ideia genérica",
+          "help": "literal: named entity; illustrative: generic idea",
           "nargs": null,
           "option_strings": [
             "--intent"
@@ -2968,7 +2968,7 @@
           "choices": null,
           "default": null,
           "dest": "url",
-          "help": "URL pública da fonte (YouTube, Instagram, TikTok, Wikimedia Commons, NASA)",
+          "help": "Public URL of the source (YouTube, Instagram, TikTok, Wikimedia Commons, NASA)",
           "nargs": null,
           "option_strings": [
             "--url"
@@ -2980,7 +2980,7 @@
           "choices": null,
           "default": null,
           "dest": "file",
-          "help": "Arquivo local já autorizado para importação",
+          "help": "Local file already authorized for import",
           "nargs": null,
           "option_strings": [
             "--file"
@@ -2990,7 +2990,7 @@
       ]
     },
     "review": {
-      "help": "Gerar o Storyboard local em brolls/review.html",
+      "help": "Generate the local Storyboard in brolls/review.html",
       "options": [
         {
           "action": "_HelpAction",
@@ -3022,7 +3022,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3034,7 +3034,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -3044,7 +3044,7 @@
       ]
     },
     "roteiro": {
-      "help": "Criar, validar, revisar e sincronizar o ROTEIRO.md com os beats do BRIEF.md",
+      "help": "Create, check, review and sync ROTEIRO.md with the beats of BRIEF.md",
       "options": [
         {
           "action": "_HelpAction",
@@ -3076,7 +3076,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3094,7 +3094,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "new: esqueleto; check: valida e mostra o plano de cena; review: registra a revisão humana; plan: mostra o sync sem gravar; sync: grava ids e beats",
+          "help": "new: write the starter text; check: validate and show the scene plan; review: record the human review; plan: show the sync without writing; sync: write ids and beats",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -3108,7 +3108,7 @@
           ],
           "default": null,
           "dest": "genero",
-          "help": "Gênero do conteúdo (new)",
+          "help": "Genre of the content (new)",
           "nargs": null,
           "option_strings": [
             "--genero"
@@ -3120,7 +3120,7 @@
           "choices": null,
           "default": null,
           "dest": "tema",
-          "help": "Tema do vídeo numa linha (new)",
+          "help": "Topic of the video, in one line (new)",
           "nargs": null,
           "option_strings": [
             "--tema"
@@ -3132,7 +3132,7 @@
           "choices": null,
           "default": false,
           "dest": "force",
-          "help": "Recomeçar do esqueleto; o atual vira ROTEIRO.md.bak, ou uma cópia com data se ele já existe (new)",
+          "help": "Start again from the starter text; the current file becomes ROTEIRO.md.bak, or a copy with the date in its name if that one already exists (new)",
           "nargs": 0,
           "option_strings": [
             "--force"
@@ -3144,7 +3144,7 @@
           "choices": null,
           "default": null,
           "dest": "by",
-          "help": "Nome de quem revisou o roteiro (review)",
+          "help": "Name of the person who reviewed the script (review)",
           "nargs": null,
           "option_strings": [
             "--by"
@@ -3158,7 +3158,7 @@
           ],
           "default": "chat",
           "dest": "channel",
-          "help": "Por onde a revisão chegou (review)",
+          "help": "How the review arrived (review)",
           "nargs": null,
           "option_strings": [
             "--channel"
@@ -3170,7 +3170,7 @@
           "choices": null,
           "default": null,
           "dest": "statement",
-          "help": "Frase exata dita por quem revisou (review)",
+          "help": "The reviewer's exact words (review)",
           "nargs": null,
           "option_strings": [
             "--statement"
@@ -3182,7 +3182,7 @@
           "choices": null,
           "default": null,
           "dest": "expect",
-          "help": "review.sha256 que check e plan mostram, da versão que a pessoa viu; obrigatório no review, que recusa se o roteiro mudou desde então (review)",
+          "help": "The review.sha256 that check and plan show, of the version that the person saw; required in review, which refuses if the script changed after that (review)",
           "nargs": null,
           "option_strings": [
             "--expect"
@@ -3194,7 +3194,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_target_change",
-          "help": "Aceitar que aprovações de beats com alvo novo voltem a pendente (sync)",
+          "help": "Accept that approvals of beats with a new target go back to pending (sync)",
           "nargs": 0,
           "option_strings": [
             "--confirm-target-change"
@@ -3204,7 +3204,7 @@
       ]
     },
     "rules": {
-      "help": "Mostrar as regras editoriais em vigor no projeto",
+      "help": "Show the editorial rules in effect in the project",
       "options": [
         {
           "action": "_HelpAction",
@@ -3236,7 +3236,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3258,7 +3258,7 @@
       ]
     },
     "search": {
-      "help": "Pesquisar candidatos numa fonte e registrá-los no projeto (--shot liga ao beat; --dry-run não grava)",
+      "help": "Search a source for candidates and record them in the project (--shot links them to the beat; --dry-run writes nothing)",
       "options": [
         {
           "action": "_HelpAction",
@@ -3290,7 +3290,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3302,7 +3302,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -3314,7 +3314,7 @@
           "choices": null,
           "default": "auto",
           "dest": "provider",
-          "help": "Fonte: youtube, pexels, pixabay, commons, nasa, uma fonte de plugin habilitado ou auto (padrão); rode `providers` para listar as disponíveis, inclusive as de plugin",
+          "help": "Source: youtube, pexels, pixabay, commons, nasa, a source of an enabled plugin or auto (default); run `providers` to list the available ones, plugin sources included",
           "nargs": null,
           "option_strings": [
             "--provider"
@@ -3326,7 +3326,7 @@
           "choices": null,
           "default": null,
           "dest": "query",
-          "help": "Termos da busca na fonte",
+          "help": "Search terms for the source",
           "nargs": null,
           "option_strings": [
             "--query"
@@ -3338,7 +3338,7 @@
           "choices": null,
           "default": 8,
           "dest": "limit",
-          "help": "Máximo de candidatos, 1–50 (padrão 8)",
+          "help": "Maximum number of candidates, 1–50 (default 8)",
           "nargs": null,
           "option_strings": [
             "--limit"
@@ -3353,7 +3353,7 @@
           ],
           "default": "literal",
           "dest": "intent",
-          "help": "literal: entidade nomeada; illustrative: ideia genérica",
+          "help": "literal: named entity; illustrative: generic idea",
           "nargs": null,
           "option_strings": [
             "--intent"
@@ -3369,7 +3369,7 @@
           ],
           "default": "any",
           "dest": "media",
-          "help": "Tipo de arquivo na fonte: image, video ou any (padrão); só NASA e Commons têm os dois",
+          "help": "File type in the source: image, video or any (default); only NASA and Commons have both",
           "nargs": null,
           "option_strings": [
             "--media"
@@ -3381,7 +3381,7 @@
           "choices": null,
           "default": null,
           "dest": "shot",
-          "help": "Beat do BRIEF.md a que estes candidatos pertencem, ex.: abertura",
+          "help": "Beat of BRIEF.md that these candidates belong to, example: opening",
           "nargs": null,
           "option_strings": [
             "--shot"
@@ -3393,7 +3393,7 @@
           "choices": null,
           "default": false,
           "dest": "dry_run",
-          "help": "Listar o que a fonte devolveu sem registrar nada no projeto",
+          "help": "List what the source returned without recording anything in the project",
           "nargs": 0,
           "option_strings": [
             "--dry-run"
@@ -3403,7 +3403,7 @@
       ]
     },
     "serve": {
-      "help": "Servir brolls/review.html em 127.0.0.1 para abrir o Storyboard no navegador",
+      "help": "Serve brolls/review.html on 127.0.0.1 to open the Storyboard in the browser",
       "options": [
         {
           "action": "_HelpAction",
@@ -3435,7 +3435,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3459,7 +3459,7 @@
           "choices": null,
           "default": false,
           "dest": "background",
-          "help": "Subir o servidor num processo solto e devolver a URL na hora (PID em brolls/.serve.pid)",
+          "help": "Start the server in a separate process and return the URL right away (PID in brolls/.serve.pid)",
           "nargs": 0,
           "option_strings": [
             "--background"
@@ -3471,7 +3471,7 @@
           "choices": null,
           "default": false,
           "dest": "stop",
-          "help": "Encerrar o servidor de fundo pelo PID gravado em brolls/.serve.pid",
+          "help": "Stop the background server, using the PID written in brolls/.serve.pid",
           "nargs": 0,
           "option_strings": [
             "--stop"
@@ -3483,7 +3483,7 @@
           "choices": null,
           "default": null,
           "dest": "port",
-          "help": "Porta local para o servidor (padrão 8767; se ocupada, usa uma porta livre)",
+          "help": "Local port for the server (default 8767; if it is in use, a free port is used)",
           "nargs": null,
           "option_strings": [
             "--port"
@@ -3493,7 +3493,7 @@
       ]
     },
     "setup": {
-      "help": "Instalar o runtime da instalação (yt-dlp numa venv e Playwright via npm) em $GB_HOME/runtime; --check só confere; --where mostra as pastas; FFmpeg e Node só são verificados",
+      "help": "Install the runtime of the installation (yt-dlp in a venv and Playwright through npm) into $GB_HOME/runtime; --check only checks; --where shows the folders; FFmpeg and Node are only checked",
       "options": [
         {
           "action": "_HelpAction",
@@ -3513,7 +3513,7 @@
           "choices": null,
           "default": false,
           "dest": "json",
-          "help": "Aceito; a saída já é JSON (reservado para o modo humano)",
+          "help": "Accepted; the output is already JSON (reserved for the human mode)",
           "nargs": 0,
           "option_strings": [
             "--json"
@@ -3525,7 +3525,7 @@
           "choices": null,
           "default": false,
           "dest": "check",
-          "help": "Só conferir, sem instalar nada",
+          "help": "Only check, without installing anything",
           "nargs": 0,
           "option_strings": [
             "--check"
@@ -3539,7 +3539,7 @@
           ],
           "default": null,
           "dest": "upgrade",
-          "help": "Atualizar o yt-dlp do runtime gerenciado além da versão fixada",
+          "help": "Update the yt-dlp of the managed runtime beyond the pinned version",
           "nargs": null,
           "option_strings": [
             "--upgrade"
@@ -3555,7 +3555,7 @@
           ],
           "default": null,
           "dest": "where",
-          "help": "Mostrar onde fica cada parte do runtime (JSON), sem instalar; sem valor, todas",
+          "help": "Show where each part of the runtime is (JSON), without installing; with no value, all of them",
           "nargs": "?",
           "option_strings": [
             "--where"
@@ -3565,7 +3565,7 @@
       ]
     },
     "status": {
-      "help": "Resumir onde o projeto está por etapa, sem alterar arquivos",
+      "help": "Summarize where the project is, stage by stage, without changing files",
       "options": [
         {
           "action": "_HelpAction",
@@ -3597,7 +3597,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3607,7 +3607,7 @@
       ]
     },
     "template": {
-      "help": "Comando antigo das receitas (agora recipe): freeze, list e show só dizem o comando novo",
+      "help": "Old command for the recipes (now recipe): freeze, list and show only name the new command",
       "options": [
         {
           "action": "_HelpAction",
@@ -3643,7 +3643,7 @@
           ],
           "default": null,
           "dest": "action",
-          "help": "Ações antigas, que agora só dizem o comando novo: freeze, list e show → recipe",
+          "help": "Old actions, which now only name the new command: freeze, list and show → recipe",
           "nargs": null,
           "option_strings": [
             "--action"
@@ -3737,7 +3737,7 @@
       ]
     },
     "verify": {
-      "help": "Conferir integridade e decodificação dos arquivos coletados",
+      "help": "Check that the collected files are intact and playable",
       "options": [
         {
           "action": "_HelpAction",
@@ -3769,7 +3769,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que guarda brolls/, fora da instalação da skill",
+          "help": "Project folder that holds brolls/, outside the skill installation",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3781,7 +3781,7 @@
           "choices": null,
           "default": false,
           "dest": "confirm_format_change",
-          "help": "Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato",
+          "help": "Confirm that approvals already given may be invalidated by the format change",
           "nargs": 0,
           "option_strings": [
             "--confirm-format-change"
@@ -3791,7 +3791,7 @@
       ]
     },
     "x": {
-      "help": "Rodar um comando de plugin habilitado (x --list mostra quais existem); só lê o projeto",
+      "help": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project",
       "options": [
         {
           "action": "_HelpAction",
@@ -3823,7 +3823,7 @@
           "choices": null,
           "default": null,
           "dest": "plugin_id",
-          "help": "Id do plugin dono do comando",
+          "help": "Id of the plugin that owns the command",
           "nargs": "?",
           "option_strings": [],
           "required": null
@@ -3833,7 +3833,7 @@
           "choices": null,
           "default": null,
           "dest": "plugin_command",
-          "help": "Nome do comando do plugin",
+          "help": "Name of the plugin command",
           "nargs": "?",
           "option_strings": [],
           "required": null
@@ -3843,7 +3843,7 @@
           "choices": null,
           "default": false,
           "dest": "list",
-          "help": "Listar os comandos dos plugins habilitados, sem rodar",
+          "help": "List the commands of the enabled plugins, without running them",
           "nargs": 0,
           "option_strings": [
             "--list"
@@ -3855,7 +3855,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Pasta do projeto que o comando pode ler (somente leitura)",
+          "help": "Project folder that the command can read (read-only)",
           "nargs": null,
           "option_strings": [
             "--project"
@@ -3867,7 +3867,7 @@
           "choices": null,
           "default": null,
           "dest": "arg",
-          "help": "Argumento do comando; repita a flag para passar vários",
+          "help": "Command argument; repeat the flag to pass several",
           "nargs": null,
           "option_strings": [
             "--arg"
@@ -3896,7 +3896,7 @@
       "choices": null,
       "default": null,
       "dest": "env_file",
-      "help": "Arquivo .env explícito; sem ele: GB_ENV_FILE, depois o .env do checkout, depois $GB_HOME/.env",
+      "help": "Explicit .env file; without it: GB_ENV_FILE, then the .env of the checkout, then $GB_HOME/.env",
       "nargs": null,
       "option_strings": [
         "--env-file"
@@ -3908,7 +3908,7 @@
       "choices": null,
       "default": null,
       "dest": "profile",
-      "help": "getbrolls.toml explícito, ou `off` para não usar perfil; sem ela: GB_PROFILE, depois getbrolls.toml a partir de --project e da pasta atual",
+      "help": "Explicit getbrolls.toml, or `off` to use no profile; without it: GB_PROFILE, then the getbrolls.toml found from --project and from the current folder",
       "nargs": null,
       "option_strings": [
         "--profile"
@@ -3920,7 +3920,7 @@
       "choices": null,
       "default": "==SUPPRESS==",
       "dest": "version",
-      "help": "Mostrar a versão instalada, o Python e a origem dos dados (wheel ou checkout) e sair",
+      "help": "Show the installed version, the Python version and the origin of the data (wheel or checkout), and exit",
       "nargs": 0,
       "option_strings": [
         "--version"

@@ -109,7 +109,7 @@ class BumpWriteTests(BumpFixture):
     def test_write_rewrites_every_source_and_the_mirror(self):
         code, out, _ = self.run_main(NEW, "--date", DATE)
         self.assertEqual(0, code)
-        self.assertEqual(f"versão atualizada para {NEW}.\n", out)
+        self.assertEqual(f"version updated to {NEW}.\n", out)
         self.assertIn(f'__version__ = "{NEW}"', self.get("scripts/getbrolls/__init__.py"))
         self.assertEqual({"name": "x", "version": NEW}, json.loads(self.get("package.json")))
         self.assertEqual(
@@ -197,7 +197,7 @@ class BumpWriteTests(BumpFixture):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         after_first = self.snapshot()
         code, out, _ = self.run_main(NEW, "--check")
-        self.assertEqual((0, f"todas as fontes coerentes com a versão {NEW}.\n"), (code, out))
+        self.assertEqual((0, f"every source matches version {NEW}.\n"), (code, out))
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         self.assertEqual(after_first, self.snapshot())
 
@@ -226,7 +226,7 @@ class BumpCheckTests(BumpFixture):
         code, out, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
         self.assertEqual("", out)
-        self.assertTrue(err.startswith(f"fora de sincronia com a versão {NEW}:\n"))
+        self.assertTrue(err.startswith(f"out of sync with version {NEW}:\n"))
         for name in (
             "scripts/getbrolls/__init__.py",
             "package.json",
@@ -250,14 +250,14 @@ class BumpCheckTests(BumpFixture):
         self.put("docs/MANUAL.md", self.get("docs/MANUAL.md").replace(f"Version {NEW}.", f"Version {OLD}."))
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
-        self.assertEqual(f"fora de sincronia com a versão {NEW}:\n  - docs/MANUAL.md\n", err)
+        self.assertEqual(f"out of sync with version {NEW}:\n  - docs/MANUAL.md\n", err)
 
     def test_check_flags_an_install_reference_left_behind(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add {REPO}#v{OLD}` |\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(
-            (1, f"fora de sincronia com a versão {NEW}:\n  - AGENTS.md (referências de instalação)\n"), (code, err)
+            (1, f"out of sync with version {NEW}:\n  - AGENTS.md (installation references)\n"), (code, err)
         )
 
     def test_check_flags_one_stale_occurrence_among_current_ones(self):
@@ -265,14 +265,14 @@ class BumpCheckTests(BumpFixture):
         self.put("docs/GUIDE.md", self.get("docs/GUIDE.md") + f"git clone --branch v{OLD} --depth 1 {CLONE_URL}\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
-        self.assertIn("  - docs/GUIDE.md (referências de instalação)\n", err)
+        self.assertIn("  - docs/GUIDE.md (installation references)\n", err)
 
     def test_check_flags_a_file_that_lost_its_references(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         self.put("docs/GUIDE.md", "sem referências\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
-        self.assertIn("  - docs/GUIDE.md (referências de instalação)\n", err)
+        self.assertIn("  - docs/GUIDE.md (installation references)\n", err)
 
     def test_check_flags_a_stale_mirror(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
@@ -335,7 +335,7 @@ class BumpRefusalTests(BumpFixture):
         for bad in ("1.2", "v1.2.3", "1.2.3-rc1", ""):
             code, out, err = self.run_main(bad, "--date", DATE)
             self.assertEqual((2, ""), (code, out), bad)
-            self.assertEqual(f"versão inválida: {bad!r} (esperado X.Y.Z)\n", err)
+            self.assertEqual(f"the version is not valid: {bad!r} (expected X.Y.Z)\n", err)
         self.assertEqual(before, self.snapshot())
 
     def test_invalid_date_is_refused_with_exit_2_also_in_check_mode(self):
@@ -343,7 +343,7 @@ class BumpRefusalTests(BumpFixture):
         for extra in ((), ("--check",)):
             code, _, err = self.run_main(NEW, "--date", "06/05/2026", *extra)
             self.assertEqual(2, code)
-            self.assertEqual("data inválida: '06/05/2026' (esperado AAAA-MM-DD)\n", err)
+            self.assertEqual("the date is not valid: '06/05/2026' (expected YYYY-MM-DD)\n", err)
         self.assertEqual(before, self.snapshot())
 
     def assert_write_refused(self, relative: str, text: str, message: str):
@@ -352,46 +352,46 @@ class BumpRefusalTests(BumpFixture):
             bump_version.run(self.root, NEW, DATE, check=False)
 
     def test_init_without_version(self):
-        self.assert_write_refused("scripts/getbrolls/__init__.py", "x = 1\n", "__version__ não encontrado")
+        self.assert_write_refused("scripts/getbrolls/__init__.py", "x = 1\n", "__version__ not found")
 
     def test_skill_without_metadata_version(self):
-        self.assert_write_refused("SKILL.md", "---\nname: x\n---\ncorpo\n", r"metadata\.version não encontrado")
+        self.assert_write_refused("SKILL.md", "---\nname: x\n---\ncorpo\n", r"metadata\.version not found")
 
     def test_skill_without_updated(self):
         self.assert_write_refused(
-            "SKILL.md", f'---\nmetadata:\n  version: "{OLD}"\n---\ncorpo\n', r"metadata\.updated não encontrado"
+            "SKILL.md", f'---\nmetadata:\n  version: "{OLD}"\n---\ncorpo\n', r"metadata\.updated not found"
         )
 
     def test_readme_without_badge_url(self):
-        self.assert_write_refused("README.pt-BR.md", 'alt="Versão 1.0.0"\n', "badge de versão não encontrado")
+        self.assert_write_refused("README.pt-BR.md", 'alt="Versão 1.0.0"\n', "version badge not found")
 
     def test_readme_without_alt(self):
-        self.assert_write_refused("README.md", f"badge/version-{OLD}-blue\n", "alt=.Version X.Y.Z. não encontrado")
+        self.assert_write_refused("README.md", f"badge/version-{OLD}-blue\n", "alt=.Version X.Y.Z. not found")
 
     def test_quality_without_title(self):
-        self.assert_write_refused("docs/QUALITY.md", "# outro\n", "título de versão não encontrado")
+        self.assert_write_refused("docs/QUALITY.md", "# outro\n", "version title not found")
 
     def test_manual_without_version_line(self):
-        self.assert_write_refused("docs/MANUAL.md", "# Manual\n", "linha de versão não encontrada")
+        self.assert_write_refused("docs/MANUAL.md", "# Manual\n", "version line not found")
 
     def test_a_reference_document_without_its_references_is_refused(self):
         self.assert_write_refused(
-            "docs/GUIDE.md", f"/plugin marketplace add {REPO}#v{OLD}\n", "referência 'clone' não encontrada"
+            "docs/GUIDE.md", f"/plugin marketplace add {REPO}#v{OLD}\n", "reference 'clone' not found"
         )
 
     def test_schema_without_id(self):
-        self.assert_write_refused("schemas/a.schema.json", '{"type": "object"}\n', r"\$id não encontrado")
+        self.assert_write_refused("schemas/a.schema.json", '{"type": "object"}\n', r"\$id not found")
 
     def test_mirror_generation_failure_surfaces_the_generator_error(self):
         self.put("SKILL.md", SKILL_TEXT.replace(ROOT_SYNC_COMMENT + "\n", ""))
-        with self.assertRaisesRegex(ValueError, "(?s)gen_skill_mirror.py falhou: .*achou 0"):
+        with self.assertRaisesRegex(ValueError, "(?s)gen_skill_mirror.py failed: .*found 0"):
             bump_version.run(self.root, NEW, DATE, check=False)
 
     def test_mirror_generation_failure_without_stderr_falls_back_to_stdout(self):
         fake = subprocess.CompletedProcess([], 1, stdout="saída\n", stderr="")
         with (
             mock.patch.object(bump_version.subprocess, "run", return_value=fake),
-            self.assertRaisesRegex(ValueError, "falhou: saída"),
+            self.assertRaisesRegex(ValueError, "failed: saída"),
         ):
             bump_version.MIRROR_TARGET.write(self.root, NEW, DATE)
 
@@ -417,7 +417,7 @@ class BumpEntryPointTests(BumpFixture):
             check=False,
         )
         self.assertEqual(1, result.returncode)
-        self.assertIn("fora de sincronia com a versão 2.3.4", result.stderr)
+        self.assertIn("out of sync with version 2.3.4", result.stderr)
 
     def test_utf8_output_reconfigures_streams_and_tolerates_plain_ones(self):
         fake = mock.Mock()

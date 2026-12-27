@@ -44,7 +44,7 @@ class DeliverableTests(unittest.TestCase):
         self.assertEqual(["b", "a"], [c["id"] for c in collected])
         self.assertEqual(["u", "r"], [s["id"] for s in skipped])
         self.assertIn("verify", skipped[0]["reason"])
-        self.assertIn("rejeitado", skipped[1]["reason"])
+        self.assertIn("rejected", skipped[1]["reason"])
 
     def test_retired_beat_is_dropped_and_listed(self):
         write_roteiro_brief(self.project, [{"id": "c01", "target": "x"}, {"id": "c02", "target": "y", "retired": True}])

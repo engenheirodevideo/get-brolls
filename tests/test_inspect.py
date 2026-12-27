@@ -296,7 +296,7 @@ class WindowTests(unittest.TestCase):
         )
         windows = inspecting.candidate_windows(probe, "poeira", 3)
         self.assertEqual(["chapter"], [w["source"] for w in windows])
-        self.assertEqual("Capítulo sem título", windows[0]["text"])
+        self.assertEqual("Untitled chapter", windows[0]["text"])
 
     def test_cues_answer_before_the_clock_when_no_token_overlaps(self):
         probe = self.probe(chapters=[], subtitle_langs=[], description="")
@@ -435,8 +435,8 @@ class SummaryTests(unittest.TestCase):
         probe = {"duration_s": 90.0, "subtitles": {}}
         windows = [{"start_s": 22.5, "end_s": 34.5, "text": "", "source": "even_spacing", "score": 0.0}]
         line = self.summary(windows, probe)["line"]
-        self.assertIn("Sem legendas obtidas", line)
-        self.assertNotIn("ponto de partida", line)
+        self.assertIn("No captions were obtained", line)
+        self.assertNotIn("starting point", line)
 
     def test_with_cues_but_no_match_the_summary_says_nothing_matched(self):
         probe = {
@@ -445,8 +445,8 @@ class SummaryTests(unittest.TestCase):
         }
         windows = [{"start_s": 0.0, "end_s": 4.0, "text": "chuva na serra", "source": "subtitle", "score": 0.0}]
         line = self.summary(windows, probe)["line"]
-        self.assertIn("Nenhuma casou com a frase", line)
-        self.assertNotIn("Sem legendas obtidas", line)
+        self.assertIn("None matched the phrase", line)
+        self.assertNotIn("No captions were obtained", line)
 
     def test_a_match_is_announced_as_a_match(self):
         probe = {
@@ -455,7 +455,7 @@ class SummaryTests(unittest.TestCase):
         }
         windows = [{"start_s": 0.0, "end_s": 4.0, "text": "conta de luz", "source": "subtitle", "score": 1.0}]
         line = self.summary(windows, probe)["line"]
-        self.assertIn("A mais parecida", line)
+        self.assertIn("The closest one", line)
 
 
 def run_cli(args, env=None):
@@ -500,7 +500,7 @@ class InspectCommandTests(unittest.TestCase):
             self.assertEqual(120.0, payload["duration_s"])
             self.assertEqual(["pt", "en"], payload["subtitle_langs"])
             self.assertEqual(2, payload["subtitle_langs_total"])
-            self.assertIn("janela", payload["summary"]["line"])
+            self.assertIn("window", payload["summary"]["line"])
             self.assertTrue(payload["summary"]["next"])
             self.assertTrue(payload["candidate_windows"])
             for window in payload["candidate_windows"]:
@@ -543,7 +543,7 @@ class InspectCommandTests(unittest.TestCase):
                 env=env,
             )
             self.assertNotEqual(0, done.returncode)
-            self.assertIn("duração", done.stdout + done.stderr)
+            self.assertIn("goes past the end of the video", done.stdout + done.stderr)
 
     def test_url_and_candidate_are_mutually_exclusive(self):
         with self.assertRaises(SystemExit):
@@ -608,9 +608,9 @@ class UnusualSourceWarningsTests(unittest.TestCase):
     def test_a_long_source_and_a_360_video_are_announced(self):
 
         self.assertEqual([], inspect_warnings({"duration_s": 120.0, "title": "Curto"}))
-        self.assertEqual(["fonte longa: 207 min"], inspect_warnings({"duration_s": 12420.0, "title": "Transmissão"}))
-        self.assertEqual(["vídeo 360°"], inspect_warnings({"duration_s": 60.0, "title": "NASA KSC 360 tour"}))
-        self.assertEqual(["vídeo 360°"], inspect_warnings({"duration_s": 60.0, "title": "Tour", "tags": ["vr", "360"]}))
+        self.assertEqual(["long source: 207 min"], inspect_warnings({"duration_s": 12420.0, "title": "Transmissão"}))
+        self.assertEqual(["360° video"], inspect_warnings({"duration_s": 60.0, "title": "NASA KSC 360 tour"}))
+        self.assertEqual(["360° video"], inspect_warnings({"duration_s": 60.0, "title": "Tour", "tags": ["vr", "360"]}))
         # `360p` e `1360` são resolução e número, não formato esférico.
         self.assertEqual([], inspect_warnings({"duration_s": 60.0, "title": "Arquivo em 360p", "tags": ["1360"]}))
 
@@ -627,8 +627,8 @@ class UnusualSourceWarningsTests(unittest.TestCase):
             done = run_cli(["inspect", "--project", tmp, "--url", URL], env=env)
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             body = json.loads(done.stdout)
-            self.assertEqual(["fonte longa: 210 min", "vídeo 360°"], body["warnings"])
-            self.assertIn("fonte longa", body["summary"]["line"])
+            self.assertEqual(["long source: 210 min", "360° video"], body["warnings"])
+            self.assertIn("long source", body["summary"]["line"])
             self.assertIn("360", body["summary"]["line"])
 
 
@@ -777,7 +777,7 @@ class ScanTests(unittest.TestCase):
             done = run_cli(["preview", "--project", tmp, "--candidate", candidate, "--scan"])
             scan = json.loads(done.stdout)["scan"]
             self.assertFalse(scan["capped"])
-            self.assertIn("inteiro", scan["note"])
+            self.assertIn("whole video", scan["note"])
 
 
 class DirectMediaSourceTests(unittest.TestCase):
@@ -858,7 +858,7 @@ class DirectMediaSourceTests(unittest.TestCase):
 
         found = inspect_warnings({"duration_s": 8.0, "title": "Rollout", "downloaded_bytes": 3 * 1024 * 1024})
         self.assertEqual(1, len(found))
-        self.assertIn("baixar o arquivo inteiro", found[0])
+        self.assertIn("download the whole file", found[0])
         self.assertIn("3.0 MB", found[0])
         # Rota normal (página com metadados) não baixa nada e não avisa nada.
         self.assertEqual([], inspect_warnings({"duration_s": 8.0, "title": "Rollout"}))
@@ -881,9 +881,9 @@ class DirectMediaSourceTests(unittest.TestCase):
             download, refresh, probe_remote, segment = self._patches(fixture)
             with download, refresh, probe_remote, segment:
                 payload = audited(args, execute)
-            warning = next(w for w in payload["warnings"] if "arquivo inteiro" in w)
+            warning = next(w for w in payload["warnings"] if "whole file" in w)
             self.assertIn("MB", warning)
-            self.assertIn("arquivo inteiro", payload["summary"]["line"])
+            self.assertIn("whole file", payload["summary"]["line"])
             self.assertNotIn("downloaded_bytes", payload)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
@@ -1082,7 +1082,7 @@ class ScanLabelsMatchTheSourceTests(unittest.TestCase):
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             payload = json.loads(done.stdout)
             scan = payload["scan"]
-            self.assertIn("ignora o intervalo já escolhido", scan["note"])
+            self.assertIn("ignores the range already chosen", scan["note"])
             # A grade é do vídeo inteiro, não do intervalo guardado.
             self.assertAlmostEqual(0.0, scan["frame_times_s"][0], places=1)
             self.assertGreater(scan["frame_times_s"][-1], 6.0)
@@ -1121,7 +1121,7 @@ class LanguageMismatchTests(unittest.TestCase):
 
         warnings = inspect_warnings({"subtitle_langs": ["en"]}, "o trecho em que ele fala do preço")
         self.assertIn(
-            "legenda em EN, sua --query está em PT: traduza a fala ao idioma da fonte",
+            "captions in EN, your --query is in PT: translate the line into the language of the source",
             warnings,
         )
 
@@ -1130,11 +1130,11 @@ class LanguageMismatchTests(unittest.TestCase):
         probe = {"duration_s": 90.0, "subtitle_langs": ["en"], "subtitles": {}}
         windows = [{"start_s": 0.0, "end_s": 12.0, "text": "", "source": "even_spacing", "score": 0.0}]
         line = inspect_summary(windows, probe, 0.0, "o trecho em que ele fala do preço")["line"]
-        self.assertIn("legenda em EN", line)
-        self.assertIn("traduza a fala ao idioma da fonte", line)
+        self.assertIn("captions in EN", line)
+        self.assertIn("translate the line into the language of the source", line)
         # Sem janela nenhuma o aviso continua aparecendo: é ele que explica o zero.
         empty = inspect_summary([], probe, 0.0, "o trecho em que ele fala do preço")["line"]
-        self.assertIn("legenda em EN", empty)
+        self.assertIn("captions in EN", empty)
 
     def test_the_skill_and_its_mirror_ask_for_the_query_in_the_source_language(self):
         for path in SKILLS:

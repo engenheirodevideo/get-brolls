@@ -38,7 +38,7 @@ OE_SKEW_S = 300  # relógio local adiantado: um `oe` vencido há menos disso ain
 def ensure_tool(name: str) -> None:
     """Encerra com erro se a ferramenta externa não estiver no PATH."""
     if shutil.which(name) is None:
-        die(f"comando obrigatório não encontrado: {name}")
+        die(f"required command not found: {name}")
 
 
 def _reused_part_is_valid(path: Path) -> bool:
@@ -87,21 +87,21 @@ def _cdn_error(status: str, where: str, url: str) -> CollectError:
     """O erro de um curl 22 com 401/403/429, já impresso; a mensagem nunca leva a URL."""
     if status == "429":
         message = (
-            f"CDN limitou o ritmo do config {where} com HTTP 429; pare o lote, aguarde o cooldown e "
-            "volte ao mesmo escopo antes de tentar de novo"
+            f"The CDN limited the pace of the config {where} with HTTP 429; stop the batch, wait for the cooldown "
+            "and go back to the same scope before you try again"
         )
         error = CollectError(message, cooldown=True)
     elif status == "403" and signed_url_expired(url):
         # Sem o número do status: a fila lê "403" como recusa, e aqui o motivo é outro.
         message = (
-            f"URL assinada expirada (oe no passado) no config {where}; "
-            "recapture pela mesma rota autorizada antes de tentar de novo"
+            f"Signed URL expired (oe in the past) in the config {where}; "
+            "recapture it by the same authorized route before you try again"
         )
         error = CollectError(message, expired=True)
     else:
         message = (
-            f"CDN recusou o config {where} com HTTP {status}; pare o lote e diagnostique a causa com a "
-            "pessoa (sessão, desafio, bloqueio). Esperar não autoriza retomar"
+            f"The CDN refused the config {where} with HTTP {status}; stop the batch and find the cause with the "
+            "person (session, challenge, block). Waiting does not allow it to resume"
         )
         error = CollectError(message, refused=True)
     # Inlined `die()`: the raised error also carries the HTTP status (`http_status`) for the
@@ -129,7 +129,7 @@ def _reuse_existing(
         and config_output.stat().st_size > 0
     ):
         if not _reused_part_is_valid(config_output):
-            die(f"parte reutilizada está corrompida; use --force-download: {config_output}")
+            die(f"the reused part is corrupted; use --force-download: {config_output}")
         effects.mkdir(part_path.parent, parents=True, exist_ok=True)
         if config_output.resolve() != part_path.resolve():
             effects.copy_file(config_output, part_path, metadata=True)
@@ -139,7 +139,7 @@ def _reuse_existing(
     # lenient: reuse of a .part; absent means download again
     if part_path.exists() and part_path.stat().st_size > 0 and not force_download:
         if not _reused_part_is_valid(part_path):
-            die(f"parte reutilizada está corrompida; use --force-download: {part_path}")
+            die(f"the reused part is corrupted; use --force-download: {part_path}")
         logs.event(_log, logging.INFO, "pair_reuse", stage=stage)
         return "reused-part"
     return None
@@ -170,7 +170,7 @@ def _fetch_part(  # noqa: PLR0913 - the config, the part and the log context of 
             cmd += ["--resolve", str(parsed["curl_resolve"])]
         # The signed URL travels on stdin, never in the argument list (`ps` shows every argument).
         cmd += ["--config", "-"]
-        print(f"+ curl <url-de {cfg_path}> --output {part_path}", file=sys.stderr)
+        print(f"+ curl <url-of {cfg_path}> --output {part_path}", file=sys.stderr)
         try:
             effects.run(cmd, check=True, capture_output=True, timeout=600, input=curl_config_input(str(parsed["url"])))
         except subprocess.CalledProcessError as exc:
@@ -184,20 +184,20 @@ def _fetch_part(  # noqa: PLR0913 - the config, the part and the log context of 
                 raise _cdn_error(blocked.group(1), where, str(parsed["url"]))  # noqa: B904 - as die() does
             tail = stderr_tail(stderr)
             _log_pair_stage(stage, started, status="error")
-            die(f"curl falhou para o config {where} (exit {exc.returncode}): {tail}")
+            die(f"curl failed for the config {where} (exit {exc.returncode}): {tail}")
         except subprocess.TimeoutExpired as exc:
             _log_pair_stage(stage, started, status="error")
             die(
-                f"curl timed out after {exc.timeout}s para o config {where}; recapture URLs "
-                "expiradas/proibidas e tente de novo"
+                f"curl timed out after {exc.timeout}s for the config {where}; recapture the "
+                "expired/refused URLs and try again"
             )
         except (subprocess.SubprocessError, OSError):
             _log_pair_stage(stage, started, status="error")
-            die(f"curl falhou para o config {where}; recapture URLs expiradas/proibidas e tente de novo")
+            die(f"curl failed for the config {where}; recapture the expired/refused URLs and try again")
         # lenient: post-condition of our own curl write into the pending file
         if not pending.is_file() or pending.stat().st_size == 0:
             _log_pair_stage(stage, started, status="error")
-            die(f"mídia vazia para o config {where}")
+            die(f"the media of the config {where} is empty")
         size = pending.stat().st_size
         effects.replace(pending, part_path)
     return size
@@ -326,9 +326,9 @@ def verify_output(path: Path, *, compute_audio_hash: bool = True) -> dict:
     video_streams = [s for s in streams if s.get("codec_type") == "video"]
     audio_streams = [s for s in streams if s.get("codec_type") == "audio"]
     if not video_streams:
-        die(f"a saída não tem stream de vídeo: {path}")
+        die(f"the output has no video stream: {path}")
     if not audio_streams:
-        die(f"a saída não tem stream de áudio: {path}")
+        die(f"the output has no audio stream: {path}")
     v0 = video_streams[0]
     a0 = audio_streams[0]
     return {
@@ -360,7 +360,7 @@ def publish_exclusive(source: Path, destination: Path) -> None:
             outgoing.flush()
             os.fsync(outgoing.fileno())
     except FileExistsError:
-        die(f"a saída já existe; nada foi sobrescrito: {destination}")
+        die(f"the output already exists; nothing was overwritten: {destination}")
     except BaseException:
         if created:
             effects.unlink(destination, missing_ok=True)

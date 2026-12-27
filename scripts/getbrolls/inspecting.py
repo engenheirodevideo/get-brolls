@@ -358,7 +358,7 @@ def fallback_windows(probe, max_windows=3):
             {
                 "start_s": round(max(0.0, float(start)), 3),
                 "end_s": round(float(end if end is not None else float(start) + DEFAULT_WINDOW_S), 3),
-                "text": (chapter.get("title") or "").strip() or "Capítulo sem título",
+                "text": (chapter.get("title") or "").strip() or "Untitled chapter",
                 "source": "chapter",
                 "score": 0.0,
             }

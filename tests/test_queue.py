@@ -278,7 +278,7 @@ class QueueCliTests(unittest.TestCase):
                 REEL,
             )
             self.assertEqual(2, len(added["added"]))
-            self.assertIn("Enfileirei", added["summary"]["line"])
+            self.assertIn("Added 2 URL(s) to the queue", added["summary"]["line"])
             self.assertTrue((Path(tmp) / "work/queue.json").is_file())
             first = self.run_cli("queue", "--project", tmp, "--action", "next")
             self.assertEqual("instagram:ABC123xyz", first["item"]["id"])
@@ -289,7 +289,7 @@ class QueueCliTests(unittest.TestCase):
             self.assertGreater(waiting["wait_seconds"], 0)
             self.assertLessEqual(waiting["wait_seconds"], 30)
             self.assertTrue(waiting["resume_at"])
-            self.assertIn("Aguarde", waiting["summary"]["line"])
+            self.assertIn("Wait ", waiting["summary"]["line"])
             failed = self.run_cli(
                 "queue",
                 "--project",
@@ -318,8 +318,8 @@ class QueueCliTests(unittest.TestCase):
             before = (path.stat().st_mtime_ns, path.read_bytes())
             payload = self.run_cli("status", "--project", tmp)
             self.assertEqual(1, payload["queue"]["counts"]["pending"])
-            self.assertIn("Fila", payload["summary"]["line"])
-            self.assertIn("1 pendente", payload["summary"]["line"])
+            self.assertIn("Queue:", payload["summary"]["line"])
+            self.assertIn("1 pending", payload["summary"]["line"])
             self.assertEqual(before, (path.stat().st_mtime_ns, path.read_bytes()))
             empty = tempfile.mkdtemp()
             Ledger(empty)

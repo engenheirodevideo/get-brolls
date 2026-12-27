@@ -65,14 +65,14 @@ class LineCeilingTests(unittest.TestCase):
                 assert problem is not None
                 self.assertEqual(manifest.line_problem(spec), problem)
                 self.assertIn(spec, problem)
-                self.assertIn("linha mais nova", problem)
+                self.assertIn("newer line", problem)
                 self.assertIn(f"<{NEXT_LINE}", problem)
 
     def test_the_line_check_comes_before_the_version_check(self):
         # `>=2.7.3,<3` também não aceita a versão instalada; a recusa nomeia a linha, que é a causa.
         problem = manifest.compatibility_problem(_spec_manifest(f">={NEXT_LINE}.3,<{NEXT_MAJOR}"))
         assert problem is not None
-        self.assertIn("linha mais nova", problem)
+        self.assertIn("newer line", problem)
 
     def test_invalid_range_is_still_a_manifest_error(self):
         with self.assertRaises(manifest.ManifestError):
@@ -81,7 +81,7 @@ class LineCeilingTests(unittest.TestCase):
 
 class ShippedRangesTests(unittest.TestCase):
     def test_scaffold_closes_the_range_at_the_next_minor(self):
-        generated = scaffold._manifest("meu_plugin", "provider")  # pylint: disable=protected-access
+        generated = scaffold._manifest("my_plugin", "provider")  # pylint: disable=protected-access
         self.assertEqual(f">={LINE},<{NEXT_LINE}", generated["requires_getbrolls"])
         self.assertIsNone(manifest.line_problem(generated["requires_getbrolls"]))
 
@@ -109,7 +109,7 @@ class MarketplaceLineTests(MarketInstallCase):
         self.assertFalse(marketplace.is_official(marketplace.OFFICIAL_INDEX_NAME, None))
         added = marketplace.add(str(self.official_named()))
         self.assertFalse(added["marketplace"]["official"])
-        self.assertTrue(any("oficial" in warning for warning in added["warnings"]))
+        self.assertTrue(any("not an official index" in warning for warning in added["warnings"]))
         self.assertFalse(marketplace.search("demo")["results"][0]["tier_verified"])
 
     def test_an_entry_outside_the_line_is_never_verified(self):
@@ -120,7 +120,7 @@ class MarketplaceLineTests(MarketInstallCase):
             self.assertTrue(added["marketplace"]["official"])
             row = marketplace.search("demo")["results"][0]
         self.assertEqual(("official", False), (row["tier"], row["tier_verified"]))
-        self.assertEqual("official (declarado, não verificado)", row["tier_label"])
+        self.assertEqual("official (declared, not verified)", row["tier_label"])
 
     def official_named(self, requires=None):
         """Marketplace local chamado `getbrolls-plugins`, com `demo` declarando `requires` (ou o padrão)."""

@@ -110,7 +110,7 @@ class WriteFailureTests(store.StoreTestCase):
         with (
             mock.patch.object(analysis, "_DIR_FLAGS", flags),
             mock.patch.object(analysis, "_dir_fd_available", return_value=True),
-            self.assertRaisesRegex(ValueError, "link ou não é uma pasta comum"),
+            self.assertRaisesRegex(ValueError, "a link or is not a regular folder"),
         ):
             self.write()
         self.assertEqual("não sou pasta", media.read_text(encoding="utf-8"))
@@ -122,7 +122,7 @@ class WriteFailureTests(store.StoreTestCase):
         ]
         with (
             mock.patch.object(analysis.contract, "MAX_FILE", 4096),
-            self.assertRaisesRegex(ValueError, "nada foi gravado"),
+            self.assertRaisesRegex(ValueError, "nothing was written"),
         ):
             analysis.write_component(
                 self.project, self.media_id, "transcript", store.transcript(words=words), producer=PRODUCER
@@ -145,7 +145,7 @@ class IndexAndContractRefusalTests(store.StoreTestCase, LogCase):
                 self.index_path().write_text(raw, encoding="utf-8")
                 with self.captured("WARNING") as manager:
                     for call in (self.register, lambda: analysis.listing(self.project)):
-                        with self.assertRaisesRegex(ValueError, "não dá para usar"):
+                        with self.assertRaisesRegex(ValueError, "cannot be used"):
                             call()
                 row = self.rows(manager).all("analysis_refused")[0]
                 self.assertEqual("index_unusable", row["reason"])
@@ -230,19 +230,19 @@ class QuickKeyTests(store.StoreTestCase):
         self.assertEqual(hashlib.sha256(self.clip.read_bytes()).hexdigest(), key["sample_sha256"])
 
     def test_unopenable_file_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "Não consegui ler aroll/c01.mp4"):
+        with self.assertRaisesRegex(ValueError, "Could not read aroll/c01.mp4"):
             analysis.quick_key(self.project / "aroll" / "nada.mp4", self.info(), "aroll/c01.mp4")
 
     def test_file_replaced_by_another_one_is_refused(self):
         other = self.project / "aroll" / "c02.mp4"
         other.write_bytes(b"outro arquivo")
-        with self.assertRaisesRegex(ValueError, "mudou durante a leitura"):
+        with self.assertRaisesRegex(ValueError, "changed while it was being read. Try again"):
             analysis.quick_key(self.clip, os.lstat(other), "aroll/c01.mp4")
 
     def test_read_error_is_refused(self):
         with (
             mock.patch.object(analysis, "_read_at", side_effect=OSError(errno.EIO, "io")),
-            self.assertRaisesRegex(ValueError, "Não consegui ler"),
+            self.assertRaisesRegex(ValueError, "Could not read"),
         ):
             analysis.quick_key(self.clip, self.info(), "aroll/c01.mp4")
 
@@ -256,7 +256,7 @@ class RegisterRaceTests(store.StoreTestCase, LogCase):
     def test_unreadable_file_during_the_full_hash_is_refused_and_nothing_is_indexed(self):
         with (
             mock.patch.object(analysis.ledger, "digest", side_effect=OSError(errno.EIO, "io")),
-            self.assertRaisesRegex(ValueError, "Não consegui ler"),
+            self.assertRaisesRegex(ValueError, "Could not read"),
         ):
             self.register()
         self.assertFalse((self.project / "analysis" / "index.json").exists())
@@ -273,7 +273,7 @@ class RegisterRaceTests(store.StoreTestCase, LogCase):
         with (
             mock.patch.object(analysis.ledger, "digest", side_effect=growing),
             self.captured("WARNING") as manager,
-            self.assertRaisesRegex(ValueError, "mudou enquanto era lido"),
+            self.assertRaisesRegex(ValueError, "changed while it was being read. Register it again"),
         ):
             self.register()
         self.rows(manager).one("analysis_refused", reason="changed_while_reading")
@@ -325,9 +325,9 @@ class ComponentReadWriteEdgeTests(store.StoreTestCase):
         return self.project / "analysis" / "media" / self.media_id / "transcript.json"
 
     def test_unknown_component_is_refused_on_read_and_write(self):
-        with self.assertRaisesRegex(ValueError, "desconhecido: ocr"):
+        with self.assertRaisesRegex(ValueError, "Unknown analysis component: ocr"):
             analysis.read_component(self.project, self.media_id, "ocr")
-        with self.assertRaisesRegex(ValueError, "desconhecido: ocr"):
+        with self.assertRaisesRegex(ValueError, "Unknown analysis component: ocr"):
             analysis.write_component(self.project, self.media_id, "ocr", {}, producer=PRODUCER)
 
     def test_component_of_another_media_is_a_mismatch(self):
@@ -345,20 +345,20 @@ class ComponentReadWriteEdgeTests(store.StoreTestCase):
 
     def test_non_object_component_is_refused(self):
         for doc in ([1, 2], "texto", 7):
-            with self.subTest(doc=doc), self.assertRaisesRegex(ValueError, "objeto JSON"):
+            with self.subTest(doc=doc), self.assertRaisesRegex(ValueError, "JSON object"):
                 analysis.write_component(self.project, self.media_id, "transcript", doc, producer=PRODUCER)
         self.assertFalse(self.component_path().exists())
 
     def test_markers_must_be_a_list_of_objects(self):
         for bad in ({"id": "m"}, [1], "x"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "lista de objetos"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "list of objects"):
                 analysis.write_markers(self.project, PRODUCER, bad)
         self.assertFalse((self.project / "analysis" / "markers.json").exists())
 
     def test_corrupt_markers_file_is_refused_and_left_untouched(self):
         path = self.project / "analysis" / "markers.json"
         path.write_text("{", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "não dá para usar"):
+        with self.assertRaisesRegex(ValueError, "cannot be used"):
             analysis.write_markers(self.project, PRODUCER, [store.marker("m_aaaaaaaaaa", self.media_id)])
         self.assertEqual("{", path.read_text(encoding="utf-8"))
 
@@ -461,11 +461,11 @@ class ProgressTests(store.StoreTestCase):
         with (
             mock.patch.object(analysis, "PROGRESS_MIN_BYTES", 1),
             mock.patch.object(analysis.sys, "stderr", buffer),
-            mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("sem ffprobe")),
+            mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("no ffprobe")),
         ):
             result = analysis.run(args)
         self.assertEqual("analysis_register", json.loads(buffer.getvalue())["progress"])
-        self.assertIn("registrada como", result["summary"]["line"])
+        self.assertIn("was registered as", result["summary"]["line"])
 
 
 if __name__ == "__main__":

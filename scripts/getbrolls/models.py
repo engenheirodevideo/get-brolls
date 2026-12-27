@@ -117,10 +117,10 @@ def invalidate_approval(c, bump_revision=False):
 def set_segment(c, start, end):
     """Grava o intervalo escolhido no candidato, invalidando a aprovação se ele mudou."""
     if not all(math.isfinite(x) for x in (start, end)) or start < 0 or end <= start:
-        raise ValueError("Intervalo inválido: use segundos finitos, 0 <= início < fim.")
+        raise ValueError("The range is not valid: use finite seconds, 0 <= start < end.")
     duration = c["media"].get("duration_s")
     if duration and end > duration + 0.1:
-        raise ValueError("Intervalo excede a duração do vídeo.")
+        raise ValueError("The range goes past the end of the video.")
     if (start, end) != (c["segment"]["start_s"], c["segment"]["end_s"]):
         # `route_stage` (só em candidato de rota de plugin) é fato da fonte, não da prévia.
         c["preview"] = {
@@ -138,15 +138,15 @@ def set_segment(c, start, end):
 def approve(c, by, channel="storyboard", statement=None):
     """Registra a decisão humana já recebida, dizendo por onde ela chegou."""
     if c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image":
-        raise ValueError("Mostre e selecione um intervalo antes de aprovar.")
+        raise ValueError("Show and select a range before you approve.")
     if not by.strip():
-        raise ValueError("Informe quem aprovou.")
+        raise ValueError("Say who approved.")
     if channel not in ("chat", "storyboard"):
-        raise ValueError("Canal de aprovação inválido: use chat ou storyboard.")
+        raise ValueError("The approval channel is not valid: use chat or storyboard.")
     if statement is not None and not isinstance(statement, str):
-        raise ValueError("Frase de aprovação inválida.")
+        raise ValueError("The approval statement is not valid.")
     if channel == "chat" and not (statement or "").strip():
-        raise ValueError("Aprovação pelo chat exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Approval in the chat needs --statement with the person's exact words.")
     c["approval"] = {
         "status": "approved",
         "by": by,
@@ -166,13 +166,13 @@ def approve(c, by, channel="storyboard", statement=None):
 def require_fetch(c):
     """Recusa `fetch` sem aprovação humana válida ou sem condições de uso registradas."""
     if c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c):
-        raise ValueError("Aprovação humana ausente ou inválida para esta fonte e intervalo.")
+        raise ValueError("There is no valid human approval for this source and range.")
     if c["rights"]["status"] != "permitted" or not c["rights"]["evidence"]:
         raise ValueError(
-            "Registre a autorização/condições de uso com permit antes de obter mídia: "
-            "--evidence com a condição real da fonte, --preset com as condições genéricas "
-            "da fonte (nasa, commons...) ou --declared-by/--declaration-text com a "
-            "declaração de quem responde pelo uso."
+            "Record the authorization/conditions of use with permit before you get the media: "
+            "--evidence with the real condition of the source, --preset with the generic conditions "
+            "of the source (nasa, commons...) or --declared-by/--declaration-text with the "
+            "declaration of the person responsible for the use."
         )
     if c["acquisition"]["status"] != "available":
-        raise ValueError("Esta fonte é somente referência; forneça um original local autorizado.")
+        raise ValueError("This source is view only; provide an authorized local original.")

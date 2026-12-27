@@ -21,10 +21,10 @@ class TemplateLeftovers(unittest.TestCase):
             run_cli("init-brief", "--project", tmp)
             payload = run_cli("brief", "--validate", "--project", tmp)
         summary = payload["summary"]
-        self.assertNotIn("válido", summary["line"])
+        self.assertNotIn("is valid", summary["line"])
         self.assertTrue(any("video.title" in problem for problem in summary["problems"]), summary["problems"])
         self.assertTrue(any('"opening"' in problem for problem in summary["problems"]), summary["problems"])
-        self.assertIn("Resolva os pontos", summary["next"])
+        self.assertIn("Resolve the points", summary["next"])
 
     def test_one_placeholder_left_behind_is_named(self):
         data = copy.deepcopy(VALID)
@@ -39,7 +39,7 @@ class TemplateLeftovers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             write_brief(tmp, VALID)
             payload = run_cli("brief", "--validate", "--project", tmp)
-        self.assertIn("válido", payload["summary"]["line"])
+        self.assertIn("is valid", payload["summary"]["line"])
         self.assertEqual([], payload["summary"]["problems"])
 
 

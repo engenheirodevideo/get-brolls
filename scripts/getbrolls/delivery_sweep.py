@@ -100,8 +100,8 @@ def _restore_mode(src, mode):
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
-            f"Não consegui devolver o modo somente-leitura de {labels.shown(src)} ({labels.reason(exc)}): o clipe em "
-            "brolls/ ficou editável.",
+            f"Could not make {labels.shown(src)} read-only again ({labels.reason(exc)}): the clip in brolls/ "
+            "stayed editable.",
         )
 
 
@@ -268,8 +268,8 @@ def _sweep_empty_directory(path, rel, ctx):
         except OSError as exc:
             record_warning(
                 "DELIVERY_SWEEP_RMDIR_FAILED",
-                f"Não consegui apagar a pasta vazia {labels.shown(path)} ({labels.reason(exc)}); "
-                "ela continua em entrega/.",
+                f"Could not delete the empty folder {labels.shown(path)} ({labels.reason(exc)}); "
+                "it is still in entrega/.",
             )
             return None
     return "removed"

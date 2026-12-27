@@ -108,17 +108,17 @@ class AddListRemoveTests(MarketplaceTestCase):
         (plain / mi.INDEX_NAME).write_text("{}", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(plain))
-        self.assertIn("repositório git", str(ctx.exception))
+        self.assertIn("git repository", str(ctx.exception))
         reserved = self.index_repo(name="exemplo", folder="reservado")
         self.commit_index(reserved, "engenheirodevideo", [])
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(reserved))
-        self.assertIn("reservado", str(ctx.exception))
+        self.assertIn("is reserved", str(ctx.exception))
         marketplace.add(str(self.index_repo()))
         other = self.index_repo(folder="outro")
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(other))
-        self.assertIn("já existe", str(ctx.exception))
+        self.assertIn("already exists", str(ctx.exception))
         self.assertEqual(["exemplo"], sorted(marketplace.read_state()["marketplaces"]))
 
     def test_add_refuses_missing_or_invalid_index(self):
@@ -342,7 +342,7 @@ class RefreshTests(MarketplaceTestCase):
         err = run_cli("plugins", "--action", "marketplace-update", expect=1, env=self.env())
         self.assertIn("alfa", err["error"])
         self.assertIn("beta", err["error"])
-        self.assertIn("Nenhum marketplace foi atualizado", err["error"])
+        self.assertIn("No marketplace was updated", err["error"])
         with self.assertRaises(ValueError):
             marketplace.refresh()
 
@@ -364,7 +364,7 @@ class RefreshTests(MarketplaceTestCase):
             done = marketplace.refresh()
         self.assertEqual(["alfa"], done["failed"])
         rows = {row["name"]: row for row in done["marketplaces"]}
-        self.assertIn("sem permissão", rows["alfa"]["error"])
+        self.assertIn("permission denied", rows["alfa"]["error"])
         self.assertNotIn(str(self.home), rows["alfa"]["error"])
         self.assertTrue(rows["beta"]["changed"])
         commits = {name: record["commit"] for name, record in marketplace.read_state()["marketplaces"].items()}
@@ -377,7 +377,7 @@ class RefreshTests(MarketplaceTestCase):
             self.assertRaises(ValueError) as ctx,
         ):
             marketplace.refresh()
-        self.assertIn("Nenhum marketplace foi atualizado", str(ctx.exception))
+        self.assertIn("No marketplace was updated", str(ctx.exception))
 
 
 class PolicyTests(MarketplaceTestCase):
@@ -400,7 +400,7 @@ class PolicyTests(MarketplaceTestCase):
         self.assertEqual([], marketplace.pinned_indexes())
         with self.assertRaises(ValueError) as ctx:
             marketplace.add(str(self.index_repo(name="gama", folder="g")))
-        self.assertIn("perfil", str(ctx.exception))
+        self.assertIn("The workspace profile", str(ctx.exception))
         marketplace.set_policy(None)
         self.assertEqual(["alfa", "beta"], [pin.name for pin, _ in marketplace.pinned_indexes()])
 

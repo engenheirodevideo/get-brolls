@@ -130,7 +130,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
                 payload = _exported(ledger)
                 payload["items"] = items
                 before = ledger.path.read_bytes()
-                with self.assertRaisesRegex(ValueError, "vazio"):
+                with self.assertRaisesRegex(ValueError, "The decisions file is empty"):
                     import_review(ledger, _save(ledger, payload), "reviewer")
                 self.assertEqual(before, ledger.path.read_bytes())
 
@@ -141,7 +141,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
                 payload = _exported(ledger)
                 payload["items"].append(bad)
                 before = ledger.path.read_bytes()
-                with self.assertRaisesRegex(ValueError, "sem identificação"):
+                with self.assertRaisesRegex(ValueError, "has no identification"):
                     import_review(ledger, _save(ledger, payload), "reviewer")
                 self.assertEqual(before, ledger.path.read_bytes())
 
@@ -151,7 +151,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
             payload = _exported(ledger)
             payload["padding"] = "x" * 2_000_001
             before = json.dumps(ledger.data, sort_keys=True)
-            with self.assertRaisesRegex(ValueError, "passa de 2 MB"):
+            with self.assertRaisesRegex(ValueError, "is over the limit of 2 MB"):
                 import_review(ledger, _save(ledger, payload), "reviewer")
             self.assertEqual(before, json.dumps(ledger.data, sort_keys=True))
 
@@ -161,7 +161,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
             payload = _exported(ledger)
             payload["items"].append(dict(payload["items"][0]))
             before = ledger.path.read_bytes()
-            with self.assertRaisesRegex(ValueError, "aparece duas vezes") as context:
+            with self.assertRaisesRegex(ValueError, "appears twice") as context:
                 import_review(ledger, _save(ledger, payload), "reviewer")
             self.assertIn(payload["items"][0]["id"], str(context.exception))
             self.assertEqual(before, ledger.path.read_bytes())
@@ -172,7 +172,7 @@ class RefusedDecisionFileTests(unittest.TestCase):
                 ledger = _ledger(folder, "one")
                 payload = _exported(ledger)
                 del payload["items"][0][missing]
-                with self.assertRaisesRegex(ValueError, "sem assinatura"):
+                with self.assertRaisesRegex(ValueError, "has no signature"):
                     import_review(ledger, _save(ledger, payload), "reviewer")
                 self.assertNotIn("review", ledger.data["items"][0])
 
@@ -189,11 +189,11 @@ class RefusedDecisionFileTests(unittest.TestCase):
                 ledger = _ledger(folder, "one")
                 payload = _exported(ledger)
                 mutate(payload)
-                with self.assertRaisesRegex(ValueError, "outra coleta"):
+                with self.assertRaisesRegex(ValueError, "another collection"):
                     import_review(ledger, _save(ledger, payload), "reviewer")
         with tempfile.TemporaryDirectory() as folder:
             ledger = _ledger(folder, "one")
-            with self.assertRaisesRegex(ValueError, "outra coleta"):
+            with self.assertRaisesRegex(ValueError, "another collection"):
                 import_review(ledger, _save(ledger, ["lista"]), "reviewer")
 
 
@@ -220,7 +220,7 @@ class SkippedItemTests(unittest.TestCase):
                 self.assertEqual(1, result["imported"])
                 self.assertEqual("invalid_item", result["skipped"][0]["reason"])
                 self.assertEqual(payload["items"][1]["id"], result["skipped"][0]["id"])
-                self.assertIn("grande demais", result["skipped"][0]["detail"])
+                self.assertIn("is too large", result["skipped"][0]["detail"])
                 skipped_item = next(c for c in ledger.data["items"] if c["id"] == payload["items"][1]["id"])
                 self.assertNotIn("review", skipped_item)
                 self.assertEqual("pending", skipped_item["approval"]["status"])
@@ -229,7 +229,7 @@ class SkippedItemTests(unittest.TestCase):
         ledger, payload, result = self._import_with(lambda item: item.update(state="maybe"))
         self.assertEqual(1, result["imported"])
         self.assertEqual("invalid_item", result["skipped"][0]["reason"])
-        self.assertIn("Decisão desconhecida", result["skipped"][0]["detail"])
+        self.assertIn("Unknown decision", result["skipped"][0]["detail"])
         skipped_item = next(c for c in ledger.data["items"] if c["id"] == payload["items"][1]["id"])
         self.assertNotIn("review", skipped_item)
 
@@ -239,7 +239,7 @@ class SkippedItemTests(unittest.TestCase):
                 ledger, payload, result = self._import_with(lambda item, u=link: item.update(suggestion=u))
                 self.assertEqual(1, result["imported"])
                 self.assertEqual("invalid_item", result["skipped"][0]["reason"])
-                self.assertIn("https público", result["skipped"][0]["detail"])
+                self.assertIn("public https address", result["skipped"][0]["detail"])
                 skipped_item = next(c for c in ledger.data["items"] if c["id"] == payload["items"][1]["id"])
                 self.assertNotIn("review", skipped_item)
 
@@ -249,7 +249,7 @@ class SkippedItemTests(unittest.TestCase):
                 ledger, payload, result = self._import_with(lambda item, s=state: item.update(state=s, comment="  "))
                 self.assertEqual(1, result["imported"])
                 self.assertEqual("invalid_item", result["skipped"][0]["reason"])
-                self.assertIn("Faltou dizer", result["skipped"][0]["detail"])
+                self.assertIn("still needs a note on what to change", result["skipped"][0]["detail"])
                 skipped_item = next(c for c in ledger.data["items"] if c["id"] == payload["items"][1]["id"])
                 self.assertNotIn("review", skipped_item)
 
@@ -263,8 +263,8 @@ class SkippedItemTests(unittest.TestCase):
         path = _save(ledger, payload)
         with self.assertRaises(ValueError) as caught:
             import_review(ledger, path, "reviewer")
-        self.assertIn("Nenhuma decisão pôde ser importada.", str(caught.exception))
-        self.assertIn("Faltou dizer", str(caught.exception))
+        self.assertIn("No decision could be imported.", str(caught.exception))
+        self.assertIn("still needs a note on what to change", str(caught.exception))
 
     def test_a_public_https_suggestion_is_kept_on_the_review(self):
         link = "https://example.com/better-clip"
@@ -326,7 +326,7 @@ class RejectionAndRulesTests(unittest.TestCase):
                 item["source_url"] = "https://example.com/watch?v=1"
                 ledger.save("fixture", item)
                 payload = _exported(ledger)
-                with self.assertRaisesRegex(ValueError, "Asset bloqueado pelas regras"):
+                with self.assertRaisesRegex(ValueError, "is blocked by your current rules"):
                     import_review(ledger, _save(ledger, payload), "reviewer", rules=rules)
                 fresh = Ledger(folder).get(item["id"])
                 self.assertEqual("pending", fresh["approval"]["status"])

@@ -188,7 +188,7 @@ class StaleApprovalTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=1)
             self.assertEqual(refused["error_code"], "INVALID_DATA")
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("There is no valid human approval", refused["message"])
             still_nothing = _item(root, cid)
             self.assertIsNone(still_nothing["output"]["path"])
 
@@ -221,7 +221,7 @@ class StaleApprovalTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=1)
             self.assertEqual(refused["error_code"], "INVALID_DATA")
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("There is no valid human approval", refused["message"])
 
 
 class FetchSizeCapTests(unittest.TestCase):
@@ -275,7 +275,7 @@ class FetchSizeCapTests(unittest.TestCase):
                 cli.main(["fetch", "--candidate", c["id"], "--project", str(root)])
 
             self.assertEqual(ctx.exception.payload["error_code"], "INVALID_DATA")
-            self.assertIn("excede limite de download", ctx.exception.payload["message"])
+            self.assertIn("over the download limit", ctx.exception.payload["message"])
             self.assertIn("700.0 MB", ctx.exception.payload["message"])
 
             item = _item(root, c["id"])

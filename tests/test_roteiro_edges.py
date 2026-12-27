@@ -36,7 +36,7 @@ class MalformedBriefShapeTests(CliCase):
         self.ready()
         self.brief_with(video={**BRIEF["video"], "delivery": {**BRIEF["video"]["delivery"], "format": "stories"}})
         out = self.cli("roteiro", "--action", "check", expect=1)
-        self.assertIn("BRIEF.md entrega", out["error"])
+        self.assertIn("the delivery format of BRIEF.md is", out["error"])
 
 
 class ReviewSeparatorTests(CliCase):

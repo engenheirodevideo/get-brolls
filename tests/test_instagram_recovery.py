@@ -141,7 +141,7 @@ class InstagramRecoveryTests(unittest.TestCase):
         self.assertEqual(["0..x", "02_TEST"], [item["stem"] for item in summary["results"]])
         unsafe, safe = summary["results"]
         self.assertEqual("failed", unsafe["status"])
-        self.assertIn("stem de config inseguro", unsafe["reason"])
+        self.assertIn("unsafe config stem", unsafe["reason"])
         self.assertEqual("done", safe["status"])
         self.assertEqual(1, collect.call_count)
         self.assertEqual((1, 1), (summary["done"], summary["failed"]))

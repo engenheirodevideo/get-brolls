@@ -101,8 +101,8 @@ class UpdateKeepsTheIdTests(InstallTestCase):
         write_plugin(source, {**MANIFEST, "id": "outro"})
         with self.assertRaises(ValueError) as caught:
             install_mod.update("demo", confirm=False)
-        self.assertIn("agora traz o plugin outro", str(caught.exception))
-        self.assertIn("nada foi trocado", str(caught.exception))
+        self.assertIn("now has the plugin outro", str(caught.exception))
+        self.assertIn("nothing was replaced", str(caught.exception))
         self.assertEqual(before, (self.home / "plugins" / "demo" / "plugin.py").read_text(encoding="utf-8"))
         self.assertEqual(pinned, self.state()["enabled"]["demo"]["sha256"])
         self.assertEqual([], self.leftover_staging())

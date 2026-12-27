@@ -48,7 +48,7 @@ def install_hint(reqs: list[str]) -> str:
     quoted = " ".join(f'"{req}"' for req in reqs)
     if _paths.origin() == "wheel":
         with_flags = " ".join(f'--with "{req}"' for req in reqs)
-        return f"uv tool install {_paths.INSTALL_SOURCE} {with_flags} (ou: pipx inject getbrolls {quoted})"
+        return f"uv tool install {_paths.INSTALL_SOURCE} {with_flags} (or: pipx inject getbrolls {quoted})"
     return f'"{sys.executable}" -m pip install {quoted}'
 
 
@@ -104,10 +104,10 @@ def missing_summary(rows: list[dict]) -> str | None:
         names += [f"{item['name']} {item['spec']}" for item in info["runtimes"] if item["ok"] is False]
         detail = f"{row['id']} ({', '.join(names)})"
         if info.get("hint"):
-            detail += f" — instale com: {info['hint']}"
+            detail += f": install with {info['hint']}"
         parts.append(detail)
     return (
-        "Falta o que estes plugins pedem em requires (o plugin carrega mesmo assim, mas pode falhar ao usar): "
+        "What these plugins ask for in requires is missing (the plugin loads anyway, but it may fail when used): "
         + "; ".join(parts)
         + "."
     )

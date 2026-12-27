@@ -243,7 +243,7 @@ def _fail(entry: dict, root: Path, exc: _StepFailedError) -> dict:
         _clear_marker(part, root)
     entry.update(status="failed", error=exc.message, output_tail=list(exc.result.output))
     logs.event(_log, logging.WARNING, "setup_part_failed", part=part, reason=exc.code, exit=exc.result.returncode)
-    _progress(f"falhou: {exc.message}")
+    _progress(f"failed: {exc.message}")
     return entry
 
 
@@ -335,7 +335,7 @@ def _ejs_version(folder: Path, root: Path) -> str:
     result = _step(argv, cwd=root, label="ejs-version", kind="probe")
     version = _last_line(result)
     if result.returncode or not version:
-        raise _StepFailedError("Não foi possível conferir a versão do yt-dlp-ejs.", result, code="probe_failed")
+        raise _StepFailedError("Could not check the version of yt-dlp-ejs.", result, code="probe_failed")
     return version
 
 
@@ -371,7 +371,7 @@ def _upgrade(entry: dict) -> dict:
     except _StepFailedError as exc:
         upgrade["status"] = "failed"
         upgrade["output_tail"] = list(exc.result.output)
-        _progress("a atualização falhou; refazendo a venv na versão fixada")
+        _progress("the update failed; rebuilding the venv at the pinned version")
         try:
             entry["version"] = _build_venv(root)
             entry["status"] = "installed"
@@ -483,11 +483,14 @@ def _summary(steps: list[dict], notes: list[str] | tuple[str, ...] = ()) -> dict
     missing = [entry["id"] for entry in steps if not entry["ok"]]
     total = len(steps)
     if missing:
-        line = f"Faltam {len(missing)} de {total} itens do runtime: {', '.join(missing)}. Siga `commands`."
+        line = (
+            f"Missing {len(missing)} of {total} runtime items: {', '.join(missing)}. "
+            "In `steps`, each one says how to fix it (`commands`, `note` or `hint`)."
+        )
     elif notes:
-        line = f"Itens do runtime encontrados ({total} de {total}), mas o setup não concluiu tudo."
+        line = f"Found the runtime items ({total} of {total}), but setup did not finish everything."
     else:
-        line = f"Runtime pronto: {total} de {total} itens encontrados."
+        line = f"Runtime ready: found {total} of {total} items."
     if notes:
         line += " Setup: " + "; ".join(notes) + "."
     return {"line": line, "missing": missing}
@@ -516,15 +519,15 @@ def install(upgrade: str | None = None) -> dict:
     """Instala as duas partes do runtime e devolve o `check()` com o que foi feito."""
     _require_supported_python()
     started = time.monotonic()
-    _progress("conferindo a venv do yt-dlp")
+    _progress("checking the yt-dlp venv")
     venv, upgraded = ensure_venv(upgrade == "ytdlp")
-    _progress("conferindo o Playwright CLI")
+    _progress("checking the Playwright CLI")
     entries = [venv, ensure_tools()]
     result = check()
     _hold_failed(result["steps"], entries)
     notes = [f"{entry['step']}: {entry['status']}" for entry in entries if entry["status"] in ("failed", "skipped")]
     if upgraded is not None and upgraded["status"] == "failed":
-        notes.append("upgrade do yt-dlp: failed")
+        notes.append("yt-dlp upgrade: failed")
     result["summary"] = _summary(result["steps"], notes)
     result["ready"] = not result["summary"]["missing"]
     logs.event(

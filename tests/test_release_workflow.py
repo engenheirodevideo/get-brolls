@@ -401,7 +401,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(2, bump.returncode, bump.stdout + bump.stderr)
-        self.assertIn("versão inválida", bump.stderr)
+        self.assertIn("the version is not valid", bump.stderr)
         shell = shutil.which("bash")
         if not shell:
             self.skipTest("bash ausente no PATH")
@@ -418,7 +418,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(1, preflight.returncode, preflight.stdout[-1500:] + preflight.stderr[-1500:])
-        self.assertIn("PREFLIGHT FALHOU: versão coerente", preflight.stderr)
+        self.assertIn("PREFLIGHT FAILED: version coherence", preflight.stderr)
 
     def test_prerelease_tag_is_created_as_a_draft_prerelease(self):
         # Defesa em profundidade: se o preflight deixasse passar uma versão com sufixo, a release sairia marcada
@@ -454,7 +454,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertFalse(run.workflow())
             run.set_fail_upload(None)
             self.assertTrue(run.workflow(), run.results)
-            self.assertIn("reaproveitado", run.output("Create or reuse the draft release"))
+            self.assertIn("it was reused", run.output("Create or reuse the draft release"))
             (release,) = run.gh_state()["releases"]
             self.assertFalse(release["draft"])
             self.assertEqual(run.files(), run.assets(release))
@@ -475,7 +475,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual(run.files(), run.assets(run.gh_state()["releases"][0]))
             for action in ("create", "upload", "edit"):
                 self.assertEqual([], run.calls(action), action)
-            self.assertIn("já estava publicada", run.output(PUBLISH_STEP))
+            self.assertIn("was already published", run.output(PUBLISH_STEP))
 
     def test_published_release_missing_a_file_fails_without_changes(self):
         for run in self.each_shell():
@@ -493,9 +493,9 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertFalse(run.workflow())
             self.assertEqual(VERIFY_STEP, run.failed_step())
             output = run.output(VERIFY_STEP)
-            self.assertIn("não são os testados e atestados", output)
-            self.assertIn("nada foi alterado", output)
-            self.assertNotIn("apague", output)
+            self.assertIn("are not the tested and attested ones", output)
+            self.assertIn("nothing was changed", output)
+            self.assertNotIn("delete", output)
             (release,) = run.gh_state()["releases"]
             self.assertFalse(release["draft"])
             self.assertEqual(other, run.assets(release))
@@ -509,8 +509,8 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual(VERIFY_STEP, run.failed_step())
             # O erro diz o que fazer: tirar o arquivo a mais do rascunho e rodar de novo.
             output = run.output(VERIFY_STEP)
-            self.assertIn("remova apenas anexos extras ou divergentes", output)
-            self.assertIn("rode este workflow de novo", output)
+            self.assertIn("remove only the attached files that are extra or do not match", output)
+            self.assertIn("run this workflow again", output)
             self.assertTrue(run.gh_state()["releases"][0]["draft"])
             self.assertEqual([], run.calls("edit"))
 
@@ -599,7 +599,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
                 check=False,
             )
             self.assertNotEqual(0, done.returncode)
-            self.assertIn("não conferidos", done.stderr)
+            self.assertIn("were not checked", done.stderr)
             self.assertEqual([], run.calls("edit"))
             self.assertTrue(run.gh_state()["releases"][0]["draft"])
 

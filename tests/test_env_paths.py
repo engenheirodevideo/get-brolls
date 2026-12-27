@@ -136,8 +136,8 @@ class ExecutableOverrideTests(unittest.TestCase):
             with clean_env(GB_FFMPEG_PATH=d), self.assertRaises(ValueError) as caught:
                 config.tool_path("ffmpeg")
             msg = str(caught.exception)
-            self.assertIn("não é um arquivo executável", msg)
-            self.assertNotIn("não existe", msg)
+            self.assertIn("is not an executable file", msg)
+            self.assertNotIn("does not exist", msg)
 
 
 class VenvOverrideTests(unittest.TestCase):
@@ -408,7 +408,7 @@ class DeclaredKeys(unittest.TestCase):
                 env_file.write_text(f"{key}=off\n", encoding="utf-8")
                 with patch.dict(os.environ, {}, clear=False), self.assertRaises(UsageError) as caught:
                     env_loader.load_env(env_file)
-                self.assertIn("só vale no ambiente do processo", str(caught.exception))
+                self.assertIn("only works in the process environment", str(caught.exception))
 
     def test_gb_brief_file_in_a_dot_env_does_not_break_every_command(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,10 +16,10 @@ def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope th
 ):
     src = c["local_path"]
     if digest(src) != c["local_sha256"]:
-        raise ValueError("Original local mudou: importe novamente.")
+        raise ValueError("The local original changed: import it again.")
     for name in ("context_image", "full_preview"):
         if c.get(name + "_path") and digest(c[name + "_path"]) != c[name + "_sha256"]:
-            raise ValueError("Arquivo de contexto/composição mudou. Importe com outro --shot e revise novamente.")
+            raise ValueError("The context/composition file changed. Import it with another --shot and review it again.")
     if c.get("media", {}).get("kind") != "image":
         start -= c.get("local_start_s", 0)
         end -= c.get("local_start_s", 0)
@@ -29,13 +29,13 @@ def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope th
     if scope == "full":
         if not c.get("full_preview_path"):
             raise ValueError(
-                "GB_GIF_SCOPE=full exige --full-preview-file com a composição do insert. "
-                "Forneça esse arquivo ou use GB_GIF_SCOPE=broll."
+                "GB_GIF_SCOPE=full needs --full-preview-file with the composition of the insert. "
+                "Give that file or use GB_GIF_SCOPE=broll."
             )
         duration = c["full_preview_media"]["duration_s"]
         gap = abs(duration - (end - start))
         if gap > 0.25:  # noqa: PLR2004 - 0.25 s tolerance vs. the segment length
-            raise ValueError("A composição deve conter apenas o mesmo insert e ter a duração do trecho selecionado.")
+            raise ValueError("The composition must contain only the same insert and be as long as the selected range.")
         src = c["full_preview_path"]
         start = 0
         end = duration

@@ -526,7 +526,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.index(self.expected)
         self.assertTrue(self.run_job(), self.results)
         self.assertEqual([], self.uploaded)
-        self.assertIn("nada a enviar", self.text(PLAN))
+        self.assertIn("nothing to upload", self.text(PLAN))
         self.assertEqual(self.expected, self.indexed())
 
     def test_only_the_missing_file_is_uploaded_after_a_partial_publication(self):
@@ -538,7 +538,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.index({SDIST: "0" * 64})
         self.assertFalse(self.run_job())
         self.assertEqual(PLAN, self.failed())
-        self.assertIn("outro SHA-256", self.text(PLAN))
+        self.assertIn("another SHA-256", self.text(PLAN))
         self.assertEqual([], self.uploaded)
         self.assertEqual({SDIST: "0" * 64}, self.indexed())
 
@@ -558,7 +558,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.ship({**self.files, "notes.txt": b"x\n"})
         self.assertFalse(self.run_job())
         self.assertEqual(DOWNLOAD, self.failed())
-        self.assertIn("esperado exatamente", self.text(DOWNLOAD))
+        self.assertIn("expected exactly", self.text(DOWNLOAD))
 
     def test_a_missing_file_on_the_release_stops_the_job(self):
         self.ship({SDIST: self.files[SDIST]})
@@ -615,7 +615,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.after_publish = lambda: self.index({**self.indexed(), WHEEL: "0" * 64})
         self.assertFalse(self.run_job())
         self.assertEqual(VERIFY, self.failed())
-        self.assertIn("não serve", self.text(VERIFY))
+        self.assertIn("does not serve", self.text(VERIFY))
 
     def test_a_failed_read_while_planning_stops_the_job_instead_of_assuming_an_empty_index(self):
         self.env_extra["FAKE_PYPI_FAIL_RANGE"] = "0,1"
@@ -653,7 +653,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.write_api()
         self.assertFalse(self.run_job())
         self.assertEqual(RECHECK, self.failed())
-        self.assertIn("não aponta mais", self.text(RECHECK))
+        self.assertIn("no longer points", self.text(RECHECK))
         self.assertEqual([], self.uploaded)
 
     def test_a_release_turned_back_into_a_draft_stops_before_the_upload(self):
@@ -668,7 +668,7 @@ class PypiJobSimulationTests(unittest.TestCase):  # pylint: disable=too-many-ins
         self.write_api()
         self.assertFalse(self.run_job())
         self.assertEqual(RECHECK, self.failed())
-        self.assertIn("pré-lançamento", self.text(RECHECK))
+        self.assertIn("prerelease", self.text(RECHECK))
         self.assertEqual([], self.uploaded)
 
     def test_a_release_recreated_under_another_id_stops_before_the_upload(self):

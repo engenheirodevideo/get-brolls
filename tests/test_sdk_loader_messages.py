@@ -80,12 +80,12 @@ class LoaderMessageTests(LoaderTestCase):
         self.install(code="import nao_existe_modulo_xyz\n")
         pin_plugins("demo")
         reason = get_registry().plugins["demo"]["reason"]
-        self.assertIn("no import ou no register()", reason)
+        self.assertIn("in the import or in register()", reason)
 
     def test_wrong_expect_says_it_may_be_a_typo(self):
         with self.assertRaises(ValueError) as caught:
             loader.check_expect("deadbeef", "0" * 64)
-        self.assertIn("copiado errado", str(caught.exception))
+        self.assertIn("copied wrong", str(caught.exception))
 
     def test_brief_names_enable_for_a_disabled_plugin_source(self):
         self.install()
@@ -147,9 +147,9 @@ class PreviewAndCheckMessagesTests(LoaderTestCase):
     def test_reference_note_tells_a_failed_download_from_a_missing_thumbnail(self):
 
         c = {"provider": "demo", "preview": {"poster_path": None, "poster_url": "https://demo.example/p.jpg"}}
-        self.assertIn("não pôde ser baixada", _plugin_reference_note(c))
+        self.assertIn("could not be downloaded", _plugin_reference_note(c))
         c["preview"]["poster_url"] = None
-        self.assertIn("não mandou miniatura", _plugin_reference_note(c))
+        self.assertIn("did not send a thumbnail", _plugin_reference_note(c))
         self.assertEqual("", _plugin_reference_note({"provider": "nasa", "preview": {}}))
 
     def test_mount_point_roots_are_ignored_and_shown_in_the_previews(self):
@@ -163,7 +163,7 @@ class PreviewAndCheckMessagesTests(LoaderTestCase):
             preview = loader.enable("demo", confirm=False)["plugin"]
             checked = testing.check_plugin(folder)
         for out in (preview, checked):
-            self.assertTrue(any("ponto de montagem" in w and str(mount) in w for w in out["warnings"]))
+            self.assertTrue(any("mount point" in w and str(mount) in w for w in out["warnings"]))
 
     def test_check_refuses_what_install_would_refuse(self):
         folder = self.install()
@@ -172,8 +172,8 @@ class PreviewAndCheckMessagesTests(LoaderTestCase):
         with self.assertRaises(ValueError) as caught:
             testing.check_plugin(folder)
         self.assertIn("bytecode", str(caught.exception))
-        self.assertIn("Apague a pasta __pycache__", str(caught.exception))
-        self.assertIn("isso basta — e rode o check de novo", str(caught.exception))
+        self.assertIn("Delete the __pycache__ folder", str(caught.exception))
+        self.assertIn("(that is enough) and run the check again", str(caught.exception))
 
     def test_x_hint_for_a_plugin_left_out_by_gb_plugins(self):
 
@@ -182,9 +182,13 @@ class PreviewAndCheckMessagesTests(LoaderTestCase):
             return _missing(registry, "demo", "contar")
 
         left_out = message({"id": "demo", "status": "disabled", "reason": loader.GB_PLUGINS_REASON})
-        self.assertIn("Inclua demo em GB_PLUGINS", left_out)
+        self.assertIn("Include demo in GB_PLUGINS", left_out)
         suspended = message(
-            {"id": "demo", "status": "suspended", "reason": "O conteúdo do plugin mudou desde o enable; revise."}
+            {
+                "id": "demo",
+                "status": "suspended",
+                "reason": "The plugin's content changed after it was enabled. Review it.",
+            }
         )
         self.assertNotIn("..", suspended)
         self.assertIn("plugins --action list", suspended)

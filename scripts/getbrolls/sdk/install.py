@@ -114,9 +114,9 @@ def _with_extra(origin, origin_extra):
     extra = dict(origin_extra or {})
     unknown = set(extra) - set(ORIGIN_EXTRA_KEYS)
     if unknown:
-        raise ValueError(f"origin_extra só aceita {', '.join(ORIGIN_EXTRA_KEYS)}: {', '.join(sorted(unknown))}.")
+        raise ValueError(f"origin_extra only accepts {', '.join(ORIGIN_EXTRA_KEYS)}, not {', '.join(sorted(unknown))}.")
     if any(value is not None and not isinstance(value, str) for value in extra.values()):
-        raise ValueError("origin_extra só aceita texto ou None.")
+        raise ValueError("origin_extra only accepts text or None.")
     return {**origin, **extra}
 
 
@@ -183,7 +183,7 @@ def _install_from(spec, confirm, expect, hooks):
                 _log,
                 "plugin_refused",
                 ValueError(
-                    f"Plugin {manifest['id']} já está instalado; use plugins --action update --id {manifest['id']}."
+                    f"Plugin {manifest['id']} is already installed; use plugins --action update --id {manifest['id']}."
                 ),
                 action="install",
                 plugin=manifest["id"],
@@ -274,7 +274,7 @@ def _stage_update(plugin_id, spec, staging, installed, hooks):
         raise logs.refusal(
             _log,
             "plugin_refused",
-            ValueError(f"A origem agora traz o plugin {manifest['id']}, não {plugin_id}; nada foi trocado."),
+            ValueError(f"The origin now has the plugin {manifest['id']}, not {plugin_id}; nothing was replaced."),
             action="update",
             plugin=plugin_id,
             reason="id_mismatch",
@@ -303,9 +303,9 @@ def _swap_in(plugin_id, folder, staging):
             except OSError as rollback_exc:
                 logs.event(_log, logging.ERROR, "plugin_swap_failed", plugin=plugin_id, rolled_back=False)
                 raise ValueError(
-                    f"A troca de {plugin_id} falhou ({type(exc).__name__}) e desfazê-la também falhou "
-                    f"({type(rollback_exc).__name__}); o conteúdo anterior pode estar em {labels.shown(retired)}, "
-                    f"não em {labels.shown(folder)}. Confira as duas pastas manualmente antes de tentar de novo."
+                    f"Replacing {plugin_id} failed ({type(exc).__name__}), and undoing it also failed "
+                    f"({type(rollback_exc).__name__}). The previous content may be in {labels.shown(retired)}, "
+                    f"not in {labels.shown(folder)}. Check both folders by hand before you try again."
                 ) from rollback_exc
             logs.event(_log, logging.WARNING, "plugin_swap_failed", plugin=plugin_id, rolled_back=True)
             raise
@@ -332,9 +332,9 @@ def _origin_gone(plugin_id, source, problem):
     return _origin_refused(
         plugin_id,
         "origin_unavailable",
-        f"A origem gravada do plugin {plugin_id} ({source}) não serve mais para o update: {problem}. Para trazer o "
-        f"plugin de outra origem, rode plugins --action remove --id {plugin_id} --yes e depois "
-        "plugins --action install --source <pasta ou URL git>.",
+        f"The recorded origin of the plugin {plugin_id} ({source}) no longer works for the update: {problem}. "
+        f"To bring the plugin from another origin, run plugins --action remove --id {plugin_id} --yes and then "
+        "plugins --action install --source <folder or git URL>.",
     )
 
 
@@ -347,7 +347,7 @@ def _check_recorded_folder(plugin_id, origin, commit):
     source = origin["source"]
     folder = Path(source).expanduser()
     if not strict_is_dir(folder):
-        raise _origin_gone(plugin_id, source, "a pasta não existe mais")
+        raise _origin_gone(plugin_id, source, "the folder no longer exists")
     folder = folder.resolve()
     if git_source.is_repository(folder):
         return
@@ -356,19 +356,20 @@ def _check_recorded_folder(plugin_id, origin, commit):
         raise _origin_refused(
             plugin_id,
             "origin_invalid_worktree",
-            f"A origem gravada do plugin {plugin_id} ({source}) tem um .git que não é a pasta de um repositório "
-            "nem o gitfile de uma worktree ou submódulo desta pasta (link, gitfile copiado ou quebrado). Conserte "
-            "o .git (numa worktree, git worktree repair) ou tire o .git para a pasta ser copiada como pasta comum, "
-            "e rode o update de novo.",
+            f"The recorded origin of the plugin {plugin_id} ({source}) has a .git that is neither the folder of a "
+            "repository nor the gitfile of a worktree or submodule of this folder (a link, or a copied or broken "
+            "gitfile). Fix the .git (in a worktree, git worktree repair) or remove the .git to copy the folder as a "
+            "regular folder, and run the update again.",
         )
     if origin.get("ref") is not None or origin.get("subdir") is not None:
-        raise _origin_gone(plugin_id, source, "a pasta não é mais o repositório git que era na instalação")
+        raise _origin_gone(plugin_id, source, "the folder is no longer the git repository that it was at installation")
     if commit is not None:
         raise _origin_refused(
             plugin_id,
             "pin_flags_on_folder",
-            f"--commit só vale para plugin instalado de um repositório git, e a origem gravada do plugin "
-            f"{plugin_id} ({source}) é uma pasta comum: rode plugins --action update --id {plugin_id} sem --commit.",
+            f"--commit only applies to a plugin installed from a git repository, and the recorded origin of the "
+            f"plugin {plugin_id} ({source}) is a regular folder: run plugins --action update --id {plugin_id} "
+            "without --commit.",
         )
 
 
@@ -389,9 +390,9 @@ def recorded_spec(plugin_id, origin, commit=None):
         return git_source.parse_source(source, commit=commit, ref=origin.get("ref"), subdir=origin.get("subdir"))
     except ValueError as exc:
         problem = (
-            "a URL não é mais aceita"
+            "the URL is no longer accepted"
             if git_source.is_remote(source)
-            else "a ref ou a subpasta gravada não é mais aceita"
+            else "the recorded ref or subfolder is no longer accepted"
         )
         raise _origin_gone(plugin_id, source, problem) from exc
 
@@ -403,8 +404,8 @@ def _recorded_origin(plugin_id, state):
             _log,
             "plugin_refused",
             ValueError(
-                f"Plugin {plugin_id} não foi instalado por plugins --action install; "
-                "atualize a pasta à mão e rode enable."
+                f"Plugin {plugin_id} was not installed by plugins --action install. "
+                "Update the folder by hand and run enable."
             ),
             action="update",
             plugin=plugin_id,
@@ -468,7 +469,7 @@ def _update_from(plugin_id, spec, confirm, expect, hooks):
     }
     if not was_enabled:
         result["note"] = (
-            "Plugin atualizado, mas continua desabilitado (já estava antes do update); "
-            f"rode `plugins --action enable --id {plugin_id} --yes` para habilitar."
+            "Plugin updated, but it is still disabled (it already was before the update). "
+            f"Run `plugins --action enable --id {plugin_id} --yes` to enable it."
         )
     return result

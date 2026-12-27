@@ -244,7 +244,7 @@ class ManifestSchemaVersionTests(unittest.TestCase):
 
                 self.assertEqual("INVALID_DATA", error["error_code"])
                 self.assertEqual("ValueError", error["type"])
-                self.assertIn("manifest.json inválido", error["error"])
+                self.assertIn("manifest.json is not valid", error["error"])
                 self.assertEqual(raw, path.read_text(encoding="utf-8"))
 
     def test_a_wrong_type_in_the_recovery_journal_is_refused_as_invalid_data(self):
@@ -257,7 +257,7 @@ class ManifestSchemaVersionTests(unittest.TestCase):
 
             self.assertEqual("INVALID_DATA", error["error_code"])
             self.assertEqual("ValueError", error["type"])
-            self.assertIn("Journal de recuperação inválido", error["error"])
+            self.assertIn("The recovery journal is not valid", error["error"])
             self.assertEqual(raw, pending.read_text(encoding="utf-8"))
 
 

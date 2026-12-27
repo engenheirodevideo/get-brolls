@@ -80,13 +80,13 @@ _HOST_CHAR = re.compile(r"[A-Za-z0-9]")
 
 
 def _omit_url(match):
-    """A URL de verdade vira "[URL omitida]"; a forma citada num texto nosso fica.
+    """A URL de verdade vira "[URL omitted]"; a forma citada num texto nosso fica.
 
     "https://…", "https://," ou "https://<host>" não têm host nenhum (sem letra nem
     dígito antes da primeira `/`): é exemplo de ajuda, não dado de quem chamou."""
     url = match.group(0)
     host = url.split("://", 1)[1].split("/", 1)[0]
-    return url if _HOST_CHAR.search(host) is None else "[URL omitida]"
+    return url if _HOST_CHAR.search(host) is None else "[URL omitted]"
 
 
 REDACT_LIMIT = 1200

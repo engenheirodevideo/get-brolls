@@ -51,7 +51,7 @@ def _add_confirm_format_change_arg(p, name):
     p.add_argument(
         "--confirm-format-change",
         action="store_true",
-        help="Confirmar que aprovações já dadas podem ser invalidadas pela mudança de formato"
+        help="Confirm that approvals already given may be invalidated by the format change"
         if reaches_sync_formats
         else argparse.SUPPRESS,
     )
@@ -68,31 +68,34 @@ def _add_roteiro_args(p, name):
         required=True,
         choices=["new", "check", "review", "plan", "sync"],
         help=(
-            "new: esqueleto; check: valida e mostra o plano de cena; review: registra a revisão humana; "
-            "plan: mostra o sync sem gravar; sync: grava ids e beats"
+            "new: write the starter text; check: validate and show the scene plan; review: record the human "
+            "review; plan: show the sync without writing; sync: write ids and beats"
         ),
     )
-    p.add_argument("--genero", choices=sorted(GENRES), help="Gênero do conteúdo (new)")
-    p.add_argument("--tema", help="Tema do vídeo numa linha (new)")
+    p.add_argument("--genero", choices=sorted(GENRES), help="Genre of the content (new)")
+    p.add_argument("--tema", help="Topic of the video, in one line (new)")
     p.add_argument(
         "--force",
         action="store_true",
-        help="Recomeçar do esqueleto; o atual vira ROTEIRO.md.bak, ou uma cópia com data se ele já existe (new)",
+        help=(
+            "Start again from the starter text; the current file becomes ROTEIRO.md.bak, or "
+            "a copy with the date in its name if that one already exists (new)"
+        ),
     )
-    p.add_argument("--by", help="Nome de quem revisou o roteiro (review)")
-    p.add_argument("--channel", choices=["chat"], default="chat", help="Por onde a revisão chegou (review)")
-    p.add_argument("--statement", help="Frase exata dita por quem revisou (review)")
+    p.add_argument("--by", help="Name of the person who reviewed the script (review)")
+    p.add_argument("--channel", choices=["chat"], default="chat", help="How the review arrived (review)")
+    p.add_argument("--statement", help="The reviewer's exact words (review)")
     p.add_argument(
         "--expect",
         help=(
-            "review.sha256 que check e plan mostram, da versão que a pessoa viu; obrigatório no review, "
-            "que recusa se o roteiro mudou desde então (review)"
+            "The review.sha256 that check and plan show, of the version that the person saw; required in review, "
+            "which refuses if the script changed after that (review)"
         ),
     )
     p.add_argument(
         "--confirm-target-change",
         action="store_true",
-        help="Aceitar que aprovações de beats com alvo novo voltem a pendente (sync)",
+        help="Accept that approvals of beats with a new target go back to pending (sync)",
     )
 
 
@@ -106,10 +109,10 @@ def _add_assets_args(p, name):
         "--action",
         required=True,
         choices=["list", "where"],
-        help="list: inventário; where: onde um nome resolve",
+        help="list: inventory; where: where a name resolves",
     )
-    p.add_argument("--kind", choices=sorted(ASSET_KINDS), help="Tipo de componente")
-    p.add_argument("--name", help="Nome do componente, sem extensão (where)")
+    p.add_argument("--kind", choices=sorted(ASSET_KINDS), help="Component type")
+    p.add_argument("--name", help="Component name, without the extension (where)")
 
 
 def _add_analysis_args(p, name):
@@ -123,15 +126,20 @@ def _add_analysis_args(p, name):
         required=True,
         choices=["list", "check", "register"],
         help=(
-            "list: mídias registradas; check: confere os arquivos de analysis/; register: calcula o id por "
-            "conteúdo e grava media.json (list e check só leem)"
+            "list: registered media; check: check the files of analysis/; register: calculate the id from the "
+            "content and write media.json (list and check only read)"
         ),
     )
-    p.add_argument("--path", help="Mídia a registrar, relativa ao projeto, com / (ex.: aroll/c01.mp4) (register)")
+    p.add_argument(
+        "--path",
+        help="Media to register, as a path relative to the project, with / (example: aroll/c01.mp4) (register)",
+    )
     p.add_argument(
         "--role",
         choices=list(MEDIA_ROLES),
-        help="Papel da mídia (register); sem ele, vem da pasta: aroll/, broll/, assets/musica/, assets/sfx/",
+        help=(
+            "Role of the media (register); without it, the folder gives it: aroll/, broll/, assets/musica/, assets/sfx/"
+        ),
     )
 
 
@@ -140,12 +148,12 @@ def _add_export_args(p, name):
     if name != "export":
         return
     p.add_argument(
-        "--to", required=True, help="Exporter de destino, de um plugin de terceiros habilitado (ex.: meu_exporter)"
+        "--to", required=True, help="Target exporter, from an enabled third-party plugin (example: my_exporter)"
     )
     p.add_argument(
         "--dry-run",
         action="store_true",
-        help="Mostrar a pasta, os arquivos e a mídia que o export gravaria, sem gravar nada",
+        help="Show the folder, the files and the media that the export would write, without writing anything",
     )
 
 
@@ -157,18 +165,18 @@ def _add_serve_args(p, name):
     g.add_argument(
         "--background",
         action="store_true",
-        help="Subir o servidor num processo solto e devolver a URL na hora (PID em brolls/.serve.pid)",
+        help="Start the server in a separate process and return the URL right away (PID in brolls/.serve.pid)",
     )
     g.add_argument(
         "--stop",
         action="store_true",
-        help="Encerrar o servidor de fundo pelo PID gravado em brolls/.serve.pid",
+        help="Stop the background server, using the PID written in brolls/.serve.pid",
     )
     p.add_argument(
         "--port",
         type=_IntOption(_port),
         default=None,
-        help="Porta local para o servidor (padrão 8767; se ocupada, usa uma porta livre)",
+        help="Local port for the server (default 8767; if it is in use, a free port is used)",
     )
 
 
@@ -179,7 +187,7 @@ def _add_deliver_args(p, name):
     p.add_argument(
         "--dry-run",
         action="store_true",
-        help="Mostrar o que iria para entrega/ sem criar, ligar ou apagar nada",
+        help="Show what would go into entrega/ without creating, linking or deleting anything",
     )
 
 
@@ -188,40 +196,37 @@ def _add_queue_args(p, name):
     if name != "queue":
         return
     mark_help = (
-        "mark: item falhou; motivo com 429, 'rate limit', 'too many requests' ou 'limite de requisições' abre "
-        "cooldown (ritmo); motivo com "
-        "login, challenge, captcha, 401/403 ou as mensagens de bloqueio da própria skill (sessão de acesso, IP "
-        "bloqueado) para a fila do provedor, sem cooldown e sem horário para voltar"
+        "mark: the item failed; a reason with 429, 'rate limit', 'request limit' or 'too many requests' opens a "
+        "cooldown (pacing); a reason with login, challenge, checkpoint, captcha, 401/403, unauthorized, "
+        "forbidden, 'access denied' or the skill's own block messages ('signed-in session', 'blocked the IP', "
+        "'IP blocked') stops the provider's queue, with no cooldown and no set time to resume"
     )
     p.add_argument(
         "--action",
         choices=["add", "next", "mark", "status", "resume"],
         required=True,
         help=(
-            "add: enfileirar URLs; next: próximo item ou tempo de espera; mark: registrar resultado; "
-            "status: contagens, cooldown e paradas; "
-            "resume: com --provider, --by, --phrase e --expect, limpa a parada de um provedor depois que a "
-            "pessoa confirmou, no chat, que o acesso voltou"
+            "add: queue URLs; next: next item or how long to wait; mark: record the result; status: counts, "
+            "cooldown and stops; resume: with --provider, --by, --phrase and --expect, clear the stop of a "
+            "provider after the person confirmed, in the chat, that access is back"
         ),
     )
     p.add_argument(
         "--provider",
         choices=["instagram", "tiktok", "youtube"],
-        help="Fonte das URLs em add; em next, limita a fila a essa fonte; em resume, o provedor a retomar",
+        help="Source of the URLs in add; in next, limits the queue to that source; in resume, the provider to resume",
     )
-    p.add_argument("urls", nargs="*", help="URLs públicas a enfileirar (add); repetidas são ignoradas")
-    p.add_argument("--url", action="append", help="URL pública a enfileirar (add); pode repetir")
-    p.add_argument("--id", help="ID do item retornado por next (mark)")
+    p.add_argument("urls", nargs="*", help="Public URLs to queue (add); repeated ones are ignored")
+    p.add_argument("--url", action="append", help="Public URL to queue (add); can be repeated")
+    p.add_argument("--id", help="Id of the item returned by next (mark)")
     g = p.add_mutually_exclusive_group()
-    g.add_argument("--done", action="store_true", help="mark: item coletado com sucesso; zera o cooldown")
+    g.add_argument("--done", action="store_true", help="mark: item collected successfully; resets the cooldown")
     g.add_argument("--failed", action="store_true", help=mark_help)
-    g.add_argument("--skipped", action="store_true", help="mark: item pulado sem tentar")
-    p.add_argument("--reason", help="Motivo real registrado no item (mark)")
-    p.add_argument("--by", help="resume: nome de quem confirmou, no chat, que o acesso voltou")
-    p.add_argument(
-        "--phrase", dest="statement", help="resume: frase exata dita por essa pessoa, registrada literalmente"
-    )
-    p.add_argument("--expect", help="resume: o instante `at` da parada que a pessoa viu (status: stopped.at)")
+    g.add_argument("--skipped", action="store_true", help="mark: item skipped without trying")
+    p.add_argument("--reason", help="Real reason recorded in the item (mark)")
+    p.add_argument("--by", help="resume: name of the person who confirmed, in the chat, that access is back")
+    p.add_argument("--phrase", dest="statement", help="resume: that person's exact words, recorded literally")
+    p.add_argument("--expect", help="resume: the time `at` of the stop that the person saw (status: stopped.at)")
 
 
 def _add_candidate_arg(p, name):
@@ -234,7 +239,7 @@ def _add_candidate_arg(p, name):
         p.add_argument(
             "--candidate",
             action="append",
-            help="ID do candidato a aprovar; repita a flag para aprovar vários (ou use --all)",
+            help="Id of the candidate to approve; repeat the flag to approve several (or use --all)",
         )
     elif name == "reject":
         # Repetível como `approve`, e pelo mesmo motivo: quem descarta descarta em
@@ -245,13 +250,13 @@ def _add_candidate_arg(p, name):
             "--candidate",
             action="append",
             required=True,
-            help="ID do candidato a rejeitar; repita a flag para rejeitar vários",
+            help="Id of the candidate to reject; repeat the flag to reject several",
         )
     elif name in ("preview", "permit", "fetch", "remember"):
         p.add_argument(
             "--candidate",
             required=True,
-            help="ID do candidato retornado por search/resolve",
+            help="Id of the candidate returned by search/resolve",
         )
 
 
@@ -263,8 +268,8 @@ def _add_fetch_args(p, name):
         "--reacquire",
         action="store_true",
         help=(
-            "Rota de plugin cuja licença já foi consumida e cujo arquivo sumiu do cache: "
-            "roda a rota de novo (nova licença/cota), só com o ok da pessoa"
+            "Plugin route whose license was already used and whose file is gone from the cache: run the route "
+            "again (new license/quota), only if the person agrees"
         ),
     )
 
@@ -273,8 +278,8 @@ def _add_start_end_args(p, name):
     """`--start`/`--end`, comuns a `preview` e `approve`."""
     if name not in ("preview", "approve"):
         return
-    p.add_argument("--start", type=float, help="Início do trecho na origem, em segundos")
-    p.add_argument("--end", type=float, help="Fim do trecho na origem, em segundos")
+    p.add_argument("--start", type=float, help="Start of the range in the source, in seconds")
+    p.add_argument("--end", type=float, help="End of the range in the source, in seconds")
 
 
 def _add_inspect_args(p, name):
@@ -284,18 +289,18 @@ def _add_inspect_args(p, name):
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument(
         "--candidate",
-        help="ID do candidato já registrado; grava só media.duration_s",
+        help="Id of a recorded candidate; writes only media.duration_s",
     )
-    g.add_argument("--url", help="URL pública da fonte, sem registrar candidato")
+    g.add_argument("--url", help="Public URL of the source, without recording a candidate")
     p.add_argument(
         "--query",
-        help="Fala ou alvo do trecho; pontua as janelas candidatas",
+        help="Line or target of the shot; scores the candidate windows",
     )
     p.add_argument(
         "--max-windows",
         type=int,
         default=3,
-        help="Quantas janelas candidatas devolver, 1–20 (padrão 3)",
+        help="How many candidate windows to return, 1–20 (default 3)",
     )
 
 
@@ -306,15 +311,15 @@ def _add_preview_args(p, name):
     p.add_argument(
         "--scan",
         action="store_true",
-        help="Varrer o vídeo inteiro num contact sheet de baixa resolução, sem definir intervalo",
+        help="Scan the whole video into a low-resolution contact sheet, without setting a range",
     )
     p.add_argument(
         "--reference-only",
         action="store_true",
-        help="Gerar apenas referência estática, sem obter trecho remoto",
+        help="Generate only a still reference, without getting the remote footage",
     )
-    p.add_argument("--narration", help="Fala exata do roteiro")
-    p.add_argument("--reason", help="Decisão de coleta desta fonte")
+    p.add_argument("--narration", help="Exact line of the script")
+    p.add_argument("--reason", help="Reason for collecting from this source")
 
 
 def _add_import_review_args(p, name):
@@ -323,9 +328,9 @@ def _add_import_review_args(p, name):
         return
     p.add_argument(
         "--file",
-        help="JSON de decisões; sem esta flag usa o mais recente de brolls/reviews/",
+        help="Decisions JSON; without this flag, the most recent one in brolls/reviews/ is used",
     )
-    p.add_argument("--by", required=True, help="Nome de quem revisou e assinou as decisões")
+    p.add_argument("--by", required=True, help="Name of the person who reviewed and signed the decisions")
 
 
 def _add_approve_args(p, name):
@@ -335,25 +340,25 @@ def _add_approve_args(p, name):
     p.add_argument(
         "--by",
         required=True,
-        help="Nome de quem já aprovou explicitamente o trecho",
+        help="Name of the person who already approved the shot explicitly",
     )
     p.add_argument(
         "--all",
         action="store_true",
         help=(
-            "Aplicar a mesma aprovação a todo candidato com prévia gerada e sem "
-            "aprovação válida; use só quando todos eles foram mostrados à pessoa"
+            "Apply the same approval to every candidate with a generated preview and no valid approval; use it "
+            "only when all of them were shown to the person"
         ),
     )
     p.add_argument(
         "--channel",
         choices=["chat", "storyboard"],
         default="chat",
-        help="Por onde a decisão humana chegou; padrão chat",
+        help="How the human decision arrived; default chat",
     )
     p.add_argument(
         "--statement",
-        help="Frase exata dita por quem aprovou, registrada literalmente",
+        help="The exact words of the person who approved, recorded literally",
     )
 
 
@@ -369,25 +374,24 @@ def _add_permit_args(p, name):
         # depois do parser). `main()` valida logo depois do `.env`, antes de
         # abrir o projeto (`_check_preset_name`), com a mensagem do argparse.
         help=(
-            "Condições genéricas da fonte, sempre com o pedido de conferir a "
-            "página original. Nomes embutidos: " + ", ".join(sorted(presets.PERMIT_PRESETS)) + "; "
-            "ou o nome de um preset de plugin habilitado."
+            "Generic conditions of the source, always with the request to check the original page; built-in "
+            "names: " + ", ".join(sorted(presets.PERMIT_PRESETS)) + "; or the name of a preset of an enabled plugin"
         ),
     )
     g = p.add_mutually_exclusive_group()
-    g.add_argument("--evidence", help="Evidência real fornecida ou verificada")
+    g.add_argument("--evidence", help="Real evidence, provided or verified")
     g.add_argument(
         "--declaration",
         action="store_true",
-        help="Registrar declaração que o usuário preencheu em RULES.md",
+        help="Record the declaration that the person wrote in RULES.md",
     )
     p.add_argument(
         "--declared-by",
-        help="Nome de quem declarou a responsabilidade pelo uso, dito no chat",
+        help="Name, given in the chat, of the person who declared responsibility for the use",
     )
     p.add_argument(
         "--declaration-text",
-        help="Frase literal da declaração de responsabilidade, com 20 caracteres ou mais",
+        help="Literal words of the declaration of responsibility, with 20 characters or more",
     )
 
 
@@ -399,31 +403,31 @@ def _add_remember_args(p, name):
         "--decision",
         choices=["approved", "rejected"],
         required=True,
-        help="Decisão humana registrada para esta referência",
+        help="Human decision recorded for this reference",
     )
-    p.add_argument("--reason", required=True, help="Motivo real da decisão registrada")
-    p.add_argument("--by", required=True, help="Nome de quem decidiu")
+    p.add_argument("--reason", required=True, help="Real reason for the recorded decision")
+    p.add_argument("--by", required=True, help="Name of the person who decided")
 
 
 def _add_learn_args(p, name):
     """Flags de `learn`."""
     if name != "learn":
         return
-    p.add_argument("--query", help="Busca real que você fez, como digitada na fonte")
-    p.add_argument("--provider", help="Fonte onde essa busca rodou (exige --query)")
+    p.add_argument("--query", help="Real search that you ran, as typed in the source")
+    p.add_argument("--provider", help="Source where that search ran (needs --query)")
     p.add_argument(
         "--outcome",
         choices=["hit", "miss"],
-        help="hit: a busca rendeu material usável; miss: não rendeu (exige --query)",
+        help="hit: the search gave usable footage; miss: it did not (needs --query)",
     )
-    p.add_argument("--preference", help="Preferência editorial dita pela pessoa, literal")
+    p.add_argument("--preference", help="Editorial preference stated by the person, literal")
     p.add_argument(
         "--from-candidate",
-        help="ID do candidato já memorizado com `remember`, guardado como ponteiro",
+        help="Id of a candidate already saved with `remember`, kept as a pointer",
     )
-    p.add_argument("--shot", help="Beat em que esse trecho foi usado")
-    p.add_argument("--note", help="Observação livre, gravada em notes/<sha>.md")
-    p.add_argument("--by", help="Nome de quem disse a preferência")
+    p.add_argument("--shot", help="Beat where that shot was used")
+    p.add_argument("--note", help="Free note, written to notes/<sha>.md")
+    p.add_argument("--by", help="Name of the person who stated the preference")
 
 
 def _add_library_args(p, name):
@@ -433,13 +437,13 @@ def _add_library_args(p, name):
     p.add_argument(
         "--search",
         required=True,
-        help="Termo procurado entre assets, buscas e preferências guardadas",
+        help="Term to look for in the saved assets, searches and preferences",
     )
     p.add_argument(
         "--limit",
         type=int,
         default=5,
-        help="Máximo de resultados por tipo, 1–20 (padrão 5)",
+        help="Maximum number of results per type, 1–20 (default 5)",
     )
 
 
@@ -482,9 +486,9 @@ def _port(text):
     try:
         value = int(text)
     except ValueError:
-        raise ValueError(f"porta inválida: {text!r}; use um número de {low} a {high}.") from None
+        raise ValueError(f"invalid port value: {text!r}; use a number from {low} to {high}.") from None
     if not low <= value <= high:
-        raise ValueError(f"porta {value} fora do intervalo; use um número de {low} a {high}.")
+        raise ValueError(f"port {value} is out of range; use a number from {low} to {high}.")
     return value
 
 
@@ -528,32 +532,34 @@ def _add_init_args(p, name):
     p.add_argument(
         "--client",
         type=_checked(_client_slug),
-        help="Slug do cliente registrado do projeto (ex.: cliente-exemplo); obrigatório com --recipe",
+        help="Slug of the registered client of the project (example: acme); required with --recipe",
     )
     p.add_argument(
         "--slug",
         type=_checked(_project_slug),
         help=(
-            "Slug do projeto novo; com --client, ele nasce em <pasta do cliente>/projetos/<slug>/ "
-            "(no lugar de --project)"
+            "Slug of the new project; with --client, it is created in <client folder>/projetos/<slug>/ (in place "
+            "of --project)"
         ),
     )
     p.add_argument(
         "--recipe",
         type=_checked(_recipe_ref),
         help=(
-            "Criar o projeto da receita do cliente --client: <slug>[@N], <cliente>.<slug>[@N] ou "
-            "cat:getbrolls/recipe/<cliente>.<slug>@<N> (sem @N, a última versão)"
+            "Create the project from a recipe of the client in --client: <slug>[@N], <client>.<slug>[@N] or "
+            "cat:getbrolls/recipe/<client>.<slug>@<N> (without @N, the latest version)"
         ),
     )
     # `--template`, o nome antigo: recusado com o `--recipe` (saída 2), nunca lido.
     p.add_argument("--template", dest="old_template", help=argparse.SUPPRESS)
     p.renamed = _init_renamed
-    p.add_argument("--tema", help="Tema do ROTEIRO.md criado da receita (obrigatório com --recipe)")
+    p.add_argument("--tema", help="Topic of the ROTEIRO.md created from the recipe (required with --recipe)")
     p.add_argument(
-        "--canvas", type=_checked(_parse_canvas), help="Tamanho da tela em pixels, LARGURAxALTURA (ex.: 1080x1920)"
+        "--canvas", type=_checked(_parse_canvas), help="Canvas size in pixels, WIDTHxHEIGHT (example: 1080x1920)"
     )
-    p.add_argument("--fps", type=_checked(_parse_fps), help="Quadros por segundo: inteiro (30) ou fração (30000/1001)")
+    p.add_argument(
+        "--fps", type=_checked(_parse_fps), help="Frames per second: whole number (30) or fraction (30000/1001)"
+    )
 
 
 def _add_migrate_args(p, name):
@@ -564,12 +570,12 @@ def _add_migrate_args(p, name):
         "--action",
         required=True,
         choices=["plan", "apply"],
-        help="plan: mostra o project.json que seria gravado, sem gravar; apply: grava",
+        help="plan: show the project.json that would be written, without writing it; apply: write it",
     )
     p.add_argument(
         "--client",
         type=_checked(_client_slug),
-        help="Slug do cliente (padrão: o cliente do frontmatter do ROTEIRO.md, se houver)",
+        help="Client slug (default: the client in the frontmatter of ROTEIRO.md, if there is one)",
     )
 
 
@@ -580,26 +586,26 @@ def _add_init_rules_args(p, name):
     p.add_argument(
         "--mode",
         choices=["per_item_evidence", "user_declaration"],
-        help="Modo de direitos gravado no bloco JSON; padrão per_item_evidence",
+        help="Rights mode written in the JSON block; default per_item_evidence",
     )
     p.add_argument(
         "--responsible",
-        help="Nome de quem assume a responsabilidade no modo user_declaration",
+        help="Name of the person who takes responsibility in user_declaration mode",
     )
     p.add_argument(
         "--declaration",
-        help="Texto literal da declaração de responsabilidade do usuário",
+        help="Literal text of the person's declaration of responsibility",
     )
     p.add_argument(
         "--format",
         dest="video_format",
         choices=list(vocab.FORMATS),
-        help="Formato-alvo gravado em video_format; regravar exige --force",
+        help="Target format written in video_format; writing it again needs --force",
     )
     p.add_argument(
         "--force",
         action="store_true",
-        help="Regravar o RULES.md existente com as escolhas informadas",
+        help="Write the existing RULES.md again with the choices given",
     )
 
 
@@ -610,11 +616,11 @@ def _add_brief_args(p, name):
     p.add_argument(
         "--validate",
         action="store_true",
-        help="Só conferir o BRIEF.md e dizer o que está errado, sem listar comandos",
+        help="Only check BRIEF.md and say what is wrong, without listing commands",
     )
     p.add_argument(
         "--beat",
-        help="Mostrar apenas este beat, pelo id gravado no BRIEF.md",
+        help="Show only this beat, by the id written in BRIEF.md",
     )
 
 
@@ -622,7 +628,7 @@ def _add_browser_plan_args(p, name):
     """Flags de `browser-plan`."""
     if name != "browser-plan":
         return
-    p.add_argument("--url", required=True, help="URL pública da página a capturar")
+    p.add_argument("--url", required=True, help="Public URL of the page to capture")
 
 
 def _add_search_args(p, name):
@@ -633,32 +639,32 @@ def _add_search_args(p, name):
         "--provider",
         default="auto",
         help=(
-            "Fonte: youtube, pexels, pixabay, commons, nasa, uma fonte de plugin habilitado ou auto "
-            "(padrão); rode `providers` para listar as disponíveis, inclusive as de plugin"
+            "Source: youtube, pexels, pixabay, commons, nasa, a source of an enabled plugin or auto (default); "
+            "run `providers` to list the available ones, plugin sources included"
         ),
     )
-    p.add_argument("--query", required=True, help="Termos da busca na fonte")
-    p.add_argument("--limit", type=int, default=8, help="Máximo de candidatos, 1–50 (padrão 8)")
+    p.add_argument("--query", required=True, help="Search terms for the source")
+    p.add_argument("--limit", type=int, default=8, help="Maximum number of candidates, 1–50 (default 8)")
     p.add_argument(
         "--intent",
         choices=["literal", "illustrative"],
         default="literal",
-        help="literal: entidade nomeada; illustrative: ideia genérica",
+        help="literal: named entity; illustrative: generic idea",
     )
     p.add_argument(
         "--media",
         choices=["image", "video", "any"],
         default="any",
-        help="Tipo de arquivo na fonte: image, video ou any (padrão); só NASA e Commons têm os dois",
+        help="File type in the source: image, video or any (default); only NASA and Commons have both",
     )
     p.add_argument(
         "--shot",
-        help="Beat do BRIEF.md a que estes candidatos pertencem, ex.: abertura",
+        help="Beat of BRIEF.md that these candidates belong to, example: opening",
     )
     p.add_argument(
         "--dry-run",
         action="store_true",
-        help="Listar o que a fonte devolveu sem registrar nada no projeto",
+        help="List what the source returned without recording anything in the project",
     )
 
 
@@ -668,7 +674,7 @@ def _add_reject_args(p, name):
         return
     p.add_argument(
         "--reason",
-        help="Por que este material foi descartado; fica gravado no candidato",
+        help="Why this footage was discarded; recorded in the candidate",
     )
 
 
@@ -676,37 +682,39 @@ def _add_resolve_args(p, name):
     """Flags de `resolve`."""
     if name != "resolve":
         return
-    p.add_argument("--context-image", help="Quadro da pessoa (PNG/JPG/WebP) para a cena montada no Storyboard")
+    p.add_argument(
+        "--context-image", help="Frame of the presenter (PNG/JPG/WebP) for the scene assembled in the Storyboard"
+    )
     p.add_argument(
         "--full-preview-file",
-        help="Composição pronta contendo apenas este insert, usada em GB_GIF_SCOPE=full",
+        help="Finished composition with only this insert, used in GB_GIF_SCOPE=full",
     )
     p.add_argument(
         "--asset-type",
         choices=["video", "image", "news_screenshot", "web_screenshot"],
-        help="Tipo do arquivo local; padrão é inferido pela extensão",
+        help="Type of the local file; the default is inferred from the extension",
     )
-    p.add_argument("--title", help="Título do asset/notícia")
-    p.add_argument("--captured-at", help="Data da captura, ISO 8601")
-    p.add_argument("--source-url", help="URL pública original do arquivo local")
-    p.add_argument("--creator", help="Autor informado da fonte")
+    p.add_argument("--title", help="Title of the asset/news story")
+    p.add_argument("--captured-at", help="Capture date, ISO 8601")
+    p.add_argument("--source-url", help="Original public URL of the local file")
+    p.add_argument("--creator", help="Creator given for the source")
     p.add_argument(
         "--referer",
-        help="Página HTTPS de onde veio o link direto .m3u8/.mp4 (vai como referer ao yt-dlp); só com --url",
+        help="HTTPS page where the direct .m3u8/.mp4 link came from (goes to yt-dlp as the referer); only with --url",
     )
-    p.add_argument("--shot", help="Identificador único do insert, ex.: insert-02")
+    p.add_argument("--shot", help="Unique identifier of the insert, example: insert-02")
     p.add_argument(
         "--intent",
         choices=["literal", "illustrative"],
         default="literal",
-        help="literal: entidade nomeada; illustrative: ideia genérica",
+        help="literal: named entity; illustrative: generic idea",
     )
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument(
         "--url",
-        help="URL pública da fonte (YouTube, Instagram, TikTok, Wikimedia Commons, NASA)",
+        help="Public URL of the source (YouTube, Instagram, TikTok, Wikimedia Commons, NASA)",
     )
-    g.add_argument("--file", help="Arquivo local já autorizado para importação")
+    g.add_argument("--file", help="Local file already authorized for import")
 
 
 _PROJECT_SUBCOMMAND_ARG_ADDERS = (

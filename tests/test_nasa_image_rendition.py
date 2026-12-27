@@ -91,7 +91,7 @@ class NasaDetailsMediaType(unittest.TestCase):
             self.assertRaises(http.ProviderError) as caught,
         ):
             providers.resolve("https://images.nasa.gov/details/Apollo-11-audio")
-        self.assertIn("áudio", str(caught.exception))
+        self.assertIn("is audio", str(caught.exception))
         self.assertIn("Apollo-11-audio", str(caught.exception))
         # Recusa antes de procurar arquivos do item.
         self.assertEqual(1, fetched.call_count)
@@ -150,7 +150,7 @@ class SizeCapFallsBackToASmallerRendition(unittest.TestCase):
             self.assertRaises(http.ProviderError) as caught,
         ):
             http.download_rendition({"media_url": VIDEO_BASE + "~medium.mp4"}, Path(tmp) / "x.part")
-        self.assertIn("excede limite", str(caught.exception))
+        self.assertIn("over the download limit", str(caught.exception))
 
     @skip_unless_ffmpeg
     def test_fetch_of_a_nasa_photo_delivers_the_smaller_rendition_over_the_cap(self):

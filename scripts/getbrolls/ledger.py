@@ -48,13 +48,12 @@ def _published_name(name):
 
 
 _INVALID_MANIFEST = (
-    "manifest.json inválido ou incompatível. Preserve o arquivo e restaure uma cópia válida; "
-    "nenhum dado foi reiniciado."
+    "manifest.json is not valid or not compatible. Keep the file and restore a valid copy; no data was reset."
 )
 
 
 _INVALID_JOURNAL = (
-    "Journal de recuperação inválido. Preserve .pending-transaction.json e restaure o projeto antes de continuar."
+    "The recovery journal is not valid. Keep .pending-transaction.json and restore the project before you continue."
 )
 
 
@@ -163,7 +162,7 @@ class Ledger:
             record_recovered()
             record_warning(
                 "RECOVERED_WRITE",
-                "Gravação interrompida recuperada; manifesto, candidatos e eventos sincronizados.",
+                "An interrupted write was recovered; the manifest, candidates and events are in sync.",
             )
         try:
             self.data = (
@@ -174,15 +173,13 @@ class Ledger:
                 else versioning.stamp({"items": []}, schemas.version("manifest"))
             )
         except json.JSONDecodeError:
-            raise ValueError(
-                "manifest.json contém JSON inválido. Preserve o arquivo e restaure uma cópia válida."
-            ) from None
+            raise ValueError("manifest.json is not valid JSON. Keep the file and restore a valid copy.") from None
 
     def get(self, ident):
         for c in self.data["items"]:
             if c["id"] == ident:
                 return c
-        raise ValueError("Candidato não encontrado neste projeto.")
+        raise ValueError("Candidate not found in this project.")
 
     def add(self, c):
         if any(x["id"] == c["id"] for x in self.data["items"]):
@@ -199,8 +196,8 @@ class Ledger:
             ):
                 if c.get(field) != old.get(field) and (field != "title" or _default_title(c) != _default_title(old)):
                     raise ValueError(
-                        "Este insert já existe com metadados diferentes. Use outro --shot para "
-                        "registrar a nova origem/contexto."
+                        "This insert already exists with different metadata. Use another --shot to "
+                        "record the new origin/context."
                     )
             return old
         self.data["items"].append(c)
@@ -269,9 +266,9 @@ class Ledger:
                 continue
             if not strict_is_file(staged, follow_symlinks=False):  # link (vivo ou quebrado) ou outra coisa
                 raise ValueError(
-                    "Journal de recuperação recusado: o corte provisório em clips/ não é um arquivo "
-                    "comum (é um link ou outra coisa). Preserve .pending-transaction.json, restaure "
-                    "o projeto e rode o comando de novo."
+                    "The recovery journal was refused: the provisional cut in clips/ is not a regular "
+                    "file (it is a link or something else). Keep .pending-transaction.json, restore "
+                    "the project and run the command again."
                 )
             effects.replace(staged, final)
 
@@ -315,7 +312,7 @@ class Ledger:
                 known = {json.loads(line).get("transaction") for line in prior.splitlines() if line.strip()}
             except (ValueError, AttributeError):
                 raise ValueError(
-                    "events.jsonl inválido. Histórico preservado; restaure o log para concluir a recuperação."
+                    "events.jsonl is not valid. The history was kept; restore the log to finish the recovery."
                 ) from None
             extra = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events if e["transaction"] not in known)
             if extra:

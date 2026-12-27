@@ -76,7 +76,7 @@ class ReadoptionTests(unittest.TestCase):
         plan = roteiro_ids.plan_ids(doc, [{"id": "c03-a"}], [shot("c03-a")], PROVA)
         self.assertEqual(plan["assign"], {})
         self.assertIn("c03", plan["refusal"])
-        self.assertIn("linha 6, 8", plan["refusal"])
+        self.assertIn("line 6, 8", plan["refusal"])
 
     def test_changed_scene_without_id_refuses_and_suggests_a_new_id(self):
         doc = read("## Prova\n[SPLIT: tela | outro mapa]\n")

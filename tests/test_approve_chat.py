@@ -102,7 +102,7 @@ class ApproveChatTests(unittest.TestCase):
             )
             self.assertEqual("INVALID_DATA", failed["error_code"])
             self.assertIn("local:c", failed["message"])
-            self.assertIn("sem prévia gerada; rode preview antes", failed["message"])
+            self.assertIn("it has no preview; run preview first", failed["message"])
             self.assertEqual("pending", Ledger(tmp).get("local:c")["approval"]["status"])
 
     def test_guide_states_that_approve_needs_a_preview(self):
@@ -128,7 +128,7 @@ class ApproveChatTests(unittest.TestCase):
                 project=tmp,
                 expect=1,
             )
-            self.assertIn("sem prévia gerada; rode preview antes", failed["message"])
+            self.assertIn("it has no preview; run preview first", failed["message"])
             fresh = Ledger(tmp).get("local:a")
             self.assertEqual("pending", fresh["approval"]["status"])
             self.assertEqual({"start_s": 0, "end_s": 1, "revision": 1}, fresh["segment"])
@@ -171,7 +171,7 @@ class ApproveChatTests(unittest.TestCase):
             message = warnings[0]["message"]
             self.assertIn("local:a", message)
             self.assertIn("local:b", message)
-            self.assertIn("descartou sem rejeitar", message)
+            self.assertIn("dropped without rejecting", message)
             self.assertIn("--candidate", message)
 
     def test_approve_all_covers_previewed_items_and_lists_skipped(self):
@@ -189,8 +189,8 @@ class ApproveChatTests(unittest.TestCase):
             )
             self.assertEqual(["local:a", "local:b"], sorted(result["approved"]))
             self.assertEqual(["local:c"], [item["id"] for item in result["skipped"]])
-            self.assertIn("prévia", result["skipped"][0]["reason"])
-            self.assertIn("Registrei", result["summary"]["line"])
+            self.assertIn("no preview", result["skipped"][0]["reason"])
+            self.assertIn("Recorded", result["summary"]["line"])
 
             ledger = Ledger(tmp)
             approval = ledger.get("local:a")["approval"]
@@ -300,7 +300,7 @@ class RejectManyTests(unittest.TestCase):
                 tmp,
             )
             self.assertEqual(["local:a", "local:b"], result["rejected"])
-            self.assertIn("Rejeitei 2 itens", result["summary"]["line"])
+            self.assertIn("Rejected 2 shots", result["summary"]["line"])
             ledger = Ledger(tmp)
             for ident in ("local:a", "local:b"):
                 self.assertEqual("rejected", ledger.get(ident)["approval"]["status"])
@@ -314,7 +314,7 @@ class RejectManyTests(unittest.TestCase):
             result = run_cli("reject", "--candidate", "local:a", "--project", tmp)
             self.assertEqual("local:a", result["id"])
             self.assertEqual("rejected", result["state"])
-            self.assertIn("Rejeitei local:a", result["summary"]["line"])
+            self.assertIn("Rejected local:a", result["summary"]["line"])
 
     def test_an_unknown_id_stops_the_batch_before_anything_is_written(self):
         with tempfile.TemporaryDirectory() as tmp:

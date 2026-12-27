@@ -163,7 +163,7 @@ class EnvFileOrderTests(unittest.TestCase):
         with self.assertRaises(UsageError) as caught:
             self.execute()
         self.assertIn("GB_HOME", str(caught.exception))
-        self.assertIn("linha 2", str(caught.exception))
+        self.assertIn("line 2", str(caught.exception))
         # Nada foi exportado antes da recusa.
         self.assertNotIn("GB_GIF_WIDTH", os.environ)
         self.assertEqual(str(self.home), os.environ["GB_HOME"])
@@ -216,7 +216,7 @@ class EnvFileOrderTests(unittest.TestCase):
                     flag = self.home / ".env"
                 with self.assertRaises(UsageError) as caught:
                     self.execute(flag)
-                self.assertIn("GB_HOME (linha 2)", str(caught.exception))
+                self.assertIn("GB_HOME (line 2)", str(caught.exception))
                 self.assertNotIn("GB_GIF_WIDTH", os.environ)
                 self.assertEqual(str(self.home), os.environ["GB_HOME"])
 
@@ -242,7 +242,7 @@ class EnvFileOrderTests(unittest.TestCase):
                 path = self.env(where, "GB_GIF_WIDTH=300\nGB_ENV_FILE=/x\n")
                 with self.assertRaises(UsageError) as caught:
                     env_loader.load_env(path, source="flag")
-                self.assertIn("GB_ENV_FILE (linha 2)", str(caught.exception))
+                self.assertIn("GB_ENV_FILE (line 2)", str(caught.exception))
                 self.assertNotIn("GB_GIF_WIDTH", os.environ)
                 path.unlink()
 
@@ -293,7 +293,7 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual(2, runtime.exit_code_for(payload["error_code"]))
         self.assertIn("UTF-8", payload["message"])
         # O `--env-file` que a pessoa digitou volta como ela o digitou.
-        self.assertIn(f"{flag} não está em UTF-8", payload["message"])
+        self.assertIn(f"{flag} is not in UTF-8", payload["message"])
         self.assertNotIn("codec", payload["message"])
         self.assertNotIn("GB_GIF_WIDTH", os.environ)
 
@@ -340,7 +340,7 @@ class EnvFileOrderTests(unittest.TestCase):
         payload = caught.exception.payload
         self.assertEqual("INVALID_DATA", payload["error_code"])
         self.assertEqual(1, runtime.exit_code_for(payload["error_code"]))
-        self.assertIn("variável desconhecida na linha 1: GETBROLLS_GIF_WIDTH", payload["message"])
+        self.assertIn("unknown variable on line 1: GETBROLLS_GIF_WIDTH", payload["message"])
         self.assertIn("Use `GB_GIF_WIDTH`", payload["message"])
         other = self.env(self.base / "outro.env", "GETBROLLS_SEM_PAR=1\n")
         with self.assertRaises(OperationError) as caught:
@@ -405,8 +405,8 @@ class UnreadableEnvFileTests(unittest.TestCase):
         self.assertEqual("IO_ERROR", payload["error_code"])
         self.assertRegex(payload["message"], r"<folder outside the project>/#[0-9a-f]{8} \(")
         self.assertNotIn(Path(folder).name, payload["message"])
-        self.assertIn("Confira as permissões e repita", payload["message"])
-        self.assertNotIn("arquivo", payload["message"])
+        self.assertIn("Check the permissions and try again", payload["message"])
+        self.assertNotIn("file", payload["message"])
 
     @unittest.skipIf(_NO_CHMOD, "chmod 000 não barra")
     def test_foreground_serve_reports_an_unreadable_env_as_io_error(self):
@@ -433,7 +433,7 @@ class UnreadableEnvFileTests(unittest.TestCase):
             payload = json.loads(done.stdout.strip().splitlines()[-1])
             self.assertEqual("IO_ERROR", payload["error_code"])
             self.assertIn(f"{locked} (", payload["error"])
-            self.assertIn("Confira as permissões", payload["error"])
+            self.assertIn("Check the permissions", payload["error"])
 
     def test_foreground_serve_reports_a_denied_port_as_io_error(self):
         # A porta que o sistema nega (EACCES abaixo de 1024 no Linux) não tem arquivo: a
@@ -449,8 +449,8 @@ class UnreadableEnvFileTests(unittest.TestCase):
         self.assertEqual(1, caught.exception.code)
         payload = json.loads(out.getvalue())
         self.assertEqual("IO_ERROR", payload["error_code"])
-        self.assertIn("sem permissão", payload["error"])
-        self.assertIn("Confira as permissões e repita", payload["error"])
+        self.assertIn("permission denied", payload["error"])
+        self.assertIn("Check the permissions and try again", payload["error"])
 
 
 if __name__ == "__main__":

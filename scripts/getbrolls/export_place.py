@@ -53,26 +53,28 @@ def check_requests(requests, media, sources):
     for media_id, dest in requests:
         row = media.get(media_id)
         if row is None:
-            raise ValueError(f"O exporter pediu a mídia {media_id!r}, que não está no plano.")
+            raise ValueError(f"The exporter asked for the media {media_id!r}, which is not in the plan.")
         if not row["available"] or media_id not in sources:
-            raise ValueError(f"O exporter pediu a mídia {media_id!r}, que não está disponível.")
+            raise ValueError(f"The exporter asked for the media {media_id!r}, which is not available.")
         if any(part in ("", ".", "..") for part in dest.split("/")):
-            raise ValueError(f"Destino de mídia com trecho vazio, '.' ou '..': {dest!r}.")
+            raise ValueError(f"The media destination has an empty part, '.' or '..': {dest!r}.")
         path = PurePosixPath(dest)
         if path.parts[:1] != ("assets",) or len(path.parts) < 2:  # noqa: PLR2004 - "assets/<nome>" at least
-            raise ValueError(f"Destino de mídia fora de assets/: {dest!r}.")
+            raise ValueError(f"The media destination is outside assets/: {dest!r}.")
         if path.suffix.casefold() != (row["ext"] or "").casefold():
-            raise ValueError(f"Destino {dest!r} não tem a extensão da mídia {media_id!r} ({row['ext']}).")
+            raise ValueError(
+                f"The destination {dest!r} does not have the extension of the media {media_id!r} ({row['ext']})."
+            )
         key = dest.casefold()
         if key in seen:
-            raise ValueError(f"Dois pedidos de mídia no mesmo destino: {seen[key]!r} e {dest!r}.")
+            raise ValueError(f"Two media requests for the same destination: {seen[key]!r} and {dest!r}.")
         seen[key] = dest
         checked.append((media_id, dest))
     return checked
 
 
 def _changed(path):
-    return ValueError(f"{Path(path).name} mudou durante o export: repita.")
+    return ValueError(f"{Path(path).name} changed during the export. Try again.")
 
 
 def verify_source(source):
@@ -85,7 +87,7 @@ def verify_source(source):
     try:
         info = path.lstat()
     except OSError:
-        raise ValueError(f"{path.name} sumiu durante o export: repita.") from None
+        raise ValueError(f"{path.name} disappeared during the export. Try again.") from None
     same = (info.st_dev, info.st_ino, info.st_size) == (source["st_dev"], source["st_ino"], source["st_size"])
     mtime = source.get("st_mtime_ns")
     if mtime is not None and info.st_mtime_ns != mtime:
@@ -136,7 +138,7 @@ def clone_or_copy(src, dest):
     """
     src, dest = Path(src), Path(dest)
     if not (src.is_absolute() and dest.is_absolute()):
-        raise ValueError(f"Clone de mídia pede caminho absoluto: {src} → {dest}.")
+        raise ValueError(f"Cloning media needs absolute paths: {src} → {dest}.")
     command = _clone_command(src, dest)
     if command is not None:
         argv, method = command
@@ -188,7 +190,8 @@ def place(source, dest, copy_plugin=None):
     # lenient: the staging folder was just created by this export; a name already there is refused
     if os.path.lexists(dest):
         raise ValueError(
-            f"{dest.name} já existe no export em montagem: não sobrescrevo nem sigo link; repita o export."
+            f"{dest.name} already exists in the export being assembled. It was not overwritten and no link was "
+            "followed. Run the export again."
         )
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
     with effects.op("export.place", dest) as placing:
@@ -202,12 +205,12 @@ def _place(source, dest, copy_plugin):
     kind = source["method"]
     if kind == "plugin":
         if copy_plugin is None:
-            raise ValueError("Mídia de resolvedor de plugin precisa da cópia pelo descritor do SDK.")
+            raise ValueError("Media from a plugin resolver must be copied through the SDK file descriptor.")
         copy_plugin(source, dest)
         _confirm(source, dest, "plugin")
         return "copy", source["st_size"]
     if kind not in ("hardlink", "clone"):
-        raise ValueError(f"Método de mídia desconhecido: {kind!r}.")
+        raise ValueError(f"Unknown media method: {kind!r}.")
     info = verify_source(source)
     if kind == "hardlink" and not _frozen(source["path"], info):
         # O plano decidiu hardlink com o clipe congelado; destravou entre o plano e o

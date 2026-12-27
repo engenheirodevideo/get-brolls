@@ -32,11 +32,11 @@ def init_template() -> Rename:
     """`init --template` (a flag antiga) vira `init --recipe`: o mesmo `Rename` no parse e na execução."""
     return Rename(
         "init --template",
-        "init --recipe RECEITA",
+        "init --recipe RECIPE",
         "init_template",
         tail=(
-            " Um template antigo não vira receita sozinho: veja as receitas do cliente com "
-            "`recipe --action list` e crie o projeto com `init --recipe RECEITA`."
+            " An old template does not become a recipe by itself: see the client's recipes with "
+            "`recipe --action list` and create the project with `init --recipe RECIPE`."
         ),
         suggestion="--recipe",
     )
@@ -44,12 +44,12 @@ def init_template() -> Rename:
 
 def message(old: str, new: str, tail: str = "") -> str:
     """ "`<old>` saiu: agora é `<new>`.<tail>": a mensagem, igual para quem recusa no parse e na execução."""
-    return f"`{old}` saiu: agora é `{new}`.{tail}"
+    return f"`{old}` was renamed: it is now `{new}`.{tail}"
 
 
 def unavailable_message(old: str, tail: str) -> str:
     """ "`<old>` saiu e não tem substituto nesta versão.<tail>"."""
-    return f"`{old}` saiu e não tem substituto nesta versão.{tail}"
+    return f"`{old}` was removed and has no replacement in this version.{tail}"
 
 
 def message_en(old: str, new: str) -> str:
@@ -91,7 +91,7 @@ _SEEN: set[tuple[str, str]] = set()
 
 def adopt_hint(*scope: str) -> str:
     """A frase que manda adotar o layout 1: "Para adotar o layout 1 sem mover nada: <migrate --action plan …>."."""
-    return "Para adotar o layout 1 sem mover nada: " + _paths.cli_hint("migrate", "--action", "plan", *scope) + "."
+    return "To adopt layout 1 without moving anything: " + _paths.cli_hint("migrate", "--action", "plan", *scope) + "."
 
 
 def old_shape(found: str, fix: str, *, where: str = "", text: str | None = None) -> None:
@@ -106,7 +106,7 @@ def old_shape(found: str, fix: str, *, where: str = "", text: str | None = None)
     key = (found, where)
     if key in _SEEN or runtime.ACTIVE.get() is None:
         return
-    runtime.record_warning("OLD_SHAPE", text or f"{found} é da forma antiga e não é lido. {fix}")
+    runtime.record_warning("OLD_SHAPE", text or f"{found} is in an old shape and is not read. {fix}")
     _SEEN.add(key)
 
 

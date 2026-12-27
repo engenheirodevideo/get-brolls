@@ -61,29 +61,33 @@ from .plugin_state import (  # noqa: F401  # pylint: disable=unused-import
 
 _log = logs.get("sdk")
 
-NOT_SANDBOX = "O plugin roda código Python com as permissões dela: não é sandbox."
+NOT_SANDBOX = "The plugin runs Python code with the person's permissions: it is not a sandbox."
 # Prévia de `enable` de plugin nunca pinado: `--yes` basta (o conteúdo não tem pin
 # anterior com que comparar).
-SANDBOX_NOTE = "Mostre o manifesto e as permissões à pessoa; com o ok dela, rode de novo com --yes. " + NOT_SANDBOX
+SANDBOX_NOTE = (
+    "Show the manifest and the permissions to the person. If they agree, run it again with --yes. " + NOT_SANDBOX
+)
 # Prévia de `install`/`update` e de `enable` de um plugin cujo conteúdo mudou desde o
 # pin: `--yes` sozinho é recusado; o sha256 desta prévia tem que voltar em `--expect`.
 EXPECT_NOTE = (
-    "Mostre o manifesto, as permissões e o que mudou à pessoa; com o ok dela, rode de novo com "
-    "--yes --expect SHA256 (o sha256 desta prévia). " + NOT_SANDBOX
+    "Show the manifest, the permissions and what changed to the person. If they agree, run it again with "
+    "--yes --expect SHA256 (the sha256 of this preview). " + NOT_SANDBOX
 )
 # Respostas de sucesso: nada para rodar de novo.
-DONE_NOTE = "Pronto. " + NOT_SANDBOX
-GB_PLUGINS_REASON = "desligado por GB_PLUGINS (a variável escolhe os plugins desta sessão, sem mexer no plugins.json)"
+DONE_NOTE = "Done. " + NOT_SANDBOX
+GB_PLUGINS_REASON = (
+    "turned off by GB_PLUGINS (the variable chooses the plugins of this session, without changing plugins.json)"
+)
 # O mesmo filtro, quando quem o pôs foi o teto `plugins` de um getbrolls.toml confiável.
 PROFILE_PLUGINS_REASON = (
-    "desligado pelo perfil do workspace (getbrolls.toml `plugins`), que escolhe os plugins desta sessão "
-    "sem mexer no plugins.json"
+    "turned off by the workspace profile (getbrolls.toml `plugins`), which chooses the plugins of this session "
+    "without changing plugins.json"
 )
 SELECTION_REASONS = (GB_PLUGINS_REASON, PROFILE_PLUGINS_REASON)
 # `GB_PLUGINS` só FILTRA: escolhe, entre os plugins habilitados com pin válido,
 # os desta sessão. Nunca carrega um plugin sem pin, nunca habilitado ou adulterado.
 GB_PLUGINS_UNPINNED_REASON = (
-    "GB_PLUGINS só escolhe entre plugins já habilitados; habilite com plugins --action enable --id {id}."
+    "GB_PLUGINS only chooses among plugins that are already enabled; enable it with plugins --action enable --id {id}."
 )
 
 
@@ -98,14 +102,13 @@ def _write_state(data):
 
 # Pin de antes da 2.6.0 (sem `digest`): o sha256 antigo não amarra o conteúdo, então nem é conferido.
 OLD_FORMAT_REASON = (
-    "O pin deste plugin está no formato antigo do hash da pasta (de antes da 2.6.0), que não amarra o conteúdo; "
-    "revise e habilite de novo com plugins --action enable --id {id} (o diff de arquivos da prévia pode vir "
-    "vazio: o que mudou foi o formato do pin)."
+    "The pin of this plugin uses the old format of the folder hash (from before 2.6.0), which does not bind the "
+    "content. Review it and enable it again with plugins --action enable --id {id} (the file diff in the preview may "
+    "be empty: what changed was the format of the pin)."
 )
 OLD_FORMAT_NOTE = (
-    "O pin anterior está no formato antigo do hash da pasta (de antes da 2.6.0): o sha256 mudou mesmo que "
-    "nenhum arquivo tenha mudado, e o diff de arquivos pode vir vazio por isso. Confira a pasta do plugin "
-    "antes de confirmar."
+    "The previous pin uses the old format of the folder hash (from before 2.6.0): the sha256 changed even if no "
+    "file changed, and that is why the file diff may be empty. Check the plugin folder before you confirm."
 )
 
 
@@ -130,7 +133,7 @@ def _status(manifest, folder, selection, state):
     if not current_format(pinned):
         return "suspended", OLD_FORMAT_REASON.format(id=manifest["id"])
     if pinned.get("sha256") != folder_digest(folder):
-        return "suspended", "O conteúdo do plugin mudou desde o enable; revise e habilite de novo."
+        return "suspended", "The plugin's content changed after it was enabled. Review it and enable it again."
     if selection is not None and manifest["id"] not in selection:
         return "disabled", selection_reason()
     return "enabled", None
@@ -155,13 +158,13 @@ def selection_blocks(plugin_id):
         return None
     if selection_source() == "profile":
         return (
-            f"O plugin {plugin_id} foi instalado e habilitado, mas o perfil do workspace (getbrolls.toml `plugins`) "
-            "não o inclui: ele fica desligado nesta sessão até você acrescentá-lo lá (e confiar de novo com "
-            "profile --action trust)."
+            f"The plugin {plugin_id} was installed and enabled, but the workspace profile (getbrolls.toml `plugins`) "
+            "does not include it: it stays off in this session until you add it there (and trust the profile again "
+            "with profile --action trust)."
         )
     return (
-        f"O plugin {plugin_id} foi instalado e habilitado, mas GB_PLUGINS não o inclui: ele fica desligado "
-        "nesta sessão até você acrescentá-lo à variável (ou tirá-la do ambiente)."
+        f"The plugin {plugin_id} was installed and enabled, but GB_PLUGINS does not include it: it stays off in "
+        "this session until you add it to the variable (or remove the variable from the environment)."
     )
 
 
@@ -172,8 +175,8 @@ def _invalid_row(ident, reason):
 # Uma pasta em `$GB_HOME/plugins/` com o id de um plugin oficial (sobra local, cópia à mão):
 # nunca carrega nem toma o lugar do oficial, e a linha diz como tirá-la.
 IMPOSTOR_REASON = (
-    "A pasta plugins/{name} usa um id reservado para plugin oficial do getbrolls ({official}): ela nunca carrega e "
-    "não toma o lugar do oficial. Tire-a com plugins --action remove --id {name}."
+    "The folder plugins/{name} uses an id reserved for official getbrolls plugins ({official}): it never loads and "
+    "does not take the place of the official one. Remove it with plugins --action remove --id {name}."
 )
 
 
@@ -187,7 +190,7 @@ def _user_manifest(folder):
     except ManifestError as exc:
         return None, str(exc)
     except OSError as exc:
-        return None, f"Não consegui ler o plugin {folder.name}: {type(exc).__name__}."
+        return None, f"Could not read the plugin {folder.name}: {type(exc).__name__}."
 
 
 def _user_entry(folder, selection, state):
@@ -202,18 +205,18 @@ def _user_entry(folder, selection, state):
         nested, problem = f"({type(exc).__name__})", None
     if nested is not None:
         reason = (
-            f"O plugin tem uma pasta de controle de versão aninhada ({nested}), fora do hash do pin; "
-            "tire-a da pasta do plugin e habilite de novo."
+            f"The plugin has a nested version control folder ({nested}), which is outside the pin hash. "
+            "Remove it from the plugin folder and enable the plugin again."
         )
         return _invalid_row(manifest["id"], reason), folder, None
     if problem is not None:
-        return _invalid_row(manifest["id"], content_reason(problem, "habilite de novo")), folder, None
+        return _invalid_row(manifest["id"], content_reason(problem, "enable it again")), folder, None
     try:
         status, reason = _status(manifest, folder, selection, state)
     except DigestLimitError as exc:
         status, reason = "suspended", str(exc)
     except OSError as exc:
-        reason = f"Não consegui conferir o conteúdo do plugin {manifest['id']}: {type(exc).__name__}."
+        reason = f"Could not check the content of the plugin {manifest['id']}: {type(exc).__name__}."
         return _invalid_row(manifest["id"], reason), folder, None
     row = {
         "id": manifest["id"],
@@ -294,7 +297,7 @@ def register_plugin(folder, manifest, registry, pinned=None, *, official=False):
     except AttributeError:
         register = None
     if not callable(register):
-        raise ManifestError(f"Plugin {manifest['id']}: {manifest['entry']} não define register(api).")
+        raise ManifestError(f"Plugin {manifest['id']}: {manifest['entry']} does not define register(api).")
     api = PluginApi(manifest, registry, pin=pinned, official=official)
     register(api)
     api.finish()
@@ -309,10 +312,10 @@ def _pin_mismatch_reason(row, folder, pinned):
     except DigestLimitError as exc:
         return str(exc)
     except OSError as exc:
-        return f"Não consegui reconferir o conteúdo do plugin antes de carregar: {type(exc).__name__}."
+        return f"Could not check the plugin's content again before loading it: {type(exc).__name__}."
     entry = pinned.get(row["id"]) or {}
     if not current_format(entry) or entry.get("sha256") != current:
-        return "O conteúdo do plugin mudou desde o enable; revise e habilite de novo."
+        return "The plugin's content changed after it was enabled. Review it and enable it again."
     return None
 
 
@@ -337,7 +340,7 @@ def _load_one(row, folder, manifest, pinned, registry):
     if failure is not None:
         registry.remove_owner(manifest["id"])
         logs.event(_log, logging.WARNING, "plugin_failed", plugin=row["id"], error=failure.type_name)
-        reason = failure.text or f"O plugin falhou ao carregar, no import ou no register() ({failure.type_name})."
+        reason = failure.text or f"The plugin failed to load, in the import or in register() ({failure.type_name})."
         return {**row, "status": "failed", "reason": reason}
     if outcome.value is not None:
         logs.event(_log, logging.DEBUG, "plugin_skipped", plugin=row["id"], status="suspended")
@@ -403,7 +406,7 @@ def find(plugin_id):
     for entry in entries():
         if entry[0]["id"] == plugin_id:
             return entry
-    raise ValueError(f"Plugin {plugin_id} não encontrado em {labels.shown(plugins_root())}. Confira o nome da pasta.")
+    raise ValueError(f"Plugin {plugin_id} not found in {labels.shown(plugins_root())}. Check the folder name.")
 
 
 def declared_by(name, kind="providers"):
@@ -439,7 +442,7 @@ def status_phrase(row):
     ou "; removida…" dava "..", ".;" e "Plugin X: Plugin X:"."""
     reason = (row.get("reason") or "").strip()
     reason = without_prefix(row["id"], reason).rstrip(" .")
-    return f"que está {row['status']}" + (f": {reason}" if reason else "")
+    return f"which is {row['status']}" + (f": {reason}" if reason else "")
 
 
 def status_hint(row, default):
@@ -449,13 +452,13 @@ def status_hint(row, default):
     if row.get("status") == "disabled" and row.get("reason") in SELECTION_REASONS:
         if row.get("reason") == PROFILE_PLUGINS_REASON or _paths.from_profile("GB_PLUGINS"):
             return (
-                f"O perfil getbrolls.toml deste workspace não inclui {row['id']} em `plugins`; acrescente-o lá "
-                "(e confie de novo com profile --action trust) para usá-lo nesta sessão; habilitar de novo não muda "
-                "essa seleção."
+                f"The getbrolls.toml profile of this workspace does not include {row['id']} in `plugins`. Add it there "
+                "(and trust the profile again with profile --action trust) to use it in this session; enabling it "
+                "again does not change this selection."
             )
         return (
-            f"Inclua {row['id']} em GB_PLUGINS (ou tire GB_PLUGINS do ambiente) para usá-lo nesta sessão; "
-            "habilitar de novo não muda essa seleção."
+            f"Include {row['id']} in GB_PLUGINS (or remove GB_PLUGINS from the environment) to use it in this "
+            "session; enabling it again does not change this selection."
         )
     return default
 
@@ -478,36 +481,36 @@ def permission_warnings(manifest):
         owner = config.env_namespace_owner(key, [*others, plugin_id])
         if config.core_env_key(key):
             warnings.append(
-                f"permissions.env pede {key}, uma variável do core do getbrolls: o plugin leria a "
-                "configuração do core. Confira se isso faz sentido antes de confirmar."
+                f"permissions.env asks for {key}, a variable of the getbrolls core: the plugin would read the core "
+                "configuration. Check that this makes sense before you confirm."
             )
         elif config.toolchain_env_key(key):
             warnings.append(
-                f"permissions.env pede {key}, uma variável que ferramentas do sistema leem (loader, git, ssh, "
-                "proxy, certificados, shell): o .env nunca a entrega a um plugin. Confira antes de confirmar."
+                f"permissions.env asks for {key}, a variable that system tools read (loader, git, ssh, proxy, "
+                "certificates, shell): .env never hands it to a plugin. Check it before you confirm."
             )
         elif owner is not None and owner != plugin_id:
             warnings.append(
-                f"permissions.env pede {key}, do espaço de nomes do plugin {owner} ({owner.upper()}_...): "
-                "o plugin leria uma variável de outro plugin. Confira antes de confirmar."
+                f"permissions.env asks for {key}, from the namespace of the plugin {owner} ({owner.upper()}_...): "
+                "the plugin would read a variable of another plugin. Check it before you confirm."
             )
         elif not key.startswith(own):
             warnings.append(
-                f"permissions.env pede {key}, fora do espaço de nomes {own}...: o .env não entrega essa "
-                "variável ao plugin, só o ambiente do processo."
+                f"permissions.env asks for {key}, outside the namespace {own}...: .env does not hand this variable to "
+                "the plugin, only the process environment does."
             )
     # O outro lado: um plugin já instalado que pede uma variável deste espaço de nomes
     # (ex.: `banco` pedindo `BANCO_HTTP_TOKEN` quando chega `banco_http`).
     warnings.extend(
-        f"O plugin instalado {other} pede {key}, do espaço de nomes deste plugin ({own}...): "
-        f"ele leria uma variável que é de {plugin_id}. Confira o {other} antes de confirmar."
+        f"The installed plugin {other} asks for {key}, from the namespace of this plugin ({own}...): "
+        f"it would read a variable that belongs to {plugin_id}. Check {other} before you confirm."
         for other in sorted(others)
         for key in installed[other]
         if config.env_namespace_owner(key, [*others, plugin_id]) == plugin_id
     )
     warnings.extend(
-        f"permissions.paths {raw} é, neste sistema, a raiz de um disco, um ponto de montagem, a pasta "
-        "pessoal ou uma pasta acima dela: fica ignorada por api.local_file. Use uma pasta específica."
+        f"permissions.paths {raw} is, on this system, the root of a disk, a mount point, the home folder or a "
+        "folder above it: api.local_file ignores it. Use a specific folder."
         for raw in ignored_paths(manifest)
     )
     return warnings
@@ -549,13 +552,13 @@ def _pin_diff(pinned, manifest, files):
         notes.append(MAP_OMITTED_NOTE.format(limit=plugin_digest.PIN_MAP_MAX_FILES))
     elif before is None:
         notes.append(
-            "O pin anterior não guardou a lista de arquivos (versão antiga); confira a pasta do plugin "
-            "antes de confirmar."
+            "The previous pin did not store the list of files (old version). Check the plugin folder "
+            "before you confirm."
         )
     elif not isinstance(previous, dict):
         notes.append(
-            "O pin anterior não guardou as permissões (versão antiga); confira permissions nesta prévia "
-            "antes de confirmar."
+            "The previous pin did not store the permissions (old version). Check permissions in this preview "
+            "before you confirm."
         )
     if notes:
         diff["note"] = " ".join(notes)

@@ -103,12 +103,12 @@ def content_reason(problem, fix):
     kind, rel = problem
     if kind == "link":
         return (
-            f"O plugin tem link simbólico ({rel}); o conteúdo apontado fica fora do hash do pin. "
-            f"Copie os arquivos reais para a pasta e {fix}."
+            f"The plugin has a symbolic link ({rel}); the content it points to stays outside the hash of the pin. "
+            f"Copy the real files into the folder and {fix}."
         )
     return (
-        f"O plugin tem bytecode Python ({rel}); o Python pode rodá-lo no lugar da fonte revisada. "
-        f"Apague a pasta __pycache__ (e qualquer .pyc/.pyo solto) da pasta do plugin — isso basta — e {fix}."
+        f"The plugin has Python bytecode ({rel}); Python can run it in place of the reviewed source. "
+        f"Delete the __pycache__ folder (and any loose .pyc/.pyo) from the plugin folder (that is enough) and {fix}."
     )
 
 
@@ -140,13 +140,13 @@ def _hash_file(path, budget, *into):
             total += len(chunk)
             if total > limit:
                 raise DigestLimitError(
-                    f"O plugin tem um arquivo acima do teto de {_size_label(limit)} para conferir o conteúdo "
-                    f"({path.name}); tire-o da pasta do plugin (use api.data_dir) e habilite de novo."
+                    f"The plugin has a file over the limit of {_size_label(limit)} for checking the content "
+                    f"({path.name}). Remove it from the plugin folder (use api.data_dir) and enable the plugin again."
                 )
             if total > budget:
                 raise DigestLimitError(
-                    f"A pasta do plugin passa do teto de {_size_label(DIGEST_MAX_TOTAL_BYTES)} para conferir o "
-                    "conteúdo; tire os arquivos grandes dela (use api.data_dir) e habilite de novo."
+                    f"The plugin folder is over the limit of {_size_label(DIGEST_MAX_TOTAL_BYTES)} for checking the "
+                    "content. Remove the large files from it (use api.data_dir) and enable the plugin again."
                 )
             for hasher in into:
                 hasher.update(chunk)
@@ -245,7 +245,7 @@ PIN_MAP_MAX_FILES = 2000
 # Quantos nomes de arquivo a prévia do `enable` lista (o total vem sempre), como no install.
 PREVIEW_FILES_MAX = 50
 MAP_OMITTED_NOTE = (
-    "Plugin com muitos arquivos, diff omitido (mais de {limit}); confira a pasta do plugin antes de confirmar."
+    "Plugin with many files, diff omitted (more than {limit}); check the plugin folder before you confirm."
 )
 
 
@@ -347,9 +347,9 @@ def check_expect(expect, sha):
     já materializado, não de um manifesto solto) tem que ser reapresentado, ou
     a pessoa pode estar confirmando um conteúdo diferente do que viu."""
     if not expect:
-        raise UsageError("--yes precisa de --expect SHA256; rode a prévia (sem --yes) de novo e confira o valor.")
+        raise UsageError("--yes needs --expect SHA256. Run the preview (without --yes) again and check the value.")
     if expect != sha:
         raise ValueError(
-            "O sha256 de --expect não bate com o conteúdo agora: o valor foi copiado errado, ou a origem "
-            "mudou desde a prévia. Rode a prévia de novo (sem --yes) e confirme com o sha256 dela."
+            "The sha256 in --expect does not match the content now: the value was copied wrong, or the origin "
+            "changed after the preview. Run the preview again (without --yes) and confirm with its sha256."
         )

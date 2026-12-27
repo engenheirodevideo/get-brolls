@@ -66,16 +66,16 @@ def _csv(scenes):
 def _export_md(plan):
     scenes = plan["scenes"]
     lines = [
-        f"# Cortes: {_md(plan['meta']['tema'])}",
+        f"# Cuts: {_md(plan['meta']['tema'])}",
         "",
-        f"{len(scenes)} cena(s), {_seconds(plan['total_s'])} s no total. A lista está em `cortes.csv`.",
+        f"{len(scenes)} scene(s), {_seconds(plan['total_s'])} s in total. The list is in `cortes.csv`.",
         "",
-        "## Cenas",
+        "## Scenes",
         "",
         *(f"- {_md(scene['id'])} · {_md(scene['title'])} · {_seconds(scene['duration_s'])} s" for scene in scenes),
     ]
     if plan["warnings"]:
-        lines += ["", "## Pendências", "", *(f"- {_md(warning)}" for warning in plan["warnings"])]
+        lines += ["", "## Open items", "", *(f"- {_md(warning)}" for warning in plan["warnings"])]
     return "\n".join(lines) + "\n"
 
 
@@ -83,10 +83,10 @@ def cortes(plan, options):
     """`cortes.csv` e `EXPORT.md` a partir do plano; `PluginError` para um `export_version` desconhecido."""
     del options  # reservado ao contrato ({"args": {}}); este exemplo não tem opção
     if plan.get("export_version") != EXPORT_VERSION:
-        raise PluginError(f"export_version {plan.get('export_version')} não é suportado pelo exemplo cortes.")
+        raise PluginError(f"export_version {plan.get('export_version')} is not supported by the cortes example.")
     return ExportResult(files={"cortes.csv": _csv(plan["scenes"]), "EXPORT.md": _export_md(plan)})
 
 
 def register(api):
     """Registra o exportador `exporter_example`."""
-    api.exporter("exporter_example", cortes, "Lista de cortes em CSV e um EXPORT.md com as cenas e as pendências")
+    api.exporter("exporter_example", cortes, "Cut list in CSV and an EXPORT.md with the scenes and the open items")

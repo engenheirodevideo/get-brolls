@@ -247,9 +247,9 @@ class Build(unittest.TestCase):
             media = Path(tmp) / report["items"][0]["path"]
             self.assertFalse(media.stat().st_mode & stat.S_IWUSR)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("editar o original", index)
+            self.assertIn("editing the original", index)
             origin = next((Path(tmp) / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
-            self.assertIn("editar o original", origin)
+            self.assertIn("editing the original", origin)
 
     def test_copies_are_forced_by_env_for_people_who_edit_in_place(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -267,10 +267,10 @@ class Build(unittest.TestCase):
             self.assertTrue(media.stat().st_mode & stat.S_IWUSR)
             media.write_bytes(b"editei aqui mesmo")
             origin = next((Path(tmp) / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
-            self.assertIn("cópia independente", origin)
-            self.assertNotIn("editar o original", origin)
+            self.assertIn("independent copy", origin)
+            self.assertNotIn("editing the original", origin)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("cópia independente", index)
+            self.assertIn("independent copy", index)
 
     def test_forced_copy_replaces_a_hardlink_with_a_writable_copy(self):
         """`GB_DELIVERY_COPY=1` depois de uma entrega por hardlink vira cópia de verdade."""
@@ -289,8 +289,8 @@ class Build(unittest.TestCase):
             # A cópia nasce editável, mesmo vindo de um clipe congelado pelo hardlink.
             self.assertTrue(media.stat().st_mode & stat.S_IWUSR)
             origin = (media.parent / "ORIGEM.md").read_text(encoding="utf-8")
-            self.assertIn("cópia independente", origin)
-            self.assertNotIn("editar o original", origin)
+            self.assertIn("independent copy", origin)
+            self.assertNotIn("editing the original", origin)
             # O clipe canônico continua lá, com os mesmos bytes.
             self.assertEqual(original, source.read_bytes())
             media.write_bytes(b"editei a copia")
@@ -384,7 +384,7 @@ class Build(unittest.TestCase):
                 if expected is ValueError:
                     self.assertIn(media.name, str(caught.exception))
                     index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-                    self.assertIn(media.name, index.split("## Conflitos", 1)[1])
+                    self.assertIn(media.name, index.split("## Conflicts", 1)[1])
 
     def test_forced_copy_makes_a_read_only_copy_from_an_older_run_editable(self):
         """A cópia 0444 que a versão antiga deixou (mesmos bytes) volta a ser editável."""
@@ -434,8 +434,8 @@ class Build(unittest.TestCase):
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
             # Com o brief válido e tudo conferido, o degrau antes da entrega seria
             # justamente `deliver`: o índice precisa falar do estado DEPOIS dela.
-            self.assertNotIn("organizar os trechos conferidos", index)
-            self.assertIn("Fluxo completo", index)
+            self.assertNotIn("organize the checked clips", index)
+            self.assertIn("All done", index)
 
     def test_the_index_never_points_at_a_candidate_the_human_never_saw(self):
         """Regressão: o README nascia mandando inspecionar um descarte."""
@@ -455,11 +455,11 @@ class Build(unittest.TestCase):
             )
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("Fluxo completo", index)
+            self.assertIn("All done", index)
             # O descarte vira aparte, com a saída (`reject`) dita — nunca o próximo passo.
-            self.assertIn("1 candidato sem decisão", index)
+            self.assertIn("1 candidate was left without a decision", index)
             self.assertIn("reject", index)
-            self.assertNotIn("Antes de gerar prévia", index)
+            self.assertNotIn("Before I generate a preview", index)
             self.assertNotIn("inspect --project", index)
 
     def test_the_index_asks_for_the_pending_decision_instead_of_saying_it_is_done(self):
@@ -482,16 +482,16 @@ class Build(unittest.TestCase):
             )
             audited(args, execute)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertNotIn("Fluxo completo", index)
-            # A seção "Próximo passo" diz o que está pronto e o que ficou pendente.
+            self.assertNotIn("All done", index)
+            # A seção "Next step" diz o que está pronto e o que ficou pendente.
             self.assertIn(
-                "Entrega pronta (1 trecho). Há 1 prévia sem decisão no projeto — decida ou rejeite.",
+                "The delivery is ready (1 clip). The project has 1 preview without a decision: decide or reject.",
                 index,
             )
             # Quem lê este arquivo está na pasta, não na conversa: prometer que o
             # agente "vai subir o Storyboard" aqui é promessa que o README não cumpre.
-            self.assertNotIn("vou subir o Storyboard", index)
-            self.assertNotIn("Agora é com você", index)
+            self.assertNotIn("I will start the Storyboard", index)
+            self.assertNotIn("Now it is your turn", index)
 
     def test_a_stray_note_inside_a_beat_folder_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -534,9 +534,9 @@ class Build(unittest.TestCase):
             conflicted = next(c for c in stored if c["output"]["path"] == "clips/a.mp4")
             self.assertNotIn(conflicted["id"], delivered)
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            self.assertIn("## Conflitos", index)
-            self.assertIn(first.name, index.split("## Conflitos", 1)[1])
-            self.assertNotIn(first.name, index.split("## Conflitos", 1)[0])
+            self.assertIn("## Conflicts", index)
+            self.assertIn(first.name, index.split("## Conflicts", 1)[1])
+            self.assertNotIn(first.name, index.split("## Conflicts", 1)[0])
 
     def test_a_file_the_person_edited_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -685,17 +685,17 @@ class OriginAuthor(unittest.TestCase):
         c = fetched("a", "Palco", shot="opening")
         c["creator"]["name"] = None
         c["channel"] = "Canal do Exemplo"
-        self.assertIn("- Autor: Canal do Exemplo", delivery.render_origin(c, "a.mp4"))
+        self.assertIn("- Creator: Canal do Exemplo", delivery.render_origin(c, "a.mp4"))
 
     def test_creator_name_still_wins_over_the_channel(self):
         c = fetched("a", "Palco", shot="opening")
         c["channel"] = "Canal do Exemplo"
-        self.assertIn("- Autor: creator", delivery.render_origin(c, "a.mp4"))
+        self.assertIn("- Creator: creator", delivery.render_origin(c, "a.mp4"))
 
     def test_without_any_credit_the_line_stays_explicit(self):
         c = fetched("a", "Palco", shot="opening")
         c["creator"]["name"] = None
-        self.assertIn("- Autor: não informado", delivery.render_origin(c, "a.mp4"))
+        self.assertIn("- Creator: not provided", delivery.render_origin(c, "a.mp4"))
 
 
 class VerifyHook(unittest.TestCase):
@@ -749,23 +749,23 @@ class MixedDeliveryIndex(unittest.TestCase):
     ]
 
     def test_the_column_answers_per_row_instead_of_one_global_warning(self):
-        index = delivery.render_index(self.ROWS, "nada pendente")
-        self.assertIn("| Beat | Narração | Alvo | Arquivo | Estado | Direitos | Edição |", index)
-        self.assertIn("| 01/a.mp4 | verified | permitted | original compartilhado |", index)
-        self.assertIn("| 02/b.mp4 | verified | permitted | editável |", index)
-        self.assertIn("**Esta entrega tem os dois casos.**", index)
+        index = delivery.render_index(self.ROWS, "nothing pending")
+        self.assertIn("| Beat | Narration | Target | File | State | Rights | Editing |", index)
+        self.assertIn("| 01/a.mp4 | verified | permitted | shared original |", index)
+        self.assertIn("| 02/b.mp4 | verified | permitted | editable |", index)
+        self.assertIn("**This delivery has both cases.**", index)
         # Os avisos globais mentiriam sobre metade dos arquivos.
-        self.assertNotIn("**Editar aqui é editar o original.**", index)
-        self.assertNotIn("**Esta é uma cópia independente**", index)
+        self.assertNotIn("**Editing here is editing the original.**", index)
+        self.assertNotIn("**This is an independent copy**", index)
 
     def test_a_uniform_delivery_keeps_the_single_warning_and_no_column(self):
         links = delivery.render_index([self.ROWS[0]], "x")
-        self.assertIn("**Editar aqui é editar o original.**", links)
-        self.assertNotIn("Edição |", links)
-        self.assertNotIn("original compartilhado", links)
+        self.assertIn("**Editing here is editing the original.**", links)
+        self.assertNotIn("Editing |", links)
+        self.assertNotIn("shared original", links)
         copies = delivery.render_index([self.ROWS[1]], "x", copies=True)
-        self.assertIn("**Esta é uma cópia independente**", copies)
-        self.assertNotIn("Edição |", copies)
+        self.assertIn("**This is an independent copy**", copies)
+        self.assertNotIn("Editing |", copies)
 
     def test_a_real_mixed_delivery_produces_the_column(self):
 
@@ -794,10 +794,10 @@ class MixedDeliveryIndex(unittest.TestCase):
                 report = delivery.build_delivery(tmp)
             self.assertEqual({"hardlink", "copy"}, {i["method"] for i in report["items"]})
             index = Path(report["readme"]).read_text(encoding="utf-8")
-            self.assertIn("| Edição |", index)
-            self.assertIn("original compartilhado", index)
-            self.assertIn("editável", index)
-            self.assertIn("**Esta entrega tem os dois casos.**", index)
+            self.assertIn("| Editing |", index)
+            self.assertIn("shared original", index)
+            self.assertIn("editable", index)
+            self.assertIn("**This delivery has both cases.**", index)
 
 
 class EmptyDeliveryIndex(unittest.TestCase):
@@ -807,13 +807,13 @@ class EmptyDeliveryIndex(unittest.TestCase):
         return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
     def test_the_empty_row_has_exactly_one_cell_per_header(self):
-        index = delivery.render_index([], "nada pendente")
+        index = delivery.render_index([], "nothing pending")
         table = [line for line in index.splitlines() if line.startswith("|")]
         header, divider, row = table
         self.assertEqual(len(self.cells(header)), len(self.cells(row)))
         self.assertEqual(len(self.cells(header)), len(self.cells(divider)))
         # A mensagem fica na coluna do arquivo, e as outras ficam em branco.
-        self.assertEqual(["—", "—", "—", "nenhum trecho coletado ainda", "—", "—"], self.cells(row))
+        self.assertEqual(["—", "—", "—", "no clip collected yet", "—", "—"], self.cells(row))
 
     def test_a_real_empty_project_writes_the_same_table(self):
         with tempfile.TemporaryDirectory() as tmp:

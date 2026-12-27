@@ -57,7 +57,7 @@ class OfficialSourceTests(unittest.TestCase):
                 code = gen_official_pins.main([*flags, "--root", str(tmp)])
             return code, out.getvalue()
 
-        self.assertEqual((0, "official_pins.py confere com plugins/bridges/ e plugins/getbrolls/.\n"), run("--check"))
+        self.assertEqual((0, "official_pins.py matches plugins/bridges/ and plugins/getbrolls/.\n"), run("--check"))
         with (tmp / "plugins" / "bridges" / "hyperframes" / "plugin.py").open("a", encoding="utf-8") as stream:
             stream.write("\n")
         self.assertEqual(1, run("--check")[0])
@@ -77,7 +77,7 @@ class OfficialSourceTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(1, gen_official_pins.main(["--check", "--root", str(tmp)]))
         self.assertIn("hyperframes", out.getvalue())
-        self.assertIn("plugins/bridges/ e plugins/getbrolls/", out.getvalue())
+        self.assertIn("plugins/bridges/ and plugins/getbrolls/", out.getvalue())
 
     def test_official_sources_are_lf_everywhere(self):
         for path in sorted(path for root in OFFICIAL_ROOTS for path in root.rglob("*")):

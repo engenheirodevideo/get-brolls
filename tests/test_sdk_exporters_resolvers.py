@@ -216,9 +216,9 @@ class PluginApiTests(unittest.TestCase):
     def test_names_follow_declaration_and_prefix(self):
         cases = {
             "exporter undeclared": ("exporter", "demo_pdf", "contributes.exporters"),
-            "exporter prefix": ("exporter", "alheio", "começar por demo_"),
+            "exporter prefix": ("exporter", "alheio", "start with demo_"),
             "resolver undeclared": ("resolver", "demo_sons", "contributes.resolvers"),
-            "resolver prefix": ("resolver", "alheio", "começar por demo_"),
+            "resolver prefix": ("resolver", "alheio", "start with demo_"),
         }
         for label, (kind, name, msg) in cases.items():
             api, reg = self.api(exporters=("demo_html", "alheio"), resolvers=("demo", "alheio"))

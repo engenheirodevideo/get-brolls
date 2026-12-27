@@ -31,8 +31,10 @@ class ReservationDocsTests(unittest.TestCase):
             self.assertIn(f"`{kind}`", SDK)
         for ident in RESERVED_IDS:
             self.assertIn(f"`{ident}`", SDK)
-        for field in ("projeto_id", "cliente", "estilo", "fps", "canvas", "ref", "direction", '"client"'):
+        for field in ("projeto_id", "cliente", "estilo", "fps", "canvas", '"client"'):
             self.assertIn(field, SDK)
+        # `ref` and "direction" are common in English prose: the sentence about the plan has to name both fields.
+        self.assertRegex(SDK, r"Each layer has `ref` [^.]*`null`[^.]*each scene has `direction` [^.]*`\[\]`")
         self.assertIn("getbrolls-plan.json", SDK)
 
 

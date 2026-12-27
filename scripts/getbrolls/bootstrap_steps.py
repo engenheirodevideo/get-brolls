@@ -66,7 +66,7 @@ def _assert_batch_safe(argv: list[str]) -> None:
     if argv and argv[0].lower().endswith((".cmd", ".bat")):
         unsafe = [arg for arg in argv[1:] if not _BATCH_SAFE.fullmatch(arg)]
         if unsafe:
-            raise RuntimeError(f"argumento não constante para um script .cmd/.bat: {unsafe!r}")
+            raise RuntimeError(f"argument that is not constant for a .cmd/.bat script: {unsafe!r}")
 
 
 def _install_env(*, keep: tuple[str, ...] = (), **extra: str) -> dict[str, str]:
@@ -165,7 +165,7 @@ def run_step(
         echo = sys.stderr.isatty()
         stream = proc.stdout
         if stream is None:  # stdout=PIPE sempre abre o pipe; só para o verificador de tipos
-            raise RuntimeError("run_step sem pipe de saída")
+            raise RuntimeError("run_step without an output pipe")
 
         def read():
             for line in stream:

@@ -23,16 +23,16 @@ _PIN_FLAG_ACTIONS = {
 _ROLLBACK_FLAG_ACTIONS = ("marketplace-update",)
 PLUGINS_LOCK = ".plugins.lock"
 _BUSY = (
-    "Outro comando plugins está mudando os plugins ou marketplaces desta instalação agora; "
-    "espere ele terminar e rode de novo."
+    "Another plugins command is changing the plugins or marketplaces of this installation right now. "
+    "Wait for it to finish, then try again."
 )
 # A porta única dos plugins oficiais: eles vêm com o getbrolls e nenhuma ação de `plugins` os liga, desliga,
 # atualiza, instala ou remove. `remove` ainda tira uma pasta de `$GB_HOME/plugins` (ou o estado no
 # plugins.json) que usa o id: é uma sobra local, nunca o oficial.
 OFFICIAL_DOOR_ACTIONS = ("enable", "disable", "update", "install", "remove")
 OFFICIAL_DOOR = (
-    "`{id}` é plugin oficial e vem com o getbrolls: veja `environment --action list`; para desligá-lo, use "
-    "GB_PLUGINS ou o perfil."
+    "`{id}` is an official plugin and comes with getbrolls: see `environment --action list`. To turn it off, use "
+    "GB_PLUGINS or the profile."
 )
 # Ações em que `--marketplace <nome>` vale.
 _MARKETPLACE_FLAG_ACTIONS = ("marketplace-remove", "marketplace-update", "search")
@@ -42,7 +42,7 @@ def kind_list():
     """`provider, route ou command`: os tipos do `new`, na ordem do scaffold."""
     from .scaffold import KINDS
 
-    return f"{', '.join(KINDS[:-1])} ou {KINDS[-1]}"
+    return f"{', '.join(KINDS[:-1])} or {KINDS[-1]}"
 
 
 def _list(_args):  # mesma assinatura das outras ações
@@ -58,8 +58,8 @@ def _list(_args):  # mesma assinatura das outras ações
         # Os oficiais vêm com o getbrolls: sem origem gravada, sem pin no plugins.json, fora de `plugins`.
         "official": [row for row, _folder, _manifest in official.entries()],
         "note": (
-            "Status pré-carga (manifesto + pin de hash), sem executar código de plugin; "
-            "rode `doctor` para o resultado real do carregamento (register() executado)."
+            "Status before loading (manifest + hash pin), without running plugin code. "
+            "Run `doctor` for the real result of loading (register() executed)."
         ),
     }
 
@@ -83,10 +83,11 @@ def as_usage(check, *args, **kwargs):
 
 def _require_id(args):
     if not args.id:
-        raise UsageError(f"--id é obrigatório em plugins --action {args.action}.")
+        raise UsageError(f"--id is required in plugins --action {args.action}.")
     if not NAME_RE.fullmatch(args.id):
         raise UsageError(
-            f"--id inválido em plugins --action {args.action}: 2–32 caracteres a-z, 0-9 e _, começando por letra."
+            f"--id of plugins --action {args.action} is not valid; use 2–32 characters a-z, 0-9 and _, starting with a "
+            "letter."
         )
     return args.id
 
@@ -107,10 +108,10 @@ def _disable(args):
 
 def _check(args):
     if not args.path:
-        raise UsageError("--path é obrigatório em plugins --action check.")
+        raise UsageError("--path is required in plugins --action check.")
     folder = Path(args.path).expanduser().resolve()
     if not strict_is_dir(folder):
-        raise UsageError("--path tem que ser a pasta do plugin.")
+        raise UsageError("--path must be the plugin folder.")
     from . import testing
 
     return testing.check_plugin(folder)
@@ -159,14 +160,14 @@ def _install_result(args):
         return marketplace_install.install(args.id, confirm=bool(args.yes), expect=args.expect)
     if not args.source:
         if any(value is not None for value in flags.values()):
-            raise UsageError("--commit, --ref e --subdir precisam de --source em plugins --action install.")
+            raise UsageError("--commit, --ref and --subdir need --source in plugins --action install.")
         if args.id:
             raise UsageError(
-                f"plugins --action install --id {args.id}: use ID@MARKETPLACE (ou --source para uma pasta/URL)."
+                f"plugins --action install --id {args.id}: use ID@MARKETPLACE (or --source for a folder/URL)."
             )
         raise UsageError(
-            "--source é obrigatório em plugins --action install (pasta local ou URL git); "
-            "para instalar de um marketplace, use --id ID@MARKETPLACE."
+            "--source is required in plugins --action install (a local folder or a git URL). "
+            "To install from a marketplace, use --id ID@MARKETPLACE."
         )
     spec = as_usage(git_source.parse_source, args.source, **flags)
     _require_expect(args)
@@ -179,20 +180,21 @@ def _update(args):
     flags = _pin_flags(args)
     if flags["ref"] is not None or flags["subdir"] is not None:
         raise UsageError(
-            "--ref e --subdir só valem em plugins --action install (com --source); o update usa os gravados "
-            "na instalação. Para fixar outro commit, use --commit."
+            "--ref and --subdir only apply in plugins --action install (with --source); update uses the ones "
+            "recorded at installation. To pin another commit, use --commit."
         )
     if getattr(args, "all", False):
         if args.id or flags["commit"] is not None:
-            raise UsageError("--all não vale junto com --id nem --commit em plugins --action update.")
+            raise UsageError("--all cannot be used with --id or --commit in plugins --action update.")
         return marketplace_install.update_all(confirm=bool(args.yes), expect=args.expect)
     plugin_id = _require_id(args)
     _require_expect(args)
     if marketplace_install.marketplace_of(plugin_id) is not None:
         if flags["commit"] is not None:
             raise UsageError(
-                "--commit não vale no update de um plugin instalado por marketplace: o commit vem do índice "
-                "fixado. Para voltar o índice, use plugins --action marketplace-update --marketplace NOME --commit."
+                "--commit cannot be used in the update of a plugin installed from a marketplace: the commit comes "
+                "from the pinned index. To go back to an earlier index, use plugins --action marketplace-update "
+                "--marketplace NAME --commit."
             )
         return marketplace_install.update(plugin_id, confirm=bool(args.yes), expect=args.expect)
     return install.update(plugin_id, confirm=bool(args.yes), expect=args.expect, commit=flags["commit"])
@@ -202,7 +204,9 @@ def _remove(args):
     from . import remove
 
     if args.expect:
-        raise UsageError("plugins --action remove não usa --expect: remover não aprova conteúdo; use só --yes.")
+        raise UsageError(
+            "plugins --action remove does not use --expect: removing does not approve content. Use only --yes."
+        )
     return remove.remove(_require_id(args), confirm=bool(args.yes))
 
 
@@ -210,13 +214,13 @@ def _new(args):
     from . import scaffold
 
     if not args.kind:
-        raise UsageError(f"plugins --action new precisa de --kind ({kind_list()}).")
+        raise UsageError(f"plugins --action new needs --kind ({kind_list()}).")
     return scaffold.new(_require_id(args), args.kind, args.path)
 
 
 def _require_marketplace(args):
     if not getattr(args, "marketplace", None):
-        raise UsageError(f"--marketplace NOME é obrigatório em plugins --action {args.action}.")
+        raise UsageError(f"--marketplace NAME is required in plugins --action {args.action}.")
     return args.marketplace
 
 
@@ -225,7 +229,7 @@ def _marketplace_add(args):
 
     if not args.source:
         raise UsageError(
-            "--source é obrigatório em plugins --action marketplace-add (URL git ou pasta local que é repositório)."
+            "--source is required in plugins --action marketplace-add (a git URL or a local folder that is a repository)."
         )
     as_usage(marketplace.spec_for_add, args.source, args.ref, args.commit)
     return marketplace.add(args.source, ref=args.ref, commit=args.commit)
@@ -300,15 +304,15 @@ def run(args):
         f"--{name}" for name, value in _pin_flags(args).items() if value is not None and name not in allowed_flags
     ]
     if misused:
-        raise UsageError(f"{', '.join(misused)} não vale(m) em plugins --action {args.action}.")
+        raise UsageError(f"{', '.join(misused)} cannot be used in plugins --action {args.action}.")
     if getattr(args, "marketplace", None) is not None and args.action not in _MARKETPLACE_FLAG_ACTIONS:
-        raise UsageError(f"--marketplace não vale em plugins --action {args.action}.")
+        raise UsageError(f"--marketplace cannot be used in plugins --action {args.action}.")
     if getattr(args, "all", False) and args.action != "update":
-        raise UsageError(f"--all só vale em plugins --action update, não em {args.action}.")
+        raise UsageError(f"--all only applies in plugins --action update, not in {args.action}.")
     if getattr(args, "query", None) is not None and args.action != "search":
-        raise UsageError(f"--query só vale em plugins --action search, não em {args.action}.")
+        raise UsageError(f"--query only applies in plugins --action search, not in {args.action}.")
     if getattr(args, "allow_rollback", False) and args.action not in _ROLLBACK_FLAG_ACTIONS:
-        raise UsageError(f"--allow-rollback só vale em plugins --action marketplace-update, não em {args.action}.")
+        raise UsageError(f"--allow-rollback only applies in plugins --action marketplace-update, not in {args.action}.")
     _check_pin_flags(args)
     _official_door(args)
     if args.action not in WRITING_ACTIONS:

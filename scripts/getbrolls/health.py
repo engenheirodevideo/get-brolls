@@ -8,7 +8,7 @@ from .http import ProviderError
 from .runtime import REDACT_LIMIT, redact
 from .sdk.contracts import CORE
 
-METADATA_ONLY = "no_media_url (fonte só-metadados)"
+METADATA_ONLY = "no_media_url (metadata-only source)"
 
 
 def _plugin_detail(owner, error):
@@ -31,7 +31,7 @@ def _plugin_refresh(source, owner, row):
     try:
         fresh = providers.refresh(row)
     except ProviderError as error:
-        detail = _plugin_detail(owner, error) or f"[{type(error).__name__}] refresh sem arquivo."
+        detail = _plugin_detail(owner, error) or f"[{type(error).__name__}] The refresh returned no file."
         return {"refresh": "failed", "refresh_detail": detail}
     return {"refresh": "media_url_available" if fresh.get("media_url") else METADATA_ONLY}
 
@@ -81,8 +81,8 @@ def live_checks():
                     "status": "failed",
                     "seconds": round(time.monotonic() - start, 3),
                     "detail": _plugin_detail(reg.owner("provider", name), error)
-                    or f"[{type(error).__name__}] Consulte configuração, conectividade e "
-                    "disponibilidade do provedor; nenhuma chave é exibida.",
+                    or f"[{type(error).__name__}] Check the configuration, the connection and whether "
+                    "the source is available; no key is shown.",
                 }
             )
         except (KeyError, TypeError, AttributeError) as error:
@@ -93,14 +93,14 @@ def live_checks():
                     "provider": name,
                     "status": "failed",
                     "seconds": round(time.monotonic() - start, 3),
-                    "detail": f"[{type(error).__name__}] Erro interno inesperado (bug), não é problema de "
-                    "configuração/conectividade do provedor.",
+                    "detail": f"[{type(error).__name__}] Unexpected internal error (bug). It is not a problem with "
+                    "the configuration or the connection of the source.",
                 }
             )
     return {
         "checks": results,
         "scope": (
-            "Busca real limite 1 e refresh. Não verifica download integral, "
-            "existência/reprodução de links sociais ou direitos. Pode consumir quota de API."
+            "Real search with limit 1, and refresh. It does not check the full download, "
+            "whether social links exist and play, or rights. It may use API quota."
         ),
     }

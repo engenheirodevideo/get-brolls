@@ -134,7 +134,7 @@ class PublishJournalTests(unittest.TestCase):
             with self.subTest(bad=bad), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 self._journal(root, [bad])
-                with self.assertRaisesRegex(ValueError, "Journal de recuperação inválido"):
+                with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
                     Ledger(root)
                 self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
 
@@ -164,7 +164,7 @@ class PublishJournalTests(unittest.TestCase):
                     self.skipTest("sem suporte a links simbólicos")
                 with self.assertRaises(ValueError) as caught:
                     Ledger(root)
-                self.assertIn("não é um arquivo comum", str(caught.exception))
+                self.assertIn("is not a regular file", str(caught.exception))
                 self.assertNotIn(tmp, str(caught.exception))
                 self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
                 self.assertTrue(link.is_symlink())
@@ -176,7 +176,7 @@ class PublishJournalTests(unittest.TestCase):
             root = Path(tmp)
             self._journal(root, ["clips/c.mp4"])
             (root / "brolls" / "clips" / "c.staged.mp4").mkdir(parents=True)
-            with self.assertRaisesRegex(ValueError, "não é um arquivo comum"):
+            with self.assertRaisesRegex(ValueError, "is not a regular file"):
                 Ledger(root)
             self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
 

@@ -112,7 +112,7 @@ class LockFileEdgeTests(unittest.TestCase):
             patch.object(file_locks, "_LOCK_FLAGS", os.O_RDWR | os.O_CREAT | os.O_APPEND),
         ):
             with (
-                self.assertRaisesRegex(ValueError, r"\.command\.lock .* é um link") as raised,
+                self.assertRaisesRegex(ValueError, r"\.command\.lock in .* is a link") as raised,
                 runtime.exclusive_lock(link, "ocupada"),
             ):
                 self.fail("a trava num link não pode ser tomada")

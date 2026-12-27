@@ -148,7 +148,7 @@ class PersonMediaTests(PlaceTestCase):
         with (
             mock.patch.object(export_place.sys, "platform", "darwin"),
             mock.patch.object(export_place.subprocess, "run") as run,
-            self.assertRaisesRegex(ValueError, "caminho absoluto"),
+            self.assertRaisesRegex(ValueError, "absolute paths"),
         ):
             export_place.clone_or_copy(voice, Path("relativo.mov"))
         run.assert_not_called()
@@ -186,7 +186,7 @@ class PersonMediaTests(PlaceTestCase):
         source = source_of(voice, "clone")
         voice.unlink()
         self.file("aroll/c01.mov", b"outro arquivo")
-        with self.assertRaisesRegex(ValueError, "c01.mov mudou durante o export: repita"):
+        with self.assertRaisesRegex(ValueError, "c01.mov changed during the export. Try again"):
             export_place.place(source, self.staging / "assets/aroll/c01.mov")
         other = self.file("aroll/real.mov")
         voice.unlink()
@@ -194,14 +194,14 @@ class PersonMediaTests(PlaceTestCase):
             voice.symlink_to(other)
         except OSError:
             self.skipTest("este sistema não cria symlink")
-        with self.assertRaisesRegex(ValueError, "mudou durante o export"):
+        with self.assertRaisesRegex(ValueError, "changed during the export"):
             export_place.place(source_of(other, "clone") | {"path": str(voice)}, self.staging / "x.mov")
 
     def test_vanished_source_says_so(self):
         voice = self.file("aroll/c01.mov")
         source = source_of(voice, "clone")
         voice.unlink()
-        with self.assertRaisesRegex(ValueError, "c01.mov sumiu durante o export"):
+        with self.assertRaisesRegex(ValueError, "c01.mov disappeared during the export"):
             export_place.place(source, self.staging / "assets/aroll/c01.mov")
 
 
@@ -227,7 +227,7 @@ class PluginMediaTests(PlaceTestCase):
 
     def test_plugin_media_without_the_sdk_copy_is_refused(self):
         source = {"path": "/x/lofi.mp3", "st_dev": 1, "st_ino": 2, "st_size": 7, "method": "plugin"}
-        with self.assertRaisesRegex(ValueError, "cópia pelo descritor"):
+        with self.assertRaisesRegex(ValueError, "copied through the SDK file descriptor"):
             export_place.place(source, self.staging / "assets/musica/lofi.mp3")
 
     def test_plugin_copy_with_another_size_is_undone(self):
@@ -237,7 +237,7 @@ class PluginMediaTests(PlaceTestCase):
         def copier(src, target):
             Path(target).write_bytes(b"outra musica, maior")
 
-        with self.assertRaisesRegex(ValueError, "lofi.mp3 mudou durante o export"):
+        with self.assertRaisesRegex(ValueError, "lofi.mp3 changed during the export"):
             export_place.place(source, dest, copier)
         self.assertFalse(dest.exists())
 
@@ -250,7 +250,10 @@ class ExistingDestTests(PlaceTestCase):
         dest.parent.mkdir(parents=True)
         dest.write_bytes(b"da pessoa")
         for method in ("hardlink", "clone"):
-            with self.subTest(method=method), self.assertRaisesRegex(ValueError, "já existe no export") as caught:
+            with (
+                self.subTest(method=method),
+                self.assertRaisesRegex(ValueError, "already exists in the export being assembled") as caught,
+            ):
                 export_place.place(source_of(clip, method), dest)
             self.assertNotIn("deliver", str(caught.exception))
         self.assertEqual(b"da pessoa", dest.read_bytes())
@@ -259,9 +262,9 @@ class ExistingDestTests(PlaceTestCase):
             dest.symlink_to(outside)
         except OSError:
             self.skipTest("este sistema não cria symlink")
-        with self.assertRaisesRegex(ValueError, "já existe no export"):
+        with self.assertRaisesRegex(ValueError, "already exists in the export being assembled"):
             export_place.place(source_of(clip, "clone"), dest)
-        with self.assertRaisesRegex(ValueError, "já existe no export"):
+        with self.assertRaisesRegex(ValueError, "already exists in the export being assembled"):
             export_place.place(source_of(clip, "plugin"), dest, lambda src, target: Path(target).write_bytes(b"x"))
         self.assertTrue(dest.is_symlink())
         self.assertEqual(b"nao mexa", outside.read_bytes())
@@ -276,7 +279,7 @@ class RecheckTests(PlaceTestCase):
         with voice.open("ab") as out:
             out.write(b" e mais")
         self.assertEqual(source["st_ino"], voice.lstat().st_ino)
-        with self.assertRaisesRegex(ValueError, "c01.mov mudou durante o export"):
+        with self.assertRaisesRegex(ValueError, "c01.mov changed during the export"):
             export_place.place(source, self.staging / "assets/aroll/c01.mov")
         self.assertFalse((self.staging / "assets/aroll/c01.mov").exists())
 
@@ -284,7 +287,7 @@ class RecheckTests(PlaceTestCase):
         voice = self.file("aroll/c01.mov")
         source = source_of(voice, "clone")
         os.utime(voice, ns=(source["st_mtime_ns"], source["st_mtime_ns"] + 5_000_000_000))
-        with self.assertRaisesRegex(ValueError, "c01.mov mudou durante o export"):
+        with self.assertRaisesRegex(ValueError, "c01.mov changed during the export"):
             export_place.place(source, self.staging / "assets/aroll/c01.mov")
 
     def test_hardlink_to_another_file_is_undone(self):
@@ -298,7 +301,7 @@ class RecheckTests(PlaceTestCase):
 
         with (
             mock.patch.object(export_place.delivery_files, "link_or_copy", side_effect=swapped),
-            self.assertRaisesRegex(ValueError, "a.mp4 mudou durante o export"),
+            self.assertRaisesRegex(ValueError, "a.mp4 changed during the export"),
         ):
             export_place.place(source_of(clip, "hardlink"), dest)
         self.assertFalse(dest.exists())
@@ -314,7 +317,7 @@ class RecheckTests(PlaceTestCase):
 
         with (
             mock.patch.object(export_place, "clone_or_copy", side_effect=short),
-            self.assertRaisesRegex(ValueError, "c01.mov mudou durante o export"),
+            self.assertRaisesRegex(ValueError, "c01.mov changed during the export"),
         ):
             export_place.place(source_of(voice, "clone"), dest)
         self.assertFalse(dest.exists())
@@ -332,7 +335,7 @@ class RecheckTests(PlaceTestCase):
 
         with (
             mock.patch.object(export_place, "clone_or_copy", side_effect=racing),
-            self.assertRaisesRegex(ValueError, "c01.mov mudou durante o export"),
+            self.assertRaisesRegex(ValueError, "c01.mov changed during the export"),
         ):
             export_place.place(source_of(voice, "clone"), dest)
         self.assertFalse(dest.exists())
@@ -357,12 +360,12 @@ class RequestTests(unittest.TestCase):
 
     def test_each_rule_is_refused(self):
         cases = {
-            "não está no plano": [("aroll:c09", "assets/aroll/c09.mov")],
-            "não está disponível": [("aroll:c02", "assets/aroll/c02.mov")],
-            "fora de assets/": [("aroll:c01", "aroll/c01.mov")],
-            "trecho vazio": [("aroll:c01", "assets/../c01.mov")],
-            "não tem a extensão": [("aroll:c01", "assets/aroll/c01.mp4")],
-            "mesmo destino": [("aroll:c01", "assets/x/A.mov"), ("aroll:c01", "assets/x/a.mov")],
+            "is not in the plan": [("aroll:c09", "assets/aroll/c09.mov")],
+            "is not available": [("aroll:c02", "assets/aroll/c02.mov")],
+            "is outside assets/": [("aroll:c01", "aroll/c01.mov")],
+            "has an empty part": [("aroll:c01", "assets/../c01.mov")],
+            "does not have the extension": [("aroll:c01", "assets/aroll/c01.mp4")],
+            "the same destination": [("aroll:c01", "assets/x/A.mov"), ("aroll:c01", "assets/x/a.mov")],
         }
         for fragment, requests in cases.items():
             with self.subTest(fragment=fragment), self.assertRaisesRegex(ValueError, fragment):
@@ -376,11 +379,11 @@ class RequestTests(unittest.TestCase):
             "/assets/c01.mov",
             "assets/x/../c01.mov",
         ):
-            with self.subTest(dest=dest), self.assertRaisesRegex(ValueError, "trecho vazio, '.' ou '..'"):
+            with self.subTest(dest=dest), self.assertRaisesRegex(ValueError, "empty part, '.' or '..'"):
                 self.check([("aroll:c01", dest)])
 
     def test_available_in_the_plan_but_without_a_source_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "clip:p:2.*não está disponível"):
+        with self.assertRaisesRegex(ValueError, "clip:p:2.*is not available"):
             self.check([("clip:p:2", "assets/clips/c02.mp4")])
 
 

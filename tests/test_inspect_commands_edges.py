@@ -69,7 +69,7 @@ class ClampWindowsTests(unittest.TestCase):
 class MaxWindowsTests(unittest.TestCase):
     def test_a_count_outside_one_to_twenty_is_refused_before_anything_is_read(self):
         for count in (0, -1, 21):
-            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "--max-windows entre 1 e 20"):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "--max-windows from 1 to 20"):
                 inspect_commands.inspect_source(None, types.SimpleNamespace(max_windows=count))
 
 
@@ -77,14 +77,14 @@ class InspectTargetTests(unittest.TestCase):
     def test_a_candidate_that_is_a_still_image_has_nothing_to_inspect(self):
         item = {"id": "img_1", "media": {"kind": "image"}, "source_url": "https://example.test/i.jpg"}
         ledger = types.SimpleNamespace(get=lambda _candidate: item)
-        with self.assertRaisesRegex(ValueError, "Imagem estática"):
+        with self.assertRaisesRegex(ValueError, "A still image"):
             inspect_commands._inspect_target(ledger, types.SimpleNamespace(candidate="img_1"))  # pylint: disable=protected-access
 
     def test_a_url_that_resolves_to_a_still_image_has_nothing_to_inspect(self):
         resolved = {"media": {"kind": "image"}}
         with (
             patch("getbrolls.providers.resolve", return_value=resolved),
-            self.assertRaisesRegex(ValueError, "imagem estática"),
+            self.assertRaisesRegex(ValueError, "is a still image"),
         ):
             inspect_commands._inspect_target(  # pylint: disable=protected-access
                 None, types.SimpleNamespace(candidate=None, url="https://example.test/i.jpg")
@@ -147,12 +147,12 @@ class ScanSpanTests(unittest.TestCase):
             self.assertEqual(60.0, self._span(_candidate())["span"])
 
     def test_a_source_without_working_media_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "mídia de trabalho"):
+        with self.assertRaisesRegex(ValueError, "needs the working media"):
             self._span(_candidate(local_path=None))
 
     def test_a_working_file_without_frames_is_refused(self):
         for item in (_candidate(local_duration_s=1.0, local_start_s=-5), _candidate(local_duration_s=0.0)):
-            with self.subTest(item=item["local_duration_s"]), self.assertRaisesRegex(ValueError, "não tem quadros"):
+            with self.subTest(item=item["local_duration_s"]), self.assertRaisesRegex(ValueError, "has no frames"):
                 self._span(item, duration=0.0 if item["local_duration_s"] == 0.0 else 60.0)
 
 

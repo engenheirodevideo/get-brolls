@@ -130,13 +130,13 @@ class LoadTimeContentTests(LoaderTestCase):
         outside.mkdir()
         (outside / "helper.py").write_text("V = 1\n", encoding="utf-8")
         (folder / "lib").symlink_to(outside, target_is_directory=True)
-        self.assert_invalid("link simbólico")
+        self.assert_invalid("symbolic link")
 
     @needs_symlink
     def test_symlinked_file_makes_the_plugin_invalid(self):
         folder = self.enabled()
         (folder / "atalho.py").symlink_to(folder / "plugin.py")
-        self.assert_invalid("link simbólico")
+        self.assert_invalid("symbolic link")
 
     def test_top_level_git_is_still_skipped(self):
         folder = self.enabled()

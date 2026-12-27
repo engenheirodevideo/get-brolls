@@ -53,7 +53,7 @@ def _check_text(value, flag):
         return None
     text = _nfc(value).strip() if isinstance(value, str) else ""
     if not text or len(text) > TEXT_MAX or any(unicodedata.category(char) == "Cc" for char in text):
-        raise ValueError(f"{flag} tem que ser texto de uma linha, de 1 a {TEXT_MAX} caracteres.")
+        raise ValueError(f"{flag} must be one line of text, from 1 to {TEXT_MAX} characters.")
     return text
 
 
@@ -70,8 +70,8 @@ def refuse_link(path, *, project=None, client_root=None):
             "lookup",
             "link",
             ValueError(
-                f"{_place(path, project=project, client_root=client_root)} é um link; o getbrolls não lê nem grava "
-                "receitas através de links."
+                f"{_place(path, project=project, client_root=client_root)} is a link; getbrolls does not read or write "
+                "recipes through links."
             ),
         )
     return path
@@ -104,7 +104,9 @@ def copy_hashed(source, target, expected=None, *, project=None, client_root=None
         raise _refused(
             "copy",
             "exists",
-            ValueError(f"{_place(target, project=project, client_root=client_root)} já existe; nada foi sobrescrito."),
+            ValueError(
+                f"{_place(target, project=project, client_root=client_root)} already exists; nothing was overwritten."
+            ),
         ) from None
     except BaseException:
         effects.unlink(target, missing_ok=True)
@@ -115,7 +117,9 @@ def copy_hashed(source, target, expected=None, *, project=None, client_root=None
         raise _refused(
             "copy",
             "changed_while_copying",
-            ValueError(f"{source.name} mudou durante a cópia (sha256 diferente da receita); nada foi copiado."),
+            ValueError(
+                f"{source.name} changed during the copy (its sha256 is not the one in the recipe); nothing was copied."
+            ),
         )
     return value
 
@@ -135,7 +139,7 @@ def safe_relative(rel, kind=None):
     """
     from .analysis_contract import Invalid, relative
 
-    unsafe = ValueError(f'Caminho de componente inseguro na receita: "{rel}".')
+    unsafe = ValueError(f'The component path in the recipe is not safe: "{rel}".')
     try:
         parts = relative(rel)
     except Invalid:
@@ -161,7 +165,7 @@ def _on_disk(parent, part):
         names = []
     found = [name for name in names if _nfc(name) == part]
     if len(found) > 1:
-        raise ValueError(f"dois nomes iguais em NFC: {part}")
+        raise ValueError(f"two names are equal in NFC: {part}")
     return parent / (found[0] if found else part)
 
 
@@ -176,9 +180,9 @@ def component_path(folder, rel, kind=None):
     for part in parts:
         here = _on_disk(here, part)
         if is_link(here):
-            raise ValueError(f"{rel} é um link; a receita só aceita arquivos comuns.")
+            raise ValueError(f"{rel} is a link; a recipe accepts only regular files.")
     if not strict_is_file(here):
-        raise ValueError(f"{rel} não existe na receita.")
+        raise ValueError(f"{rel} does not exist in the recipe.")
     return here
 
 

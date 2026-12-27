@@ -8,8 +8,8 @@ from . import _paths
 from .errors import DataRootError, UsageError
 
 _ENV_CHECKOUT_NOTE = (
-    "Este .env está na pasta da instalação e só vale para ela; prefira $GB_HOME/.env "
-    "(padrão ~/.getbrolls/.env), que vale para qualquer instalação."
+    "This .env is in the installation folder and applies only to it. Prefer $GB_HOME/.env "
+    "(default ~/.getbrolls/.env), which applies to any installation."
 )
 
 

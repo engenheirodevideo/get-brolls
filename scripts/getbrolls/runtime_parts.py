@@ -19,7 +19,7 @@ def write_marker(part: str, root: Path, status: str, extra: Mapping[str, object]
     campos informativos (o `upgraded` do `setup --upgrade`, por exemplo).
     """
     if status not in _paths.MARKER_STATUSES:
-        raise ValueError(f"status de marcador desconhecido: {status}")
+        raise ValueError(f"unknown marker status: {status}")
     from . import __version__  # tardio: evita ciclo com o pacote
 
     python = getattr(sys, "_base_executable", None) or sys.executable

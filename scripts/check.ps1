@@ -1,5 +1,5 @@
-# Mesma bateria de qualidade que o CI roda no job `quality`, para rodar antes do commit.
-# Instale as ferramentas uma vez: python -m pip install -r requirements-dev.txt
+# The same quality checks that CI runs in the `quality` job, to run before a commit.
+# Install the tools once: python -m pip install -r requirements-dev.txt
 #requires -Version 5.1
 $ErrorActionPreference = 'Stop'
 
@@ -9,7 +9,7 @@ function Invoke-Step {
     param([string]$Name, [string]$Command, [string[]]$CommandArgs)
     Write-Host "==> $Name"
     & $Command @CommandArgs
-    if ($LASTEXITCODE -ne 0) { throw "$Name falhou (exit $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ne 0) { throw "$Name failed (exit $LASTEXITCODE)" }
 }
 
 Invoke-Step 'ruff check' 'ruff' @('check', '.')

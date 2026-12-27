@@ -34,11 +34,11 @@ def _validate_scan_flags(cmd, args):
         return
     if args.start is not None or args.end is not None:
         raise ValueError(
-            "--scan varre o vídeo inteiro: não combine com --start/--end. "
-            "Escolha o intervalo depois, olhando a varredura."
+            "--scan covers the whole video: do not combine it with --start/--end. "
+            "Choose the range later, by looking at the scan."
         )
     if args.reference_only:
-        raise ValueError("--scan precisa da mídia de trabalho; não use com --reference-only.")
+        raise ValueError("--scan needs the working media; do not use it with --reference-only.")
 
 
 # Fonte acima disto já é vídeo de evento inteiro/livestream: o trecho existe, mas
@@ -81,8 +81,8 @@ def language_warning(probe, query):  # pylint: disable=redefined-outer-name
         return None
     spoken, asked = found
     return (
-        f"legenda em {LANGUAGE_NAMES.get(spoken, spoken.upper())}, sua --query está em "
-        f"{LANGUAGE_NAMES.get(asked, asked.upper())}: traduza a fala ao idioma da fonte"
+        f"captions in {LANGUAGE_NAMES.get(spoken, spoken.upper())}, your --query is in "
+        f"{LANGUAGE_NAMES.get(asked, asked.upper())}: translate the line into the language of the source"
     )
 
 
@@ -102,24 +102,24 @@ def inspect_warnings(probe_data, query=None):
         found.append(language)
     duration = probe_data.get("duration_s")
     if duration and float(duration) > LONG_SOURCE_S:
-        found.append(f"fonte longa: {round(float(duration) / 60)} min")
+        found.append(f"long source: {round(float(duration) / 60)} min")
     haystack = " ".join([str(probe_data.get("title") or ""), *(probe_data.get("tags") or [])])
     if _THREE_SIXTY.search(haystack):
-        found.append("vídeo 360°")
+        found.append("360° video")
     downloaded = probe_data.get("downloaded_bytes")
     if downloaded and probe_data.get("local_copy"):
         # Rota de plugin: o arquivo chegou pela rota (cópia local ou download do próprio
         # plugin), não por um download do core — "baixar ... (0.0 MB)" confundia.
         found.append(
-            f"esta fonte não tem metadados públicos, então a análise usou a cópia local do arquivo "
-            f"({_byte_size(downloaded)}), trazida pela rota {probe_data['local_copy']} para o cache privado"
+            f"this source has no public metadata, so the analysis used the local copy of the file "
+            f"({_byte_size(downloaded)}) that the route {probe_data['local_copy']} brought to the private cache"
         )
     elif downloaded:
         # Esta fonte não tem página de metadados: a análise só existe porque o arquivo
         # veio inteiro. Dizer o preço evita repetir a conta sem perceber.
         found.append(
-            f"esta fonte não tem metadados públicos, então analisá-la exigiu baixar o "
-            f"arquivo inteiro ({downloaded / (1024 * 1024):.1f} MB) para o cache privado"
+            f"this source has no public metadata, so the analysis had to download the "
+            f"whole file ({downloaded / (1024 * 1024):.1f} MB) to the private cache"
         )
     return found
 
@@ -133,20 +133,20 @@ def _inspect_target(ledger, args):
         c = ledger.get(args.candidate)
         if (c.get("media") or {}).get("kind") == "image":
             raise ValueError(
-                "Imagem estática não tem duração nem trecho para analisar: gere a prévia "
-                f"dela direto com `preview --candidate {candidate_arg(c)}`, sem `--start` e `--end`."
+                "A still image has no duration or range to analyze: generate its preview "
+                f"directly with `preview --candidate {candidate_arg(c)}`, without `--start` and `--end`."
             )
         url = c.get("source_url")
         if not url and not direct_media(c):
             raise ValueError(
-                "Este candidato não tem URL pública para analisar; use `inspect --url` "
-                "ou importe o original local com `resolve --file`."
+                "This candidate has no public URL to analyze; use `inspect --url` "
+                "or import the local original with `resolve --file`."
             )
         source = c
     else:
         url = args.url
         if not (url or "").strip():
-            raise ValueError("--url não pode ser vazio: informe a URL pública da fonte.")
+            raise ValueError("--url cannot be empty: give the public URL of the source.")
         # `probe_remote` resolveria a mesma URL logo abaixo: resolver aqui não custa
         # pedido a mais e revela a fonte de arquivo direto antes de chamar o yt-dlp.
         from getbrolls import providers
@@ -154,8 +154,8 @@ def _inspect_target(ledger, args):
         source = providers.resolve(url)
         if (source.get("media") or {}).get("kind") == "image":
             raise ValueError(
-                "Esta URL é uma imagem estática, sem trecho para analisar: registre com "
-                "`resolve --url` e gere a prévia com `preview --candidate ID`, sem `--start` e `--end`."
+                "This URL is a still image, with no range to analyze: record it with "
+                "`resolve --url` and generate the preview with `preview --candidate ID`, without `--start` and `--end`."
             )
     return c, url, source
 
@@ -191,7 +191,7 @@ def inspect_source(ledger, args, config=None):
 
     max_windows = args.max_windows
     if max_windows is not None and not 1 <= max_windows <= 20:  # noqa: PLR2004 - ints do msg abaixo
-        raise ValueError("Use --max-windows entre 1 e 20.")
+        raise ValueError("Use a --max-windows from 1 to 20.")
     c, url, source = _inspect_target(ledger, args)
     if direct_media(source):
         # NASA, Commons e os bancos publicam o arquivo; `source_url` é a página do
@@ -304,9 +304,9 @@ def inspect_summary(windows, probe, cap=0.0, query=None):  # pylint: disable=red
     mismatch = language_warning(probe, query)
     if not windows:
         return {
-            "line": "A fonte não deu capítulo, legenda nem marcação de tempo: não tenho por onde começar."
-            + (f" Atenção: {mismatch}." if mismatch else ""),
-            "next": "Rode `preview --scan` para ver a grade do vídeo inteiro e escolher o trecho olhando.",
+            "line": "The source gave no chapters, captions or time marks: there is nowhere to start."
+            + (f" Warning: {mismatch}." if mismatch else ""),
+            "next": "Run `preview --scan` to see the grid of the whole video and choose the range by looking.",
         }
     best = windows[0]
     found = best["score"] > 0
@@ -315,34 +315,34 @@ def inspect_summary(windows, probe, cap=0.0, query=None):  # pylint: disable=red
     blind = not found and not _has_cues(probe) and best.get("source") == "even_spacing"
     where = f"{_clock(best['start_s'])}–{_clock(best['end_s'])}"
     if found:
-        middle = f"A mais parecida com o que você pediu está em {where}"
+        middle = f"The closest one to what you asked for is at {where}"
     elif blind:
         middle = (
-            f"Sem legendas obtidas para esta fonte: não li nenhuma fala, e {where} é só "
-            "um ponto igualmente espaçado no relógio, não um trecho encontrado"
+            f"No captions were obtained for this source: no line was read, and {where} is only "
+            "an evenly spaced point on the clock, not a range that was found"
         )
     else:
-        middle = f"Nenhuma casou com a frase, então a primeira é só um ponto de partida: {where}"
+        middle = f"None matched the phrase, so the first one is only a starting point: {where}"
     line = (
-        f"Analisei a fonte e separei {_count(len(windows), 'janela', 'janelas')}. "
+        f"Analyzed the source and picked {_count(len(windows), 'window', 'windows')}. "
         + middle
         + (f" ({best['source']})." if best.get("source") else ".")
     )
     if probe.get("duration_s"):
-        line += f" O vídeo tem {_clock(probe['duration_s'])}."
+        line += f" The video is {_clock(probe['duration_s'])} long."
     if cap:
         # A janela já sai cortada no teto; dizer o teto evita pedir um intervalo que
         # o `preview` recusaria logo depois.
-        line += f" A prévia aceita no máximo {cap:g} s por vez (GB_PREVIEW_MAX_SECONDS)."
+        line += f" A preview accepts up to {cap:g} s at a time (GB_PREVIEW_MAX_SECONDS)."
     for warning in inspect_warnings(probe, query):
-        line += f" Atenção — {warning}."
+        line += f" Warning: {warning}."
     return {
         "line": line,
         "next": (
-            f"Confirme olhando: `preview --start {best['start_s']} --end {best['end_s']}`"
+            f"Look at it to confirm: `preview --start {best['start_s']} --end {best['end_s']}`"
             if found
-            else "Confirme antes de baixar: `preview --scan` mostra a grade do vídeo "
-            f"inteiro, ou gere a prévia de {where} e olhe o contact sheet."
+            else "Confirm before you download: `preview --scan` shows the grid of the whole "
+            f"video, or generate the preview of {where} and look at the contact sheet."
         ),
     }
 
@@ -356,24 +356,24 @@ def _scan_note(start, end, duration, ceiling, has_segment=False):
     """
     span = end - start
     ignored = (
-        " A varredura ignora o intervalo já escolhido neste candidato: ela é "
-        "exploratória, não define nem invalida segmento."
+        " The scan ignores the range already chosen for this candidate: it is "
+        "exploratory and does not set or invalidate a range."
         if has_segment
         else ""
     )
     if end >= duration - TIME_TOLERANCE_S and start <= TIME_TOLERANCE_S:
-        return f"Baixei e varri o vídeo inteiro ({span:.0f} s) para montar a grade." + ignored
+        return f"Downloaded and scanned the whole video ({span:.0f} s) to build the grid." + ignored
     if span >= float(ceiling) - 0.1 and duration > float(ceiling):
         return (
-            f"Varri de {_clock(start)} a {_clock(end)} ({span:.0f} s) de um vídeo de "
-            f"{duration:.0f} s: o teto GB_SCAN_MAX_SECONDS está em {int(ceiling)} s. Para "
-            "ver o resto, aumente o teto ou varra o candidato de novo depois de escolher "
-            "um trecho." + ignored
+            f"Scanned from {_clock(start)} to {_clock(end)} ({span:.0f} s) of a video of "
+            f"{duration:.0f} s: the GB_SCAN_MAX_SECONDS limit is {int(ceiling)} s. To see "
+            "the rest, raise the limit or scan the candidate again after you choose "
+            "a range." + ignored
         )
     return (
-        f"Varri de {_clock(start)} a {_clock(end)} ({span:.0f} s) de um vídeo de "
-        f"{duration:.0f} s: a mídia de trabalho que tenho aqui não cobre o resto. Os "
-        "rótulos da grade são tempo da fonte, não do arquivo baixado." + ignored
+        f"Scanned from {_clock(start)} to {_clock(end)} ({span:.0f} s) of a video of "
+        f"{duration:.0f} s: the working media available here does not cover the rest. The "
+        "labels of the grid show the time in the source, not in the downloaded file." + ignored
     )
 
 
@@ -412,7 +412,7 @@ def _scan_prepare_span(ledger, c, config, duration):
         prepare_source(ledger, c, 0, span, tolerant=True, stage="scan")
     source = c.get("local_path")
     if not source:
-        raise ValueError("A varredura precisa da mídia de trabalho; esta fonte só permite referência estática.")
+        raise ValueError("The scan needs the working media; this source only allows a still reference.")
     offset = c.get("local_start_s", 0)
     # Tempo do arquivo de trabalho para o ffmpeg; tempo da fonte nos rótulos.
     local_start = max(0, -offset)
@@ -426,7 +426,7 @@ def _scan_prepare_span(ledger, c, config, duration):
     if available:
         span = min(span, max(0.0, float(available) - local_start))
     if span <= 0:
-        raise ValueError("A mídia de trabalho não tem quadros para varrer; gere uma prévia do trecho que te interessa.")
+        raise ValueError("The working media has no frames to scan; generate a preview of the range that you want.")
     return {"source": source, "offset": offset, "local_start": local_start, "span": span, "duration": duration}
 
 
@@ -482,12 +482,14 @@ def scan_candidate(ledger, c, config):
 
     if c.get("media", {}).get("kind") == "image":
         raise ValueError(
-            "Imagem estática não tem o que varrer: gere a prévia dela com "
-            f"`preview --candidate {candidate_arg(c)}`, sem `--start` e `--end`."
+            "A still image has nothing to scan: generate its preview with "
+            f"`preview --candidate {candidate_arg(c)}`, without `--start` and `--end`."
         )
     duration = _scan_known_duration(ledger, c)
     if not duration:
-        raise ValueError("Duração desconhecida: rode `inspect --candidate " + candidate_arg(c) + "` antes de varrer.")
+        raise ValueError(
+            "The duration is not known: run `inspect --candidate " + candidate_arg(c) + "` before you scan."
+        )
     span_info = _scan_prepare_span(ledger, c, config, float(duration))
     stem = id_stem(c["id"])
     result = scan_sheet(

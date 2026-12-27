@@ -61,7 +61,7 @@ def _accepts(fn, count):
 def _named(kind, obj):
     name = getattr(obj, "name", None)
     if not isinstance(name, str) or not NAME_RE.fullmatch(name):
-        _fail(f"{kind}: name tem que ter 2–32 caracteres a-z, 0-9 e _, começando por letra; veio {name!r}.")
+        _fail(f"{kind}: name must have 2–32 characters a-z, 0-9 and _, starting with a letter; got {name!r}.")
     return name
 
 
@@ -76,7 +76,7 @@ def check_provider(provider: object) -> None:
     """
     name = _named("Provider", provider)
     if not isinstance(getattr(provider, "capabilities", None), ProviderCapabilities):
-        _fail(f"Provider {name}: capabilities tem que ser ProviderCapabilities.")
+        _fail(f"Provider {name}: capabilities must be ProviderCapabilities.")
     from .registry import PluginProvider
 
     for method, count in (("search", 3), ("resolve", 1), ("refresh", 1)):
@@ -85,7 +85,7 @@ def check_provider(provider: object) -> None:
         # lenient: dynamic getattr of a provider method name, not an existence check on a path
         fn = provider.bound(method) if isinstance(provider, PluginProvider) else getattr(provider, method, None)
         if not callable(fn) or not _accepts(fn, count):
-            _fail(f"Provider {name}: falta {method}() com {count} argumento(s) além de self.")
+            _fail(f"Provider {name}: the method {method}() with {count} argument(s) besides self is missing.")
 
 
 def check_route(route: object) -> None:
@@ -97,12 +97,12 @@ def check_route(route: object) -> None:
     Raises:
         AssertionError: com a frase do que corrigir.
     """
-    name = _named("Rota", route)
+    name = _named("Route", route)
     if getattr(route, "stage", None) not in ROUTE_STAGES:
-        _fail(f'Rota {name}: stage tem que ser "preview" ou "fetch".')
+        _fail(f'Route {name}: stage must be "preview" or "fetch".')
     prepare = getattr(route, "prepare", None)
     if not callable(prepare) or not _accepts(prepare, 2):
-        _fail(f"Rota {name}: falta prepare(item, workdir).")
+        _fail(f"Route {name}: the method prepare(item, workdir) is missing.")
 
 
 def check_command(spec: object) -> None:
@@ -115,12 +115,12 @@ def check_command(spec: object) -> None:
         AssertionError: com a frase do que corrigir.
     """
     if not isinstance(spec, CommandSpec):
-        _fail("Comando: registre com api.command(nome, handler, help).")
-    _named("Comando", spec)
+        _fail("Command: register it with api.command(name, handler, help).")
+    _named("Command", spec)
     if not isinstance(spec.help, str) or not spec.help.strip():
-        _fail(f"Comando {spec.name}: help não pode ser vazio.")
+        _fail(f"Command {spec.name}: help cannot be empty.")
     if not callable(spec.handler) or not _accepts(spec.handler, 2):
-        _fail(f"Comando {spec.name}: o handler tem que aceitar (args, ctx).")
+        _fail(f"Command {spec.name}: the handler must accept (args, ctx).")
 
 
 def check_exporter(spec: object) -> None:
@@ -138,23 +138,23 @@ def check_exporter(spec: object) -> None:
     from .exporters import ExportValidationError, sample_plan, validate_export_result
 
     if not isinstance(spec, ExporterSpec):
-        _fail("Exportador: registre com api.exporter(nome, export, description).")
-    _named("Exportador", spec)
+        _fail("Exporter: register it with api.exporter(name, export, description).")
+    _named("Exporter", spec)
     if not isinstance(spec.description, str) or not spec.description.strip():
-        _fail(f"Exportador {spec.name}: description não pode ser vazia.")
+        _fail(f"Exporter {spec.name}: description cannot be empty.")
     if not callable(spec.export) or not _accepts(spec.export, 2):
-        _fail(f"Exportador {spec.name}: export tem que aceitar (plan, options).")
+        _fail(f"Exporter {spec.name}: export must accept (plan, options).")
     plan = sample_plan()
     result = spec.export(plan, {"args": {}})
     try:
         validated = validate_export_result(result)
     except ExportValidationError as exc:
-        _fail(f"Exportador {spec.name}: com o plano de exemplo, {exc}")
+        _fail(f"Exporter {spec.name}: with the sample plan, {exc}")
     from ..export_folder import RESERVED_NAMES
 
     reserved = sorted(path for path in validated.files if path.casefold() in RESERVED_NAMES)
     if reserved:
-        _fail(f"Exportador {spec.name}: {', '.join(reserved)} é nome reservado do getbrolls na pasta do export.")
+        _fail(f"Exporter {spec.name}: uses a name reserved by getbrolls in the export folder: {', '.join(reserved)}.")
 
 
 def check_resolver(spec: object) -> None:
@@ -167,8 +167,8 @@ def check_resolver(spec: object) -> None:
         AssertionError: com a frase do que corrigir.
     """
     if not isinstance(spec, ResolverSpec):
-        _fail("Resolvedor: registre com api.resolver(nome, resolve, kinds).")
-    _named("Resolvedor", spec)
+        _fail("Resolver: register it with api.resolver(name, resolve, kinds).")
+    _named("Resolver", spec)
     kinds = spec.kinds
     if (
         not kinds
@@ -177,11 +177,11 @@ def check_resolver(spec: object) -> None:
         or len(set(kinds)) != len(kinds)
     ):
         _fail(
-            f"Resolvedor {spec.name}: kinds tem que ser uma lista não vazia, sem repetição, "
-            f"de {', '.join(RESOLVER_KINDS)}."
+            f"Resolver {spec.name}: kinds must be a non-empty list, without repetition, "
+            f"of: {', '.join(RESOLVER_KINDS)}."
         )
     if not callable(spec.resolve) or not _accepts(spec.resolve, 2):
-        _fail(f"Resolvedor {spec.name}: resolve tem que aceitar (kind, name).")
+        _fail(f"Resolver {spec.name}: resolve must accept (kind, name).")
 
 
 def check_registry(registry: "Registry", owner: str) -> dict[str, list[str]]:
@@ -225,10 +225,12 @@ def _checked_folder(folder):
         raise ValueError(f"Plugin {manifest['id']}: {problem}")
     nested = loader.nested_vcs(folder)
     if nested is not None:
-        raise ValueError(f"Plugin {manifest['id']}: pasta de controle de versão aninhada ({nested}); tire-a da pasta.")
+        raise ValueError(
+            f"Plugin {manifest['id']}: nested version control folder ({nested}); remove it from the folder."
+        )
     content = loader.content_problem(folder, loader.shipped_bytecode(folder))
     if content is not None:
-        raise ValueError(f"Plugin {manifest['id']}: {loader.content_reason(content, 'rode o check de novo')}")
+        raise ValueError(f"Plugin {manifest['id']}: {loader.content_reason(content, 'run the check again')}")
     return manifest
 
 
@@ -281,8 +283,8 @@ def check_plugin(folder: str | os.PathLike[str]) -> dict:
         raise ValueError(f"Plugin {plugin_id}: {failure.type_name}{detail}") from None
     checked = guard.attempt(plugin_id, check_registry, registry, plugin_id, builtin_text=True)
     if checked.failure is not None:
-        detail = checked.failure.text or f"a checagem falhou ({checked.failure.type_name})."
-        raise ValueError(f"Plugin {plugin_id}: contrato: {guard.without_prefix(plugin_id, detail)}") from None
+        detail = checked.failure.text or f"the check failed ({checked.failure.type_name})."
+        raise ValueError(f"Plugin {plugin_id}: contract: {guard.without_prefix(plugin_id, detail)}") from None
     return {
         "ok": True,
         **loader.plugin_preview(manifest, folder),

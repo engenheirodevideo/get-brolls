@@ -23,13 +23,13 @@ LIST_TIMEOUT_S = 30
 # A versão que tira a raiz distrustada do pacote de certificados (GHSA-6q48-6c7w-9gw2).
 CERTIFI_FLOOR = "2026.10.19"
 CERTIFI_NOTE = (
-    "o certifi desta venv ainda confia na raiz emSign ECC Root CA - G3 (GHSA-6q48-6c7w-9gw2); "
-    "a correção só vale depois do `setup`"
+    "certifi in this venv still trusts the root emSign ECC Root CA - G3 (GHSA-6q48-6c7w-9gw2); "
+    "the fix only takes effect after `setup`"
 )
 
 PINNED_VENV_FIX = (
-    "A venv de GB_VENV_PATH é sua e o `setup` não mexe nela: instale nela os pinos de requirements.txt "
-    "(com --require-hashes) ou remova GB_VENV_PATH e rode {fix}"
+    "The venv in GB_VENV_PATH is yours and `setup` does not touch it: install the pins of requirements.txt in it "
+    "(with --require-hashes), or remove GB_VENV_PATH and do this: {fix}"
 )
 
 # Pares [nome, versão] de tudo que o `importlib.metadata` do Python da venv enxerga, duplicados inclusive.
@@ -116,10 +116,10 @@ def installed_versions(python):
     )
     if done.returncode != 0:
         tail = done.stderr.strip().splitlines()[-1:] or [""]
-        raise ValueError(f"saiu com código {done.returncode}: {tail[0][:200]}".rstrip(": "))
+        raise ValueError(f"it exited with code {done.returncode}: {tail[0][:200]}".rstrip(": "))
     rows = json.loads(done.stdout)
     if not isinstance(rows, list) or not all(isinstance(row, list) and len(row) == _PAIR for row in rows):
-        raise ValueError("a listagem de pacotes não veio no formato esperado")
+        raise ValueError("the package list did not come in the expected format")
     found = {}
     for name, version in rows:
         found.setdefault(normalize_name(str(name)), []).append(str(version))
@@ -132,12 +132,12 @@ def _differences(installed, pins):
     for name, pinned in sorted(pins.items()):
         versions = installed.get(name)
         if not versions:
-            found.append(f"{name} ausente (fixado {pinned})")
+            found.append(f"{name} missing (pinned {pinned})")
         elif len(versions) > 1:
             # Qual o `import` acha depende da ordem do disco: dois `.dist-info` nunca passam por "ok".
-            found.append(f"{name} duplicado ({', '.join(sorted(versions))})")
+            found.append(f"{name} duplicated ({', '.join(sorted(versions))})")
         elif normalize_version(versions[0]) != normalize_version(pinned):
-            found.append(f"{name} {versions[0]} (fixado {pinned})")
+            found.append(f"{name} {versions[0]} (pinned {pinned})")
     return found
 
 
@@ -222,9 +222,12 @@ def missing_entries(report, fix):
         fix = PINNED_VENV_FIX.format(fix=fix)
     # `absent` não entra: sem venv o yt-dlp vem do PATH (que vale) ou falta, e o item `yt-dlp` já diz o conserto.
     if status == "broken":
-        note = f"O Python da venv {report['python']} não roda ({report.get('error')}); refaça a venv pelo `setup`"
+        note = (
+            f"The Python of the venv {report['python']} does not run ({report.get('error')}); "
+            "the venv must be rebuilt (see `fix`)"
+        )
     elif status == "stale":
-        note = "A venv não bate com os pinos fixados: " + ", ".join(report["differences"])
+        note = "The venv does not match the pinned versions: " + ", ".join(report["differences"])
         if report.get("certifi_distrusted_root"):
             note += f"; {CERTIFI_NOTE}"
     else:

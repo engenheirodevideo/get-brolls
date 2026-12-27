@@ -24,7 +24,7 @@ class LibraryInputRefusalTests(LibraryBase):
     def test_learn_query_refuses_empty_query_bad_outcome_and_empty_provider(self):
         cases = (
             (("  ", "youtube", "hit"), "--query"),
-            (("foguete", "youtube", "talvez"), "hit ou miss"),
+            (("foguete", "youtube", "talvez"), "hit or miss"),
             (("foguete", "   ", "hit"), "--provider"),
         )
         for args, fragment in cases:
@@ -33,7 +33,7 @@ class LibraryInputRefusalTests(LibraryBase):
         self.assertFalse(library.index_path().exists())
 
     def test_learn_preference_refuses_text_shorter_than_five_characters(self):
-        with self.assertRaisesRegex(ValueError, "5 caracteres"):
+        with self.assertRaisesRegex(ValueError, "5 characters"):
             library.learn_preference(" abc ")
         self.assertFalse(library.index_path().exists())
 
@@ -87,14 +87,14 @@ class LibraryIndexValidityTests(LibraryBase):
 
     def test_an_index_that_is_not_an_object_is_refused_and_left_untouched(self):
         path = self._write_index("[1, 2]")
-        with self.assertRaisesRegex(ValueError, "não é uma biblioteca da versão 2"):
+        with self.assertRaisesRegex(ValueError, "is not a library of version 2"):
             library.learn_query("foguete", "youtube", "hit")
         self.assertEqual("[1, 2]", path.read_text(encoding="utf-8"))
 
     def test_an_index_from_a_newer_version_is_refused_and_left_untouched(self):
         text = json.dumps({"schema_version": 9})
         path = self._write_index(text)
-        with self.assertRaisesRegex(ValueError, "mais nova"):
+        with self.assertRaisesRegex(ValueError, "newer version"):
             library.load_index()
         self.assertEqual(text, path.read_text(encoding="utf-8"))
 
@@ -102,15 +102,15 @@ class LibraryIndexValidityTests(LibraryBase):
         with self.assertRaises(OSError) as caught:
             library.load_index()
         msg = labels.os_message(caught.exception)
-        self.assertIn("não é um arquivo comum", msg)
-        self.assertNotIn("JSON inválido", msg)
-        self.assertNotIn("apague", msg)
+        self.assertIn("not a regular file", msg)
+        self.assertNotIn("not valid JSON", msg)
+        self.assertNotIn("delete", msg)
         error = run_cli(
             "library", "--search", "foguete", project=self.project, env={"GB_HOME": str(self.home)}, expect=1
         )
         self.assertEqual("IO_ERROR", error["error_code"])
-        self.assertIn("não é um arquivo comum", error["error"])
-        self.assertNotIn("apague", error["error"])
+        self.assertIn("not a regular file", error["error"])
+        self.assertNotIn("delete", error["error"])
         self.assertTrue(path.exists())
 
     def test_a_directory_at_the_index_path_is_an_io_problem_not_invalid_json(self):
@@ -173,7 +173,7 @@ class LibraryLockTests(LibraryBase):
             patch.object(library, "LOCK_TIMEOUT_S", 0.05),
             patch.object(Path, "stat", stat),
             self.assertLogs("getbrolls.library", level="WARNING") as cm,
-            self.assertRaisesRegex(LockedError, "travado"),
+            self.assertRaisesRegex(LockedError, "has been locked for too long"),
         ):
             library.learn_query("foguete decolando", "youtube", "hit")
         self.assertTrue(path.exists())
@@ -212,7 +212,7 @@ class LibraryLockTests(LibraryBase):
             patch.object(Path, "unlink", unlink),
             patch.object(Path, "rename", rename),
             patch.object(Path, "replace", rename),
-            self.assertRaisesRegex(LockedError, "travado.*Read-only file system") as raised,
+            self.assertRaisesRegex(LockedError, "has been locked for too long.*Read-only file system") as raised,
         ):
             library.learn_query("foguete decolando", "youtube", "hit")
         self.assertIn("index.lock", str(raised.exception))
@@ -229,8 +229,8 @@ class LibraryLockTests(LibraryBase):
         ):
             pass
         self.assertEqual(
-            f"{library.labels.shown(path)} está travado há tempo demais por outro getbrolls. "
-            "Espere a outra execução terminar ou apague esse arquivo.",
+            f"{library.labels.shown(path)} has been locked for too long by another getbrolls. "
+            "Wait for the other run to finish or delete that file.",
             str(raised.exception),
         )
 
@@ -336,7 +336,7 @@ class LibraryIndexValueTypeTests(LibraryBase):
         for extra in self.BAD:
             with self.subTest(extra=extra):
                 self._write(extra)
-                with self.assertRaisesRegex(ValueError, "não é uma biblioteca"):
+                with self.assertRaisesRegex(ValueError, "is not a library"):
                     library.load_index()
 
     def test_hints_turn_a_wrongly_typed_index_into_the_unreadable_warning(self):

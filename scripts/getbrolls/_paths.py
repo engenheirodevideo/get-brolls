@@ -215,8 +215,8 @@ REPO_URL = "https://github.com/engenheirodevideo/get-brolls"
 INSTALL_SOURCE = "getbrolls"
 # Um arquivo do repositório que falta num checkout (ou na cópia do plugin) só volta com a cópia da tag.
 CHECKOUT_RESTORE = (
-    f"Restaure a cópia da tag v{__version__}: clone de novo (`git clone --branch v{__version__} {REPO_URL}`) "
-    "ou, na cópia do plugin, reinstale o plugin."
+    f"Restore the copy of tag v{__version__}: clone it again (`git clone --branch v{__version__} {REPO_URL}`) "
+    "or, if this is the plugin's copy, reinstall the plugin."
 )
 # Reinstalar é o único jeito de repor os arquivos de dados de um pacote instalado (pelo `uv tool` ou pelo `pipx`).
 # `REINSTALL_COMMAND` vai para `commands` e roda como está; a alternativa do pipx só aparece no texto.
@@ -224,13 +224,13 @@ REINSTALL_COMMAND = f"uv tool install --reinstall --python 3.13 {INSTALL_SOURCE}
 # O pipx não baixa Python: usa o `python3` do PATH (no Windows, o `py` acha o `--python 3.13`).
 REINSTALL_PIPX = f"pipx install --force --python python3 {INSTALL_SOURCE}"
 REINSTALL_HINT = (
-    f"Reinstale com `{REINSTALL_COMMAND}` (com o pipx, `{REINSTALL_PIPX}`, com um `python3` de 3.11 a 3.14 "
-    "no PATH; no Windows, `--python 3.13`)"
+    f"Reinstall with `{REINSTALL_COMMAND}` (with pipx, `{REINSTALL_PIPX}`, with a `python3` from 3.11 to 3.14 "
+    "in PATH; on Windows, `--python 3.13`)"
 )
-DATA_REINSTALL = f"{REINSTALL_HINT}, ou rode pelo repositório (`python3 scripts/gb.py`)."
-_DATA_ROOT_MISSING = f"Os arquivos de dados do getbrolls não estão junto do pacote. {DATA_REINSTALL}"
-_ENV_FLAG_MISSING = "--env-file não existe. Confira o caminho."
-_ENV_VAR_MISSING = "GB_ENV_FILE aponta para um arquivo que não existe. Confira o caminho ou remova a variável."
+DATA_REINSTALL = f"{REINSTALL_HINT}, or run it from the repository (`python3 scripts/gb.py`)."
+_DATA_ROOT_MISSING = f"The getbrolls data files are not next to the package. {DATA_REINSTALL}"
+_ENV_FLAG_MISSING = "The file given in --env-file does not exist. Check the path."
+_ENV_VAR_MISSING = "GB_ENV_FILE points to a file that does not exist. Check the path or remove the variable."
 # Sem aspas no Windows só o que nenhum shell (Git Bash, PowerShell, cmd) reinterpreta.
 _NT_SAFE = frozenset("_-.,:/=@+")
 
@@ -308,7 +308,7 @@ def data_path(*parts: str) -> Path:
     path = data_root().joinpath(*parts)
     # lenient: package data file: unreadable is a broken install, the hint is to reinstall (exit 4)
     if not path.is_file():
-        raise DataRootError(f"Falta o arquivo de dados {'/'.join(parts)} do getbrolls. {data_repair_hint()}")
+        raise DataRootError(f"The getbrolls data file {'/'.join(parts)} is missing. {data_repair_hint()}")
     return path
 
 
@@ -377,13 +377,13 @@ RUNTIME_MARKER = ".getbrolls-runtime-{part}.json"
 MARKER_SCHEMA_VERSION = 1
 MARKER_STATUSES = ("building", "upgrading", "ready")
 _RUNTIME_CONFLICT = (
-    "{source} aponta para uma pasta de runtime montada por outra versão do getbrolls ({part}). "
-    "Pastas explícitas não são trocadas sozinhas: use uma pasta por versão ou apague essa à mão."
+    "{source} points to a runtime folder built by another version of getbrolls ({part}). "
+    "Folders you set yourself are not replaced automatically: use one folder per version, or delete this one by hand."
 )
 # A pasta compartilhada (`$GB_HOME/runtime/<sha>`) com o marcador de uma versão mais nova: nunca montada por cima.
 _RUNTIME_NEWER = (
-    "A pasta de runtime compartilhada ({part}) foi montada por uma versão mais nova do getbrolls; "
-    "atualize o getbrolls ou aponte GB_RUNTIME_DIR para outra pasta."
+    "The shared runtime folder ({part}) was built by a newer version of getbrolls; "
+    "update getbrolls or point GB_RUNTIME_DIR to another folder."
 )
 
 # Chaves que o perfil aplicou ao ambiente, com o valor aplicado (ver `note_profile_env`).
@@ -749,7 +749,7 @@ def runtime_conflict(part: str) -> str | None:
     if marker_supported(marker) and (marker.get("status") != "ready" or marker.get("sha") == part_sha(part)):
         return None
     return _RUNTIME_CONFLICT.format(
-        source=source if source == "GB_RUNTIME_DIR" else "O runtime_dir do perfil", part=part
+        source=source if source == "GB_RUNTIME_DIR" else "The profile's runtime_dir", part=part
     )
 
 
@@ -946,5 +946,5 @@ def installer_hint() -> str:
     inst = install()
     if inst.origin == "checkout" and inst.checkout_root is not None:
         scripts = inst.checkout_root / "scripts"
-        return f'bash "{scripts / "install.sh"}" (ou "{scripts / "install.ps1"}" no Windows)'
-    return "rode `getbrolls setup` (instala yt-dlp e Playwright em $GB_HOME/runtime)"
+        return f'bash "{scripts / "install.sh"}" (or "{scripts / "install.ps1"}" on Windows)'
+    return "run `getbrolls setup` (installs yt-dlp and Playwright in $GB_HOME/runtime)"

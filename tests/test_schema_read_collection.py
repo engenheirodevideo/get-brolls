@@ -26,7 +26,7 @@ from getbrolls.ledger import Ledger
 from getbrolls.models import candidate
 from getbrolls.sdk import jsonschema, schemas
 
-NEWER = "versão mais nova do getbrolls"
+NEWER = "newer version of getbrolls"
 FIXTURE_V250 = Path(__file__).resolve().parent / "fixtures" / "golden_v25"
 
 
@@ -61,12 +61,12 @@ class JournalTests(TempCase):
         for bad in (True, 1.0, "1", 0):
             with self.subTest(value=bad):
                 self.journal(schema_version=bad)
-                with self.assertRaisesRegex(ValueError, "Journal de recuperação inválido"):
+                with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
                     Ledger(self.tmp)
 
     def test_a_journal_that_breaks_the_schema_is_refused_and_kept(self):
         pending = self.journal(events="nao e lista")
-        with self.assertRaisesRegex(ValueError, "Journal de recuperação inválido"):
+        with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
             Ledger(self.tmp)
         self.assertTrue(pending.exists())
 
@@ -98,14 +98,14 @@ class ManifestReadTests(TempCase):
 
     def test_a_manifest_whose_items_are_not_a_list_is_refused_as_invalid(self):
         self.write_json(self.tmp / "brolls" / "manifest.json", {"items": {"a": 1}})
-        with self.assertRaisesRegex(ValueError, "manifest.json inválido"):
+        with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
             Ledger(self.tmp)
 
     def test_an_item_with_the_candidate_version_of_another_number_is_refused(self):
         item = candidate("local", "um", "Um")
         item["schema_version"] = schemas.version("candidate") + 1
         self.write_json(self.tmp / "brolls" / "manifest.json", {"items": [item]})
-        with self.assertRaisesRegex(ValueError, "manifest.json inválido"):
+        with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
             Ledger(self.tmp)
 
 
@@ -115,12 +115,12 @@ class QueueReadTests(TempCase):
 
     def test_an_item_that_is_not_an_object_is_a_clean_refusal_not_a_traceback(self):
         self.write_json(self.path(), {"items": ["texto"], "providers": {}})
-        with self.assertRaisesRegex(ValueError, "queue.json incompatível"):
+        with self.assertRaisesRegex(ValueError, "queue.json is not compatible"):
             queue.load(self.path())
 
     def test_a_status_that_is_not_text_is_refused(self):
         self.write_json(self.path(), {"items": [{"id": "x", "provider": "youtube", "status": 3}], "providers": {}})
-        with self.assertRaisesRegex(ValueError, "queue.json incompatível"):
+        with self.assertRaisesRegex(ValueError, "queue.json is not compatible"):
             queue.load(self.path())
 
     def test_version_one_loads_and_the_next_save_is_the_schema_version(self):
@@ -152,7 +152,7 @@ class LibraryReadTests(TempCase):
         for doc in broken:
             with self.subTest(doc=doc):
                 self.write_json(library.index_path(), doc)
-                with self.assertRaisesRegex(ValueError, "não é uma biblioteca"):
+                with self.assertRaisesRegex(ValueError, "is not a library"):
                     library.load_index()
 
     def test_a_well_formed_index_with_extra_fields_loads(self):
@@ -234,7 +234,7 @@ class BrokenDataRootTests(TempCase):
 
     def test_the_queue_load_is_a_data_root_error(self):
         path = self.write_json(self.tmp / "work" / "queue.json", {"items": [], "providers": {}})
-        with self.assertRaisesRegex(DataRootError, "reinstale|Reinstale"):
+        with self.assertRaisesRegex(DataRootError, "reinstall|Reinstall"):
             queue.load(path)
 
     def test_opening_a_ledger_is_a_data_root_error(self):

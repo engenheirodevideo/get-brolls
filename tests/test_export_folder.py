@@ -123,7 +123,7 @@ class NumberingTests(FolderTestCase):
         latest.mkdir()
         result = self.export()
         self.assertEqual("003", result["number"])
-        self.assertIn("exports/exporter_example/LATEST não é um arquivo: não mexi nele", result["warnings"])
+        self.assertIn("exports/exporter_example/LATEST is not a file: it was not changed", result["warnings"])
         self.assertTrue(latest.is_dir())
 
     def test_folder_created_in_the_middle_moves_to_the_next_number(self):
@@ -135,7 +135,7 @@ class NumberingTests(FolderTestCase):
         result = export_folder.write_export(root, number, content, BASE, export_place.place)
         self.assertEqual("002", result["number"])
         self.assertEqual("minha", (root / "001" / "da-pessoa.txt").read_text(encoding="utf-8"))
-        self.assertIn("troque 001 por 002", result["warnings"][0])
+        self.assertIn("replace 001 with 002", result["warnings"][0])
         marker = json.loads((root / "002" / export_folder.MARKER).read_text(encoding="utf-8"))
         self.assertEqual("002", marker["number"])
 
@@ -144,7 +144,7 @@ class NumberingTests(FolderTestCase):
         for n in range(1, 6):
             (root / f"{n:03d}").mkdir(parents=True)
         content = {"files": FILES, "placements": []}
-        with self.assertRaisesRegex(ValueError, "5 números seguidos"):
+        with self.assertRaisesRegex(ValueError, "5 numbers in a row"):
             export_folder.write_export(root, 1, content, BASE, export_place.place)
         self.assertEqual([f"{n:03d}" for n in range(1, 6)], sorted(p.name for p in root.iterdir()))
 
@@ -152,9 +152,9 @@ class NumberingTests(FolderTestCase):
 class FailureAndSweepTests(FolderTestCase):
     def test_failure_in_the_middle_removes_staging_and_creates_nothing(self):
         def broken(source, dest):
-            raise ValueError("a.mp4 mudou durante o export: repita.")
+            raise ValueError("a.mp4 changed during the export. Try again.")
 
-        with self.assertRaisesRegex(ValueError, "mudou durante o export"):
+        with self.assertRaisesRegex(ValueError, "changed during the export"):
             self.export(place=broken)
         root = self.project / "exports" / "exporter_example"
         self.assertEqual([], sorted(p.name for p in root.iterdir()))
@@ -210,7 +210,7 @@ class FailureAndSweepTests(FolderTestCase):
             result = self.export()
         self.assertEqual(0o444, stat.S_IMODE(outside.stat().st_mode))
         self.assertTrue((planted / "alheio.txt").exists())
-        self.assertTrue(any(".staging-cccc3333 é um export abandonado" in w for w in result["warnings"]))
+        self.assertTrue(any(".staging-cccc3333 is an abandoned getbrolls export" in w for w in result["warnings"]))
 
     def test_sweep_removes_only_staging_with_the_core_marker(self):
         root = self.root()
@@ -227,14 +227,14 @@ class FailureAndSweepTests(FolderTestCase):
         self.assertFalse(ours.exists())
         self.assertEqual("meu", (theirs / "meu.txt").read_text(encoding="utf-8"))
         self.assertIn(
-            "exports/exporter_example/.staging-bbbb2222 não tem o marcador do getbrolls: "
-            "ficou onde está (apague se for seu)",
+            "exports/exporter_example/.staging-bbbb2222 does not have the getbrolls marker: "
+            "it stayed where it is (delete it if it is yours)",
             result["warnings"],
         )
 
     def test_paths_outside_the_folder_are_refused(self):
         for bad in ("../fora.html", "/abs.html", "a\\b.html"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "Caminho de export inválido"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "The export path is not valid"):
                 self.export(files={bad: "x"}, placements=[])
 
     def test_lone_surrogate_in_text_is_refused_with_a_clear_message(self):
@@ -245,7 +245,7 @@ class FailureAndSweepTests(FolderTestCase):
         self.assertEqual([], sorted(p.name for p in self.root().iterdir()))
 
     def test_lone_surrogate_in_a_path_or_in_the_marker_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "Caminho de export inválido"):
+        with self.assertRaisesRegex(ValueError, "The export path is not valid"):
             self.export(files={"cena-\ud800.html": "x"}, placements=[])
         placements = [("clip:\udcff", "assets/clips/c02-main.mp4", self.source(self.clip))]
         with self.assertRaisesRegex(ValueError, "UTF-8"):
@@ -257,7 +257,7 @@ class FailureAndSweepTests(FolderTestCase):
         exports = self.project / "exports"
         exports.mkdir()
         (exports / "exporter_example").write_text("não sou pasta", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "exports/exporter_example/ é um arquivo"):
+        with self.assertRaisesRegex(ValueError, "exports/exporter_example/ is a file"):
             self.root()
         shutil.rmtree(exports)
         elsewhere = self.project / "outro"
@@ -266,7 +266,7 @@ class FailureAndSweepTests(FolderTestCase):
             exports.symlink_to(elsewhere)
         except OSError:
             self.skipTest("este sistema não cria symlink")
-        with self.assertRaisesRegex(ValueError, "exports/ é um link"):
+        with self.assertRaisesRegex(ValueError, "exports/ is a link"):
             self.root()
 
 
@@ -281,7 +281,7 @@ class ChangedSourceTests(FolderTestCase):
         self.assertEqual([], export_folder.changed_sources(marker, {"aroll:c01": source}, self.project))
         voice.write_bytes(b"voz gravada de novo")
         warnings = export_folder.changed_sources(marker, {"aroll:c01": self.source(voice, "clone")}, self.project)
-        self.assertEqual(["aroll/c01.mov mudou depois do export 001: este export usa a versão atual"], warnings)
+        self.assertEqual(["aroll/c01.mov changed after export 001: this export uses the current version"], warnings)
 
     def test_no_latest_no_warning(self):
         self.assertIsNone(export_folder.latest_marker(self.root()))
@@ -296,7 +296,7 @@ class ChangedSourceTests(FolderTestCase):
         voice.write_bytes(b"voz gravada de novo")
         sources = {"aroll:c01": self.source(voice, "clone")}
         warnings = export_folder.changed_sources(marker, sources, self.project, number=3)
-        self.assertEqual(["aroll/c01.mov mudou depois do export 001: o 003 usa a versão atual"], warnings)
+        self.assertEqual(["aroll/c01.mov changed after export 001: export 003 uses the current version"], warnings)
 
 
 def staging_of(path):
@@ -332,7 +332,7 @@ class CrashSafeRemovalTests(FolderTestCase):
         self.assertEqual("001", result["number"])
         warning = next(w for w in result["warnings"] if ".staging-aaaa1111" in w)
         self.assertTrue(warning.startswith("exports/exporter_example/.staging-aaaa1111 "), warning)
-        self.assertIn("apague à mão", warning)
+        self.assertIn("delete it by hand", warning)
         self.assertNotIn(str(self.project), " ".join(result["warnings"]))
         self.assertTrue((staging / export_folder.MARKER).is_file())
 
@@ -449,7 +449,7 @@ class RenameTests(FolderTestCase):
     def test_busy_folder_is_an_honest_message_not_a_collision(self):
         with (
             mock.patch.object(Path, "rename", autospec=True, side_effect=PermissionError("em uso")) as rename,
-            self.assertRaisesRegex(ValueError, "Feche o preview ou o antivírus"),
+            self.assertRaisesRegex(ValueError, "Close the preview or the antivirus"),
         ):
             self.export()
         targets = {call.args[1].name for call in rename.call_args_list}
@@ -469,12 +469,12 @@ class RenameTests(FolderTestCase):
         with mock.patch.object(Path, "rename", autospec=True, side_effect=busy_once):
             result = self.export()
         self.assertEqual("001", result["number"])
-        self.assertFalse(any("troque" in w for w in result["warnings"]))
+        self.assertFalse(any("replace" in w for w in result["warnings"]))
 
     def test_other_rename_errors_are_honest_and_leave_nothing(self):
         with (
             mock.patch.object(Path, "rename", autospec=True, side_effect=OSError(5, "Input/output error")),
-            self.assertRaisesRegex(ValueError, r"Não consegui renomear a pasta do export \(Input/output error\)"),
+            self.assertRaisesRegex(ValueError, r"Could not rename the export folder \(Input/output error\)"),
         ):
             self.export()
         self.assertEqual([], sorted(p.name for p in self.root().iterdir()))
@@ -496,7 +496,7 @@ class LatestAndMarkerTests(FolderTestCase):
         self.assertFalse(result["latest"])
         self.assertTrue((root / "001" / "index.html").is_file())
         warning = next(w for w in result["warnings"] if "LATEST" in w)
-        self.assertTrue(warning.endswith(": não mexi nele"), warning)
+        self.assertTrue(warning.endswith(", and LATEST was not changed"), warning)
         self.assertNotIn(str(self.project), warning)
         self.assertEqual(["001"], sorted(p.name for p in root.iterdir()))
 
@@ -514,7 +514,7 @@ class LatestAndMarkerTests(FolderTestCase):
         result = self.export()
         self.assertEqual("002", result["number"])
         self.assertFalse(result["latest"])
-        self.assertIn("exports/exporter_example/LATEST não é um arquivo: não mexi nele", result["warnings"])
+        self.assertIn("exports/exporter_example/LATEST is not a file: it was not changed", result["warnings"])
         self.assertTrue(latest.is_symlink())
         self.assertEqual("001\n", target.read_text(encoding="utf-8"))
 
@@ -551,7 +551,7 @@ class LatestAndMarkerTests(FolderTestCase):
     def test_marker_names_are_reserved(self):
         names = (export_folder.MARKER, f"{export_folder.MARKER}.tmp", ".GETBROLLS-EXPORT.json")
         for name in (*names, export_folder.PLAN_FILE, "GetBrolls-Plan.JSON"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "nome reservado do getbrolls"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "a name reserved by getbrolls"):
                 self.export(files={**FILES, name: "{}"}, placements=[])
         self.assertEqual([], sorted(p.name for p in self.root().iterdir()))
 

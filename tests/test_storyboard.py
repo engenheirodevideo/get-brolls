@@ -16,7 +16,7 @@ from getbrolls.storyboard import render_page
 class StoryboardTest(unittest.TestCase):
     def test_empty_and_escaped_portable_review(self):
         page = render_page([], title="Teste <script>")
-        self.assertIn("Nada aqui ainda", page)
+        self.assertIn("Nothing here yet", page)
         self.assertIn("Teste &lt;script&gt;", page)
         self.assertNotIn("data:font/ttf;base64,", page)
         self.assertIn("system-ui", page)
@@ -75,11 +75,11 @@ class ContactSheetRenderingTest(unittest.TestCase):
         self.assertIn('<figure class="contact-sheet">', page)
         self.assertIn('<img src="previews/a-sheet.jpg"', page)
         self.assertIn("1 = 7.0 s · 2 = 8.3 s · 3 = 9.5 s · 4 = 10.8 s", page)
-        self.assertIn("Os quadros do trecho (4) · grade 4×1 · corte 0:07.0–0:12.0", page)
-        self.assertIn("Trecho do vídeo", page)
+        self.assertIn("Frames of the shot (4) · 4×1 grid · cut 0:07.0–0:12.0", page)
+        self.assertIn("Shot from the video", page)
         self.assertNotIn("Contact sheet", page)
-        self.assertNotIn("Sem prévia", page)
-        self.assertNotIn("Ver contact sheet", page)
+        self.assertNotIn("No preview", page)
+        self.assertNotIn("View contact sheet", page)
 
     def test_labelled_sheet_has_no_legend(self):
         page = self.render_item(
@@ -94,11 +94,11 @@ class ContactSheetRenderingTest(unittest.TestCase):
 
     def test_source_thumbnail_is_never_called_a_preview(self):
         page = self.render_item(poster_url="https://i.ytimg.com/vi/abc/hq.jpg")
-        self.assertIn("Imagem da fonte · sem prévia em movimento", page)
-        self.assertIn('<span class="preview-badge">só imagem</span>', page)
-        self.assertNotIn("Trecho do vídeo", page)
-        self.assertNotIn('alt="Prévia', page)
-        self.assertIn('alt="Miniatura da fonte — Foguete decolando"', page)
+        self.assertIn("Source image · no moving preview", page)
+        self.assertIn('<span class="preview-badge">image only</span>', page)
+        self.assertNotIn("Shot from the video", page)
+        self.assertNotIn('alt="Preview', page)
+        self.assertIn('alt="Source thumbnail: Foguete decolando"', page)
 
 
 class StoryboardV2Test(unittest.TestCase):
@@ -132,7 +132,7 @@ class StoryboardV2Test(unittest.TestCase):
         page = self.render_two()
         self.assertIn('<header class="artifact-header">', page)
         self.assertIn('<span class="wordmark">engenheiro<span>de vídeo<b>.</b></span></span>', page)
-        self.assertIn("<span>2 quadros</span>", page)
+        self.assertIn("<span>2 shots</span>", page)
         self.assertIn('<div class="gallery-head"><h2>Storyboard</h2>', page)
         self.assertIn('data-storyboard-mode="hover"', page)
         self.assertIn('id="pending-only"', page)
@@ -140,21 +140,21 @@ class StoryboardV2Test(unittest.TestCase):
         self.assertIn('<a class="source-link-card" href="https://www.youtube.com/watch?v=two"', page)
         self.assertIn('<span class="source-domain">youtube.com</span>', page)
         self.assertIn("<strong>Foguete &lt;decolando&gt;</strong>", page)
-        self.assertIn("<p>corte 0:59.0–1:05.0 de 2:02.0</p>", page)
-        self.assertIn("Por que eu escolhi este:", page)
-        self.assertIn("Pode usar? ainda não conferido", page)
+        self.assertIn("<p>cut 0:59.0–1:05.0 of 2:02.0</p>", page)
+        self.assertIn("Why this one:", page)
+        self.assertIn("Can you use it? not checked yet", page)
         self.assertIn('<span class="cut-position"', page)
-        self.assertIn("Abrir fonte original ↗", page)
-        self.assertIn('<span class="script-label">Fala do roteiro</span>', page)
+        self.assertIn("Open the original source ↗", page)
+        self.assertIn('<span class="script-label">Script line</span>', page)
         self.assertIn("“e o foguete saiu do chão”", page)
         # Três botões: "outra fonte" virou caixinha dentro de "Pedir ajuste"; o valor
         # exportado `alternative` segue existindo no JS/no schema.
         for decision in ("approved", "changes", "rejected"):
             self.assertIn(f'data-decision="{decision}"', page)
         self.assertNotIn('data-decision="alternative"', page)
-        self.assertIn("<h2>Esse trecho serve?</h2>", page)
+        self.assertIn("<h2>Does this shot work?</h2>", page)
         self.assertIn("data-alternative", page)
-        self.assertIn('title="Reprovar: descarta o trecho. Eu não baixo ele."', page)
+        self.assertIn('title="Reject: drops this shot. It will not be downloaded."', page)
         self.assertIn('class="comment-toggle"', page)
         # Presenter interval in MM:SS.ff and the first frame with a preview flagged.
         self.assertIn("00:59.00–01:05.00", page)
@@ -163,7 +163,7 @@ class StoryboardV2Test(unittest.TestCase):
         self.assertIn('data-animated-thumb="previews/b.gif"', page)
         # The old toolbar and the "Revisar trecho" panel are gone.
         self.assertNotIn('<section class="review-toolbar">', page)
-        self.assertNotIn("Revisar trecho", page)
+        self.assertNotIn("Review shot", page)
 
     def test_brand_logo_is_not_cropped(self):
         page = self.render_two()
@@ -189,49 +189,49 @@ class PanelStringsSnapshotTest(unittest.TestCase):
 
     def test_panel_placeholders_and_labels_are_exactly_these(self):
         page = self.page()
-        self.assertIn('placeholder="Me conta em uma linha o que você queria…"', page)
+        self.assertIn('placeholder="Say in one line what you wanted…"', page)
         self.assertIn('<input data-suggestion type="url" placeholder="https://…">', page)
-        self.assertIn("<h2>Esse trecho serve?</h2>", page)
-        self.assertIn("<label>O que mudar<textarea data-comment", page)
-        self.assertIn("Achou outro vídeo? cole o link (opcional)", page)
-        self.assertIn(" Não é esse vídeo: procure outro</label>", page)
+        self.assertIn("<h2>Does this shot work?</h2>", page)
+        self.assertIn("<label>What to change<textarea data-comment", page)
+        self.assertIn("Found another video? Paste the link (optional)", page)
+        self.assertIn(" Not this video: find another one</label>", page)
         self.assertIn(
-            '<button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button>',
+            '<button class="confirm-review" type="button" hidden>Confirm the change request</button>',
             page,
         )
-        self.assertIn('<button class="comment-toggle" type="button" aria-expanded="false">Comentar</button>', page)
+        self.assertIn('<button class="comment-toggle" type="button" aria-expanded="false">Comment</button>', page)
 
     def test_the_three_decision_buttons_say_what_each_one_causes(self):
         page = self.page()
         self.assertIn(
-            'aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta.">'
+            'aria-label="Approve" title="Approve: marks this shot as approved. It is downloaded to your folder later.">'
             '<svg class="icon"',
             page,
         )
         self.assertIn(
-            'title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">'
-            "Pedir ajuste</button>",
+            'title="You write what to change (another part of the video, or another video) and the agent redoes it.">'
+            "Ask for changes</button>",
             page,
         )
         self.assertIn(
-            'aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon"', page
+            'aria-label="Reject" title="Reject: drops this shot. It will not be downloaded."><svg class="icon"', page
         )
 
     def test_review_js_error_and_confirm_strings_are_exactly_these(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
-        self.assertIn('status.textContent = "Me conta em uma linha o que você queria.";', js)
-        self.assertIn('wanted() === "changes" ? "Confirmar pedido de ajuste" : "Confirmar: procure outro vídeo"', js)
-        self.assertIn('const fallback = "Não consegui salvar no projeto; baixei o arquivo em vez disso.";', js)
-        self.assertIn('note(error.reason ? fallback + " Motivo: " + error.reason : fallback);', js)
-        self.assertIn('"Decisões salvas em getbrolls-review.json (na sua pasta de Downloads). "', js)
-        self.assertIn('"Agora volte à conversa e diga onde salvou."', js)
-        self.assertIn('copy.textContent = "Copiar caminho";', js)
+        self.assertIn('status.textContent = "Say in one line what you wanted.";', js)
+        self.assertIn('wanted() === "changes" ? "Confirm the change request" : "Confirm: find another video"', js)
+        self.assertIn('const fallback = "Could not save to the project, so the file was downloaded instead.";', js)
+        self.assertIn('note(error.reason ? fallback + " Reason: " + error.reason : fallback);', js)
+        self.assertIn('"Decisions saved to getbrolls-review.json (in your Downloads folder). "', js)
+        self.assertIn('"Now go back to the chat and say where you saved it."', js)
+        self.assertIn('copy.textContent = "Copy path";', js)
         for state, label in (
-            ("pending", "Pendente"),
-            ("approved", "Aprovado"),
-            ("changes", "Pedi ajuste"),
-            ("rejected", "Não serve"),
-            ("alternative", "Pedi outro vídeo"),
+            ("pending", "Pending"),
+            ("approved", "Approved"),
+            ("changes", "Changes requested"),
+            ("rejected", "Rejected"),
+            ("alternative", "Another video requested"),
         ):
             self.assertIn(f'{state}: "{label}"', js)
 
@@ -287,12 +287,12 @@ class AssembledSceneTest(unittest.TestCase):
         for part in self.split(render_one(**self.local())):
             self.assertEqual(1, part.count('<div class="scene">'))
             self.assertLess(part.index('class="scene-broll"'), part.index('class="scene-person"'))
-            self.assertIn('src="previews/a-context-poster.jpg" alt="Você em cena"', part)
+            self.assertIn('src="previews/a-context-poster.jpg" alt="You on camera"', part)
 
     def test_the_hero_can_go_back_to_the_whole_broll(self):
         gallery, panel = self.split(render_one(**self.local()))
-        self.assertIn('data-scene-view="scene" aria-pressed="true">Na cena</button>', panel)
-        self.assertIn('data-scene-view="broll" aria-pressed="false">Só o B-roll</button>', panel)
+        self.assertIn('data-scene-view="scene" aria-pressed="true">In the scene</button>', panel)
+        self.assertIn('data-scene-view="broll" aria-pressed="false">B-roll only</button>', panel)
         self.assertNotIn("data-scene-view", gallery)
 
     def test_the_frame_is_not_repeated_as_a_loose_context_picture(self):
@@ -344,8 +344,8 @@ class ReviewFlowTest(unittest.TestCase):
 
     def test_the_selector_says_the_position(self):
         page = render_page([{"title": "Um", "content": ""}, {"title": "Dois", "content": ""}])
-        self.assertIn('<option value="0">1 de 2 · Um</option>', page)
-        self.assertIn('<option value="1">2 de 2 · Dois</option>', page)
+        self.assertIn('<option value="0">1 of 2 · Um</option>', page)
+        self.assertIn('<option value="1">2 of 2 · Dois</option>', page)
 
     def test_navigation_keeps_working_after_the_controls_move_into_the_viewer(self):
         """`review.js` moves prev/select/next; looking them up again by id after the viewer was
@@ -391,14 +391,14 @@ class ReviewFlowTest(unittest.TestCase):
 
     def test_every_card_has_its_own_named_decision_buttons(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
-        for state, label in (("approved", "Aprovar"), ("changes", "Pedir ajuste"), ("rejected", "Reprovar")):
+        for state, label in (("approved", "Approve"), ("changes", "Ask for changes"), ("rejected", "Reject")):
             self.assertIn(f'["{state}", "{label}", ', js)
         self.assertIn('button.setAttribute("aria-label", label);', js)
-        self.assertIn('quick.setAttribute("aria-label", `Decidir: ${data.items[i].title}`);', js)
+        self.assertIn('quick.setAttribute("aria-label", `Decide: ${data.items[i].title}`);', js)
 
     def test_the_last_decision_can_be_undone(self):
         js = (self.ASSETS / "review.js").read_text(encoding="utf-8")
-        self.assertIn('id="undo-decision" aria-keyshortcuts="Z" hidden>Desfazer</button>', js)
+        self.assertIn('id="undo-decision" aria-keyshortcuts="Z" hidden>Undo</button>', js)
         self.assertIn("decisions[id] = previous;", js)
 
 
@@ -407,17 +407,17 @@ class GalleryThumbnailFallbackTest(unittest.TestCase):
 
     def test_the_gallery_fallback_is_the_badge_text_and_the_panel_keeps_the_long_one(self):
         page = render_page([{"title": "Sem imagem", "content": "<p>x</p>", "no_preview": True}])
-        self.assertIn('<div class="thumbs"><span class="placeholder">só imagem</span>', page)
-        self.assertIn('<span class="preview-badge">só imagem</span>', page)
+        self.assertIn('<div class="thumbs"><span class="placeholder">image only</span>', page)
+        self.assertIn('<span class="preview-badge">image only</span>', page)
         # O cartão da galeria não repete a explicação comprida.
         gallery = page.split('<div class="gallery">')[1].split("<template")[0]
-        self.assertNotIn("Não consegui gerar o movimento", gallery)
+        self.assertNotIn("No moving preview", gallery)
 
     def test_the_detail_panel_still_carries_the_full_explanation(self):
         page = render_one()
         panel = page[page.index("<template") :]
-        self.assertIn("Não consegui gerar o movimento — veja o original no link", panel)
-        self.assertNotIn("sem imagem da fonte", page)
+        self.assertIn("No moving preview. See the original at the link.", panel)
+        self.assertNotIn("no image from the source", page)
 
 
 if __name__ == "__main__":

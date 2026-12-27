@@ -121,7 +121,7 @@ class MissingDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(DataRootError) as caught:
             rules.load_rules(tmp)
         self.assertIsInstance(caught.exception, PrerequisiteError)
-        self.assertIn("reinstale", str(caught.exception).lower())
+        self.assertIn("reinstall", str(caught.exception).lower())
 
     def test_the_command_layer_lets_the_prerequisite_error_through(self):
         # O mapeamento para exit 4 chega com o tratamento de erros da CLI; aqui vale que o
@@ -130,7 +130,7 @@ class MissingDataTests(unittest.TestCase):
             args = build_parser().parse_args(["init-brief", "--project", tmp])
             with self.assertRaises(DataRootError) as caught:
                 commands.execute(args)
-        self.assertIn("reinstale", str(caught.exception).lower())
+        self.assertIn("reinstall", str(caught.exception).lower())
 
     def test_a_global_rules_file_does_not_hide_missing_data(self):
         home = Path(tempfile.mkdtemp())
@@ -253,7 +253,9 @@ class MissingToolTests(WithoutYtdlpPinCase):
             self.assertRaises(social.MissingToolError) as caught,
         ):
             social.command()
-        self.assertIn("execute bash scripts/install.sh (ou install.ps1) na raiz da skill/plugin", str(caught.exception))
+        self.assertIn(
+            "run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin", str(caught.exception)
+        )
         self.assertIn("python3 scripts/gb.py doctor", str(caught.exception))
 
 
@@ -294,7 +296,7 @@ class ScaffoldTests(unittest.TestCase):
             test = (folder / "tests" / "test_plugin.py").read_text(encoding="utf-8")
         self.assertIn(f"`{paths.cli_hint()} plugins --action check", readme)
         self.assertNotIn("__CLI__", readme)
-        self.assertIn("roda com o Python do getbrolls", test)
+        self.assertIn("runs with the Python of getbrolls", test)
 
     def test_the_scaffolded_test_finds_its_own_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

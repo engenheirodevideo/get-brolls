@@ -42,10 +42,10 @@ class SchemaError(ValueError):
 def check_schema(schema, path="#"):
     """Recusa (`SchemaError`) palavra-chave fora do subconjunto suportado."""
     if not isinstance(schema, dict):
-        raise SchemaError(f"{path}: schema tem que ser um objeto JSON")
+        raise SchemaError(f"{path}: schema must be a JSON object")
     unknown = set(schema) - SUPPORTED
     if unknown:
-        raise SchemaError(f"{path}: palavra-chave fora do subconjunto suportado: {', '.join(sorted(unknown))}")
+        raise SchemaError(f"{path}: keyword outside the supported subset: {', '.join(sorted(unknown))}")
     for name, sub in (schema.get("properties") or {}).items():
         check_schema(sub, f"{path}/properties/{name}")
     if isinstance(schema.get("items"), dict):
@@ -79,29 +79,29 @@ def _check_scalar(value, schema, path):
     found = []
     if isinstance(value, str):
         if "pattern" in schema and not re.search(schema["pattern"], value):
-            found.append(f"{path}: não casa com o padrão {schema['pattern']}")
+            found.append(f"{path}: does not match the pattern {schema['pattern']}")
         if "minLength" in schema and len(value) < schema["minLength"]:
-            found.append(f"{path}: menor que {schema['minLength']} caracteres")
+            found.append(f"{path}: shorter than {schema['minLength']} characters")
         if "maxLength" in schema and len(value) > schema["maxLength"]:
-            found.append(f"{path}: maior que {schema['maxLength']} caracteres")
+            found.append(f"{path}: longer than {schema['maxLength']} characters")
     if type(value) in (int, float):
         if "minimum" in schema and value < schema["minimum"]:
-            found.append(f"{path}: menor que {schema['minimum']}")
+            found.append(f"{path}: less than {schema['minimum']}")
         if "maximum" in schema and value > schema["maximum"]:
-            found.append(f"{path}: maior que {schema['maximum']}")
+            found.append(f"{path}: greater than {schema['maximum']}")
     return found
 
 
 def _check_array(value, schema, path):
     found = []
     if "minItems" in schema and len(value) < schema["minItems"]:
-        found.append(f"{path}: menos de {schema['minItems']} itens")
+        found.append(f"{path}: fewer than {schema['minItems']} items")
     if "maxItems" in schema and len(value) > schema["maxItems"]:
-        found.append(f"{path}: mais de {schema['maxItems']} itens")
+        found.append(f"{path}: more than {schema['maxItems']} items")
     if schema.get("uniqueItems"):
         seen = [json.dumps(v, sort_keys=True) for v in value]
         if len(seen) != len(set(seen)):
-            found.append(f"{path}: itens repetidos")
+            found.append(f"{path}: has repeated items")
     if isinstance(schema.get("items"), dict):
         for index, item in enumerate(value):
             found += errors(item, schema["items"], f"{path}[{index}]")
@@ -109,14 +109,14 @@ def _check_array(value, schema, path):
 
 
 def _check_object(value, schema, path):
-    found = [f"{path}.{name}: obrigatório" for name in schema.get("required", []) if name not in value]
+    found = [f"{path}.{name}: required" for name in schema.get("required", []) if name not in value]
     props = schema.get("properties", {})
     extra = schema.get("additionalProperties", True)
     for name, sub in value.items():
         if name in props:
             found += errors(sub, props[name], f"{path}.{name}")
         elif extra is False:
-            found.append(f"{path}.{name}: campo não previsto no schema")
+            found.append(f"{path}.{name}: field not defined in the schema")
         elif isinstance(extra, dict):
             found += errors(sub, extra, f"{path}.{name}")
     return found
@@ -128,12 +128,12 @@ def errors(value, schema, path="$"):
     if kind is not None:
         kinds = kind if isinstance(kind, list) else [kind]
         if not any(_is_type(value, k) for k in kinds):
-            return [f"{path}: esperado {'|'.join(kinds)}"]
+            return [f"{path}: expected {'|'.join(kinds)}"]
     found = []
     if "const" in schema and not _same(value, schema["const"]):
-        found.append(f"{path}: tem que ser {schema['const']!r}")
+        found.append(f"{path}: must be {schema['const']!r}")
     if "enum" in schema and not any(_same(value, option) for option in schema["enum"]):
-        found.append(f"{path}: valor fora de {schema['enum']}")
+        found.append(f"{path}: value is not one of {schema['enum']}")
     found += _check_scalar(value, schema, path)
     if isinstance(value, list):
         found += _check_array(value, schema, path)
@@ -142,8 +142,8 @@ def errors(value, schema, path="$"):
     return found
 
 
-def validate(value, schema, label="dados"):
+def validate(value, schema, label="data"):
     """Levanta `ValueError` com até 5 problemas quando `value` não segue `schema`."""
     problems = errors(value, schema)
     if problems:
-        raise ValueError(f"{label} fora do schema: " + "; ".join(problems[:5]))
+        raise ValueError(f"{label} does not match the schema: " + "; ".join(problems[:5]))

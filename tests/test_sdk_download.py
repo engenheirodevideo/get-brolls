@@ -140,7 +140,7 @@ class HttpDownloadTests(unittest.TestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             http.download("https://videos.demo.example/v.mp4", Path(tmp) / "v.mp4", headers={"Authorization": TOKEN})
-        self.assertEqual("Provedor retornou HTTP 403 ao baixar mídia", str(caught.exception))
+        self.assertEqual("The source returned HTTP 403 for the media download", str(caught.exception))
         self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
 
     def test_http_error_body_is_not_echoed_when_allow_signed(self):
@@ -158,7 +158,7 @@ class HttpDownloadTests(unittest.TestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             http.download(SIGNED, Path(tmp) / "v.mp4", allow_signed=True)
-        self.assertEqual("Provedor retornou HTTP 403 ao baixar mídia", str(caught.exception))
+        self.assertEqual("The source returned HTTP 403 for the media download", str(caught.exception))
         self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
 
     def test_http_error_body_is_still_echoed_without_headers_or_allow_signed(self):
@@ -219,7 +219,10 @@ class HttpDownloadTests(unittest.TestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             http.get_json("https://api.example.com/v1/videos/1", headers={"Authorization": TOKEN}, quiet_errors=True)
-        self.assertEqual("Autenticação/permissão ou quota recusada pelo provedor (HTTP 403)", str(caught.exception))
+        self.assertEqual(
+            "The source refused the request because of authentication, permission or quota (HTTP 403)",
+            str(caught.exception),
+        )
         self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
 
     def test_get_json_403_body_is_not_echoed_when_keep_signed(self):
@@ -428,7 +431,10 @@ class PluginDownloadTests(LoaderTestCase):
 
         with patch.object(http, "_opener", return_value=_ErrorOpener()), self.assertRaises(ProviderError) as caught:
             api.get_json("https://demo.example/v1/videos/1")
-        self.assertEqual("Autenticação/permissão ou quota recusada pelo provedor (HTTP 403)", str(caught.exception))
+        self.assertEqual(
+            "The source refused the request because of authentication, permission or quota (HTTP 403)",
+            str(caught.exception),
+        )
         self.assertNotIn("CHAVE-FALSA-DE-TESTE", str(caught.exception))
 
 

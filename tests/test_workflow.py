@@ -45,7 +45,7 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / ".env"
             p.write_text("UNKNOWN=secret", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "variável desconhecida"):
+            with self.assertRaisesRegex(ValueError, "unknown variable"):
                 load_env(p)
 
     def test_review_atomic_validation_stale_and_rights(self):
@@ -85,7 +85,7 @@ class WorkflowTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             import_review(ledger, path, "reviewer")
             self.assertEqual(ledger.get("local:0")["approval"]["status"], "approved")
-            with self.assertRaisesRegex(ValueError, "autorização"):
+            with self.assertRaisesRegex(ValueError, "authorization"):
                 require_fetch(ledger.get("local:0"))
             set_segment(ledger.get("local:0"), 0, 2)
             with self.assertRaises(ValueError):
@@ -129,7 +129,7 @@ class WorkflowTests(unittest.TestCase):
             cfg["max_mb"] = 0.000001
             result = review_preview(src, root / "previews", "large", 0, 2, cfg)
             self.assertIsNone(result["gif_path"])
-            self.assertIn("excedeu", result["warning"])
+            self.assertIn("over the size limit", result["warning"])
             cfg["max_seconds"] = 1
             with self.assertRaises(ValueError):
                 review_preview(src, root / "previews", "long", 0, 2, cfg)
@@ -251,7 +251,7 @@ class ContactSheetTests(unittest.TestCase):
             self.assertEqual(result["frame_times_s"], [59.0, 60.5, 62.0, 63.5])
             banner = calls[-1][calls[-1].index("-vf") + 1]
             self.assertIn("textfile=", banner)
-            self.assertIn("corte 0:59.0–1:05.0 de 2:02.4", self.banner_text)
+            self.assertIn("cut 0:59.0–1:05.0 of 2:02.4", self.banner_text)
             # ffmpeg still cuts the working file at 0–6.
             self.assertEqual(calls[-1][calls[-1].index("-ss") + 1], "0")
 

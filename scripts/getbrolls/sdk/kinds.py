@@ -30,7 +30,7 @@ def plural(kind: str) -> str:
     try:
         return SINGULAR_TO_PLURAL[kind]
     except (KeyError, TypeError):
-        raise ValueError(f"tipo de extensão desconhecido: {kind!r}; use {', '.join(SUPPORTED_SINGULAR)}.") from None
+        raise ValueError(f"unknown extension type: {kind!r}; use {', '.join(SUPPORTED_SINGULAR)}.") from None
 
 
 def singular(kind: str) -> str:
@@ -38,7 +38,7 @@ def singular(kind: str) -> str:
     try:
         return PLURAL_TO_SINGULAR[kind]
     except (KeyError, TypeError):
-        raise ValueError(f"tipo de extensão desconhecido: {kind!r}; use {', '.join(SUPPORTED_PLURAL)}.") from None
+        raise ValueError(f"unknown extension type: {kind!r}; use {', '.join(SUPPORTED_PLURAL)}.") from None
 
 
 def contributed(contributes: Mapping[str, list[str]]) -> list[str]:

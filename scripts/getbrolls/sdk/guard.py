@@ -320,7 +320,7 @@ def call(owner, provider, fn, *args):
         on_failure=lambda failure: ProviderError(
             prefixed(owner, failure.text)
             if failure.text
-            else f"Plugin {owner}: falha em {provider} ({failure.type_name})."
+            else f"Plugin {owner}: failure in {provider} ({failure.type_name})."
         ),
     )
 
@@ -340,7 +340,7 @@ def rows(owner, provider, fn, *args, limit=None):
     def materialize():
         result = fn(*args)
         if not isinstance(result, (list, tuple)) and not isinstance(result, types.GeneratorType):
-            raise ProviderError(f"{provider} tem que devolver uma lista de candidatos.")
+            raise ProviderError(f"{provider} must return a list of candidates.")
         return list(result) if limit is None else list(itertools.islice(result, limit))
 
     return call(owner, provider, materialize)
@@ -356,8 +356,10 @@ def _normalize(value, owner):
 
     def failed(failure):
         if failure.type_name in ("TypeError", "ValueError", "RecursionError"):
-            return ProviderError(f"Plugin {owner}: devolveu algo que não é serializável em JSON ({failure.type_name}).")
-        return ProviderError(f"Plugin {owner}: falha ao normalizar o retorno ({failure.type_name}).")
+            return ProviderError(
+                f"Plugin {owner}: returned something that is not serializable to JSON ({failure.type_name})."
+            )
+        return ProviderError(f"Plugin {owner}: failure while normalizing the return value ({failure.type_name}).")
 
     return isolated(owner, lambda: json.loads(json.dumps(value, allow_nan=False)), on_failure=failed)
 
@@ -395,8 +397,8 @@ def _check_source_id(item, provider, owner):
             _log, logging.WARNING, "plugin_candidate_refused", plugin=owner, provider=provider, reason="source_id"
         )
         raise ProviderError(
-            f"Plugin {owner}: source_id inválido em {provider}; use de 1 a 128 caracteres entre letras sem "
-            "acento, números, '.', '_', ':' e '-'."
+            f"Plugin {owner}: the source_id in {provider} is not valid; use 1 to 128 characters: letters without "
+            "accents, numbers, '.', '_', ':' and '-'."
         )
 
 
@@ -527,7 +529,7 @@ def plugin_candidate(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # 
     `plugin_candidate_sanitized`; o resultado tem que passar no schema do candidato."""
     item = _normalize(item, owner)
     if not isinstance(item, dict):
-        raise ProviderError(f"Plugin {owner}: {provider} devolveu um candidato que não é objeto.")
+        raise ProviderError(f"Plugin {owner}: {provider} returned a candidate that is not an object.")
     _check_source_id(item, provider, owner)
 
     tampered = sorted(k for k in item if k not in ALLOWED_TOP)
@@ -572,10 +574,12 @@ def plugin_candidate(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # 
         "errors": [],
     }
     if clean.get("provider") != provider or clean.get("id") != f"{provider}:{clean.get('source_id')}":
-        raise ProviderError(f"Plugin {owner}: candidato sem id/provider coerentes; use api.candidate().")
+        raise ProviderError(
+            f"Plugin {owner}: the id and the provider of the candidate are not consistent; use api.candidate()."
+        )
     problems = errors(clean, load("candidate"))
     if problems:
-        raise ProviderError(f"Plugin {owner}: candidato fora do schema ({'; '.join(problems[:3])}).")
+        raise ProviderError(f"Plugin {owner}: the candidate does not match the schema ({'; '.join(problems[:3])}).")
     return clean
 
 
@@ -583,10 +587,10 @@ def refreshed(current, fresh, owner):
     """`current` com o `media_url` que o `refresh` do plugin devolveu, já filtrado."""
     fresh = _normalize(fresh, owner)
     if not isinstance(fresh, dict):
-        raise ProviderError(f"Plugin {owner}: refresh tem que devolver o candidato.")
+        raise ProviderError(f"Plugin {owner}: refresh must return the candidate.")
     media_url = public_url(fresh.get("media_url"))
     if not media_url:
-        raise ProviderError("Arquivo do provedor não está mais disponível")
+        raise ProviderError("The file is no longer available at the source")
     return {**current, "media_url": media_url}
 
 
@@ -594,14 +598,14 @@ def _route_result(result):
     """Extrai (caminho, licença) como `str` puros de dentro do `try` do chamador:
     nada de objeto do plugin (subclasse, `__fspath__` hostil) sai daqui."""
     if not isinstance(result, RouteResult):
-        raise ProviderError("a rota tem que devolver RouteResult(path, license).")
+        raise ProviderError("the route must return RouteResult(path, license).")
     raw_path = os.fspath(result.path)
     if type(raw_path) is not str or not raw_path:
-        raise ProviderError("RouteResult.path tem que ser um caminho de arquivo.")
+        raise ProviderError("RouteResult.path must be a file path.")
     license_text = result.license
     if license_text is not None:
         if type(license_text) is not str or not license_text.strip() or len(license_text) > LICENSE_MAX_CHARS:
-            raise ProviderError(f"RouteResult.license tem que ser texto de até {LICENSE_MAX_CHARS} caracteres.")
+            raise ProviderError(f"RouteResult.license must be text of up to {LICENSE_MAX_CHARS} characters.")
         license_text = license_text.strip()
     return str(raw_path), license_text
 
@@ -643,6 +647,6 @@ def route_call(owner, name, route, item, workdir):
         on_failure=lambda failure: ProviderError(
             prefixed(owner, failure.text)
             if failure.text
-            else f"Plugin {owner}: falha na rota {name} ({failure.type_name})."
+            else f"Plugin {owner}: failure in the route {name} ({failure.type_name})."
         ),
     )

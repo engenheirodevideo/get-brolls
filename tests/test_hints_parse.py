@@ -76,22 +76,17 @@ GOLDEN_PINNED: dict[tuple[str, str, str], str] = {
     (
         "scripts/getbrolls/guidance.py",
         "inspect --start",
-        "daqui é só um ponto de partida",
+        "here is only a starting point",
     ): "fluxo/brief",
     (
         "scripts/getbrolls/guidance.py",
         "inspect --end",
-        "daqui é só um ponto de partida",
+        "here is only a starting point",
     ): "fluxo/brief",
     (
-        "scripts/getbrolls/brief_report.py",
-        "brief --validate --project ...",
-        "Resolva os pontos acima e repita",
-    ): "fluxo/brief_validate",
-    (
         "scripts/getbrolls/guidance.py",
-        "import-review --by SEU NOME",
-        "que eu rodo",
+        "import-review --by YOUR NAME",
+        "and I will run",
     ): "fluxo/status_previewed",
 }
 
@@ -509,9 +504,9 @@ class HintsParseTests(unittest.TestCase):
     def test_the_sources_are_found(self):
         texts = [text for _, text, _ in hints()]
         self.assertTrue(any(text.startswith("approve --project PROJETO --candidate ID") for text in texts))
-        self.assertIn("init --recipe RECEITA", texts)  # o nome novo de um Rename
+        self.assertIn("init --recipe RECIPE", texts)  # o nome novo de um Rename
         self.assertTrue(any(text.startswith("migrate --action plan") for text in texts))  # um cli_hint
-        self.assertTrue(any(text.startswith("roteiro --action sync --project PROJETO") for text in texts))  # crases
+        self.assertTrue(any(text.startswith("roteiro --action sync --project PROJECT") for text in texts))  # crases
 
     def test_the_checker_catches_what_it_must(self):
         cases = {

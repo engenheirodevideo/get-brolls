@@ -240,7 +240,7 @@ class ConflictTests(_Layout):
             message = paths.runtime_conflict("venv")
             assert message is not None
             self.assertIn("GB_RUNTIME_DIR", message)
-            self.assertIn("outra versão", message)
+            self.assertIn("another version", message)
             self.assertNotIn(str(self.base), message)
             self.assertEqual(message, paths.runtime_info()["venv"]["conflict"])
             self.assertIsNone(paths.runtime_conflict("tools"))
@@ -309,7 +309,7 @@ class NewerMarkerTests(_Layout):
         self.assertFalse(paths.part_ready("venv", root))
         message = paths.runtime_conflict("venv")
         assert message is not None
-        self.assertIn("versão mais nova", message)
+        self.assertIn("newer version", message)
         self.assertNotIn(str(self.base), message)
         self.assertEqual(message, paths.runtime_info()["venv"]["conflict"])
         # A decisão sob a trava da raiz: o `setup` público pararia antes, no `runtime_conflict` acima.

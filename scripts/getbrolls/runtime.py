@@ -157,7 +157,7 @@ def project_lock(project, wait_s=None):
     effects.mkdir(root, parents=True, exist_ok=True)
     with exclusive_lock(
         root / COMMAND_LOCK,
-        "Outro comando está usando este projeto. Aguarde terminar antes de repetir.",
+        "Another command is using this project. Wait for it to finish, then try again.",
         wait_s=wait_s,
     ):
         yield
@@ -215,7 +215,7 @@ def _surface_layout_shape(command, project, typed):
     folder = Path(project).expanduser()
     # strict_*: a pasta que não dá para ver é erro de E/S do comando, nunca "não é pasta"
     if command not in LAYOUT_TOLERANT and _paths.strict_exists(folder) and not _paths.strict_is_dir(folder):
-        raise ValueError(f"{typed or project} não é uma pasta; aponte --project para a pasta do projeto.")
+        raise ValueError(f"{typed or project} is not a folder. Point --project to the project folder.")
     layout.surface(project, strict=command not in LAYOUT_TOLERANT)
 
 
@@ -227,31 +227,31 @@ def missing_project_tree(command, project):
 def _refuse_missing_project(project):
     # A pasta como a pessoa a digitou: resolvida, um link no caminho mudaria a grafia.
     raise ValueError(
-        f"Projeto não encontrado em {project} (a pasta não existe); nenhum arquivo foi criado. "
-        "Confira o --project, ou comece o projeto com search ou resolve."
+        f"Project not found at {project} (the folder does not exist); no file was created. "
+        "Check --project, or start the project with search or resolve."
     )
 
 
 # Erro que veio de um plugin: "Plugin <id>: …" (todo erro do core sobre código de
 # plugin usa esse prefixo) ou "Source X belongs to the plugin Y, …" (fonte de plugin fora do
 # ar, que já traz a própria dica). RULES.md não tem nada a ver com nenhum dos dois.
-_PLUGIN_ERROR_RE = re.compile(r"Plugin [A-Za-z0-9_-]+: |Source \S+ belongs to the plugin |Fonte \S+ é do plugin ")
-PLUGIN_ERROR_HINT = "Veja plugins --action list / doctor e docs/SDK.md."
+_PLUGIN_ERROR_RE = re.compile(r"Plugin [A-Za-z0-9_-]+: |Source \S+ belongs to the plugin ")
+PLUGIN_ERROR_HINT = "See plugins --action list / doctor and docs/SDK.md."
 
 
-_RECOVERY_HINT = "Há uma gravação pendente (recovery_pending=true): o próximo comando a retoma antes de rodar."
-_REVIEW_HINT = "O estado já foi gravado (state_committed=true): execute review para regenerar a página."
+_RECOVERY_HINT = "There is a pending write (recovery_pending=true): the next command resumes it first."
+_REVIEW_HINT = "The state was already written (state_committed=true): run review to generate the page again."
 # `deliver` que grava os itens bons e recusa os que estão em conflito (`delivery_conflicts`):
 # regenerar o Storyboard não resolve nada; o que falta é resolver os arquivos que a mensagem nomeia.
 _DELIVER_HINT = (
-    "Os itens sem conflito já foram entregues (state_committed=true); resolva os arquivos em "
-    "conflito que a mensagem nomeia e rode deliver de novo."
+    "The items without a conflict were already delivered (state_committed=true). Resolve the files in "
+    "conflict that the message names and run deliver again."
 )
 # Só sem `state_committed`: diz que o estado do projeto (o manifesto) não foi gravado, não que
 # nada foi para o disco (prévias e GIFs são gravados antes do journal).
 _RECOVERED_HINT = (
-    "Uma gravação interrompida de um comando anterior foi concluída antes deste (recovered=true); "
-    "este falhou sem gravar o estado do projeto (state_committed=false). Corrija e repita."
+    "An interrupted write of an earlier command was finished before this one (recovered=true). "
+    "This one failed without writing the state of the project (state_committed=false). Fix the problem and try again."
 )
 
 
@@ -281,8 +281,8 @@ def provider_error_message(text):
     docs/RULES.md." de sempre; erro de plugin ganha dica de plugin (ou nenhuma,
     quando já traz a dele), com a frase fechada antes."""
     if not _PLUGIN_ERROR_RE.match(text):
-        return text + " Confira docs/RULES.md."
-    if text.startswith(("Source ", "Fonte ")):
+        return text + " Check docs/RULES.md."
+    if text.startswith("Source "):
         return text
     closed = text if text.rstrip().endswith((".", "!", "?")) else text.rstrip() + "."
     return f"{closed} {PLUGIN_ERROR_HINT}"
@@ -308,7 +308,7 @@ def _classify_audited_error(event, exc, log, project=None):
         # traceback is what fixing it needs, not a RULES.md pointer.
         event["error_code"] = "INTERNAL_ERROR"
         event["message"] = (
-            f"Erro interno inesperado (bug) [type: {type(exc).__name__}]. Reporte incluindo diagnostics.jsonl"
+            f"Unexpected internal error (bug) [type: {type(exc).__name__}]. Report it and include diagnostics.jsonl"
             + (f" ({labels.shown(log)})." if log else ".")
         )
         return
@@ -367,7 +367,7 @@ def _audited_interrupt_failure(event, log, app_log):
     return OperationError(
         {
             **event,
-            "message": "Operação interrompida. O próximo comando recuperará uma gravação pendente, se houver.",
+            "message": "The operation was interrupted. The next command will recover a pending write, if there is one.",
             "log": str(log) if log else None,
             "app_log": app_log,
         }
@@ -433,7 +433,7 @@ def _write_audit_log(event, log, failure, result):
     except OSError:
         warning = {
             "code": "LOG_UNAVAILABLE",
-            "message": "Não foi possível gravar diagnostics.jsonl. Confira espaço e permissões.",
+            "message": "Could not write diagnostics.jsonl. Check the disk space and the permissions.",
         }
         if failure is not None:
             failure.payload.setdefault("warnings", []).append(warning)
@@ -540,4 +540,4 @@ def write_diagnostics_log(project, event):
 class OperationError(Exception):
     def __init__(self, payload):
         self.payload = payload
-        super().__init__(payload.get("message", "Falha na operação."))
+        super().__init__(payload.get("message", "The operation failed."))

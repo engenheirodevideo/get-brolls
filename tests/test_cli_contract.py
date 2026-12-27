@@ -97,16 +97,18 @@ class VersionTests(unittest.TestCase):
 
     def test_the_manual_shows_what_the_package_command_prints(self):
         # O `getbrolls` do PATH só existe no pacote instalado, que imprime `data: wheel`.
-        lines = (ROOT / "docs" / "MANUAL.md").read_text(encoding="utf-8").splitlines()
-        above = lines[: lines.index("getbrolls --version")]
-        sample = next(line for line in reversed(above) if "(Python " in line)
         with mock.patch.object(_paths, "origin", return_value="wheel"):
             printed = cli_parser.version_line()
         shape = re.escape(printed)
         for num in (__version__, platform.python_version()):
             shape = shape.replace(re.escape(num), r"\d+\.\d+\.\d+")
-        self.assertRegex(sample, shape)
-        self.assertNotIn("data: checkout", sample)
+        for name in ("MANUAL.md", "MANUAL.pt-BR.md"):
+            with self.subTest(manual=name):
+                lines = (ROOT / "docs" / name).read_text(encoding="utf-8").splitlines()
+                above = lines[: lines.index("getbrolls --version")]
+                sample = next(line for line in reversed(above) if "(Python " in line)
+                self.assertRegex(sample, shape)
+                self.assertNotIn("data: checkout", sample)
 
     def test_version_line_without_data_says_they_are_missing(self):
         with mock.patch.object(_paths, "origin", return_value="unknown"):
@@ -430,17 +432,26 @@ class Utf8StdioTests(unittest.TestCase):
     def test_instagram_pairs_help_is_utf8(self):
         from getbrolls import instagram_pairs  # pylint: disable=import-outside-toplevel
 
-        text = self._help_bytes(instagram_pairs.main).decode("utf-8")
+        def entry(argv):
+            # The help is ASCII only: the arrow, which cp1252 cannot write, comes in the name of the program.
+            parser = instagram_pairs.build_parser()
+            parser.prog = "getbrolls → pairs"
+            with mock.patch.object(instagram_pairs, "build_parser", return_value=parser):
+                return instagram_pairs.main(argv)
+
+        text = self._help_bytes(entry).decode("utf-8")
         self.assertIn("usage:", text)
-        self.assertFalse(text.isascii(), "a ajuda tem acento: o teste precisa dele")
+        self.assertIn("→", text)
 
     def test_cli_help_is_utf8(self):
         def entry(argv):
-            with mock.patch("sys.argv", ["getbrolls", *argv]):
+            # The help of `template` has an arrow, which cp1252 cannot write: the root help is ASCII only.
+            with mock.patch("sys.argv", ["getbrolls", "template", *argv]):
                 return cli.entrypoint()
 
         text = self._help_bytes(entry).decode("utf-8")
         self.assertIn("usage:", text)
+        self.assertIn("→", text)
 
 
 class ErrorHintTests(unittest.TestCase):
@@ -469,8 +480,8 @@ class ErrorHintTests(unittest.TestCase):
     def test_pending_recovery_gets_the_recovery_hint(self):
         payload = self.failure(pending=True)
         self.assertIs(True, payload["recovery_pending"])
-        self.assertIn("retoma", payload["hint"])
-        self.assertNotIn("Se recovery_pending", payload["hint"])
+        self.assertIn("resumes", payload["hint"])
+        self.assertNotIn("If recovery_pending", payload["hint"])
 
     def test_committed_state_gets_the_review_hint(self):
         payload = self.failure(commit=True)

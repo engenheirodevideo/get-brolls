@@ -116,7 +116,7 @@ class LoadBriefTests(unittest.TestCase):
             (Path(tmp) / "BRIEF.md").write_text("```json\n{}\n```\n\n```json\n{}\n```\n", encoding="utf-8")
             with self.assertRaises(ValueError) as raised:
                 brief_module.load_brief(tmp)
-        self.assertIn("exatamente um bloco", str(raised.exception))
+        self.assertIn("exactly one ```json block", str(raised.exception))
 
 
 class NotUtf8Tests(unittest.TestCase):
@@ -214,7 +214,7 @@ class ValidateBriefTests(unittest.TestCase):
         repeated["beats"][1]["id"] = "abertura"
         with self.assertRaises(ValueError) as raised:
             loaded(repeated)
-        self.assertIn("repetid", str(raised.exception).lower())
+        self.assertIn("appears more than once", str(raised.exception))
 
     def test_beat_ids_are_valid_shot_values(self):
         data, _ = loaded(VALID)
@@ -456,7 +456,7 @@ class BlockedBeatTests(unittest.TestCase):
         self.assertTrue(action["blocking_human"])
         self.assertIn("abertura", action["for_human"])
         self.assertIn("Falta o link", action["for_human"])
-        self.assertNotIn("vou buscar", action["for_human"])
+        self.assertNotIn("I will search", action["for_human"])
         self.assertIsNone(action["command"])
 
     def test_status_reports_the_blocked_count(self):
@@ -476,7 +476,7 @@ class BlockedBeatTests(unittest.TestCase):
             {"beats": 2, "covered": 0, "missing": 1, "blocked": 1},
             payload["coverage"],
         )
-        self.assertTrue(any("travado" in problem for problem in payload["summary"]["problems"]))
+        self.assertTrue(any("is blocked, waiting for you" in problem for problem in payload["summary"]["problems"]))
 
 
 class RejectedCandidatesDoNotCoverABeatTests(unittest.TestCase):
@@ -571,8 +571,8 @@ class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
             phrase = run_cli("status", "--project", tmp)["summary"]["do"]["for_human"]
         self.assertIn("PEXELS_API_KEY", phrase)
         self.assertIn(".env", phrase)
-        self.assertNotIn("a empresa", phrase)
-        self.assertNotIn("a data", phrase)
+        self.assertNotIn("the company", phrase)
+        self.assertNotIn("the date", phrase)
 
     def test_the_beat_view_of_the_brief_says_the_same_thing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -601,7 +601,7 @@ class BriefCommandTests(unittest.TestCase):
                 (Path(tmp) / "BRIEF.md").read_text(encoding="utf-8"),
             )
             again = run_cli("init-brief", "--project", tmp, expect=1)
-            self.assertIn("já existe", again["error"])
+            self.assertIn("already exists", again["error"])
 
     def test_brief_puts_the_summary_first_and_lists_ready_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -656,7 +656,7 @@ class BriefCommandTests(unittest.TestCase):
             write_brief(tmp, data)
             result = run_cli("brief", "--project", tmp, "--validate")
             self.assertTrue(result["summary"]["problems"])
-            self.assertNotIn("válido", result["summary"]["line"])
+            self.assertNotIn("is valid", result["summary"]["line"])
             self.assertIn("brief --validate", result["summary"]["next"])
 
     def test_init_brief_writes_the_file_that_brief_will_read(self):

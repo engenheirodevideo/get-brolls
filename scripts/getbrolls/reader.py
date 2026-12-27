@@ -49,26 +49,26 @@ _CHUNK = 1024 * 1024
 _SURROGATE_RE = re.compile("[\ud800-\udfff]")
 
 PHRASES = {
-    "bad_name": "caminho recusado (absoluto, com '..', '\\', ':', caractere de controle, fora de NFC ou nome "
-    "reservado do Windows)",
-    "link": "é link ou junção, e o getbrolls não segue link em arquivo de fora",
-    "not_dir": "um pedaço do caminho não é pasta",
-    "not_regular": "não é um arquivo comum",
-    "hardlinked": "tem mais de um nome no disco (hardlink); copie o arquivo em vez de ligá-lo",
-    "too_big": "passa do teto de tamanho",
-    "changed": "mudou enquanto era lido; tente de novo",
-    "not_text": "não é texto UTF-8 (ou tem o caractere NUL)",
-    "bad_json": "não é um objeto JSON válido (chave repetida, NaN e aninhamento fundo contam)",
+    "bad_name": "path refused (absolute, with '..', '\\', ':', a control character, not in NFC, or a name "
+    "reserved by Windows)",
+    "link": "is a link or a junction, and getbrolls does not follow links in files that come from outside",
+    "not_dir": "a part of the path is not a folder",
+    "not_regular": "is not a regular file",
+    "hardlinked": "has more than one name on disk (hardlink); copy the file instead of linking it",
+    "too_big": "is over the size limit",
+    "changed": "changed while it was being read; try again",
+    "not_text": "is not UTF-8 text (or has the NUL character)",
+    "bad_json": "is not a valid JSON object (a repeated key, NaN or deep nesting also makes it not valid)",
 }
 
 # A dica de `UnreadableError` segue o errno da falha original; sem errno (ou um que não está aqui), a genérica.
 _HINTS: dict[int | None, str] = {
-    **dict.fromkeys((EACCES, EPERM), "confira a permissão da pasta"),
-    **dict.fromkeys((EMFILE, ENFILE), "feche outros programas ou aumente o limite de arquivos abertos"),
-    **dict.fromkeys((EIO, ENXIO, ENODEV), "confira o disco ou a unidade"),
-    **dict.fromkeys((ELOOP, EMLINK), "há um link no caminho"),
+    **dict.fromkeys((EACCES, EPERM), "check the permissions of the folder"),
+    **dict.fromkeys((EMFILE, ENFILE), "close other programs or raise the limit of open files"),
+    **dict.fromkeys((EIO, ENXIO, ENODEV), "check the disk or the drive"),
+    **dict.fromkeys((ELOOP, EMLINK), "there is a link in the path"),
 }
-_GENERIC_HINT = "confira a pasta"
+_GENERIC_HINT = "check the folder"
 
 
 def hint_for(number: int | None) -> str:
@@ -123,7 +123,7 @@ class UnreadableError(OSError):
     own_message = True
 
     def __init__(self, rel: str, type_name: str, errno: int | None = None):
-        super().__init__(f"{rel or '.'}: não consegui ler ({type_name}); {hint_for(errno)}.")
+        super().__init__(f"{rel or '.'}: could not read it ({type_name}); {hint_for(errno)}.")
         self.rel = rel
         self.type_name = type_name
         self.errno = errno  # um argumento só no `OSError` deixa `errno` vazio e `str` igual à mensagem
@@ -137,7 +137,7 @@ class MissingError(ValueError):
     """Não há nada em `rel` (ou falta uma pasta do caminho)."""
 
     def __init__(self, rel: str):
-        super().__init__(f"{rel or '.'}: não está lá.")
+        super().__init__(f"{rel or '.'}: it is not there.")
         self.rel = rel
 
 
@@ -549,8 +549,8 @@ def copy_under(src_root: Path, rel: str, dest: Path, *, max_bytes: int, single_l
             if exc.reason == safe_copy.TOO_BIG:
                 raise Refused("too_big", rel) from None
             if exc.reason == safe_copy.TARGET_EXISTS:
-                raise ValueError(f"{Path(dest).name} já existe: o getbrolls não grava por cima.") from None
-            raise OSError(f"Não consegui criar {Path(dest).name} ({exc.type_name}).") from None
+                raise ValueError(f"{Path(dest).name} already exists: getbrolls does not write over it.") from None
+            raise OSError(f"Could not create {Path(dest).name} ({exc.type_name}).") from None
     finally:
         os.close(fd)
     try:
@@ -570,7 +570,7 @@ def project_dir(project: Path, value: str) -> str:
     typed = plain_line(str(value), limit=120)
     normalized = str(value).strip().replace("\\", "/").rstrip("/")
     if not normalized or PurePosixPath(normalized).is_absolute() or PureWindowsPath(str(value)).drive:
-        raise UsageError(f"--project-dir {typed!r}: use uma pasta relativa, dentro do projeto.")
+        raise UsageError(f"--project-dir {typed!r}: use a relative folder, inside the project.")
     try:
         parts = parts_of(normalized)
     except Refused:
@@ -664,7 +664,7 @@ def untrusted_text(raw: bytes | str, *, origin: str, limit: int = UNTRUSTED_LIMI
     JSON ou dict) e URL saem por `runtime.redact_diagnostic`; caminho absoluto sai por `labels.outside`.
     Nunca é ordem: quem mostra diz de onde veio (`origin`, um id)."""
     if type(origin) is not str or not NAME_RE.fullmatch(origin):
-        raise ValueError("untrusted_text: origin tem que ser um id (a-z, 0-9, _).")
+        raise ValueError("untrusted_text: origin must be an id (a-z, 0-9, _).")
     text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
     window = limit * 4
     clean = plain_line(_joined_visible(text[:window]), limit=window)

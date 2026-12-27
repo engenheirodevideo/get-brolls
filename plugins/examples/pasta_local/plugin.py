@@ -35,7 +35,7 @@ class PastaLocal:
     def _folder(self):
         raw = self.api.env("PASTA_LOCAL_DIR")
         if not raw or not Path(raw).is_dir():
-            raise PluginError("Configure PASTA_LOCAL_DIR com a pasta dos seus B-rolls.")
+            raise PluginError("Set PASTA_LOCAL_DIR to the folder with your B-rolls.")
         return Path(raw)
 
     def videos(self):
@@ -61,7 +61,7 @@ class PastaLocal:
         try:
             limit = min(max(int(args.get("limite", DEFAULT_RECENT)), 1), MAX_RECENT)
         except ValueError:
-            raise PluginError("--arg limite=N espera um número inteiro.") from None
+            raise PluginError("--arg limite=N must be a whole number.") from None
         newest = sorted(self.videos(), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
         in_project = sum(1 for item in ctx.candidates() if item.get("provider") == self.name)
         return {"arquivos": [p.name for p in newest], "candidatos_no_projeto": in_project}
@@ -82,7 +82,7 @@ class CopiaDaPasta:  # pylint: disable=too-few-public-methods  # contrato do SDK
         for path in self.fonte.videos():
             if _ident(path) == item["source_id"]:
                 return RouteResult(self.api.local_file(path))
-        raise PluginError("O arquivo não está mais na pasta; rode a busca de novo.")
+        raise PluginError("The file is no longer in the folder. Run the search again.")
 
 
 def register(api):
@@ -90,4 +90,4 @@ def register(api):
     fonte = PastaLocal(api)
     api.provider(fonte)
     api.route(CopiaDaPasta(fonte, api))
-    api.command("recentes", fonte.recentes, "Lista os vídeos mais recentes da pasta (--arg limite=N)")
+    api.command("recentes", fonte.recentes, "List the most recent videos in the folder (--arg limite=N)")

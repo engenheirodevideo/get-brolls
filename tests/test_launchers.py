@@ -71,7 +71,7 @@ class PlaywrightShTests(LauncherCase):
     def test_playwright_sh_explains_a_missing_cli(self):
         done = self.run_bash('exec bash "$1" --version', str(ROOT / "scripts/playwright.sh"))
         self.assertEqual(1, done.returncode, done.stdout)
-        self.assertIn("Playwright CLI ausente", done.stderr)
+        self.assertIn("Playwright CLI is missing", done.stderr)
         self.assertIn("setup", done.stderr)
 
 
@@ -134,14 +134,14 @@ class YtdlpHelperTests(LauncherCase):
         helper = self.packaged_helper(self.fake_getbrolls(""))
         done = self.run_bash('source "$1"; gb_ytdlp --version', str(helper), env=self.path_env())
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("não devolveu JSON", done.stderr)
+        self.assertIn("did not return JSON", done.stderr)
         self.assertTrue(done.stdout.startswith("path-ytdlp "), done.stdout)
 
     def test_non_json_answer_is_explained_without_a_traceback(self):
         helper = self.packaged_helper(self.fake_getbrolls("isto não é json"))
         done = self.run_bash('source "$1"; gb_ytdlp --version', str(helper), env=self.path_env())
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("não é JSON", done.stderr)
+        self.assertIn("is not JSON", done.stderr)
         self.assertNotIn("Traceback", done.stderr)
         self.assertTrue(done.stdout.startswith("path-ytdlp "), done.stdout)
 

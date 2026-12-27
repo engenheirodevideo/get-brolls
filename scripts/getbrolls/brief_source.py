@@ -64,7 +64,7 @@ def read_utf8(path):
     try:
         return Path(path).read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        raise ValueError(f"{labels.shown(path)} não está em UTF-8; salve o arquivo como UTF-8 e repita.") from None
+        raise ValueError(f"{labels.shown(path)} is not in UTF-8. Save the file as UTF-8 and try again.") from None
 
 
 def read_json_block(path, missing, syntax, not_object=None):
@@ -102,22 +102,22 @@ def load_brief(project):
     if not strict_exists(path):
         if os.environ.get("GB_BRIEF_FILE"):
             raise ValueError(
-                "GB_BRIEF_FILE aponta para um arquivo que não existe: corrija o caminho "
-                "ou apague essa variável para usar o BRIEF.md da pasta do trabalho."
+                "GB_BRIEF_FILE points to a file that does not exist. Fix the path, "
+                "or delete the variable to use the BRIEF.md in the project folder."
             )
         raise ValueError(
-            "Este projeto ainda não tem BRIEF.md. Rode `/get-brolls:get-brolls-brief` para fazer a "
-            "entrevista, ou `init-brief --project PROJETO` para criar o modelo e preencher."
+            "This project has no BRIEF.md yet. Run `/get-brolls:get-brolls-brief` to do the "
+            "interview, or `init-brief --project PROJECT` to create the template and fill it in."
         )
     return read_json_block(
         path,
         missing=(
-            "O BRIEF.md precisa de exatamente um bloco ```json — apague os blocos extras "
-            "ou rode `init-brief` numa pasta limpa para começar de um modelo."
+            "BRIEF.md must have exactly one ```json block. Delete the extra blocks, "
+            "or run `init-brief` in a clean folder to start from a template."
         ),
         syntax=(
-            "O bloco json do BRIEF.md está com erro de digitação (vírgula ou aspas "
-            "sobrando). Conserte essa linha e rode `brief --validate` de novo."
+            "The json block in BRIEF.md has a typing mistake (an extra comma or quote). "
+            "Fix that line and run `brief --validate` again."
         ),
     )
 

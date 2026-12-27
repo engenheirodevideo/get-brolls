@@ -117,7 +117,7 @@ class GuardTests(SyncCase):
         before = tree(self.project)
         with self.assertRaises(ValueError) as ctx:
             self.sync()
-        self.assertIn("revisão humana", str(ctx.exception))
+        self.assertIn("human review", str(ctx.exception))
         self.assertEqual(before, tree(self.project))
 
     def test_sync_refuses_without_brief(self):
@@ -137,14 +137,14 @@ class GuardTests(SyncCase):
             self.assertRaises(ValueError) as ctx,
         ):
             self.sync()
-        self.assertIn("GB_BRIEF_FILE aponta para fora do projeto", str(ctx.exception))
+        self.assertIn("GB_BRIEF_FILE points to a file outside the project", str(ctx.exception))
 
     def test_broken_old_brief_is_a_clean_error(self):
         self.review()
         (self.project / "BRIEF.md").write_text("# Brief\n\n```json\n{ quebrado\n```\n", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             self.sync()
-        self.assertIn("erro de digitação", str(ctx.exception))
+        self.assertIn("typing mistake", str(ctx.exception))
         broken = {k: v for k, v in BRIEF.items() if k != "rights"}
         self.write_brief(broken)
         with self.assertRaises(ValueError) as ctx:
@@ -194,10 +194,10 @@ class GuardTests(SyncCase):
     def test_invalid_component_blocks_sync_but_not_plan(self):
         self.edit("[A-ROLL]\nOi.", "[A-ROLL]\n[SFX: ../x]\nOi.")
         self.review()
-        self.assertIn("linha 9", " ".join(self.plan()["problems"]))
+        self.assertIn("line 9", " ".join(self.plan()["problems"]))
         with self.assertRaises(ValueError) as ctx:
             self.sync()
-        self.assertIn("não grava nada", str(ctx.exception))
+        self.assertIn("writes nothing", str(ctx.exception))
 
 
 class WriteTests(SyncCase):
@@ -211,7 +211,7 @@ class WriteTests(SyncCase):
         self.assertEqual(self.beats()[-1]["queries"], ["q"])
         self.assertEqual(report["new"], ["c02", "c03-a", "c03-b"])
         self.assertTrue(report["order_changed"])
-        self.assertIn("renumera", " ".join(report["warnings"]))
+        self.assertIn("renumbers", " ".join(report["warnings"]))
         brief_text = self.text("BRIEF.md")
         self.assertTrue(brief_text.startswith("# Brief\n\nTexto da pessoa.\n\n```json\n"))
         self.assertTrue(brief_text.endswith("\n```\n\nFim da prosa.\n"))
@@ -265,7 +265,7 @@ class WriteTests(SyncCase):
         before = tree(self.project)
         with self.assertRaises(ValueError) as ctx:
             self.plan()
-        self.assertIn("gravação interrompida", str(ctx.exception))
+        self.assertIn("interrupted write", str(ctx.exception))
         self.assertEqual(before, tree(self.project))
 
     def test_removed_scene_is_retired_and_its_id_is_not_reused(self):
@@ -327,7 +327,7 @@ class ApprovalGateTests(SyncCase):
         self.review()
         report = self.sync()
         self.assertEqual((report["speech_changed"], report["target_changed"]), (["c02"], []))
-        self.assertIn("fala mudou em c02", " ".join(report["warnings"]))
+        self.assertIn("the script line changed in c02", " ".join(report["warnings"]))
         self.assertEqual(report["invalidated"], [])
         self.assertEqual(self.approval(self.candidate), "approved")
         self.assertEqual(self.beats()[0]["narration"], "Todo mundo trava sempre.")
@@ -415,8 +415,8 @@ class CarriedRequirementTests(SyncCase):
                 self.sync()
             with self.assertRaises(ValueError):
                 self.plan()
-        self.assertIn("apague a variável GB_BRIEF_FILE", str(ctx.exception))
-        self.assertIn("mova o BRIEF.md para dentro do projeto", str(ctx.exception))
+        self.assertIn("delete the variable GB_BRIEF_FILE", str(ctx.exception))
+        self.assertIn("move BRIEF.md into the project", str(ctx.exception))
         self.assertEqual(before, tree(self.project))
         self.assertEqual((other / "BRIEF.md").read_bytes(), (self.project / "BRIEF.md").read_bytes())
 
@@ -434,7 +434,7 @@ class CarriedRequirementTests(SyncCase):
         before = (other / "BRIEF.md").read_bytes()
         with self.assertRaises(ValueError) as ctx:
             self.sync()
-        self.assertIn("link para fora do projeto", str(ctx.exception))
+        self.assertIn("link to a file outside the project", str(ctx.exception))
         self.assertEqual(before, (other / "BRIEF.md").read_bytes())
 
     @needs_symlink
@@ -447,9 +447,9 @@ class CarriedRequirementTests(SyncCase):
         with self.assertRaises(ValueError) as ctx:
             self.sync()
         message = str(ctx.exception)
-        self.assertIn("BRIEF.md do projeto é um link", message)
-        self.assertIn("arquivo de verdade", message)
-        self.assertNotIn("fora do projeto", message)
+        self.assertIn("The BRIEF.md of the project is a link", message)
+        self.assertIn("real file", message)
+        self.assertNotIn("outside the project", message)
         self.assertEqual(before, tree(self.project))
         self.assertTrue((self.project / "BRIEF.md").is_symlink())
 
@@ -610,7 +610,7 @@ class CarriedRequirementTests(SyncCase):
         for call in (self.plan, self.sync):
             with self.assertRaises(ValueError) as ctx:
                 call()
-            self.assertIn("ilegível", str(ctx.exception))
+            self.assertIn("is not readable", str(ctx.exception))
         self.assertEqual(before, tree(self.project))
 
     def test_id_ceiling_is_a_clean_error_and_writes_nothing(self):
@@ -630,7 +630,7 @@ class CarriedRequirementTests(SyncCase):
         self.review()
         report = self.sync()
         self.assertEqual((report["target_changed"], report["affected_approvals"]), (["c02"], []))
-        self.assertIn("alvo mudou em c02", " ".join(report["warnings"]))
+        self.assertIn("the target changed in c02", " ".join(report["warnings"]))
 
     def test_swapped_id_comments_keep_the_review_but_not_silently(self):
         self.edit("## Gancho\n[A-ROLL]", "## Gancho\n[BROLL: café]")
@@ -644,7 +644,7 @@ class CarriedRequirementTests(SyncCase):
         planned = self.plan()
         self.assertEqual(planned["target_changed"], ["c02", "c01"])
         self.assertEqual(planned["affected_approvals"], [{"candidate": candidate, "beat": "c02"}])
-        self.assertIn("alvo mudou em c01", " ".join(planned["warnings"]))
+        self.assertIn("the target changed in c01", " ".join(planned["warnings"]))
         with self.assertRaises(ValueError):
             self.sync()
 
@@ -676,7 +676,7 @@ class CarriedRequirementTests(SyncCase):
         self.review()
         report = self.sync()
         self.assertEqual((report["new"], report["affected_approvals"]), (["c05"], []))
-        self.assertIn("c05 já tem candidatos no manifesto", " ".join(report["warnings"]))
+        self.assertIn("c05 already has earlier candidates in the manifest", " ".join(report["warnings"]))
 
     def test_sync_finishes_an_interrupted_write_like_every_writing_command(self):
         self.review()
@@ -729,7 +729,7 @@ class StatusDriftTests(SyncCase):
         self.sync()
         summary = self.status()
         self.assertNotEqual(summary["do"]["step"], "roteiro-sync")
-        self.assertIn("o roteiro não pede b-roll", self.brief_line()["line"])
+        self.assertIn("the script does not ask for B-roll", self.brief_line()["line"])
         self.write(self.text("ROTEIRO.md") + "\n## Prova\n[BROLL: mapa]\nProva.\n")
         self.assertEqual(self.status()["do"]["step"], "roteiro-check")
         self.review()
@@ -753,7 +753,7 @@ class StatusDriftTests(SyncCase):
         self.assertEqual(self.status()["do"]["step"], "roteiro-check")
         self.review()
         self.assertEqual(self.status()["do"]["step"], "roteiro-sync")
-        self.assertIn("mudou desde o último sync", " ".join(self.brief_line()["problems"]))
+        self.assertIn("changed after the last sync", " ".join(self.brief_line()["problems"]))
 
     def test_roteiro_without_scenes_converges_after_one_sync(self):
         self.write_brief({**BRIEF, "beats": []})
@@ -777,15 +777,15 @@ class PlanSafetyTests(SyncCase):
         self.assertFalse(self.plan()["reviewed"])
         with self.assertRaises(ValueError) as ctx:
             self.sync()
-        self.assertIn("revisão humana", str(ctx.exception))
+        self.assertIn("human review", str(ctx.exception))
         self.review()
         planned = self.plan()
         report = self.sync()
         self.assertEqual(report["retired"], ["c04"])
         for warnings in (planned["warnings"], report["warnings"]):
             joined = " ".join(warnings)
-            self.assertIn('FULL "praia" virou componente de marca porque assets/marca/praia existe', joined)
-            self.assertNotIn("c04 saiu do roteiro", joined)
+            self.assertIn('FULL "praia" became a brand component because assets/marca/praia exists', joined)
+            self.assertNotIn("c04 left the script", joined)
         self.assertEqual(self.approval(candidate), "approved")
 
     def test_target_change_names_the_stale_queries(self):
@@ -798,8 +798,8 @@ class PlanSafetyTests(SyncCase):
         self.edit("[BROLL: timeline cheia]", "[BROLL: mesa de edição]")
         self.review()
         stale = (
-            "alvo mudou em c02: as buscas (queries) e as notas (notes) ainda são do alvo antigo — "
-            "revise antes de buscar"
+            "the target changed in c02: the queries and the notes are still about the old target; "
+            "review them before you search"
         )
         self.assertIn(stale, self.plan()["warnings"])
         self.assertIn(stale, self.sync()["warnings"])
@@ -815,9 +815,9 @@ class PlanSafetyTests(SyncCase):
     def test_plan_summary_says_the_sync_will_refuse_without_review(self):
 
         args = types.SimpleNamespace(command="roteiro", action="plan", project=str(self.project))
-        self.assertIn("o sync vai recusar: falta a revisão da pessoa", roteiro_commands.run(args)["summary"]["line"])
+        self.assertIn("sync will refuse: the person's review is missing", roteiro_commands.run(args)["summary"]["line"])
         self.review()
-        self.assertNotIn("vai recusar", roteiro_commands.run(args)["summary"]["line"])
+        self.assertNotIn("will refuse", roteiro_commands.run(args)["summary"]["line"])
 
 
 class LineEndingTests(SyncCase):

@@ -20,7 +20,7 @@ passos do `install`:
 
 O `tier` da entrada é o que o índice DECLARA: só o índice oficial (nome e origem
 fixada, `marketplace.is_official`) sai com `tier_verified: true`; nos outros a saída
-diz "declarado pelo marketplace, não verificado". Nunca afrouxa nenhuma regra.
+diz "declared by the marketplace, not verified". Nunca afrouxa nenhuma regra.
 
 Um plugin que pede qualquer permissão só é confirmado com um valor derivado (o sha256
 do conteúdo amarrado às permissões), que o índice não traz e só a prévia mostra — o
@@ -45,14 +45,15 @@ from .marketplace_index import BATCH_TIERS, manifest_mismatches, manifest_warnin
 _log = logs.get("sdk")
 
 INSTALL_PERMISSIONS_NOTE = (
-    "O plugin pede permissões (veja permissions_added): mostre-as à pessoa com a origem, o commit e os "
-    "arquivos. O --expect desta prévia é um valor derivado que o índice não traz: atrapalha quem copia o sha "
-    "do índice, mas não garante leitura humana. Com o ok dela, rode o comando de next. " + loader.NOT_SANDBOX
+    "The plugin asks for permissions (see permissions_added). Show them to the person with the origin, the commit "
+    "and the files. The --expect of this preview is a derived value that the index does not carry: it gets in the "
+    "way of copying the sha from the index, but it does not guarantee that a person read the preview. If they "
+    "agree, run the command in next. " + loader.NOT_SANDBOX
 )
 PREVIEW_NOTE = (
-    "Mostre esta prévia à pessoa (permissões, origem, commit e arquivos) antes de confirmar: o --expect "
-    "vem pré-preenchido do índice, e copiá-lo sem mostrar a prévia pula a revisão humana. Com o ok dela, "
-    "rode o comando de next. " + loader.NOT_SANDBOX
+    "Show this preview to the person (permissions, origin, commit and files) before you confirm: --expect comes "
+    "filled in from the index, and copying it without showing the preview skips the human review. If they agree, "
+    "run the command in next. " + loader.NOT_SANDBOX
 )
 
 
@@ -85,7 +86,7 @@ def find_entry(index, plugin_id, name):
             "install",
             "renamed",
             ValueError(
-                f"O plugin {plugin_id} foi renomeado para {current} no marketplace {name}; use "
+                f"The plugin {plugin_id} was renamed to {current} in the marketplace {name}; use "
                 + _paths.cli_hint("plugins", "--action", "install", "--id", f"{current}@{name}")
                 + "."
             ),
@@ -95,7 +96,9 @@ def find_entry(index, plugin_id, name):
     raise _refused(
         "install",
         "absent",
-        ValueError(f"O marketplace {name} não tem o plugin {plugin_id}; procure com {_search_hint(plugin_id)}."),
+        ValueError(
+            f"The marketplace {name} does not have the plugin {plugin_id}; search with {_search_hint(plugin_id)}."
+        ),
         plugin=plugin_id,
         marketplace=name,
     )
@@ -106,7 +109,8 @@ def _yanked(plugin_id, name):
         "install",
         "yanked",
         ValueError(
-            f"O plugin {plugin_id} foi retirado (yanked) do marketplace {name}; não é instalado nem atualizado por ele."
+            f"The plugin {plugin_id} was withdrawn (yanked) from the marketplace {name}; "
+            "it is not installed or updated from it."
         ),
         plugin=plugin_id,
         marketplace=name,
@@ -118,8 +122,8 @@ def entry_warnings(entry):
     deprecated = entry.get("deprecated")
     if not deprecated:
         return []
-    replacement = f" Substituto sugerido: {deprecated['replacement']}." if deprecated.get("replacement") else ""
-    return [f"O plugin {entry['id']} está obsoleto (deprecated) no índice: {deprecated['reason']}.{replacement}"]
+    replacement = f" Suggested replacement: {deprecated['replacement']}." if deprecated.get("replacement") else ""
+    return [f"The plugin {entry['id']} is deprecated in the index: {deprecated['reason']}.{replacement}"]
 
 
 def check_compatible(entry, action="install", marketplace_name=None):
@@ -155,8 +159,8 @@ def entry_spec(entry, pin, action="install"):
             action,
             "entry_not_git",
             ValueError(
-                f"A origem do plugin {entry['id']} no marketplace {pin.name} não é mais um repositório git; "
-                f"rode plugins --action marketplace-update --marketplace {pin.name}."
+                f"The origin of the plugin {entry['id']} in the marketplace {pin.name} is no longer a git repository; "
+                f"run plugins --action marketplace-update --marketplace {pin.name}."
             ),
             plugin=entry["id"],
             marketplace=pin.name,
@@ -180,9 +184,9 @@ def verifier(entry, warnings, extra_check=None, *, action="install", marketplace
                 action,
                 "content_mismatch",
                 ValueError(
-                    f"O conteúdo do plugin {entry['id']} no commit {entry['source']['commit'][:12]} não bate com o "
-                    f"content_sha256 do índice (índice {entry['content_sha256'][:12]}…, conteúdo {sha[:12]}…); "
-                    "recusado. Avise quem mantém o marketplace."
+                    f"The content of the plugin {entry['id']} at the commit {entry['source']['commit'][:12]} does not "
+                    f"match the content_sha256 of the index (index {entry['content_sha256'][:12]}…, content "
+                    f"{sha[:12]}…), so it was refused. Tell whoever maintains the marketplace."
                 ),
                 **who,
             )
@@ -192,13 +196,15 @@ def verifier(entry, warnings, extra_check=None, *, action="install", marketplace
                 action,
                 "manifest_mismatch",
                 ValueError(
-                    f"O manifesto do plugin {entry['id']} não bate com a entrada do índice; recusado. "
-                    + "; ".join(mismatches)
+                    f"The manifest of the plugin {entry['id']} does not match the entry in the index, so it was "
+                    "refused. " + "; ".join(mismatches)
                 ),
                 fields=len(mismatches),
                 **who,
             )
-        warnings.extend(f"Divergência com o índice (só aviso): {item}" for item in manifest_warnings(entry, manifest))
+        warnings.extend(
+            f"Difference from the index (warning only): {item}" for item in manifest_warnings(entry, manifest)
+        )
         if extra_check is not None:
             extra_check(manifest, sha)
 
@@ -268,20 +274,23 @@ def reject_source_with_ref(args_source, pin_flags):
         used.insert(0, "--source")
     if used:
         raise UsageError(
-            f"{', '.join(used)} não vale(m) com --id ID@MARKETPLACE: a origem e o commit vêm do índice fixado."
+            f"{', '.join(used)} cannot be used with --id ID@MARKETPLACE: the origin and the commit come from the "
+            "pinned index."
         )
 
 
 # --- update -----------------------------------------------------------------
 
 PERMISSIONS_NOTE = (
-    "As permissões aumentam nesta atualização (veja diff.permissions_added): mostre o diff à pessoa. O "
-    "--expect desta prévia é um valor derivado que o índice não traz: atrapalha quem copia o sha do índice, "
-    "mas não garante leitura humana. Com o ok dela, rode o comando de next. " + loader.NOT_SANDBOX
+    "The permissions increase in this update (see diff.permissions_added). Show the diff to the person. The "
+    "--expect of this preview is a derived value that the index does not carry: it gets in the way of copying the "
+    "sha from the index, but it does not guarantee that a person read the preview. If they agree, run the command "
+    "in next. " + loader.NOT_SANDBOX
 )
 UPDATE_ALL_NOTE = (
-    "Só prévia: nada foi atualizado. Rode o comando de cada plugin (a prévia dele mostra o diff), mostre-a à "
-    "pessoa e confirme um por vez com --yes --expect. Aplicar em lote fica para uma versão futura."
+    "Preview only: nothing was updated. Run the command of each plugin (its preview shows the diff), show that "
+    "preview to the person and confirm one at a time with --yes --expect. Applying in a batch is left for a future "
+    "version."
 )
 _PERMISSIONS_DOMAIN = "getbrolls.permissions_increase/1"
 
@@ -303,9 +312,9 @@ def _update_target(plugin_id, origin, action="update"):
             action,
             "marketplace_removed",
             ValueError(
-                f"O plugin {plugin_id} veio do marketplace {name}, que foi removido (marketplace removido): "
-                f"adicione-o de novo com plugins --action marketplace-add, reinstale de outra origem ou remova com "
-                f"plugins --action remove --id {plugin_id}."
+                f"The plugin {plugin_id} came from the marketplace {name}, which was removed. "
+                f"Add the marketplace again with plugins --action marketplace-add, reinstall the plugin from another "
+                f"origin, or remove it with plugins --action remove --id {plugin_id}."
             ),
             **who,
         )
@@ -323,8 +332,8 @@ def _update_target(plugin_id, origin, action="update"):
                 action,
                 "renamed",
                 ValueError(
-                    f"O plugin {plugin_id} foi renomeado para {current} no marketplace {name}; o update nunca troca "
-                    f"o id. Para seguir o novo: plugins --action remove --id {plugin_id} e depois "
+                    f"The plugin {plugin_id} was renamed to {current} in the marketplace {name}, and the update never "
+                    f"changes the id. To follow the new id, run plugins --action remove --id {plugin_id} and then "
                     + _paths.cli_hint("plugins", "--action", "install", "--id", f"{current}@{name}")
                     + "."
                 ),
@@ -333,7 +342,9 @@ def _update_target(plugin_id, origin, action="update"):
         raise _refused(
             action,
             "no_longer_listed",
-            ValueError(f"O marketplace {name} não traz mais o plugin {plugin_id}; o instalado continua como está."),
+            ValueError(
+                f"The marketplace {name} no longer lists the plugin {plugin_id}; the installed one stays as it is."
+            ),
             **who,
         )
     if entry["yanked"]:
@@ -341,8 +352,8 @@ def _update_target(plugin_id, origin, action="update"):
             action,
             "yanked",
             ValueError(
-                f"O plugin {plugin_id} foi retirado (yanked) do marketplace {name}: não há atualização por ele, e a "
-                f"versão instalada continua; considere plugins --action remove --id {plugin_id}."
+                f"The plugin {plugin_id} was withdrawn (yanked) from the marketplace {name}: there is no update from "
+                f"it, and the installed version stays. Consider plugins --action remove --id {plugin_id}."
             ),
             **who,
         )
@@ -380,13 +391,13 @@ def _confirmation(entry, current):
 def _check_update_expect(expect, required, entry, increased, installing=False):
     action = "install" if installing else "update"
     if expect and increased and expect == entry["content_sha256"]:
-        what = "Este plugin pede permissões" if installing else "Esta atualização acrescenta permissões"
+        what = "This plugin asks for permissions" if installing else "This update adds permissions"
         raise _refused(
             action,
             "expect_derived",
             ValueError(
-                f"{what}: o sha256 do índice não basta para confirmar. Rode a prévia (sem --yes), mostre as "
-                "permissões à pessoa e confirme com o --expect que ela mostrar."
+                f"{what}: the sha256 of the index is not enough to confirm. Run the preview (without --yes), show the "
+                "permissions to the person and confirm with the --expect that the preview shows."
             ),
             plugin=entry["id"],
         )
@@ -402,7 +413,7 @@ def update(plugin_id: str, confirm: bool, expect: str | None) -> dict:
         raise _refused(
             "update",
             "not_from_marketplace",
-            ValueError(f"O plugin {plugin_id} não foi instalado por um marketplace."),
+            ValueError(f"The plugin {plugin_id} was not installed from a marketplace."),
             plugin=plugin_id,
         )
     pin, entry, spec = _update_target(plugin_id, origin)
@@ -478,8 +489,8 @@ def update_all(confirm: bool, expect: str | None) -> dict:
             "update_all",
             "batch_confirm",
             UsageError(
-                "plugins --action update --all só mostra a prévia nesta versão; confirme cada plugin com "
-                "plugins --action update --id ID (prévia) e depois --yes --expect."
+                "plugins --action update --all only shows the preview in this version. Confirm each plugin with "
+                "plugins --action update --id ID (preview) and then --yes --expect."
             ),
         )
     sources = loader.read_state().get("sources") or {}
@@ -534,15 +545,15 @@ def _unlisted_notice(index, plugin_id, name):
         return marketplace.incompatible_message(name, plugin_id, odd)
     current = resolve_rename(index, plugin_id)
     if current is not None:
-        return f"Renomeado para {current} no marketplace {name}; o update não troca o id."
-    return f"O marketplace {name} não traz mais este plugin."
+        return f"Renamed to {current} in the marketplace {name}; the update does not change the id."
+    return f"The marketplace {name} no longer lists this plugin."
 
 
 def _marketplace_notice(plugin_id, name):
     """O que o índice fixado diz hoje do plugin instalado: retirado, obsoleto, renomeado, sumido."""
     try:
         if name not in marketplace.read_state()["marketplaces"]:
-            return f"O marketplace {name} foi removido; o plugin continua instalado, sem atualização por ele."
+            return f"The marketplace {name} was removed; the plugin stays installed, with no updates from it."
         _pin, index = marketplace.load_index(name)
     except ValueError as exc:
         return marketplace.portable_text(exc)
@@ -554,7 +565,7 @@ def _marketplace_notice(plugin_id, name):
     if entry is None:
         return _unlisted_notice(index, plugin_id, name)
     if entry["yanked"]:
-        return f"Retirado (yanked) do marketplace {name}; considere plugins --action remove --id {plugin_id}."
+        return f"Withdrawn (yanked) from the marketplace {name}; consider plugins --action remove --id {plugin_id}."
     warnings = entry_warnings(entry)
     return warnings[0] if warnings else None
 

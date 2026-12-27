@@ -37,9 +37,9 @@ def brand_logo():
 
 # Troca só a imagem da esquerda: a cena montada ou o B-roll inteiro, sem corte.
 SCENE_VIEWS = (
-    '<div class="scene-views" role="group" aria-label="Enquadramento da prévia">'
-    '<button type="button" data-scene-view="scene" aria-pressed="true">Na cena</button>'
-    '<button type="button" data-scene-view="broll" aria-pressed="false">Só o B-roll</button></div>'
+    '<div class="scene-views" role="group" aria-label="Preview framing">'
+    '<button type="button" data-scene-view="scene" aria-pressed="true">In the scene</button>'
+    '<button type="button" data-scene-view="broll" aria-pressed="false">B-roll only</button></div>'
 )
 
 
@@ -47,17 +47,17 @@ def scene(broll, person):
     """The assembled scene: the B-roll on top and the person's own frame below it."""
     return (
         f'<div class="scene"><div class="scene-broll">{broll}</div>'
-        f'<img class="scene-person" src="{escape(person, quote=True)}" alt="Você em cena"></div>'
+        f'<img class="scene-person" src="{escape(person, quote=True)}" alt="You on camera"></div>'
     )
 
 
 def render_page(
     items,
-    title="Storyboard da coleta",
-    subtitle="Veja cada trecho e diga se serve. Leva uns 2 minutos.",
+    title="Collection Storyboard",
+    subtitle="Look at each shot and say whether it works. It takes about 2 minutes.",
     note=(
-        "Aprovar aqui quer dizer “quero esse trecho”, não “posso publicar esse trecho”: antes de "
-        "subir seu vídeo, confira a licença de cada fonte pelo link do original em cada card."
+        "Approving here means “I want this shot”, not “I can publish this shot”. Before you post your video, "
+        "check the license of each source through the original link on each card."
     ),
 ):
     def esc(value):
@@ -75,7 +75,7 @@ def render_page(
         return (
             f'<img loading="lazy" src="{esc(path)}" alt="{esc(label)}">'
             if path
-            else '<span class="placeholder">só imagem</span>'
+            else '<span class="placeholder">image only</span>'
         )
 
     for i, item in enumerate(items):
@@ -84,12 +84,12 @@ def render_page(
         narration = esc(item.get("narration"))
         presenter = item.get("presenter")
         left = (
-            image(presenter, "Gravação — " + item["title"])
+            image(presenter, "Recording: " + item["title"])
             if presenter
-            else '<p class="empty">Sem imagem do seu vídeo aqui.</p>'
+            else '<p class="empty">No image from your video here.</p>'
         )
         if item.get("gif"):
-            left = f'<button class="gif-preview" data-gif="{esc(item["gif"])}" data-poster="{esc(presenter)}" aria-label="Assistir trecho: {esc(item["title"])}" aria-pressed="false">{left}<span>▶ Assistir trecho</span></button>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+            left = f'<button class="gif-preview" data-gif="{esc(item["gif"])}" data-poster="{esc(presenter)}" aria-label="Play shot: {esc(item["title"])}" aria-pressed="false">{left}<span>▶ Play shot</span></button>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         person = item.get("person") if presenter else None
         if person:
             left = scene(left, person)
@@ -97,36 +97,36 @@ def render_page(
         has_preview = bool(presenter) and not item.get("no_preview")
         caption = f'<div class="caption-content"><blockquote>“{narration}”</blockquote></div>' if narration else ""
         templates.append(
-            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{esc(item.get("presenterLabel", "Gravação"))}</span><span>{time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{esc(item.get("presenterLabel", "Recording"))}</span><span>{time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         )
         if item.get("gif"):
             thumbnail = f'<img loading="lazy" src="{esc(presenter)}" data-still="{esc(presenter)}" data-animated-thumb="{esc(item["gif"])}" alt="{name}">'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         else:
             thumbnail = image(
                 presenter or item.get("poster"),
-                ("Miniatura da fonte — " if item.get("no_preview") else "Prévia — ") + item["title"],
+                ("Source thumbnail: " if item.get("no_preview") else "Preview: ") + item["title"],
             )
         if person:
             thumbnail = scene(thumbnail, person)
-        badge = '<span class="preview-badge">só imagem</span>' if item.get("no_preview") else ""
+        badge = '<span class="preview-badge">image only</span>' if item.get("no_preview") else ""
         gallery.append(
             f'<button class="shot" data-index="{i}" aria-current="false"><div class="thumbs">{thumbnail}{badge}</div><h3>{name}</h3><div class="time">{time}</div></button>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         )
-        options.append(f'<option value="{i}">{i + 1} de {len(items)} · {name}</option>')
+        options.append(f'<option value="{i}">{i + 1} of {len(items)} · {name}</option>')
     logo = brand_logo()
     count = len(items)
-    quadros = f"{count} quadro" if count == 1 else f"{count} quadros"
+    quadros = f"{count} shot" if count == 1 else f"{count} shots"
     gallery_tools = (
-        '<div class="gallery-tools"><div class="storyboard-modes" role="group" aria-label="Animação do storyboard">'
-        '<button type="button" data-storyboard-mode="static" aria-pressed="true">Estático</button>'
-        '<button type="button" data-storyboard-mode="hover" aria-pressed="false">GIF ao passar o mouse</button>'
-        '<button type="button" data-storyboard-mode="on" aria-pressed="false">GIF ligado</button></div>'
-        '<label><input type="checkbox" id="pending-only"> Só pendentes</label></div>'
+        '<div class="gallery-tools"><div class="storyboard-modes" role="group" aria-label="Storyboard animation">'
+        '<button type="button" data-storyboard-mode="static" aria-pressed="true">Still</button>'
+        '<button type="button" data-storyboard-mode="hover" aria-pressed="false">GIF on hover</button>'
+        '<button type="button" data-storyboard-mode="on" aria-pressed="false">GIF on</button></div>'
+        '<label><input type="checkbox" id="pending-only"> Pending only</label></div>'
     )
     board = (
-        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Quadro anterior" aria-keyshortcuts="ArrowLeft">←</button><select id="select" aria-label="Escolher quadro">{"".join(options)}</select><button id="next" aria-label="Próximo quadro" aria-keyshortcuts="ArrowRight">→</button></div><div class="modes" role="group" aria-label="Visualização"><button data-mode="side" aria-pressed="true">Lado a lado</button><button data-mode="material" aria-pressed="false">Só material</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+        f"""<div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Previous shot" aria-keyshortcuts="ArrowLeft">←</button><select id="select" aria-label="Choose a shot">{"".join(options)}</select><button id="next" aria-label="Next shot" aria-keyshortcuts="ArrowRight">→</button></div><div class="modes" role="group" aria-label="View"><button data-mode="side" aria-pressed="true">Side by side</button><button data-mode="material" aria-pressed="false">Details only</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2>{gallery_tools}</div><div class="gallery">{"".join(gallery)}</div>{"".join(templates)}"""  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
         if items
-        else '<p class="empty-board">Nada aqui ainda. Volte pra conversa e peça os trechos — eu preencho essa página.</p>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+        else '<p class="empty-board">Nothing here yet. Go back to the chat and ask for the shots; they will show up on this page.</p>'  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
     )
     sub = f'<p class="sub">{esc(subtitle)}</p>' if subtitle else ""
     header = (
@@ -134,7 +134,7 @@ def render_page(
         f'<div class="brand">{logo}<span class="wordmark">engenheiro<span>de vídeo<b>.</b></span></span></div>'
         '<span class="edition">Get B-rolls / Storyboard</span></div>'
         f'<div class="header-project"><div class="header-title"><h1>{esc(title)}</h1>{sub}</div>'
-        f'<div class="header-meta"><span>{quadros}</span><span>Storyboard de B-rolls</span></div></div></div></header>'
+        f'<div class="header-meta"><span>{quadros}</span><span>B-roll Storyboard</span></div></div></div></header>'
     )
     film = any(x.get("gif") or (x.get("presenter") and not x.get("no_preview")) for x in items)
-    return f'''<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GET B-ROLLS — {esc(title)}</title><style>{_paths.data_path("assets", "storyboard.css").read_text(encoding="utf-8")}</style></head><body class="{"film-board" if film else ""}">{header}<main><div class="intro"><span class="count" id="position" hidden></span></div>{board}{f"<footer>{esc(note)}</footer>" if note else ""}<noscript>Ative JavaScript para navegar entre os quadros.</noscript></main><script>{_paths.data_path("assets", "storyboard.js").read_text(encoding="utf-8")}</script></body></html>'''  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GET B-ROLLS: {esc(title)}</title><style>{_paths.data_path("assets", "storyboard.css").read_text(encoding="utf-8")}</style></head><body class="{"film-board" if film else ""}">{header}<main><div class="intro"><span class="count" id="position" hidden></span></div>{board}{f"<footer>{esc(note)}</footer>" if note else ""}<noscript>Turn on JavaScript to move between the shots.</noscript></main><script>{_paths.data_path("assets", "storyboard.js").read_text(encoding="utf-8")}</script></body></html>'''  # template HTML denso, quebrar mudaria o HTML gerado -- pylint: disable=line-too-long

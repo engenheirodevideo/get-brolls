@@ -65,15 +65,15 @@ class BriefToDeliveryJourney(JourneyCase):
     def preview_stage(self):
         """Candidato → prévia: GIF, contact sheet e poster saem na pasta do projeto; a rota rodou uma vez."""
         before = self.gb("status")
-        self.assertEqual([ABERTURA, "demo:2:shot:abertura"], stage_items(before, "candidatos encontrados"))
-        self.assertEqual([], stage_items(before, "prévias geradas"))
+        self.assertEqual([ABERTURA, "demo:2:shot:abertura"], stage_items(before, "candidates found"))
+        self.assertEqual([], stage_items(before, "previews generated"))
         previewed = self.gb("preview", "--candidate", ABERTURA, "--start", 0, "--end", 2)
         self.assertEqual("awaiting_approval", previewed["state"])
         self.assertEqual((0.0, 2.0), (previewed["segment"]["start_s"], previewed["segment"]["end_s"]))
         for key in ("gif_path", "contact_sheet_path", "poster_path"):
             self.assertTrue((self.project / "brolls" / previewed["preview"][key]).is_file(), key)
         self.assertEqual([ABERTURA], self.calls_made())
-        self.assertEqual([ABERTURA], stage_items(self.gb("status"), "prévias geradas"))
+        self.assertEqual([ABERTURA], stage_items(self.gb("status"), "previews generated"))
 
     def approval_stage(self):
         """Aprovação humana registrada literalmente; ainda sem direitos, o fetch recusa e não grava."""
@@ -122,7 +122,7 @@ class BriefToDeliveryJourney(JourneyCase):
         self.assertIn(EVIDENCE, origem.read_text(encoding="utf-8"))
         self.assertTrue((self.project / "entrega" / "README.md").is_file())
         status = self.gb("status")
-        for stage in ("itens com permit registrado", "itens entregues", "itens verificados"):
+        for stage in ("items with a recorded permit", "items delivered", "items verified"):
             self.assertEqual([ABERTURA], stage_items(status, stage), stage)
         self.assertEqual("brief-search", status["summary"]["do"]["step"])
         self.assertIn("--shot tempestade", status["summary"]["do"]["command"])
@@ -134,7 +134,7 @@ class BriefToDeliveryJourney(JourneyCase):
         delivered = self.gb("deliver")
         self.assertEqual(["abertura", "tempestade"], [row["beat"] for row in delivered["rows"]])
         final = self.gb("status")
-        self.assertEqual([ABERTURA, TEMPESTADE], stage_items(final, "itens entregues"))
+        self.assertEqual([ABERTURA, TEMPESTADE], stage_items(final, "items delivered"))
         self.assertEqual({"beats": 2, "covered": 2, "missing": 0, "blocked": 0}, self.gb("brief")["coverage"])
         self.assertNotEqual("brief-search", final["summary"]["do"]["step"])
         verified = self.gb("verify")
@@ -183,9 +183,9 @@ class CollectionRefusalJourney(JourneyCase):
         self.assertIn(
             "preview", self.refused("approve", "--candidate", ABERTURA, "--by", "reviewer", "--statement", APPROVAL)
         )
-        self.assertIn("Aprovação humana ausente", self.refused("fetch", "--candidate", ABERTURA))
+        self.assertIn("There is no valid human approval", self.refused("fetch", "--candidate", ABERTURA))
         self.gb("preview", "--candidate", ABERTURA, "--start", 0, "--end", 2)
-        self.assertIn("Aprovação humana ausente", self.refused("fetch", "--candidate", ABERTURA))
+        self.assertIn("There is no valid human approval", self.refused("fetch", "--candidate", ABERTURA))
         self.approve(ABERTURA)
         self.assertIn("permit", self.refused("fetch", "--candidate", ABERTURA))
         self.assertIn("--evidence", self.refused("permit", "--candidate", ABERTURA))
@@ -194,10 +194,15 @@ class CollectionRefusalJourney(JourneyCase):
         self.assertTrue(self.gb("fetch", "--candidate", ABERTURA)["output"]["verified"])
 
     def test_invalid_ranges_and_unknown_candidates_are_refused_and_a_valid_rerun_works(self):
-        self.assertIn("Intervalo inválido", self.refused("preview", "--candidate", ABERTURA, "--start", 3, "--end", 1))
-        self.assertIn("excede a duração", self.refused("preview", "--candidate", ABERTURA, "--start", 0, "--end", 30))
-        self.assertIn("não encontrado", self.refused("preview", "--candidate", "demo:zz", "--start", 0, "--end", 1))
-        self.assertIn("não encontrado", self.refused("fetch", "--candidate", "demo:zz"))
+        self.assertIn(
+            "The range is not valid", self.refused("preview", "--candidate", ABERTURA, "--start", 3, "--end", 1)
+        )
+        self.assertIn(
+            "goes past the end of the video",
+            self.refused("preview", "--candidate", ABERTURA, "--start", 0, "--end", 30),
+        )
+        self.assertIn("not found", self.refused("preview", "--candidate", "demo:zz", "--start", 0, "--end", 1))
+        self.assertIn("not found", self.refused("fetch", "--candidate", "demo:zz"))
         self.assertEqual([], self.calls_made(), "nenhuma recusa chegou a pedir mídia à fonte")
         self.assertEqual(
             "awaiting_approval", self.gb("preview", "--candidate", ABERTURA, "--start", 0, "--end", 2)["state"]
@@ -209,7 +214,7 @@ class CollectionRefusalJourney(JourneyCase):
         self.permit(ABERTURA)
         moved = self.gb("preview", "--candidate", ABERTURA, "--start", 1, "--end", 3)
         self.assertEqual(("pending", "awaiting_approval"), (moved["approval"]["status"], moved["state"]))
-        self.assertIn("Aprovação humana ausente", self.refused("fetch", "--candidate", ABERTURA))
+        self.assertIn("There is no valid human approval", self.refused("fetch", "--candidate", ABERTURA))
         self.approve(ABERTURA)
         fetched = self.gb("fetch", "--candidate", ABERTURA)
         self.assertEqual(1.0, fetched["segment"]["start_s"])
@@ -225,7 +230,7 @@ class CollectionRefusalJourney(JourneyCase):
         data["items"][0]["segment"]["end_s"] = 4.0
         manifest.write_text(json.dumps(data), encoding="utf-8")
         self.assertEqual("approved", self.item(ABERTURA)["approval"]["status"])
-        self.assertIn("Aprovação humana ausente", self.refused("fetch", "--candidate", ABERTURA))
+        self.assertIn("There is no valid human approval", self.refused("fetch", "--candidate", ABERTURA))
         self.assertEqual([], list((self.project / "brolls").glob("clips/*")))
 
     def test_a_rejected_candidate_cannot_be_fetched_until_the_person_approves_it_again(self):
@@ -234,7 +239,7 @@ class CollectionRefusalJourney(JourneyCase):
         self.permit(ABERTURA)
         rejected = self.gb("reject", "--candidate", ABERTURA, "--reason", "Não é o mar certo.")
         self.assertEqual("rejected", rejected["approval"]["status"])
-        self.assertIn("Aprovação humana ausente", self.refused("fetch", "--candidate", ABERTURA))
+        self.assertIn("There is no valid human approval", self.refused("fetch", "--candidate", ABERTURA))
         self.assertEqual(["Não é o mar certo."], [self.item(ABERTURA)["rejection"]["reason"]])
         self.approve(ABERTURA)
         self.assertNotIn("rejection", self.item(ABERTURA))
@@ -271,7 +276,7 @@ class BriefAndSearchRefusalJourney(JourneyCase):
         write_brief(self.project)
         error = self.gb("search", "--provider", "youtube", "--query", "mar", "--shot", "abertura", expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("só aceita material de demo", error["error"])
+        self.assertIn("only accepts footage from demo", error["error"])
         self.assertFalse((self.project / "brolls" / "manifest.json").exists() and self.manifest()["items"])
         # Recuperação 1: a fonte certa passa. Recuperação 2: o brief passa a permitir a outra fonte.
         self.assertEqual(2, len(self.search("mar calmo", "abertura")["items"]))
@@ -284,7 +289,7 @@ class BriefAndSearchRefusalJourney(JourneyCase):
         write_brief(self.project)
         empty = self.search("nada aqui", "abertura")
         self.assertEqual([], empty["items"])
-        self.assertIn("Nenhum candidato", empty["summary"]["line"])
+        self.assertIn("no candidates", empty["summary"]["line"])
         self.assertEqual(0, self.gb("brief")["coverage"]["covered"])
         self.assertEqual(2, len(self.search("mar calmo", "abertura")["items"]))
         self.assertEqual(1, self.gb("brief")["coverage"]["covered"])
@@ -300,7 +305,7 @@ class BriefAndSearchRefusalJourney(JourneyCase):
         write_brief(self.project, {"version": 2})
         error = self.gb("brief", "--validate", expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("versão mais nova", error["error"])
+        self.assertIn("newer version", error["error"])
         write_brief(self.project)
         validated = self.gb("brief", "--validate")
         self.assertTrue(validated["valid"])

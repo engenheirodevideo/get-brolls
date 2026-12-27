@@ -65,7 +65,7 @@ class BlindApprovalTests(LoaderTestCase):
 
     def test_nothing_to_show_is_said_and_approval_is_refused(self):
         ident, preview = self.found()
-        self.assertIn("Sem imagem de referência", preview["summary"]["line"])
+        self.assertIn("No reference image", preview["summary"]["line"])
         with self.assertRaises(OperationError) as caught:
             self.gb(
                 "approve",
@@ -80,7 +80,7 @@ class BlindApprovalTests(LoaderTestCase):
                 "--statement",
                 "ok",
             )
-        self.assertIn("não pode ser aprovada", str(caught.exception))
+        self.assertIn("cannot be approved", str(caught.exception))
         self.assertEqual("pending", Ledger(self.project).get(ident)["approval"]["status"])
 
     def test_embed_url_is_something_seen(self):

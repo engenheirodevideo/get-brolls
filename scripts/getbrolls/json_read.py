@@ -43,7 +43,7 @@ class JsonReadError(ValueError):
     """Documento JSON persistido recusado; `reason` é um dos `REASONS`."""
 
     def __init__(self, reason: str) -> None:
-        super().__init__(f"JSON recusado ({reason}).")
+        super().__init__(f"JSON refused ({reason}).")
         self.reason = reason
 
 

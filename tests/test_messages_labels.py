@@ -117,9 +117,9 @@ class ClientFolderTests(LabelCase):
         (base / "sub").mkdir()
         (base / "sub" / "assets").symlink_to(other, target_is_directory=True)
         for slug, tail in (
-            ("arquivo", " existe e não é uma pasta."),
-            ("ligada", " é um link; o getbrolls não cria nada através de links."),
-            ("sub", " é um link; o getbrolls não cria nada através de links."),
+            ("arquivo", " exists and is not a folder."),
+            ("ligada", " is a link; getbrolls does not create anything through links."),
+            ("sub", " is a link; getbrolls does not create anything through links."),
         ):
             with self.subTest(slug=slug):
                 message = self.refusal(slug, str(base))
@@ -141,7 +141,7 @@ class DeliveryTests(LabelCase):
         self.assertEqual(1, len(warnings), warnings)
         self.assertTrue(
             warnings[0].startswith(
-                "Não consegui deixar <project>/entrega/01_abertura/clip.mp4 somente-leitura (Permission denied)"
+                "Could not make <project>/entrega/01_abertura/clip.mp4 read-only (Permission denied)"
             ),
             warnings,
         )
@@ -156,7 +156,7 @@ class DeliveryTests(LabelCase):
             warnings = self.warnings_of(delivery_files, lambda: delivery_files._writable(path, shown=final))
         self.assertTrue(
             warnings[0].startswith(
-                "Não consegui deixar a cópia <project>/entrega/01_abertura/clip.mp4 editável (Permission denied)"
+                "Could not make the copy <project>/entrega/01_abertura/clip.mp4 editable (Permission denied)"
             ),
             warnings,
         )
@@ -172,7 +172,7 @@ class DeliveryTests(LabelCase):
                 src,
             ),
             "edited": lambda: (_ for _ in ()).throw(delivery_files._edited(dest)),
-            "make_room": lambda: delivery._make_room(dest, "o clipe novo"),
+            "make_room": lambda: delivery._make_room(dest, "the new clip"),
         }
         with patch.object(delivery_sweep, "thaw_unlink", side_effect=denied(dest)):
             for name, call in cases.items():
@@ -202,7 +202,7 @@ class DeliveryTests(LabelCase):
             self.assertRaises(OSError) as ctx,
         ):
             delivery.link_or_copy(src, dest)
-        self.assertIn("<project>/brolls/clips/clip.mp4 para <project>/entrega/01_abertura/clip.mp4", str(ctx.exception))
+        self.assertIn("<project>/brolls/clips/clip.mp4 to <project>/entrega/01_abertura/clip.mp4", str(ctx.exception))
         self.assert_no_machine_path(str(ctx.exception))
 
     def test_sweep_warnings_are_named_under_the_project(self):
@@ -214,7 +214,7 @@ class DeliveryTests(LabelCase):
             delivery_sweep._restore_mode(src, 0o444)
         message = warn.call_args.args[1]
         self.assertTrue(
-            message.startswith("Não consegui devolver o modo somente-leitura de <project>/brolls/clips/clip.mp4 ("),
+            message.startswith("Could not make <project>/brolls/clips/clip.mp4 read-only again ("),
             message,
         )
         self.assert_no_machine_path(message)
@@ -228,7 +228,7 @@ class CommandsTests(LabelCase):
 
     def test_review_and_deliver_lines_name_the_project_files_by_label(self):
         line = commands.with_summary("review", {"review": str(self.project / "brolls" / "review.html")})
-        self.assertEqual({"line": "Gerei o Storyboard em <project>/brolls/review.html."}, line["summary"])
+        self.assertEqual({"line": "Generated the Storyboard in <project>/brolls/review.html."}, line["summary"])
 
     def test_queue_with_unreadable_rules_keeps_only_the_reason(self):
         args = argparse.Namespace(project=str(self.project))
@@ -237,7 +237,7 @@ class CommandsTests(LabelCase):
             patch.object(commands, "queue_execute", return_value={}),
         ):
             warnings = self.warnings_of(lambda: commands._execute_status_or_queue("queue", args))
-        self.assertEqual(["RULES.md ignorado para o ritmo: Permission denied"], warnings)
+        self.assertEqual(["RULES.md was ignored for the pacing: Permission denied"], warnings)
 
     def test_a_search_miss_that_cannot_be_learned_keeps_only_the_reason(self):
         ctx = SimpleNamespace(dry_run=False, args=SimpleNamespace(project=None))
@@ -253,7 +253,7 @@ class CommandsTests(LabelCase):
         ledger = SimpleNamespace(data={"items": []})
         with patch.object(delivery, "build_delivery", side_effect=denied(self.project / "entrega" / "x")):
             warnings = self.warnings_of(lambda: commands._execute_verify(args, None, ledger))
-        self.assertEqual(["Os arquivos estão íntegros, mas não consegui refazer entrega/: Permission denied"], warnings)
+        self.assertEqual(["The files are intact, but entrega/ could not be rebuilt: Permission denied"], warnings)
 
     def test_a_reference_poster_that_fails_keeps_only_the_reason(self):
         local = self.file("media/clip.mp4")
@@ -261,13 +261,13 @@ class CommandsTests(LabelCase):
         candidate = {"id": "local:abc", "preview": {}, "local_path": str(local)}
         with patch("getbrolls.media.image_preview", side_effect=denied(local)):
             warnings = self.warnings_of(lambda: fetch_commands.reference_poster(ledger, candidate), fetch_commands)
-        self.assertEqual(["Não consegui montar o cartaz estático desta referência (Permission denied)."], warnings)
+        self.assertEqual(["Could not make the still poster of this reference (Permission denied)."], warnings)
 
     def test_status_of_a_missing_project_echoes_the_folder_as_typed(self):
         typed = str(self.tmp / "link-que-nao-existe" / "v3")
         with self.assertRaises(ValueError) as ctx:
             commands._execute_status_or_queue("status", argparse.Namespace(project=typed))
-        self.assertEqual(f"Projeto não encontrado em {typed}; nenhum arquivo foi criado.", str(ctx.exception))
+        self.assertEqual(f"Project not found at {typed}; no file was created.", str(ctx.exception))
 
 
 class LibraryTests(LabelCase):
@@ -279,9 +279,9 @@ class LibraryTests(LabelCase):
 
     def test_a_broken_or_foreign_index_is_named_under_gb_home(self):
         for text, expected in (
-            ("{", "$GB_HOME/library/index.json está com JSON inválido."),
-            ("[]", "$GB_HOME/library/index.json não é uma biblioteca da versão"),
-            ('{"schema_version": 99}', "$GB_HOME/library/index.json foi gravado por uma versão mais nova"),
+            ("{", "$GB_HOME/library/index.json is not valid JSON."),
+            ("[]", "$GB_HOME/library/index.json is not a library of version"),
+            ('{"schema_version": 99}', "$GB_HOME/library/index.json was written by a newer version"),
         ):
             self.index(text)
             with self.subTest(text=text), self.assertRaises(ValueError) as ctx:
@@ -299,16 +299,14 @@ class LibraryTests(LabelCase):
             library._locked(),
         ):
             pass
-        self.assertTrue(str(ctx.exception).startswith("$GB_HOME/library/index.lock está travado"), ctx.exception)
+        self.assertTrue(str(ctx.exception).startswith("$GB_HOME/library/index.lock has been locked"), ctx.exception)
 
     def test_hints_over_an_unreadable_index_warn_under_gb_home_with_the_reason_only(self):
         path = self.index("{")
         with patch("getbrolls.runtime.record_warning") as warn:
             self.assertEqual([], library.hints("foguete"))
         message = warn.call_args.args[1]
-        self.assertTrue(
-            message.startswith("Biblioteca de aprendizados ($GB_HOME/library/index.json) não pôde"), message
-        )
+        self.assertTrue(message.startswith("The learning library ($GB_HOME/library/index.json) could not"), message)
         self.assert_no_machine_path(message)
         self.assertTrue(path.exists())
 
@@ -318,13 +316,13 @@ class ProjectFileTests(LabelCase):
         (self.gbhome / "RULES.md").write_text("sem bloco json", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             rules.rules_layers(self.project)
-        self.assertTrue(str(ctx.exception).startswith("O RULES.md global ($GB_HOME/RULES.md) não pôde ser lido"))
+        self.assertTrue(str(ctx.exception).startswith("The global RULES.md ($GB_HOME/RULES.md) could not be read"))
         self.assert_no_machine_path(str(ctx.exception))
 
     def test_a_key_the_global_rules_cannot_set_is_named_under_gb_home(self):
         (self.gbhome / "RULES.md").write_text('```json\n{"copyright": {"x": 1}}\n```\n', encoding="utf-8")
         _, warnings = rules.rules_layers(self.project)
-        self.assertTrue(warnings[0].startswith('"copyright" do RULES.md global ($GB_HOME/RULES.md) foi ignorado'))
+        self.assertTrue(warnings[0].startswith('"copyright" in the global RULES.md ($GB_HOME/RULES.md) was ignored'))
         self.assert_no_machine_path(warnings[0])
 
     def test_a_broken_queue_is_named_under_the_project(self):
@@ -340,7 +338,7 @@ class ProjectFileTests(LabelCase):
         path = self.project / "ROTEIRO.md"
         path.mkdir()
         self.assertEqual(
-            "<project>/ROTEIRO.md é uma pasta, não um arquivo: renomeie a pasta e repita.", roteiro.path_problem(path)
+            "<project>/ROTEIRO.md is a folder, not a file: rename the folder and try again.", roteiro.path_problem(path)
         )
         path.rmdir()
         try:
@@ -348,7 +346,7 @@ class ProjectFileTests(LabelCase):
         except (OSError, NotImplementedError):
             self.skipTest("sem permissão para criar link simbólico")
         problem = roteiro.path_problem(path) or ""
-        self.assertTrue(problem.startswith("<project>/ROTEIRO.md é um link quebrado: aponta para "), problem)
+        self.assertTrue(problem.startswith("<project>/ROTEIRO.md is a broken link: it points to "), problem)
         self.assert_no_machine_path(problem)
 
     def test_a_brief_that_is_not_utf8_is_named_under_the_project(self):
@@ -356,14 +354,14 @@ class ProjectFileTests(LabelCase):
         with self.assertRaises(ValueError) as ctx:
             brief_source.read_utf8(path)
         self.assertEqual(
-            "<project>/BRIEF.md não está em UTF-8; salve o arquivo como UTF-8 e repita.", str(ctx.exception)
+            "<project>/BRIEF.md is not in UTF-8. Save the file as UTF-8 and try again.", str(ctx.exception)
         )
 
     def test_migrate_of_something_that_is_not_a_folder_echoes_it_as_typed(self):
         typed = str(self.file("arquivo.txt"))
         with self.assertRaises(ValueError) as ctx:
             migrate.run(argparse.Namespace(project=typed, action="plan", client=None))
-        self.assertEqual(f"{typed} não é uma pasta; aponte --project para a pasta do projeto.", str(ctx.exception))
+        self.assertEqual(f"{typed} is not a folder. Point --project to the project folder.", str(ctx.exception))
 
 
 class InstallationTests(LabelCase):
@@ -371,24 +369,22 @@ class InstallationTests(LabelCase):
         marketplace.state_path().write_text("{", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             marketplace.read_state()
-        self.assertTrue(str(ctx.exception).startswith("marketplaces.json inválido em $GB_HOME/marketplaces.json."))
+        self.assertTrue(str(ctx.exception).startswith("marketplaces.json is not valid at $GB_HOME/marketplaces.json."))
         marketplace.state_path().unlink()
         self.assertEqual("$GB_HOME/marketplaces.json", marketplace.listing()["state"])
         (self.gbhome / "marketplaces").mkdir()
         (self.gbhome / "marketplaces" / "fora").symlink_to(self.tmp, target_is_directory=True)
         with self.assertRaises(ValueError) as ctx:
             marketplace._write_cache("fora", b"{}")
-        self.assertTrue(str(ctx.exception).startswith("$GB_HOME/marketplaces/fora é um link"), ctx.exception)
+        self.assertTrue(str(ctx.exception).startswith("$GB_HOME/marketplaces/fora is a link"), ctx.exception)
 
     def test_a_plugin_that_is_not_there_is_looked_for_under_gb_home(self):
         with self.assertRaises(ValueError) as ctx:
             loader.find("sumido")
-        self.assertEqual(
-            "Plugin sumido não encontrado em $GB_HOME/plugins. Confira o nome da pasta.", str(ctx.exception)
-        )
+        self.assertEqual("Plugin sumido not found in $GB_HOME/plugins. Check the folder name.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             plugin_remove.remove("sumido", confirm=False)
-        self.assertEqual("Plugin sumido não encontrado em $GB_HOME/plugins nem em plugins.json.", str(ctx.exception))
+        self.assertEqual("Plugin sumido not found in $GB_HOME/plugins or in plugins.json.", str(ctx.exception))
 
     def test_a_swap_that_cannot_roll_back_names_both_folders_under_gb_home(self):
         folder = self.gbhome / "plugins" / "demo"
@@ -405,8 +401,8 @@ class InstallationTests(LabelCase):
         with patch.object(install.effects, "replace", side_effect=replace), self.assertRaises(ValueError) as ctx:
             install._swap_in("demo", folder, staging)
         message = str(ctx.exception)
-        self.assertIn("o conteúdo anterior pode estar em $GB_HOME/plugins/.old-", message)
-        self.assertIn("não em $GB_HOME/plugins/demo.", message)
+        self.assertIn("The previous content may be in $GB_HOME/plugins/.old-", message)
+        self.assertIn("not in $GB_HOME/plugins/demo.", message)
         self.assert_no_machine_path(message)
 
     def test_a_lock_file_that_is_a_link_is_named_under_gb_home(self):
@@ -414,7 +410,9 @@ class InstallationTests(LabelCase):
         lock.symlink_to(self.tmp / "alvo")
         with self.assertRaises(ValueError) as ctx, runtime.exclusive_lock(lock, "ocupado"):
             pass
-        self.assertEqual(".clients.lock em $GB_HOME é um link; apague o link e repita o comando.", str(ctx.exception))
+        self.assertEqual(
+            ".clients.lock in $GB_HOME is a link. Delete the link and run the command again.", str(ctx.exception)
+        )
 
     def test_an_ignored_env_gb_home_is_named_under_gb_home(self):
         env = self.gbhome / ".env"
@@ -429,7 +427,9 @@ class InstallationTests(LabelCase):
         ):
             env_loader.load_env_choice(choice, warn=True)
         messages = [args[1] for args, _ in warn.call_args_list]
-        self.assertTrue(any(m.startswith("GB_HOME do .env ($GB_HOME/.env) foi ignorado") for m in messages), messages)
+        self.assertTrue(
+            any(m.startswith("GB_HOME from the .env ($GB_HOME/.env) was ignored") for m in messages), messages
+        )
 
 
 class InitTests(LabelCase):
@@ -439,13 +439,17 @@ class InitTests(LabelCase):
         args = argparse.Namespace(project=typed, client=None, recipe=None, tema=None, canvas=None, fps=None)
         with self.assertRaises(ValueError) as ctx:
             project_init.run(args)
-        self.assertEqual(f"project.json já existe em {typed}; este projeto já foi criado.", str(ctx.exception))
+        self.assertEqual(
+            f"project.json already exists in {typed}; this project was already created.", str(ctx.exception)
+        )
 
     def test_init_recipe_over_an_existing_project_names_it_by_label(self):
         (self.project / "ROTEIRO.md").write_text("x", encoding="utf-8")
         with self.assertRaises(ValueError) as ctx:
             recipe_init.plan_instance(self.project, "reels@1", "acme", "Tema")
-        self.assertEqual("ROTEIRO.md já existe em <project>; init --recipe não sobrescreve nada.", str(ctx.exception))
+        self.assertEqual(
+            "ROTEIRO.md already exists in <project>; init --recipe does not overwrite anything.", str(ctx.exception)
+        )
 
 
 class CliAndServerTests(LabelCase):
@@ -453,12 +457,12 @@ class CliAndServerTests(LabelCase):
         env = self.gbhome / ".env"
         error = cli.EnvReadError(errno.EACCES, "Permission denied", str(env))
         self.assertEqual(
-            "Não consegui ler $GB_HOME/.env (Permission denied). Confira as permissões do arquivo e repita.",
+            "Could not read $GB_HOME/.env (Permission denied). Check the permissions of the file and try again.",
             cli.io_error_message(error),
         )
         other = denied(self.project / "brolls")
         self.assertEqual(
-            "Não consegui acessar <project>/brolls (sem permissão). Confira as permissões e repita.",
+            "Could not access <project>/brolls (permission denied). Check the permissions and try again.",
             cli.io_error_message(other),
         )
 
@@ -474,7 +478,7 @@ class CliAndServerTests(LabelCase):
         ):
             with self.subTest(shown=shown):
                 self.assertEqual(
-                    f"Não consegui acessar {shown} (sem permissão). Confira as permissões e repita.",
+                    f"Could not access {shown} (permission denied). Check the permissions and try again.",
                     cli.io_error_message(denied(filename)),
                 )
         # Above what the person typed, or outside it: the label, as for any other file.
@@ -486,7 +490,7 @@ class CliAndServerTests(LabelCase):
         runtime._classify_audited_error(event, denied(self.tmp / "travada" / "proj" / "brolls"), None)
         shown = Path("travada/proj", "brolls")
         self.assertEqual(
-            f"Não consegui acessar {shown} (sem permissão). Confira as permissões e repita.", event["message"]
+            f"Could not access {shown} (permission denied). Check the permissions and try again.", event["message"]
         )
 
     def test_the_readers_unreadable_error_keeps_its_own_message_in_a_command_error(self):
@@ -498,8 +502,8 @@ class CliAndServerTests(LabelCase):
         )
         self.assertEqual("IO_ERROR", event["error_code"])
         self.assertIn("proj/x.txt", event["message"])
-        self.assertIn("confira a permissão da pasta", event["message"])
-        self.assertNotIn("Erro de E/S", event["message"])
+        self.assertIn("check the permissions of the folder", event["message"])
+        self.assertNotIn("I/O error", event["message"])
         # Any other OSError with an errno keeps the generic sentence.
         plain = {}
         runtime._classify_audited_error(plain, PermissionError(errno.EACCES, "Permission denied"), None)
@@ -511,8 +515,8 @@ class CliAndServerTests(LabelCase):
         labels.note_typed_project(typed, typed)
         self.addCleanup(labels.forget_typed_project)
         event = {}
-        runtime._classify_audited_error(event, ValueError(f"Projeto não encontrado em {typed}; nada criado."), None)
-        self.assertEqual(f"Projeto não encontrado em {typed}; nada criado.", event["message"])
+        runtime._classify_audited_error(event, ValueError(f"Project not found at {typed}; nothing created."), None)
+        self.assertEqual(f"Project not found at {typed}; nothing created.", event["message"])
         # Only the whole typed path: a sibling or a file inside it goes by its label.
         for other in (typed + "2/x", typed + "/brolls/x.json"):
             with self.subTest(other=other):
@@ -532,7 +536,7 @@ class CliAndServerTests(LabelCase):
             with self.subTest(argv=argv):
                 error = run_cli(*argv, "--project", "~/travada/proj", expect=1, env=env)
                 # Before the command (`.env`, profile) or inside it (`audited`): either way, as typed.
-                as_typed = r"(^Não consegui acessar |Permission denied: ')~/travada(/proj\S*)?[ ']"
+                as_typed = r"(^Could not access |Permission denied: ')~/travada(/proj\S*)?[ ']"
                 self.assertRegex(error["error"], as_typed)
                 self.assert_no_machine_path(error["error"])
         # The error goes to `$GB_HOME/diagnostics.jsonl`, as always; the key of the hashes is not created.
@@ -541,9 +545,9 @@ class CliAndServerTests(LabelCase):
     def test_a_project_typed_with_tilde_comes_back_with_tilde(self):
         env = {"HOME": str(self.tmp / "pessoa"), "USERPROFILE": str(self.tmp / "pessoa"), "GB_HOME": str(self.gbhome)}
         cases = (
-            (("status", "--project", "~/sem-projeto-gb"), "Projeto não encontrado em ~/sem-projeto-gb;"),
-            (("review", "--project", "~/sem-projeto-gb"), "Projeto não encontrado em ~/sem-projeto-gb (a pasta"),
-            (("migrate", "--action", "plan", "--project", "~/sem-projeto-gb"), "~/sem-projeto-gb não é uma pasta"),
+            (("status", "--project", "~/sem-projeto-gb"), "Project not found at ~/sem-projeto-gb;"),
+            (("review", "--project", "~/sem-projeto-gb"), "Project not found at ~/sem-projeto-gb (the folder"),
+            (("migrate", "--action", "plan", "--project", "~/sem-projeto-gb"), "~/sem-projeto-gb is not a folder"),
         )
         for argv, expected in cases:
             with self.subTest(argv=argv):
@@ -553,7 +557,7 @@ class CliAndServerTests(LabelCase):
         (self.tmp / "pessoa" / "novo").mkdir(parents=True)
         (self.tmp / "pessoa" / "novo" / "project.json").write_text("{}", encoding="utf-8")
         error = run_cli("init", "--project", "~/novo", expect=1, env=env)
-        self.assertEqual("project.json já existe em ~/novo; este projeto já foi criado.", error["error"])
+        self.assertEqual("project.json already exists in ~/novo; this project was already created.", error["error"])
 
     @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "chmod 000 POSIX, sem root")
     def test_an_env_file_the_person_typed_comes_back_as_typed(self):
@@ -569,25 +573,25 @@ class CliAndServerTests(LabelCase):
             with self.subTest(argv=argv):
                 error = run_cli(*argv, expect=1, env={**env, **extra})
                 self.assertEqual(
-                    f"Não consegui ler {locked} (Permission denied). Confira as permissões do arquivo e repita.",
+                    f"Could not read {locked} (Permission denied). Check the permissions of the file and try again.",
                     error["error"],
                 )
         latin = self.tmp / "latin.env"
         latin.write_bytes("GB_LOG_LEVEL=INFO # café\n".encode("utf-16"))
         error = run_cli("providers", expect=2, env={**env, "GB_ENV_FILE": str(latin)})
-        self.assertEqual(f".env: {latin} não está em UTF-8. Salve o arquivo como UTF-8 e repita.", error["error"])
+        self.assertEqual(f".env: {latin} is not in UTF-8. Save the file as UTF-8 and try again.", error["error"])
 
     def test_a_stage_on_a_missing_project_echoes_it_as_typed(self):
         typed = str(self.tmp / "link-que-nao-existe" / "v3")
         with self.assertRaises(ValueError) as ctx:
             runtime._refuse_missing_project(typed)
-        self.assertTrue(str(ctx.exception).startswith(f"Projeto não encontrado em {typed} (a pasta não existe)"))
+        self.assertTrue(str(ctx.exception).startswith(f"Project not found at {typed} (the folder does not exist)"))
 
     def test_serve_without_a_storyboard_names_it_by_label(self):
         with self.assertRaises(ValueError) as ctx:
             serve.start_background(self.project, port=0)
         self.assertEqual(
-            "Storyboard não encontrado em <project>/brolls/review.html. Gere-o antes com o comando `review`.",
+            "Storyboard not found at <project>/brolls/review.html. Generate it first with the `review` command.",
             str(ctx.exception),
         )
 
@@ -601,7 +605,7 @@ class CliAndServerTests(LabelCase):
         with self.assertRaises(http.ProviderError) as ctx:
             http._download_write_body(io.BytesIO(b"abc"), Full(), target, 10, ValueError)
         self.assertEqual(
-            f"Falha ao gravar arquivo (errno {errno.ENOSPC}): <project>/brolls/previews/x.mp4", str(ctx.exception)
+            f"Could not write the file (errno {errno.ENOSPC}): <project>/brolls/previews/x.mp4", str(ctx.exception)
         )
 
     def test_a_project_file_that_does_not_read_is_a_layout_problem_without_its_path(self):

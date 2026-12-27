@@ -123,7 +123,7 @@ class LocalFileHardeningTests(LoaderTestCase):
             self.assertRaises(ProviderError) as caught,
         ):
             self.api().local_file(self.root / "praia.mp4")
-        self.assertIn("teto", str(caught.exception))
+        self.assertIn("over the limit", str(caught.exception))
         self.assertEqual([], list(self.work.iterdir()))
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO é POSIX")
@@ -151,7 +151,7 @@ class DigestLimitTests(LoaderTestCase):
         with patch.object(plugin_digest, "DIGEST_MAX_FILE_BYTES", 16):
             rows = {row["id"]: row for row in loader.inventory()}
             self.assertEqual("suspended", rows["demo"]["status"])
-            self.assertIn("teto", rows["demo"]["reason"])
+            self.assertIn("over the limit of 16 bytes", rows["demo"]["reason"])
             reg = get_registry()
         self.assertIn("youtube", reg.provider_names())
         self.assertNotIn("demo", reg.provider_names())
@@ -164,7 +164,7 @@ class DigestLimitTests(LoaderTestCase):
         with patch.object(plugin_digest, "DIGEST_MAX_TOTAL_BYTES", 100):
             rows = {row["id"]: row for row in loader.inventory()}
         self.assertEqual("suspended", rows["demo"]["status"])
-        self.assertIn("teto de 100 bytes", rows["demo"]["reason"])
+        self.assertIn("over the limit of 100 bytes", rows["demo"]["reason"])
         with patch.object(plugin_digest, "DIGEST_MAX_TOTAL_BYTES", 100), self.assertRaises(ValueError):
             loader.enable("demo", confirm=True)
 

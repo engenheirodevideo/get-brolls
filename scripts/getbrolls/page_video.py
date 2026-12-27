@@ -77,25 +77,25 @@ _DECOY = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 DECOY_NOTICE = (
-    "O player embutido desta página dá sinal de proteção anti-download, que pode entregar um vídeo alternativo "
-    "no lugar do original. Compare a prévia com o vídeo da página antes de aprovar."
+    "The player embedded in this page shows a sign of anti-download protection, which can deliver a different "
+    "video in place of the original. Compare the preview with the video on the page before you approve."
 )
 
 GUESSED_NOTICE = (
-    "O player desta página foi achado só pelo nome do arquivo do script, sem elemento de player nem pasta de "
-    "player no caminho: o link pode ser de exemplo de uma biblioteca, e não o vídeo da página. Compare a "
-    "prévia com o vídeo da página antes de aprovar."
+    "The player of this page was found only by the file name of the script, with no player element and no "
+    "player folder in the path: the link may be an example from a code library, and not the video of the page. "
+    "Compare the preview with the video on the page before you approve."
 )
 
 DIRECT_LINK_HINT = (
-    "Se a página mostra um vídeo, passe o link direto dele (.m3u8 ou .mp4) no lugar da página: no navegador, "
-    "abra DevTools > Network, filtre por m3u8 (ou mp4), dê play e copie a URL da requisição. Sem vídeo na "
-    "página, use a busca de um banco (`search --provider FONTE`) ou o original local."
+    "If the page shows a video, give its direct link (.m3u8 or .mp4) in place of the page: in the browser, "
+    "open DevTools > Network, filter by m3u8 (or mp4), press play and copy the URL of the request. If the page "
+    "has no video, use the search of a stock library (`search --provider SOURCE`) or the local original."
 )
-UNSUPPORTED = "Fonte de URL não suportada"
+UNSUPPORTED = "Unsupported URL source"
 DRM_REFUSAL = (
-    "Este vídeo usa DRM de navegador (Widevine, FairPlay ou PlayReady), e o getbrolls não contorna DRM. "
-    "Peça o arquivo original a quem publicou e importe com `resolve --file`, ou escolha outra fonte."
+    "This video uses browser DRM (Widevine, FairPlay or PlayReady), and getbrolls does not get around DRM. "
+    "Ask whoever published it for the original file and import it with `resolve --file`, or choose another source."
 )
 
 
@@ -261,14 +261,14 @@ def find(page_url, source_for_host=None):
         raise _refuse(
             host,
             "page_unreadable",
-            f"{UNSUPPORTED}: não consegui ler a página ({error}). {DIRECT_LINK_HINT}",
+            f"{UNSUPPORTED}: could not read the page ({error}). {DIRECT_LINK_HINT}",
             route_hint.page_unreadable(),
         ) from None
     element, player = _pick_player(html)
     if player is None:
         logs.event(_log, logging.INFO, "page_video", host=host, result="none", reason="no_player")
         raise RouteRefusal(
-            f"{UNSUPPORTED}: a página não traz um player que o getbrolls saiba ler. {DIRECT_LINK_HINT}",
+            f"{UNSUPPORTED}: the page has no player that getbrolls can read. {DIRECT_LINK_HINT}",
             suggested_route=route_hint.for_page(final_url, html, element, source_for_host),
         )
     player_url, player_id = player
@@ -279,7 +279,7 @@ def find(page_url, source_for_host=None):
         raise _refuse(
             host,
             "player_unreadable",
-            f"{UNSUPPORTED}: achei um player embutido na página, mas não consegui ler o script dele ({error}). "
+            f"{UNSUPPORTED}: found a player embedded in the page, but could not read its script ({error}). "
             + DIRECT_LINK_HINT,
             route_hint.for_page(final_url, html, True, source_for_host),
         ) from None
@@ -288,8 +288,8 @@ def find(page_url, source_for_host=None):
         raise _refuse(
             host,
             "no_media",
-            f"{UNSUPPORTED}: achei um player embutido na página, mas o endereço do vídeo não está no script "
-            f"público dele. {DIRECT_LINK_HINT}",
+            f"{UNSUPPORTED}: found a player embedded in the page, but the address of the video is not in its "
+            f"public script. {DIRECT_LINK_HINT}",
             route_hint.for_page(final_url, html, True, source_for_host),
         )
     video = _page_video(videos[0], final_url, player_js, player_id, guessed)

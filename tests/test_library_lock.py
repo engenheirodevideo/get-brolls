@@ -267,13 +267,13 @@ class IndexReadRefusalTests(LibraryBase):
         for name, raw in self.HOSTILE:
             with self.subTest(case=name):
                 path = self._write(raw)
-                with self.assertRaisesRegex(ValueError, "está com JSON inválido"):
+                with self.assertRaisesRegex(ValueError, "is not valid JSON"):
                     library.load_index()
                 self.assertEqual(raw, path.read_bytes())
 
     def test_a_too_large_index_is_refused_without_reading_it_whole(self):
         path = self._write(b"[" + b" " * 64 + b"]")
-        with patch.object(library.json_read, "MAX_BYTES", 32), self.assertRaisesRegex(ValueError, "JSON inválido"):
+        with patch.object(library.json_read, "MAX_BYTES", 32), self.assertRaisesRegex(ValueError, "not valid JSON"):
             library.load_index()
         self.assertTrue(path.exists())
 

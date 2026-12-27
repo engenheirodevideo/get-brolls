@@ -110,7 +110,7 @@ class LoadIntegrityTests(unittest.TestCase):
             }
             data = {"schema_version": 1, "items": [item, dict(item)], "providers": {}}
             path = self._write(tmp, data)
-            with self.assertRaisesRegex(ValueError, "id duplicado"):
+            with self.assertRaisesRegex(ValueError, "duplicate id"):
                 queue.load(path)
 
     def test_active_item_without_started_at_is_rejected(self):
@@ -126,7 +126,7 @@ class LoadIntegrityTests(unittest.TestCase):
                 "reason": None,
             }
             path = self._write(tmp, {"schema_version": 1, "items": [item], "providers": {}})
-            with self.assertRaisesRegex(ValueError, "sem started_at"):
+            with self.assertRaisesRegex(ValueError, "no started_at"):
                 queue.load(path)
 
     def test_more_than_one_active_item_per_provider_is_rejected(self):
@@ -146,7 +146,7 @@ class LoadIntegrityTests(unittest.TestCase):
 
             data = {"schema_version": 1, "items": [active("a"), active("b")], "providers": {}}
             path = self._write(tmp, data)
-            with self.assertRaisesRegex(ValueError, "mais de um item ativo"):
+            with self.assertRaisesRegex(ValueError, "more than one active item"):
                 queue.load(path)
 
     def test_done_item_without_finished_at_is_rejected(self):
@@ -162,16 +162,16 @@ class LoadIntegrityTests(unittest.TestCase):
                 "reason": None,
             }
             path = self._write(tmp, {"schema_version": 1, "items": [item], "providers": {}})
-            with self.assertRaisesRegex(ValueError, "sem finished_at"):
+            with self.assertRaisesRegex(ValueError, "no finished_at"):
                 queue.load(path)
 
     def test_schema_version_from_a_newer_script_gets_a_distinct_message(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._write(tmp, {"schema_version": 99, "items": [], "providers": {}})
-            with self.assertRaisesRegex(ValueError, "versão mais nova"):
+            with self.assertRaisesRegex(ValueError, "newer version"):
                 queue.load(path)
             older = self._write(tmp, {"schema_version": 0, "items": [], "providers": {}})
-            with self.assertRaisesRegex(ValueError, "incompatível"):
+            with self.assertRaisesRegex(ValueError, "not compatible"):
                 queue.load(older)
 
 
@@ -226,7 +226,7 @@ class MarkTerminalTransitionTests(unittest.TestCase):
         queue.mark(data, got["item"]["id"], "failed", reason="HTTP 429 Too Many Requests", at=T0)
         strikes_before = data["providers"]["instagram"]["cooldown_strikes"]
         self.assertEqual(1, strikes_before)
-        with self.assertRaisesRegex(ValueError, "estado final"):
+        with self.assertRaisesRegex(ValueError, "final state"):
             queue.mark(data, got["item"]["id"], "done", at=T0)
         self.assertEqual(strikes_before, data["providers"]["instagram"]["cooldown_strikes"])
         self.assertEqual("failed", got["item"]["status"])
@@ -342,7 +342,7 @@ class MultiProviderClaimNextTests(unittest.TestCase):
 
 
 class CorruptedTimestampPropagatesTests(unittest.TestCase):
-    """Achado 32: timestamp corrompido vira erro de fila, não "permitido agora" silencioso."""
+    """Achado 32: timestamp corrompido vira erro de fila, não "allowed now" silencioso."""
 
     def test_report_raises_instead_of_masking_the_hold(self):
         data = queue.empty_state()
@@ -353,7 +353,7 @@ class CorruptedTimestampPropagatesTests(unittest.TestCase):
             "cooldown_until": "not-a-timestamp",
             "cooldown_strikes": 1,
         }
-        with self.assertRaisesRegex(ValueError, "timestamp corrompido"):
+        with self.assertRaisesRegex(ValueError, "corrupted timestamp"):
             queue.report(data, at=T0)
 
     def test_hint_returns_an_error_instead_of_claiming_allowed_now(self):
@@ -371,7 +371,7 @@ class CorruptedTimestampPropagatesTests(unittest.TestCase):
             result = queue.hint(tmp)
             assert result is not None
             self.assertIn("error", result)
-            self.assertNotIn("permitido agora", (result.get("line") or ""))
+            self.assertNotIn("allowed now", (result.get("line") or ""))
 
 
 class Schema99StatusStaysExit0Tests(unittest.TestCase):
@@ -394,7 +394,7 @@ class Schema99StatusStaysExit0Tests(unittest.TestCase):
             self.assertEqual(0, done.returncode, done.stderr)
             payload = json.loads(done.stdout)
             self.assertIn("error", payload["queue"])
-            self.assertIn("Fila indisponível", payload["summary"]["line"])
+            self.assertIn("The queue is not available", payload["summary"]["line"])
             self.assertEqual(before, (path.stat().st_mtime_ns, path.read_bytes()))
 
 
@@ -423,7 +423,7 @@ class HintMinOverFreeProvidersTests(unittest.TestCase):
             queue.save(path, data)
             result = queue.hint(tmp)
             assert result is not None
-            self.assertIn("agora", result["line"])
+            self.assertIn("allowed now", result["line"])
 
     def test_uses_min_not_max_when_both_pending_providers_are_blocked(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -621,7 +621,7 @@ class MalformedShapesAreInvalidEverywhereTests(unittest.TestCase):
             with self.subTest(key=key), tempfile.TemporaryDirectory() as tmp:
                 item = {**pending_item(), key: "2026-09-17T12:00:00"}
                 path = self.project_with(tmp, {}, [item])
-                with self.assertRaisesRegex(ValueError, "fuso"):
+                with self.assertRaisesRegex(ValueError, "no time zone"):
                     queue.load(path)
 
     def test_a_null_provider_state_and_aware_timestamps_still_load(self):

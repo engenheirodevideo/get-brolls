@@ -128,9 +128,9 @@ class InUseTests(_SetupCase):
         self.assertEqual("failed", self.venv_entry(result)["status"])
         step = _step(result, "ytdlp")
         self.assertIs(False, step["ok"], step)
-        self.assertIn("rede", step["note"])
+        self.assertIn("network", step["note"])
         self.assertIs(False, result["ready"])
-        self.assertNotIn("Runtime pronto", result["summary"]["line"])
+        self.assertNotIn("Runtime ready", result["summary"]["line"])
         self.assertEqual(4, cli.result_exit("setup", result))
 
     def test_a_global_yt_dlp_without_a_managed_venv_is_visible_as_path(self):
@@ -157,7 +157,7 @@ class InUseTests(_SetupCase):
             result = self.install()
         self.assertIs(False, _step(result, "playwright")["ok"])
         self.assertIs(False, result["ready"])
-        self.assertFalse(result["summary"]["line"].startswith("Runtime pronto"), result["summary"]["line"])
+        self.assertFalse(result["summary"]["line"].startswith("Runtime ready"), result["summary"]["line"])
         self.assertIn("playwright: failed", result["summary"]["line"])
 
 
@@ -207,7 +207,7 @@ class UpgradeReportingTests(_SetupCase):
         result = self.install(upgrade="ytdlp")
         upgrade = result["upgrade"]
         self.assertEqual("failed", upgrade["status"])
-        self.assertNotIn("foi refeita", upgrade["error"])
+        self.assertNotIn("was rebuilt", upgrade["error"])
         self.assertIn("setup", upgrade["error"])
         self.assertEqual("failed", self.venv_entry(result)["status"])
         self.assertFalse(self.venv().exists())
@@ -221,10 +221,10 @@ class UpgradeReportingTests(_SetupCase):
         with patch.object(bootstrap, "_resolved", return_value=self.everything()):
             result = self.install(upgrade="ytdlp")
         self.assertEqual("failed", result["upgrade"]["status"])
-        self.assertIn("fixada", result["upgrade"]["error"])
+        self.assertIn("pinned version", result["upgrade"]["error"])
         self.assertIs(True, result["ready"])
         self.assertEqual(1, cli.result_exit("setup", result))
-        self.assertFalse(result["summary"]["line"].startswith("Runtime pronto"))
+        self.assertFalse(result["summary"]["line"].startswith("Runtime ready"))
 
     def test_unchanged_version_is_not_upgraded(self):
         self.install()
@@ -357,7 +357,7 @@ class CheckAgreesWithSetupTests(_SetupCase):
         with patch.object(venv_check, "installed_versions", return_value={}):
             checked = bootstrap.check()
         self.assertFalse(checked["ready"])
-        self.assertIn("yt-dlp-ejs ausente", _step(checked, "ytdlp")["note"])
+        self.assertIn("yt-dlp-ejs missing", _step(checked, "ytdlp")["note"])
 
     def test_marker_left_at_building(self):
         self.install()
@@ -388,7 +388,7 @@ class ClassifyPipTests(unittest.TestCase):
             "INFO: Ignored versions that require a different python version: 2.0 Requires-Python >=3.14",
             "ERROR: No matching distribution found for yt-dlp==2026.8.19",
         )
-        self.assertTrue(message.startswith("Falha ao instalar as dependências Python: seu Python"))
+        self.assertTrue(message.startswith("Could not install the Python dependencies: your Python is"))
 
     def test_no_matching_distribution_with_a_python_tag_hint(self):
         message = self.classify(
@@ -396,11 +396,11 @@ class ClassifyPipTests(unittest.TestCase):
             "ERROR: No matching distribution found for wheel==1",
             "  (no wheel for tag cp315-cp315-macosx_14_0_arm64)",
         )
-        self.assertIn("seu Python", message)
+        self.assertIn("your Python is", message)
 
     def test_no_matching_distribution_alone_is_not_blamed_on_python(self):
         message = self.classify("ERROR: No matching distribution found for yt-dlp==0.0.0")
-        self.assertNotIn("seu Python", message)
+        self.assertNotIn("your Python is", message)
 
     def test_resolution_conflict_has_its_own_message(self):
         message = self.classify(

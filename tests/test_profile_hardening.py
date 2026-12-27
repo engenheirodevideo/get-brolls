@@ -58,7 +58,7 @@ class ProfileHomeGuardTests(ProfileCliCase):
         dotenv.chmod(0o666)
         done = self.run_cli("status", "--project", self.project(), env=env)
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)
-        self.assertIn("gravável por outros", done.stderr)
+        self.assertIn("can be written by other users", done.stderr)
 
     def test_symlinked_env_in_the_profile_home_is_refused(self):
         home, env = self.trusted_home()

@@ -206,7 +206,7 @@ class SealTests(RecipeCase):
             tuple(gancho[key] for key in ("id", "title", "layout", "role", "layout_id")),
         )
         self.assertNotIn("base_scene", gancho)
-        self.assertEqual(['[LETTERING: "{texto}" | titulo-grande]', "[SFX: whoosh]"], gancho["layers"])
+        self.assertEqual(['[LETTERING: "{text}" | titulo-grande]', "[SFX: whoosh]"], gancho["layers"])
         self.assertEqual(("[FULL: logo]", ["[MUSICA: tema]"]), (marca["layout"], marca["layers"]))
         provenance = doc["provenance"]
         self.assertEqual({"kind": "project", "foreign": False}, provenance["from"])
@@ -240,7 +240,7 @@ class SealTests(RecipeCase):
         result, warnings = self.sealed_with_warnings()
         self.assertFalse(result["licences_transferred"])
         messages = [row["message"] for row in warnings if row["code"] == "RECIPE_FREEZE"]
-        self.assertIn('musica "tema" não foi achado: a receita não leva esse componente.', messages)
+        self.assertIn('musica "tema" was not found: the recipe does not carry this component.', messages)
 
     def test_interrupted_seal_leaves_no_staging_and_no_version(self):
         with patch.object(recipes.os, "rename", side_effect=OSError("disco cheio")), self.assertRaises(OSError):
@@ -257,7 +257,7 @@ class SealTests(RecipeCase):
 
     def test_bad_slug_is_refused(self):
         for bad in ("Reels", "../x", "a/b", "a%2Fb", "a.b", ""):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^The reference .* is not valid"):
                 self.seal(slug=bad)
         recipes_dir = self.client / "recipes"
         self.assertFalse(recipes_dir.exists() and any(recipes_dir.iterdir()))
@@ -266,7 +266,7 @@ class SealTests(RecipeCase):
         with self.assertRaisesRegex(ValueError, "ghost"):
             self.seal(client="ghost")
         clients.remove(OWNER)
-        with self.assertRaisesRegex(ValueError, "não está registrado"):
+        with self.assertRaisesRegex(ValueError, "is not registered"):
             self.seal()
         self.assertFalse(self.slug_dir().exists())
 
@@ -284,7 +284,7 @@ class SealTests(RecipeCase):
 
     def test_ambiguous_component_is_refused(self):
         self.put(self.project / "assets" / "sfx", "whoosh.mp3", b"mp3")
-        with self.assertRaisesRegex(ValueError, "ambíguo"):
+        with self.assertRaisesRegex(ValueError, "is ambiguous"):
             self.seal()
         self.assertFalse(self.slug_dir().exists())
 
@@ -309,7 +309,7 @@ class SealTests(RecipeCase):
 
     def test_the_summary_hint_creates_the_project_by_client_and_slug(self):
         line = self.seal()["summary"]["line"]
-        self.assertIn(f"init --client {OWNER} --recipe reels-split@1 --slug SLUG_DO_PROJETO --tema TEMA", line)
+        self.assertIn(f"init --client {OWNER} --recipe reels-split@1 --slug PROJECT_SLUG --tema TOPIC", line)
 
 
 class ShowAndListTests(RecipeCase):
@@ -419,7 +419,7 @@ class ShowAndListTests(RecipeCase):
                 rewrite_components(folder, lambda doc, bad=bad, kind=kind: doc["items"][0].update(file=bad, kind=kind))
                 shown = recipes.show(REF)
                 self.assertFalse(shown["intact"])
-                self.assertTrue(any("inseguro" in p or "schema" in p for p in shown["problems"]), shown["problems"])
+                self.assertTrue(any("is not safe" in p or "schema" in p for p in shown["problems"]), shown["problems"])
         with self.assertRaises(ValueError):
             recipes.safe_relative("assets/musica/x.wav", kind="sfx")
         self.assertEqual(("assets", "sfx", "x.wav"), recipes.safe_relative("assets/sfx/x.wav", kind="sfx"))
@@ -436,7 +436,7 @@ class ShowAndListTests(RecipeCase):
         self.seal()
         path = self.writable(self.slug_dir() / "1" / recipes.COMPONENTS_FILE)
         path.write_text(path.read_text(encoding="utf-8").replace(f'"{OWNER}"', f'"{OWNER}" '), encoding="utf-8")
-        self.assertIn("components.json mudou", " ".join(recipes.show(REF)["problems"]))
+        self.assertIn("components.json changed", " ".join(recipes.show(REF)["problems"]))
 
     def test_missing_and_extra_files_are_problems(self):
         self.seal()
@@ -446,7 +446,7 @@ class ShowAndListTests(RecipeCase):
         (folder / "assets" / "sfx" / "extra.wav").write_bytes(b"x")
         problems = " ".join(recipes.show(REF)["problems"])
         self.assertIn("assets/marca/logo.svg", problems)
-        self.assertIn("assets/sfx/extra.wav é um arquivo a mais", problems)
+        self.assertIn("assets/sfx/extra.wav is an extra file", problems)
 
     def test_traversal_in_a_component_file_is_refused_before_reading(self):
         self.seal()
@@ -457,14 +457,14 @@ class ShowAndListTests(RecipeCase):
                 rewrite_components(folder, lambda doc, bad=bad: doc["items"][1].update(file=bad))
                 shown = recipes.show(REF)
                 self.assertFalse(shown["intact"])
-                self.assertTrue(any("inseguro" in p or "schema" in p for p in shown["problems"]), shown["problems"])
+                self.assertTrue(any("is not safe" in p or "schema" in p for p in shown["problems"]), shown["problems"])
 
     def test_recipe_json_that_disagrees_with_its_folder_is_not_intact(self):
         self.seal()
         self.rewrite_recipe(lambda doc: doc.update(version=7, ref="cat:getbrolls/recipe/cliente-exemplo.reels-split@7"))
         shown = recipes.show(REF)
         self.assertFalse(shown["intact"])
-        self.assertIn("versão", " ".join(shown["problems"]))
+        self.assertIn("says version", " ".join(shown["problems"]))
 
     def test_broken_recipe_json_is_not_intact(self):
         self.seal()
@@ -484,9 +484,9 @@ class ShowAndListTests(RecipeCase):
 
     def test_unknown_or_bad_ref_is_a_clear_error(self):
         self.seal()
-        with self.assertRaisesRegex(ValueError, "não existe"):
+        with self.assertRaisesRegex(ValueError, "does not have the recipe cat:getbrolls/recipe/.*@9"):
             recipes.show("cliente-exemplo.reels-split@9")
-        with self.assertRaisesRegex(ValueError, "não tem a receita"):
+        with self.assertRaisesRegex(ValueError, "does not have the recipe"):
             recipes.show("cliente-exemplo.outra")
         for bad in (
             "cliente-exemplo.%2E%2E@1",
@@ -495,7 +495,7 @@ class ShowAndListTests(RecipeCase):
             "cat:hyperframes/recipe/x.y@1",
             "scene:c01",
         ):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^The reference .* is not valid"):
                 recipes.show(bad)
         with self.assertRaisesRegex(ValueError, "ghost"):
             recipes.show("ghost.reels-split@1")
@@ -505,9 +505,9 @@ class ShowAndListTests(RecipeCase):
         self.assertTrue(recipes.show("reels-split", owner=OWNER)["intact"])
         with self.assertRaises(UsageError):
             recipes.show("reels-split")
-        with self.assertRaisesRegex(ValueError, "é do cliente"):
+        with self.assertRaisesRegex(ValueError, "belongs to the client"):
             recipes.show("cliente-exemplo.reels-split", owner="outro")
-        with self.assertRaisesRegex(ValueError, "pasta de um cliente"):
+        with self.assertRaisesRegex(ValueError, "folder of a registered client"):
             recipes.show("pessoal.reels-split")
 
 

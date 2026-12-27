@@ -194,7 +194,7 @@ class PluginApiRouteTests(LoaderTestCase):
         manifest = {**ROUTE_MANIFEST, "contributes": {**ROUTE_MANIFEST["contributes"], "routes": ["alheia"]}}
         reg = self.load(manifest, code)
         self.assertEqual("failed", reg.plugins["demo"]["status"])
-        self.assertIn("começar por demo_", reg.plugins["demo"]["reason"])
+        self.assertIn("start with demo_", reg.plugins["demo"]["reason"])
 
     def test_capability_must_point_to_a_route_of_the_same_plugin(self):
         reg = self.load(code=route_code('"demo_outra"'))

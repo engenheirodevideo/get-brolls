@@ -251,15 +251,15 @@ class AnalysisAccess:
 
     def _project(self) -> Path:
         if self._root is None:
-            raise self._refuse("ctx.analysis precisa de --project.")
+            raise self._refuse("ctx.analysis needs --project.")
         return self._root
 
     def _can_write(self) -> Path:
         project = self._project()
         if not self.writable:
             raise self._refuse(
-                'gravar em analysis/ pede permissions.project_write com "analysis" no manifesto, aprovado '
-                f"no enable (plugins --action enable --id {self.plugin_id})."
+                'writing to analysis/ needs permissions.project_write with "analysis" in the manifest, approved when '
+                f"the plugin was enabled (plugins --action enable --id {self.plugin_id})."
             )
         return project
 
@@ -288,7 +288,7 @@ class AnalysisAccess:
         except ValueError as exc:
             raise self._refuse(str(exc)) from None
         if entry is None:
-            raise self._refuse(f"{rel} não está registrada em analysis/; rode analysis --action register --path {rel}.")
+            raise self._refuse(f"{rel} is not registered in analysis/; run analysis --action register --path {rel}.")
         return entry["media_id"]
 
     def read(self, media_id: str, name: str) -> dict | None:
@@ -328,7 +328,7 @@ class AnalysisAccess:
 
         project = self._can_write()
         if name == "media":
-            raise self._refuse("media.json é do core; grave os outros componentes (transcript, scenes...).")
+            raise self._refuse("media.json belongs to the core; write the other components (transcript, scenes...).")
         producer = {"tool": self.plugin_id, "model": model, "version": version}
         try:
             analysis.write_component(project, media_id, name, doc, producer=producer)

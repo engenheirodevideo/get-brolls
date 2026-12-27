@@ -43,7 +43,7 @@ class LockedProjectJourney(JourneyCase):
                 with self.subTest(command=command[0]):
                     error = self.gb(*command, expect=1)
                     self.assertEqual("LOCKED", error["error_code"])
-                    self.assertIn("Outro comando está usando este projeto", error["error"])
+                    self.assertIn("Another command is using this project", error["error"])
                     self.assertFalse(error["state_committed"])
             self.assertEqual(snapshot, self.ledger_bytes())
             self.assertEqual([], self.calls_made(), "nenhuma recusa chegou a pedir mídia à fonte")
@@ -54,7 +54,7 @@ class LockedProjectJourney(JourneyCase):
         with project_lock(self.project):
             status = self.gb("status")
         self.assertEqual(
-            2, len(next(r["items"] for r in status["summary"]["stages"] if r["stage"] == "candidatos encontrados"))
+            2, len(next(r["items"] for r in status["summary"]["stages"] if r["stage"] == "candidates found"))
         )
         self.assertEqual(snapshot, self.ledger_bytes())
 
@@ -91,7 +91,7 @@ class StoppedQueueJourney(JourneyCase):
         # Parada: nem o próximo item sai nem a fila sugere hora de voltar.
         refused = self.queue("next", expect=1)
         self.assertEqual("INVALID_DATA", refused["error_code"])
-        self.assertIn("--by NOME", refused["message"])
+        self.assertIn("--by NAME", refused["message"])
         self.assertNotIn("resume_at", str(refused))
         status = self.queue("status")
         stopped = status["providers"]["instagram"]["stopped"]
@@ -122,7 +122,7 @@ class StoppedQueueJourney(JourneyCase):
         self.queue("next", "--provider", "instagram", expect=1)
         self.assertEqual("tiktok:1234567890", self.queue("next")["item"]["id"])
         write_brief(self.project)
-        self.assertIn("Resumi o projeto", self.gb("status")["summary"]["line"])
+        self.assertIn("Summarized the project", self.gb("status")["summary"]["line"])
 
     def test_a_rate_limit_is_only_pacing_and_a_refusal_is_not(self):
         self.queue("add", "--provider", "instagram", REEL, REEL_2)
@@ -137,7 +137,7 @@ class StoppedQueueJourney(JourneyCase):
     def test_a_url_from_the_wrong_provider_is_refused_and_the_queue_stays_empty(self):
         error = self.queue("add", "--provider", "instagram", TIKTOK, expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("URL pertence a tiktok", error["error"])
+        self.assertIn("The URL belongs to tiktok", error["error"])
         self.assertEqual(
             {"pending": 0, "active": 0, "done": 0, "failed": 0, "skipped": 0}, self.queue("status")["counts"]
         )

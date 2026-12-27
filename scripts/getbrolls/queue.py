@@ -133,10 +133,10 @@ def _parse(stamp):
     try:
         moment = datetime.fromisoformat(stamp)
     except (TypeError, ValueError):
-        raise ValueError(f"queue.json inválido: timestamp corrompido ({stamp!r}).") from None
+        raise ValueError(f"queue.json is not valid: corrupted timestamp ({stamp!r}).") from None
     if moment.tzinfo is None:
         # Comparing it with an aware instant would raise TypeError (an internal error): refuse it as data.
-        raise ValueError(f"queue.json inválido: timestamp sem fuso horário ({stamp!r}).")
+        raise ValueError(f"queue.json is not valid: timestamp with no time zone ({stamp!r}).")
     return moment
 
 
@@ -163,25 +163,25 @@ def _check(data, path):
             continue  # the schema check at the end of `load` refuses it
         item_id = item.get("id")
         if item_id in seen_ids:
-            raise ValueError(f"queue.json inválido em {labels.shown(path)}: id duplicado {item_id!r}.")
+            raise ValueError(f"queue.json is not valid at {labels.shown(path)}: duplicate id {item_id!r}.")
         seen_ids.add(item_id)
         status = item.get("status")
         provider = item.get("provider")
         if status == "active":
             if not item.get("started_at"):
                 raise ValueError(
-                    f"queue.json inválido em {labels.shown(path)}: item ativo sem started_at ({item_id!r})."
+                    f"queue.json is not valid at {labels.shown(path)}: active item with no started_at ({item_id!r})."
                 )
             if provider in active_by_provider:
                 raise ValueError(
-                    f"queue.json inválido em {labels.shown(path)}: mais de um item ativo para {provider!r} "
-                    f"({active_by_provider[provider]!r} e {item_id!r})."
+                    f"queue.json is not valid at {labels.shown(path)}: more than one active item for {provider!r} "
+                    f"({active_by_provider[provider]!r} and {item_id!r})."
                 )
             active_by_provider[provider] = item_id
         if status in ("done", "failed") and not item.get("finished_at"):
             raise ValueError(
-                f"queue.json inválido em {labels.shown(path)}: item {item_id!r} em {status!r} sem finished_at "
-                "(quebraria as contagens de hora/dia)."
+                f"queue.json is not valid at {labels.shown(path)}: item {item_id!r} is {status!r} with no finished_at "
+                "(it would break the hour/day counts)."
             )
 
 
@@ -197,14 +197,14 @@ def _check_shapes(data, path):
             continue
         if not isinstance(state, dict):
             raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-                f"queue.json inválido em {where}: estado de {name!r} corrompido; "
-                "preserve o arquivo e restaure uma cópia válida."
+                f"queue.json is not valid at {where}: the state of {name!r} is corrupted. "
+                "Keep the file and restore a valid copy."
             )
         for key in ("last_action_at", "next_allowed_at", "cooldown_until"):
             _parse(state.get(key))
         strikes = state.get("cooldown_strikes", 0)
         if strikes is not None and (isinstance(strikes, bool) or not isinstance(strikes, int)):
-            raise ValueError(f"queue.json inválido em {where}: cooldown_strikes de {name!r} não é inteiro.")
+            raise ValueError(f"queue.json is not valid at {where}: cooldown_strikes of {name!r} is not a whole number.")
         _stopped(state, name)
     for item in data["items"]:
         if not isinstance(item, dict):
@@ -221,24 +221,24 @@ def load(path):
         data = json_read.read(path)
     except json_read.JsonReadError:
         raise ValueError(
-            f"queue.json inválido em {labels.shown(path)}; preserve o arquivo e restaure uma cópia válida."
+            f"queue.json is not valid at {labels.shown(path)}. Keep the file and restore a valid copy."
         ) from None
     if not isinstance(data, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"queue.json incompatível em {labels.shown(path)}."
+            f"queue.json is not compatible at {labels.shown(path)}."
         )
     current = schemas.version("queue")
-    invalid = f"queue.json incompatível em {labels.shown(path)} (schema_version esperado {current})."
-    versioning.read_version(data, f"queue.json em {labels.shown(path)}", current, invalid=invalid)
+    invalid = f"queue.json is not compatible at {labels.shown(path)} (expected schema_version {current})."
+    versioning.read_version(data, f"queue.json at {labels.shown(path)}", current, invalid=invalid)
     if not isinstance(data.get("items"), list) or not isinstance(data.get("providers"), dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"queue.json incompatível em {labels.shown(path)}."
+            f"queue.json is not compatible at {labels.shown(path)}."
         )
     _check_shapes(data, path)
     _check(data, path)
     # Last, so the specific messages above keep naming the provider or the item; it also catches what they skip.
     if jsonschema.errors(data, schemas.load("queue")):
-        raise ValueError(f"queue.json incompatível em {labels.shown(path)}.")
+        raise ValueError(f"queue.json is not compatible at {labels.shown(path)}.")
     return data
 
 
@@ -266,9 +266,9 @@ def _integer(key, value, lo, hi):
     try:
         number = int(value)
     except (TypeError, ValueError):
-        raise ValueError(f"{key}: use um inteiro.") from None
+        raise ValueError(f"{key}: use a whole number.") from None
     if not lo <= number <= hi:
-        raise ValueError(f"{key}: intervalo permitido {lo}–{hi}.")
+        raise ValueError(f"{key}: allowed range {lo}–{hi}.")
     return number
 
 
@@ -281,7 +281,7 @@ def pacing(provider, rules=None, use_env=True):
     valid one that the environment happens to disagree with.
     """
     if provider not in PROVIDERS:
-        raise ValueError("Provedor da fila: use instagram, tiktok ou youtube.")
+        raise ValueError("Queue source: use instagram, tiktok or youtube.")
     low, high = DEFAULT_PACE[provider]
     limits = {"min_s": low, "max_s": high, "max_per_hour": DEFAULT_MAX_PER_HOUR, "max_per_day": DEFAULT_MAX_PER_DAY}
     block = ((rules or {}).get("pacing") or {}).get(provider) or {}
@@ -297,8 +297,8 @@ def pacing(provider, rules=None, use_env=True):
                 overrides[key] = "env"
     if limits["min_s"] > limits["max_s"]:
         raise ValueError(
-            f"Ritmo de {provider}: min_s não pode ser maior que max_s "
-            "(GB_PACE_MIN_S/GB_PACE_MAX_S ou o bloco pacing em RULES.md)."
+            f"Pacing of {provider}: min_s cannot be greater than max_s "
+            "(GB_PACE_MIN_S/GB_PACE_MAX_S or the pacing block in RULES.md)."
         )
     if overrides:
         logs.event(log, logging.DEBUG, "pacing_override", provider=provider, **overrides)
@@ -316,7 +316,7 @@ def validate_pacing_block(block):
     known = {key for key, _, _, _ in LIMITS}
     for provider, values in block.items():
         if set(values) - known:
-            raise ValueError(f"pacing.{provider}: chaves aceitas {', '.join(sorted(known))}.")
+            raise ValueError(f"pacing.{provider}: accepted keys: {', '.join(sorted(known))}.")
         # use_env=False: the block's own validity must not depend on what happens to be
         # set in the environment at validation time.
         pacing(provider, {"pacing": {provider: values}}, use_env=False)
@@ -346,15 +346,14 @@ def _stopped(state, provider):
         return None
     if not isinstance(state, dict):
         raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"queue.json inválido: estado de {provider!r} corrompido; preserve o arquivo e restaure uma cópia válida."
+            f"queue.json is not valid: the state of {provider!r} is corrupted. Keep the file and restore a valid copy."
         )
     stopped = state.get("stopped")
     if stopped is None:
         return None
     if not isinstance(stopped, dict) or not isinstance(stopped.get("at"), str) or not stopped["at"]:
         raise ValueError(
-            f"queue.json inválido: `stopped` de {provider!r} corrompido; "
-            "preserve o arquivo e restaure uma cópia válida."
+            f"queue.json is not valid: `stopped` of {provider!r} is corrupted. Keep the file and restore a valid copy."
         )
     _parse(stopped["at"])
     return stopped
@@ -362,11 +361,11 @@ def _stopped(state, provider):
 
 def _stop_message(provider, stopped):
     return (
-        f"Fila de {provider} parada em {stopped['at']}: acesso recusado ({stopped.get('class') or 'other'}). "
-        "Parou por recusa, não por ritmo: esperar não autoriza a retomada. Diagnostique a causa com a pessoa e peça "
-        "a ela, no chat, a confirmação de que o acesso voltou; só com a frase dela existe um modelo de retomada: "
-        f'queue --action resume --provider {provider} --by NOME --phrase "FRASE EXATA" --expect AT_DA_PARADA '
-        "(o AT_DA_PARADA é o campo stopped.at do provedor em queue --action status)."
+        f"The {provider} queue stopped at {stopped['at']}: access was refused ({stopped.get('class') or 'other'}). "
+        "It stopped because of a refusal, not pacing, and waiting does not allow it to resume. Find the cause with "
+        "the person and ask them, in the chat, to confirm that access is back. Only with their words is there a way "
+        f'to resume: queue --action resume --provider {provider} --by NAME --phrase "EXACT WORDS" --expect STOPPED_AT '
+        "(STOPPED_AT is the provider's stopped.at in queue --action status)."
     )
 
 
@@ -414,7 +413,7 @@ def add(data, provider, urls, at=None):
     from .providers import resolve
 
     if provider not in PROVIDERS:
-        raise ValueError("Provedor da fila: use instagram, tiktok ou youtube.")
+        raise ValueError("Queue source: use instagram, tiktok or youtube.")
     moment = _stamp(_at(at))
     known = {item["id"] for item in data["items"]}
     added, duplicates = [], []
@@ -422,7 +421,7 @@ def add(data, provider, urls, at=None):
         # A fila só leva Instagram, TikTok e YouTube: página de host desconhecido é recusada sem ser aberta.
         item = resolve(url, read_pages=False)
         if item["provider"] != provider:
-            raise ValueError(f"URL pertence a {item['provider']}, não a {provider}: {item['source_url']}")
+            raise ValueError(f"The URL belongs to {item['provider']}, not to {provider}: {item['source_url']}")
         if item["id"] in known:
             duplicates.append(item["id"])
             continue
@@ -589,12 +588,12 @@ def _open_stop(provider, state, moment, reason_class, item_id=None):
 
 def mark(data, item_id, status, reason=None, at=None):
     if status not in ("done", "failed", "skipped"):
-        raise ValueError("mark: use --done, --failed ou --skipped.")
+        raise ValueError("mark: use --done, --failed or --skipped.")
     item = next((i for i in data["items"] if i["id"] == item_id), None)
     if item is None:
-        raise ValueError(f"Item não está na fila: {item_id}")
+        raise ValueError(f"The item is not in the queue: {item_id}")
     if item["status"] in TERMINAL_STATUSES:
-        raise ValueError(f"Item {item_id} já está em estado final ({item['status']}); não é possível marcar novamente.")
+        raise ValueError(f"Item {item_id} is already in a final state ({item['status']}); it cannot be marked again.")
     old_status = item["status"]
     moment = _at(at)
     item["status"] = status
@@ -686,19 +685,19 @@ def resume(data, provider, *, by=None, statement=None, expect=None, at=None):  #
     command cannot clear a newer one.
     """
     if provider not in PROVIDERS:
-        raise ValueError("queue resume: informe --provider instagram, tiktok ou youtube.")
+        raise ValueError("queue resume: give --provider instagram, tiktok or youtube.")
     if not isinstance(by, str) or not by.strip():
-        raise ValueError("queue resume: informe em --by quem confirmou que o acesso voltou.")
+        raise ValueError("queue resume: --by needs the name of who confirmed that access is back.")
     if not isinstance(statement, str) or not statement.strip():
-        raise ValueError("queue resume: informe em --phrase a frase exata dita pela pessoa.")
+        raise ValueError("queue resume: --phrase needs the person's exact words.")
     state = data["providers"].get(provider) or {}
     stopped = _stopped(state, provider)
     if stopped is None:
-        raise ValueError(f"queue resume: a fila de {provider} não está parada; não há o que retomar.")
+        raise ValueError(f"queue resume: the {provider} queue is not stopped; there is nothing to resume.")
     if expect != stopped["at"]:
         raise ValueError(
-            f"queue resume: --expect não confere com a parada atual de {provider} ({stopped['at']}); "
-            "mostre a parada à pessoa de novo (queue --action status) e peça a confirmação outra vez."
+            f"queue resume: --expect does not match the current stop of {provider} ({stopped['at']}). "
+            "Show the stop to the person again (queue --action status) and ask for the confirmation once more."
         )
     del state["stopped"]
     state["last_resume"] = {
@@ -778,73 +777,74 @@ def hint(project, at=None):
     counts = summary["counts"]
     stopped = sorted(name for name, p in summary["providers"].items() if p.get("stopped"))
     pending_providers = [p for p in summary["providers"].values() if p["pending"] > 0 and not p.get("stopped")]
-    stopped_text = f"parada em {', '.join(stopped)} por recusa de acesso (esperar não autoriza a retomada)"
+    stopped_text = f"stopped for {', '.join(stopped)} because access was refused (waiting does not allow it to resume)"
     idle = bool(stopped and not pending_providers and counts["pending"] > 0)
     if idle:
-        when = f"nada a rodar: {stopped_text}"
+        when = f"nothing to run: {stopped_text}"
     elif not pending_providers or any(p["next_allowed_at"] is None for p in pending_providers):
         # A pending provider with no hold is free right now: don't make the caller wait
         # for the slowest blocked provider (that used to take the `max`).
-        when = "próximo permitido agora"
+        when = "the next one is allowed now"
     else:
         soonest = min(p["next_allowed_at"] for p in pending_providers)
-        when = f"próximo permitido em {soonest}"
+        when = f"the next one is allowed at {soonest}"
     line = (
-        f"Fila: {counts['pending']} pendente(s), {counts['active']} ativo(s), "
-        f"{counts['done']} concluído(s), {counts['failed']} com falha, {counts['skipped']} pulado(s); {when}."
+        f"Queue: {counts['pending']} pending, {counts['active']} active, "
+        f"{counts['done']} done, {counts['failed']} failed, {counts['skipped']} skipped; {when}."
     )
     if stopped and not idle:
-        line += f" Atenção: fila {stopped_text}."
+        line += f" Attention: the queue is {stopped_text}."
     return {"counts": counts, "providers": summary["providers"], "line": line}
 
 
 def _next_line(result):
     if result.get("item"):
-        return f"Próximo item: {result['item']['id']} ({result['item']['url']})."
+        return f"Next item: {result['item']['id']} ({result['item']['url']})."
     if result.get("reason") == "empty":
-        return "Fila vazia: nada pendente."
-    wait = f"Aguarde {result.get('wait_seconds')} s (motivo: {result.get('reason')})"
+        return "The queue is empty: nothing is pending."
+    wait = f"Wait {result.get('wait_seconds')} s (reason: {result.get('reason')})"
     held = result.get("stopped")
     note = (
-        f" A espera não vale para {', '.join(held)}: parado por recusa de acesso, sem horário para voltar."
+        f" The wait does not apply to {', '.join(held)}: stopped because access was refused, "
+        "with no set time to resume."
         if held
         else ""
     )
     if result.get("reason") == "cooldown":
         return (
-            f"{wait}. É ritmo de um limite temporário e não libera nada: chame next de novo a partir de "
-            f"{result.get('resume_at')}, no mesmo escopo, e pare se o bloqueio voltar.{note}"
+            f"{wait}. This is the pacing of a temporary limit and it does not unlock anything: call next again from "
+            f"{result.get('resume_at')}, in the same scope, and stop if the block comes back.{note}"
         )
-    return f"{wait}; chame next de novo a partir de {result.get('resume_at')}.{note}"
+    return f"{wait}; call next again from {result.get('resume_at')}.{note}"
 
 
 def _mark_line(result):
     item = result.get("item") or {}
     cooldown = result.get("cooldown")
     stop = result.get("stop")
-    extra = f" Cooldown de {cooldown['seconds']} s até {cooldown['until']}." if cooldown else ""
+    extra = f" Cooldown of {cooldown['seconds']} s until {cooldown['until']}." if cooldown else ""
     if stop:
         extra = (
-            f" Pare o lote: acesso recusado ({stop.get('class')}); esperar não autoriza a retomada, "
-            "então não há cooldown nem horário para voltar. Diagnostique a causa com a pessoa."
+            f" Stop the batch: access was refused ({stop.get('class')}); waiting does not allow it to resume, "
+            "so there is no cooldown and no set time to resume. Find the cause with the person."
         )
-    return f"Marquei {item.get('id')} como {item.get('status')}.{extra}"
+    return f"Marked {item.get('id')} as {item.get('status')}.{extra}"
 
 
 def _resume_summary(result):
     provider = result.get("provider")
-    command = f"{cli_prefix_text()} queue --action next --provider {provider} --project PROJETO"
+    command = f"{cli_prefix_text()} queue --action next --provider {provider} --project PROJECT"
     return {
         "line": (
-            f"Retomei a fila de {provider}: só a parada saiu; cooldown, contagens e ritmo ficam como estavam. "
-            "Chame next para pegar o próximo item."
+            f"Resumed the {provider} queue: only the stop was removed; cooldown, counts and pacing stay as they were. "
+            "Call next to get the next item."
         ),
         "do": {
             "step": "queue-next",
-            "why": "A parada foi limpa por quem confirmou o acesso; o próximo item sai pelo ritmo de sempre.",
+            "why": "The person who confirmed the access cleared the stop; the next item follows the usual pacing.",
             "command": command,
             "url": None,
-            "for_human": "Se o bloqueio voltar, avise: a fila para de novo e não tente contornar.",
+            "for_human": "If the block comes back, tell me: the queue stops again. Do not try to get around it.",
             "blocking_human": False,
         },
     }
@@ -855,8 +855,8 @@ def summary_line(result):
     action = result.get("action")
     if action == "add":
         return (
-            f"Enfileirei {len(result.get('added') or [])} URL(s); "
-            f"{len(result.get('duplicates') or [])} repetida(s); {result.get('pending')} pendente(s)."
+            f"Added {len(result.get('added') or [])} URL(s) to the queue; "
+            f"{len(result.get('duplicates') or [])} repeated; {result.get('pending')} pending."
         )
     if action == "next":
         return _next_line(result)
@@ -865,10 +865,7 @@ def summary_line(result):
     if action == "resume":
         return _resume_summary(result)
     counts = result.get("counts") or {}
-    return (
-        f"Fila: {counts.get('pending', 0)} pendente(s), {counts.get('done', 0)} concluído(s), "
-        f"{counts.get('failed', 0)} com falha."
-    )
+    return f"Queue: {counts.get('pending', 0)} pending, {counts.get('done', 0)} done, {counts.get('failed', 0)} failed."
 
 
 def _mark_status(args):
@@ -877,7 +874,7 @@ def _mark_status(args):
         # lenient: dynamic getattr over argparse flag names, not an existence check on a path
         if getattr(args, flag, False):
             return flag
-    raise ValueError("queue mark: escolha --done, --failed ou --skipped.")
+    raise ValueError("queue mark: choose --done, --failed or --skipped.")
 
 
 def execute(args, rules=None):
@@ -887,9 +884,9 @@ def execute(args, rules=None):
     if action == "add":
         urls = [*(args.urls or []), *(args.url or [])]
         if not urls:
-            raise ValueError("queue add: informe ao menos uma URL.")
+            raise ValueError("queue add: give at least one URL.")
         if not args.provider:
-            raise ValueError("queue add: informe --provider instagram, tiktok ou youtube.")
+            raise ValueError("queue add: give --provider instagram, tiktok or youtube.")
         result = add(data, args.provider, urls)
         save(path, data)
     elif action == "next":
@@ -900,13 +897,13 @@ def execute(args, rules=None):
             save(path, data)
     elif action == "mark":
         if not args.id:
-            raise ValueError("queue mark: informe --id.")
+            raise ValueError("queue mark: give --id.")
         status = _mark_status(args)
         result = mark(data, args.id, status, reason=args.reason)
         save(path, data)
     elif action == "resume":
         if not args.provider:
-            raise ValueError("queue resume: informe --provider instagram, tiktok ou youtube.")
+            raise ValueError("queue resume: give --provider instagram, tiktok or youtube.")
         result = resume(data, args.provider, by=args.by, statement=args.statement, expect=args.expect)
         save(path, data)
     else:

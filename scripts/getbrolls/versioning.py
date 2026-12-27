@@ -34,11 +34,11 @@ def read_version(data: dict, label: str, supported: int, invalid: str | None = N
     # `type(...) is int`: `True == 1` e `1.0 == 1` não podem passar pelo inteiro 1.
     if type(value) is not int or value < 1:
         raise ValueError(
-            invalid or f"{label} é incompatível: {FIELD} tem que ser um inteiro a partir de 1 (veio {value!r})."
+            invalid or f"{label} is not compatible: {FIELD} must be a whole number of 1 or more (got {value!r})."
         )
     if value > supported:
         raise ValueError(
-            f"{label} foi gravado por uma versão mais nova do getbrolls ({FIELD} {value}); atualize antes de continuar."
+            f"{label} was written by a newer version of getbrolls ({FIELD} {value}); update before you continue."
         )
     return value
 
@@ -79,14 +79,13 @@ def read_schema(
             raise invalid()
         raise ValueError(
             invalid
-            or f"{label} é incompatível: {SCHEMA_FIELD} tem que ser {schema_name(family, FIRST_VERSION)!r} "
-            f"ou uma versão maior da mesma família (veio {value!r})."
+            or f"{label} is not compatible: {SCHEMA_FIELD} must be {schema_name(family, FIRST_VERSION)!r} "
+            f"or a later version of the same family (got {value!r})."
         )
     version = int(found.group(2))
     if version > supported:
         raise ValueError(
-            f"{label} foi gravado por uma versão mais nova do getbrolls ({SCHEMA_FIELD} {value}); "
-            "atualize antes de continuar."
+            f"{label} was written by a newer version of getbrolls ({SCHEMA_FIELD} {value}); update before you continue."
         )
     return version
 

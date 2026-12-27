@@ -52,7 +52,7 @@ class OfficialOriginTests(LoaderTestCase):
         with patch.object(official, "official_roots", return_value=(empty, self.shipped / "nao_existe")):
             row = self.row()
         self.assertEqual("invalid", row["status"])
-        self.assertIn("a pasta não está no pacote", row["reason"])
+        self.assertIn("the folder is not in the package", row["reason"])
 
     def test_the_shipped_bridge_is_enabled_without_any_enable(self):
         row = self.row()
@@ -112,7 +112,7 @@ class OfficialOriginTests(LoaderTestCase):
 
         def second_call_sees_a_change(ident, folder):
             calls.append(ident)
-            return ("um arquivo mudou", None) if len(calls) > 1 else real(ident, folder)
+            return ("a file changed", None) if len(calls) > 1 else real(ident, folder)
 
         registry = Registry()
         with patch.object(official, "check_folder", side_effect=second_call_sees_a_change):
@@ -137,11 +137,11 @@ class OfficialOriginTests(LoaderTestCase):
         with patch.object(official, "official_roots", side_effect=DataRootError("sem dados")):
             row = self.row()
         self.assertEqual("invalid", row["status"])
-        self.assertIn("faltam os dados do pacote", row["reason"])
+        self.assertIn("the package data is missing", row["reason"])
 
     def test_an_unreadable_or_incompatible_bridge_never_runs(self):
         with patch.object(official, "check_folder", side_effect=PermissionError):
-            self.assertIn("não consegui ler: PermissionError", self.row()["reason"])
+            self.assertIn("could not read it: PermissionError", self.row()["reason"])
         with patch.object(official, "compatibility_problem", return_value="exige outro getbrolls"):
             self.assertEqual(("incompatible", "exige outro getbrolls"), (self.row()["status"], self.row()["reason"]))
 

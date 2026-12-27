@@ -34,7 +34,7 @@ from getbrolls.models import candidate, invalidate_approval, now, set_segment
 
 # The advice of a file the person can recreate ("Rename or delete it"), in either language: never given when the
 # file in `entrega/` may be the only copy.
-SUGGESTS_DELETING = r"\bapague\b|\bor delete\b"
+SUGGESTS_DELETING = r"\bdelete\b"
 
 
 def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet: str | None = "previews/x.jpg"):
@@ -121,7 +121,7 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
             try:
                 with self.assertRaises(ValueError) as caught:
                     delivery.build_delivery(tmp)
-                self.assertIn("link simbólico", str(caught.exception))
+                self.assertIn("symbolic link", str(caught.exception))
                 # Nada na pasta-alvo foi tocado: a recusa acontece antes de qualquer escrita.
                 self.assertEqual(
                     {"ORIGEM.md", "arquivo-da-vitima.txt"},
@@ -355,12 +355,12 @@ class MissingClip(unittest.TestCase):
                 # O outro item segue entregue normalmente.
                 self.assertTrue((stored["clips/b.mp4"].get("delivery") or {}).get("method"))
                 index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-                self.assertIn("## Conflitos", index)
-                conflicts = index.split("## Conflitos", 1)[1]
+                self.assertIn("## Conflicts", index)
+                conflicts = index.split("## Conflicts", 1)[1]
                 self.assertIn("clips/a.mp4", conflicts)
                 self.assertIn("verify", conflicts)
                 # Fora da tabela: a linha do item em conflito não diz que ele foi entregue.
-                self.assertNotIn("01-abertura", index.split("## Conflitos", 1)[0].split("|---|", 1)[1])
+                self.assertNotIn("01-abertura", index.split("## Conflicts", 1)[0].split("|---|", 1)[1])
                 self.assertIn("01-abertura", conflicts)
                 if delivered_before:
                     # O que já estava em `entrega/` fica: a varredura não apaga o item em conflito.
@@ -406,13 +406,13 @@ class SweepKeepsEditedCopies(unittest.TestCase):
             self.assertNotRegex(str(caught.exception), SUGGESTS_DELETING)
             self.assertEqual(b"MEU CORTE EDITADO", media.read_bytes())
             # O ORIGEM.md da cópia editada fica com ela: origem e condições de uso não somem.
-            self.assertIn("Candidato:", (media.parent / "ORIGEM.md").read_text(encoding="utf-8"))
+            self.assertIn("Candidate:", (media.parent / "ORIGEM.md").read_text(encoding="utf-8"))
             stored = Ledger(tmp, recover=False).data["items"][0]["delivery"]["path"]
             new = Path(tmp) / stored
             self.assertNotEqual(media, new)
             self.assertEqual(b"conteudo de clips/x.mp4", new.read_bytes())
             index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
-            conflicts = index.split("## Conflitos", 1)[1]
+            conflicts = index.split("## Conflicts", 1)[1]
             self.assertIn(media.name, conflicts)
             self.assertNotRegex(conflicts, SUGGESTS_DELETING)
             # O ensaio vê o mesmo conflito e também não apaga nada.
@@ -462,13 +462,13 @@ class OrphanMessageUsesSlashes(unittest.TestCase):
     def test_an_edited_orphan_with_no_clip_is_named_with_slashes(self):
         with patch.object(delivery, "_vanished_clip", return_value=None):
             message, _note = delivery._edited_orphan(self.ctx, "a/b.mp4", None)
-        self.assertTrue(message.startswith("C:/p/entrega/a/b.mp4 saiu do plano"), message)
+        self.assertTrue(message.startswith("C:/p/entrega/a/b.mp4 is no longer in the delivery plan"), message)
         self.assertNotIn("\\", message)
 
     def test_an_edited_orphan_whose_clip_vanished_is_named_with_slashes(self):
         with patch.object(delivery, "_vanished_clip", return_value="brolls/x.mp4"):
             message, _note = delivery._edited_orphan(self.ctx, "a/b.mp4", {})
-        self.assertTrue(message.startswith("C:/p/entrega/a/b.mp4 saiu do plano"), message)
+        self.assertTrue(message.startswith("C:/p/entrega/a/b.mp4 is no longer in the delivery plan"), message)
         self.assertNotIn("\\", message)
 
 
@@ -550,14 +550,14 @@ class SweepKnowsEveryRevision(unittest.TestCase):
             message = str(caught.exception)
             self.assertIn(media.relative_to(Path(tmp) / "entrega").as_posix(), message)
             self.assertIn("brolls/clips/a.mp4", message)
-            self.assertIn("única cópia", message)
-            self.assertNotRegex(message, r"edição sua|\byour edit\b")
+            self.assertIn("only copy", message)
+            self.assertNotRegex(message, r"\byour edit\b")
             self.assertNotRegex(message, SUGGESTS_DELETING)
             self.assertEqual(b"conteudo de clips/a.mp4", media.read_bytes())
             self.assertTrue((media.parent / "ORIGEM.md").is_file())
-            conflicts = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8").split("## Conflitos", 1)[1]
+            conflicts = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8").split("## Conflicts", 1)[1]
             self.assertIn(media.name, conflicts)
-            self.assertIn("única cópia", conflicts)
+            self.assertIn("only copy", conflicts)
             dry = delivery.build_delivery(tmp, dry_run=True)
             self.assertEqual([message], dry["conflicts"])
             # Devolver o arquivo para brolls/ é o caminho de volta: o `deliver` seguinte passa.
@@ -632,7 +632,7 @@ class CopyReadOnlyWarning(unittest.TestCase):
                 runtime.ACTIVE.reset(token)
             warning = next(w for w in event["warnings"] if w["code"] == "DELIVERY_COPY_READ_ONLY")
             # The final file by its label (`labels.shown`), never the machine path nor the `.part`.
-            self.assertIn("/entrega/01-a/01-a.mp4 editável", warning["message"])
+            self.assertIn("/entrega/01-a/01-a.mp4 editable", warning["message"])
             self.assertNotIn(str(dest.parent), warning["message"])
             self.assertNotIn(".part", warning["message"])
             self.assertEqual(b"bytes do clipe", dest.read_bytes())
@@ -677,7 +677,7 @@ class FreezeFailureIsSurfacedAsAWarning(unittest.TestCase):
                 os.chmod = original
             self.assertTrue(any(w["code"] == "DELIVERY_FREEZE_FAILED" for w in event["warnings"]))
             warning = next(w for w in event["warnings"] if w["code"] == "DELIVERY_FREEZE_FAILED")
-            self.assertIn(f"/{path.name} somente-leitura", warning["message"])
+            self.assertIn(f"/{path.name} read-only", warning["message"])
             self.assertNotIn(str(path.parent), warning["message"])
 
     def test_a_successful_freeze_records_no_warning(self):

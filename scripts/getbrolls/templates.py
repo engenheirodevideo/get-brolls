@@ -10,8 +10,8 @@ from typing import NoReturn
 from . import renamed
 
 _FREEZE_TAIL = (
-    " A receita é selada por um passo que esta versão da CLI ainda não tem; hoje existem "
-    "`recipe --action list` e `recipe --action show --ref RECEITA` (RECEITA no formato dono.slug@N)."
+    " A recipe is sealed by a step that this version of the CLI does not have yet. Today there are "
+    "`recipe --action list` and `recipe --action show --ref RECIPE` (RECIPE in the format owner.slug@N)."
 )
 
 
@@ -25,7 +25,7 @@ def run(args) -> NoReturn:
         raise renamed.usage(old, "recipe --action list", reason="template_list")
     raise renamed.usage(
         old,
-        "recipe --action show --ref RECEITA",
+        "recipe --action show --ref RECIPE",
         reason="template_show",
-        tail=" RECEITA no formato dono.slug@N, como em cliente-exemplo.reels-split@1.",
+        tail=" RECIPE in the format owner.slug@N, as in acme.reels-split@1.",
     )

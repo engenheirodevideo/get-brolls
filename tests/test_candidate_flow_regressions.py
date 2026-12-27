@@ -161,7 +161,7 @@ class RejectReason(unittest.TestCase):
         item = mark_rejected(self.candidate())
         self.assertFalse(item["rejection"]["invalidated_review"])
         line = FLOW_SUMMARIES["reject"]({**item, "state": "rejected"})
-        self.assertNotIn("revisão invalidada", line)
+        self.assertNotIn("review invalidated", line)
 
     def test_an_item_that_had_a_review_still_says_it_was_invalidated(self):
 
@@ -169,7 +169,7 @@ class RejectReason(unittest.TestCase):
         self.assertTrue(item["rejection"]["invalidated_review"])
         self.assertNotIn("review", item)
         line = FLOW_SUMMARIES["reject"]({**item, "state": "rejected"})
-        self.assertIn("revisão invalidada", line)
+        self.assertIn("review invalidated", line)
         self.assertIn("mudou o enquadramento", line)
 
     def test_the_cli_accepts_the_flag_and_status_shows_the_text(self):
@@ -244,7 +244,7 @@ class DownloadLimitCopy(unittest.TestCase):
         self.assertNotIn("docs/RULES", text)
 
     def test_it_says_what_to_do_instead(self):
-        self.assertIn("`preview --start` e `--end`", self.message())
+        self.assertIn("`preview --start` and `--end`", self.message())
 
 
 class FormatConflictIsActionable(unittest.TestCase):
@@ -263,7 +263,7 @@ class FormatConflictIsActionable(unittest.TestCase):
         self.assertIn("video.delivery.format", text)
 
     def test_the_message_says_it_is_not_an_invalid_brief(self):
-        self.assertIn("Não é erro do brief", self.conflict())
+        self.assertIn("It is not an error in the brief", self.conflict())
 
     def test_validate_still_calls_the_brief_valid(self):
 
@@ -426,7 +426,7 @@ class BriefAndStatusNameTheSameNextStep(unittest.TestCase):
         self.assertEqual("approve", do["step"])
         self.assertEqual(do["for_human"], brief_next)
         # A regressão em uma frase: o `brief` mandava buscar o beat vazio.
-        self.assertNotIn("vou buscar por ele", brief_next)
+        self.assertNotIn("I will search for it", brief_next)
         self.assertNotIn("abertura", brief_next)
 
     def test_without_the_pending_preview_both_go_back_to_the_missing_beat(self):
@@ -466,9 +466,9 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             payload = self.validate(tmp, self.all_blocked(6))
         text = payload["summary"]["next"]
-        self.assertNotIn("Pode buscar", text)
-        self.assertIn("parados esperando você", text)
-        self.assertEqual(6, sum(1 for p in payload["summary"]["problems"] if "travado esperando você" in p))
+        self.assertNotIn("You can search", text)
+        self.assertIn("blocked, waiting for you", text)
+        self.assertEqual(6, sum(1 for p in payload["summary"]["problems"] if "is blocked, waiting for you" in p))
 
     def test_the_same_question_comes_out_of_status(self):
 
@@ -486,7 +486,7 @@ class BlockedBriefNeverSaysGoAhead(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             payload = self.validate(tmp, json.loads(json.dumps(VALID)))
-        self.assertIn("Pode buscar", payload["summary"]["next"])
+        self.assertIn("You can search", payload["summary"]["next"])
 
 
 class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
@@ -518,7 +518,7 @@ class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
             self.assertIn(f"Falta o fato {index}.", action["for_human"])
             self.assertIn(f"beat-{index}", action["why"])
         self.assertIn("3 beats", action["why"])
-        self.assertIn("3 beats do brief estão parados", action["for_human"])
+        self.assertIn("3 beats of the brief are blocked", action["for_human"])
 
     def test_the_message_stays_within_eight_lines(self):
         for count in (1, 3, 5, 6, 12):
@@ -528,19 +528,19 @@ class EveryBlockedBeatIsAskedAtOnce(unittest.TestCase):
 
     def test_a_long_list_says_how_many_were_left_out(self):
         action = self.rung(12)
-        self.assertIn("(+7 outro(s) beat(s) travado(s)", action["for_human"])
-        self.assertIn("e mais 7.", action["why"])
+        self.assertIn("(+7 more blocked beat(s)", action["for_human"])
+        self.assertIn("and 7 more.", action["why"])
 
     def test_a_single_blocked_beat_reads_as_a_sentence_not_a_list(self):
         action = self.rung(1)
         self.assertNotIn("\n", action["for_human"])
-        self.assertIn('O beat "beat-0" está parado esperando você:', action["for_human"])
-        self.assertIn("esse fato", action["for_human"])
+        self.assertIn('The beat "beat-0" is blocked, waiting for you:', action["for_human"])
+        self.assertIn("that fact", action["for_human"])
 
     def test_it_never_promises_a_search(self):
         for count in (1, 3, 12):
             with self.subTest(count=count):
-                self.assertNotIn("vou buscar", self.rung(count)["for_human"])
+                self.assertNotIn("I will search", self.rung(count)["for_human"])
 
 
 class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
@@ -557,13 +557,13 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
     def test_an_english_query_on_an_english_source_is_not_warned(self):
 
         warnings = inspect_warnings(self.ORIGINAL_EN, "the part where he talks about the launch")
-        self.assertEqual([], [w for w in warnings if "legenda em" in w])
+        self.assertEqual([], [w for w in warnings if "captions in" in w])
 
     def test_a_portuguese_query_on_an_english_source_is_warned(self):
 
         warnings = inspect_warnings(self.ORIGINAL_EN, "o trecho em que ele fala do lançamento")
         self.assertIn(
-            "legenda em EN, sua --query está em PT: traduza a fala ao idioma da fonte",
+            "captions in EN, your --query is in PT: translate the line into the language of the source",
             warnings,
         )
 
@@ -576,7 +576,7 @@ class TranslatedTrackNeverDecidesTheSourceLanguage(unittest.TestCase):
         ):
             with self.subTest(query=query):
                 joined = " ".join(inspect_warnings(self.ORIGINAL_EN, query))
-                self.assertNotIn("legenda em PT", joined)
+                self.assertNotIn("captions in PT", joined)
 
     def test_two_tracks_with_nothing_marking_the_original_stay_silent(self):
 

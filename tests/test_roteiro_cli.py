@@ -34,7 +34,7 @@ BRIEF = {
     "beats": [],
 }  # fmt: skip
 AUDIT_TRAIL = "brolls/diagnostics.jsonl"
-MISSING = "não tem ROTEIRO.md"
+MISSING = "has no ROTEIRO.md"
 REVIEW = ("--by", "reviewer", "--statement", "aprovado, pode seguir")
 
 
@@ -132,14 +132,14 @@ class RoteiroCliTests(CliCase):
         # Sem RULES.md, o `new` cria um no formato do roteiro: o check não trava em "native".
         self.assertIn('"video_format": "reels"', (self.project / "RULES.md").read_text(encoding="utf-8"))
         skeleton = self.cli("roteiro", "--action", "check")
-        self.assertIn("parece texto do esqueleto", " ".join(skeleton["warnings"]))
+        self.assertIn("looks like starter text", " ".join(skeleton["warnings"]))
         self.fill_skeleton()
         checked = self.cli("roteiro", "--action", "check")
         self.assertEqual(len(checked["scenes"]), 4)
         self.assertFalse(checked["review"]["reviewed"])
-        self.assertNotIn("esqueleto", " ".join(checked["warnings"]))
+        self.assertNotIn("starter text", " ".join(checked["warnings"]))
 
-        self.assertIn("revisão humana", self.cli("roteiro", "--action", "sync", expect=1)["error"])
+        self.assertIn("human review", self.cli("roteiro", "--action", "sync", expect=1)["error"])
         self.cli("roteiro", "--action", "review", "--by", "reviewer", expect=1)
         self.review()
         self.assertIn("status: revisado", (self.project / "ROTEIRO.md").read_text(encoding="utf-8"))
@@ -150,7 +150,7 @@ class RoteiroCliTests(CliCase):
         self.assertEqual((planned["written"], planned["new"]), ([], ["c02", "c03-a"]))
         synced = self.cli("roteiro", "--action", "sync")
         self.assertEqual(synced["new"], ["c02", "c03-a"])
-        self.assertIn("Sincronizado", synced["summary"]["line"])
+        self.assertIn("Synced", synced["summary"]["line"])
         validated = self.cli("brief", "--validate")
         self.assertEqual(validated["beats"], 2)
 
@@ -186,7 +186,7 @@ class RoteiroCliTests(CliCase):
         (self.project / "brolls" / ".pending-transaction.json").write_text("{}", encoding="utf-8")
         for action in ("check", "plan"):
             with self.subTest(action=action):
-                self.assertIn("gravação interrompida", self.cli("roteiro", "--action", action, expect=1)["error"])
+                self.assertIn("interrupted write", self.cli("roteiro", "--action", action, expect=1)["error"])
 
     def test_unknown_plugin_prefix_is_refused_end_to_end(self):
         self.ready()
@@ -194,7 +194,7 @@ class RoteiroCliTests(CliCase):
         path.write_text(
             path.read_text(encoding="utf-8").replace("[A-ROLL]", "[A-ROLL]\n[hf:zoom-in]", 1), encoding="utf-8"
         )
-        self.assertIn("não está habilitado", self.cli("roteiro", "--action", "check", expect=1)["error"])
+        self.assertIn("is not enabled", self.cli("roteiro", "--action", "check", expect=1)["error"])
 
     def test_assets_list_and_where(self):
         (self.project / "assets/sfx").mkdir(parents=True)
@@ -229,7 +229,7 @@ class FrontmatterCliTests(CliCase):
     def test_a_client_that_is_not_a_slug_is_a_clear_error(self):
         self.with_head("cliente: Acme Corp\n")
         error = self.cli("roteiro", "--action", "check", expect=1)["error"]
-        self.assertIn('"cliente" tem que ser um slug', error)
+        self.assertIn('"cliente" must be a slug', error)
         self.assertIn("acme-corp", error)
 
 
@@ -306,7 +306,7 @@ class ReviewWriteTests(CliCase):
         self.assertNotRegex(raw, rb"(?<!\r)\n")
         self.assertIn(b"status: revisado", raw)
         self.assertTrue(self.cli("roteiro", "--action", "check")["review"]["reviewed"])
-        self.assertIn("Sincronizado", self.cli("roteiro", "--action", "sync")["summary"]["line"])
+        self.assertIn("Synced", self.cli("roteiro", "--action", "sync")["summary"]["line"])
 
     def test_review_writes_through_a_roteiro_link(self):
         self.base()
@@ -321,7 +321,7 @@ class ReviewWriteTests(CliCase):
 
 
 class ReviewExpectTests(CliCase):
-    CHANGED = "O roteiro mudou desde a versão revisada; mostre de novo e revise."
+    CHANGED = "The script changed after the version that was reviewed. Show it again and review it."
 
     def setUp(self):
         super().setUp()
@@ -391,7 +391,7 @@ class TargetGateSummaryTests(CliCase):
         synced = self.cli("roteiro", "--action", "sync", "--confirm-target-change")
         self.assertEqual(synced["invalidated"], [candidate])
         self.assertIn(candidate, synced["summary"]["line"])
-        self.assertIn("pendente", synced["summary"]["line"])
+        self.assertIn("pending", synced["summary"]["line"])
 
     def test_refused_plan_says_refused_and_never_zero_beats(self):
         self.ready()
@@ -401,9 +401,9 @@ class TargetGateSummaryTests(CliCase):
         self.assertIsNone(planned["beats"])
         self.assertIsNone(planned["total_s"])
         line = planned["summary"]["line"]
-        self.assertTrue(line.startswith("Plano recusado: "), line)
+        self.assertTrue(line.startswith("Plan refused: "), line)
         self.assertIn("c03", line)
-        self.assertNotIn("0 beat", line)
+        self.assertNotIn("0 new beat", line)
 
 
 class BrokenRoteiroPathTests(CliCase):
@@ -429,7 +429,7 @@ class BrokenRoteiroPathTests(CliCase):
                 before = self.content()
                 error = self.cli("roteiro", "--action", *action, expect=1)["error"]
                 self.assertNotIn(MISSING, error)
-                self.assertNotIn("Crie com", error)
+                self.assertNotIn("Create it with", error)
                 self.assertIn("ROTEIRO.md", error)
                 self.assertIn(expected, error)
                 self.assertEqual(before, self.content())
@@ -440,17 +440,17 @@ class BrokenRoteiroPathTests(CliCase):
 
     def test_dangling_link(self):
         (self.project / "ROTEIRO.md").symlink_to(self.project / "sumiu.md")
-        self.assert_refused("link quebrado")
+        self.assert_refused("broken link")
         self.assertIn("sumiu.md", self.cli("roteiro", "--action", "check", expect=1)["error"])
         self.assertTrue((self.project / "ROTEIRO.md").is_symlink())
 
     def test_looping_link(self):
         (self.project / "ROTEIRO.md").symlink_to(self.project / "ROTEIRO.md")
-        self.assert_refused("link quebrado")
+        self.assert_refused("broken link")
 
     def test_directory(self):
         (self.project / "ROTEIRO.md").mkdir()
-        self.assert_refused("pasta")
+        self.assert_refused("is a folder")
 
 
 @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "precisa de permissão POSIX")
@@ -461,7 +461,7 @@ class WriteErrorTests(CliCase):
 
     def assert_clean(self, error):
         self.assertEqual(error["error_code"], "IO_ERROR")
-        self.assertIn("permissão", error["error"])
+        self.assertIn("(permission denied)", error["error"])
         self.assertNotIn("Errno", error["error"])
         self.assertNotIn("Traceback", error["error"])
 
@@ -535,19 +535,19 @@ class SkeletonGateTests(CliCase):
         sha = self.cli("roteiro", "--action", "check")["review"]["sha256"]
         before = (self.project / "ROTEIRO.md").read_bytes()
         refused = self.cli("roteiro", "--action", "review", *REVIEW, "--expect", sha, expect=1)
-        self.assertIn("esqueleto", refused["error"])
-        self.assertIn("linha ", refused["error"])
+        self.assertIn("starter text", refused["error"])
+        self.assertIn("line 10 ({", refused["error"])
         self.assertIn("what the person sees while you talk", refused["error"])
-        self.assertIn("conteúdo real", refused["error"])
+        self.assertIn("real content", refused["error"])
         synced = self.cli("roteiro", "--action", "sync", expect=1)
-        self.assertIn("esqueleto", synced["error"])
+        self.assertIn("starter text", synced["error"])
         self.assertEqual(before, (self.project / "ROTEIRO.md").read_bytes())
         self.assertFalse((self.project / "brolls" / "roteiro-reviews.jsonl").exists())
 
     def test_one_leftover_placeholder_still_blocks(self):
         self.fill_skeleton()
         self.edit("timeline cheia", "{what the person sees while you talk}")
-        self.assertIn("esqueleto", self.cli("roteiro", "--action", "sync", expect=1)["error"])
+        self.assertIn("starter text", self.cli("roteiro", "--action", "sync", expect=1)["error"])
         self.edit("{what the person sees while you talk}", "timeline cheia")
         self.review()
         self.assertEqual([], self.cli("roteiro", "--action", "sync")["problems"])

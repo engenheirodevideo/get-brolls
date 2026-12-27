@@ -241,6 +241,6 @@
     }
   },
   "warnings": [
-    "c02: fala sem narração gravada (grave aroll/c02.mp4|mov|m4v)"
+    "c02: script line without a recorded narration (record aroll/c02.mp4|mov|m4v)"
   ]
 }

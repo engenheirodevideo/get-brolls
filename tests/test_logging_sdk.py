@@ -729,7 +729,7 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
 
     def test_a_name_that_is_not_nfc_is_refused_by_reason(self):
         with self.captured() as cm, self.assertRaises(ValueError):
-            materialize._refuse_non_nfc("á.py", "na pasta")
+            materialize._refuse_non_nfc("á.py", "in the folder")
         self.rows(cm).one("plugin_content_refused", reason="non_nfc")
 
     def test_an_update_logs_the_preview_the_confirmation_and_the_new_commit(self):

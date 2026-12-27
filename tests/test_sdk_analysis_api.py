@@ -192,6 +192,6 @@ class HarnessTests(AnalysisApiTestCase):
         context = testing.command_context("legenda", self.project, project_write=["analysis"])
         media_id = context.analysis.media_id("aroll/c01.mp4")
         for doc in ([{"status": "done"}], "texto", None, object()):
-            with self.subTest(doc=type(doc).__name__), self.assertRaisesRegex(ApiError, "objeto JSON"):
+            with self.subTest(doc=type(doc).__name__), self.assertRaisesRegex(ApiError, "JSON object"):
                 context.analysis.write(media_id, "transcript", doc)  # pyright: ignore[reportArgumentType]
         self.assertIsNone(context.analysis.read(media_id, "transcript"))

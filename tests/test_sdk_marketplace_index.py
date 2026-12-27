@@ -127,7 +127,7 @@ class IndexFormatTests(unittest.TestCase):
         self.assertTrue(rejected(index(schema=1)))
         with self.assertRaises(ValueError) as ctx:
             mi.validate_index(index(schema="getbrolls.marketplace_index/2"))
-        self.assertIn("versão mais nova", str(ctx.exception))
+        self.assertIn("newer version", str(ctx.exception))
 
     def test_repo_forms(self):
         for repo in ("https://example.com/org/repo.git", "git@github.com:org/repo.git", "."):
@@ -362,7 +362,7 @@ class RetiredPermissionEntryTests(unittest.TestCase):
                 old = entry(id="antigo", permissions={**entry()["permissions"], key: []})
                 parsed = mi.validate_index(index(entry(), old))
                 self.assertEqual([entry()["id"]], [row["id"] for row in parsed["plugins"]])
-                self.assertIn(f"permissions.{key} saiu nesta versão", parsed["incompatible"][0]["reason"])
+                self.assertIn(f"permissions.{key} was removed in this version", parsed["incompatible"][0]["reason"])
 
 
 class ToleranceTests(unittest.TestCase):
@@ -378,7 +378,7 @@ class ToleranceTests(unittest.TestCase):
         for plugins in ((entry(), newer), (newer, entry()), (newer, dict(newer))):
             with (
                 self.subTest(first=plugins[0] is newer),
-                self.assertRaisesRegex(mi.MarketplaceIndexError, "o id demo aparece mais de uma vez em plugins"),
+                self.assertRaisesRegex(mi.MarketplaceIndexError, "the id demo appears more than once in plugins"),
             ):
                 mi.validate_index(index(*plugins))
 
@@ -422,28 +422,31 @@ class ToleranceTests(unittest.TestCase):
                     self.assertEqual(["demo"], [row["id"] for row in parsed["plugins"]])
                     row = parsed["incompatible"][0]
                     self.assertEqual(ident, row["id"])
-                    self.assertIn("reservado para plugin oficial do getbrolls", row["reason"])
-                    with self.assertRaisesRegex(mi.MarketplaceIndexError, "reservado para plugin oficial"):
+                    self.assertIn("reserved for official getbrolls plugins", row["reason"])
+                    with self.assertRaisesRegex(mi.MarketplaceIndexError, "reserved for official getbrolls plugins"):
                         mi.validate_entry(entry(id=ident, tier=tier), "exemplo/plugins[0]")
 
     def test_an_official_prefix_is_refused_and_a_lookalike_is_not(self):
         for ident in ("hyperframes_x", "analysis_vision_x"):
             with self.subTest(ident=ident):
                 parsed = mi.validate_index(index(entry(), entry(id=ident)))
-                self.assertIn("reservado para plugin oficial do getbrolls", parsed["incompatible"][0]["reason"])
+                self.assertIn("reserved for official getbrolls plugins", parsed["incompatible"][0]["reason"])
         parsed = mi.validate_index(index(entry(), entry(id="davinci2"), entry(id="hyper_frames")))
         self.assertEqual(["demo", "davinci2", "hyper_frames"], [row["id"] for row in parsed["plugins"]])
 
     def test_renames_refuse_an_official_id_on_either_side(self):
         # `search` mostraria `renamed_to` e `install --id hyperframes@x` apontaria o impostor: o índice todo cai.
         for renames in ({"hyperframes": "demo"}, {"antigo": "hyperframes"}, {"antigo": "hyperframes_x"}):
-            with self.subTest(renames=renames), self.assertRaisesRegex(mi.MarketplaceIndexError, "reservado"):
+            with (
+                self.subTest(renames=renames),
+                self.assertRaisesRegex(mi.MarketplaceIndexError, "reserved for official"),
+            ):
                 mi.validate_index(index(entry(), renames=renames))
 
     def test_an_official_tier_entry_cannot_bring_them_back(self):
         permissions = {**entry()["permissions"], "run": ["node"]}
         raw = index(entry(), entry(id="hyperframes", tier="official", permissions=permissions))
-        self.assertIn("reservado para plugin oficial", mi.validate_index(raw)["incompatible"][0]["reason"])
+        self.assertIn("reserved for official getbrolls plugins", mi.validate_index(raw)["incompatible"][0]["reason"])
 
 
 if __name__ == "__main__":

@@ -250,7 +250,7 @@ class ProfileGuardTests(WorkspaceParityCase):
         self.toml.write_text(self.toml.read_text(encoding="utf-8") + "# editado\n", encoding="utf-8")
         done = self.run_cli("status", "--project", project, cwd=self.ws, env=inherited)
         self.assertEqual(2, done.returncode, done.stderr)
-        self.assertIn("mudou", json.loads(done.stderr)["error"])
+        self.assertIn("changed after", json.loads(done.stderr)["error"])
 
 
 if __name__ == "__main__":

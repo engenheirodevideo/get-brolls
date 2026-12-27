@@ -34,25 +34,24 @@ def _safe(value, field):
     text = str(value or "")
     if ".." in text or "/" in text or "\\" in text or os.sep in text:
         raise ValueError(
-            f'Valor inválido para o nome da pasta de entrega ({field}): "{text}". '
-            "Ids de beat usam só letras minúsculas, números e hífen; corrija o BRIEF.md "
-            "ou o --shot do candidato."
+            f'"{text}" is not valid in the name of a delivery folder ({field}). '
+            "Beat ids use only lowercase letters, numbers and hyphens. Fix BRIEF.md or the --shot of the candidate."
         )
     return text
 
 
 def beat_dir_name(nn, beat_id, target):
     """`NN-<beat.id>-<slug(alvo)>`: estável entre execuções e seguro como caminho."""
-    _safe(beat_id, "id do beat")
-    _safe(target, "alvo do beat")
+    _safe(beat_id, "beat id")
+    _safe(target, "beat target")
     prefix = f"{int(nn):02d}"
     parts = [prefix, slug(beat_id), slug(target)]
     name = "-".join(p for p in parts if p)
     name = re.sub(r"-+", "-", name).strip("-")[:MAX_NAME].rstrip("-")
     if not name or name in (".", "..") or not delivery_sweep.BEAT_DIR_RE.match(name):
         raise ValueError(
-            f'Não consegui montar um nome de pasta seguro para o beat "{beat_id}". '
-            "Use um id com letras minúsculas, números e hífen."
+            f'Could not build a safe folder name for the beat "{beat_id}". '
+            "Use an id with lowercase letters, numbers and hyphens."
         )
     return name
 
@@ -94,8 +93,8 @@ def _compared(compare, dest, src):
         return compare(dest, src)
     except _CompareError as exc:
         raise ValueError(
-            f"Não consegui comparar {labels.shown(dest)} com o arquivo coletado ({exc}): confira "
-            "permissão ou disponibilidade do arquivo e rode `deliver` de novo."
+            f"Could not compare {labels.shown(dest)} with the collected file ({exc}). Check the permissions "
+            "and that the file is available, and run `deliver` again."
         ) from exc
 
 
@@ -128,8 +127,8 @@ def _freeze(path, method):
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
-            f"Não consegui deixar {labels.shown(path)} somente-leitura ({labels.reason(exc)}): o arquivo entregue "
-            "compartilha o inode com o original em brolls/, mas ficou editável.",
+            f"Could not make {labels.shown(path)} read-only ({labels.reason(exc)}): the delivered file shares "
+            "the inode with the original in brolls/, but it stayed editable.",
         )
 
 
@@ -148,9 +147,8 @@ def _writable(path, shown=None):
     except OSError as exc:
         record_warning(
             "DELIVERY_COPY_READ_ONLY",
-            f"Não consegui deixar a cópia {labels.shown(shown or path)} editável ({labels.reason(exc)}): "
-            "ela é independente do "
-            "original em brolls/, mas ficou somente-leitura.",
+            f"Could not make the copy {labels.shown(shown or path)} editable ({labels.reason(exc)}): "
+            "it is independent of the original in brolls/, but it stayed read-only.",
         )
 
 
@@ -221,9 +219,8 @@ def _copy_over_link(src, dest, editable):
         _copy_whole(src, dest, editable=editable, linked=src)
     except OSError as exc:
         raise ValueError(
-            f"Não consegui trocar {labels.shown(dest)} por uma cópia independente ({labels.reason(exc)}): "
-            "confira espaço e "
-            "permissão de escrita na pasta do projeto e rode `deliver` de novo."
+            f"Could not replace {labels.shown(dest)} with an independent copy ({labels.reason(exc)}). "
+            "Check the disk space and the write permission of the project folder, and run `deliver` again."
         ) from exc
 
 
@@ -376,6 +373,6 @@ def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_cop
             if dest.is_symlink() or dest.exists():
                 delivery_sweep.thaw_unlink(dest)
     raise OSError(
-        f"Não consegui ligar nem copiar {labels.shown(src)} para {labels.shown(dest)}. Confira espaço e permissão "
-        "de escrita na pasta do projeto."
+        f"Could not link or copy {labels.shown(src)} to {labels.shown(dest)}. Check the disk space and the "
+        "write permission of the project folder."
     )
