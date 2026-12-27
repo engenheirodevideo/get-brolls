@@ -46,7 +46,6 @@ from .profile_load import (  # noqa: F401 -- reexported: callers and tests keep 
     APPLIED_TRUST,
     FIELDS,
     MAX_BYTES,
-    MESSAGES,
     PROFILE_NAME,
     TRUST_FILE,
     Active,
@@ -57,6 +56,7 @@ from .profile_load import (  # noqa: F401 -- reexported: callers and tests keep 
     load,
     locate,
     requires_problem,
+    trust_message,
 )
 from .profile_trust import (  # noqa: F401 -- reexported: callers and tests keep reading these here; pylint: disable=unused-import
     _key,
@@ -115,7 +115,7 @@ def report(active: Active | None = None) -> dict:
         "searched": [str(item) for item in active.located.searched],
         "requires": requires,
         "error": active.error,
-        "message": MESSAGES.get(active.trust) or active.requires_problem,
+        "message": trust_message(active.trust) or active.requires_problem,
         "applied": sorted(active.applied),
         "values": value_sources(active),
         "trust_file": str(active.pre_home / TRUST_FILE),
@@ -140,12 +140,12 @@ def doctor_problems(active: Active | None) -> list[dict]:
         )
         note = f"{active.error} Fix the file or ignore the profile with `--profile off`."
         return [{"item": item, "fix": show, "note": note}]
-    if active.trust in MESSAGES and path is not None:
+    if (untrusted := trust_message(active.trust)) is not None and path is not None:
         return [
             {
                 "item": item,
                 "fix": _command("profile", "--action", "trust", "--path", str(path)),
-                "note": MESSAGES[active.trust],
+                "note": untrusted,
             }
         ]
     if active.requires_problem and active.trust in APPLIED_TRUST and path is not None:

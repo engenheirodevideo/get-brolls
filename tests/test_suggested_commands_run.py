@@ -6,15 +6,17 @@ argument is quoted, and the project is the real one.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import CLI, ROOT, WHEEL_MODE, suggested_argv
+from _paths import CLI, CLI_ARGV, ROOT, WHEEL_MODE, suggested_argv
 
 from getbrolls import _paths as paths
 from getbrolls import labels, renamed
@@ -76,6 +78,18 @@ class PastedInAShellTests(unittest.TestCase):
                 made = run_cli("plugins", "--action", "new", "--kind", "command", "--id", "my_plug", "--path", parent)
                 checked = in_shell(made["next"], self.elsewhere)
                 self.assertEqual((True, "my_plug"), (checked["ok"], checked["id"]))
+
+    def test_the_refusal_of_an_untrusted_profile_gives_the_two_commands_that_run(self):
+        (self.elsewhere / "getbrolls.toml").write_text('cache_dir = "c"\n', encoding="utf-8")
+        env = {**os.environ, "GB_PROFILE": ""}
+        done = subprocess.run(
+            [*CLI_ARGV, "providers"], cwd=self.elsewhere, env=env, capture_output=True, text=True, check=False
+        )
+        self.assertEqual(2, done.returncode, done.stderr)
+        show, trust = re.findall(r"`([^`]+profile --action [a-z]+)`", json.loads(done.stderr)["error"])
+        with unittest.mock.patch.dict(os.environ, {"GB_PROFILE": ""}):
+            self.assertEqual("untrusted", in_shell(show, self.elsewhere)["profile"]["trust"])
+            self.assertFalse(in_shell(trust, self.elsewhere)["trusted"])
 
 
 class ProgramInMessagesTests(unittest.TestCase):

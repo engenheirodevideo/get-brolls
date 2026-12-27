@@ -693,7 +693,7 @@ def _remember(record, options, state):
 
 
 def _run_one(cli_argv, tmp, argv, options):
-    env = hermetic_env(tmp, bare=options.get("bare", False))
+    env = {**hermetic_env(tmp, bare=options.get("bare", False)), **options.get("env", {})}
     with contextlib.ExitStack() as holds:
         if options.get("hold") == "project":
             holds.enter_context(project_lock_held(tmp / "work" / "proj"))

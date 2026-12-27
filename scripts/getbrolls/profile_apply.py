@@ -11,7 +11,6 @@ from .errors import PrerequisiteError, UsageError
 from .profile_load import (
     _PRE_HOME,
     APPLIED_TRUST,
-    MESSAGES,
     TOLERANT_COMMANDS,
     TOLERANT_SETUP_FLAGS,
     Active,
@@ -21,6 +20,7 @@ from .profile_load import (
     load,
     locate,
     requires_problem,
+    trust_message,
 )
 from .profile_trust import _home_from, trust_state
 
@@ -262,9 +262,9 @@ def activate(args: Namespace, environ: MutableMapping[str, str] | None = None) -
         if strict:
             raise ProfileRefusedError(str(exc), "invalid") from exc
         active = Active(located, None, "invalid", str(exc), None, pre_home, {})
-    if active.trust in MESSAGES:
+    if (refusal := trust_message(active.trust)) is not None:
         if strict:
-            raise ProfileRefusedError(MESSAGES[active.trust], active.trust)
+            raise ProfileRefusedError(refusal, active.trust)
     elif active.profile is not None and active.trust in APPLIED_TRUST:
         if strict and active.requires_problem:
             raise PrerequisiteError(active.requires_problem)

@@ -53,23 +53,29 @@ MARKETPLACE_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?")
 
 _UNTRUSTED = (
     "The getbrolls.toml of this workspace is not trusted yet: it can pin executables and folders. "
-    "Review it with `getbrolls profile --action show` and trust it with `getbrolls profile --action trust` "
-    "(or ignore it with `--profile off`)."
+    "Review it with `{show}` and trust it with `{trust}` (or ignore it with `--profile off`)."
 )
-_CHANGED = (
-    "getbrolls.toml changed after `profile --action trust`. Review it (`profile --action show`) and trust it again."
-)
+_CHANGED = "getbrolls.toml changed after `profile --action trust`. Review it with `{show}` and trust it again."
 _REQUIRES = (
     "This workspace asks for getbrolls {spec} (getbrolls.toml); this installation is {version}. "
     "Use a compatible installation or adjust `requires`."
 )
-MESSAGES = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
+_NOT_TRUSTED = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
 # Files and folders of `GB_HOME` that, with the profile's `home`, go through the same refusals as the toml itself.
 # `plugins.json` says which plugins run and `marketplaces.json` says where they come from. `marketplaces/` is the cache
 # of the indexes: a link there would take the reading and the `remove` outside.
 HOME_FILES = (".env", "plugins.json", "marketplaces.json")
 HOME_FOLDERS = ("marketplaces",)
 _JUNCTION_TAG = 0xA0000003  # `stat.IO_REPARSE_TAG_MOUNT_POINT`, which `stat` only has on Windows
+
+
+def trust_message(state: str) -> str | None:
+    """What to do with a profile whose trust is `state`, with the commands that run; `None` when it applies."""
+    text = _NOT_TRUSTED.get(state)
+    if text is None:
+        return None
+    show, trust = (_paths.cli_hint("profile", "--action", action) for action in ("show", "trust"))
+    return text.format(show=show, trust=trust)
 
 
 class ProfileRefusedError(UsageError):

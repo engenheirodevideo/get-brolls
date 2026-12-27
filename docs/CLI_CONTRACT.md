@@ -79,37 +79,45 @@ Each field is named by its path in the output JSON (`[]` is each item of a list)
 | Command | `stdout` fields (JSON) that stay absolute |
 |---|---|
 | any command, on error | `stderr.app_log`, `stderr.log` |
-| `approve` | `local_path` |
+| `approve` | `context_image_path`, `full_preview_path`, `local_path` |
 | `assets list` | `assets[].path` |
+| `assets where` | `path` |
 | `brief` | `beats[].commands.inspect`, `beats[].commands.preview`, `beats[].commands.resolve`, `beats[].commands.search`, `brief` |
 | `browser-plan` | `cwd`, `output` |
 | `client add` | `client.root` |
 | `client list` | `clients[].root` |
 | `client show` | `client.root` |
 | `deliver` | `delivery`, `readme` |
-| `doctor` | `install.app_log`, `install.cli.argv[]`, `install.cli.command[]`, `install.env_file.path`, `install.env_file.searched[]`, `install.gb_home`, `install.profile.trust_file`, `install.profile.values.cache_dir.value`, `install.profile.values.home.value`, `install.profile.values.runtime_dir.value`, `install.runtime.tools.path`, `install.runtime.venv.path`, `venv.path`, `venv.python` |
-| `fetch` | `local_path` |
+| `doctor` | `install.app_log`, `install.cli.argv[]`, `install.cli.command[]`, `install.data_root`, `install.env_file.ignored[]`, `install.env_file.path`, `install.env_file.searched[]`, `install.gb_home`, `install.package_dir`, `install.profile.path`, `install.profile.searched[]`, `install.profile.trust_file`, `install.profile.values.cache_dir.value`, `install.profile.values.home.value`, `install.profile.values.runtime_dir.value`, `install.profile.values.tools.ffmpeg.value`, `install.profile.values.tools.ffprobe.value`, `install.profile.values.tools.ytdlp.value`, `install.runtime.tools.path`, `install.runtime.venv.path`, `plugins[].origin.source`, `resolved.ffmpeg`, `resolved.ffprobe`, `resolved.yt-dlp`, `social.executable`, `summary.missing[].fix`, `summary.missing[].note`, `tool_paths.GB_FFMPEG_PATH`, `tool_paths.GB_FFPROBE_PATH`, `tool_paths.GB_YTDLP_PATH`, `venv.path`, `venv.python` |
+| `fetch` | `context_image_path`, `full_preview_path`, `local_path` |
 | `import-review` | `file`, `review` |
 | `init` | `project`, `summary.do.command` |
 | `init-brief` | `brief` |
 | `init-rules` | `rules` |
 | `migrate plan` | `project` |
-| `permit` | `local_path` |
-| `preview` | `files.contact_sheet`, `files.gif`, `files.poster`, `files.review`, `local_path` |
-| `profile show` | `env_file.path`, `env_file.searched[]`, `profile.trust_file`, `profile.values.cache_dir.value`, `profile.values.home.value`, `profile.values.runtime_dir.value` |
+| `permit` | `context_image_path`, `full_preview_path`, `local_path` |
+| `plugins marketplace-list` | `marketplaces[].source` |
+| `plugins marketplace-remove` | `marketplace.source` |
+| `plugins new` | `created`, `next` |
+| `plugins remove` | `state.source.source` |
+| `preview` | `context_image_path`, `files.contact_sheet`, `files.gif`, `files.poster`, `files.review`, `files.scan`, `full_preview_path`, `local_path` |
+| `profile show` | `env_file.ignored[]`, `env_file.path`, `env_file.searched[]`, `profile.message`, `profile.path`, `profile.searched[]`, `profile.trust_file`, `profile.values.cache_dir.value`, `profile.values.home.value`, `profile.values.runtime_dir.value`, `profile.values.tools.ffmpeg.value`, `profile.values.tools.ffprobe.value`, `profile.values.tools.ytdlp.value` |
+| `profile trust` | `confirm.command`, `path`, `would_set.GB_CACHE_DIR`, `would_set.GB_HOME`, `would_set.GB_RUNTIME_DIR` |
+| `profile untrust` | `path` |
 | `queue add` | `queue` |
 | `queue mark` | `queue` |
 | `queue next` | `queue` |
 | `queue resume` | `queue`, `summary.do.command` |
 | `queue status` | `queue` |
 | `recipe show` | `path` |
-| `reject` | `local_path` |
-| `resolve` | `local_path` |
+| `reject` | `context_image_path`, `full_preview_path`, `local_path` |
+| `resolve` | `context_image_path`, `full_preview_path`, `local_path` |
 | `review` | `review` |
 | `roteiro check` | `scenes[].components[].path` |
-| `roteiro new` | `roteiro`, `rules`, `summary.do.command` |
+| `roteiro new` | `backup`, `roteiro`, `rules`, `summary.do.command` |
 | `rules` | `sources.asset_types`, `sources.blocked_domains`, `sources.browser`, `sources.copyright`, `sources.editorial_rules`, `sources.preferred_domains`, `sources.preferred_providers`, `sources.version`, `sources.video_format` |
-| `setup` | `app_log`, `gb_home`, `tools.in_use.path`, `tools.path`, `tools.root`, `venv.in_use.path`, `venv.path`, `venv.root` |
+| `serve` | `executable`, `log`, `pid_file` |
+| `setup` | `app_log`, `gb_home`, `runtime.tools.path`, `runtime.venv.path`, `steps[].commands[]`, `steps[].found`, `tools.in_use.path`, `tools.path`, `tools.root`, `venv.in_use.path`, `venv.path`, `venv.root` |
 | `status` | `log`, `project`, `review_page`, `summary.do.command` |
 <!-- /absolute-fields -->
 
