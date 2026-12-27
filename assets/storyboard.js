@@ -86,9 +86,33 @@
       );
     wire();
   }
-  function go(target) {
+  // Says which shot opened. It is in the page from the start, empty: a status that arrives with text is often not read.
+  const opened = document.createElement("p");
+  opened.id = "opened-shot";
+  opened.setAttribute("role", "status");
+  opened.style.cssText =
+    "position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+  viewer.after(opened);
+  // `quiet` is for a caller that already moves the focus to the shot it opens.
+  function go(target, quiet = false) {
+    const held = document.activeElement;
     index = Math.max(0, Math.min(templates.length - 1, target));
     render();
+    opened.textContent = quiet ? "" : select.options[index].textContent;
+    // The browser drops the focus of a control that left the page or was disabled. The microtask runs
+    // after the review script has put the controls back.
+    queueMicrotask(() => {
+      if (held === select) select.focus({ preventScroll: true });
+      else if (!held.isConnected || held.disabled) keepFocus(held);
+    });
+  }
+  function keepFocus(held) {
+    const heading = document.querySelector(".review-panel h2"),
+      now = document.activeElement;
+    // Whoever opened the shot may have moved the focus already, as Ask for changes does.
+    if (!heading || (now !== held && now !== document.body)) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
   window.getbrollsGo = go;
   select.addEventListener("change", () => go(Number(select.value)));
@@ -99,7 +123,7 @@
       (b.onclick = () => {
         go(Number(b.dataset.index));
         document.getElementById("viewer").scrollIntoView({ block: "start" });
-        select.focus({ preventScroll: true });
+        queueMicrotask(() => select.focus({ preventScroll: true }));
       }),
   );
   document.querySelectorAll("[data-mode]").forEach(

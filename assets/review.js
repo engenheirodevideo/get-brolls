@@ -86,7 +86,11 @@
       button.title = label;
       button.setAttribute("aria-label", label);
       button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-      button.onclick = () => decideCard(i, state);
+      button.onclick = (event) => {
+        // The second click of a double click would undo the first one.
+        if (event.detail > 1) return;
+        decideCard(i, state);
+      };
       quick.append(button);
     }
     box.append(card, quick);
@@ -147,6 +151,10 @@
   function pressed(decision, state) {
     return decision === state || (decision === "changes" && state === "alternative");
   }
+  // The link belongs to the request for another video: in any other state its field is hidden.
+  function linkOf(d) {
+    return d.state === "alternative" ? d.suggestion : "";
+  }
   function counts() {
     const all = Object.values(decisions);
     const n = (s) => all.filter((d) => d.state === s).length;
@@ -189,6 +197,13 @@
     const next = document.querySelector("#next-pending");
     if (next) next.disabled = c.pending === 0;
   }
+  // An alert says why the decisions may not get to the project: a narrow window hides the routine hint, never this.
+  function note(text, alert = false) {
+    document.querySelectorAll("[data-storage-status]").forEach((el) => {
+      el.textContent = text;
+      el.toggleAttribute("data-alert", alert);
+    });
+  }
   function persist() {
     try {
       localStorage.setItem(key, JSON.stringify(decisions));
@@ -197,31 +212,26 @@
     }
     // A new decision makes the notice of the last save out of date.
     summary.querySelector(".export-done").textContent = "";
-    document.querySelectorAll("[data-storage-status]").forEach(
-      (el) =>
-        (el.textContent = available
-          ? counts().pending === 0
-            ? "Everything is decided. Click “Save decisions” and go back to the chat."
-            : "Your choices are kept in this tab. Click “Save decisions” when you finish."
-          : "This tab cannot keep your choices. Click “Save decisions” as soon as you finish."),
-    );
+    if (!available) note("This tab cannot keep your choices. Click “Save decisions” as soon as you finish.", true);
+    else if (counts().pending === 0) note("Everything is decided. Click “Save decisions” and go back to the chat.");
+    else note("Your choices are kept in this tab. Click “Save decisions” when you finish.");
     paintGallery();
     paintPlayer();
   }
-  function open(index) {
-    window.getbrollsGo?.(index);
+  function open(index, quiet = false) {
+    window.getbrollsGo?.(index, quiet);
     mount();
     // Someone who decided down in the gallery is taken back up to the shot that has just opened.
     const { top } = viewer.getBoundingClientRect();
     if (top < 0 || top > innerHeight / 2) viewer.scrollIntoView({ block: "start" });
   }
-  function nextPending() {
+  function nextPending(quiet = false) {
     const start = Number(select.value);
     const n = data.items.length;
     for (let step = 1; step <= n; step++) {
       const i = (start + step) % n;
       if (decisions[data.items[i].id].state === "pending") {
-        open(i);
+        open(i, quiet);
         return true;
       }
     }
@@ -248,12 +258,14 @@
     persist();
     if (active) forget();
     else remember(index, previous);
-    if (index === Number(select.value)) window.getbrollsGo?.(index);
+    if (index === Number(select.value)) window.getbrollsGo?.(index, true);
   }
   function settled(previous) {
     remember(Number(select.value), previous);
-    // The shot was pending: open the next one that still needs a decision.
-    if (previous.state !== "pending" || !nextPending()) return;
+    // The shot was pending: open the next one that still needs a decision. The heading takes the focus and says it.
+    if (previous.state === "pending" && nextPending(true)) focusHeading();
+  }
+  function focusHeading() {
     const heading = dock.querySelector("h2");
     if (heading) {
       heading.tabIndex = -1;
@@ -267,11 +279,15 @@
   }
   function undo() {
     if (!last) return;
-    const { index, id, previous } = last;
-    decisions[id] = previous;
+    const { index, id, previous } = last,
+      held = document.activeElement === undoButton;
+    // Only the decision goes back: the comment and the link may have been written after it.
+    Object.assign(decisions[id], { state: previous.state, updatedAt: previous.updatedAt });
     forget();
     persist();
     open(index);
+    // The button has just been hidden, and the focus would go with it.
+    if (held) focusHeading();
   }
   undoButton.onclick = undo;
   function paintPlayer() {
@@ -373,6 +389,12 @@
     };
     alternative.onchange = () => {
       other.hidden = !alternative.checked;
+      if (!pending && pressed("changes", d.state)) {
+        // The request is already confirmed: it follows the checkbox, and so does the link.
+        d.state = wanted();
+        d.updatedAt = new Date().toISOString();
+        persist();
+      }
       checkComment();
     };
     panel.querySelectorAll("[data-decision]").forEach((b) => {
@@ -444,7 +466,7 @@
     const next = document.querySelector("#next-pending");
     if (next && !next.dataset.wired) {
       next.dataset.wired = "1";
-      next.onclick = nextPending;
+      next.onclick = () => nextPending();
     }
     const exportButton = document.querySelector("#export-review");
     if (exportButton && !exportButton.dataset.wired) {
@@ -484,17 +506,17 @@
   persist();
 
   function exportReview() {
-    const note = (text) =>
-      document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
-    for (const d of Object.values(decisions)) {
+    for (const item of data.items) {
+      const d = decisions[item.id],
+        link = linkOf(d);
       if (["changes", "alternative"].includes(d.state) && !d.comment.trim()) {
-        note("One shot still needs a note on what to change. Open it and write one line.");
+        note(`The shot “${item.title}” still needs a note on what to change. Open it and write one line.`, true);
         return;
       }
-      if (d.suggestion) {
+      if (link) {
         let valid = false;
         try {
-          const u = new URL(d.suggestion);
+          const u = new URL(link);
           valid =
             u.protocol === "https:" &&
             !u.username &&
@@ -508,7 +530,11 @@
             !/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname);
         } catch {}
         if (!valid) {
-          note("The link to another video must be a public https address, with no password or access code. Fix the link or delete it.");
+          note(
+            `The link to another video in the shot “${item.title}” must be a public https address, ` +
+              "with no password or access code. Fix the link or delete it.",
+            true,
+          );
           return;
         }
       }
@@ -516,7 +542,11 @@
     const result = {
       ...data,
       exportedAt: new Date().toISOString(),
-      items: data.items.map((i) => ({ ...i, ...decisions[i.id] })),
+      items: data.items.map((i) => ({
+        ...i,
+        ...decisions[i.id],
+        suggestion: linkOf(decisions[i.id]),
+      })),
     };
     const save = window.GETBROLLS_SAVE;
     if (save && save.url && save.token) {
@@ -553,15 +583,13 @@
           // when the server gave it (a network error from the browser has no `reason`).
           download(result);
           const fallback = "Could not save to the project, so the file was downloaded instead.";
-          note(error.reason ? fallback + " Reason: " + error.reason : fallback);
+          note(error.reason ? fallback + " Reason: " + error.reason : fallback, true);
         });
       return;
     }
     download(result);
   }
   function download(result) {
-    const note = (text) =>
-      document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
     );
@@ -628,7 +656,7 @@
         item.collection_reason ? "Why this one: " + item.collection_reason : "",
         "Review: " + LABELS[d.state],
         d.comment ? "Comment: " + d.comment : "",
-        d.suggestion ? "Suggestion: " + d.suggestion : "",
+        linkOf(d) ? "Suggestion: " + linkOf(d) : "",
       ].filter(Boolean)) {
         const p = document.createElement("p");
         p.textContent = text;

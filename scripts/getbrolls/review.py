@@ -296,6 +296,16 @@ def _decision_fields_skip(c, state, comment, suggestion):
     return None
 
 
+def _left_pending(c, state, comment, suggestion):
+    """True if the person did not touch the shot: still pending, with the comment and link already stored."""
+    stored = c.get("review") or {}
+    return (
+        (state, c["approval"]["status"], stored.get("state", "pending")) == ("pending", "pending", "pending")
+        and comment == stored.get("comment", "")
+        and suggestion == stored.get("suggestion", "")
+    )
+
+
 def _apply_decision(c, state, by, rules):
     """Apply the valid decision to `c`; return `(reason, detail)` if the rules block it, otherwise `None`."""
     if state == "approved":
@@ -303,7 +313,15 @@ def _apply_decision(c, state, by, rules):
 
         if rules is not None and not allowed(c, rules):
             return ("invalid_item", "Shot " + c["id"] + " is blocked by your current rules.")
-        approve(c, by, "storyboard")
+        try:
+            approve(c, by, "storyboard")
+        except ValueError as exc:
+            # The page offers Approve on every shot, even on one that was never previewed: only that one waits.
+            return (
+                "invalid_item",
+                "Shot " + c["id"] + f" was not approved. {exc} "
+                "Run `preview` on this shot, then `review`, and decide it on the new page.",
+            )
     elif state == "rejected":
         # Same transition as the CLI `reject` command, recorded with the reviewer.
         c["approval"] = {"status": "rejected", "by": by, "at": now(), "revision": None}
@@ -369,7 +387,9 @@ def import_review(ledger, file, by, rules=None):
         comment = item.get("comment", "")
         suggestion = item.get("suggestion", "")
         skip = _stale_item_skip(item, c) or _decision_fields_skip(c, state, comment, suggestion)
-        if skip is None:
+        # An untouched shot stays exactly as it is: a new review would change its epoch, and the page
+        # that is still open could not save a decision for it afterwards.
+        if skip is None and not _left_pending(c, state, comment, suggestion):
             c["review"] = {
                 "state": state,
                 "comment": comment,

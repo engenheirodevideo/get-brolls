@@ -95,7 +95,7 @@ a.source-link-card:hover{border-color:var(--accent)}
 .review-panel h2 .position{display:block;color:var(--muted);font:12px ui-monospace,monospace}
 .review-panel h2:focus{outline:none}
 .icon{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.review-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.review-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(min-content,1fr) minmax(0,1fr);gap:8px;margin:0}
 .review-actions button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:9px 10px;font-size:15px;border-radius:8px;white-space:nowrap}
 /* Light green approves, light red rejects; the decision made gets the full color. */
 :is(.review-actions,.card-actions) :is([data-decision=approved],[data-card-decision=approved]){background:#e4eddf;border-color:#a9c49c;color:#33552a}
@@ -152,10 +152,12 @@ a.source-link-card:hover{border-color:var(--accent)}
 .print-notes{display:none}
 .modes{display:none}
 
-@media(max-width:650px){.viewer,.film-board .viewer{display:flex;flex-direction:column;align-items:stretch;gap:18px;scroll-margin-top:96px;padding:14px;border-radius:7px}.presenter{width:min(320px,100%);margin:0 auto}.material .source-thumbnail{width:96px;min-height:128px}.source-link-info{padding:12px}.review-script blockquote{font-size:18px;padding:14px 18px}.gallery-tools{justify-content:flex-start;width:100%}.storyboard-modes button{min-height:40px}.review-summary{padding:9px 11px;gap:5px 10px}.last-decision span{max-width:150px}#print-review{display:none}.summary-actions{margin-left:0;width:100%}.summary-actions button{flex:1}.review-summary [data-storage-status]{display:none}.all-done [data-storage-status]{display:block;font-size:12px}.presenter .image-box:has(.scene){width:min(100%,29vh);min-width:170px}.presenter img,.film-board .presenter img,.gif-preview img,.film-board .gif-preview img{max-height:46vh}}
+@media(max-width:650px){.viewer,.film-board .viewer{display:flex;flex-direction:column;align-items:stretch;gap:18px;scroll-margin-top:96px;padding:14px;border-radius:7px}.presenter{width:min(320px,100%);margin:0 auto}.material .source-thumbnail{width:96px;min-height:128px}.source-link-info{padding:12px}.review-script blockquote{font-size:18px;padding:14px 18px}.gallery-tools{justify-content:flex-start;width:100%}.storyboard-modes button{min-height:40px}.review-summary{padding:9px 11px;gap:5px 10px}.last-decision span{max-width:150px}#print-review{display:none}.summary-actions{margin-left:0;width:100%}.summary-actions button{flex:1}.review-summary [data-storage-status]{display:none}.all-done [data-storage-status],.review-summary [data-storage-status][data-alert]{display:block;font-size:12px}.presenter .image-box:has(.scene){width:min(100%,29vh);min-width:170px}.presenter img,.film-board .presenter img,.gif-preview img,.film-board .gif-preview img{max-height:46vh}}
 @media(min-width:651px) and (max-width:1024px){.gallery,.film-board .gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.decision-dock{padding-bottom:0}.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/48px minmax(0,1fr) 48px;gap:6px;padding:8px 10px 12px;border-radius:10px 10px 0 0}.review-panel h2{font-size:15px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0;font-size:12px}.review-actions{gap:6px}.review-actions button{padding:4px;font-size:13px;line-height:1.2;white-space:normal}}
 @media(min-width:651px) and (max-width:960px){.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/64px minmax(0,1fr) 64px;gap:8px 12px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0}}
+/* A short window (400% zoom, a phone on its side): bars that stay on the screen would cover the shot. */
+@media(max-height:500px){.review-summary,.decision-dock{position:static}.viewer,.film-board .viewer{scroll-margin-top:0}}
 @media(prefers-reduced-motion:reduce){.source-link-card,.review-progress span{transition:none}}
 
 @media print{
