@@ -853,7 +853,7 @@ class EmptyDeliveryIndex(unittest.TestCase):
         self.assertEqual(len(self.cells(header)), len(self.cells(row)))
         self.assertEqual(len(self.cells(header)), len(self.cells(divider)))
         # The message goes in the file column, and the others stay blank.
-        self.assertEqual(["—", "—", "—", "no clip collected yet", "—", "—"], self.cells(row))
+        self.assertEqual(["—", "—", "—", "no clip delivered yet", "—", "—"], self.cells(row))
 
     def test_a_real_empty_project_writes_the_same_table(self):
         with tempfile.TemporaryDirectory() as tmp:

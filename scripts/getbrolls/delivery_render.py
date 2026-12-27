@@ -265,7 +265,8 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
         # The empty row comes from the same columns as the header: counting cells by hand
         # left the table crooked (5 cells for 6 columns) in every project without a clip.
         empty = dict.fromkeys(columns, "—")
-        empty["file"] = "no clip collected yet"
+        # "Delivered", not "collected": the clips may be there, in conflict or waiting for `verify`.
+        empty["file"] = "no clip delivered yet"
         lines.append("| " + " | ".join(empty[key] for key in columns) + " |")
     if conflicts:
         # Plain text is a file edited by the person; `(file, reason)` is another reason.

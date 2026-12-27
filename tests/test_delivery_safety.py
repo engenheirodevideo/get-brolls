@@ -53,7 +53,8 @@ def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet
     }
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"] = ["Conditions checked on the source page"]
-    c["output"] = {"path": clip, "sha256": "a" * 64, "verified": True}
+    # The bytes that `project` writes, so that the record is true.
+    c["output"] = {"path": clip, "sha256": hashlib.sha256(f"content of {clip}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     if shot:
         c["shot"] = shot
@@ -385,8 +386,6 @@ class SweepKeepsEditedCopies(unittest.TestCase):
     def _delivered_copy(self, tmp):
         beat = _brief_with_target(tmp, "Main stage")
         c = fetched("a", "Stage", shot=beat)
-        # The recorded sha is the one of the bytes that `project` writes to the clip.
-        c["output"]["sha256"] = hashlib.sha256(b"content of clips/x.mp4").hexdigest()
         project(tmp, [c])
         first = delivery.build_delivery(tmp)
         self.assertEqual(["copy"], [i["method"] for i in first["items"]])
