@@ -246,7 +246,8 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertNotIn("badge/platform-macOS%20", header)
         profile = '<a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a>'
         for readme, credit in ((portuguese, "Criado por"), (english, "Created by")):
-            self.assertIn(f"<p>{credit} {profile}</p>", readme.split("</div>", 1)[0])
+            before_badges = readme.split("https://img.shields.io/", 1)[0]
+            self.assertIn(f"<p>{credit} {profile}</p>", before_badges)
         guide = "https://engenheirodevideo.com.br/get-brolls/?"
         self.assertIn(f'<a href="{guide}lang=en&amp;utm_source=github', english.split("</div>", 1)[0])
         self.assertIn(f'<a href="{guide}utm_source=github', portuguese.split("</div>", 1)[0])
