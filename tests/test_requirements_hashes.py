@@ -41,15 +41,15 @@ def entries(name):
 
 class BootstrapPinTests(unittest.TestCase):
     def test_the_bootstrap_pins_the_pip_that_pypi_publishes(self):
-        # sha256 de https://pypi.org/pypi/pip/26.3/json (roda e sdist), conferidos na adoção.
+        # sha256 de https://pypi.org/pypi/pip/26.3.1/json (roda e sdist), conferidos na adoção.
         self.assertEqual(
             {
                 "pip": (
-                    "26.3",
+                    "26.3.1",
                     "",
                     [
-                        "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
-                        "6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c",
+                        "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb",
+                        "ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79",
                     ],
                 )
             },
