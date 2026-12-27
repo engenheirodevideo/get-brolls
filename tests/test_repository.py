@@ -225,7 +225,6 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for readme in (portuguese, english):
             self.assertIn("Bruno Moreira — Engenheiro de Vídeo", readme)
             self.assertIn("https://www.instagram.com/zbrunomoreira/", readme)
-            self.assertIn("<strong>Bruno Moreira (@zbrunomoreira)</strong></a>", readme)
             self.assertIn("img.shields.io/badge/Instagram-@zbrunomoreira-E4405F", readme)
             self.assertIn("[@zbrunomoreira](https://www.instagram.com/zbrunomoreira/)", readme)
         badges = (
@@ -242,16 +241,22 @@ class RepositoryDocumentationTests(unittest.TestCase):
             for badge in badges:
                 self.assertIn(f"img.shields.io/{badge}", header)
             self.assertNotIn("badge/agents-", header)
+            self.assertNotIn("<br>\n    <img", header)
             self.assertNotIn("badge/platform-macOS%20", header)
+        profile = '<a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a>'
+        for readme, credit in ((portuguese, "Criado por"), (english, "Created by")):
+            self.assertIn(f"<p>{credit} {profile}</p>", readme.split("</div>", 1)[0])
+        guide = "https://engenheirodevideo.com.br/get-brolls/?"
+        self.assertIn(f'<a href="{guide}lang=en&amp;utm_source=github', english.split("</div>", 1)[0])
+        self.assertIn(f'<a href="{guide}utm_source=github', portuguese.split("</div>", 1)[0])
         community = (
             "https://engenheirodevideo.com.br/comunidade/"
             "?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls"
         )
         for readme, label in ((portuguese, "Comunidade"), (english, "Community")):
-            header = readme.split("</div>", 1)[0]
-            self.assertIn(f'<a href="{community}&amp;utm_content=topo">{label}</a>', header)
+            self.assertIn(f"[{label}]({community.replace('&amp;', '&')}&utm_content=autor)", readme)
             self.assertIn("https://www.instagram.com/engenheirodevideo/", readme)
-            self.assertIn("<strong>@engenheirodevideo</strong></a>", header)
+            self.assertIn("[@engenheirodevideo](https://www.instagram.com/engenheirodevideo/)", readme)
             self.assertIn(f'<a href="{community}&amp;utm_content=versao-comunidade">', readme)
             section = readme.split("## Versão da comunidade" if readme is portuguese else "## Community version")
             self.assertEqual(len(section), 2)

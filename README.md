@@ -5,32 +5,32 @@
   <p><strong>Find the exact B-roll for each line of your script.</strong></p>
   <p><strong>The video engineer's AI video editing tool. Works with any AI agent and any editor.</strong></p>
   <p>An open source toolkit for AI agents. It finds the real shots each line talks about, cuts only the exact moment and files every clip in the right folder, with source and credits.<br>It feels like magic because of what is under the hood: versioned data schemas that keep scripts, clips, clients and projects organized, so your agent knows what exists, where it is and what comes next.</p>
-  <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>Bruno Moreira (@zbrunomoreira)</strong></a> and <a href="https://www.instagram.com/engenheirodevideo/"><strong>@engenheirodevideo</strong></a> · <a href="https://engenheirodevideo.com.br/comunidade/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=topo">Community</a></p>
-  <p><a href="#how-to-find-b-roll-for-each-line-of-a-script">How it works</a> · <a href="#the-best-of-26-eight-things-that-change-your-editing-day">Best of 2.6</a> · <a href="#quick-start">Quick start</a> · <a href="#works-with-any-ai-agent-and-any-video-editor">Any agent, any editor</a> · <a href="#getting-started">Installation</a> · <a href="#documentation">Documentation</a> · <a href="docs/MANUAL.md">Manual and tutorial</a> · <a href="docs/GUIDE.md#instalação">Full guide</a></p>
   <p align="center">
-    <img src="https://img.shields.io/badge/version-2.6.5-blue?style=flat-square" alt="Version 2.6.5">
-    <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
-    <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
-    <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Tests status">
-    <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="AGPL-3.0-only License">
-    <br>
-    <img src="https://img.shields.io/badge/agent-Claude%20Code-D97757?style=flat-square&logo=claude&logoColor=white" alt="Agent: Claude Code">
-    <img src="https://img.shields.io/badge/agent-Codex-412991?style=flat-square" alt="Agent: Codex">
-    <img src="https://img.shields.io/badge/agent-Gemini%20CLI-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="Agent: Gemini CLI">
-    <br>
     <img src="https://img.shields.io/badge/platform-macOS-lightgrey?style=flat-square&logo=apple&logoColor=white" alt="Platform: macOS">
     <img src="https://img.shields.io/badge/platform-Windows-0078D6?style=flat-square" alt="Platform: Windows">
     <img src="https://img.shields.io/badge/platform-Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Platform: Linux">
-    <br>
+    <img src="https://img.shields.io/badge/agent-Claude%20Code-D97757?style=flat-square&logo=claude&logoColor=white" alt="Agent: Claude Code">
+    <img src="https://img.shields.io/badge/agent-Codex-412991?style=flat-square" alt="Agent: Codex">
+    <img src="https://img.shields.io/badge/agent-Gemini%20CLI-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="Agent: Gemini CLI">
     <img src="https://img.shields.io/badge/python-3.11%E2%80%933.14-blue?style=flat-square" alt="Python 3.11 to 3.14">
     <img src="https://img.shields.io/badge/node-22%2B-green?style=flat-square" alt="Node 22+">
     <img src="https://img.shields.io/badge/FFmpeg-required-007808?style=flat-square" alt="FFmpeg required">
     <img src="https://img.shields.io/badge/yt--dlp-downloader-red?style=flat-square" alt="yt-dlp">
     <img src="https://img.shields.io/badge/Playwright-browser-2EAD33?style=flat-square" alt="Playwright for sources that need a browser">
-    <br>
+    <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="AGPL-3.0-only License">
+    <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Tests status">
+    <img src="https://img.shields.io/badge/version-2.6.5-blue?style=flat-square" alt="Version 2.6.5">
+    <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
+    <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram of Bruno Moreira, @zbrunomoreira"></a>
     <a href="https://www.instagram.com/engenheirodevideo/"><img src="https://img.shields.io/badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram of @engenheirodevideo"></a>
   </p>
+  <p>
+    <a href="https://engenheirodevideo.com.br/get-brolls/?lang=en&amp;utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=guia-visual"><img src="https://img.shields.io/badge/Open%20the%20visual%20guide-FF6A21?style=for-the-badge" alt="Open the visual guide" height="36"></a>
+    <br><sub>Every step with screens, a live demo and all the commands. Start there, then come back here to install.</sub>
+  </p>
+  <p><a href="#how-to-find-b-roll-for-each-line-of-a-script">How it works</a> · <a href="#the-best-of-26-eight-things-that-change-your-editing-day">Best of 2.6</a> · <a href="#quick-start">Quick start</a> · <a href="#works-with-any-ai-agent-and-any-video-editor">Any agent, any editor</a> · <a href="#getting-started">Installation</a> · <a href="#documentation">Documentation</a> · <a href="docs/MANUAL.md">Manual and tutorial</a> · <a href="docs/GUIDE.md#instalação">Full guide</a></p>
+  <p>Created by <a href="https://www.instagram.com/zbrunomoreira/"><strong>@zbrunomoreira</strong></a></p>
 </div>
 
 ## How to find B-roll for each line of a script
@@ -500,7 +500,7 @@ Most documents below are in Portuguese (`.env.example` is in English).
 
 ## Author
 
-Created and maintained by **Bruno Moreira — Engenheiro de Vídeo** (Video Engineer). Follow [@zbrunomoreira](https://www.instagram.com/zbrunomoreira/) and [@engenheirodevideo](https://www.instagram.com/engenheirodevideo/) on Instagram.
+Created and maintained by **Bruno Moreira — Engenheiro de Vídeo** (Video Engineer), [@zbrunomoreira](https://www.instagram.com/zbrunomoreira/) on Instagram. The series and the brand are at [@engenheirodevideo](https://www.instagram.com/engenheirodevideo/), and the project continues in the [Community](https://engenheirodevideo.com.br/comunidade/?utm_source=github&utm_medium=readme&utm_campaign=get-brolls&utm_content=autor).
 
 GET B-ROLLS is distributed under the [AGPL-3.0-only license](LICENSE). See the [copyright notice](NOTICE).
 
