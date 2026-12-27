@@ -407,6 +407,59 @@ class SaveTests(BrowserCase):
         self.assertIn("Could not save to the project", seen["status"])
         self.assertIn("Reason: ", seen["status"])
 
+    def test_a_link_that_is_no_longer_asked_for_does_not_hold_the_save(self):
+        seen = self.steps("""
+            page.click('[data-decision="changes"]');
+            page.click("[data-alternative]");
+            page.type("[data-suggestion]", "example.com/no-scheme");
+            page.click('[data-decision="approved"]');
+            page.click("#export-review");
+            await page.until(() => page.text(".export-done"));
+            page.win.dispatchEvent(new page.win.Event("beforeprint"));
+            return { printed: page.text(".print-notes") };
+        """)
+        first = self.saved()["items"][0]
+        self.assertEqual(("approved", ""), (first["state"], first["suggestion"]))
+        self.assertNotIn("Suggestion:", seen["printed"])
+
+    def test_a_refused_save_names_the_shot_and_writes_nothing(self):
+        seen = self.steps("""
+            await page.open(1);
+            page.click('[data-decision="changes"]');
+            page.click("[data-alternative]");
+            page.type("[data-comment]", "Another video");
+            page.type("[data-suggestion]", "http://example.com/clip");
+            page.click(".confirm-review");
+            page.click("#export-review");
+            const link = page.text("[data-storage-status]");
+            await page.open(1);
+            page.click(".comment-toggle");
+            page.type("[data-comment]", "");
+            page.click("#export-review");
+            return { link, comment: page.text("[data-storage-status]"), downloads: page.downloads };
+        """)
+        self.assertIn("public https address", seen["link"])
+        self.assertIn("Shot two", seen["link"])
+        self.assertIn("still needs a note", seen["comment"])
+        self.assertIn("Shot two", seen["comment"])
+        self.assertEqual([], seen["downloads"])
+        self.assertFalse((self.ledger.root / "reviews").exists())
+
+    def test_ticking_another_video_on_a_confirmed_request_sends_the_link(self):
+        self.steps("""
+            page.click('[data-decision="changes"]');
+            page.type("[data-comment]", "Another angle");
+            page.click(".confirm-review");
+            await page.open(0);
+            page.click(".comment-toggle");
+            page.click("[data-alternative]");
+            page.type("[data-suggestion]", "https://example.com/better");
+            page.click("#export-review");
+            await page.until(() => page.text(".export-done"));
+        """)
+        first = self.saved()["items"][0]
+        self.assertEqual(("alternative", "https://example.com/better"), (first["state"], first["suggestion"]))
+
 
 if __name__ == "__main__":
     unittest.main()

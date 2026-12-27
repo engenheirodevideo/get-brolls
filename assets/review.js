@@ -151,6 +151,10 @@
   function pressed(decision, state) {
     return decision === state || (decision === "changes" && state === "alternative");
   }
+  // The link belongs to the request for another video: in any other state its field is hidden.
+  function linkOf(d) {
+    return d.state === "alternative" ? d.suggestion : "";
+  }
   function counts() {
     const all = Object.values(decisions);
     const n = (s) => all.filter((d) => d.state === s).length;
@@ -378,6 +382,12 @@
     };
     alternative.onchange = () => {
       other.hidden = !alternative.checked;
+      if (!pending && pressed("changes", d.state)) {
+        // The request is already confirmed: it follows the checkbox, and so does the link.
+        d.state = wanted();
+        d.updatedAt = new Date().toISOString();
+        persist();
+      }
       checkComment();
     };
     panel.querySelectorAll("[data-decision]").forEach((b) => {
@@ -491,15 +501,17 @@
   function exportReview() {
     const note = (text) =>
       document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
-    for (const d of Object.values(decisions)) {
+    for (const item of data.items) {
+      const d = decisions[item.id],
+        link = linkOf(d);
       if (["changes", "alternative"].includes(d.state) && !d.comment.trim()) {
-        note("One shot still needs a note on what to change. Open it and write one line.");
+        note(`The shot “${item.title}” still needs a note on what to change. Open it and write one line.`);
         return;
       }
-      if (d.suggestion) {
+      if (link) {
         let valid = false;
         try {
-          const u = new URL(d.suggestion);
+          const u = new URL(link);
           valid =
             u.protocol === "https:" &&
             !u.username &&
@@ -513,7 +525,10 @@
             !/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname);
         } catch {}
         if (!valid) {
-          note("The link to another video must be a public https address, with no password or access code. Fix the link or delete it.");
+          note(
+            `The link to another video in the shot “${item.title}” must be a public https address, ` +
+              "with no password or access code. Fix the link or delete it.",
+          );
           return;
         }
       }
@@ -521,7 +536,11 @@
     const result = {
       ...data,
       exportedAt: new Date().toISOString(),
-      items: data.items.map((i) => ({ ...i, ...decisions[i.id] })),
+      items: data.items.map((i) => ({
+        ...i,
+        ...decisions[i.id],
+        suggestion: linkOf(decisions[i.id]),
+      })),
     };
     const save = window.GETBROLLS_SAVE;
     if (save && save.url && save.token) {
@@ -633,7 +652,7 @@
         item.collection_reason ? "Why this one: " + item.collection_reason : "",
         "Review: " + LABELS[d.state],
         d.comment ? "Comment: " + d.comment : "",
-        d.suggestion ? "Suggestion: " + d.suggestion : "",
+        linkOf(d) ? "Suggestion: " + linkOf(d) : "",
       ].filter(Boolean)) {
         const p = document.createElement("p");
         p.textContent = text;
