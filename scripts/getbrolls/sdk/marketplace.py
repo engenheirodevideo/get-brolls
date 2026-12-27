@@ -338,6 +338,8 @@ def _write_cache(name, data):
             ValueError(f"{labels.shown(folder)} is a link, so it was refused. Delete the link and run it again."),
             marketplace=name,
         )
+    # With a loose umask (002) the group could write to it, and the `home` of a profile refuses such a folder.
+    effects.mkdir(folder.parent, mode=0o755, parents=True, exist_ok=True)
     effects.mkdir(folder, parents=True, exist_ok=True)
     _atomic_write_bytes(cache_path(name), data)
 

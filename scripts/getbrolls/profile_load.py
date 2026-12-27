@@ -69,6 +69,7 @@ MESSAGES = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
 # `remove` outside.
 HOME_FILES = (".env", "plugins.json")
 HOME_FOLDERS = ("marketplaces",)
+_JUNCTION_TAG = 0xA0000003  # `stat.IO_REPARSE_TAG_MOUNT_POINT`, which `stat` only has on Windows
 
 
 class ProfileRefusedError(UsageError):
@@ -201,14 +202,10 @@ def _guard_file(path: Path, label: str, *, folder: bool = False) -> None:
         return
     except OSError as exc:
         raise _refused("read", "unreadable", UsageError(f"Could not read {label}: {exc.strerror}.")) from None
-    if stat.S_ISLNK(info.st_mode):
-        raise _refused(
-            "read",
-            "link",
-            UsageError(
-                f"{label} is a symbolic link; use the real {'folder' if folder else 'file'} in place of the link."
-            ),
-        )
+    # On Windows, `lstat` shows a junction as a folder, but it leads to another path, like a link.
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) == _JUNCTION_TAG:
+        what = "link (or a junction); use the real folder" if folder else "symbolic link; use the real file"
+        raise _refused("read", "link", UsageError(f"{label} is a {what} in place of the link."))
     _check_owner(info, label, folder=folder)
 
 
