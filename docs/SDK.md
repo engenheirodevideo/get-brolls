@@ -538,8 +538,11 @@ def recent(args: dict, ctx: CommandContext) -> dict: ...
 api.command("recent", recent, "List the most recent videos in the folder")
 ```
 
-- `getbrolls x --list` lists the commands of the enabled plugins, reading only
-  the manifest (no code runs).
+- `getbrolls x --list` lists the commands of the enabled plugins, each one with
+  its `help`. The sentence comes from `register()`, so the enabled plugins are
+  loaded, but no command runs. A plugin that does not load keeps its commands in
+  the list, with `help` null. To list the names without running any code, use
+  `capabilities --json`.
 - `getbrolls capabilities --json` describes, in JSON, the getbrolls commands, the enabled `plugin_commands`, the `plugins_problems` (a plugin that is invalid, failed or suspended, with the reason), the pinned `marketplaces` (name, commit, plugins, `allowed`, `problem`; if they cannot be read, the reason goes in `marketplaces_error`) and the `environments` that ship with getbrolls (the official bridge, with its pin and state). It reads only the manifest and the cache of the indexes: plugins and agents find out what exists without reading `--help`.
 - `getbrolls x <plugin> <command> [--project P] [--arg key=value]...` loads the
   plugins, calls `handler(args, ctx)` and prints `{"plugin", "command",

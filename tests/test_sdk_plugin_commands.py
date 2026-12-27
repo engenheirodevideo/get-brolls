@@ -57,13 +57,27 @@ class PluginCommandCliTests(LoaderTestCase):
         pin_plugins("demo")
         return {"GB_HOME": str(self.home), "GB_PLUGINS": "demo"}
 
-    def test_list_reads_the_manifest_without_running_code(self):
-        broken = COMMAND_CODE + "\nraise SystemExit('should not run')\n"
+    def test_list_shows_the_help_that_each_command_registers(self):
+        out = run_cli("x", "--list", env=self.env())
+        self.assertEqual(
+            {
+                "plugin": "demo",
+                "command": "count",
+                "help": "Counts the candidates of the project",
+                "run": "x demo count",
+            },
+            out["commands"][0],
+        )
+        self.assertEqual("Always fails", out["commands"][1]["help"])
+
+    def test_list_keeps_the_commands_of_a_plugin_that_does_not_load(self):
+        broken = COMMAND_CODE + "\nraise SystemExit('does not load')\n"
         self.install(COMMAND_MANIFEST, code=broken)
         out = run_cli("x", "--list", env=self.env())
         self.assertEqual(
             ["x demo count", "x demo crash", "x demo listing", "x demo peek"], [row["run"] for row in out["commands"]]
         )
+        self.assertEqual({None}, {row["help"] for row in out["commands"]})
 
     def test_command_returns_json_and_reads_the_project_by_copy(self):
         run_cli(

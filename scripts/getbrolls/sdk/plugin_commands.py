@@ -36,13 +36,28 @@ MAX_RESULT_DEPTH = 64
 
 
 def listing():
-    """Commands declared by the enabled plugins, read from the manifest, without running code."""
-    return [
-        {"plugin": row["id"], "command": name, "run": f"x {row['id']} {name}"}
+    """Commands of the enabled plugins: the names come from the manifest, `help` from what each plugin registers.
+
+    `help` exists only in the code of the plugin, so the enabled plugins are loaded, as in any command that uses
+    them; no command runs. A plugin that does not load keeps its commands here, with `help` null.
+    `capabilities --json` lists the same names from the manifest alone.
+    """
+    declared = [
+        (row["id"], name)
         for row, _, manifest in loader.entries()
         if manifest and row["status"] == "enabled"
         for name in manifest["contributes"]["commands"]
     ]
+    if not declared:
+        return []
+    registry = get_registry()
+    rows = []
+    for plugin_id, name in declared:
+        spec = registry.command(plugin_id, name)
+        rows.append(
+            {"plugin": plugin_id, "command": name, "help": spec.help if spec else None, "run": f"x {plugin_id} {name}"}
+        )
+    return rows
 
 
 def parse_pairs(pairs):
