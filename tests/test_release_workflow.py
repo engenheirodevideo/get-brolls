@@ -22,12 +22,16 @@ from _paths import ROOT
 from _workflow import Step, workflow_steps
 
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
+TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "test.yml"
 TAG = "v2.6.3"
 VERSION = "2.6.3"
 BUILD_STEP = "Build sdist and wheel outside the checkout"
-# Steps that need the network, apt, uv or the suite: they stay out of the simulation.
+MAIN_STEP = "Require a tag on main"
+# Steps that need the network, apt, uv, the suite or the git history (ReleaseTagOnMainTests runs that one): they stay
+# out of the simulation.
 NOT_SIMULATED = frozenset(
     {
+        MAIN_STEP,
         "Install FFmpeg (the contact-sheet tests need it)",
         "Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)",
         "Install FFmpeg",
@@ -314,6 +318,14 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn('${PRERELEASE[@]+"${PRERELEASE[@]}"}', release)
         self.assertIsNone(re.search(r'(?<!\+)"\$\{PRERELEASE\[@\]\}"(?!\})', release))
 
+    def test_both_workflows_install_the_same_uv_without_a_known_advisory(self):
+        # The advisories of uv up to GHSA-hq85-5cpj-mr62 and GHSA-vjvj-3m3f-fgmm are all fixed in 0.13.11.
+        texts = [WORKFLOW.read_text(encoding="utf-8"), TESTS_WORKFLOW.read_text(encoding="utf-8")]
+        pins = [re.findall(r'pip install "uv==(\d+)\.(\d+)\.(\d+)"', text) for text in texts]
+        self.assertEqual([1, 1], [len(found) for found in pins])
+        self.assertEqual(pins[0], pins[1])
+        self.assertGreaterEqual(tuple(int(part) for part in pins[0][0]), (0, 13, 11))
+
     def test_release_workflow_smoke_tests_the_files_it_publishes(self):
         """The smoke test installs the files of the build; the same set is attested, uploaded and checked."""
         release = WORKFLOW.read_text(encoding="utf-8")
@@ -323,7 +335,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn("GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist", smoke)
         self.assertIn("GB_REQUIRE_WHEEL_TESTS: '1'", smoke)
         self.assertEqual(1, assets_job.count("uv build"))
-        self.assertIn('uv build -o "$RUNNER_TEMP/dist" .', assets_job)
+        self.assertIn('--require-hashes -o "$RUNNER_TEMP/dist" .', assets_job)
         # No other installation of the wheel outside the smoke test itself.
         self.assertNotIn("uv pip install", assets_job)
         self.assertNotIn("GB_TEST_WHEEL_PYTHON", assets_job)
@@ -341,6 +353,40 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("subject-path", assets_job)
         self.assertIn('for name in "$SDIST_NAME" "$WHEEL_NAME"', assets_job)
         self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets_job)
+
+
+class CheckWorkflowsTests(unittest.TestCase):
+    """What the test and CodeQL workflows, and the local check scripts, run."""
+
+    def test_the_test_matrix_runs_once_per_change(self):
+        triggers = TESTS_WORKFLOW.read_text(encoding="utf-8").split("jobs:\n", 1)[0]
+        # A branch with an open pull request runs only through it; main, the release branches and the tags run on push.
+        self.assertIn(
+            "\n  push:\n    branches:\n      - main\n      - 'release/**'\n    tags:\n      - 'v*'\n", triggers
+        )
+        self.assertIn("\n  pull_request:\n", triggers)
+        # A new commit replaces the earlier run of the same pull request. A run on main or on a tag has a group of its
+        # own (GitHub also drops a pending run of the same group), so none is cancelled.
+        group = "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
+        self.assertIn(f"\nconcurrency:\n  group: {group}\n  cancel-in-progress: true\n", triggers)
+
+    def test_code_scanning_covers_python_javascript_and_the_workflows(self):
+        workflow = (ROOT / ".github/workflows/codeql.yml").read_text(encoding="utf-8")
+        self.assertIn("\n        language: [actions, javascript-typescript, python]\n", workflow)
+        _checkout, init, analyze = workflow_steps(ROOT / ".github/workflows/codeql.yml")["analyze"]
+        self.assertEqual("${{ matrix.language }}", init.with_["languages"])
+        self.assertEqual("/language:${{ matrix.language }}", analyze.with_["category"])
+
+    def test_the_local_scripts_check_the_types_for_the_systems_of_the_quality_job(self):
+        # The quality job runs `pyright` on Linux and `--pythonplatform Windows`; a local run names both, because
+        # without the option pyright checks only the system it runs on.
+        quality = TESTS_WORKFLOW.read_text(encoding="utf-8").split("\n  quality:\n", 1)[1].split("\n  package:\n", 1)[0]
+        self.assertIn("    runs-on: ubuntu-latest\n", quality)
+        self.assertEqual(["", " --pythonplatform Windows"], re.findall(r"(?m)^      - run: pyright(.*)$", quality))
+        shell = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        self.assertEqual(["Linux", "Windows"], re.findall(r"(?m)^pyright --pythonplatform (\w+)$", shell))
+        powershell = (ROOT / "scripts/check.ps1").read_text(encoding="utf-8")
+        self.assertEqual(["Linux", "Windows"], re.findall(r"'pyright' @\('--pythonplatform', '(\w+)'\)", powershell))
 
 
 @unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
@@ -383,6 +429,8 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual(run.files(), run.assets(releases[0]))
             self.assertEqual(f"GET B-ROLLS {VERSION}", releases[0]["title"])
             self.assertIn(f"https://github.example/example/getbrolls/blob/{TAG}/README.md", releases[0]["notes"])
+            # The runtime folder follows the dependency versions: an update is complete only after setup.
+            self.assertIn("After you install or update, run `getbrolls setup`.", releases[0]["notes"])
             (create,) = run.calls("create")
             self.assertIn("--draft", create["argv"])
             self.assertIn("--verify-tag", create["argv"])
@@ -611,6 +659,72 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
         self.assertTrue(run.workflow(), run.results)
         self.assertNotIn("unbound variable", "".join(output for *_rest, output in run.results))
         self.assertEqual(1, len(run.calls("create")))
+
+
+def _git(folder: Path, *args: str) -> str:
+    identity = ("-c", "user.name=reviewer", "-c", "user.email=reviewer@example.invalid", "-c", "commit.gpgsign=false")
+    done = subprocess.run(
+        ["git", *identity, *args], cwd=folder, capture_output=True, text=True, encoding="utf-8", check=True, timeout=60
+    )
+    return done.stdout.strip()
+
+
+@unittest.skipUnless(shutil.which("git"), "no git in the PATH")
+@unittest.skipIf(os.name == "nt", "the run: blocks of the release run in the bash of the Linux runner")
+class ReleaseTagOnMainTests(unittest.TestCase):
+    """The step that requires the commit of the tag to be on main, run in a clone of a local remote."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="gb-release-main-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        work = self.tmp / "work"
+        work.mkdir()
+        _git(work, "init", "-q")
+        _git(work, "symbolic-ref", "HEAD", "refs/heads/main")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "first")
+        self.first = _git(work, "rev-parse", "HEAD")
+        _git(work, "checkout", "-q", "-b", "side")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "not merged")
+        self.side = _git(work, "rev-parse", "HEAD")
+        _git(work, "checkout", "-q", "main")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "second")
+        self.tip = _git(work, "rev-parse", "HEAD")
+        self.checkout = self.tmp / "checkout"
+        _git(self.tmp, "clone", "-q", str(work), str(self.checkout))
+
+    def run_step(self, sha: str) -> subprocess.CompletedProcess:
+        (step,) = (step for step in workflow_steps(WORKFLOW)["release"] if step.name == MAIN_STEP)
+        _git(self.checkout, "checkout", "-q", "--detach", sha)
+        return subprocess.run(
+            [_shells()[0], "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
+            cwd=self.checkout,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env={**os.environ, "GITHUB_SHA": sha, "GITHUB_REF_NAME": TAG},
+            timeout=60,
+            check=False,
+        )
+
+    def test_the_tip_of_main_and_an_older_commit_of_it_pass(self):
+        for sha in (self.tip, self.first):
+            done = self.run_step(sha)
+            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_a_commit_that_is_not_on_main_is_refused(self):
+        done = self.run_step(self.side)
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn(f"commit {self.side} of the tag {TAG} is not on main", done.stderr)
+
+    def test_the_check_comes_first_and_has_the_whole_history(self):
+        checkout, check = workflow_steps(WORKFLOW)["release"][:2]
+        self.assertTrue(checkout.uses.startswith("actions/checkout@"), checkout)
+        self.assertEqual("0", checkout.with_.get("fetch-depth"))
+        self.assertEqual(MAIN_STEP, check.name)
+        # The other jobs only run after this one.
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("\n    needs: release\n", workflow)
+        self.assertIn("\n    needs: [release, assets]\n", workflow)
 
 
 if __name__ == "__main__":

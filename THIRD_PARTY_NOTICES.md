@@ -31,13 +31,13 @@ The distribution contains instructions, commands, custom scripts and its own int
 | certifi | 2026.11.20 | MPL-2.0 |
 | cffi | 2.1.1 | MIT-0 |
 | charset-normalizer | 3.5.3 | MIT |
-| idna | 3.21 | BSD-3-Clause |
+| idna | 3.22 | BSD-3-Clause |
 | mutagen | 1.48.1 | GPL-2.0-or-later |
-| pip | 26.3 | MIT |
+| pip | 26.3.1 | MIT |
 | pycparser | 3.12 | BSD-3-Clause |
 | pycryptodomex | 3.24.2 | BSD and public domain (classifiers `BSD License` and `Public Domain`) |
 | requests | 2.34.2 | Apache-2.0 |
-| urllib3 | 2.8.0 | MIT |
+| urllib3 | 2.8.1 | MIT |
 | websockets | 17.4 | BSD-3-Clause |
 | yt-dlp | 2026.10.26 | Unlicense |
 | yt-dlp-ejs | 0.8.0 | Unlicense AND MIT AND ISC |

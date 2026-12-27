@@ -1,17 +1,28 @@
-"""The metadata of the package on PyPI: its own long description, absolute links, URLs and keywords."""
+"""The metadata of the package on PyPI: its own long description, absolute links, URLs and keywords.
 
+Also what has to follow `pyproject.toml`: the tools that build the package and the Python that the installers accept,
+and what `install.sh --check` says about FFmpeg.
+"""
+
+import os
 import re
+import subprocess
+import sys
+import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
+from test_requirements_hashes import entries
 
 from getbrolls import __version__
 
 REPO = "https://github.com/engenheirodevideo/get-brolls"
 GUIDE = "https://engenheirodevideo.com.br/get-brolls/?lang=en"
 LONG_DESCRIPTION = "packaging/PYPI.md"
+BUILD_CONSTRAINTS = "packaging/build-constraints.txt"
 LINK = re.compile(r"\]\(([^)\s]+)\)|<(https?://[^>\s]+)>|\bsrc=\"([^\"]+)\"")
 
 
@@ -88,6 +99,123 @@ class ProjectMetadataTests(unittest.TestCase):
         self.assertIn(LONG_DESCRIPTION, allowlist)
         self.assertIn("packaging/data_manifest.txt", allowlist)
         self.assertNotIn("packaging", allowlist)
+
+
+class BuildConstraintsTests(unittest.TestCase):
+    """The sdist and the wheel are built with a fixed set of tools, checked by sha256."""
+
+    def test_the_build_tools_are_pinned_to_one_version_with_hashes(self):
+        # `entries` refuses a line without an exact version and a sha256. The list of packages is not repeated here:
+        # with `--require-hashes`, uv refuses the build when a tool is missing from the file.
+        pinned = entries(BUILD_CONSTRAINTS)
+        self.assertIn("hatchling", pinned)
+        self.assertEqual({""}, {marker for _version, marker, _hashes in pinned.values()})
+
+    def test_every_build_in_the_workflows_requires_the_pinned_tools(self):
+        for name in ("release.yml", "test.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            builds = re.findall(r"uv build\b[^\n]*", text)
+            with self.subTest(workflow=name):
+                self.assertEqual(1, len(builds), builds)
+                self.assertIn(f"--build-constraints {BUILD_CONSTRAINTS} --require-hashes ", builds[0])
+
+
+def _as_version(version):
+    """A `-c` program that runs its first argument as if the interpreter were Python `version`."""
+    return f"import sys; sys.version_info = (*{version!r}, 0, 'final', 0); exec(sys.argv[1])"
+
+
+def _passes(code, version):
+    """Whether `python -c code` exits with 0 on Python `version`."""
+    command = [sys.executable, "-c", _as_version(version), code]
+    return subprocess.run(command, capture_output=True, timeout=60, check=False).returncode == 0
+
+
+class InstallerPythonRangeTests(unittest.TestCase):
+    """The installers stop at the check, with exit code 4, on a Python outside `requires-python`."""
+
+    # (version, accepted), on both sides of each end of the range.
+    VERSIONS = (((3, 10), False), ((3, 11), True), ((3, 14), True), ((3, 15), False), ((4, 0), False))
+    MISSING_PREREQUISITE = 4
+    NEWER = "getbrolls runs on Python 3.11 to 3.14; you have"
+
+    def test_the_versions_tried_are_the_ends_of_requires_python(self):
+        self.assertEqual(">=3.11,<3.15", _project()["requires-python"])
+
+    @unittest.skipIf(os.name == "nt", "install.sh is the POSIX installer")
+    def test_install_sh_check_accepts_only_the_supported_range(self):
+        for version, accepted in self.VERSIONS:
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                fake = Path(tmp) / "python3"
+                fake.write_text(
+                    f'#!/bin/sh\nexec "{sys.executable}" -c "{_as_version(version)}" "$2"\n', encoding="utf-8"
+                )
+                fake.chmod(0o755)
+                done = subprocess.run(
+                    ["/bin/bash", str(ROOT / "scripts" / "install.sh"), "--check"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    env={"PATH": f"{tmp}:/usr/bin:/bin", "HOME": tmp},
+                    timeout=60,
+                    check=False,
+                )
+                # An accepted Python goes on to the other executables: 0, or 1 when this PATH lacks one.
+                self.assertEqual(accepted, done.returncode != self.MISSING_PREREQUISITE, done.stdout + done.stderr)
+                self.assertEqual(version >= (3, 15), f"{self.NEWER} {version[0]}.{version[1]}." in done.stderr)
+
+    def test_install_ps1_check_accepts_only_the_supported_range(self):
+        # No PowerShell here: each `python -c` of the script that ends with `sys.exit` runs on its own, and the
+        # `if` after it must stop with 4 when the exit code is not 0.
+        text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        guards = re.findall(
+            r"& python -c '([^\n]*sys\.exit[^\n]*)' 2>\$null\n +if \(\$LASTEXITCODE -ne 0\) \{\n(.*?)\n    \}",
+            text,
+            re.DOTALL,
+        )
+        self.assertEqual(2, len(guards))
+        for _code, block in guards:
+            self.assertRegex(block, rf"(?m)^ +exit {self.MISSING_PREREQUISITE}$")
+        self.assertIn(self.NEWER, guards[1][1])
+        for version, accepted in self.VERSIONS:
+            with self.subTest(version=version):
+                self.assertEqual(accepted, all(_passes(code, version) for code, _block in guards))
+
+
+@unittest.skipIf(os.name == "nt", "install.sh is the POSIX installer")
+class InstallerFfmpegTests(unittest.TestCase):
+    """`install.sh --check` reads the whole list of filters before it says that `drawtext` is missing."""
+
+    def check(self, first_filter):
+        # More output than a pipe holds after the first filter: a reader that stops at the match ends this one early.
+        more = f"while [ $i -lt 5000 ]; do echo ' .. other V->V {'x' * 40}'; i=$((i+1)); done"
+        ffmpeg = f"echo ' T. {first_filter} V->V'\ni=0\n{more}"
+        stubs = {"python3": f'exec "{sys.executable}" "$@"', "ffmpeg": ffmpeg, "node": "echo v22.0.0"}
+        with tempfile.TemporaryDirectory() as tmp:
+            for tool in ("python3", "ffmpeg", "ffprobe", "curl", "node", "npm", "npx"):
+                stub = Path(tmp) / tool
+                stub.write_text(f"#!/bin/sh\n{stubs.get(tool, 'exit 0')}\n", encoding="utf-8")
+                stub.chmod(0o755)
+            done = subprocess.run(
+                ["/bin/bash", str(ROOT / "scripts" / "install.sh"), "--check"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env={"PATH": f"{tmp}:/usr/bin:/bin", "HOME": tmp},
+                timeout=60,
+                check=False,
+            )
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        return done.stdout
+
+    def test_an_ffmpeg_with_drawtext_gets_no_warning(self):
+        self.assertNotIn("WARNING", self.check("drawtext"))
+
+    def test_an_ffmpeg_without_drawtext_gets_the_warning(self):
+        warning = self.check("drawbox")
+        self.assertIn("WARNING: this FFmpeg does not have the drawtext filter", warning)
+        # Homebrew's regular `ffmpeg` is built without libfreetype: installing it again changes nothing.
+        self.assertIn("brew install ffmpeg-full", warning)
 
 
 class InstallDocsTests(unittest.TestCase):

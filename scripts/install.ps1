@@ -28,6 +28,14 @@ if (Get-Command 'python' -CommandType Application -ErrorAction SilentlyContinue)
         [Console]::Error.WriteLine("getbrolls needs Python 3.11 or newer; you have $PythonVersion.")
         exit 4
     }
+    # setup refuses a Python above the range of the package (requires-python in pyproject.toml): say so here, before it.
+    & python -c 'import sys; sys.exit(0 if sys.version_info < (3, 15) else 1)' 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        $PythonVersion = (& python -c 'import sys; print(''%d.%d'' % sys.version_info[:2])' 2>$null | Out-String).Trim()
+        if (-not $PythonVersion) { $PythonVersion = '?' }
+        [Console]::Error.WriteLine("getbrolls runs on Python 3.11 to 3.14; you have $PythonVersion. Put a python in that range first on the PATH and try again.")
+        exit 4
+    }
 }
 $Missing = $false
 foreach ($Tool in @('python', 'ffmpeg', 'ffprobe', 'curl', 'node', 'npm', 'npx')) {

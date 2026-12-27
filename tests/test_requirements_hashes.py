@@ -1,7 +1,7 @@
 """The pip of the venv and the runtime set with hashes: the pip pin and the real `setup`, without network.
 
-`tests/test_setup_hashes.py` checks the form of `requirements.txt`; here are `requirements-bootstrap.txt`
-(the pip that PyPI publishes) and the real `setup` refusing, on a local index, the file whose sha256 does not match.
+`tests/test_setup_hashes.py` checks the form of `requirements.txt`; here are the form of `requirements-bootstrap.txt`
+(the pip of the venv) and the real `setup` refusing, on a local index, the file whose sha256 does not match.
 """
 
 import base64
@@ -40,21 +40,27 @@ def entries(name):
 
 
 class BootstrapPinTests(unittest.TestCase):
-    def test_the_bootstrap_pins_the_pip_that_pypi_publishes(self):
-        # sha256 from https://pypi.org/pypi/pip/26.3/json (wheel and sdist), checked when it was adopted.
-        self.assertEqual(
-            {
-                "pip": (
-                    "26.3",
-                    "",
-                    [
-                        "f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13",
-                        "6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c",
-                    ],
-                )
-            },
-            entries("requirements-bootstrap.txt"),
-        )
+    def test_the_bootstrap_pins_one_exact_pip_with_the_hashes_of_its_two_files(self):
+        # Only the shape: the CI test jobs install this file with `--require-hashes`, which checks the real sha256. A
+        # copy of the version and of the hashes here would check nothing more and would break each update of pip.
+        pinned = entries("requirements-bootstrap.txt")
+        self.assertEqual(["pip"], list(pinned))
+        version, marker, hashes = pinned["pip"]
+        self.assertRegex(version, r"\A\d+(\.\d+){1,2}\Z")
+        self.assertEqual("", marker)
+        self.assertEqual((2, 2), (len(hashes), len(set(hashes))), hashes)
+
+
+class UpdateRecipeTests(unittest.TestCase):
+    def test_the_requirements_files_name_the_document_that_has_the_recipe(self):
+        for name in ("requirements.in", "requirements.txt"):
+            lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+            comments = " ".join(line.lstrip("# ") for line in lines if line.startswith("#"))
+            with self.subTest(file=name):
+                documents = re.findall(r"regenerate (?:from the repository root )?as (\S+\.md) says", comments)
+                self.assertEqual(1, len(documents), documents)
+                recipe = (ROOT / documents[0]).read_text(encoding="utf-8")
+                self.assertIn("uv pip compile --universal --generate-hashes", recipe, documents[0])
 
 
 def build_wheel(folder, project, modules, script=None):

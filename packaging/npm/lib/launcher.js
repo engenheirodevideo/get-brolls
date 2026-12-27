@@ -97,6 +97,18 @@ function inNodeModulesBin(resolved) {
 }
 
 /**
+ * The real path of `value` with the names as the disk spells them, so a folder is the same in any letter case on a
+ * volume that ignores it. Some Windows volumes do not answer the native call; the other one keeps the case given.
+ */
+function realpathOnDisk(value) {
+  try {
+    return fs.realpathSync.native(value);
+  } catch {
+    return fs.realpathSync(value);
+  }
+}
+
+/**
  * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
  * Skipped: empty, relative and current-directory entries (a file planted in the working directory is never
  * picked; Windows looks there first for a bare name), every `node_modules/.bin` entry (npm puts the project's
@@ -109,7 +121,7 @@ function findExecutable(name, options = {}) {
   const env = options.env || process.env;
   const isExecutable = options.isExecutable || ((file) => isExecutableFile(file, platform));
   const windows = platform === 'win32';
-  const realpath = options.realpath || ((value) => fs.realpathSync(value));
+  const realpath = options.realpath || realpathOnDisk;
   const canonical = (value) => {
     let resolved = pathModule.resolve(value);
     try {
@@ -121,7 +133,8 @@ function findExecutable(name, options = {}) {
   };
   const inside = (child, parent) => {
     const relative = pathModule.relative(parent, child);
-    return relative === '' || (!relative.startsWith('..') && !pathModule.isAbsolute(relative));
+    // `..` is the way out only as a whole component: `..tools` is a folder of the parent.
+    return relative.split(pathModule.sep, 1)[0] !== '..' && !pathModule.isAbsolute(relative);
   };
   const here = canonical(options.cwd || process.cwd());
   const file = windows ? `${name}.exe` : name;

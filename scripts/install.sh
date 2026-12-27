@@ -14,6 +14,13 @@ if command -v python3 >/dev/null 2>&1 \
   printf 'getbrolls needs Python 3.11 or newer; you have %s.\n' "$python_version" >&2
   exit 4
 fi
+# `setup` refuses a Python above the range of the package (requires-python in pyproject.toml): say so here, before it.
+if command -v python3 >/dev/null 2>&1 \
+  && ! python3 -c 'import sys; sys.exit(0 if sys.version_info < (3, 15) else 1)' 2>/dev/null; then
+  python_version="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || printf '?')"
+  printf 'getbrolls runs on Python 3.11 to 3.14; you have %s. Put a python3 in that range first on the PATH and try again.\n' "$python_version" >&2
+  exit 4
+fi
 missing=0
 for tool in python3 ffmpeg ffprobe curl bash awk node npm npx; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -30,8 +37,10 @@ fi
 if [ "$missing" -ne 0 ]; then
   printf 'Install the executables as docs/GUIDE.md explains, and try again.\n'; exit 1
 fi
-if ! ffmpeg -hide_banner -filters 2>/dev/null | grep -q ' drawtext '; then
-  printf 'WARNING: this FFmpeg does not have the drawtext filter (libfreetype), so the contact sheet has no number or timecode in the cells. Reinstall FFmpeg with freetype (Homebrew: brew reinstall ffmpeg; Ubuntu: apt install ffmpeg).\n'
+# The whole list is read before the search: with pipefail, a `grep -q` that stops at the match fails the pipe.
+ffmpeg_filters="$(ffmpeg -hide_banner -filters 2>/dev/null || true)"
+if [[ "$ffmpeg_filters" != *' drawtext '* ]]; then
+  printf 'WARNING: this FFmpeg does not have the drawtext filter (libfreetype), so the contact sheet has no number or timecode in the cells. Install an FFmpeg with freetype (Homebrew: brew install ffmpeg-full, then put its bin folder first on the PATH; Ubuntu: apt install ffmpeg).\n'
 fi
 if [ "${1:-}" = "--check" ]; then
   printf 'The prerequisites of the installer were found. The check does not install anything and does not test the network or any sign-in.\n'
