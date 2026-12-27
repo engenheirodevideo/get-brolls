@@ -8,6 +8,7 @@ import html
 from datetime import date
 from pathlib import Path
 
+from . import layout, logs
 from .models import shown_review, signature
 from .review import review_epoch
 from .runtime import one_line
@@ -200,6 +201,27 @@ def _render_credits_header():
     ]
 
 
+def _credit_path(ledger, c):
+    """Where the collected file of `c` is, for credits.md; `None` without one.
+
+    In layout 0 it is the recorded path, which starts next to credits.md. In layout 1 the clips are outside
+    `brolls/`, so it is the real path from the project folder, the same one that `ORIGEM.md` gives.
+    """
+    path, project = safe_preview_url(c["output"]["path"]), ledger.root.parent
+    if not path:
+        return None
+    try:
+        with logs.handled():
+            if layout.clip_roots(project) == (ledger.root / "clips",):
+                return path
+            found = layout.output_file(project, path, sha256=c["output"]["sha256"])
+            return found.relative_to(project).as_posix()
+    except (OSError, ValueError):
+        # Two different files with this name, or a folder that cannot be read: `verify` and `deliver` report it,
+        # and the page is still written.
+        return path
+
+
 def _render_credit_lines(c, out):
     """Credit lines of this item for credits.md, when there is a collected file."""
     # `one_line`: no value of the candidate breaks the line and forges another field.
@@ -283,10 +305,9 @@ def _render_item_record(c, source, p, context):
     }
 
 
-def _render_item(c, esc):
+def _render_item(ledger, c, esc):
     """The record, the Storyboard item and the credit lines (if there is a file) of a candidate."""
     p = safe_preview_url(c["preview"].get("poster_path") or c["preview"].get("poster_url"))
-    out = safe_preview_url(c["output"]["path"])
     gif = safe_preview_url(c["preview"].get("gif_path"))
     source = safe_preview_url(c["source_url"])
     has_preview = bool(c["preview"].get("poster_path"))
@@ -307,6 +328,7 @@ def _render_item(c, esc):
         # The script line is already in the details panel as a bubble; nothing to repeat.
         "narration": None,
     }
+    out = _credit_path(ledger, c)
     credit_lines = _render_credit_lines(c, out) if out else []
     return record, story_item, credit_lines
 
@@ -327,8 +349,6 @@ FILE_NOTICE = (
 
 def _with_file_notice(page, ledger):
     """The layout 1 page warns, when opened through `file://`, that it needs `serve`; the layout 0 page is unchanged."""
-    from . import layout
-
     if layout.info(ledger.root.parent).version != 1:
         return page
     head, sep, rest = page.partition("<body")
@@ -350,7 +370,7 @@ def render(ledger):
         return html.escape(str(s or ""))
 
     for c in ledger.data["items"]:
-        record, story_item, credit_lines = _render_item(c, esc)
+        record, story_item, credit_lines = _render_item(ledger, c, esc)
         records.append(record)
         story_items.append(story_item)
         credits_lines += credit_lines
