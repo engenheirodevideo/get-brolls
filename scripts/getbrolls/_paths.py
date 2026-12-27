@@ -947,6 +947,6 @@ def installer_hint() -> str:
     if inst.origin == "checkout" and inst.checkout_root is not None:
         scripts = inst.checkout_root / "scripts"
         if _os_name() == "nt":
-            return "powershell -ExecutionPolicy RemoteSigned -File " + quote_arg(str(scripts / "install.ps1"))
-        return "bash " + quote_arg(str(scripts / "install.sh"))
+            return f'powershell -ExecutionPolicy RemoteSigned -File "{scripts / "install.ps1"}"'
+        return f'bash "{scripts / "install.sh"}"'
     return "run `getbrolls setup` (installs yt-dlp and Playwright in $GB_HOME/runtime)"

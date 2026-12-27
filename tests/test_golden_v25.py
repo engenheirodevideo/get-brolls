@@ -877,6 +877,14 @@ class NormalizerTests(unittest.TestCase):
         self.assertEqual("/x/coveragerc", env["COVERAGE_PROCESS_START"])
         self.assertNotIn("COVERAGE_RCFILE", env)
 
+    def test_the_installer_of_windows_reads_as_the_posix_one(self):
+        roots = _golden.Roots(Path("C:\\t"), Path("C:\\r"), {})
+        raw = '"fix": "powershell -ExecutionPolicy RemoteSigned -File \\"C:\\\\r\\\\scripts\\\\install.ps1\\""'
+        self.assertEqual(
+            '"fix": "bash \\"<CODE>/scripts/install.sh\\""', _golden.Normalizer(roots, "2.6.0", windows=True).text(raw)
+        )
+        self.assertIn("install.ps1", _golden.Normalizer(roots, "2.6.0", windows=False).text(raw))
+
     def test_windows_quoting_of_an_option_value_reads_as_the_posix_one(self):
         roots = _golden.Roots(Path("C:\\t"), Path("C:\\r"), {})
         norm = _golden.Normalizer(roots, "2.6.0", windows=True)

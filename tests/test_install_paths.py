@@ -494,7 +494,7 @@ class QuotingTests(unittest.TestCase):
             ("nt", "install.ps1", "powershell -ExecutionPolicy RemoteSigned -File "),
         ):
             with self.subTest(system=system), patch.object(paths, "_os_name", return_value=system):
-                self.assertEqual(start + paths.quote_arg(str(ROOT / "scripts" / script)), paths.installer_hint())
+                self.assertEqual(f'{start}"{ROOT / "scripts" / script}"', paths.installer_hint())
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, "install", return_value=_fake_wheel(Path(tmp))):
             self.assertIn("getbrolls setup", paths.installer_hint())
 

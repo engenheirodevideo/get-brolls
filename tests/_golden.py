@@ -109,6 +109,8 @@ _INTERPRETER = re.compile(r'\bpython3?(?=(?: |",\s*")\\?"?<CODE>/scripts/gb\.py)
 # (`QUOTED_TEXT_OPTIONS`) gets single ones. Other double quotes stay as they are: `--statement "words"` is fixed
 # message text, the same on both systems.
 _NT_QUOTED_VALUE = re.compile(r'(--[\w-]+ )(\\?)"([^"\\\n]*)\2"')
+# The command of the installer: each system has its own (`_paths.installer_hint`), and the golden keeps the POSIX one.
+_NT_INSTALLER = re.compile(r'powershell -ExecutionPolicy RemoteSigned -File (\\?"<CODE>/scripts/install)\.ps1')
 _ROOT_TAG = re.compile(r"<(?:T|CODE|PY|FFMPEG|FFPROBE)>")
 QUOTED_TEXT_OPTIONS = ("--query ", "--narration ")
 _VERSION_LINE = re.compile(r'^__version__ = "([^"]+)"$', re.MULTILINE)
@@ -206,6 +208,7 @@ class Normalizer:
         value = self.roots.apply(value)
         if self.windows:
             value = _NT_QUOTED_VALUE.sub(_posix_quoting, value)
+            value = _NT_INSTALLER.sub(r"bash \1.sh", value)
         value = _INTERPRETER.sub("<PYNAME>", value)
         for sha, tag in self.binary_shas.items():
             value = value.replace(sha, tag)
