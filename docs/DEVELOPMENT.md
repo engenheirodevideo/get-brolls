@@ -37,7 +37,7 @@ Changes to the visual review require checking approval/change request/suggestion
 
 The code style (based on the Google Python Style Guide, adapted to this stack) and the items to check before a change goes in are in [`CODE_STYLE.md`](CODE_STYLE.md).
 
-`ruff`, `pyright`, `pylint` and `coverage` are the only development dependencies and are pinned in `requirements-dev.txt`; the CLI runtime still has no dependency at all. The first three are configured in `pyproject.toml`: `ruff` with ruff's own default set plus E, F, W, I, B, UP, ISC, ICN, G, LOG, PLE, ERA, RSE, C4, PIE, RET, FURB, PERF, TC, A, N, DTZ, SIM, RUF, BLE, PLW, PTH, S, T20, ARG, C90, PLC and PLR at 120 columns (`extend-select`: the full list, the deliberate exceptions and the reason for the `# noqa: TRY004` are in `[tool.ruff.lint]`), `pyright` in `basic` over `scripts/` and `tests/`, and `pylint` with the rules of `[tool.pylint]` (`tests/pylintrc` for the tests).
+`ruff`, `pyright`, `pylint` (with `astroid`) and `coverage` are the only development dependencies and are pinned in `requirements-dev.txt`; the CLI runtime still has no dependency at all. The first three are configured in `pyproject.toml`: `ruff` with ruff's own default set plus E, F, W, I, B, UP, ISC, ICN, G, LOG, PLE, ERA, RSE, C4, PIE, RET, FURB, PERF, TC, A, N, DTZ, SIM, RUF, BLE, PLW, PTH, S, T20, ARG, C90, PLC and PLR at 120 columns (`extend-select`: the full list, the deliberate exceptions and the reason for the `# noqa: TRY004` are in `[tool.ruff.lint]`), `pyright` in `basic` over `scripts/`, `tests/` and `plugins/examples/`, and `pylint` with the rules of `[tool.pylint]` (`tests/pylintrc` for the tests).
 
 ```sh
 python3 -m pip install -r requirements-dev.txt

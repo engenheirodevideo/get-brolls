@@ -4,7 +4,7 @@ A message, a warning or a log line never has the absolute path of this machine
 (`docs/CLI_CONTRACT.md`, "No machine paths"). The folder is named by its label: `<project>/…`
 (the project of the command), `<client>/…` (when the caller knows the client's folder),
 `$GB_HOME/…`, `$GB_CACHE_DIR/…`, `$GB_RUNTIME_DIR/…`, `$TMPDIR/…` and `~/…`. Outside all of them,
-what is left is `<folder outside the project>/<name>`, never the whole path. The path that the person
+what is left is `<folder outside the project>/#<hash>.<ext>`, never the path or the name. The path that the person
 typed and that the command gives back as it came does not go through here.
 """
 
@@ -335,8 +335,8 @@ def _decoded_path(run):
 
 
 def _marked(path) -> str | None:
-    """The path `path` (without its final punctuation) as `<folder outside the project>/<name>`, or `None` when it is
-    not a disk path: a lone slash, a route or a fraction."""
+    """The path `path` (without its final punctuation) as `<folder outside the project>/#<hash>.<ext>`, or `None`
+    when it is not a disk path: a lone slash, a route or a fraction."""
     name = re.split(r"[/\\]", path.rstrip("/\\"))[-1]
     if not name or not any(char.isalnum() for char in name) or not _a_path(path):
         return None
@@ -413,8 +413,8 @@ class _Ends:  # pylint: disable=too-few-public-methods
 
 def outside(value) -> str:
     """`value` (a line of the log or of diagnostics.jsonl, already through `text`) with each absolute path that
-    no known folder held replaced by `<folder outside the project>/<name>`: in the log, not even the
-    outside folder stays (`docs/CLI_CONTRACT.md`). The final punctuation comes back after the name. The replacement
+    no known folder held replaced by `<folder outside the project>/#<hash>.<ext>`: in the log, neither the
+    outside folder nor the name stays (`docs/CLI_CONTRACT.md`). The final punctuation comes back after it. The replacement
     can make the text longer (`/a` becomes `<folder outside the project>/#…`): the result passes the limit again."""
 
     def encoded(found):

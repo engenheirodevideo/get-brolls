@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-30
-updated: 2026-10-31
+updated: 2026-12-27
 tags: [getbrolls, cli, contract]
 ---
 
@@ -52,7 +52,7 @@ The formats of the files that the CLI writes are in [SCHEMAS.md](SCHEMAS.md).
   folder of this machine by its label: `<project>/…` (the project of the command), `<client>/…`,
   `$GB_HOME/…`, `$GB_CACHE_DIR/…`, `$GB_RUNTIME_DIR/…`, `$TMPDIR/…` or `~/…` (the deepest one
   that holds the path, in both spellings, as written and resolved) and, outside all of them,
-  `<folder outside the project>/<name>`; for a system error, only the reason (`Permission
+  `<folder outside the project>/#<hash>` plus a known extension, never the name; for a system error, only the reason (`Permission
   denied`), never the Python text that repeats the path. This also holds when the project, the
   client folder or `$GB_HOME` is outside the home folder. The exception is the path that the
   person typed, given back as they typed it: the `--project` of a refusal (a project that
@@ -163,8 +163,10 @@ An argparse error (wrong subcommand, flag or `choices`, required option missing)
 exits with code `2` on stderr, in one of two formats, decided by stderr alone:
 
 - **stderr outside a terminal** (agent, script, `2>` to a file): one JSON line
-  with exactly these keys (example from `getbrolls status --projct x`; when no
-  similar flag was typed, `suggestion` is `null`):
+  with these keys (example from `getbrolls status --projct x`; when no
+  similar flag was typed, `suggestion` is `null`); an old name refused at this stage also carries
+  `operation`, `status`, `at` and `message` (refused after the parse, also with code `2`, it has the
+  format of an [operation error](#operation-error)):
 
   ```json
   {"error": "the following arguments are required: --project", "error_en": "the following arguments are required: --project", "error_code": "USAGE_ERROR", "usage": "usage: getbrolls status [-h] --project PROJECT", "suggestion": "--project", "prog": "getbrolls status"}
@@ -175,7 +177,7 @@ exits with code `2` on stderr, in one of two formats, decided by stderr alone:
   arguments, missing value, invalid value, flags that are not valid together, ambiguous
   option) come out in argparse's own words, with names, values and choices as they
   came. `error_en` is the original argparse
-  message, byte for byte, for tools; `usage` is the usage line without colors;
+  message, byte for byte, for tools (for an old name, a short sentence with the old and the new name); `usage` is the usage line without colors;
   `prog` is the command (`getbrolls` or `getbrolls <subcommand>`); `suggestion` is the
   name closest to what was typed (`serch` → `search`, `--limt` → `--limit`,
   `--projct` → `--project`) or `null`.
@@ -292,7 +294,8 @@ the wait does not cover the stopped one. `status` shows `providers.<provider>.st
 reason.
 
 The refusal message shows only a template for resuming, with `NAME`, `"EXACT WORDS"` and `STOPPED_AT` to fill in,
-never a ready-made command. It is the person who clears the stop, after they confirm in the chat that access is back, with
+never a ready-made command. The person decides and says so in the conversation: only after they confirm that access is back is
+the command run, with their name and their exact words:
 `queue --action resume --provider PROVIDER --by NAME --phrase "EXACT WORDS" --expect AT`. Its write mark is
 `P`: without `--by`, `--phrase` (the person's exact words, kept literally; it is not called `--statement` because `--s` has been the abbreviation of `--skipped` since 2.5) or `--expect`, or with an `--expect`
 that is not the `at` of the stop on record now (the one in `status`, at `providers.<provider>.stopped.at`), it refuses
@@ -304,7 +307,7 @@ words, in the private `queue.json`) and, in the log, `event=op` of `fs.write` an
 `statement_present=True`, never the words. It returns `action`, `provider`, `by`, `resumed` (`at`, `class`, `item` of the
 stop that was removed) and `summary.do`, the `queue --action next` of the same provider; `queue` (the path of
 `work/queue.json`) stays absolute, as in the other queue actions. None of this is cryptographic: an agent could
-make up the words, and the rule is that the agent never runs this action on its own; the difference is that a violation leaves
+make up the words, and the rule is that the agent never runs this action without that confirmation; the difference is that a violation leaves
 a trail (who and with which words) instead of a silent command.
 
 What the stop closes and what it does not. It is a record in the project's `work/queue.json` that holds `next` and,
@@ -581,7 +584,7 @@ Each action has a write mark in `scripts/getbrolls/write_marks.py`: `L` (only re
 `--yes --expect`), `OK1` (the ok only in the condition that the command states) and `P` (human gate). A
 test checks that every action of the surface has one mark, and only one, and that it agrees with the runtime's
 read-only tables in both directions. `browser-plan` takes the lock and writes `brolls/` and
-`output/playwright/` (mark `G`), although the PRD lists it as read-only; `serve --background` and
+`output/playwright/` (mark `G`), so it is not read-only; `serve --background` and
 `serve --stop` write and delete `brolls/.serve.pid` and `.serve.log` (`G`); `--dry-run` of `deliver`,
 `search` and `export` writes no data and no state (`L`).
 
@@ -665,7 +668,7 @@ the process environment, deprecated). In the `.env`, only the `GB_*` name is acc
 | `GB_OUTPUT` | `json` forces machine output (today the output is already always JSON); another value changes nothing, but the command warns with `ENV_VALUE_IGNORED`. |
 | `PEXELS_API_KEY`, `PIXABAY_API_KEY`, `YOUTUBE_API_KEY` | Optional source keys. |
 
-The values and limits of each one are in [MANUAL.md](MANUAL.md).
+The values and limits of the settings are in [`.env.example`](../.env.example).
 
 ## Precedence: `.env`, profile and default
 

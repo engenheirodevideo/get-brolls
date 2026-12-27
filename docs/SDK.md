@@ -364,9 +364,9 @@ A `stage="fetch"` route consumes a license or quota **only once**:
   The variable can come from the environment or from the skill's `.env` (or `--env-file`). For an installed plugin, `.env` accepts only the `permissions.env` variables in **its own namespace**: the id in uppercase followed by `_` (`BANCO_HTTP_TOKEN` for `banco_http`, `PASTA_LOCAL_DIR` for `pasta_local`, `<ID>_TOKEN` in the scaffold). A variable of the core (`GB_*`) or of another plugin is refused, with a message that says why. The value of a plugin variable that comes from `.env` **never goes to the process environment**: it stays in a core map that only the `api.env` of the owning plugin reads. Subprocesses (ffmpeg, yt-dlp, git, playwright), OpenSSL and Python's `ssl` do not see it, and another plugin that asks for the same name receives `None`. The precedence is the same as for the core variables: if the variable has a value in the real process environment, `api.env` returns that value (the real environment is the person's choice and is not touched); if not, it returns the one from `.env`. A name that system tools read (`GIT_*`, `XDG_*`, `OPENSSL_*`, `SSL_*`, `LD_*`, `DYLD_*`, `NODE_*`, `PLAYWRIGHT_*`, `DENO_*`, `FONTCONFIG_*`, proxies...) is not refused, because it does not reach the environment, but it produces a warning when `.env` is read and in the preview. The `enable`/`install`/`check` preview includes `warnings` when `permissions.env` asks for a variable of the core, of a system tool, of another plugin or outside its own namespace, and when another installed plugin asks for a variable in this plugin's namespace (for example, `banco` asking for `BANCO_HTTP_TOKEN` with `banco_http` installed). For a line left in `.env` by a plugin that was removed, the message says to delete the line or reinstall the plugin.
 - `api.get_json(url, params=None, headers=None, cache_ttl=0, keep_signed=False)`: makes an HTTP GET request with the same validated transport as the core (IP resolution, HTTPS, no redirect); the host of `url` must be in `permissions.network`. A plugin's response **never goes to the cache** on disk (`cache_ttl` is accepted and ignored) and goes through a stricter cleanup than the one for the built-ins: a signed URL becomes `None` (even with an uppercase scheme, `HTTPS://`) and a signed URL in the middle of a text becomes `[URL omitted]`. With `keep_signed=True`, the signed URL **stays** in the response. This is the case of an API that returns a pre-signed `download_url` for the licensed file (Envato style): read the `download_url` and pass it to `api.download` inside the route. The body of an HTTP error never appears in the message.
 
-  A JSON key with the name of a credential is removed. The name is normalized before the comparison (lowercase, without `-`/`_`/space, so the spelling in `access_token`, `accessToken` or `X-Api-Key` makes no difference). It matches when it is equal to, or **ends** with, one of these strong markers: `access_token`, `refresh_token`, `id_token`, `auth_token`, `session_token`, `security_token`, `bearer_token`, `api_key`, `api_token`, `api_secret`, `client_secret`, `secret_key`, `secret_access_key`, `private_key`, `signing_key`, `encryption_key`, `password`, `passwd`, `credentials`, `jwt`, `secret`. Two more, `pwd` and `hmac`, match only as the whole name (they are too short to work as a suffix). Then there are `key`, `token`, `authorization`, `signature` and `sig` (these five are already removed for everyone, plugin or not, and they match as an exact name, not normalized). This covers real compound keys (`aws_secret_access_key`, `x-api-key`, `x-amz-security-token`) without depending on exact snake_case. **A pagination or id key survives**: `next_page_token`, `nextPageToken`, `page_token`, `continuation_token`, `sort_key`, `cursor_key`, `cursor`... none of them ends with the markers above. This is on purpose: a broader version of this check (the same regex used for URL parameter names) dropped any key just because it ended in `key`/`token`/`policy` alone, and that removed the pagination of real APIs. If your plugin uses a credential name outside this list, the API response is not rewritten before the scrub: the key comes out as it arrived. Another option is to handle the signed URL with `keep_signed`.
+  A JSON key with the name of a credential is removed. The name is normalized before the comparison (lowercase, without `-`/`_`/space, so the spelling in `access_token`, `accessToken` or `X-Api-Key` makes no difference). It matches when it is equal to, or **ends** with, one of these strong markers: `access_token`, `refresh_token`, `id_token`, `auth_token`, `session_token`, `security_token`, `bearer_token`, `api_key`, `api_token`, `api_secret`, `client_secret`, `secret_key`, `secret_access_key`, `private_key`, `signing_key`, `encryption_key`, `password`, `passwd`, `credentials`, `jwt`, `secret`. Two more, `pwd` and `hmac`, match only as the whole name (they are too short to work as a suffix). Then there are `key`, `token`, `authorization`, `signature` and `sig` (these five are already removed for everyone, plugin or not, and they match only as the exact name, ignoring case). This covers real compound keys (`aws_secret_access_key`, `x-api-key`, `x-amz-security-token`) without depending on exact snake_case. **A pagination or id key survives**: `next_page_token`, `nextPageToken`, `page_token`, `continuation_token`, `sort_key`, `cursor_key`, `cursor`... none of them ends with the markers above. This is on purpose: a broader version of this check (the same regex used for URL parameter names) dropped any key just because it ended in `key`/`token`/`policy` alone, and that removed the pagination of real APIs. If your plugin uses a credential name outside this list, the API response is not rewritten before the scrub: the key comes out as it arrived. Another option is to handle the signed URL with `keep_signed`.
 - `api.route(route)`: registers a `Route`; its `name` must be in `contributes.routes`.
-- `api.command(name, handler, help)`: registers a command; `name` must be in `contributes.commands`, and `help` is the sentence that `x --list` shows.
+- `api.command(name, handler, help)`: registers a command; `name` must be in `contributes.commands`, and `help` is a required sentence of 1 to 200 characters that says what the command does.
 - `api.exporter(name, export, description)`: registers an exporter; `name` must be in `contributes.exporters`, `export(plan, options)` returns an `ExportResult(files, media=[], notes=[])` and `description` has 1 to 200 characters. See [Exporters](#exporters).
 - `api.environment(name, package, readback, description)`: **reserved for official plugins in this version**. It registers the bridge of an environment. `package(handoff)` and `readback(view)` are pure functions (they never touch disk, network or process); the core checks what they return and writes everything.
 - `api.resolver(name, resolve, kinds)`: registers a resolver; `name` must be in `contributes.resolvers`, `resolve(kind, name)` returns a `ResolverHit(path, license=None)` or `None`, and `kinds` is a non-empty list, without repetition, with `"sfx"` and/or `"musica"` (`RESOLVER_KINDS`). The folders where it can find a file are the ones in `permissions.paths`, checked as in `api.local_file`. See [Resolvers](#resolvers).
@@ -541,7 +541,7 @@ api.command("recent", recent, "List the most recent videos in the folder")
 - `getbrolls x --list` lists the commands of the enabled plugins, reading only
   the manifest (no code runs).
 - `getbrolls capabilities --json` describes, in JSON, the getbrolls commands, the enabled `plugin_commands`, the `plugins_problems` (a plugin that is invalid, failed or suspended, with the reason), the pinned `marketplaces` (name, commit, plugins, `allowed`, `problem`; if they cannot be read, the reason goes in `marketplaces_error`) and the `environments` that ship with getbrolls (the official bridge, with its pin and state). It reads only the manifest and the cache of the indexes: plugins and agents find out what exists without reading `--help`.
-- `getbrolls x <plugin> <command> [--project P] [--arg key=value]...` loads the
+- `getbrolls x <plugin> <command> [--project P] [--arg NAME=VALUE]...` loads the
   plugins, calls `handler(args, ctx)` and prints `{"plugin", "command",
   "result"}`. `args` is a dictionary of text; a repeated key is an error.
 - `ctx.plugin_id`, `ctx.project` (or `None`), `ctx.candidates()` (copies of the
@@ -615,9 +615,9 @@ and the pin of the content.
 ### Your exporter in 30 minutes
 
 The minimum that passes the contract: a manifest that declares the exporter and a
-pure function that returns an `index.html`, without asking for any media. This is
-what `plugins --action new --id my_exporter --kind exporter --path <folder>`
-generates, with a test and a README. The exporter
+pure function that returns an `index.html`, without asking for any media.
+`plugins --action new --id my_exporter --kind exporter --path <folder>` generates
+the same thing, with a doctype and a charset line in the HTML, a test and a README. The exporter
 function takes two arguments, `plan` (the export plan, detailed
 below) and `options` (today always `{"args": {}}`; reserved for future
 options: the exporter in the examples below only declares it and does not use it).
@@ -729,7 +729,7 @@ def register(api):
   in this version: with `null`, the exporter uses its own default; with a value, it
   uses the value. Each layer has `ref` (catalog item id, always `null` for
   now), each scene has `direction` (direction intents, always `[]`) and the
-  `origin` of media accepts `"client"` (client library, not used yet).
+  `origin` of media is `"client"` when the file comes from the folder of the client.
 - **Saved plan.** Every `exports/<name>/NNN/` folder receives
   `getbrolls-plan.json`, the exact plan handed to the exporter. The name is
   reserved: a `files` that contains it (or `.getbrolls-export.json`) is refused.
@@ -749,8 +749,8 @@ def register(api):
   An export is often shared, and a local path leaks the user name and
   folders: do not write one in `files`. Media enters only through `media`. `getbrolls export`
   refuses, without writing anything, a file that contains a real path of this computer (the
-  project folder, the home folder, `GB_HOME`, the path of a media file, a
-  folder of `permissions.paths`), in any spelling: ignoring case, with `\` or `\\`
+  project folder, the client folder, the home folder, `GB_HOME`, the path of a media
+  file, a folder of `permissions.paths`), in any spelling: ignoring case, with `\` or `\\`
   in place of `/` (`C:/Users/…`), the JSON `\/`, percent-encoded (`file:///…%20…`,
   up to three times), NFD, with repeated slashes or, on Windows, with the short name
   (8.3, like `PROGRA~1`) of a folder in the path. Text that only looks like a path
@@ -894,8 +894,9 @@ of the project and of the person have found nothing.
   `plugin:<id>:<kind>:<name>`, and each pair (kind, name) is asked only once
   per export.
 - **Informational license.** `license` is text of up to 500 characters. In the export
-  plan it becomes the `credit` of the media, on a single line, raw and with the prefix
-  "License reported by the plugin <id>:"; the exporter is the one that escapes the markup.
+  plan it becomes the `credit` of the media, on a single line, without secrets or control
+  characters, with the prefix "License reported by the plugin <id>:" and cut at 300
+  characters, prefix included; the markup stays raw, and the exporter is the one that escapes it.
   It never counts as `permit` and never enters `rights.evidence`.
 
 ## Install and update
@@ -936,10 +937,9 @@ getbrolls plugins --action update --id <id> --commit <previous-sha>
   `project_write`; a wider folder in `paths` counts as new) and
   `permissions_increased` (`true` when any permission was added).
 
-- `--source` accepts a local folder (copied without `.git`/`__pycache__`), a
-  folder that is a git repository (with `.git` or *bare*) or a git URL
-  (`https://…` without user and password, or `git@host:path`). A repository is
-  always pinned by commit: without `--commit`, the ref (`HEAD` by default) is
+- `--source` accepts a plain local folder, a folder that is a git repository (with
+  `.git` or *bare*) or a git URL (`https://…` without user and password, or
+  `git@host:path`). A repository is always pinned by commit: without `--commit`, the ref (`HEAD` by default) is
   resolved at the origin with `git ls-remote`, and only that commit is fetched
   (`git init` + `git fetch --depth 1 <sha>`; a server that does not deliver a
   commit by sha gets `fetch --depth 1 <ref>`, and the tip has to be the same sha,
@@ -980,11 +980,11 @@ getbrolls plugins --action update --id <id> --commit <previous-sha>
   when it is the `gitdir: …` file of a worktree (or submodule) that git itself
   confirms: the gitdir exists, the root of the worktree is the folder itself and,
   in a worktree, the gitdir points back to it. So `install --source` and
-  `marketplace-add --source` accept a worktree (its commit is the one used). A link
-  in place of `.git`, or a gitfile that is broken or copied from another folder,
-  does not count: the folder is copied as a plain folder. A plain local folder is
-  copied without a top-level `.git`/`.hg`/`.svn`, without `__pycache__`/`.pyc` and
-  without operating system junk files; a nested version control folder is refused.
+  `marketplace-add --source` accept a worktree (its commit is the one used). A folder
+  with a link in place of `.git`, or with a gitfile that is broken or copied from
+  another folder, is refused. A plain local folder is copied without a top-level
+  `.hg`/`.svn` and without operating system junk files; a nested version control
+  folder and Python bytecode (`__pycache__`/`.pyc`/`.pyo`) are refused.
 - On Windows, `https://` uses the TLS configuration of Git for Windows, which
   lives in the **system** config. The install ignores that config on purpose
   (`GIT_CONFIG_NOSYSTEM=1`, so that no outside config redirects the clone). If the
@@ -992,7 +992,7 @@ getbrolls plugins --action update --id <id> --commit <previous-sha>
   needed, `GIT_SSL_CAPATH`) to the CA bundle: these two variables are passed on to
   git. Or install from a local folder.
 - Without `--yes`, nothing gets installed: the answer shows the id, version,
-  permissions (`network`, `env`, `paths`), contributions, origin, commit, the list
+  permissions (`network`, `env`, `paths`, `project_write`), contributions, origin, commit, the list
   of files (`files`: the total and up to 50 names) and the `sha256` of the content
   already materialized, for review.
 - `--yes` alone is not enough: it has to come with `--expect <sha256>`, equal to
@@ -1210,8 +1210,8 @@ getbrolls plugins --action remove --id <id> --yes
   touched.
 - If the folder cannot be moved, nothing changes (not even `plugins.json`). If it
   moves but is not deleted completely, the plugin is removed from `plugins.json` and
-  the answer has `leftover` (the `.removed-*` that was left), which the next install
-  sweep deletes.
+  the answer has `leftover` (the `.removed-*` that was left), which the sweep of a later
+  install deletes once it is more than one hour old.
 
 ## Opt-in and trust
 
@@ -1291,8 +1291,9 @@ getbrolls plugins --action remove --id <id> --yes
   `refresh: "no_media_url (metadata-only source)"`; a source with a route comes out with
   `refresh: "route"` (the route brings the file, and refresh is not even called); a
   `PluginError` ("Set PASTA_LOCAL_DIR…") appears sanitized in `detail`.
-- A plugin that fails to load (invalid manifest, exception in `register()`, hash that
-  does not match) is marked `failed`/`suspended`, and the rest of getbrolls, built-ins
+- A plugin that does not load is marked `invalid` (invalid manifest), `incompatible` (the
+  manifest asks for another SDK contract, getbrolls version or platform), `failed` (exception
+  in `register()`) or `suspended` (hash that does not match), and the rest of getbrolls, built-ins
   included, keeps working normally.
 - Every call to plugin code (`register`, `search`/`resolve`/`refresh`, `Route.prepare`,
   the command handler, `plugins check`) goes through the same isolation. Any exception,
@@ -1338,8 +1339,8 @@ python -m unittest discover -s <folder>\my_source\tests
 `--kind` is `provider` (a source), `route` (a source + a `fetch` route with a token),
 `command` or `exporter` (a pure exporter that writes an escaped `index.html`, without
 media; see [Your exporter in 30 minutes](#your-exporter-in-30-minutes)). Without
-`PYTHONDONTWRITEBYTECODE=1`, the `__pycache__` that the test creates changes the hash of
-the plugin: the pin covers every file in the folder.
+`PYTHONDONTWRITEBYTECODE=1`, the test creates a `__pycache__`, and a plugin folder with
+bytecode is refused.
 
 `getbrolls.sdk.testing` has the contract checks: `check_provider`, `check_route`,
 `check_command`, `check_exporter`, `check_resolver` (each one raises `AssertionError`
@@ -1363,7 +1364,7 @@ returns a `note` that says so. If the plugin's `register()` raises an exception,
 still shows `enabled`; run `doctor` for the real result of loading: only it shows
 `failed`, with the reason. Asking for a search on a source of a plugin that is installed
 but not loaded (`search --provider <name>`) names the plugin and its current status in
-the error message, instead of only saying "unknown source".
+the error message.
 
 ## Schema evolution
 

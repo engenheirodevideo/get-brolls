@@ -37,7 +37,10 @@ SUMMARIES = {
     ),
     "template": "Old command for the recipes (now recipe): freeze, list and show only name the new command",
     "recipe": "List and show the clients' sealed recipes, checking that each file is intact (read-only)",
-    "x": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project",
+    "x": (
+        "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project, "
+        "except for analysis/ when the plugin has that permission"
+    ),
     "profile": (
         "Show the getbrolls.toml profile in effect (value and origin of each field), trust it or stop trusting it"
     ),

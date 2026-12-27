@@ -618,7 +618,7 @@
   "status": "Summarize where the project is, stage by stage, without changing files",
   "template": "Old command for the recipes (now recipe): freeze, list and show only name the new command",
   "verify": "Check that the collected files are intact and playable",
-  "x": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project"
+  "x": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project, except for analysis/ when the plugin has that permission"
  },
  "exit_codes": {
   "INTERNAL_ERROR": 3,

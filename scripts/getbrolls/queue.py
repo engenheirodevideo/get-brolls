@@ -5,7 +5,7 @@ random interval between items plus hourly/daily caps per provider. A failure rea
 is one of three kinds: a rate limit (429, rate limit, too many requests) opens a
 doubling cooldown, which is pacing and nothing else; a login wall, a challenge, a
 401/403 or an explicit refusal stops the provider (`stopped`) with no resume time,
-because waiting does not authorize anything (only `resume`, run by a person, clears it);
+because waiting does not authorize anything (only `resume`, with the person's own words, clears it);
 anything else is a plain failure.
 """
 

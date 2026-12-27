@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-29
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, sdk, plugins, quickstart]
 ---
 
@@ -92,7 +92,7 @@ The generated `getbrolls-plugin.json` already has the required fields. These opt
 - `requires` is for information only: getbrolls does not install anything and does not run the plugin's binaries to check.
 - `permissions.project_write` accepts only `"analysis"` in this version; leave `[]` if the plugin does not write to the project.
 - `metadata` is free for third-party tools, and the core ignores it.
-- The top-level `engines` field was retired: the version range of an engine goes in `requires.runtimes`.
+- The top-level `engines` field was retired (only an empty `{}` is still accepted): the version range of an engine goes in `requires.runtimes`.
 
 The top-level fields and the `permissions` keys are frozen in `sdk_api` 1: a new field can only go inside `metadata` or come with `sdk_api` 2. Any other field gets the manifest refused. Full reference in [`SDK.md#manifest`](SDK.md#manifest).
 

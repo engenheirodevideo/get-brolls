@@ -466,12 +466,12 @@ def _add_x_args(p):
     p.add_argument("plugin_id", nargs="?", metavar="plugin", help="Id of the plugin that owns the command")
     p.add_argument("plugin_command", nargs="?", metavar="command", help="Name of the plugin command")
     p.add_argument("--list", action="store_true", help="List the commands of the enabled plugins, without running them")
-    p.add_argument("--project", help="Project folder that the command can read (read-only)")
+    p.add_argument("--project", help="Project folder that the command can read")
     p.set_defaults(project_not_operated=True)
     p.add_argument(
         "--arg",
         action="append",
-        metavar="KEY=VALUE",
+        metavar="NAME=VALUE",
         help="Command argument; repeat the flag to pass several",
     )
 

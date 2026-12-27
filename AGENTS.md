@@ -2,7 +2,7 @@
 type: instructions
 status: current
 created: 2026-09-15
-updated: 2026-12-13
+updated: 2026-12-27
 tags: [get-brolls, documentation]
 ---
 
@@ -67,10 +67,10 @@ Run commands of the same project one at a time. Keep originals, events and the j
 
 - New code follows [`docs/CODE_STYLE.md`](docs/CODE_STYLE.md) (Google Python Style Guide, adapted: stdlib, 120 columns, one-line docstring in English, suppression only on the line and with a reason). Code, comments, docstrings and documentation are in English; the same guide lists where Portuguese stays.
 - The executable version comes from `scripts/getbrolls/__init__.py`. The root `SKILL.md` is the canonical source; the mirror in `skills/get-brolls/SKILL.md` is **generated**, never edited by hand: `python3 scripts/gen_skill_mirror.py` writes the mirror (`--check` compares and exits with 1 if they differ). That generator, not manual syncing, keeps `description` identical and the same content with `${CLAUDE_PLUGIN_ROOT}` paths; CI and `scripts/check.sh`/`check.ps1` run `--check`.
-- Every JSON written to disk has a schema in `schemas/`; the version comes from the schema (`getbrolls.sdk.schemas.version`). To change the format, raise the version in the schema and describe the new format in [`docs/SCHEMAS.md`](docs/SCHEMAS.md); `tests/test_schema_registry.py` checks it.
+- Every JSON that getbrolls writes to disk as data has a schema in `schemas/`; the version comes from the schema (`getbrolls.sdk.schemas.version`). To change the format, raise the version in the schema and describe the new format in [`docs/SCHEMAS.md`](docs/SCHEMAS.md); `tests/test_schema_registry.py` checks it.
 - Update the matching section of `docs/GUIDE.md` together with the code of the route you change. The guide is the only operating reference of the product.
 - Fix the cause and add a regression test when there is a bug. Do not write tests that require removing an existing capability.
-- `status` is the only read-only command: it opens the ledger with `recover=False`, does not create the `brolls/` tree and does not take the exclusive lock of the project. When you change it, keep that contract: it does not recover anything pending, sync formats or write in order to report. Commands that write are still serialized by the lock.
+- `status` is read-only (the complete list is in [`docs/CLI_CONTRACT.md`](docs/CLI_CONTRACT.md)): it opens the ledger with `recover=False`, does not create the `brolls/` tree and does not take the exclusive lock of the project. When you change it, keep that contract: it does not recover anything pending, sync formats or write in order to report. Commands that write are still serialized by the lock.
 - A `GB_*_PATH` pin is a promise, not a suggestion: resolve it to an absolute path and fail naming the variable and the path, instead of going back to discovery. The exception is `doctor`, which turns the invalid pin into an item of `summary.missing` so that it can go on with the diagnosis.
 - Use synthetic media and mocks in automated tests. Network runs stay outside the source and record the public URL, version used, result, dimensions/duration and limits.
 - A new exit code, `error_code` or warning goes in together with its line in [`docs/CLI_CONTRACT.md`](docs/CLI_CONTRACT.md); a new file or schema, in [`docs/SCHEMAS.md`](docs/SCHEMAS.md). The tests check both against the code.
