@@ -93,11 +93,11 @@ DRY_RUN_COMMANDS = ("deliver", "search")
 
 def _rules_block(text):
     """The single ```json block of a RULES.md: (raw text, data)."""
-    from getbrolls.rules import BLOCK_NOT_OBJECT, BLOCK_SYNTAX
+    from getbrolls.rules import BLOCK_MISSING, BLOCK_NOT_OBJECT, BLOCK_REPEATED, BLOCK_SYNTAX
 
     blocks = re.findall(r"```json\s*\n(.*?)\n```", text, re.DOTALL)
     if len(blocks) != 1:
-        raise ValueError("RULES.md must have exactly one ```json block.")
+        raise ValueError(BLOCK_REPEATED if blocks else BLOCK_MISSING)
     try:
         data = json.loads(blocks[0])
     except json.JSONDecodeError:

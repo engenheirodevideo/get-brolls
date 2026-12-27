@@ -134,9 +134,11 @@ FLOW_SUMMARIES = {
     ),
     "fetch": lambda r: f"Collected the final cut of {_identifier(r)} in {(r.get('output') or {}).get('path')}.",
     "verify": lambda r: (
-        f"Checked "
-        f"{_count(r.get('count') or 0, 'collected file', 'collected files')}: "
-        f"{'intact and playable' if (r.get('count') or 0) == 1 else 'all intact and playable'}."
+        "Nothing was collected yet: there is no file to check. Collect the approved shots with fetch."
+        if not r.get("count")
+        else f"Checked "
+        f"{_count(r['count'], 'collected file', 'collected files')}: "
+        f"{'intact and playable' if r['count'] == 1 else 'all intact and playable'}."
     ),
     "status": _status_line,
     "queue": queue_summary_line,
@@ -283,6 +285,8 @@ def summary_next(do, state):
         return PENDING_DECISION_NEXT if counts["pending"] else APPROVE_NEXT
     if step == "done":
         return FLOW_COMPLETE_NEXT + leftover_aside(leftovers(state, counts))
+    if step == "fetch" and state.get("broken_clip") and counts["delivered"] >= counts["permitted"]:
+        return do.get("why")  # a clip that was already collected: the generic text speaks of a first collection
     by_step = {
         "search": SEARCH_NEXT,
         "inspect": INSPECT_NEXT,

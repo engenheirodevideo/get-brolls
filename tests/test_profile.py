@@ -251,6 +251,12 @@ class LocateTests(ProfileCase):
         with self.assertRaises(UsageError):
             profile.locate(None, str(self.tmp), cwd=self.tmp)
 
+    def test_a_folder_as_explicit_profile_is_not_reported_as_missing(self):
+        with self.assertRaisesRegex(UsageError, "^--profile points to a folder, not to a file"):
+            profile.locate(None, str(self.tmp), cwd=self.tmp, environ={})
+        with self.assertRaisesRegex(UsageError, "^GB_PROFILE points to a folder, not to a file"):
+            profile.locate(None, None, cwd=self.tmp, environ={"GB_PROFILE": str(self.tmp)})
+
     def test_missing_project_starts_at_the_nearest_existing_parent(self):
         path = write_profile(self.tmp / "ws", "")
         located = profile.locate(str(self.tmp / "ws" / "new" / "deeper"), None, cwd=self.tmp)

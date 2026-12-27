@@ -29,6 +29,14 @@ Since 2.5.0 each project writes `brolls/getbrolls.log`. Paste the lines of the c
 
 ```
 
+## Internal error (exit code 3)
+
+Only when the message says `Unexpected internal error (bug)`: open the `diagnostics.jsonl` that it names, find the line of that run and paste its `type` and its `traceback`. Never attach the file: it keeps names of people, titles and lines of the script. Take those out of what you paste, too.
+
+```text
+
+```
+
 ## Steps to reproduce
 
 1.

@@ -1,5 +1,6 @@
 """`analysis/`: refused writes, a corrupted index or component, races, and `check` over garbage on disk."""
 
+import contextlib
 import errno
 import hashlib
 import io
@@ -16,7 +17,7 @@ import test_analysis_store as store
 from _logs import LogCase
 from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
-from getbrolls import analysis
+from getbrolls import analysis, bootstrap_steps
 from getbrolls import analysis_contract as ac
 
 PRODUCER = store.PRODUCER
@@ -440,6 +441,15 @@ class CheckAllDiskGarbageTests(store.StoreTestCase):
 
 
 class ProgressTests(store.StoreTestCase):
+    def test_a_progress_line_that_nobody_reads_does_not_stop_the_command(self):
+        class Closed(io.StringIO):
+            def write(self, s):
+                raise BrokenPipeError
+
+        with contextlib.redirect_stderr(Closed()):
+            analysis._progress("aroll/c01.mp4", analysis.PROGRESS_MIN_BYTES)  # pylint: disable=protected-access
+            bootstrap_steps._progress("a step")  # pylint: disable=protected-access
+
     def test_big_media_writes_one_json_progress_line_to_stderr(self):
         buffer = io.StringIO()
         with mock.patch.object(analysis.sys, "stderr", buffer):

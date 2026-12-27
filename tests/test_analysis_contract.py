@@ -1,8 +1,10 @@
 """Analysis schemas (`analysis/`) and the strict validator that reads those files."""
 
+import ast
 import copy
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -224,7 +226,29 @@ class ParseTests(unittest.TestCase):
     def test_invalid_json_and_non_object(self):
         self.assert_code(b"{", "INVALID_JSON")
         self.assert_code(b"\xff", "INVALID_JSON")
+        self.assert_code(b'{"a": ' + b"1" * 5000 + b"}", "INVALID_JSON")  # more digits than Python reads
         self.assert_code(b"[]", "EXPECTED_OBJECT")
+
+
+class ProblemCodesTests(unittest.TestCase):
+    def test_the_contract_lists_every_code_that_the_check_can_give(self):
+        given = set()
+        for module in ("analysis.py", "analysis_contract.py"):
+            tree = ast.parse((ROOT / "scripts" / "getbrolls" / module).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "Invalid":
+                    given.update(arg.value for arg in node.args[:1] if isinstance(arg, ast.Constant))
+                elif isinstance(node, ast.Dict):
+                    rows = zip(node.keys, node.values, strict=True)
+                    given.update(
+                        value.value
+                        for key, value in rows
+                        if isinstance(key, ast.Constant) and key.value == "code" and isinstance(value, ast.Constant)
+                    )
+        text = (ROOT / "docs" / "CLI_CONTRACT.md").read_text(encoding="utf-8")
+        table = text.split("<!-- analysis-problems -->", 1)[1].split("<!-- /analysis-problems -->", 1)[0]
+        listed = re.findall(r"^\| `([A-Z_]+)` \|", table, re.MULTILINE)
+        self.assertEqual(sorted(given), listed)
 
 
 class RelativeTests(unittest.TestCase):

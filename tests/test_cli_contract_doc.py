@@ -34,15 +34,6 @@ REASON_SECTION = "Refusal reasons (`reason_code`)"
 # `_log_early_refusal` receives directly.
 ENV_REASON = re.compile(r'(?:reason=|_log_early_refusal\(args, "[A-Z_]+", )"(env_[a-z_]+)"')
 ENV_REASON_SOURCES = ("cli.py", "config.py", "_paths.py")
-# Codes in the `problems` of `analysis --action check`: they are not warnings and have their own list.
-ANALYSIS_PROBLEMS = (
-    "MEDIA_ID_MISMATCH",
-    "MISSING_FILE",
-    "ORPHAN_MEDIA",
-    "SCHEMA_VIOLATION",
-    "UNKNOWN_FILE",
-    "UNSAFE_LINK",
-)
 
 
 def doc_text():
@@ -106,7 +97,8 @@ def warning_codes_in_code():
     for text in source_texts():
         found.update(WARNING_CALL.findall(text))
         found.update(WARNING_LITERAL.findall(text))
-    return found - set(ANALYSIS_PROBLEMS)
+    # The problems of `analysis --action check` are not warnings and have their own list (test_analysis_contract.py).
+    return found - set(code_cells(section("Problems of `analysis --action check`")))
 
 
 def run_cli(*args, cwd=None):
@@ -156,16 +148,6 @@ class Warnings(unittest.TestCase):
     def test_no_documented_warning_is_invented(self):
         documented = set(code_cells(section("Warnings (`warnings`)")))
         self.assertEqual([], sorted(documented - warning_codes_in_code()))
-
-    def test_analysis_problem_codes_are_named(self):
-        text = section("Warnings (`warnings`)")
-        for code in ANALYSIS_PROBLEMS:
-            with self.subTest(code=code):
-                self.assertIn(f"`{code}`", text)
-        joined = "\n".join(source_texts())
-        for code in ANALYSIS_PROBLEMS:
-            with self.subTest(code=code):
-                self.assertIn(f'"{code}"', joined)
 
 
 class EnvRefusalReasons(unittest.TestCase):

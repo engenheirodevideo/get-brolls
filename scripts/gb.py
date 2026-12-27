@@ -30,7 +30,8 @@ def main():
     """Guard the interpreter version, then run the real CLI."""
     msg = python_too_old()
     if msg:
-        sys.stderr.write(msg + "\n")
+        if sys.stderr is not None:  # closed by the caller (`2>&-`): the exit code still tells
+            sys.stderr.write(msg + "\n")
         return EXIT_PREREQUISITE
     from getbrolls.cli import entrypoint  # pylint: disable=import-outside-toplevel  # only after the guard
 

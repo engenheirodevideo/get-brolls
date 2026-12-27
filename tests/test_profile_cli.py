@@ -103,6 +103,15 @@ class StrictCommandTests(ProfileCliCase):
         self.assertFalse((self.ws / "p" / "brolls").exists())
         self.assertFalse((self.ws / "c").exists())
 
+    def test_a_profile_saved_with_a_bom_is_read_and_trusted_by_its_own_bytes(self):
+        self.toml.write_bytes(b"\xef\xbb\xbf" + b'requires = ">=2.6,<3"\ncache_dir = "c"\n')
+        preview = self.json_out(self.run_cli("profile", "--action", "trust"))
+        self.assertEqual((">=2.6,<3", sha(self.toml)), (preview["requires"], preview["sha256"]))
+        self.trust()
+        shown = self.json_out(self.run_cli("profile", "--action", "show"))["profile"]
+        self.assertEqual(("trusted", None), (shown["trust"], shown["error"]))
+        self.json_out(self.run_cli("status", "--project", self.project()))
+
     def test_profile_trust_preview_then_confirm(self):
         write(self.toml, 'cache_dir = "c"\n')
         preview = self.json_out(self.run_cli("profile", "--action", "trust"))

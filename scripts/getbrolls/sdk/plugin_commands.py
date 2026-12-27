@@ -12,7 +12,7 @@ import re
 import time
 from pathlib import Path
 
-from .. import logs
+from .. import _paths, logs
 from ..errors import UsageError
 from . import guard, loader
 from .contracts import NAME_RE, CommandContext
@@ -55,7 +55,12 @@ def listing():
     for plugin_id, name in declared:
         spec = registry.command(plugin_id, name)
         rows.append(
-            {"plugin": plugin_id, "command": name, "help": spec.help if spec else None, "run": f"x {plugin_id} {name}"}
+            {
+                "plugin": plugin_id,
+                "command": name,
+                "help": spec.help if spec else None,
+                "run": _paths.cli_hint("x", plugin_id, name),
+            }
         )
     return rows
 

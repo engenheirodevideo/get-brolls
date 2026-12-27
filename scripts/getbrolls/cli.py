@@ -5,7 +5,6 @@
 # The contract (parser, summaries and exit codes) lives in `cli_parser`, `cli_project_args` and
 # `cli_summaries`; this module reexports them, for whoever reads the surface in `getbrolls.cli`.
 
-import contextlib
 import contextvars
 import errno
 import json
@@ -39,6 +38,7 @@ from .runtime import (
     exit_code_for,
     is_folder,
     missing_project_tree,
+    ready_streams,
     writes_installation,
 )
 
@@ -366,29 +366,33 @@ def result_exit(command, result, action=None):
 def _print_error(payload):
     """One JSON error line in stderr, with no traceback or repr (those stay in the diagnostics)."""
     clean = {k: v for k, v in payload.items() if k not in ("traceback", "repr")}
-    print(json.dumps(clean, ensure_ascii=False), file=sys.stderr)
+    try:
+        print(json.dumps(clean, ensure_ascii=False), file=sys.stderr, flush=True)
+    except OSError:
+        _silence(sys.stderr)  # nobody reads the errors, or the disk is full: the exit code still tells what happened
 
 
 def _closed_pipe(exc):
-    """Did the reader of the pipe close before the end of the write to stdout (`| head`)?
+    """Did the reader of the pipe close before the end of the write to stdout (`| head`), or can stdout not be written
+    at all (`1</dev/null`: EBADF)?
 
-    On POSIX this is `BrokenPipeError` (EPIPE). On Windows, writing to a pipe without a reader
+    On POSIX a closed pipe is `BrokenPipeError` (EPIPE). On Windows, writing to a pipe without a reader
     fails with ERROR_NO_DATA, which the CRT delivers as an `OSError` EINVAL. That only counts for the
     write of the result, never for an EINVAL that comes from the command itself.
     """
-    return isinstance(exc, BrokenPipeError) or exc.errno in (errno.EPIPE, errno.EINVAL)
+    return isinstance(exc, BrokenPipeError) or exc.errno in (errno.EPIPE, errno.EINVAL, errno.EBADF)
 
 
-def _silence_stdout():
-    """After a `BrokenPipeError`, point stdout to devnull: the flush when the
+def _silence(stream):
+    """After a write to `stream` failed, point it to devnull: the flush when the
     interpreter exits does not raise again (or print "Exception ignored ...")."""
     try:
-        target = sys.stdout.fileno()
+        target = stream.fileno()
     except (AttributeError, OSError, ValueError):
-        return  # stdout without a descriptor (redirected in memory): nothing to flush at the end
+        return  # a stream without a descriptor (redirected in memory): nothing to flush at the end
     if not isinstance(target, int):
         return
-    # effect-exempt: opens os.devnull to silence a broken stdout pipe; nothing is written to any file
+    # effect-exempt: opens os.devnull to silence a broken output pipe; nothing is written to any file
     devnull = os.open(os.devnull, os.O_WRONLY)
     try:
         os.dup2(devnull, target)
@@ -398,24 +402,39 @@ def _silence_stdout():
         os.close(devnull)
 
 
-def entrypoint():
+def _end_quietly():
+    """The last flush, here and not when the interpreter shuts down: `--help`, `--version` and a usage error leave
+    argparse with their text still in the buffer, and a closed pipe would become exit 120 and a note on stderr."""
     for stream in (sys.stdout, sys.stderr):
-        # TextIO does not declare `reconfigure`; a stream without it stays as it is.
-        with contextlib.suppress(AttributeError, OSError):
-            stream.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
+        try:
+            stream.flush()
+        except OSError as exc:
+            if _closed_pipe(exc):
+                _silence(stream)
+
+
+def _write_result(result):
+    """Print the result and return the exit code of the command."""
+    try:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        # Flush here, inside the `try`: with `| head` the pipe error arrives now, and not when
+        # the interpreter shuts down, where it would become a traceback in stderr.
+        sys.stdout.flush()
+    except OSError as exc:
+        _silence(sys.stdout)
+        if not _closed_pipe(exc):
+            # The command ended, but its result did not reach stdout (a full disk): an I/O error, not a bug.
+            message = f"The command ended, but its result could not be written to the output. {labels.os_message(exc)}"
+            _print_error({"error": message, "error_code": "IO_ERROR"})
+            return exit_code_for("IO_ERROR")
+    return _RESULT_EXIT.get()
+
+
+def entrypoint():
+    ready_streams()
     _RESULT_EXIT.set(EXIT_OK)
     try:
-        result = main()
-        try:
-            print(json.dumps(result, ensure_ascii=False, indent=2))
-            # Flush here, inside the `try`: with `| head` the pipe error arrives now, and not when
-            # the interpreter shuts down, where it would become a traceback in stderr.
-            sys.stdout.flush()
-        except OSError as exc:
-            if not _closed_pipe(exc):
-                raise
-            _silence_stdout()
-        return _RESULT_EXIT.get()
+        return _write_result(main())
     except OperationError as exc:
         _print_error({"error": str(exc), **exc.payload})
         return exit_code_for(exc.payload.get("error_code"))
@@ -431,17 +450,19 @@ def entrypoint():
         # The consumer end of a pipe (e.g. `| head`) closed early; this is an ordinary,
         # expected shutdown, not a bug — do not report it as INTERNAL_ERROR. The command
         # already ran: its exit (4 for `doctor` with `ready: false`) still stands.
-        _silence_stdout()
+        _silence(sys.stdout)
         return _RESULT_EXIT.get()
     except Exception as exc:  # noqa: BLE001 - last-resort CLI boundary, must exit as JSON not a raw traceback
         return _internal_error(exc)
+    finally:
+        _end_quietly()
 
 
 def _internal_error(exc):
     """Last resort: write the traceback to the diagnostics and show only the type of the error."""
     # Anything audited() didn't already turn into an OperationError (e.g. an argparse-time
     # bug) must still exit as JSON, not a raw traceback breaking the CLI's output contract.
-    from .runtime import REDACT_LIMIT, redact_diagnostic, redacted_traceback, write_diagnostics_log
+    from .runtime import REDACT_LIMIT, internal_error_text, redact_diagnostic, redacted_traceback, write_diagnostics_log
 
     project = _project_from_argv()
     event = {
@@ -454,14 +475,9 @@ def _internal_error(exc):
     }
     log = write_diagnostics_log(project, event)
     app_log = logs.log_path(project)  # never raises: a file that cannot be checked is `None`
-    message = f"Unexpected internal error (bug) [type: {type(exc).__name__}]."
-    if log:
-        message += f" Details in {labels.shown(log)} (diagnostics.jsonl)."
-    else:
-        message += " Could not write diagnostics.jsonl."
     _print_error(
         {
-            "error": message,
+            "error": internal_error_text(type(exc).__name__, log),
             "error_code": "INTERNAL_ERROR",
             "type": type(exc).__name__,
             "log": str(log) if log else None,

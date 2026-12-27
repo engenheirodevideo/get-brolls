@@ -143,8 +143,8 @@ def portable_text(text: object) -> str:
     outside all of them, `<folder outside the project>/#<hash>`.
 
     Both spellings count (as written and resolved: on macOS `/var/…` is `/private/var/…`),
-    but only as a whole path: `/x/gb2` does not become `$GB_HOME2`."""
-    return scrub_home(labels.text(text))
+    but only as a whole path: `/x/gb2` does not become `$GB_HOME2`. A suggested command keeps its program."""
+    return labels.around_program(str(text), lambda part: scrub_home(labels.text(part)))
 
 
 def state_path() -> Path:

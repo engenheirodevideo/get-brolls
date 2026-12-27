@@ -175,7 +175,7 @@ EXCLUDED: dict[str, str] = {
     "cli_parser:GbArgumentParser.error": _ENVELOPE,
     "cli:main": _ENVELOPE,
     "cli:_print_error": _ENVELOPE,
-    "cli:entrypoint": _ENVELOPE,
+    "cli:_write_result": _ENVELOPE,
     "http:get_json": "third-party HTTP response body",
     "instagram_pairs:_main": _ENVELOPE,
     "library:asset_id": _HASH,

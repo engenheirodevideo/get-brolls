@@ -50,7 +50,7 @@ def empty_index():
 
 OFF_NOTE = (
     "The library is turned off by GB_LIBRARY=off: nothing was read from or written to "
-    "~/.getbrolls/library. Delete the variable to use it again."
+    "$GB_HOME/library (by default ~/.getbrolls/library). Delete the variable to use it again."
 )
 
 

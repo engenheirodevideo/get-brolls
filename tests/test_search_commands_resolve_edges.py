@@ -69,6 +69,23 @@ class ContextFileTests(ResolveFixtureCase):
         self.assertEqual(str(shot.resolve()), item["context_image_path"])
         self.assertEqual(64, len(item["context_image_sha256"]))
 
+    def test_a_folder_is_not_reported_as_a_missing_file(self):
+        folder, clip = str(self.base), str(self._file("a.mp4"))
+        cases = {
+            "--file": lambda: search_commands._resolve_build_candidate(_args(file=folder)),  # pylint: disable=protected-access
+            "--full-preview-file": lambda: search_commands._resolve_context_files(  # pylint: disable=protected-access
+                _candidate(), _args(file=clip, full_preview_file=folder)
+            ),
+            "--context-image": lambda: search_commands._resolve_context_files(  # pylint: disable=protected-access
+                _candidate(), _args(file=clip, context_image=folder)
+            ),
+        }
+        for option, resolve in cases.items():
+            with self.subTest(option=option), self.assertRaisesRegex(ValueError, f"^{option} points to a folder"):
+                resolve()
+        with self.assertRaisesRegex(ValueError, "The local file does not exist"):
+            search_commands._resolve_build_candidate(_args(file=str(self.base / "none.mp4")))  # pylint: disable=protected-access
+
     def test_a_missing_context_file_is_refused(self):
         args = _args(file=str(self._file("a.mp4")), full_preview_file=str(self.base / "missing.mp4"))
         with self.assertRaisesRegex(ValueError, "was not found"):

@@ -10,10 +10,12 @@
 import contextlib
 import json
 import logging
+import os
 import re
 import sys
 import time
 from pathlib import Path
+from typing import TextIO, cast
 
 from . import (
     _paths,
@@ -247,6 +249,9 @@ _DELIVER_HINT = (
     "The items without a conflict were already delivered (state_committed=true). Resolve the files in "
     "conflict that the message names and run deliver again."
 )
+# `verify` writes which clips did not pass; the message names the clip and how to bring it back, and the Storyboard
+# has no part in that.
+_VERIFY_HINT = "The result of the check was already written (state_committed=true): run status for the next step."
 # Only without `state_committed`: it says that the project state (the manifest) was not written, not that
 # nothing went to disk (previews and GIFs are written before the journal).
 _RECOVERED_HINT = (
@@ -260,7 +265,8 @@ def _error_hint(command, event):
 
     `roteiro` never gets the `review` one: that hint is about the B-roll Storyboard and gets confused
     with `roteiro --action review`. Neither does the `deliver` that failed naming files in conflict:
-    it already wrote the items without a conflict, and its hint is about the conflict.
+    it already wrote the items without a conflict, and its hint is about the conflict. Nor `verify`:
+    a page generated again does not bring a clip back.
     A `deliver` refused earlier (invalid BRIEF.md) after writing the format change gets the
     `review` one, like the others. A command that wrote its own state never gets the
     `recovered` one, not even when it also finished the write of another command.
@@ -270,6 +276,8 @@ def _error_hint(command, event):
     if event.get("state_committed"):
         if command == "deliver" and event.get("delivery_conflicts"):
             return _DELIVER_HINT
+        if command == "verify":
+            return _VERIFY_HINT
         return None if command == "roteiro" else _REVIEW_HINT
     if event.get("recovered"):
         return _RECOVERED_HINT
@@ -286,16 +294,37 @@ def provider_error_message(text):
     return f"{closed} {hint}"
 
 
+def internal_error_text(kind, log):
+    """Message of an internal error of the type `kind`: what to report and what to take out first.
+
+    `log` is the diagnostics.jsonl that keeps the event, or `None`. The file holds text of the project (names of
+    people, titles, lines of the script), and an issue is public: never ask for the whole file."""
+    clean = "names, titles and other text of the project"
+    if not log:
+        return (
+            f"Unexpected internal error (bug) [type: {kind}]. Could not write diagnostics.jsonl. To report it, send "
+            f"the type and the command, without {clean}."
+        )
+    return (
+        f"Unexpected internal error (bug) [type: {kind}]. To report it, copy only the `type` and the `traceback` of "
+        f"this run, never the whole file, and take out {clean} first ({labels.shown(log)})."
+    )
+
+
+def _write_pending(project):
+    """Whether `project` has a write that began and did not finish, which the next command resumes. Never raises:
+    in a `brolls/` without permission, the EACCES must not escape from the error path."""
+    log = diagnostics_path(project) if project else None
+    return bool(log and _visible(log.parent / ".pending-transaction.json"))
+
+
 def _classify_audited_error(event, exc, log, project=None):
     """Fill the event with the classification of the exception caught by `audited`.
 
     `log` is the diagnostics.jsonl that will keep the event (the one that the message of the internal
     error names); `project`, the project whose pending write counts for `recovery_pending`."""
     event["status"] = "error"
-    project_log = diagnostics_path(project) if project else None
-    pending = project_log.parent / ".pending-transaction.json" if project_log else None
-    # In a `brolls/` without permission, the EACCES must not escape from the error path.
-    event["recovery_pending"] = bool(pending and _visible(pending))
+    event["recovery_pending"] = _write_pending(project)
     # Diagnostics survive regardless of classification, redacted like everything else here.
     event["type"] = type(exc).__name__
     event["repr"] = labels.for_log(scrub_home(redact_diagnostic(repr(exc), limit=None)), REDACT_LIMIT)
@@ -305,10 +334,7 @@ def _classify_audited_error(event, exc, log, project=None):
         # RuntimeError…) is a bug signature, not a user-fixable input problem; the
         # traceback is what fixing it needs, not a RULES.md pointer.
         event["error_code"] = "INTERNAL_ERROR"
-        event["message"] = (
-            f"Unexpected internal error (bug) [type: {type(exc).__name__}]. Report it and include diagnostics.jsonl"
-            + (f" ({labels.shown(log)})." if log else ".")
-        )
+        event["message"] = internal_error_text(type(exc).__name__, log)
         return
     # `MissingToolError` (yt-dlp/ffmpeg missing) is both a `ProviderError` and a
     # `PrerequisiteError`: it exits with 4, with the usual message and source warning.
@@ -338,7 +364,7 @@ def _classify_audited_error(event, exc, log, project=None):
 
 
 def _audited_error_failure(args, event, log, app_log):
-    """Build the `OperationError` of the exception already classified by `_classify_audited_error`."""
+    """Build the `OperationError` of a failure or an interruption, already described in `event`."""
     # Traceback and repr never go to the person, in any command: they stay only in the
     # event that `audited` writes to diagnostics.jsonl.
     payload = {k: v for k, v in event.items() if k not in ("traceback", "repr", "delivery_conflicts")}
@@ -358,18 +384,12 @@ def _audited_error_failure(args, event, log, app_log):
     return OperationError(payload)
 
 
-def _audited_interrupt_failure(event, log, app_log):
-    """Build the `OperationError` of an interruption (Ctrl-C) during `audited`."""
+def _classify_interrupt(event, project):
+    """Fill the event with an interruption (Ctrl-C) during `audited`, with the same fields as an error."""
     event["status"] = "interrupted"
+    event["recovery_pending"] = _write_pending(project)
     event["error_code"] = "INTERRUPTED"
-    return OperationError(
-        {
-            **event,
-            "message": "The operation was interrupted. The next command will recover a pending write, if there is one.",
-            "log": str(log) if log else None,
-            "app_log": app_log,
-        }
-    )
+    event["message"] = "The operation was interrupted. The next command will recover a pending write, if there is one."
 
 
 def _app_log(project):
@@ -453,6 +473,31 @@ def _attach_route(failure, exc, args):
         failure.payload["suggested_route"] = exc.route_for(_paths.cli_command(), typed)
 
 
+def _discard(mode) -> TextIO:
+    """A stream on os.devnull, in place of a standard stream that is closed."""
+    # effect-exempt: opens os.devnull; nothing is written to any file
+    stream = Path(os.devnull).open(mode, encoding="utf-8")  # noqa: SIM115  # pylint: disable=consider-using-with
+    with contextlib.suppress(OSError):
+        os.set_inheritable(stream.fileno(), True)  # like the stream it replaces, for the child programs
+    return cast("TextIO", stream)
+
+
+def ready_streams():
+    """Prepare the standard streams of a process that starts: UTF-8 output, and a place that discards for a closed one.
+
+    Python sets a stream that the caller closed (`>&-`, or Windows without a console) to `None`. Then
+    `print(…, file=sys.stderr)` writes to stdout, and the next file opened takes the free descriptor: a child
+    program that writes to its own output would write into that file."""
+    # In this order, each one takes back its own descriptor (0, 1 and 2): the system gives the lowest free one.
+    sys.stdin = sys.stdin or _discard("r")
+    sys.stdout = sys.stdout or _discard("w")
+    sys.stderr = sys.stderr or _discard("w")
+    for stream in (sys.stdout, sys.stderr):
+        # A Windows pipe defaults to cp1252. TextIO does not declare `reconfigure`; a stream without it stays as it is.
+        with contextlib.suppress(AttributeError, OSError):
+            stream.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
+
+
 def audited(args, execute):
     """Wrap the run of a command with the lock, the audit log and the error/interruption trail."""
     started = time.monotonic()
@@ -507,7 +552,8 @@ def audited(args, execute):
     except KeyboardInterrupt:
         app_log = None if fresh_init else _app_log(project)
         project, log = _failure_destination(project, fresh_init)
-        failure = _audited_interrupt_failure(event, log, app_log)
+        _classify_interrupt(event, project)
+        failure = _audited_error_failure(args, event, log, app_log)
         raise failure from None
     finally:
         event["duration_ms"] = round((time.monotonic() - started) * 1000)

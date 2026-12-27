@@ -135,7 +135,9 @@ def parse(raw: bytes, where: str) -> dict:
         obj = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_no_dupes, parse_constant=_bad_constant)
     except RecursionError as exc:
         raise Invalid("TOO_DEEP", where) from exc
-    except (UnicodeError, json.JSONDecodeError) as exc:
+    except Invalid:
+        raise  # a repeated key or a number that is not finite, with its own code
+    except ValueError as exc:  # not UTF-8, not JSON, or a number with more digits than Python reads
         raise Invalid("INVALID_JSON", where) from exc
     if not isinstance(obj, dict):
         raise Invalid("EXPECTED_OBJECT", where)

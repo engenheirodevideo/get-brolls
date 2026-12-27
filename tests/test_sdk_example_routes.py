@@ -11,7 +11,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_video
-from _paths import ROOT
+from _paths import ROOT, suggested_argv
 from _plugin_pins import pin_plugins
 from test_sdk_loader import LoaderTestCase
 
@@ -178,7 +178,7 @@ class PastaLocalExampleTests(LoaderTestCase):
         pin_plugins("pasta_local")
         env = {"GB_HOME": str(self.home), "GB_PLUGINS": "pasta_local", "PASTA_LOCAL_DIR": str(self.media)}
         listed = run_cli("x", "--list", env=env)
-        self.assertIn("x pasta_local recentes", [row["run"] for row in listed["commands"]])
+        self.assertIn(["x", "pasta_local", "recentes"], [suggested_argv(row["run"]) for row in listed["commands"]])
         out = run_cli("x", "pasta_local", "recentes", "--arg", "limite=5", project=self.project, env=env)
         self.assertEqual({"a.mp4", "b.mov"}, set(out["result"]["arquivos"]))
         self.assertEqual(0, out["result"]["candidatos_no_projeto"])

@@ -256,7 +256,7 @@ class MissingToolTests(WithoutYtdlpPinCase):
         self.assertIn(
             "run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin", str(caught.exception)
         )
-        self.assertIn("python3 scripts/gb.py doctor", str(caught.exception))
+        self.assertIn(paths.cli_hint("doctor"), str(caught.exception))
 
 
 class WheelMessageTests(WithoutYtdlpPinCase):
@@ -289,12 +289,15 @@ class WheelMessageTests(WithoutYtdlpPinCase):
 
 
 class ScaffoldTests(unittest.TestCase):
-    def test_scaffold_readme_names_the_running_cli(self):
+    def test_scaffold_readme_names_the_bare_subcommands(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(scaffold.new("demo_cmd", "command", parent=Path(tmp))["created"])
             readme = (folder / "README.md").read_text(encoding="utf-8")
             test = (folder / "tests" / "test_plugin.py").read_text(encoding="utf-8")
-        self.assertIn(f"`{paths.cli_hint()} plugins --action check", readme)
+        self.assertIn("`plugins --action check --path THIS_FOLDER` command of getbrolls", readme)
+        # The author publishes this file: no path of the machine that generated it.
+        self.assertNotIn(str(ROOT), readme)
+        self.assertNotIn("gb.py", readme)
         self.assertNotIn("__CLI__", readme)
         self.assertIn("runs with the Python of getbrolls", test)
 

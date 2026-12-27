@@ -3,12 +3,14 @@
 # pylint: disable=missing-function-docstring,too-many-branches,missing-class-docstring
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
+import errno
 import hashlib
 import json
 import uuid
 from pathlib import Path
+from typing import Any
 
-from . import effects, versioning
+from . import effects, json_read, versioning
 from ._paths import strict_exists, strict_is_file, strict_lexists
 from .models import id_stem, now
 from .sdk import jsonschema, schemas
@@ -55,6 +57,30 @@ _INVALID_MANIFEST = (
 _INVALID_JOURNAL = (
     "The recovery journal is not valid. Keep .pending-transaction.json and restore the project before you continue."
 )
+
+_INVALID_EVENTS = "events.jsonl is not valid. The history was kept; restore the log to finish the recovery."
+
+_NOT_JSON = "manifest.json is not valid JSON. Keep the file and restore a valid copy."
+
+_NOT_FINITE = (
+    "manifest.json has a value that is not a number (NaN or Infinity). Keep the file and put the real number back, "
+    "or restore a valid copy."
+)
+
+# Room for far more candidates than a project ever has: the limit is for a file that is not a manifest at all.
+_STATE_MAX_BYTES = 256 * 1024 * 1024
+
+
+def _read_state(path, refusal, non_finite=None) -> Any:
+    """JSON of a state file of the project through the single reader; a refused document is `ValueError(refusal)`.
+
+    A folder or a FIFO in place of the file is an I/O problem (IO_ERROR), as in a direct read."""
+    try:
+        return json_read.read(path, max_bytes=_STATE_MAX_BYTES)
+    except json_read.JsonReadError as exc:
+        if exc.reason == "not_regular":
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
+        raise ValueError(non_finite if non_finite and exc.reason == "non_finite" else refusal) from None
 
 
 def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator with one check per manifest field
@@ -177,16 +203,12 @@ class Ledger:
                 "RECOVERED_WRITE",
                 "An interrupted write was recovered; the manifest, candidates and events are in sync.",
             )
-        try:
-            self.data = (
-                versioning.stamp(
-                    validate_manifest(json.loads(self.path.read_text(encoding="utf-8"))), schemas.version("manifest")
-                )
-                if strict_exists(self.path)
-                else versioning.stamp({"items": []}, schemas.version("manifest"))
-            )
-        except json.JSONDecodeError:
-            raise ValueError("manifest.json is not valid JSON. Keep the file and restore a valid copy.") from None
+        self.data = versioning.stamp(
+            validate_manifest(_read_state(self.path, _NOT_JSON, _NOT_FINITE))
+            if strict_exists(self.path)
+            else {"items": []},
+            schemas.version("manifest"),
+        )
 
     def get(self, ident):
         for c in self.data["items"]:
@@ -244,7 +266,15 @@ class Ledger:
             {"data": self.data, "events": events, **({"publish": list(publish)} if publish else {})},
             schemas.version("pending_transaction"),
         )
-        atomic_write(self.pending, json.dumps(journal, ensure_ascii=False, indent=2))
+        try:
+            text = json.dumps(journal, ensure_ascii=False, indent=2, allow_nan=False)
+        except ValueError:
+            # Writing it would leave a manifest that no command can open.
+            raise ValueError(
+                "Nothing was written: a value of this candidate is not a number (NaN or Infinity). "
+                "Check the range and what the source says about the duration and the size."
+            ) from None
+        atomic_write(self.pending, text)
         from .runtime import record_commit
 
         record_commit()  # Journal is durable, even if completing snapshots fails.
@@ -287,10 +317,7 @@ class Ledger:
             effects.replace(staged, final)
 
     def _finish_transaction(self):
-        try:
-            transaction = json.loads(self.pending.read_text(encoding="utf-8"))
-        except ValueError:
-            raise ValueError(_INVALID_JOURNAL) from None
+        transaction = _read_state(self.pending, _INVALID_JOURNAL)
         # A 2.5 journal does not have the field (counts as 1); a newer version gets its own message and stays in place.
         if isinstance(transaction, dict):
             versioning.read_version(
@@ -321,13 +348,11 @@ class Ledger:
                 path = self.root / "candidates" / (id_stem(c["id"]) + ".json")
                 atomic_write(path, json.dumps(c, ensure_ascii=False, indent=2))
             event_path = self.root / "events.jsonl"
-            prior = event_path.read_text(encoding="utf-8") if strict_exists(event_path) else ""
             try:
-                known = {json.loads(line).get("transaction") for line in prior.splitlines() if line.strip()}
+                prior = event_path.read_text(encoding="utf-8") if strict_exists(event_path) else ""
+                known = {json.loads(line).get("transaction") for line in prior.split("\n") if line.strip()}
             except (ValueError, AttributeError):
-                raise ValueError(
-                    "events.jsonl is not valid. The history was kept; restore the log to finish the recovery."
-                ) from None
+                raise ValueError(_INVALID_EVENTS) from None
             extra = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events if e["transaction"] not in known)
             if extra:
                 atomic_write(

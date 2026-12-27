@@ -58,7 +58,8 @@ class StepResult:
 
 
 def _progress(message: str) -> None:
-    print(f"getbrolls setup: {message}", file=sys.stderr, flush=True)
+    with contextlib.suppress(OSError):  # nobody reads the progress (`2>&1 | head`): the setup goes on
+        print(f"getbrolls setup: {message}", file=sys.stderr, flush=True)
 
 
 def _assert_batch_safe(argv: list[str]) -> None:
@@ -170,7 +171,8 @@ def run_step(
             for line in stream:
                 tail.add(line.rstrip("\r\n"))
                 if echo:
-                    sys.stderr.write(line)
+                    with contextlib.suppress(OSError):  # the terminal went away: keep reading, or the step would hang
+                        sys.stderr.write(line)
 
         reader = threading.Thread(target=read, name=f"setup-{label}", daemon=True)
         reader.start()

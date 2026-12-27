@@ -48,6 +48,11 @@ class ShimGuardTests(unittest.TestCase):
         ):
             self.assertEqual(4, shim.main())
         self.assertEqual(MESSAGE + "\n", err.getvalue())
+        with (
+            patch.object(shim.sys, "version_info", (3, 10, 14, "final", 0)),
+            patch.object(shim.sys, "stderr", None),  # `2>&-`
+        ):
+            self.assertEqual(4, shim.main())
 
     def test_shim_parses_with_an_old_grammar(self):
         """No new syntax before the guard: an old Python has to reach it."""

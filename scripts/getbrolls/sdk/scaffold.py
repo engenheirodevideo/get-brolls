@@ -171,8 +171,8 @@ Before you use it:
    (from another folder, use `-s <this folder>/tests`; without `PYTHONDONTWRITEBYTECODE`, the test creates a
    `__pycache__`, and a plugin folder with bytecode is refused). In PowerShell:
    `$env:PYTHONDONTWRITEBYTECODE = "1"; $env:PYTHONPATH = "<skill folder>\\scripts"; python -m unittest discover -s tests`
-3. Check it: `__CLI__ plugins --action check --path <this folder>`.
-4. Install it in two steps: `__CLI__ plugins --action install --source <this folder>` shows the
+3. Check it with the `plugins --action check --path THIS_FOLDER` command of getbrolls.
+4. Install it in two steps: `plugins --action install --source THIS_FOLDER` shows the
    preview with the `sha256`; if you agree, run it again with `--yes --expect SHA256_FROM_THE_PREVIEW`.
 """
 
@@ -232,7 +232,7 @@ def new(plugin_id, kind, parent=None):
     )
     effects.write_text(
         folder / "README.md",
-        README.replace("__ID__", plugin_id).replace("__KIND__", kind).replace("__CLI__", _paths.cli_hint()),
+        README.replace("__ID__", plugin_id).replace("__KIND__", kind),
         encoding="utf-8",
     )
     return {
@@ -240,5 +240,5 @@ def new(plugin_id, kind, parent=None):
         "id": plugin_id,
         "kind": kind,
         "files": [MANIFEST_NAME, "plugin.py", "tests/test_plugin.py", "README.md"],
-        "next": f"plugins --action check --path {folder}",
+        "next": _paths.cli_hint("plugins", "--action", "check", "--path", str(folder)),
     }

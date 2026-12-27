@@ -153,7 +153,7 @@ class ReferencesTests(TempDirTestCase):
         for bad in (True, 1.0):
             with self.subTest(value=bad):
                 self.path.write_text(json.dumps({"schema_version": bad, "items": []}), encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "references.json is not compatible"):
+                with self.assertRaisesRegex(ValueError, "references.json is not valid or not compatible"):
                     memory.load_references(self.ledger.root)
 
 

@@ -191,7 +191,7 @@ class JsonBlockScanTests(unittest.TestCase):
 
             def refused():
                 with self.assertRaises(ValueError) as ctx:
-                    brief_module.read_json_block(path, missing="no block", syntax="bad json")
+                    brief_module.read_json_block(path, missing="no block", repeated="two blocks", syntax="bad json")
                 self.assertEqual("no block", str(ctx.exception))
 
             spent, _ = best_of(refused, 0.5)

@@ -3,7 +3,7 @@
 `getbrolls.brief.load_brief` and `getbrolls.rules.read_rules_block` share the same
 extraction of "exactly one ```json block", but with different error texts. This
 test pins the exception type and the message, character by character, for both callers
-in the three failure modes (no block, invalid JSON and, only in `rules`, a block that is
+in the failure modes (no block, more than one, invalid JSON and, only in `rules`, a block that is
 not an object) and for the success path, to make sure that extracting the shared
 helper did not change any observable behavior.
 """
@@ -18,9 +18,14 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import brief as brief_module
+from getbrolls import commands
 from getbrolls import rules as rules_module
 
 BRIEF_MISSING = (
+    "BRIEF.md has no ```json block, or the block is not closed with ```. The plan of the video goes in it: "
+    "put the block back, or rename the file and run `init-brief --project PROJECT` to start from the template."
+)
+BRIEF_REPEATED = (
     "BRIEF.md must have exactly one ```json block. Delete the extra blocks, "
     "or run `init-brief` in a clean folder to start from a template."
 )
@@ -29,6 +34,10 @@ BRIEF_SYNTAX = (
     "Fix that line and run `brief --validate` again."
 )
 RULES_MISSING = (
+    "RULES.md has no ```json block, or the block is not closed with ```. The rules go in it: put the block back, "
+    "or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+RULES_REPEATED = (
     "RULES.md must have exactly one ```json block. Delete the extra blocks, "
     "or rename the file and run `init-rules --project PROJECT` to create a clean one."
 )
@@ -79,14 +88,28 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
             self._load()
         self.assertEqual(BRIEF_MISSING, str(context.exception))
 
-    def test_two_blocks_raises_missing_message(self):
+    def test_two_blocks_raises_repeated_message(self):
         write(
             self.path,
             '# Brief\n\n```json\n{"a": 1}\n```\n\nAnother one:\n\n```json\n{"b": 2}\n```\n',
         )
         with self.assertRaises(ValueError) as context:
             self._load()
-        self.assertEqual(BRIEF_MISSING, str(context.exception))
+        self.assertEqual(BRIEF_REPEATED, str(context.exception))
+
+    def test_an_empty_file_and_an_open_block_count_as_no_block(self):
+        for text in ("", "plain text", '```json\n{"a": 1}\n'):
+            write(self.path, text)
+            with self.subTest(text=text), self.assertRaises(ValueError) as context:
+                self._load()
+            self.assertEqual(BRIEF_MISSING, str(context.exception))
+
+    def test_json_that_python_alone_refuses_raises_the_syntax_message(self):
+        for text in ("[" * 100_000, "1" * 5000, '{"a": NaN}', '{"a": "\\ud800"}'):
+            write(self.path, f"```json\n{text}\n```\n")
+            with self.subTest(text=text[:12]), self.assertRaises(ValueError) as context:
+                self._load()
+            self.assertEqual(BRIEF_SYNTAX, str(context.exception))
 
     def test_invalid_json_raises_syntax_message(self):
         write(self.path, '# Brief\n\n```json\n{"a": 1,}\n```\n')
@@ -115,20 +138,26 @@ class ReadRulesBlockTests(unittest.TestCase):
             rules_module.read_rules_block(self.path)
         self.assertEqual(RULES_MISSING, str(context.exception))
 
-    def test_two_blocks_raises_missing_message(self):
+    def test_two_blocks_raises_repeated_message(self):
         write(
             self.path,
             '# Rules\n\n```json\n{"a": 1}\n```\n\nAnother one:\n\n```json\n{"b": 2}\n```\n',
         )
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
-        self.assertEqual(RULES_MISSING, str(context.exception))
+        self.assertEqual(RULES_REPEATED, str(context.exception))
 
     def test_invalid_json_raises_syntax_message(self):
         write(self.path, '# Rules\n\n```json\n{"a": 1,}\n```\n')
         with self.assertRaises(ValueError) as context:
             rules_module.read_rules_block(self.path)
         self.assertEqual(RULES_SYNTAX, str(context.exception))
+
+    def test_init_rules_force_says_the_same(self):
+        for text, message in (("# Rules\n", RULES_MISSING), ("```json\n{}\n```\n" * 2, RULES_REPEATED)):
+            with self.subTest(text=text), self.assertRaises(ValueError) as context:
+                commands.rules_from_flags(text, "per_item_evidence", None, None)
+            self.assertEqual(message, str(context.exception))
 
     def test_non_object_raises_not_object_message(self):
         write(self.path, "# Rules\n\n```json\n[1, 2, 3]\n```\n")

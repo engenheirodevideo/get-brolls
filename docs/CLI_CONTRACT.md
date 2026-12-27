@@ -57,8 +57,9 @@ The formats of the files that the CLI writes are in [SCHEMAS.md](SCHEMAS.md).
   client folder or `$GB_HOME` is outside the home folder. The exception is the path that the
   person typed, given back as they typed it: the `--project` of a refusal (a project that
   does not exist, that already exists or that is not a folder), the `--root` of `client add` (plus
-  `/<client>`), `GB_RULES_FILE` and the suggested command lines, which repeat
-  `--project`. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
+  `/<client>`) and `GB_RULES_FILE`. A suggested command line, in a message or in a field, is the other
+  exception: it names the program of this installation and the whole folder of `--project`, each argument quoted,
+  so that it runs as written from any folder; a log line keeps neither path. Only two groups stay absolute: the fields in the table [Fields that stay absolute](#fields-that-stay-absolute),
   which are data that the machine uses (to open, to pass back as an argument), and the pinned paths of a
   plugin (`roots_resolved`, the resolved `permissions.paths` of `plugins --action install` and of
   `enable`). `plugins.json` still
@@ -78,37 +79,45 @@ Each field is named by its path in the output JSON (`[]` is each item of a list)
 | Command | `stdout` fields (JSON) that stay absolute |
 |---|---|
 | any command, on error | `stderr.app_log`, `stderr.log` |
-| `approve` | `local_path` |
+| `approve` | `context_image_path`, `full_preview_path`, `local_path` |
 | `assets list` | `assets[].path` |
+| `assets where` | `path` |
 | `brief` | `beats[].commands.inspect`, `beats[].commands.preview`, `beats[].commands.resolve`, `beats[].commands.search`, `brief` |
 | `browser-plan` | `cwd`, `output` |
 | `client add` | `client.root` |
 | `client list` | `clients[].root` |
 | `client show` | `client.root` |
 | `deliver` | `delivery`, `readme` |
-| `doctor` | `install.app_log`, `install.cli.argv[]`, `install.cli.command[]`, `install.env_file.path`, `install.env_file.searched[]`, `install.gb_home`, `install.profile.trust_file`, `install.profile.values.cache_dir.value`, `install.profile.values.home.value`, `install.profile.values.runtime_dir.value`, `install.runtime.tools.path`, `install.runtime.venv.path`, `venv.path`, `venv.python` |
-| `fetch` | `local_path` |
+| `doctor` | `install.app_log`, `install.cli.argv[]`, `install.cli.command[]`, `install.data_root`, `install.env_file.ignored[]`, `install.env_file.path`, `install.env_file.searched[]`, `install.gb_home`, `install.package_dir`, `install.profile.path`, `install.profile.searched[]`, `install.profile.trust_file`, `install.profile.values.cache_dir.value`, `install.profile.values.home.value`, `install.profile.values.runtime_dir.value`, `install.profile.values.tools.ffmpeg.value`, `install.profile.values.tools.ffprobe.value`, `install.profile.values.tools.ytdlp.value`, `install.runtime.tools.path`, `install.runtime.venv.path`, `plugins[].origin.source`, `resolved.ffmpeg`, `resolved.ffprobe`, `resolved.yt-dlp`, `social.executable`, `summary.missing[].fix`, `summary.missing[].note`, `tool_paths.GB_FFMPEG_PATH`, `tool_paths.GB_FFPROBE_PATH`, `tool_paths.GB_YTDLP_PATH`, `venv.path`, `venv.python` |
+| `fetch` | `context_image_path`, `full_preview_path`, `local_path` |
 | `import-review` | `file`, `review` |
 | `init` | `project`, `summary.do.command` |
 | `init-brief` | `brief` |
 | `init-rules` | `rules` |
 | `migrate plan` | `project` |
-| `permit` | `local_path` |
-| `preview` | `files.contact_sheet`, `files.gif`, `files.poster`, `files.review`, `local_path` |
-| `profile show` | `env_file.path`, `env_file.searched[]`, `profile.trust_file`, `profile.values.cache_dir.value`, `profile.values.home.value`, `profile.values.runtime_dir.value` |
+| `permit` | `context_image_path`, `full_preview_path`, `local_path` |
+| `plugins marketplace-list` | `marketplaces[].source` |
+| `plugins marketplace-remove` | `marketplace.source` |
+| `plugins new` | `created`, `next` |
+| `plugins remove` | `state.source.source` |
+| `preview` | `context_image_path`, `files.contact_sheet`, `files.gif`, `files.poster`, `files.review`, `files.scan`, `full_preview_path`, `local_path` |
+| `profile show` | `env_file.ignored[]`, `env_file.path`, `env_file.searched[]`, `profile.message`, `profile.path`, `profile.searched[]`, `profile.trust_file`, `profile.values.cache_dir.value`, `profile.values.home.value`, `profile.values.runtime_dir.value`, `profile.values.tools.ffmpeg.value`, `profile.values.tools.ffprobe.value`, `profile.values.tools.ytdlp.value` |
+| `profile trust` | `confirm.command`, `path`, `would_set.GB_CACHE_DIR`, `would_set.GB_HOME`, `would_set.GB_RUNTIME_DIR` |
+| `profile untrust` | `path` |
 | `queue add` | `queue` |
 | `queue mark` | `queue` |
 | `queue next` | `queue` |
-| `queue resume` | `queue` |
+| `queue resume` | `queue`, `summary.do.command` |
 | `queue status` | `queue` |
 | `recipe show` | `path` |
-| `reject` | `local_path` |
-| `resolve` | `local_path` |
+| `reject` | `context_image_path`, `full_preview_path`, `local_path` |
+| `resolve` | `context_image_path`, `full_preview_path`, `local_path` |
 | `review` | `review` |
 | `roteiro check` | `scenes[].components[].path` |
-| `roteiro new` | `roteiro`, `rules`, `summary.do.command` |
+| `roteiro new` | `backup`, `roteiro`, `rules`, `summary.do.command` |
 | `rules` | `sources.asset_types`, `sources.blocked_domains`, `sources.browser`, `sources.copyright`, `sources.editorial_rules`, `sources.preferred_domains`, `sources.preferred_providers`, `sources.version`, `sources.video_format` |
-| `setup` | `app_log`, `gb_home`, `tools.in_use.path`, `tools.path`, `tools.root`, `venv.in_use.path`, `venv.path`, `venv.root` |
+| `serve` | `executable`, `log`, `pid_file` |
+| `setup` | `app_log`, `gb_home`, `runtime.tools.path`, `runtime.venv.path`, `steps[].commands[]`, `steps[].found`, `tools.in_use.path`, `tools.path`, `tools.root`, `venv.in_use.path`, `venv.path`, `venv.root` |
 | `status` | `log`, `project`, `review_page`, `summary.do.command` |
 <!-- /absolute-fields -->
 
@@ -140,7 +149,10 @@ If you automate, you can treat `1` with `LOCKED` as "try again later" and `4` as
 "run `getbrolls setup`".
 
 When the program that reads the output closes the pipe before the end (`| head`), the command exits with
-its own code, without a `BrokenPipeError` traceback.
+its own code, without a `BrokenPipeError` traceback. The same when the output was already closed (`>&-`, or
+a program without a console on Windows): the command runs, what it would print is discarded, and nothing of it
+goes to the other stream. When the output is a file on a full disk, the command ended but its result was not
+kept: `IO_ERROR`, exit `1`.
 
 ## Error codes
 
@@ -212,7 +224,7 @@ Any other error comes out as **one JSON line on stderr**. The fields:
 | `log` | Path of the `diagnostics.jsonl` that kept the event, or `null`. |
 | `app_log` | Path of the `getbrolls.log` that receives the lines of the command: the project's or, for a command that changes the installation (with `--project` or not), the installation's (`$GB_HOME/logs/getbrolls.log`). A command that does not write a log points to the project's or, without a project, to the installation's. `null` when the file does not exist, cannot be checked or is a link. |
 | `suggested_route` | Only when `resolve` (or `inspect --url`, the preview and the `fetch` of the open route) has no route for the URL: the next step for automation, described right below the table. Absent in the other errors. |
-| `hint` | Only when there is something to do besides fixing the problem and running the command again: with `recovery_pending`, with `state_committed` (run `review`; never in `roteiro`; in a `deliver` that failed and named files in conflict, resolve those files and run `deliver` again) or with `recovered` without `state_committed` (the resumed write belonged to another command; this one failed without writing the project state). |
+| `hint` | Only when there is something to do besides fixing the problem and running the command again: with `recovery_pending`, with `state_committed` (run `review`; never in `roteiro`; in `verify`, run `status`; in a `deliver` that failed and named files in conflict, resolve those files and run `deliver` again) or with `recovered` without `state_committed` (the resumed write belonged to another command; this one failed without writing the project state). |
 
 `suggested_route` is an object with four fields, and `error_code` is still the usual one (`INVALID_DATA`, exit `1`):
 
@@ -237,6 +249,8 @@ An error raised before the command starts (`.env` refused or unreadable, profile
 with secrets redacted, in the project's `brolls/diagnostics.jsonl` (or in
 `$GB_HOME/diagnostics.jsonl` without a project or in a folder that has no `brolls/` yet). The
 message of the internal error and the `log` field name the file that really kept the event.
+The file keeps text of the project (names of people, titles, lines of the script), so that message
+asks for the `type` and the `traceback` of the run in a report, never for the file.
 
 In the commands that do not write to the project manifest (`plugins`, `x`, `export`,
 `assets`, `client`, `analysis`, `template` and `recipe`) the error comes out without `hint`: the hint
@@ -363,9 +377,10 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 |---|---|
 | `APPROVE_ALL_WIDE` | `approve --all` approved several candidates at once. |
 | `CACHE_UNAVAILABLE` | The local HTTP cache could not be read; the search went to the source. |
+| `CLIENT_NAME_KEPT` | `client --action add` found a `client.json` in the folder and kept it, so the `--name` given was not used. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
-| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip: it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
+| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip (`verify` had found it changed, or the shot was rejected and approved again): it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |
 | `DELIVERY_FREEZE_FAILED` | The delivered file could not be made read-only. |
@@ -406,9 +421,43 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `EMBEDDED_PLAYER_GUESSED` | `resolve` of a page with an embedded player: the player script was found only by its file name, with no player element on the page and no `/players/<id>/` folder in the path. The link may be an example link from a player library, and the preview must be compared with the video on the page before you approve. |
 | `YTDLP_WARNING` | A warning passed on from yt-dlp. |
 
-`analysis --action check` also returns its own list of `problems`, each with a
-`code` (`MEDIA_ID_MISMATCH`, `MISSING_FILE`, `ORPHAN_MEDIA`,
-`SCHEMA_VIOLATION`, `UNKNOWN_FILE`, `UNSAFE_LINK`) and the file.
+## Problems of `analysis --action check`
+
+`analysis --action check` returns its own list of `problems`, each with the file (`path`), a
+`code` and the place inside the file (`where`). The list is an open enum (a new code is additive):
+
+<!-- analysis-problems -->
+| `code` | When |
+|---|---|
+| `ABSOLUTE_PATH` | A text of the file is a whole path of a machine. |
+| `DUPLICATE_ID` | Two markers with the same id, or two media with the same id or path in the index. |
+| `DUPLICATE_KEY` | The same key twice in one object. |
+| `EXPECTED_OBJECT` | The JSON is not an object. |
+| `FILE_TOO_LARGE` | The file is over the size that the reader accepts. |
+| `FILE_UNAVAILABLE` | The file could not be opened or read. |
+| `IDENTITY_MISMATCH` | The `media_id` does not come from the `sha256` of the media. |
+| `INVALID_INTERVAL` | An `end` comes before its `start`. |
+| `INVALID_JSON` | The file is empty, is not UTF-8 or is not valid JSON. |
+| `INVALID_TIME` | A time is missing, negative or not a number. |
+| `MEDIA_ID_MISMATCH` | The file belongs to another media, not to the one of its folder. |
+| `MISSING_FILE` | The index names a component whose file is not there. |
+| `MISSING_REASON` | A component that failed or was skipped does not say why. |
+| `NEWER_SCHEMA` | A newer version of getbrolls wrote the file. |
+| `NONFINITE_NUMBER` | `NaN` or `Infinity` in the place of a number. |
+| `NOT_REGULAR_FILE` | A folder or a special file in the place of a file. |
+| `ORPHAN_MEDIA` | The folder of a media that the index does not name; only the person deletes it. |
+| `SCHEMA_MISMATCH` | The file declares the schema of another document. |
+| `SCHEMA_VIOLATION` | A field is missing, unknown or of the wrong type. |
+| `SECRET_FIELD` | The name of a field says that it holds a secret. |
+| `TEXT_TOO_LONG` | A text is over the size that the reader accepts. |
+| `TOO_DEEP` | Too many levels of objects and lists. |
+| `UNKNOWN_FILE` | A file or folder that does not belong to `analysis/`. |
+| `UNKNOWN_SCHEMA` | The `schema` is missing or is not one of getbrolls. |
+| `UNKNOWN_SPEAKER` | A turn names a speaker that is not in the list. |
+| `UNSAFE_LINK` | A link in the place of a file or folder, or a file with a second name on disk. |
+| `UNSAFE_PATH` | A path that is not relative, or that leaves the project. |
+| `WORD_COUNT_MISMATCH` | `word_count` is not the number of words. |
+<!-- /analysis-problems -->
 
 ## `event=op` lines in `getbrolls.log`
 

@@ -483,6 +483,12 @@ def template_leftovers(data):
     return found
 
 
+def beat_query(beat):
+    """What `inspect` looks for in a candidate of the beat: the narration, or the target; None for the example text."""
+    text = beat.get("narration") or beat["target"]
+    return None if any(text in texts for texts in TEMPLATE_BEAT_TEXT.values()) else text
+
+
 def search_query(beat, limit=QUERY_MAX_TOKENS):
     """Terms that go to the source: entity + action, never the whole sentence of the `target`.
 

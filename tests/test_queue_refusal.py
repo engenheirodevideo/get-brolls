@@ -1,5 +1,6 @@
 """A pacing limit waits; a login, a challenge and a refusal stop the queue. Waiting does not unlock access."""
 
+import argparse
 import json
 import os
 import random
@@ -14,7 +15,8 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 
 # import side effect: puts scripts/ on sys.path
-from _paths import CLI_ARGV  # pylint: disable=unused-import
+from _cli import run_suggested
+from _paths import CLI_ARGV, suggested_argv  # pylint: disable=unused-import
 
 from getbrolls import queue
 
@@ -77,12 +79,6 @@ def claimed(data, at=T0):
     got = queue.claim_next(data, at=at, rng=rng())
     assert got["item"] is not None, got
     return got["item"]["id"]
-
-
-def line_of(result):
-    """The human line of `summary_line`, which is a text for most actions and a dict with `do` for `resume`."""
-    summary = queue.summary_line(result)
-    return summary["line"] if isinstance(summary, dict) else summary
 
 
 def queue_with(*urls, provider="instagram"):
@@ -365,12 +361,19 @@ class ResumeClearsOnlyTheStopTests(unittest.TestCase):
         self.assertNotIn("login challenge", joined)
 
     def test_the_summary_says_the_next_step_and_never_a_wait(self):
-        summary = queue.summary_line({"action": "resume", "provider": "instagram"})
-        assert isinstance(summary, dict)
+        with free_pace(), tempfile.TemporaryDirectory() as tmp:
+            data = self.stopped_queue()
+            queue.save(queue.queue_path(tmp), data)
+            args = {"project": tmp, "action": "resume", "provider": "instagram", "by": "reviewer"}
+            stopped_at = data["providers"]["instagram"]["stopped"]["at"]
+            result = queue.execute(argparse.Namespace(**args, statement="I signed in again.", expect=stopped_at))
+        summary = result["summary"]
         self.assertIn("Resumed the instagram queue", summary["line"])
         self.assertIn("only the stop was removed", summary["line"])
         do = summary["do"]
-        self.assertIn("queue --action next --provider instagram --project PROJECT", do["command"])
+        self.assertEqual(
+            ["queue", "--action", "next", "--provider", "instagram", "--project", tmp], suggested_argv(do["command"])
+        )
         self.assertFalse(do["blocking_human"])
 
     def test_the_stop_message_gives_a_template_and_never_a_ready_to_run_command(self):
@@ -406,6 +409,16 @@ class StopVersusOtherProvidersTests(unittest.TestCase):
         self.assertEqual(["instagram"], waiting["stopped"])
         line = queue.summary_line({"action": "next", **waiting})
         self.assertIn("The wait does not apply to instagram", line)
+
+    def test_the_line_of_status_counts_every_item(self):
+        counts = {"pending": 1, "active": 0, "done": 2, "failed": 0, "skipped": 0}
+        for extra, line in (
+            ({}, "Queue: 1 pending, 2 done, 0 failed."),
+            ({"active": 1}, "Queue: 1 pending, 1 active, 2 done, 0 failed."),
+            ({"skipped": 3}, "Queue: 1 pending, 2 done, 0 failed, 3 skipped."),
+        ):
+            with self.subTest(extra=extra):
+                self.assertEqual(line, queue.summary_line({"action": "status", "counts": {**counts, **extra}}))
 
     def test_a_wait_with_no_stopped_provider_keeps_its_shape(self):
         with free_pace():
@@ -454,12 +467,12 @@ class RateLimitKeepsTheCooldownTests(unittest.TestCase):
 
 class MessagesTests(unittest.TestCase):
     def test_a_wait_never_reads_as_a_clearance(self):
-        pace = line_of(
+        pace = queue.summary_line(
             {"action": "next", "item": None, "reason": "pace", "wait_seconds": 83, "resume_at": "2026-10-20T12:01:23"}
         )
         self.assertIn("Wait 83 s", pace)
         self.assertNotIn("resume", pace.lower())
-        cooldown = line_of(
+        cooldown = queue.summary_line(
             {
                 "action": "next",
                 "item": None,
@@ -477,7 +490,7 @@ class MessagesTests(unittest.TestCase):
         with free_pace():
             data = queue_with(REEL, REEL_2)
             marked = queue.mark(data, claimed(data), "failed", reason="login", at=T0)
-        line = line_of({"action": "mark", **marked})
+        line = queue.summary_line({"action": "mark", **marked})
         self.assertIn("Stop the batch", line)
         self.assertIn("waiting does not allow it to resume", line)
         self.assertNotIn("Cooldown", line)
@@ -486,7 +499,7 @@ class MessagesTests(unittest.TestCase):
         with free_pace():
             data = queue_with(REEL, REEL_2)
             marked = queue.mark(data, claimed(data), "failed", reason="429", at=T0)
-        line = line_of({"action": "mark", **marked})
+        line = queue.summary_line({"action": "mark", **marked})
         self.assertIn("Cooldown of 1800 s", line)
         self.assertNotIn("Stop the batch", line)
 
@@ -584,15 +597,15 @@ class QueueRefusalCliTests(unittest.TestCase):
             self.assertEqual("resume", resumed["action"])
             self.assertEqual("instagram", resumed["provider"])
             self.assertEqual("reviewer", resumed["by"])
-            self.assertIn("queue --action next --provider instagram", resumed["summary"]["do"]["command"])
-            self.assertNotIn(tmp, json.dumps(resumed["summary"]))
+            command = resumed["summary"]["do"]["command"]
+            self.assertIn("queue --action next --provider instagram", command)
             self.assertNotIn(statement, json.dumps(resumed), "the words stay only in the private queue.json")
             saved = json.loads((Path(tmp) / "work" / "queue.json").read_text(encoding="utf-8"))
             self.assertEqual(statement, saved["providers"]["instagram"]["last_resume"]["statement"])
             again = self.run_cli(*base, "--by", "reviewer", "--phrase", statement, "--expect", stopped_at, code=1)
             self.assertEqual("INVALID_DATA", again["error_code"])
             self.assertNotIn("reason_code", again)
-            nxt = self.run_cli("queue", "--project", tmp, "--action", "next")
+            nxt = run_suggested(command, cwd=tempfile.gettempdir())
             self.assertEqual("instagram:DEF456uvw", nxt["item"]["id"])
 
     def test_a_null_provider_state_is_no_stop_and_a_corrupted_one_is_refused(self):

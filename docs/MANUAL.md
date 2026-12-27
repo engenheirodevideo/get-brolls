@@ -316,6 +316,8 @@ getbrolls fetch --candidate "<ID>" --reacquire --project /path/my-video
 getbrolls verify --project /path/my-video
 ```
 
+Did a clip change or disappear? `verify` says which one, and `fetch` with its ID brings it back. A changed file may be your edit, so it is never lost: it stays next to the clip, with `-changed` in the name.
+
 ### 8 Deliver
 
 ```bash
@@ -509,7 +511,7 @@ getbrolls learn --from-candidate "<ID>" --shot "<BEAT_ID>" --project /path/my-vi
 getbrolls library --search "beach" --project /path/new-video
 ```
 
-The memory of the project lives in `brolls/references.json`; the library, in `~/.getbrolls/library/`. What you save from a client's project only appears in projects of the same client. `GB_LIBRARY=off` turns the library off.
+The memory of the project lives in `brolls/references.json`; the library, in `~/.getbrolls/library/` (with `GB_HOME`, in `$GB_HOME/library/`). What you save from a client's project only appears in projects of the same client. `GB_LIBRARY=off` turns the library off.
 
 ## Media analysis: your footage becomes data
 
@@ -706,7 +708,7 @@ Every command answers in **JSON**. Think of it as a **render report**: organized
 | `0` | It worked |
 | `1` | Operation or data error: wrong ID, missing approval, unreachable link. With `LOCKED`, another command is using the project: wait and try again |
 | `2` | Usage error: a mistyped command or flag. When there is a similar name, it comes with "Did you mean: …?" |
-| `3` | Internal error (bug). Open an issue with the `diagnostics.jsonl` |
+| `3` | Internal error (bug). Open an issue with the `type` and the `traceback` of that run, copied from the `diagnostics.jsonl` that the message names. Issues are public and that file keeps names, titles and lines of the script: never attach it whole, and take those out of what you copy |
 | `4` | An installation prerequisite is missing (ffmpeg, yt-dlp, data files). Run `getbrolls setup` |
 | `130` | Interrupted with Ctrl+C (`serve` in the foreground ends with `0`) |
 

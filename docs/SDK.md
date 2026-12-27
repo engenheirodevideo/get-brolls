@@ -539,7 +539,7 @@ api.command("recent", recent, "List the most recent videos in the folder")
 ```
 
 - `getbrolls x --list` lists the commands of the enabled plugins, each one with
-  its `help`. The sentence comes from `register()`, so the enabled plugins are
+  its `help` and, in `run`, the whole command that starts it. The sentence comes from `register()`, so the enabled plugins are
   loaded, but no command runs. A plugin that does not load keeps its commands in
   the list, with `help` null. To list the names without running any code, use
   `capabilities --json`.

@@ -198,6 +198,38 @@ class AddTests(ClientsTestCase):
                 link.unlink()
 
 
+class NameTests(ClientsTestCase):
+    def test_remove_shows_the_name_and_a_broken_folder_does_not_stop_it(self):
+        clients.add("acme", str(self.base), name="ACME Inc")
+        self.assertEqual("ACME Inc", clients.remove("acme")["removed"]["name"])
+        clients.add("acme", str(self.base))
+        (self.base / "acme" / "client.json").write_text("{", encoding="utf-8")
+        self.assertIsNone(clients.remove("acme")["removed"]["name"])
+        self.assertEqual([], self.registry()["clients"])
+
+    def test_add_again_with_another_name_keeps_the_file_and_says_so(self):
+        clients.add("acme", str(self.base), name="ACME Inc")
+        before = (self.base / "acme" / "client.json").read_bytes()
+        for name, codes in (("New name", ["CLIENT_NAME_KEPT"]), ("ACME Inc", []), (None, [])):
+            with self.subTest(name=name):
+                clients.remove("acme")
+                event = {"warnings": []}
+                token = runtime.ACTIVE.set(event)
+                try:
+                    result = clients.add("acme", str(self.base), name=name)
+                finally:
+                    runtime.ACTIVE.reset(token)
+                self.assertEqual((False, "ACME Inc"), (result["created"], result["client"]["name"]))
+                self.assertEqual(codes, [row["code"] for row in event["warnings"]])
+        self.assertEqual(before, (self.base / "acme" / "client.json").read_bytes())
+
+    def test_a_client_file_edited_with_a_bom_is_read(self):
+        clients.add("acme", str(self.base), name="ACME Inc")
+        path = self.base / "acme" / "client.json"
+        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes().replace(b"ACME Inc", b"New name"))
+        self.assertEqual("New name", clients.show("acme")["client"]["name"])
+
+
 class RootSafetyTests(ClientsTestCase):
     def assert_refused(self, root, pattern):
         with self.assertRaisesRegex(ValueError, pattern):

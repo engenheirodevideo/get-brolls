@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import _paths, effects, json_read, logs
+from . import _paths, effects, json_read, labels, logs
 from .errors import DataRootError, LockedError, UsageError
 from .profile_load import (
     _PRE_HOME,
@@ -68,15 +68,18 @@ def trust_warnings(loaded: Profile) -> list[str]:
     """Warnings of the trust preview: folders inside the toml's own folder and unknown plugins."""
     warnings = []
     folder = loaded.path.parent
+    here = ((folder, "<folder of getbrolls.toml>"),)
     for field in DIR_FIELDS:
         value = loaded.values.get(FIELDS[field])
         if value is not None and _inside(value, folder):
-            warnings.append(_INSIDE_FOLDER.format(field=field, value=value))
+            warnings.append(_INSIDE_FOLDER.format(field=field, value=labels.shown(value, extra=here)))
     if loaded.plugins:
         home = Path(loaded.values["GB_HOME"]) if "GB_HOME" in loaded.values else trust_home()
         unknown = [item for item in loaded.plugins if item not in _installed_plugins(home)]
         if unknown:
-            warnings.append(_UNKNOWN_PLUGINS.format(folder=home / "plugins", ids=", ".join(unknown)))
+            warnings.append(
+                _UNKNOWN_PLUGINS.format(folder=labels.shown(home / "plugins", extra=here), ids=", ".join(unknown))
+            )
     return warnings
 
 

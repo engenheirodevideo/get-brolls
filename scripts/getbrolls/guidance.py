@@ -57,6 +57,8 @@ TEMPLATES = {
     "fetch": "fetch --project {project} --candidate {candidate}",
     "verify": "verify --project {project}",
     "deliver": "deliver --project {project}",
+    # Outside STEPS: it only shows while BRIEF.md still has the example text of the template.
+    "brief-template": "brief --validate --project {project}",
     # Outside STEPS: it only shows when a getbrolls ROTEIRO.md is out of sync with BRIEF.md.
     "roteiro-sync": "roteiro --action sync --project {project}",
     # Script without a valid review: the check shows the review.sha256 that `review` asks for.
@@ -128,6 +130,7 @@ def flow_complete(state, counts):
         and counts["delivered"] >= approved
         and counts["verified"] >= counts["delivered"]
         and not state.get("undelivered")
+        and not state.get("broken_clip")
     )
 
 
@@ -425,7 +428,7 @@ def _approved_work(state, counts):
         counts["permitted"] < approved
         or counts["delivered"] < counts["permitted"]
         or counts["verified"] < counts["delivered"]
-        or bool(state.get("undelivered"))
+        or bool(state.get("undelivered") or state.get("broken_clip"))
     )
 
 
@@ -583,6 +586,21 @@ def _format_pending_action(state, counts, conflicts):
     return _action("format", why, for_human, state, blocking_human=True)
 
 
+def _brief_template_action(state, count):
+    """The brief still has text of the template: a search with it looks for the example, not for the video."""
+    points = "1 field" if count == 1 else f"{count} fields"
+    return _action(
+        "brief-template",
+        f"BRIEF.md still has the example text of the template in {points}: fill it in before you search, "
+        "because a search with it looks for the example.",
+        f"The plan of the video still has the example text of the template in {points} of BRIEF.md, so I do not know "
+        "what to search for yet. Run `/get-brolls:get-brolls-brief` and I will ask you the questions, or replace that "
+        "text by hand. Then I will check the brief.",
+        state,
+        blocking_human=True,
+    )
+
+
 def _missing_beat_action(state, missing, busy):
     """First beat of the brief without a candidate (skips the exhausted and, while busy, those that need the person)."""
     for entry in missing:
@@ -688,7 +706,11 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     # The same goes for a beat whose remaining sources only answer with an API key:
     # the generic `search` left there comes back with an error and traps the ladder in the same way.
     busy = _approved_work(state, counts)
-    action = _missing_beat_action(state, missing, busy)
+    unfilled = len(brief.get("template") or []) if missing else 0
+    if not unfilled:
+        action = _missing_beat_action(state, missing, busy)
+    elif not busy:  # approved shots on their way go first, and nothing searches for the example text
+        action = _brief_template_action(state, unfilled)
     if action is not None:
         return action
     exhausted = [entry for entry in missing if entry.get("exhausted")]
@@ -705,6 +727,40 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
             state,
         )
     return None
+
+
+def _check_action(state):
+    """Step for the collected clips: `verify`, or `fetch` for one that is missing or that `verify` found changed."""
+    broken = state.get("broken_clip")
+    if not broken:
+        return _action(
+            "verify",
+            "Some collected files have not been checked for integrity yet.",
+            "I collected the cuts. Now I will check that every file opens and is intact.",
+            state,
+        )
+    # `verify` has already said it, or would say it, and has nothing else to offer: `fetch` brings the clip back.
+    name, changed = broken["file"], broken["state"] == "changed"
+    return _action(
+        "fetch",
+        (
+            f"The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
+            "changed file next to it, under another name."
+            if changed
+            else f"The collected clip `{name}` is missing from the project: `fetch` brings it back."
+        ),
+        (
+            f"The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
+            "back? Your file stays next to it, under another name."
+            if changed
+            else f"The clip `{name}` is no longer in the project. I will bring it back now. If you have the file "
+            "somewhere else and prefer it, put it back in its place first."
+        ),
+        state,
+        command=command_for("fetch", state["project"], broken["id"]),
+        # A changed file may be the person's work: the choice is theirs.
+        blocking_human=changed,
+    )
 
 
 def _approved_chain_action(state, counts):
@@ -733,13 +789,8 @@ def _approved_chain_action(state, counts):
             "Everything is decided and permitted. I will collect the final cuts now.",
             state,
         )
-    if counts["verified"] < counts["delivered"]:
-        return _action(
-            "verify",
-            "Some collected files have not been checked for integrity yet.",
-            "I collected the cuts. Now I will check that every file opens and is intact.",
-            state,
-        )
+    if state.get("broken_clip") or counts["verified"] < counts["delivered"]:
+        return _check_action(state)
     if state.get("undelivered"):
         # `brolls/` stores by hash; whoever opens the folder needs names made for people.
         return _action(
@@ -837,7 +888,7 @@ def next_action(state):
     rights_mode, candidate, duration_unknown, inspect_candidate}. `board_url` only
     comes filled in when the Storyboard server is up. `brief` is None
     when the file does not even exist, `{"error": "..."}` when it exists but does not pass
-    validation, and {beats, covered, missing[{id, search}], conflicts[]} when
+    validation, and {beats, covered, missing[{id, search}], conflicts[], template[]} when
     it is valid.
     """
     counts = _counts(state)

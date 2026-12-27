@@ -1,9 +1,8 @@
 """State of the flow of a project: `status`, `deliver`, the state of the `brief` and what comes next."""
 
-import json
 import logging
 
-from . import _paths, labels, layout, logs
+from . import _paths, json_read, labels, layout, logs
 from .guidance import next_action
 from .models import change_asked, now, shown_review
 from .summaries import (
@@ -26,10 +25,10 @@ def status_journal(root):
     path = root / "events.jsonl"
     if not _paths.strict_is_file(path):
         return {"events": 0, "last": None}
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    lines = [line for line in path.read_bytes().split(b"\n") if line.strip()]
     try:
-        last = json.loads(lines[-1]) if lines else None
-    except json.JSONDecodeError:
+        last = json_read.loads(lines[-1]) if lines else None
+    except json_read.JsonReadError:
         # Reporting the state cannot fail because of a corrupted log.
         return {
             "events": len(lines),
@@ -41,17 +40,15 @@ def status_journal(root):
 
 def status_references(root):
     """How many saved references the project has, without breaking the report."""
-    path = root / "references.json"
-    if not _paths.strict_is_file(path):
+    from .memory import REFERENCES_FILE, load_references
+
+    if not _paths.strict_is_file(root / REFERENCES_FILE):
         return 0, None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        data = None
-    items = data.get("items") if isinstance(data, dict) else None
-    if not isinstance(items, list):
-        return 0, ("references.json is not valid or not compatible. Keep the file and restore a valid copy.")
-    return len(items), None
+        with logs.handled():  # it goes into the report, it does not refuse the command
+            return len(load_references(root)["items"]), None
+    except ValueError as exc:
+        return 0, str(exc)
 
 
 def _format_pending(c, rules):
@@ -197,7 +194,7 @@ def brief_state(project, rules, items, data=None):
     Returns `None` when there is no readable BRIEF.md: that is the step at the top of the ladder.
     `data` is the manifest, for the search step to skip the source that already came back empty.
     """
-    from getbrolls.brief import beat_progress
+    from getbrolls.brief import beat_progress, beat_query, template_leftovers
 
     manifest = data
     data, conflicts, early = _brief_or_none(project, rules)
@@ -216,8 +213,10 @@ def brief_state(project, rules, items, data=None):
         "missing": missing,
         "blocked": blocked,
         "conflicts": conflicts,
+        # The same check as `brief --validate`: a field with the example text of the template.
+        "template": template_leftovers(data),
         # What `inspect` of a candidate of the beat looks for: the narration, or the target.
-        "beat_queries": {b["id"]: b["resolved"].get("narration") or b["resolved"]["target"] for b in beats},
+        "beat_queries": {b["id"]: beat_query(b["resolved"]) for b in beats},
         # Only with a getbrolls ROTEIRO.md: out of sync, the ladder sends the person to sync;
         # in sync and with no active beat, `status` says that the script asks for no b-roll and goes on.
         **_roteiro_flags(roteiro_sync_needed(project, beats), beats, project),
@@ -464,6 +463,23 @@ def _delivery_next(ledger, rules):
     return _flow_next(ledger, rules)
 
 
+def _broken_clip(ledger):
+    """First clip that `fetch` has to bring back, `{id, file, state}`: `missing`, or `changed` after `verify` said so.
+
+    A clip still marked as verified is only looked for on disk; the bytes are read only for the ones that did not
+    pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`.
+    """
+    project = ledger.root.parent
+    for c in ledger.data["items"]:
+        output = c.get("output") or {}
+        if not (output.get("path") and STAGE_TESTS["approved"](c) and STAGE_TESTS["permitted"](c)):
+            continue
+        state = layout.clip_state(project, output, compare=not output.get("verified"))
+        if state in ("missing", "changed"):
+            return {"id": c["id"], "file": layout.clip_shown(project, output["path"]), "state": state}
+    return None
+
+
 def _preview_is_image(items):
     """Is the item that the `preview` step names a photo? Then the command goes without a range."""
     chosen = _step_candidates(items)["preview"]
@@ -550,6 +566,7 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
         "reference_only": _reference_only(items),
         "inspect_query": _inspect_query(items, brief_value),
         "undelivered": len(_undelivered(items, _retired_shots(ledger.root.parent))),
+        "broken_clip": _broken_clip(ledger),
         "pending_preview": len(_needs_preview(items)),
         "preview_image": _preview_is_image(items),
         "change_requests": _requests_to_answer(items, _retired_shots(ledger.root.parent)),
@@ -559,7 +576,8 @@ def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
 def _inspect_query(items, brief):
     """Ready `--query` for the `inspect` of the step: the narration (or the target) of the beat of the candidate.
 
-    Without a beat in the brief, the place stays in UPPERCASE for whoever knows the line to fill in.
+    Without a beat in the brief, or with the example text of the template, the place stays in UPPERCASE for whoever
+    knows the line to fill in.
     """
     first = next(iter(_uninspected(items)), None)
     queries = (brief or {}).get("beat_queries") or {}

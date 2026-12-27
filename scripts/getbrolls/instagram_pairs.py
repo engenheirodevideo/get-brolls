@@ -19,7 +19,6 @@ the past is an expired URL (the item fails; recapture through the same authorize
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
 import logging
 import random
@@ -73,7 +72,7 @@ if __package__:
         resolve_config_output,
         validate_media_url,
     )
-    from .runtime import redact
+    from .runtime import ready_streams, redact
     from .sdk import schemas
 else:  # Run directly as `python3 scripts/getbrolls/instagram_pairs.py`, per docs/GUIDE.md.
     # It also runs as `python -m getbrolls.instagram_pairs`; this branch is only the script mode.
@@ -129,7 +128,7 @@ else:  # Run directly as `python3 scripts/getbrolls/instagram_pairs.py`, per doc
         resolve_config_output,
         validate_media_url,
     )
-    from getbrolls.runtime import redact
+    from getbrolls.runtime import ready_streams, redact
     from getbrolls.sdk import schemas
 
 # Importing `logs` (above) registers a NullHandler on the shared `getbrolls` logger at
@@ -641,11 +640,7 @@ def _main(argv: list[str] | None = None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the batch and release the log file when it ends, however it ends."""
-    for stream in (sys.stdout, sys.stderr):
-        # UTF-8 like `getbrolls` itself: a Windows pipe defaults to cp1252, and the paths in the
-        # output can have characters outside it. TextIO does not declare `reconfigure`.
-        with contextlib.suppress(AttributeError, OSError):
-            stream.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
+    ready_streams()  # like `getbrolls` itself: the paths in the output can have characters outside cp1252
     try:
         return _main(argv)
     finally:

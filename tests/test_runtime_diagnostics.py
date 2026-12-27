@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,12 +14,12 @@ from unittest.mock import patch
 
 # The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _paths import ROOT
 
 from getbrolls import cli, commands, providers, redaction, runtime
 from getbrolls.acquisition import prepare_source
 from getbrolls.ledger import Ledger
-from getbrolls.runtime import OperationError, audited
+from getbrolls.runtime import OperationError, audited, internal_error_text
 
 
 class InternalErrorClassificationTests(unittest.TestCase):
@@ -108,6 +109,20 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertTrue(Path(payload["log"]).is_file())
             self.assertFalse(project.exists())
 
+    def test_the_message_asks_for_two_fields_of_the_run_and_never_for_the_whole_file(self):
+        for log in (Path(os.environ["GB_HOME"]) / "diagnostics.jsonl", None):
+            text = internal_error_text("KeyError", log)
+            self.assertIn("[type: KeyError]", text)
+            self.assertIn("names, titles and other text of the project", text)
+            self.assertNotIn("include diagnostics.jsonl", text)
+        for name in ("docs/MANUAL.md", "docs/MANUAL.pt-BR.md", "docs/GUIDE.md", ".github/ISSUE_TEMPLATE/bug_report.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            asks = [line for line in text.splitlines() if "`traceback`" in line and "diagnostics.jsonl" in line]
+            self.assertTrue(asks, f"{name}: says which fields to copy")
+            self.assertTrue(
+                all("ttach the file" in line or "attach it" in line or "nunca anexe" in line for line in asks)
+            )
+
     def test_read_only_error_outside_a_project_tree_names_the_log_that_was_written(self):
         # `status` in a folder without `brolls/` never creates the tree only to log: the error goes
         # to the diagnostics.jsonl of $GB_HOME, and that is the one the message names.
@@ -123,6 +138,31 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertEqual(payload["log"], self._logged_path(payload))
             self.assertTrue(Path(payload["log"]).is_file())
             self.assertFalse((project / "brolls").exists())
+
+    def test_an_interruption_says_when_a_write_is_pending_and_the_next_command_finishes_it(self):
+        def stopped(args):
+            with patch.object(Ledger, "_finish_transaction", side_effect=KeyboardInterrupt):
+                Ledger(args.project).save("test")
+
+        def stopped_before(_args):
+            raise KeyboardInterrupt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "proj"
+            Ledger(project).save("start")
+            args = argparse.Namespace(command="reject", project=str(project))
+            for run, pending in ((stopped_before, False), (stopped, True)):
+                with self.subTest(pending=pending):
+                    with self.assertRaises(OperationError) as ctx:
+                        audited(args, run)
+                    payload = ctx.exception.payload
+                    self.assertEqual(("INTERRUPTED", "interrupted"), (payload["error_code"], payload["status"]))
+                    self.assertEqual(pending, payload["recovery_pending"])
+                    self.assertEqual(pending, "recovery_pending=true" in payload.get("hint", ""))
+                    self.assertEqual(pending, (project / "brolls" / ".pending-transaction.json").exists())
+            result = audited(args, lambda _args: {"recovered": Ledger(project).recovered})
+            self.assertTrue(result["recovered"])
+            self.assertFalse((project / "brolls" / ".pending-transaction.json").exists())
 
     def test_traceback_keeps_the_frame_that_raised(self):
         # The end of the traceback (the frame that raised and the `KeyError: …` line) is what matters
@@ -224,10 +264,38 @@ class CliEntrypointErrorEnvelopeTests(unittest.TestCase):
         self.assertEqual(cli.EXIT_PREREQUISITE, code)
         self.assertNotIn("INTERNAL_ERROR", stderr)
 
-    def test_other_oserror_on_write_is_still_internal_error(self):
+    def test_an_output_that_cannot_be_written_keeps_the_pending_exit(self):
+        code, stderr = self._closed_pipe_run(OSError(errno.EBADF, "Bad file descriptor"))
+        self.assertEqual((cli.EXIT_PREREQUISITE, ""), (code, stderr))
+
+    def test_a_full_disk_on_write_is_an_io_error_and_not_a_bug(self):
         code, stderr = self._closed_pipe_run(OSError(errno.ENOSPC, "No space left on device"))
-        self.assertEqual(cli.EXIT_INTERNAL_ERROR, code)
-        self.assertIn("INTERNAL_ERROR", stderr)
+        self.assertEqual(cli.EXIT_OPERATION_ERROR, code)
+        payload = json.loads(stderr)
+        self.assertEqual("IO_ERROR", payload["error_code"])
+        self.assertIn("its result could not be written to the output", payload["error"])
+
+    def test_a_closed_stream_is_replaced_and_nothing_goes_to_the_other_one(self):
+        # Python sets a closed standard stream to `None`, on Windows too (a program without a console).
+        def ran(argv=None):
+            cli._RESULT_EXIT.set(cli.EXIT_PREREQUISITE)  # pylint: disable=protected-access
+            sys.stderr.write("a warning\n")
+            return {"ready": False}
+
+        for closed, other in (("stdout", "stderr"), ("stderr", "stdout")):
+            with self.subTest(closed=closed):
+                kept = io.StringIO()
+                with (
+                    patch.object(cli, "main", side_effect=ran),
+                    patch.object(sys, closed, None),
+                    patch.object(sys, other, kept),
+                ):
+                    code = cli.entrypoint()
+                    getattr(sys, closed).close()
+                self.assertEqual(cli.EXIT_PREREQUISITE, code)
+                self.assertEqual("a warning" in kept.getvalue(), closed == "stdout")
+                self.assertEqual("ready" in kept.getvalue(), closed == "stderr")
+                self.assertNotIn("INTERNAL_ERROR", kept.getvalue())
 
     def test_einval_from_the_command_itself_is_still_internal_error(self):
         # Only writing the result to stdout is treated as a closed pipe.
