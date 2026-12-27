@@ -89,7 +89,7 @@ class PluginCommandCliTests(LoaderTestCase):
         run_cli("x", "demo", "count", project=self.project, env=self.env())
         self.assertFalse((self.project / "brolls").exists())
 
-    def test_failing_command_is_exit_2_with_the_plugin_id(self):
+    def test_failing_command_is_exit_1_with_the_plugin_id(self):
         err = run_cli("x", "demo", "crash", expect=1, env=self.env())
         self.assertIn("Plugin demo", err["error"])
         self.assertIn("RuntimeError", err["error"])
