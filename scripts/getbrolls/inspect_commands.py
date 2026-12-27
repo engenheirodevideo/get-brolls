@@ -179,7 +179,8 @@ def inspect_source(ledger, args, config=None):
     captions. For a direct-file source (NASA, Commons, stock libraries), the duration that the
     source itself published is used and nothing is downloaded. Without it (NASA video), the duration
     only comes from the file, so `inspect` **downloads the whole file** once to the
-    private cache, and says so, with the size, in the summary and in `warnings[]`.
+    private cache, and says so, with the size, in the summary and in `warnings[]`. A local file
+    is analyzed from what `resolve` read of it: the page of its origin is not requested.
 
     Read-only over decision and range on any route: with `--candidate`, the
     only field that starts to exist in the project is `media.duration_s`; no
@@ -193,10 +194,11 @@ def inspect_source(ledger, args, config=None):
     if max_windows is not None and not 1 <= max_windows <= 20:  # noqa: PLR2004 - ints of the message below
         raise ValueError("Use a --max-windows from 1 to 20.")
     c, url, source = _inspect_target(ledger, args)
-    if direct_media(source):
+    if direct_media(source) or source.get("provider") == "local":
         # NASA, Commons and the stock libraries publish the file; `source_url` is the page of the
         # item, and yt-dlp answers "Unsupported URL" for it. The duration comes from the
-        # ffprobe of the file itself, and captions do not exist on this route.
+        # ffprobe of the file itself, and captions do not exist on this route. The same goes for a
+        # local file: the page of its origin can have another duration, which would replace the real one.
         probe_data = probe_direct(ledger, source, url)
     else:
         remote_url, via = remote_target(source, url)
@@ -236,14 +238,16 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
     No chapters and no captions: an mp4 served by URL brings neither. What it does
     bring is the real duration, which is what separates a window from a guess. When the
     source already published the duration (Commons, stock libraries), it is used and nothing is downloaded; only a
-    source without that metadata (NASA video) costs the download of the whole file.
+    source without that metadata (NASA video) costs the download of the whole file. A local file is
+    already on disk, with the duration that `resolve` read: it never downloads.
     """
     from .acquisition import cache_direct_media, route_name
 
     known = (source.get("media") or {}).get("duration_s")
     # A plugin route goes through `cache_direct_media`, which refuses the `fetch` route and says
     # the stage: the shortcut of the published duration only applies to the built-in sources.
-    if route_name(source) is None and isinstance(known, (int, float)) and not isinstance(known, bool) and known > 0:
+    published = isinstance(known, (int, float)) and not isinstance(known, bool) and known > 0
+    if source.get("provider") == "local" or (route_name(source) is None and published):
         # The source already published the duration in the metadata (Commons sends it in `imageinfo`):
         # downloading the whole file only to measure what is already known cost tens of MB
         # before the person confirmed anything.
@@ -252,7 +256,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
             "local_copy": None,
             "url": url or source.get("source_url") or source.get("media_url"),
             "title": source.get("title"),
-            "duration_s": float(known),
+            "duration_s": float(known) if published else None,
             "chapters": [],
             "subtitle_langs": [],
             "subtitle_langs_total": 0,

@@ -941,6 +941,40 @@ class DirectMediaSourceTests(unittest.TestCase):
             self.assertLessEqual(payload["scan"]["frame_times_s"][-1], 8.0)
 
 
+class LocalFileTests(unittest.TestCase):
+    """A file on disk is analyzed from what `resolve` read of it; the page of its origin is a credit, not the source."""
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_inspect_of_a_local_file_does_not_read_the_page_of_its_origin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "clip.mp4"
+            synth_video(src, size="160x90", duration=8, rate=10)
+            run_cli(["init-rules", "--project", tmp])
+            page = "https://example.com/story"
+            resolved = run_cli(["resolve", "--file", str(src), "--source-url", page, "--project", tmp])
+            candidate_id = json.loads(resolved.stdout)["id"]
+            args = types.SimpleNamespace(
+                command="inspect",
+                project=tmp,
+                env_file=None,
+                confirm_format_change=False,
+                candidate=candidate_id,
+                url=None,
+                query=None,
+                max_windows=3,
+            )
+            asked = AssertionError("the page of a local file must not be read")
+            with patch("getbrolls.social.probe_remote", side_effect=asked):
+                payload = audited(args, execute)
+            self.assertEqual(page, payload["url"])
+            self.assertAlmostEqual(8.0, payload["duration_s"], places=1)
+            self.assertAlmostEqual(8.0, Ledger(tmp).get(candidate_id)["media"]["duration_s"], places=1)
+            self.assertTrue(payload["candidate_windows"])
+            for window in payload["candidate_windows"]:
+                self.assertLessEqual(window["end_s"], 8.05)
+            self.assertEqual([], payload["warnings"])
+
+
 # One color per 15 s band: the frame alone tells which second of the source it came from.
 SCAN_COLORS = {"red": (255, 0, 0), "green": (0, 128, 0), "blue": (0, 0, 255), "yellow": (255, 255, 0)}
 SCAN_BAND_S = 15
