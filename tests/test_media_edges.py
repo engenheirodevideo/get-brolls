@@ -2,6 +2,8 @@
 
 import json
 import os
+import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,9 +11,10 @@ from unittest.mock import patch
 
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _logs
+from _media import mark_hdr, skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import media
+from getbrolls import media, rules, social
 
 
 class TempCase(unittest.TestCase):
@@ -126,6 +129,17 @@ class ProbeAndCutRefusalTests(TempCase):
             ):
                 media.probe(self.root / "a.jpg")
 
+    @skip_unless_ffmpeg
+    def test_probe_names_the_transfer_of_an_hdr_file_and_says_nothing_about_sdr(self):
+        sdr = self.root / "sdr.mp4"
+        synth_video(sdr, duration=1)
+        self.assertNotIn("color_transfer", media.probe(sdr))
+        for transfer in media.HDR_TRANSFERS:
+            with self.subTest(transfer=transfer):
+                marked = self.root / f"{transfer}.mp4"
+                mark_hdr(sdr, marked, transfer)
+                self.assertEqual(transfer, media.probe(marked)["color_transfer"])
+
     def test_cut_refuses_to_overwrite_an_existing_file(self):
         dst = self.root / "final.mp4"
         dst.write_bytes(b"original")
@@ -151,6 +165,72 @@ class ProbeAndCutRefusalTests(TempCase):
         with patch.object(media, "run"), self.assertRaisesRegex(ValueError, "Could not create the preview"):
             media.preview(self.root / "src.mp4", dst, 0, 2)
         self.assertFalse(dst.exists())
+
+
+@skip_unless_ffmpeg
+class RotatedVideoTests(TempCase):
+    """A phone stores a vertical video lying down, with a rotation mark: the size is the one that people see."""
+
+    # Display matrix of the MP4 track header (cos, sin, -sin, cos in 16.16) for each quarter turn.
+    TURNS = ((0, (1, 0, 0, 1)), (90, (0, 1, -1, 0)), (180, (-1, 0, 0, -1)), (270, (0, -1, 1, 0)))
+
+    def rotated(self, turn, matrix):
+        """A 160x90 video with the rotation mark written in its track header."""
+        path = self.root / f"turned-{turn}.mp4"
+        synth_video(path, size="160x90", duration=1)
+        data = bytearray(path.read_bytes())
+        a, b, c, d = (value * 0x10000 for value in matrix)
+        start = data.index(b"tkhd") + 44  # name, version, times, track, duration, layer and volume come before it
+        data[start : start + 36] = struct.pack(">9i", a, b, 0, c, d, 0, 0, 0, 0x40000000)
+        path.write_bytes(data)
+        return path
+
+    def test_the_size_and_the_format_report_follow_the_rotation_mark(self):
+        for turn, matrix in self.TURNS:
+            with self.subTest(turn=turn):
+                upright = turn in (90, 270)
+                source = self.rotated(turn, matrix)
+                found = media.probe(source)
+                self.assertEqual((90, 160) if upright else (160, 90), (found["width"], found["height"]))
+                fitting = "reels" if upright else "horizontal"
+                for video_format in ("reels", "horizontal"):
+                    fit = rules.format_report({"media": found}, {"video_format": video_format})["fit"]
+                    self.assertEqual("matches" if video_format == fitting else "needs_layout_review", fit)
+                output = self.root / f"cut-{turn}.mp4"
+                media.cut(source, output, 0, 1)
+                final = media.probe(output)
+                self.assertEqual((found["width"], found["height"]), (final["width"], final["height"]))
+
+
+@skip_unless_ffmpeg
+class CutSizeTests(TempCase):
+    """H.264 in 4:2:0 needs even sizes: an odd source loses one line or column instead of failing after the approval."""
+
+    CUTS = (("cut", media.cut), ("cut_local", social.cut_local))
+
+    def test_an_odd_source_is_cut_to_the_even_size_below(self):
+        for size, expected in (("161x91", (160, 90)), ("161x90", (160, 90)), ("160x91", (160, 90))):
+            source = self.root / f"{size}.mp4"
+            # 4:4:4 accepts an odd size with the encoder that every FFmpeg of the suite has.
+            pattern = f"testsrc=size={size}:duration=2:rate=10"
+            made = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", pattern, "-c:v", "libx264", "-pix_fmt", "yuv444p"]
+            subprocess.run([*made, str(source)], check=True)
+            for name, cut in self.CUTS:
+                with self.subTest(size=size, cut=name):
+                    output = self.root / f"{size}-{name}.mp4"
+                    cut(source, output, 0, 1)
+                    found = media.probe(output)
+                    self.assertEqual(expected, (found["width"], found["height"]))
+
+    def test_an_even_source_keeps_its_size(self):
+        source = self.root / "source.mp4"
+        synth_video(source, size="90x160", duration=2)
+        for name, cut in self.CUTS:
+            with self.subTest(cut=name):
+                output = self.root / f"even-{name}.mp4"
+                cut(source, output, 0, 1)
+                found = media.probe(output)
+                self.assertEqual((90, 160), (found["width"], found["height"]))
 
 
 class ScanSheetRefusalTests(TempCase):

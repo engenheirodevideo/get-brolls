@@ -119,6 +119,29 @@ class AddTests(unittest.TestCase):
         self.assertEqual([self.first], self.ledger.data["items"])
         self.assertEqual("One", self.ledger.get("local:a")["title"])
 
+    def test_a_moved_file_takes_the_new_path_only_when_the_hash_is_the_same(self):
+        files = ("local", "context_image", "full_preview")
+
+        def imported(folder, sha256="a" * 64):
+            c = candidate("local", "moved", "clip.mp4")
+            for name in files:
+                c.update({f"{name}_path": f"{folder}/{name}", f"{name}_sha256": sha256})
+            return c
+
+        stored = self.ledger.add(imported("/old"))
+        self.assertIs(stored, self.ledger.add(imported("/new")))
+        self.assertEqual([f"/new/{name}" for name in files], [stored[f"{name}_path"] for name in files])
+        # The id has only the start of the hash: another file with the same id does not take the place of this one.
+        other = {**imported("/other"), "local_sha256": "b" * 64}
+        self.assertIs(stored, self.ledger.add(other))
+        self.assertEqual(("/new/local", "a" * 64), (stored["local_path"], stored["local_sha256"]))
+
+    def test_an_import_without_a_hash_never_changes_a_stored_path(self):
+        self.first["local_path"] = "/old/clip.mp4"  # an old manifest: a path without its hash
+        again = candidate("local", "a", "One", source_url="https://example.org/a")
+        again["local_path"] = "/new/clip.mp4"
+        self.assertEqual("/old/clip.mp4", self.ledger.add(again)["local_path"])
+
 
 class RecoveryJournalTests(unittest.TestCase):
     def setUp(self):

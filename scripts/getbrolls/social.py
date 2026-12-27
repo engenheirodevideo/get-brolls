@@ -42,16 +42,18 @@ _EGRESS: contextvars.ContextVar[tuple[str, str] | None] = contextvars.ContextVar
 # through the proxy, and an unknown scheme fails). The cut comes later, local (`cut_local`), with `LOCAL_PROTOCOLS`
 # and `LOCAL_FORMATS`: FFmpeg does not open the network or read a playlist.
 HTTP_PROTOCOL_FILTER = r"[protocol~='\A(https|m3u8_native|m3u8)\Z']"
-OPEN_WEB_FORMAT = "/".join(
-    part + HTTP_PROTOCOL_FILTER
-    for part in ("b[height<=1080][ext=mp4]", "b[height<=1080]", "b", "bv*[height<=1080]", "bv*")
-)
+OPEN_WEB_FORMAT = "/".join(part + HTTP_PROTOCOL_FILTER for part in ("b[ext=mp4]", "b", "bv*"))
 LOCAL_PROTOCOLS = "file"
 LOCAL_FORMATS = "mov,mp4,m4a,3gp,3g2,mj2,mpegts,matroska,webm"
 # The open link downloads the whole video before the cut: a longer time limit than the usual yt-dlp call.
 OPEN_WEB_TIMEOUT_S = 900
 CUT_SEEK_MARGIN_S = 30.0
-SEGMENT_FORMAT = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b"
+SEGMENT_FORMAT = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
+# The size limit is in the order (`-S`), not in the selectors: `[height<=1080]` measures the long side of a vertical
+# video and refuses its 1080x1920. yt-dlp's `res` is the short side: `res:1080` takes the largest up to 1080, or the
+# smallest above it when the source has only larger ones. `hdr:SDR` comes second: with the same size in both, SDR wins
+# (the previews and the cut do not convert HDR colours), and a source that exists only in HDR still comes.
+FORMAT_SORT = "res:1080,hdr:SDR"
 
 LAYOUTS = ("Scripts/yt-dlp.exe", "Scripts/yt-dlp", "bin/yt-dlp")
 # Pauses between yt-dlp requests: (--sleep-requests, --sleep-interval, --max-sleep-interval).
@@ -624,10 +626,13 @@ def segment_arguments(start, end, output, open_web=False):
     an FFmpeg fixup: the cut of `[start, end]` is local, later (`cut_local`).
     """
     if open_web:
-        return ["-f", OPEN_WEB_FORMAT, "--downloader", "native", "--fixup", "never", "-o", str(output)]
+        picked = ["-f", OPEN_WEB_FORMAT, "-S", FORMAT_SORT]
+        return [*picked, "--downloader", "native", "--fixup", "never", "-o", str(output)]
     return [
         "-f",
         SEGMENT_FORMAT,
+        "-S",
+        FORMAT_SORT,
         "--download-sections",
         f"*{start}-{end}",
         "--force-keyframes-at-cuts",
@@ -647,6 +652,7 @@ def _local_input(path):
 
 def cut_local(source, output, start, end):
     """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
+    from .media import EVEN_SIZE
     from .media import run as media_run
 
     # The downloaded HLS is MPEG-TS, where a seek at the input lands after the keyframe: it seeks up to
@@ -657,7 +663,7 @@ def cut_local(source, output, start, end):
             *("ffmpeg", "-v", "error", "-ss", str(coarse)),
             *_local_input(source),
             *("-ss", str(start - coarse), "-t", str(end - start), "-map", "0:v:0", "-map", "0:a?"),
-            *("-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
+            *("-vf", EVEN_SIZE, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
             *("-movflags", "+faststart", str(output)),
         ],
         op="open_web_cut",

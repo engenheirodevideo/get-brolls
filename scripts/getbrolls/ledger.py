@@ -143,6 +143,19 @@ def _default_title(c):
     return labels[0] + title.removeprefix(labels[1])
 
 
+# The person's files that an item points to: where each one is and the hash that says which file it is.
+_HASHED_FILES = tuple((f"{name}_path", f"{name}_sha256") for name in ("local", "context_image", "full_preview"))
+
+
+def _follow_moved_files(old, new):
+    """Give `old` the paths of `new` whose hash is the one already recorded: the same file, in another place.
+
+    The path is not part of the signature of the approval, so the decisions stay."""
+    for path, sha256 in _HASHED_FILES:
+        if new.get(path) and new.get(sha256) and new[sha256] == old.get(sha256):
+            old[path] = new[path]
+
+
 class Ledger:
     def __init__(self, project, recover=True):
         """recover=False opens the manifest without creating folders or finishing pending writes."""
@@ -199,6 +212,7 @@ class Ledger:
                         "This insert already exists with different metadata. Use another --shot to "
                         "record the new origin/context."
                     )
+            _follow_moved_files(old, c)
             return old
         self.data["items"].append(c)
         return c

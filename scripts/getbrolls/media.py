@@ -250,6 +250,10 @@ def frame_times(start, end, n):
     return [round(start + i * step, 3) for i in range(n)]
 
 
+# Transfer functions of HDR video: PQ (HDR10, HDR10+, Dolby Vision) and HLG.
+HDR_TRANSFERS = ("smpte2084", "arib-std-b67")
+
+
 def probe(path):
     d = json.loads(
         run(
@@ -274,12 +278,22 @@ def probe(path):
         raise ValueError("The picture or video cannot be read. Check that the file opens, or use another one.")
     a, b = v.get("avg_frame_rate", "0/1").split("/")
     fps = float(a) / float(b) if float(b) else None
+    width, height = v["width"], v["height"]
+    # A phone stores a vertical video lying down, with a rotation mark that FFmpeg and the players apply.
+    if any(side.get("rotation", 0) % 180 == 90 for side in v.get("side_data_list", ())):  # noqa: PLR2004 - degrees
+        width, height = height, width
     return {
         "duration_s": float(d["format"].get("duration", v.get("duration", 0))),
-        "width": v["width"],
-        "height": v["height"],
+        "width": width,
+        "height": height,
         "fps": fps,
+        # Only for HDR: the previews and the cut do not convert its colours.
+        **({"color_transfer": v["color_transfer"]} if v.get("color_transfer") in HDR_TRANSFERS else {}),
     }
+
+
+# H.264 in 4:2:0 refuses an odd width or height, which VP9 and AV1 accept: drop the last line or column, no scaling.
+EVEN_SIZE = "crop=trunc(iw/2)*2:trunc(ih/2)*2"
 
 
 def cut(src, dst, start, end):
@@ -307,6 +321,8 @@ def cut(src, dst, start, end):
                 "0:v:0",
                 "-map",
                 "0:a?",
+                "-vf",
+                EVEN_SIZE,
                 "-c:v",
                 "libx264",
                 "-preset",

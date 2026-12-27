@@ -105,8 +105,30 @@ class DirectoryNames(unittest.TestCase):
         with self.assertRaises(ValueError):
             delivery.beat_dir_name(1, "beat", "../escape")
 
+    def test_the_number_of_the_folder_goes_past_99(self):
+        self.assertEqual("99-c099-desk", delivery.beat_dir_name(99, "c099", "desk"))
+        self.assertEqual("100-c100-desk", delivery.beat_dir_name(100, "c100", "desk"))
+        self.assertEqual("999-c999-desk", delivery.beat_dir_name(999, "c999", "desk"))
+
 
 class Build(unittest.TestCase):
+    def test_a_project_with_100_beats_is_delivered_and_beat_100_is_swept_when_it_leaves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shots = [f"c{number:02d}" for number in range(1, 101)]
+            project(tmp, [fetched(shot, "Desk", shot=shot, clip=f"clips/{shot}.mp4", sheet=None) for shot in shots])
+            report = delivery.build_delivery(tmp)
+            self.assertEqual(shots, [item["beat"] for item in report["items"]])
+            last = Path(tmp) / "entrega" / "100-c100-desk"
+            self.assertEqual(["100-c100-desk.mp4", "ORIGEM.md"], sorted(path.name for path in last.iterdir()))
+            self.assertEqual([], delivery.build_delivery(tmp)["removed"])
+            ledger = Ledger(tmp)
+            ledger.data["items"][-1]["output"]["path"] = None
+            ledger.save("fixture")
+            removed = delivery.build_delivery(tmp)["removed"]
+            self.assertIn("100-c100-desk", removed)
+            self.assertFalse(last.exists())
+            self.assertTrue((Path(tmp) / "entrega" / "99-c99-desk" / "99-c99-desk.mp4").is_file())
+
     def test_creates_one_folder_per_beat_with_media_sheet_and_origin(self):
         with tempfile.TemporaryDirectory() as tmp:
             project(

@@ -10,8 +10,10 @@ span="${2:?span START-END e.g. 00:15-00:35}"
 name="${3:?output basename}"
 dir="${4:-.}"
 mkdir -p "$dir"
-FMT="bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b"
-gb_ytdlp --no-warnings -f "$FMT" \
+# `res` is the short side: up to 1080 for landscape and vertical alike; SDR before HDR (same as the CLI).
+FMT="bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
+SORT="res:1080,hdr:SDR"
+gb_ytdlp --no-warnings -f "$FMT" -S "$SORT" \
   --download-sections "*${span}" --force-keyframes-at-cuts \
   -o "${dir}/${name}.%(ext)s" \
   "https://www.youtube.com/watch?v=${id}"

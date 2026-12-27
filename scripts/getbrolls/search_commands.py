@@ -8,7 +8,7 @@ from . import _paths, labels, logs
 from .errors import PrerequisiteError
 from .fetch_commands import fill_remote_metadata
 from .ledger import digest
-from .media import probe
+from .media import IMAGE_SUFFIXES, probe
 from .models import candidate
 from .runtime import record_warning
 from .status_report import record_empty_searches, retired_beat_message
@@ -28,6 +28,16 @@ SEARCH_SUMMARY_PREVIEW_TITLES = 3
 
 # `--shot` means the same in `search` and in `resolve`: the beat becomes a suffix of the id.
 SHOT_RE = r"[A-Za-z0-9_-]{1,80}"
+
+
+HDR_WARNING = (
+    "This file is HDR: the preview shows it without colour conversion, greyer than the source, so judge the framing "
+    "and not the colours. The final clip is 8-bit and keeps the HDR mark. If you have an SDR version, import that one."
+)
+
+
+# Photos that phones and browsers save and that the image flow (poster, `clips/`, editors) does not take.
+UNSUPPORTED_PHOTO_SUFFIXES = (".heic", ".heif", ".avif")
 
 
 def _search_row(c):
@@ -388,6 +398,10 @@ def _resolve_build_candidate(args):
         path = Path(args.file).expanduser().resolve()
         if not _paths.strict_is_file(path):
             raise ValueError("The local file does not exist.")
+        if path.suffix.lower() in UNSUPPORTED_PHOTO_SUFFIXES:
+            raise ValueError(
+                "HEIC, HEIF and AVIF photos are not supported. Convert the photo to JPG or PNG and import it."
+            )
         if getattr(args, "referer", None):
             raise ValueError("--referer only applies with --url (the direct link to the video).")
         sha = digest(path)
@@ -395,6 +409,8 @@ def _resolve_build_candidate(args):
         c["local_path"] = str(path)
         c["local_sha256"] = sha
         c["media"] = probe(path)
+        if "color_transfer" in c["media"]:
+            record_warning("PREVIEW_LIMITATION", HDR_WARNING)
         c["acquisition"] = {
             "status": "available",
             "method": "local",
@@ -440,7 +456,9 @@ def _resolve_local_metadata(c, args):
             raise ValueError("Local metadata needs --file.")
         return
     path = Path(args.file).expanduser().resolve()
-    inferred = "image" if path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff") else "video"
+    suffix = path.suffix.lower()
+    # A GIF moves: here it is a video, with a range, like the other clips.
+    inferred = "image" if suffix in IMAGE_SUFFIXES and suffix != ".gif" else "video"
     c["asset_type"] = args.asset_type or inferred
     if (c["asset_type"] == "video") != (inferred == "video"):
         raise ValueError("asset-type does not match the format of the file.")
