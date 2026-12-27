@@ -429,6 +429,25 @@ def _apply_permit(c, args, rules):
     return permit_route, permit_preset_name
 
 
+def _reference_note(c):
+    """Warning of a preview that is only a still reference: how to get the real one from this source."""
+    from .acquisition import candidate_arg, fetch_only, route_name
+
+    if not c.get("local_path"):
+        if fetch_only(c):
+            return (
+                "Still reference only: this source gives the file only in `fetch`, after the approval and the permit."
+            )
+        if route_name(c) is None and c["acquisition"].get("method") not in ("yt-dlp", "https"):
+            return "Still reference only; the moving preview needs an authorized local original."
+    command = f"preview --candidate {candidate_arg(c)}"
+    if (c.get("media") or {}).get("kind") == "image":
+        return f"Still reference only: to see the photo itself, run `{command}`."
+    start, end = c["segment"]["start_s"], c["segment"]["end_s"]
+    span = "--start START --end END" if start is None or end is None else f"--start {start} --end {end}"
+    return f"Still reference only: for the moving preview, run `{command} {span}`."
+
+
 def _apply_preview(c, args, ledger, config):
     """Apply `preview`: generate the media (or reference), update the state, return (mode, approval_invalidated)."""
     context_before = signature(c)
@@ -460,7 +479,7 @@ def _apply_preview(c, args, ledger, config):
             c["state"] = "rejected" if c["approval"]["status"] == "rejected" else "awaiting_approval"
         preview_mode = "image" if c.get("media", {}).get("kind") == "image" else "cut"
     else:
-        c["preview"]["warning"] = "Still reference only; the moving preview needs an authorized local original."
+        c["preview"]["warning"] = _reference_note(c)
         c["state"] = "reference_only"
         # Without an image file nobody decides anything, and `status` does not even count the
         # item as having a preview. The public thumbnail of the source is already enough for that.

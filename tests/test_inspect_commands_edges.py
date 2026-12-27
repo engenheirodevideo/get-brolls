@@ -8,7 +8,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import acquisition, inspect_commands, social
+from getbrolls import acquisition, candidate_commands, inspect_commands, models, social
 
 CONFIG = {"scan_max_seconds": 900}
 
@@ -118,6 +118,31 @@ class ScanDurationTests(unittest.TestCase):
         direct.assert_called_once()
         self.assertEqual("scan", direct.call_args.kwargs["stage"])
         self.assertNotIn("duration_s", item["media"])
+
+
+class ReferenceNoteTests(unittest.TestCase):
+    """The warning of a still reference says how to get the real preview from the source of the candidate."""
+
+    @staticmethod
+    def _note(method, *, kind=None, **changes):
+        item = {**models.candidate("source", "one", "A title"), **changes}
+        item["acquisition"]["method"] = method
+        item["media"]["kind"] = kind
+        return candidate_commands._reference_note(item)  # pylint: disable=protected-access
+
+    def test_a_source_that_gives_the_file_names_the_command(self):
+        for method in ("yt-dlp", "https", "plugin:bank"):
+            with self.subTest(method=method):
+                self.assertIn("run `preview --candidate source:one --start START --end END`", self._note(method))
+                self.assertTrue(self._note(method, kind="image").endswith("run `preview --candidate source:one`."))
+
+    def test_a_source_that_gives_the_file_only_in_fetch_says_so(self):
+        note = self._note("plugin:bank", preview={"route_stage": "fetch"})
+        self.assertIn("only in `fetch`, after the approval and the permit", note)
+
+    def test_a_source_that_is_view_only_asks_for_the_original_until_it_has_one(self):
+        self.assertIn("needs an authorized local original", self._note(None))
+        self.assertIn("run `preview", self._note(None, local_path="/work/clip.mp4"))
 
 
 class ScanSpanTests(unittest.TestCase):
