@@ -171,6 +171,33 @@ class BringAClipBack(unittest.TestCase):
         self.assertEqual(item["output"]["sha256"], digest(clip))
         self.assertEqual(EDIT, clip.with_name(clip.stem + "-changed.png").read_bytes())
 
+    def test_a_folder_or_a_link_in_the_place_of_the_clip_is_moved_aside_too(self):
+        cid, item = _collected(self.root)
+        clip = self.clip(item)
+        clip.replace(self.elsewhere / clip.name)
+        clip.mkdir()
+        (clip / "note.txt").write_bytes(EDIT)
+        self.assert_verify_names_the_way_back(cid, clip.name)
+        self.follow_status()
+        self.assertEqual(item["output"]["sha256"], digest(clip))
+        self.assertEqual(EDIT, (clip.with_name(clip.stem + "-changed.mp4") / "note.txt").read_bytes())
+        target = self.elsewhere / "target.mp4"
+        target.write_bytes(EDIT)
+        for gone in (False, True):
+            with self.subTest(target_gone=gone):
+                clip.replace(self.elsewhere / clip.name)
+                try:
+                    clip.symlink_to(target)
+                except OSError:
+                    self.skipTest("this account cannot create a symbolic link")
+                if gone:
+                    target.replace(self.elsewhere / "moved.mp4")
+                self.assert_verify_names_the_way_back(cid, clip.name)
+                self.follow_status()
+                self.assertFalse(clip.is_symlink())
+                self.assertEqual(item["output"]["sha256"], digest(clip))
+        self.assertEqual(EDIT, (self.elsewhere / "moved.mp4").read_bytes())
+
     def test_the_original_put_back_only_needs_verify(self):
         _cid, item = _collected(self.root)
         clip = self.clip(item)

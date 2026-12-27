@@ -514,7 +514,7 @@ def _verify_one_clip(ledger, c):
         # nothing about what happened to it.
         if not existed:
             raise ValueError(_clip_missing(c, name))
-        if digest(path) != c["output"]["sha256"]:
+        if not _paths.strict_is_file(path) or digest(path) != c["output"]["sha256"]:
             raise ValueError(_clip_changed(c, name))
         info = _play(c, path, name)
     except PrerequisiteError:

@@ -560,7 +560,9 @@ def clip_state(project, output, *, compare=True):
             copies = clip_copies(project, rel)
         if not copies:
             return "missing"
-        return "intact" if not compare or any(_digest(path) == sha256 for path in copies) else "changed"
+        # A folder in the place of the clip is a change too: there is nothing to read in it.
+        same = not compare or any(strict_is_file(path) and _digest(path) == sha256 for path in copies)
+        return "intact" if same else "changed"
     except (OSError, ValueError):
         return None
 
