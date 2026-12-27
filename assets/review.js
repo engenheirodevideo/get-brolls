@@ -218,20 +218,20 @@
     paintGallery();
     paintPlayer();
   }
-  function open(index) {
-    window.getbrollsGo?.(index);
+  function open(index, quiet = false) {
+    window.getbrollsGo?.(index, quiet);
     mount();
     // Someone who decided down in the gallery is taken back up to the shot that has just opened.
     const { top } = viewer.getBoundingClientRect();
     if (top < 0 || top > innerHeight / 2) viewer.scrollIntoView({ block: "start" });
   }
-  function nextPending() {
+  function nextPending(quiet = false) {
     const start = Number(select.value);
     const n = data.items.length;
     for (let step = 1; step <= n; step++) {
       const i = (start + step) % n;
       if (decisions[data.items[i].id].state === "pending") {
-        open(i);
+        open(i, quiet);
         return true;
       }
     }
@@ -258,12 +258,12 @@
     persist();
     if (active) forget();
     else remember(index, previous);
-    if (index === Number(select.value)) window.getbrollsGo?.(index);
+    if (index === Number(select.value)) window.getbrollsGo?.(index, true);
   }
   function settled(previous) {
     remember(Number(select.value), previous);
-    // The shot was pending: open the next one that still needs a decision.
-    if (previous.state !== "pending" || !nextPending()) return;
+    // The shot was pending: open the next one that still needs a decision. The heading takes the focus and says it.
+    if (previous.state !== "pending" || !nextPending(true)) return;
     const heading = dock.querySelector("h2");
     if (heading) {
       heading.tabIndex = -1;
@@ -461,7 +461,7 @@
     const next = document.querySelector("#next-pending");
     if (next && !next.dataset.wired) {
       next.dataset.wired = "1";
-      next.onclick = nextPending;
+      next.onclick = () => nextPending();
     }
     const exportButton = document.querySelector("#export-review");
     if (exportButton && !exportButton.dataset.wired) {

@@ -461,6 +461,65 @@ class SaveTests(BrowserCase):
         self.assertEqual(("alternative", "https://example.com/better"), (first["state"], first["suggestion"]))
 
 
+class KeyboardAndScreenReaderTests(BrowserCase):
+    """Changing shots with the keyboard keeps the focus on the page, and the shot that opened is announced."""
+
+    FOCUS = "(page.doc.activeElement.id || page.doc.activeElement.tagName)"
+
+    def test_the_selector_keeps_the_focus_when_it_changes_the_shot(self):
+        seen = self.steps(f"""
+            page.one("#select").focus();
+            await page.open(2);
+            return {{ focus: {self.FOCUS}, said: page.text("#opened-shot") }};
+        """)
+        self.assertEqual({"focus": "select", "said": "3 of 4 · Shot three"}, seen)
+
+    def test_a_gallery_card_takes_the_focus_up_to_the_selector(self):
+        seen = self.steps(f"""
+            const card = page.all(".shot")[3];
+            card.focus();
+            page.click(card);
+            await page.tick();
+            return {{ focus: {self.FOCUS}, said: page.text("#opened-shot") }};
+        """)
+        self.assertEqual({"focus": "select", "said": "4 of 4 · Shot four"}, seen)
+
+    def test_an_arrow_that_reaches_the_end_leaves_the_focus_on_the_decision(self):
+        for button, way in (("next", (2, 3)), ("prev", (1, 0))):
+            with self.subTest(button):
+                seen = self.steps(f"""
+                    await page.open({way[0]});
+                    page.one("#{button}").focus();
+                    page.click("#{button}");
+                    await page.tick();
+                    return {{ opened: page.one("#select").value, focus: {self.FOCUS},
+                              heading: page.doc.activeElement === page.one(".review-panel h2") }};
+                """)
+                self.assertEqual({"opened": str(way[1]), "focus": "H2", "heading": True}, seen)
+
+    def test_an_arrow_in_the_middle_keeps_the_focus_and_says_the_shot(self):
+        seen = self.steps(f"""
+            page.one("#next").focus();
+            page.click("#next");
+            await page.tick();
+            return {{ focus: {self.FOCUS}, said: page.text("#opened-shot"),
+                      role: page.one("#opened-shot").getAttribute("role") }};
+        """)
+        self.assertEqual({"focus": "next", "said": "2 of 4 · Shot two", "role": "status"}, seen)
+
+    def test_next_pending_says_the_shot_and_a_decision_leaves_it_to_the_heading(self):
+        seen = self.steps(f"""
+            const before = page.text("#opened-shot");
+            page.click("#next-pending");
+            await page.tick();
+            const skipped = page.text("#opened-shot");
+            page.click('[data-decision="approved"]');
+            await page.tick();
+            return {{ before, skipped, decided: page.text("#opened-shot"), focus: {self.FOCUS} }};
+        """)
+        self.assertEqual({"before": "", "skipped": "2 of 4 · Shot two", "decided": "", "focus": "H2"}, seen)
+
+
 class NarrowWindowTests(BrowserCase):
     """Up to 650 px the routine hint gives its room to the shot; what stops a save is always on the screen."""
 
