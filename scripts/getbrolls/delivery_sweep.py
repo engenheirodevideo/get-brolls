@@ -24,7 +24,8 @@ log = logs.get("delivery")
 INDEX = "README.md"
 # Only what the generator writes can be deleted when it becomes an orphan.
 GENERATED = re.compile(r"^(ORIGEM(-\d+)?\.md|contact-sheet(-\d+)?\.[a-z0-9]+)$")
-BEAT_DIR_RE = re.compile(r"^\d{2}-[a-z0-9-]*$")
+# The number of the beat: two digits up to 99, three from 100 to 999. Never four: `2026-notes` belongs to the person.
+BEAT_DIR_RE = re.compile(r"^(?:\d{2}|[1-9]\d{2})-[a-z0-9-]*$")
 # Leftover of a copy through `<destination>.part` that a forced kill (or a power cut)
 # did not let finish: it is never the person's work and never the whole file.
 PART_SUFFIX = ".part"
