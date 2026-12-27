@@ -14,6 +14,13 @@ if command -v python3 >/dev/null 2>&1 \
   printf 'getbrolls needs Python 3.11 or newer; you have %s.\n' "$python_version" >&2
   exit 4
 fi
+# `setup` refuses a Python above the range of the package (requires-python in pyproject.toml): say so here, before it.
+if command -v python3 >/dev/null 2>&1 \
+  && ! python3 -c 'import sys; sys.exit(0 if sys.version_info < (3, 15) else 1)' 2>/dev/null; then
+  python_version="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || printf '?')"
+  printf 'getbrolls runs on Python 3.11 to 3.14; you have %s. Put a python3 in that range first on the PATH and try again.\n' "$python_version" >&2
+  exit 4
+fi
 missing=0
 for tool in python3 ffmpeg ffprobe curl bash awk node npm npx; do
   if ! command -v "$tool" >/dev/null 2>&1; then

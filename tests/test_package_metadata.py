@@ -1,8 +1,16 @@
-"""The metadata of the package on PyPI: its own long description, absolute links, URLs and keywords."""
+"""The metadata of the package on PyPI: its own long description, absolute links, URLs and keywords.
 
+Also what has to follow `pyproject.toml`: the tools that build the package and the Python that the installers accept.
+"""
+
+import os
 import re
+import subprocess
+import sys
+import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
@@ -109,6 +117,68 @@ class BuildConstraintsTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 self.assertEqual(1, len(builds), builds)
                 self.assertIn(f"--build-constraints {BUILD_CONSTRAINTS} --require-hashes ", builds[0])
+
+
+def _as_version(version):
+    """A `-c` program that runs its first argument as if the interpreter were Python `version`."""
+    return f"import sys; sys.version_info = (*{version!r}, 0, 'final', 0); exec(sys.argv[1])"
+
+
+def _passes(code, version):
+    """Whether `python -c code` exits with 0 on Python `version`."""
+    command = [sys.executable, "-c", _as_version(version), code]
+    return subprocess.run(command, capture_output=True, timeout=60, check=False).returncode == 0
+
+
+class InstallerPythonRangeTests(unittest.TestCase):
+    """The installers stop at the check, with exit code 4, on a Python outside `requires-python`."""
+
+    # (version, accepted), on both sides of each end of the range.
+    VERSIONS = (((3, 10), False), ((3, 11), True), ((3, 14), True), ((3, 15), False), ((4, 0), False))
+    MISSING_PREREQUISITE = 4
+    NEWER = "getbrolls runs on Python 3.11 to 3.14; you have"
+
+    def test_the_versions_tried_are_the_ends_of_requires_python(self):
+        self.assertEqual(">=3.11,<3.15", _project()["requires-python"])
+
+    @unittest.skipIf(os.name == "nt", "install.sh is the POSIX installer")
+    def test_install_sh_check_accepts_only_the_supported_range(self):
+        for version, accepted in self.VERSIONS:
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                fake = Path(tmp) / "python3"
+                fake.write_text(
+                    f'#!/bin/sh\nexec "{sys.executable}" -c "{_as_version(version)}" "$2"\n', encoding="utf-8"
+                )
+                fake.chmod(0o755)
+                done = subprocess.run(
+                    ["/bin/bash", str(ROOT / "scripts" / "install.sh"), "--check"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    env={"PATH": f"{tmp}:/usr/bin:/bin", "HOME": tmp},
+                    timeout=60,
+                    check=False,
+                )
+                # An accepted Python goes on to the other executables: 0, or 1 when this PATH lacks one.
+                self.assertEqual(accepted, done.returncode != self.MISSING_PREREQUISITE, done.stdout + done.stderr)
+                self.assertEqual(version >= (3, 15), f"{self.NEWER} {version[0]}.{version[1]}." in done.stderr)
+
+    def test_install_ps1_check_accepts_only_the_supported_range(self):
+        # No PowerShell here: each `python -c` of the script that ends with `sys.exit` runs on its own, and the
+        # `if` after it must stop with 4 when the exit code is not 0.
+        text = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        guards = re.findall(
+            r"& python -c '([^\n]*sys\.exit[^\n]*)' 2>\$null\n +if \(\$LASTEXITCODE -ne 0\) \{\n(.*?)\n    \}",
+            text,
+            re.DOTALL,
+        )
+        self.assertEqual(2, len(guards))
+        for _code, block in guards:
+            self.assertRegex(block, rf"(?m)^ +exit {self.MISSING_PREREQUISITE}$")
+        self.assertIn(self.NEWER, guards[1][1])
+        for version, accepted in self.VERSIONS:
+            with self.subTest(version=version):
+                self.assertEqual(accepted, all(_passes(code, version) for code, _block in guards))
 
 
 class InstallDocsTests(unittest.TestCase):
