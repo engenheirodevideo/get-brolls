@@ -27,7 +27,7 @@ from pathlib import Path
 
 from . import __version__, effects, labels, logs
 from .config import cache_root
-from .errors import ProviderError
+from .errors import ProviderError, UnreachableError
 from .redaction import strict_secret_key as _strict_secret_key
 from .runtime import record_warning, redact, secret_name, stderr_tail
 
@@ -244,7 +244,7 @@ def _safe_network(url):
         raise _refuse_target(p.hostname) from None
     except OSError:
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="dns_resolution_failed")
-        raise ProviderError("Could not resolve the address of the source") from None
+        raise UnreachableError("Could not resolve the address of the source") from None
     if not addresses or any(not public_address(row[4][0]) for row in addresses):
         logs.event(_logger, logging.WARNING, "request_refused", host=p.hostname, reason="private_address")
         raise ProviderError(PRIVATE_DESTINATION)

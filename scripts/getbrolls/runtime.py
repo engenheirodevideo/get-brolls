@@ -28,7 +28,7 @@ from . import (
     private_files,
     redaction,
 )
-from .errors import ProviderError, Refusal, RouteRefusal, UsageError
+from .errors import ProviderError, Refusal, RouteRefusal, UnreachableError, UsageError
 from .models import now
 
 # Moved to `command_policy`; bound here so every importer of `runtime` keeps working (the same objects).
@@ -276,14 +276,14 @@ def _error_hint(command, event):
     return None
 
 
-def provider_error_message(text):
-    """`ProviderError` message for the person, with the sentence closed before the hint: a built-in one gets
-    "Check docs/RULES.md."; a plugin error gets a plugin hint (or none, when it already brings its own)."""
+def provider_error_message(text, hint=""):
+    """`ProviderError` message for the person, with the sentence closed before the `hint` of the error, if it has one;
+    a plugin error gets a plugin hint (or none, when it already brings its own)."""
     if text.startswith("Source ") and _PLUGIN_ERROR_RE.match(text):
         return text
-    hint = PLUGIN_ERROR_HINT if _PLUGIN_ERROR_RE.match(text) else "Check docs/RULES.md."
+    hint = PLUGIN_ERROR_HINT if _PLUGIN_ERROR_RE.match(text) else hint
     closed = text if text.rstrip().endswith((".", "!", "?")) else text.rstrip() + "."
-    return f"{closed} {hint}"
+    return f"{closed} {hint}".rstrip()
 
 
 def _classify_audited_error(event, exc, log, project=None):
@@ -327,7 +327,7 @@ def _classify_audited_error(event, exc, log, project=None):
         # `own_message` (the reader's `UnreadableError`) already brings the finished message: it stays as it is.
         message = redact(labels.os_message(exc, project=project), limit=REDACT_LIMIT)
     if isinstance(exc, ProviderError):
-        event["message"] = provider_error_message(message)
+        event["message"] = provider_error_message(message, exc.hint if isinstance(exc, UnreachableError) else "")
         current = ACTIVE.get()
         # `audited` (the only caller) sets ACTIVE before the command and resets it only after this.
         assert current is not None  # noqa: S101 - type narrowing only; see the line above

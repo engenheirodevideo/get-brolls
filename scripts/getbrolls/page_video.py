@@ -24,7 +24,7 @@ from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from . import logs, route_hint, web_text
-from .errors import ProviderError, RouteRefusal
+from .errors import ProviderError, RouteRefusal, UnreachableError
 from .route_hint import referer_for
 
 _log = logs.get("page_video")
@@ -258,10 +258,11 @@ def find(page_url, source_for_host=None):
     try:
         final_url, html = web_text.get_text(page_url, PAGE_MAX_BYTES)
     except ProviderError as error:
+        check = f" {error.hint}" if isinstance(error, UnreachableError) else ""
         raise _refuse(
             host,
             "page_unreadable",
-            f"{UNSUPPORTED}: could not read the page ({error}). {DIRECT_LINK_HINT}",
+            f"{UNSUPPORTED}: could not read the page ({error}).{check} {DIRECT_LINK_HINT}",
             route_hint.page_unreadable(),
         ) from None
     element, player = _pick_player(html)

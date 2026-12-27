@@ -29,7 +29,10 @@ KEYS = {
 def _key(provider):
     key = os.environ.get(KEYS[provider])
     if not key:
-        raise ProviderError(f"Set {KEYS[provider]} to search on {provider}")
+        raise ProviderError(
+            f"Put {KEYS[provider]} in the `.env` file (`$GB_HOME/.env`, default `~/.getbrolls/.env`) or in the "
+            f"environment to use {provider}"
+        )
     return key
 
 

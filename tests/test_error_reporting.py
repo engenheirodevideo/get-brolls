@@ -116,18 +116,15 @@ class SocialErrorClassificationTests(unittest.TestCase):
     def test_every_login_wall_stops_with_what_the_person_can_do_and_never_with_cookies(self):
         for wall in (
             (
-                "Instagram sent an empty media response. Check if this post is accessible in your browser without being "
-                "logged-in. If it is not, then"
+                "Instagram sent an empty media response. Check if this post is accessible in your browser without "
+                "being logged-in. If it is not, then"
             ),
             "You need to log in to access this content.",
             "This post may not be comfortable for some audiences. Log in for access.",
             "You do not have permission to view this post. Log into an account that has access.",
             "This video is only available for registered users.",
             "TikTok is requiring login for access to this content.",
-            (
-                "The webpage request was redirected to the login page. You have exceeded the rate-limit for accessing "
-                "posts anonymously."
-            ),
+            "The webpage request was redirected to the login page. You have exceeded the rate-limit.",
             "Restricted Video: You must be 18 years old or over to see this video.",
             "Sign in to confirm you're not a bot.",
             "This content is unreachable.",  # only the advice at the end says that it is a wall
@@ -598,9 +595,9 @@ class AudioHashOptionalTests(unittest.TestCase):
 
 
 class ProviderErrorAuditedTests(unittest.TestCase):
-    """ProviderError -> INVALID_DATA with RULES.md hint + PROVIDER_ERROR warning."""
+    """ProviderError -> INVALID_DATA with its own message + PROVIDER_ERROR warning."""
 
-    def test_provider_error_becomes_invalid_data_with_rules_hint(self):
+    def test_provider_error_becomes_invalid_data_with_its_own_message(self):
         args = __import__("argparse").Namespace(command="status", project=None)
 
         def boom(_args):
@@ -609,7 +606,7 @@ class ProviderErrorAuditedTests(unittest.TestCase):
         with self.assertRaises(runtime.OperationError) as ctx:
             runtime.audited(args, boom)
         self.assertEqual(ctx.exception.payload["error_code"], "INVALID_DATA")
-        self.assertIn("RULES.md", ctx.exception.payload["message"])
+        self.assertEqual("the source refused.", ctx.exception.payload["message"])
 
     def test_provider_error_emits_provider_error_warning(self):
         args = __import__("argparse").Namespace(command="status", project=None)

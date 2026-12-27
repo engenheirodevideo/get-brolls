@@ -11,6 +11,7 @@ import contextlib
 import http.client
 import logging
 import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -19,7 +20,7 @@ import urllib.request
 from typing import NamedTuple
 
 from . import __version__, effects, logs
-from .errors import ProviderError
+from .errors import ProviderError, UnreachableError
 from .http import _host_of, _network_url, _PinnedHTTPSHandler, public_url
 
 _logger = logs.get("http")
@@ -51,6 +52,29 @@ def _text_target(url, allowed_hosts):
         logs.event(_logger, logging.WARNING, "request_refused", host=host, reason="host_not_allowed")
         raise ProviderError("The address led to a host outside the ones allowed for this read")
     _network_url(url)
+
+
+# `verify_code` of OpenSSL → what is wrong with the certificate; any other code: this Python cannot check the chain.
+_CERTIFICATE = {10: "has expired", 62: "is for another address"}
+
+
+def _open_failure(error):
+    """Why the page did not open, in words of getbrolls: the text of the system and of the server stays out."""
+    cause = getattr(error, "reason", None)
+    cause = cause if isinstance(cause, Exception) else error
+    if isinstance(cause, ssl.SSLCertVerificationError):
+        code = getattr(cause, "verify_code", 0)
+        return f"the certificate of the site {_CERTIFICATE.get(code, 'is not one that this Python trusts')}"
+    for kind, text in (
+        (ssl.SSLError, "the secure connection failed"),
+        (ConnectionRefusedError, "the site refused the connection"),
+        (ConnectionError, "the connection was dropped"),
+        (TimeoutError, "the site took too long to answer"),
+        (http.client.HTTPException, "the answer of the site is not complete or not valid"),
+    ):
+        if isinstance(cause, kind):
+            return text
+    return f"the connection failed, {type(cause).__name__}"
 
 
 def _late():
@@ -226,7 +250,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as error:
         if deadline.expired():
             raise _late() from None
-        raise ProviderError(f"Could not open the page ({type(error).__name__})") from None
+        raise UnreachableError(f"Could not open the page: {_open_failure(error)}") from None
     finally:
         line["ms"] = round((time.monotonic() - started) * 1000)
         logs.event(_logger, logging.INFO, "request", **line, cache="off", attempt=1)
