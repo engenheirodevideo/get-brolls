@@ -130,6 +130,12 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
             for field in ("path", "sha256", "verified"):
                 if field not in c["output"]:
                     raise ValueError
+            delivery = c.get("delivery") or {}
+            if any(
+                not isinstance(value, (str, type(None)))
+                for value in (c["output"]["sha256"], delivery.get("sha256"), delivery.get("sheet_sha256"))
+            ):
+                raise TypeError
             for value in [c["output"]["path"]] + [
                 c["preview"].get(k)
                 for k in (

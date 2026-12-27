@@ -81,6 +81,19 @@ class DeliverConfinedTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
                 Ledger(tmp)
 
+    def test_a_digest_that_is_not_text_is_refused_like_the_rest_of_a_damaged_manifest(self):
+        path = "entrega/sem-beat/sem-beat.mp4"
+        for field, value in (
+            ("output", {"path": "clips/x.mp4", "sha256": ["a"], "verified": True}),
+            ("delivery", {"path": path, "method": "copy", "sha256": {}}),
+            ("delivery", {"path": path, "method": "copy", "sheet_sha256": ["a"]}),
+        ):
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as tmp:
+                project(tmp, [fetched("a", "Stage")])
+                _edit_item(Path(tmp), lambda c, field=field, value=value: c.update({field: value}))
+                with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
+                    Ledger(tmp)
+
 
 @skip_unless_ffmpeg
 class FetchConfinedTests(unittest.TestCase):
