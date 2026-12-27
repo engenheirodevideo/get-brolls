@@ -11,6 +11,7 @@ import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint
 from _paths import CLI_ARGV
 
 from getbrolls.commands import PERMIT_PRESETS
+from getbrolls.delivery_render import evidence_line
 
 
 def call(*args, ok=True) -> Any:
@@ -78,6 +79,28 @@ class PermitPresetTests(unittest.TestCase):
             evidence = result["rights"]["evidence"][0]
             self.assertIn("check the source page: ", evidence)
             self.assertIn("License CC BY-SA 4.0 stated on the page of Café.webm.", evidence)
+
+    def test_the_same_permit_again_adds_no_second_sentence(self):
+        """By each route; a different condition is still added after the first."""
+        routes = (
+            ("--preset", "youtube"),
+            ("--evidence", "License CC BY 4.0 stated on the page."),
+            (
+                "--declared-by",
+                "reviewer teste",
+                "--declaration-text",
+                "I take responsibility for the use of this shot.",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            c = self._candidate(tmp)
+            for number, route in enumerate(routes, start=1):
+                for _ in range(2):
+                    result = call("permit", "--candidate", c["id"], *route, "--project", tmp)
+                    self.assertEqual(number, len(result["rights"]["evidence"]), result["rights"])
+
+    def test_a_sentence_that_a_project_already_has_twice_is_written_once(self):
+        self.assertEqual("one; two", evidence_line(["one", "two", "one"], None))
 
     def test_unknown_preset_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

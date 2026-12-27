@@ -141,7 +141,8 @@ def evidence_line(evidence, plugin):
     """Evidence items joined by `"; "`. In a plugin candidate, the text after the
     prefix that the core put on a plugin record (license, preset conditions) comes out
     inert, and so does the license address that a source gave; what the person said
-    comes out as they said it."""
+    comes out as they said it. A record from before a repeated `permit` added nothing
+    may hold the same sentence twice: it comes out once."""
     items = []
     for item in evidence or []:
         text = one_line(item)
@@ -151,7 +152,7 @@ def evidence_line(evidence, plugin):
         elif text.lower().startswith("https://"):
             text = inert(text, None)
         items.append(text)
-    return "; ".join(items)
+    return "; ".join(dict.fromkeys(items))
 
 
 def source_label(c, plugin):

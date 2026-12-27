@@ -429,7 +429,9 @@ def _apply_permit(c, args, rules):
     else:
         evidence, permit_route, permit_preset_name = _permit_via_evidence(c, args)
     c["rights"]["status"] = "permitted"
-    c["rights"]["evidence"].append(evidence)
+    # The same `permit` again adds nothing: credits.md and ORIGEM.md would repeat the sentence.
+    if evidence not in c["rights"]["evidence"]:
+        c["rights"]["evidence"].append(evidence)
     return permit_route, permit_preset_name
 
 
