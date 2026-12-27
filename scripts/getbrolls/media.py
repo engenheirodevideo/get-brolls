@@ -300,8 +300,9 @@ def sampled(n, span):
     """Filter that takes `n` frames of `span` seconds, each one the frame on screen at its time in `frame_times`.
 
     `round=up`: by default `fps` takes the frame nearest to the middle of the step, half a step after the label.
+    `trim`: `fps` repeats the last frame up to the end that the file declares, which may be hours later.
     """
-    return f"fps={n / span}:start_time=0:round=up"
+    return f"fps={n / span}:start_time=0:round=up,trim=end_frame={n}"
 
 
 # Transfer functions of HDR video: PQ (HDR10, HDR10+, Dolby Vision) and HLG.
@@ -387,20 +388,26 @@ _HOLD_RATE = "30"
 # A picture that starts up to this much after the sound is normal; more than that is a piece of the video missing.
 _LATE_PICTURE_S = 0.5
 _END_SLACK_S = 0.25
+# In these containers (MPEG-TS, MPEG-PS, Ogg) FFmpeg counts from the first stream that the command uses. A preview uses
+# only the picture, and a clip also the sound, which may start before: they would not show the same moment.
+_MOVING_ZERO = ("mpegts", "mpeg", "ogg")
 
 
 class _Packets(NamedTuple):
-    """What a file has from a seek on, in seconds of the file: `pictures` are (time, keyframe) in time order."""
+    """What a file has from a seek on, in seconds of the file: `pictures` are (time, keyframe) in time order, and
+    `origin` is the first time written in a file of `_MOVING_ZERO`."""
 
     pictures: list[tuple[float, bool]]
     data_end: float
     rate: str
+    origin: float | None
 
 
 class _Window(NamedTuple):
     """How FFmpeg gives a range: `seek` at the input, `skip` to decode and drop, and `hold`, the filters that keep a
     still frame on screen. `late` is how much the picture of the source itself starts after the range, and `longest` is
-    the longest time that one frame of it stays on screen, when it is known."""
+    the longest time that one frame of it stays on screen, when it is known. With an `origin` (see `_MOVING_ZERO`),
+    FFmpeg uses the times written in the file."""
 
     seek: float
     skip: float
@@ -408,6 +415,14 @@ class _Window(NamedTuple):
     hold: str = ""
     late: float = 0.0
     longest: float | None = None
+    origin: float | None = None
+
+    def clock(self):
+        """(options for the input, when the range starts in the times that they give)."""
+        seek = ["-ss", _seconds(self.seek)] if self.seek else []
+        if self.origin is None:
+            return seek, self.skip
+        return ["-copyts", *seek], self.origin + self.seek + self.skip
 
 
 def _seconds(value):
@@ -419,7 +434,7 @@ def _seconds(value):
 def _packets(src, seek, end, limits=()):
     """List the packets of `src` from `seek` to a little after `end`, without decoding anything."""
     entries = (
-        "format=start_time:stream=index,codec_type,r_frame_rate:"
+        "format=start_time,format_name:stream=index,codec_type,r_frame_rate:"
         "packet=stream_index,pts_time,dts_time,duration_time,flags"
     )
     asked = ["-show_entries", entries, "-of", "json", str(src)]
@@ -447,7 +462,8 @@ def _packets(src, seek, end, limits=()):
         data_end = max(data_end, at + float(packet.get("duration_time") or 0))
         if packet.get("stream_index") == video["index"]:
             pictures.append((at, "K" in packet.get("flags", "")))
-    return _Packets(sorted(pictures), data_end, video.get("r_frame_rate") or "")
+    fixed = data["format"].get("format_name") not in _MOVING_ZERO
+    return _Packets(sorted(pictures), data_end, video.get("r_frame_rate") or "", None if fixed else origin)
 
 
 def _reach(src, start, end, limits=(), margin=SEEK_MARGIN_S):
@@ -495,7 +511,7 @@ def _window(src, start, end, *, limits=(), whole=True):
     without it, the range ends where the file does."""
     seek, found = _reach(src, start, end, limits)
     if found is None or not found.pictures:
-        return _Window(seek, start - seek, end - start)
+        return _Window(seek, start - seek, end - start, origin=found.origin if found else None)
     if end > found.data_end + _END_SLACK_S:
         # ffprobe stops at the first packet after the end, and with few frames per second the ones before it in time may
         # come later in the file: it looks further before it says that the file ends here.
@@ -521,21 +537,24 @@ def _window(src, start, end, *, limits=(), whole=True):
     marks = [first, *(at for at in times if start + _SAME_FRAME_S < at < end - _SAME_FRAME_S), end]
     longest = max(after - before for before, after in itertools.pairwise(marks))
     # A very short range at the end of the video may start after its last frame: that frame is held too.
-    begins_inside = any(start - _SAME_FRAME_S <= at < end - _SAME_FRAME_S for at in times)
+    begins_inside = any(start <= at < end - _SAME_FRAME_S for at in times)
     if longest <= _HELD_FRAME_S + _SAME_FRAME_S and begins_inside:
-        return _Window(seek, start - seek, end - start, late=late, longest=longest)
+        return _Window(seek, start - seek, end - start, late=late, longest=longest, origin=found.origin)
     # The frame on screen at `start` begins before it: a direct seek goes back to it.
     seek = min(seek, max(0.0, first - _HELD_FRAME_S / 2))
-    return _Window(seek, start - seek, end - start, _hold_filters(found.rate, end - seek + 1), late)
+    return _Window(
+        seek, start - seek, end - start, _hold_filters(found.rate, end - seek + 1), late, origin=found.origin
+    )
 
 
 def _range_input(window, src):
     """(input arguments, first video filters) that give a picture filter exactly the range of `window`."""
-    seek = ["-ss", _seconds(window.seek)] if window.seek else []
-    trim = f"trim=start={_seconds(window.skip)}:duration={_seconds(window.span)},setpts=PTS-STARTPTS,"
+    seek, starts = window.clock()
+    # Not `PTS-STARTPTS`: a picture that starts a little after the range keeps that time, and the labels are right.
+    trim = f"trim=start={_seconds(starts)}:duration={_seconds(window.span)},setpts=round(PTS-{_seconds(starts)}/TB),"
     return (
         [*seek, "-t", _seconds(window.skip + window.span), "-i", str(src)],
-        window.hold + (trim if window.skip or window.hold else ""),
+        window.hold + (trim if starts or window.hold else ""),
     )
 
 
@@ -604,8 +623,8 @@ def encode_range(  # noqa: PLR0913 - the range of `cut` plus what a downloaded f
     window = _window(src, start, end, limits=limits, whole=whole)
     # Input seek: ffmpeg jumps near `start` instead of decoding the source from its first frame (a cut near the end of
     # a long source outran the 180 s budget of `run`). With the re-encode below it stays frame-accurate.
-    seek = ["-ss", _seconds(window.seek)] if window.seek else []
-    skip = ["-ss", _seconds(window.skip)] if window.skip else []
+    seek, starts = window.clock()
+    skip = ["-ss", _seconds(starts)] if starts else []
     args = [
         *("ffmpeg", "-v", "error", "-y", *seek, *limits, "-i", str(src)),
         *(*skip, "-t", _seconds(window.span), "-map", "0:v:0", "-map", "0:a?"),
@@ -760,7 +779,9 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             colors = config["colors"]
             # `full`: `diff` may leave out the colors of what appears over a still picture, and it does not show.
             filt = (
-                f"{trim}fps={fps},{SQUARE_PIXELS},scale='min({w},iw)':-2:flags=lanczos,split[a][b];"
+                # The second `trim`, as in `sampled`: the GIF ends with the range.
+                f"{trim}fps={fps},trim=duration={_seconds(end - start)},"
+                f"{SQUARE_PIXELS},scale='min({w},iw)':-2:flags=lanczos,split[a][b];"
                 f"[a]palettegen=max_colors={colors}:stats_mode=full[p];"
                 "[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle"
             )
@@ -800,10 +821,11 @@ def scan_sheet(  # noqa: PLR0913, PLR0917 - existing size; one field per input t
     cols = min(4, n)
     rows = math.ceil(n / cols)
     relative = "previews/" + stem + "-scan.jpg"
-    window = _Window(0.0, 0.0, span)
-    if start:
-        # Only the frame on screen at `start`: listing a long video to its end would cost more than the scan itself.
-        window = _window(src, start, start + 2 * _HELD_FRAME_S, whole=False)._replace(span=span)
+    # Only the frame on screen at `start`: listing a long video to its end would cost more than the scan itself.
+    window = _window(src, start, start + 2 * _HELD_FRAME_S, whole=False)._replace(span=span)
+    if not start:
+        # Nothing is on screen before the first frame.
+        window = window._replace(hold="")
     source, trim = _range_input(window, src)
     with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=directory) as stage, _reading(src, start, start + span):
         sheet = Path(stage) / "scan.jpg"

@@ -121,6 +121,42 @@ class ContentNotNameTests(RangeCase):
         self.assertAlmostEqual(190, shown[0], delta=1)
         self.assertEqual(10, len(shown))
 
+    def test_the_preview_and_the_clip_show_the_same_moment_when_another_stream_starts_first(self):
+        # FFmpeg counts the time of an MPEG from the first stream that the command uses.
+        early = ("-f", "lavfi", "-i", "sine=d=12"), ("-f", "lavfi", "-i", f"color=c=red:s=64x64:r={RATE}:d=12")
+        picture = ("-itsoffset", "2", "-f", "lavfi", "-i", NUMBERED.format(rate=RATE, seconds=10))
+        (self.root / "previews").mkdir()
+        for name, other in (("sound.ts", early[0]), ("unused.ts", early[1])):
+            source = self.root / name
+            ffmpeg(*other, *picture, "-map", "1:v", "-map", "0", *H264, "-c:a", "aac", source)
+            for start in (2.5, 6):
+                with self.subTest(name=name, start=start):
+                    shown = frames(self.cut(source, start, start + 2))
+                    self.assertAlmostEqual((start - 2) * RATE, shown[0], delta=1)
+                    media.review_preview(
+                        source, self.root / "previews", "a", start, start + 2, PreviewLookTests.SETTINGS
+                    )
+                    poster = cell(self.root / "previews/a-poster.jpg", 0, 1, 1)
+                    self.assertAlmostEqual((start - 2) * RATE, poster, delta=1)
+            with self.subTest(name=name, scan=True):
+                made = media.scan_sheet(source, self.root / "previews", "a", 0, 12, frames=4)
+                self.assertEqual([0, 3, 6, 9], made["frame_times_s"])
+                shown = [cell(self.root / "previews/a-scan.jpg", at, 4, 1) for at in range(1, 4)]
+                for wanted, found in zip((10, 40, 70), shown, strict=True):
+                    self.assertAlmostEqual(wanted, found, delta=1)
+
+    def test_a_picture_that_starts_a_little_late_keeps_its_time_in_the_sheet(self):
+        (self.root / "previews").mkdir()
+        for name in ("late.ts", "late.mkv"):
+            with self.subTest(name=name):
+                source = self.root / name
+                late = ("-itsoffset", "0.4", "-f", "lavfi", "-i", NUMBERED.format(rate=RATE, seconds=6))
+                ffmpeg("-f", "lavfi", "-i", "sine=d=6", *late, "-map", "1:v", "-map", "0:a", *H264, source)
+                media.review_preview(source, self.root / "previews", "a", 0, 4, PreviewLookTests.SETTINGS)
+                sheet = self.root / "previews/a-sheet.jpg"
+                for at, wanted in ((1, 6), (2, 16), (3, 26)):
+                    self.assertAlmostEqual(wanted, cell(sheet, at, 4, 1), delta=1)
+
     def test_a_raw_video_stream_without_times_is_read_from_its_start(self):
         ffmpeg("-f", "lavfi", "-i", NUMBERED.format(rate=25, seconds=6), *H264, self.root / "raw.h264")
         shown = frames(self.cut(self.root / "raw.h264", 3, 4))
@@ -209,6 +245,19 @@ class ShortRangeTests(RangeCase):
                     self.assertIn(len(shown), (1, 2, 3))
                     self.assertAlmostEqual(min(start * rate, 4 * rate - 1), shown[0], delta=1.01)
                     media.review_preview(source, previews, "x", start, start + 2 * frame, PreviewLookTests.SETTINGS)
+
+    def test_a_range_that_starts_just_after_the_last_frame_shows_it(self):
+        (self.root / "previews").mkdir()
+        for name in ("a.mp4", "a.ts"):
+            source = numbered(self.root / name, *H264, seconds=3, rate=25)
+            last = max(at for at, _key in media._packets(source, 0, 4).pictures)
+            for after in (0, 0.0004, 0.002):
+                with self.subTest(name=name, after=after):
+                    start = last + after
+                    self.assertEqual(74, frames(self.cut(source, start, start + 0.08))[0])
+                    media.review_preview(
+                        source, self.root / "previews", "a", start, start + 0.08, PreviewLookTests.SETTINGS
+                    )
 
     def test_a_range_without_a_whole_frame_says_so(self):
         source = numbered(self.root / "a.mp4", seconds=3, rate=25)
@@ -322,6 +371,23 @@ class PreviewLookTests(RangeCase):
             ffmpeg("-f", "lavfi", "-i", "testsrc2=s=640x360:r=10:d=2", "-vf", f"setsar={mark}", source)
             found = media.probe(self.previews(source, 0, 1)["gif_path"])
             self.assertEqual((360, 202), (found["width"], found["height"]), mark)
+
+    def test_the_gif_lasts_as_long_as_the_range(self):
+        # What comes before the range is decoded too, and `fps` repeats the last frame up to the end that it is given.
+        for name, start in (("a.ts", 8), ("a.mp4", 8), ("b.ts", 0)):
+            with self.subTest(name=name, start=start):
+                source = numbered(self.root / name, *H264)
+                made = self.previews(source, start, start + 2)["gif_path"]
+                self.assertAlmostEqual(2, media.probe(made)["duration_s"], delta=0.21)
+
+    def test_the_scan_of_a_file_with_a_wrong_clock_ends(self):
+        # An FLV cannot write a time before zero: the first frames say that they come weeks later.
+        source = self.root / "wrong.flv"
+        early = ("-itsoffset", "-0.7", "-f", "lavfi", "-i")
+        media_in = (*early, NUMBERED.format(rate=25, seconds=8), *early, "sine=d=8")
+        ffmpeg(*media_in, "-c:v", "libx264", "-avoid_negative_ts", "disabled", source)
+        (self.root / "previews").mkdir()
+        self.assertEqual(4, media.scan_sheet(source, self.root / "previews", "a", 0, 4, frames=4)["frames"])
 
     def test_what_appears_over_a_still_picture_is_in_the_gif(self):
         """A screen recording: a red box opens over a page that does not move."""
