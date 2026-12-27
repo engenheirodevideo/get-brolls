@@ -3,7 +3,6 @@
 # pylint: disable=missing-function-docstring
 # Legacy: pre-existing occurrence (body identical to the code before 2.6.0).
 
-import errno
 import json
 
 from . import effects, json_read, versioning
@@ -26,11 +25,8 @@ def load_references(root):
     if not strict_exists(path):
         return {"items": []}
     try:
-        data = json_read.read(path)
-    except json_read.JsonReadError as exc:
-        if exc.reason == "not_regular":
-            # A folder or a FIFO in place of the file is I/O (IO_ERROR), as in a direct read.
-            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
+        data = json_read.read_document(path)
+    except json_read.JsonReadError:
         raise ValueError(INVALID_REFERENCES) from None
     if not isinstance(data, dict):
         raise ValueError(INVALID_REFERENCES)  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
