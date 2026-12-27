@@ -336,6 +336,8 @@ The files in `entrega/` are the same files as in `broll/` (hardlinks, no extra d
 
 Only an approved shot is delivered. If you ask for a change, or if the line or the range of the shot changes after you approve it, the cut stays in `broll/` but leaves `entrega/` until you approve the shot again.
 
+What you create or edit inside `entrega/` is never deleted or overwritten. If you edited a clip or a contact sheet, `deliver` leaves everything of that clip as it was and tells you which file to move. If you wrote notes in an `ORIGEM.md`, it is kept as `ORIGEM-changed.md` and a new one is written.
+
 ## What goes where in the video folder
 
 ```text

@@ -56,6 +56,7 @@ sdk.safe_copy 2
 install_report 2
 delivery_files 2
 delivery_render 2
+delivery_slot 2
 serve_port 2
 # L3
 sdk 3
@@ -124,6 +125,7 @@ acquisition 6
 previewing 6
 rendering 6
 delivery 6
+delivery_plan 6
 export 6
 export_folder 6
 export_place 6

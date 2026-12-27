@@ -225,24 +225,24 @@ def _copy_over_link(src, dest, editable):
 
 
 def _links_elsewhere(src, dest):
-    """`dest` is a link that exists and points to a file other than `src`: it may be the person's work.
+    """`dest` is a link that does not lead to `src`: it may be the person's work, also when its disk is not there now.
 
-    A link to `src` itself (`forced` replaces it with a copy) and a broken link are not. A link to
-    another clip in `brolls/` (an old revision) passes here too; `Pristine`, in `_place_media`, decides.
+    A link to `src` itself (`forced` replaces it with a copy) is not. A link to another clip in `brolls/` (an old
+    revision) passes here too: `deliver` tells it by where it leads.
     """
-    # lenient: a link whose target cannot be stat'ed (dangling, loop, locked folder) is ours to replace
-    if not dest.is_symlink() or not strict_exists(dest):
+    # lenient: a link that leads round and round cannot be told from the person's: the RuntimeError/OSError keeps it
+    if not dest.is_symlink():
         return False
     try:
         return dest.resolve() != Path(src).resolve()
-    except OSError:
-        return False
+    except (OSError, RuntimeError):
+        return True
 
 
 def _refuse_foreign_link(src, dest):
-    """Raise the edit error when `dest` is the person's link to another file; `_place_media` refines it."""
+    """Raise the edit error when `dest` is a link to another file; `deliver` says which ones are its own."""
     if _links_elsewhere(src, dest):
-        raise _edited(dest)
+        raise edited(dest)
 
 
 def _settle_existing(src, dest, read_only, forced, editable):
@@ -280,14 +280,14 @@ def _settle_existing(src, dest, read_only, forced, editable):
         if editable and _single_name(dest):
             _writable(dest)
         return "copy"
-    raise _edited(dest)
+    raise edited(dest)
 
 
 class EditedError(ValueError):
     """`dest` already exists with content different from the collected file (maybe the person's edit)."""
 
 
-def _edited(dest):
+def edited(dest):
     """The error for a `dest` that the person changed: the same text in the real run and in the dry run."""
     return EditedError(
         f"{labels.shown(dest)} already exists and differs from the collected file: it looks like your edit, "
@@ -296,21 +296,21 @@ def _edited(dest):
 
 
 def refuse_if_edited(src, dest):
-    """The verdict of `link_or_copy` on a `dest` that already exists, only reading (for the dry run).
+    """The verdict of `link_or_copy` on `dest`, only reading: is `src` already there (`True`) or is the name free?
 
-    A link or a copy with the same bytes passes, and a broken link would be made again. A link to
-    another file and everything else raise the same error as the real run.
+    A link to `src` and a copy with the same bytes are there. A link to another file and everything else raise the
+    same error as the real run.
     """
     src, dest = Path(src), Path(dest)
-    # lenient: link test; strict_exists on the same line raises for a locked folder
+    # lenient: link test; strict_exists right after it raises for a locked folder
     if dest.is_symlink():
         _refuse_foreign_link(src, dest)
-        return
+        return True
     if not strict_exists(dest):
-        return
+        return False
     if _compared(_same_file, dest, src) or _compared(_same_bytes, dest, src):
-        return
-    raise _edited(dest)
+        return True
+    raise edited(dest)
 
 
 # A link that did not work (another volume, a system without links, no privilege, the limit of links) falls

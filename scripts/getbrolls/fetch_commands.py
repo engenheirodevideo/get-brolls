@@ -88,11 +88,7 @@ def _rejected_clip_back(ledger, c):
 
 def _set_aside(project, path):
     """Rename a file that has the name of a clip and is not it to `<name>-changed[-N].<ext>`, in the same folder."""
-    number, kept = 1, path.with_name(f"{path.stem}-changed{path.suffix}")
-    while _paths.strict_lexists(kept):
-        number += 1
-        kept = path.with_name(f"{path.stem}-changed-{number}{path.suffix}")
-    effects.move_new(path, kept)
+    kept = effects.move_aside(path)
     record_warning(
         "CLIP_KEPT_ASIDE",
         f"`{layout.clip_label(project, path)}` is not the clip that was collected (it may be your edit), so it was "

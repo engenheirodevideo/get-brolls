@@ -1,0 +1,169 @@
+"""`entrega/`: the files of one clip go in together or not at all, and the reasons that keep a clip out.
+
+A slot is a beat folder and a number in it: the media, the contact sheet and the `ORIGEM.md` that belong to the same
+clip. The files that are there give way to the ones of another clip, or of a new revision, only after they were
+renamed aside (`Replacement`): a failure halfway puts the earlier set back, so the credits next to a file are always
+of the same shot. The rules that say what may be replaced are in `delivery`, which reads them all before it writes.
+"""
+
+import contextlib
+import os
+
+from . import delivery_files, delivery_sweep, effects, labels
+from ._paths import quote_arg, strict_is_dir
+
+
+def id_arg(c):
+    """The id of the clip as it goes into a suggested command."""
+    return quote_arg(str(c.get("id")))
+
+
+class ClipMissingError(ValueError):
+    """The manifest says that the clip was collected and checked, but the file is not on disk."""
+
+    kind = "clip_missing"
+
+    def __init__(self, label, c):
+        # A short line for the README; the whole message goes into the error of `deliver`.
+        self.note = (
+            f"the clip `{label}` is missing; run `fetch --candidate {id_arg(c)}` to bring it back (or put the file "
+            "back and run `verify`)"
+        )
+        super().__init__(
+            f"The clip {label} is missing: the manifest says that it was collected and checked, but the file "
+            f"is not there. Run `fetch --candidate {id_arg(c)}` to bring it back (or put the file back and run "
+            "`verify`), then run `deliver` again."
+        )
+
+
+class ClipChangedError(ValueError):
+    """The clip in the project is not the file that was collected: its bytes do not have the recorded sha256."""
+
+    kind = "clip_changed"
+
+    def __init__(self, label, c):
+        self.note = (
+            f"the clip `{label}` changed after it was collected (it may be your edit); run `verify` and then "
+            f"`fetch --candidate {id_arg(c)}` to bring the collected clip back (the changed file is kept)"
+        )
+        super().__init__(
+            f"The clip {label} changed after it was collected (it may be your edit), so it was not delivered as the "
+            f"approved cut. Run `verify` and then `fetch --candidate {id_arg(c)}`: the clip is collected again and the "
+            "changed file is kept next to it, under another name. If you have the original file, put it back in its "
+            "place and run `verify`. Then run `deliver` again."
+        )
+
+
+class GoodCopyError(ValueError):
+    """The clip in the project is missing or changed, and the file in `entrega/` may be what is left of it.
+
+    The original is the damaged one: the text never suggests deleting what may be the only good copy.
+    """
+
+    def __init__(self, label, delivered, intact, missing=False):
+        self.kind = "clip_missing" if missing else "clip_changed"
+        lost = "is missing" if missing else "changed after it was collected"
+        what = "is the intact copy" if intact else "is different from it too (it may be your edit)"
+        repair = f"copy it over `{label}`" if intact else f"put the collected file back in `{label}`"
+        self.note = f"the clip `{label}` {lost}, and this file {what}: keep it, {repair} and run `verify`"
+        super().__init__(
+            f"The clip {label} {lost}, and {delivered} {what}, so it was not touched. "
+            f"Keep it, {repair} and run `verify`; then run `deliver` again."
+        )
+
+
+class WaitingError(ValueError):
+    """The names of the clip in `entrega/` still belong to another clip, which is in conflict."""
+
+    kind = "waiting"
+
+    def __init__(self, name, c, other):
+        self.note = f"not delivered yet: the files there are of `{other}`, which is in conflict"
+        super().__init__(
+            f"`{c['id']}` was not delivered: `{name}` still belongs to `{other}`, which is in conflict and keeps its "
+            "earlier files. Solve that conflict, then run `deliver` again."
+        )
+
+
+def delivered_slot(c):
+    """(beat folder, `-N`) where the record of `c` says that it was delivered, or `None`."""
+    rel = delivery_sweep.delivered_name(c)
+    return delivery_sweep.slot_of(rel) if rel else None
+
+
+def slot_files(root, slot):
+    """Paths (relative to `entrega/`) of the generated files that are in this slot now."""
+    folder = root / slot[0]
+    # lenient: link test after strict_is_dir on the same line
+    if not strict_is_dir(folder) or folder.is_symlink():
+        return set()
+    found = (f"{slot[0]}/{path.name}" for path in folder.iterdir())
+    return {rel for rel in found if delivery_sweep.slot_of(rel) == slot}
+
+
+class Replacement:
+    """The files of one slot, put in place in a `with`: an error inside it gives the earlier set back, whole."""
+
+    def __init__(self):
+        self._aside, self._placed, self._kept = [], [], []
+
+    def __enter__(self):
+        return self
+
+    def make_room(self, dest, what, ours, twin=None):
+        """Rename a file of ours out of the way; a failure is a conflict of the item.
+
+        `ours(path)` is asked again after the rename: a file that the person saved in the meantime is theirs. `twin`
+        is the clip on the same inode, which stays read-only when the old name goes away. On Windows, a file open in
+        an editor cannot be renamed (nor can one in a beat folder without write access, on any system): the `OSError`
+        would abort `deliver` before the other beats, the manifest and the README.
+        """
+        old = dest.with_name(dest.name + delivery_sweep.OLD_SUFFIX)
+        try:
+            # lenient: leftover of a killed run; a locked folder fails in the rename below
+            if os.path.lexists(old):
+                if ours(old):
+                    delivery_sweep.thaw_unlink(old)
+                else:
+                    effects.move_aside(old)
+            effects.replace(dest, old)
+        except OSError as exc:
+            raise ValueError(
+                f"Could not remove {labels.shown(dest)} from entrega/ to put {what} there ({labels.reason(exc)}). "
+                "If it is open in an editor, close it and run `deliver` again."
+            ) from exc
+        self._aside.append((dest, old, twin))
+        if not ours(old):
+            raise delivery_files.edited(dest)
+
+    def keep_aside(self, dest):
+        """Give a file that is not ours another name in the same folder, for good if all goes well; returns the name."""
+        kept = effects.move_aside(dest)
+        self._kept.append((dest, kept))
+        return kept
+
+    def placed(self, dest, source):
+        """`dest` is new, made from `source`: it goes away again if the rest of the slot fails."""
+        self._placed.append((dest, source))
+
+    def __exit__(self, kind, _exc, _trace):
+        if kind is None:
+            for _dest, old, twin in self._aside:
+                # One that cannot go now is a leftover, which the sweep removes in this run or in the next one.
+                with contextlib.suppress(OSError):
+                    _remove(old, twin)
+            return
+        for dest, source in reversed(self._placed):
+            with contextlib.suppress(OSError):
+                _remove(dest, source)
+        for dest, old in [(dest, old) for dest, old, _twin in self._aside] + self._kept:
+            with contextlib.suppress(OSError):
+                effects.replace(old, dest)
+
+
+def _remove(path, twin):
+    """Delete a name in `entrega/` without unlocking the clip (`twin`) that may share the inode."""
+    if twin is None:
+        delivery_sweep.thaw_unlink(path)
+    else:
+        delivery_sweep.unlink_keeping_mode(path, twin)

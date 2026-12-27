@@ -104,6 +104,7 @@ Follow for more.
 [LETTERING: "Follow"]
 """
 
+SHA256_OF_X = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"  # what `Project.write` writes
 # Fake voice by file name: the real ffprobe runs only in the tests marked with FFmpeg.
 PROBES = {
     "c01.MOV": {"duration_s": 5.2, "width": 1080, "height": 1920, "has_audio": True},
@@ -125,7 +126,7 @@ def clip(ident, shot, rel, **extra):
     base = {
         "id": ident, "shot": shot, "title": f"Clip {ident}", "provider": ident.split(":")[0],
         "source_url": f"https://example.com/{ident.split(':')[-1]}",
-        "output": {"path": rel, "sha256": "ab" * 32, "verified": True},
+        "output": {"path": rel, "sha256": SHA256_OF_X, "verified": True},
         "output_media": {"duration_s": 4.5, "width": 1080, "height": 1920},
         "approval": {"status": "approved"},
     }  # fmt: skip
@@ -276,7 +277,7 @@ class TimingAndVoiceTests(ExportPlanTestCase):
         )
         self.assertEqual(("estimate", None), (scenes["c03"]["words_source"], scenes["c03"]["words_timed"]))
 
-    def test_analysis_transcript_times_a_scene_without_sidecar_and_never_hashes(self):
+    def test_analysis_transcript_times_a_scene_without_sidecar_and_never_hashes_the_recording(self):
         plan, items = full_project(self.root)
         media_id = analysis.ensure_media(self.root, "aroll/c03.mp4", probe=False)["media_id"]
         spoken = [{"text": "Hello", "start": 0.1, "end": 0.5, "probability": 0.9, "speaker": None}]
@@ -285,15 +286,14 @@ class TimingAndVoiceTests(ExportPlanTestCase):
         analysis.write_component(self.root, media_id, "transcript", doc, producer=producer)
         with (
             mock.patch.object(export_plan, "probe_voice", fake_probe),
-            mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("the export does not hash")),
+            mock.patch.object(analysis.ledger, "digest", wraps=analysis.ledger.digest) as digest,
         ):
             result, _ = export_plan.build(self.root, plan, items, "exports/exporter_example/001")
+        # Only the collected clips are compared with their record: a recording can have many gigabytes.
+        self.assertEqual({"clips"}, {call.args[0].parent.name for call in digest.call_args_list})
         c03 = {s["id"]: s for s in result["scenes"]}["c03"]
-        start = c03["start_s"]
-        self.assertEqual("transcript", c03["words_source"])
-        self.assertEqual(
-            [{"text": "Hello", "start": round(start + 0.1, 3), "end": round(start + 0.5, 3)}], c03["words_timed"]
-        )
+        said = {"text": "Hello", "start": round(c03["start_s"] + 0.1, 3), "end": round(c03["start_s"] + 0.5, 3)}
+        self.assertEqual(("transcript", [said]), (c03["words_source"], c03["words_timed"]))
         self.assertEqual([], errors(result, SCHEMA))
 
     def test_split_with_two_presenters_only_side_a_speaks_and_longest_side_sets_time(self):
@@ -498,10 +498,11 @@ class LayoutOneClipTests(ExportPlanTestCase):
     def test_same_name_in_both_folders_without_a_matching_hash_is_left_out(self):
         plan, items = self.layout_one()
         (self.root / "brolls" / "clips" / "c02-pexels-123.mp4").write_bytes(b"other")
+        items[0]["output"]["sha256"] = "ab" * 32
         with self.assertLogs("getbrolls", "DEBUG") as cm:
             result, sources = self.build_plan(plan, items)
-        conflicts = events([record.getMessage() for record in cm.records], "clip_conflict")
-        self.assertEqual([None], [row["error_code"] for row in conflicts])
+        rows = events([record.getMessage() for record in cm.records], "clip_conflict")
+        self.assertEqual([None], [row["error_code"] for row in rows])
         self.assertEqual("changed", result["media"]["clip:pexels:123"]["problem"])
         self.assertNotIn("clip:pexels:123", sources)
         self.assertIn(

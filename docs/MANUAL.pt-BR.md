@@ -337,6 +337,8 @@ Os arquivos de `entrega/` são os mesmos de `broll/` (hardlink, sem ocupar disco
 
 Só entra na entrega o que está aprovado. Se você pedir uma mudança, ou se a fala ou o trecho mudarem depois da aprovação, o corte continua em `broll/`, mas sai de `entrega/` até você aprovar de novo.
 
+O que você cria ou edita dentro de `entrega/` nunca é apagado nem sobrescrito. Se você editou um clipe ou uma folha de quadros, o `deliver` deixa tudo daquele clipe como estava e diz qual arquivo mover. Se você anotou algo em um `ORIGEM.md`, ele fica guardado como `ORIGEM-changed.md`, e um novo é escrito.
+
 ## O que vai onde, na pasta do vídeo
 
 ```text

@@ -233,7 +233,17 @@ class _Collector:
         path, root, problem = self._clip_file(c, rel)
         if path is None or root is None:
             return None, problem
-        return path, self._clip_file_problem(path, root)
+        return path, self._clip_file_problem(path, root) or self._clip_bytes_problem(c, path)
+
+    @staticmethod
+    def _clip_bytes_problem(c, path):
+        """Only the approved cut goes to the editor: a file with other bytes than the collected ones stays out."""
+        from .ledger import digest
+
+        recorded = c["output"].get("sha256")
+        if not recorded or digest(path) == recorded:
+            return None
+        return "the file changed after it was collected: run `verify`, which says how to bring the clip back"
 
     def _clip_file_problem(self, path, root):
         """What stops the export from using `path` (inside the clip folder `root`), or None."""

@@ -31,6 +31,7 @@ from getbrolls import (
     commands,
     delivery,
     delivery_files,
+    delivery_slot,
     delivery_sweep,
     effects,
     env_loader,
@@ -171,10 +172,10 @@ class DeliveryTests(LabelCase):
                 dest,
                 src,
             ),
-            "edited": lambda: (_ for _ in ()).throw(delivery_files._edited(dest)),
-            "make_room": lambda: delivery._make_room(dest, "the new clip"),
+            "edited": lambda: (_ for _ in ()).throw(delivery_files.edited(dest)),
+            "make_room": lambda: delivery_slot.Replacement().make_room(dest, "the new clip", lambda _: True),
         }
-        with patch.object(delivery_sweep, "thaw_unlink", side_effect=denied(dest)):
+        with patch.object(Path, "replace", side_effect=denied(dest)):
             for name, call in cases.items():
                 with self.subTest(name=name), self.assertRaises((ValueError, OSError)) as ctx:
                     call()

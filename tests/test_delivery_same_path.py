@@ -279,18 +279,25 @@ class SweepKeepsTheClipFrozen(unittest.TestCase):
             self.assertEqual(frozen, stat_module.S_IMODE(clip.stat().st_mode))
 
 
-def _locked_unlink(*locked):
-    """`Path.unlink` that refuses the `locked` paths, as Windows refuses a file open in the editor."""
-    real_unlink = Path.unlink
+def _locked_file(*locked):
+    """No `unlink` and no `replace` of the `locked` paths, as Windows refuses both for a file open in the editor."""
+    real_unlink, real_replace = Path.unlink, Path.replace
     refused = []
 
-    def unlink(path, missing_ok=False):
+    def refuse(path):
         if path in locked:
             refused.append(path)
             raise PermissionError(13, "The file is being used by another process", str(path))
+
+    def unlink(path, missing_ok=False):
+        refuse(path)
         return real_unlink(path, missing_ok=missing_ok)
 
-    return patch.object(Path, "unlink", unlink), refused
+    def replace(path, target):
+        refuse(path)
+        return real_replace(path, target)
+
+    return patch.multiple(Path, unlink=unlink, replace=replace), refused
 
 
 class LockedPlannedFileIsAConflict(unittest.TestCase):
@@ -303,9 +310,9 @@ class LockedPlannedFileIsAConflict(unittest.TestCase):
             media_a = next(path for path in delivered.values() if path.read_bytes() == old.read_bytes())
             media_b = next(path for path in delivered.values() if path != media_a)
             _new_revision(tmp)
-            (Path(tmp) / "brolls" / "clips" / "b-r2.mp4").write_bytes(b"bytes of b in revision 2")
-            _change_item(tmp, "clips/b.mp4", lambda c: c["output"].update(path="clips/b-r2.mp4"))
-            patched, refused = _locked_unlink(media_a.resolve())
+            (new_b := Path(tmp) / "brolls" / "clips" / "b-r2.mp4").write_bytes(b"bytes of b in revision 2")
+            _change_item(tmp, "clips/b.mp4", lambda c: c["output"].update(path="clips/b-r2.mp4", sha256=digest(new_b)))
+            patched, refused = _locked_file(media_a.resolve())
             with patched, self.assertRaises(ValueError) as caught:
                 delivery.build_delivery(tmp)
             self.assertTrue(refused)
@@ -331,7 +338,7 @@ class LockedPlannedFileIsAConflict(unittest.TestCase):
             staged = Path(tmp) / "brolls" / "previews" / "stage.jpg"
             staged.write_bytes(b"rewritten sheet")
             staged.replace(Path(tmp) / "brolls" / "previews" / "a.jpg")
-            patched, refused = _locked_unlink(sheet.resolve())
+            patched, refused = _locked_file(sheet.resolve())
             with patched, self.assertRaises(ValueError) as caught:
                 delivery.build_delivery(tmp)
             self.assertTrue(refused)

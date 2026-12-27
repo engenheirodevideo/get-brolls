@@ -171,6 +171,10 @@
             null
           ]
         },
+        "sha256": {
+          "description": "sha256 of the cut that `deliver` put in `entrega/` (the `output.sha256` of that moment). When it is not the current `output.sha256`, the file in `entrega/` is an earlier cut and `deliver` has to run again. Absent when the item was delivered by a version up to 2.6.5, or has no recorded sha256.",
+          "type": "string"
+        },
         "sheet_sha256": {
           "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
           "type": "string"

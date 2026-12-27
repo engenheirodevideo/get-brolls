@@ -135,12 +135,38 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
         self.assertEqual(b"content of clips/x.mp4", media.read_bytes())
         self.assertEqual(b"old revision", older.read_bytes())
 
-    def test_a_dangling_link_is_replaced(self):
-        media, _, _ = self.user_link()
+    def test_a_dangling_link_into_the_clip_folder_is_replaced(self):
+        media, _, ledger = self.user_link()
         media.unlink()
-        media.symlink_to(Path(self.tmp) / "missing.mp4")
+        media.symlink_to(ledger.root / "clips" / "gone.mp4")
         delivery.build_delivery(self.tmp)
+        self.assertFalse(media.is_symlink())
         self.assertEqual(b"content of clips/x.mp4", media.read_bytes())
+
+    def test_a_link_to_a_file_that_is_not_there_now_is_still_the_persons(self):
+        """The media of the person may be on a disk that is not connected: in the plan and out of it, the link stays."""
+        media, _, ledger = self.user_link()
+        media.unlink()
+        media.symlink_to(Path(self.tmp) / "disk" / "cut.mp4")
+        with self.assertRaises(ValueError) as caught:
+            delivery.build_delivery(self.tmp)
+        self.assertIn("it looks like your edit", str(caught.exception))
+        self.assertTrue(media.is_symlink())
+        item = ledger.data["items"][0]
+        item["output"]["verified"] = False
+        ledger.save_many("test", [item])
+        with self.assertRaises(ValueError) as caught:
+            delivery.build_delivery(self.tmp)
+        self.assertIn(media.name, str(caught.exception))
+        self.assertTrue(media.is_symlink())
+
+    def test_a_link_to_a_file_with_the_same_bytes_is_the_persons_too(self):
+        media, mine, _ = self.user_link()
+        mine.write_bytes(b"content of clips/y.mp4")
+        (Path(self.tmp) / "brolls" / "clips" / "y.mp4").write_bytes(b"content of clips/y.mp4")
+        with self.assertRaises(ValueError):
+            delivery.build_delivery(self.tmp)
+        self.assertEqual(mine.resolve(), media.resolve())
 
 
 @needs_symlink
