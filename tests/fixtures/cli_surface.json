@@ -3791,7 +3791,7 @@
       ]
     },
     "x": {
-      "help": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project",
+      "help": "Run a command of an enabled plugin (x --list shows which ones exist); it only reads the project, except for analysis/ when the plugin has that permission",
       "options": [
         {
           "action": "_HelpAction",
@@ -3855,7 +3855,7 @@
           "choices": null,
           "default": null,
           "dest": "project",
-          "help": "Project folder that the command can read (read-only)",
+          "help": "Project folder that the command can read",
           "nargs": null,
           "option_strings": [
             "--project"

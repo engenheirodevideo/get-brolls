@@ -9,7 +9,7 @@ uses only what [SDK.md](../../../docs/SDK.md) documents.
 
 `search` goes through `PASTA_LOCAL_DIR` recursively, looking for `.mp4`,
 `.mov`, `.m4v` or `.webm` files whose name (without the extension) contains every
-word of the search. Each file found becomes a candidate with metadata only.
+word of the search. The first files found, up to `--limit`, become candidates with metadata only.
 
 The route `pasta_local` (`stage="preview"`) delivers the file when you ask for the
 preview: `preview --candidate <ID> --start ... --end ...` works directly, without

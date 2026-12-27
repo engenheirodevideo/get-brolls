@@ -168,8 +168,8 @@ Before you use it:
 1. Edit `getbrolls-plugin.json` (name, description, `permissions`) and `plugin.py`.
 2. Test it **with this folder as the current directory** (`cd <this folder>`; `-s tests` is relative to it):
    `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<skill folder>/scripts python3 -m unittest discover -s tests`
-   (from another folder, use `-s <this folder>/tests`; without `PYTHONDONTWRITEBYTECODE`, the `__pycache__`
-   that the test creates changes the hash of the plugin). In PowerShell:
+   (from another folder, use `-s <this folder>/tests`; without `PYTHONDONTWRITEBYTECODE`, the test creates a
+   `__pycache__`, and a plugin folder with bytecode is refused). In PowerShell:
    `$env:PYTHONDONTWRITEBYTECODE = "1"; $env:PYTHONPATH = "<skill folder>\\scripts"; python -m unittest discover -s tests`
 3. Check it: `__CLI__ plugins --action check --path <this folder>`.
 4. Install it in two steps: `__CLI__ plugins --action install --source <this folder>` shows the

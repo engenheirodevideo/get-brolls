@@ -46,7 +46,7 @@ def listing():
 
 
 def parse_pairs(pairs):
-    """`--arg name=value` (repeatable) → dict of text.
+    """`--arg NAME=VALUE` (repeatable) → dict of text.
 
     It never echoes the raw pair or the value in the error messages: only the name, and only
     after it passed the validation (a-z, 0-9, _). An `--arg` without `=`, or
