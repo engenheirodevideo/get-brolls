@@ -91,6 +91,22 @@ class EmptySearchesMoveOn(unittest.TestCase):
                 run(command)
             self.assertNotEqual("brief-search", status_do(tmp)["step"])
 
+    def test_a_search_that_brings_only_rejected_shots_moves_on_too(self):
+        found = [candidate("commons", "1", "Found", "https://commons.wikimedia.org/wiki/File:A.jpg")]
+        found[0]["id"] += ":shot:opening"
+        with tempfile.TemporaryDirectory() as tmp:
+            one_beat_brief(tmp, ["commons", "nasa"])
+            command = status_do(tmp)["command"]
+            with patch.object(providers, "search", side_effect=lambda *a, **k: copy.deepcopy(found)):
+                run(command)
+                ident = Ledger(tmp, recover=False).data["items"][0]["id"]
+                cli.main(["reject", "--candidate", ident, "--project", tmp])
+                self.assertEqual(command, status_do(tmp)["command"], "nobody repeated the search yet")
+                run(command)
+            again = status_do(tmp)
+            self.assertEqual("brief-search", again["step"])
+            self.assertIn("--provider nasa", again["command"])
+
     def test_dry_run_does_not_count_as_a_tried_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             one_beat_brief(tmp, ["commons", "nasa"])
@@ -123,6 +139,7 @@ def add_approved_item(project):
 
     ledger = Ledger(project)
     item = candidate("youtube", "approved123", "Approved", "https://www.youtube.com/watch?v=approved123")
+    item["acquisition"].update(status="available", method="yt-dlp")
     set_segment(item, 0, 2)
     item["preview"]["contact_sheet_path"] = "previews/approved.jpg"
     approve(item, "reviewer")

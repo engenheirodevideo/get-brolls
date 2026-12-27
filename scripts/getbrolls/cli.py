@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from . import _paths, labels, logs, redaction
-from .cli_parser import _check_preset_name, build_parser, parse_args  # noqa: F401 -- build_parser is reexported: tests keep reading it here; pylint: disable=unused-import
+from .cli_parser import _check_filled_in, _check_preset_name, build_parser, parse_args  # noqa: F401 -- build_parser is reexported: tests keep reading it here; pylint: disable=unused-import
 from .cli_project_args import FORMAT_GATE_SUBCOMMANDS  # noqa: F401 -- reexported: tests keep reading it here; pylint: disable=unused-import
 from .cli_summaries import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
     EXIT_CODES,
@@ -303,6 +303,7 @@ def main(argv=None):
     project = getattr(args, "project", None)
     read_only = args.command in READ_ONLY_COMMANDS or (args.command, getattr(args, "action", None)) in READ_ONLY_ACTIONS
     _check_preset_name(args)
+    _check_filled_in(args)
     # `init`/`migrate` validate before they create: the app log cannot create `brolls/` before that.
     # A stage command in a folder that does not exist is refused: the log does not create the tree either.
     tree_pending = missing_project_tree(args.command, project) or (

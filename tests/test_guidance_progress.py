@@ -245,6 +245,7 @@ class InspectCommandCarriesTheBeat(unittest.TestCase):
             item = candidate("youtube", "abcdefghijk", "No duration", "https://www.youtube.com/watch?v=abcdefghijk")
             item["id"] += ":shot:opening"
             item["shot"] = "opening"
+            item["acquisition"].update(status="available", method="yt-dlp")
             ledger.save_many("fixture", [ledger.add(item)])
             action = run_cli("status", project=root)["summary"]["do"]
         self.assertEqual("inspect", action["step"])

@@ -377,8 +377,10 @@ def _execute_search(args, rules, ledger):
     outcome = _search_with_shortening(ctx)
     # A source that answered with nothing for this beat: the ladder does not suggest it again.
     # Only the final result counts: if the shortening found something, the search was not empty.
+    # Shots that the person already rejected are nothing either: the same search would bring only them again.
     # The record takes the query that was asked for, which is the one that the ladder would suggest again.
-    if shot and not outcome["items"] and not dry_run:
+    found = [c for c in outcome["items"] if (c.get("approval") or {}).get("status") != "rejected"]
+    if shot and not found and not dry_run:
         empty = [(name, args.query) for name, _query, _kept in outcome["answered"]]
         if empty:
             record_empty_searches(ledger, shot, empty)

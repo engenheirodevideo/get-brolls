@@ -261,6 +261,7 @@ PLAIN_ENGLISH = (
 # answer of the source, or it is the pattern itself. A new module here needs that reason; any other text must use
 # another word (say "pace", not "rate limit"; "saved state", not "checkpoint").
 MODULES_THAT_NAME_A_REFUSAL = {
+    "brief.py",  # the words of a brief that refuses a photo (`photos are forbidden`)
     "browser.py",  # the capture does not go through a paywall or login
     "cli_project_args.py",  # help of `queue --action mark --reason`
     "egress_proxy.py",  # the HTTP status text of the proxy

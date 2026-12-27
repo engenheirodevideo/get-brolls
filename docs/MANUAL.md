@@ -306,6 +306,8 @@ getbrolls permit --candidate "<ID>" --preset youtube --project /path/my-video
 getbrolls permit --candidate "<ID>" --declared-by "Your full name" --declaration-text "Sentence saying that you take responsibility for the use" --project /path/my-video
 ```
 
+`--evidence` together with option C is refused, and nothing is recorded. To keep the conditions and your declaration, run `permit` once with each.
+
 ### 7 Download
 
 ```bash

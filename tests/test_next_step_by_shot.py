@@ -1,0 +1,440 @@
+"""The next step is chosen from the shots that wait for it, and its command runs as written on that shot."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _cli import run_cli, run_suggested
+from _media import skip_unless_ffmpeg, synth_video
+from _paths import suggested_argv
+
+from getbrolls import cli, social, status_report
+from getbrolls.candidate_commands import mark_rejected
+from getbrolls.cli import build_parser
+from getbrolls.ledger import Ledger, digest
+from getbrolls.models import approve, candidate, set_segment
+from getbrolls.rules import load_rules
+
+ASKED = {"state": "changes", "comment": "Start later", "suggestion": "", "by": "reviewer", "at": "2026-01-01"}
+EVIDENCE = "Synthetic video made for the test"
+WORDS = "I approve this shot for the video."
+
+
+class ShotsCase(unittest.TestCase):
+    """A project whose shots stop at the stage that each test asks for, without media."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="gb shots ")  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        self.ledger = Ledger(self.root)
+        self.rules = load_rules(self.root)
+
+    def shot(self, name, *stages, provider="local", url=None, **media):
+        """Add a shot; `stages` among preview, approved, permitted, collected, verified, rejected."""
+        c = candidate(provider, name, f"Title of {name}", url)
+        c["media"].update(media)
+        if provider == "youtube":
+            c["acquisition"].update(status="available", method="yt-dlp")
+        if "preview" in stages:
+            set_segment(c, 1.0, 3.0)
+            c["preview"]["contact_sheet_path"] = f"previews/{name}.jpg"
+        if "approved" in stages:
+            approve(c, "reviewer")
+        if "permitted" in stages:
+            c["rights"].update(status="permitted", evidence=[EVIDENCE], basis="per_item_evidence")
+        if "collected" in stages or "verified" in stages:
+            clip = self.ledger.root / "clips" / f"{name}-r1.mp4"
+            clip.parent.mkdir(parents=True, exist_ok=True)
+            clip.write_bytes(f"clip of {name}".encode())
+            c["output"] = {"path": f"clips/{clip.name}", "sha256": digest(clip), "verified": "verified" in stages}
+        if "rejected" in stages:
+            mark_rejected(c, "no")
+        self.ledger.add(c)
+        return c
+
+    def past_the_brief(self):
+        """A preview already decided: without a BRIEF.md, the plan of the video is the first step only until then."""
+        self.shot("seen", "preview", "rejected")
+
+    def status(self, **rules):
+        self.ledger.save("fixture")
+        return status_report.status_report(self.ledger, {**self.rules, **rules})
+
+    def do(self, **rules):
+        return self.status(**rules)["summary"]["do"]
+
+    def assert_step(self, step, name, do):
+        """The step is `step`, and its command is one that the CLI reads and that names the shot `name`."""
+        self.assertEqual(step, do["step"], do)
+        parsed = build_parser().parse_args(suggested_argv(do["command"]))
+        self.assertEqual(name, parsed.candidate if isinstance(parsed.candidate, str) else parsed.candidate[0])
+        return parsed
+
+
+class EachStepNamesAShotThatWaitsForIt(ShotsCase):
+    def test_the_permit_of_a_rejected_shot_does_not_count_for_an_approved_one(self):
+        self.shot("dropped", "preview", "permitted", "rejected")
+        self.shot("kept", "preview", "approved")
+        status = self.status()
+        self.assert_step("permit", "local:kept", status["summary"]["do"])
+        self.assertIn("permit", status["summary"]["next"])
+        self.assertEqual((1, 1), (status["counts"]["approved"], status["counts"]["permitted"]), "the totals stay")
+
+    def test_the_permit_of_an_undecided_shot_does_not_count_either(self):
+        self.shot("draft", "permitted")
+        self.shot("kept", "preview", "approved")
+        self.assert_step("permit", "local:kept", self.do())
+
+    def test_each_approved_shot_goes_to_the_step_that_it_misses(self):
+        self.shot("done", "preview", "approved", "permitted", "verified")
+        self.shot("dropped", "preview", "permitted", "rejected")
+        self.shot("next", "preview", "approved", "permitted")
+        self.assert_step("fetch", "local:next", self.do())
+
+    def test_an_approval_of_an_earlier_version_of_the_shot_is_asked_for_again(self):
+        c = self.shot("changed", "preview", "approved", "permitted")
+        c["title"] = "Another title"
+        do = self.do()
+        self.assert_step("approve", "local:changed", do)
+        self.assertTrue(do["blocking_human"])
+
+    def test_an_approved_shot_never_goes_back_to_the_preview(self):
+        """A plugin source can be approved by what it shows, without a local preview: a new one would undo that."""
+        c = self.shot("seen", "preview", provider="demo", url="https://demo.example/1")
+        c["preview"].update(contact_sheet_path=None, embed_url="https://demo.example/embed/1")
+        c["acquisition"].update(status="available", method="plugin:demo")
+        approve(c, "reviewer")
+        c["rights"].update(status="permitted", evidence=[EVIDENCE])
+        c["output"] = {"path": "clips/seen.mp4", "sha256": None, "verified": True}
+        (self.ledger.root / "clips").mkdir(exist_ok=True)
+        (self.ledger.root / "clips/seen.mp4").write_bytes(b"clip")
+        self.assertEqual("deliver", self.do()["step"])
+        self.assertEqual([], status_report._at_step(self.ledger.data["items"], "preview"))
+
+    def test_only_the_shots_of_the_step_are_offered(self):
+        self.shot("dropped", "preview", "rejected")
+        chosen = status_report._step_candidates(self.ledger.data["items"])
+        self.assertEqual({None}, set(chosen.values()))
+
+
+class NothingLeftToDecide(ShotsCase):
+    def test_every_candidate_rejected_asks_for_another_search_and_never_for_an_approval(self):
+        self.shot("one", "preview", "rejected")
+        self.shot("two", "preview", "rejected")
+        status = self.status()
+        do = status["summary"]["do"]
+        self.assertEqual("search", do["step"])
+        build_parser().parse_args(suggested_argv(do["command"]))
+        self.assertNotIn("--candidate", do["command"])
+        self.assertIn("2 rejected", do["why"])
+        self.assertIn("every one was rejected", do["for_human"])
+        self.assertIn("No candidate is left to decide", status["summary"]["next"])
+        self.assertNotIn("approve", status["summary"]["next"])
+
+    def test_the_rules_that_block_what_is_left_say_so(self):
+        self.shot("one", "preview", "rejected")
+        self.shot("two", "preview", provider="youtube", url="https://blocked.example/2")
+        do = self.do(blocked_domains=["blocked.example"])
+        self.assertEqual("search", do["step"])
+        self.assertIn("RULES.md", do["why"])
+        self.assertNotIn("every one was rejected", do["for_human"])
+
+
+class TheRightsRouteOfTheProject(ShotsCase):
+    def test_the_declaration_of_the_rules_is_the_one_that_the_command_records(self):
+        self.shot("one", "preview", "approved")
+        do = self.do(copyright={"mode": "user_declaration", "responsible_person": "reviewer", "declaration": WORDS})
+        parsed = self.assert_step("permit", "local:one", do)
+        self.assertEqual((True, None), (parsed.declaration, parsed.evidence))
+        self.assertFalse(do["blocking_human"])
+
+    def test_without_it_the_person_is_asked_for_the_real_conditions(self):
+        self.shot("one", "preview", "approved")
+        do = self.do()
+        parsed = self.assert_step("permit", "local:one", do)
+        self.assertEqual((False, "REAL_EVIDENCE"), (parsed.declaration, parsed.evidence))
+        self.assertTrue(do["blocking_human"])
+
+
+class TheNewFormat(ShotsCase):
+    """`review` stops when a new format takes approvals away: the command has the flag that confirms it only then."""
+
+    def format_step(self, *stages):
+        self.shot("one", *stages)
+        self.shot("two", "preview")
+        do = self.do(video_format="reels")
+        self.assertEqual(("format", True), (do["step"], do["blocking_human"]))
+        return do, build_parser().parse_args(suggested_argv(do["command"]))
+
+    def test_the_command_confirms_the_loss_that_the_question_names(self):
+        do, parsed = self.format_step("preview", "approved")
+        self.assertTrue(parsed.confirm_format_change)
+        self.assertIn("put back the old `video_format`", do["for_human"])
+
+    def test_there_is_nothing_to_confirm_without_an_approval(self):
+        do, parsed = self.format_step("preview")
+        self.assertFalse(parsed.confirm_format_change)
+        self.assertIn("no approval is lost", do["for_human"])
+
+
+class ShotsThatTheRulesBlock(ShotsCase):
+    """`preview`, `approve`, `permit` and `fetch` refuse a shot whose source RULES.md blocks now."""
+
+    BLOCKED = "https://blocked.example/1"
+
+    def do_blocked(self):
+        return self.do(blocked_domains=["blocked.example"])
+
+    def test_a_blocked_shot_is_not_the_one_that_the_command_names(self):
+        for stages, step in ((("preview",), "approve"), ((), "preview")):
+            with self.subTest(step=step):
+                self.setUp()
+                self.past_the_brief()
+                self.shot("blocked", *stages, provider="youtube", url=self.BLOCKED, duration_s=9.0)
+                self.shot("free", *stages, duration_s=9.0)
+                self.assert_step(step, "local:free", self.do_blocked())
+
+    def test_an_approved_shot_that_is_blocked_becomes_a_question(self):
+        for stages in (("preview", "approved"), ("preview", "approved", "permitted")):
+            with self.subTest(stages=stages):
+                self.setUp()
+                self.shot("blocked", *stages, provider="youtube", url=self.BLOCKED)
+                do = self.do_blocked()
+                self.assertEqual(("approved-stopped", None, True), (do["step"], do["command"], do["blocking_human"]))
+                self.assertIn("“Title of blocked”", do["for_human"])
+                self.assertIn("RULES.md", do["for_human"])
+
+    def test_the_other_approved_shots_go_on_first(self):
+        self.shot("blocked", "preview", "approved", provider="youtube", url=self.BLOCKED)
+        self.shot("free", "preview", "approved")
+        self.assert_step("permit", "local:free", self.do_blocked())
+
+    def test_a_collected_clip_is_delivered_all_the_same(self):
+        self.shot("blocked", "preview", "approved", "permitted", "verified", provider="youtube", url=self.BLOCKED)
+        self.assertEqual("deliver", self.do_blocked()["step"])
+
+    def test_a_lost_clip_of_a_blocked_shot_is_not_sent_to_fetch(self):
+        c = self.shot("blocked", "preview", "approved", "permitted", "verified", provider="youtube", url=self.BLOCKED)
+        (self.ledger.root / c["output"]["path"]).unlink()
+        self.assertEqual("approved-stopped", self.do_blocked()["step"])
+        self.assertEqual("fetch", self.do()["step"], "without the block, fetch brings it back")
+
+    def test_a_change_asked_for_in_a_blocked_shot_looks_for_another_one(self):
+        c = self.shot("blocked", "preview", provider="youtube", url=self.BLOCKED)
+        c["review"] = {**ASKED, "signature": status_report.signature(c)}
+        self.assertIn(" preview ", self.do()["command"])
+        do = self.do_blocked()
+        self.assertEqual("change-request", do["step"])
+        self.assertIn(" search ", do["command"])
+        self.assertNotIn("more shot(s) still wait", do["for_human"])
+
+    def test_many_stopped_shots_come_in_one_question(self):
+        for index in range(7):
+            self.shot(f"n{index}", "preview", "approved", provider="youtube", url=self.BLOCKED)
+        do = self.do_blocked()
+        self.assertIn("7 shots", do["for_human"])
+        self.assertIn("+2 more", do["for_human"])
+        self.assertLessEqual(len(do["for_human"].splitlines()), 8)
+
+    def test_unreadable_rules_come_before_every_step(self):
+        self.shot("one", "preview")
+        self.ledger.save("fixture")
+        do = status_report.status_report(self.ledger, None, "RULES.md: the JSON is broken")["summary"]["do"]
+        self.assertEqual(("rules-invalid", None, True), (do["step"], do["command"], do["blocking_human"]))
+        self.assertIn("the JSON is broken", do["for_human"])
+
+
+class SourcesThatGiveNoFile(ShotsCase):
+    def view_only(self, name, *stages):
+        c = self.shot(name, *stages, provider="demo", url=f"https://demo.example/{name}", duration_s=30.0)
+        c["preview"]["poster_url"] = "https://demo.example/poster.jpg"
+        self.past_the_brief()
+        return c
+
+    def test_the_preview_of_a_view_only_shot_is_a_reference(self):
+        self.view_only("one")
+        parsed = self.assert_step("preview", "demo:one", self.do())
+        self.assertEqual((True, 0.0, 5.0), (parsed.reference_only, parsed.start, parsed.end))
+
+    def test_an_approved_view_only_shot_is_never_sent_to_fetch(self):
+        self.view_only("one", "preview", "approved", "permitted")
+        do = self.do()
+        self.assertEqual(("approved-stopped", None, True), (do["step"], do["command"], do["blocking_human"]))
+        self.assertIn("only lets people watch", do["for_human"])
+
+    def test_a_still_reference_without_a_range_gets_the_range_and_not_a_decision(self):
+        """`approve` refuses a video without a range, and its page shows the still picture all the same."""
+        c = self.shot("one", provider="youtube", url="https://www.youtube.com/watch?v=abcdefghijk", duration_s=30.0)
+        c["preview"]["poster_path"] = "previews/one.jpg"
+        c["state"] = "reference_only"
+        parsed = self.assert_step("preview", "youtube:one", self.do())
+        self.assertEqual((True, 0.0, 5.0), (parsed.reference_only, parsed.start, parsed.end))
+
+    def test_a_plugin_shot_is_decided_by_what_its_source_shows(self):
+        c = self.view_only("one")
+        set_segment(c, 0, 5)
+        c["state"] = "reference_only"
+        c["preview"]["embed_url"] = "https://demo.example/embed/1"
+        self.assert_step("approve", "demo:one", self.do())
+        c["preview"].update(embed_url=None, poster_url=None)
+        self.assertEqual("search", self.do()["step"], "nothing to show: approve would refuse it")
+
+
+class TheRangeOfTheFirstLook(ShotsCase):
+    def test_the_range_fits_the_video_and_the_limit_of_the_preview(self):
+        cases = (
+            (60.0, "10", 5.0),
+            (3.2, "10", 3.2),
+            (60.0, "2", 2.0),
+            (0.4, "10", 0.4),
+            ("9", "10", 5.0),
+            (-1, "10", 5.0),
+        )
+        for duration, limit, end in cases:
+            with (
+                self.subTest(duration=duration, limit=limit),
+                patch.dict("os.environ", {"GB_PREVIEW_MAX_SECONDS": limit}),
+            ):
+                self.setUp()
+                self.past_the_brief()
+                self.shot("one", duration_s=duration)
+                parsed = self.assert_step("preview", "local:one", self.do())
+                self.assertEqual((0.0, end), (parsed.start, parsed.end))
+
+    def test_a_source_that_does_not_say_its_duration_is_asked_only_once(self):
+        self.past_the_brief()
+        self.shot("one", provider="youtube", url="https://www.youtube.com/watch?v=abcdefghijk")
+        do = self.do()
+        self.assert_step("inspect", "youtube:one", do)
+        silent = {"title": "Live", "duration_s": None, "chapters": [], "subtitle_langs": [], "subtitles": {}}
+        with patch.object(social, "probe_remote", return_value=silent) as probe:
+            cli.main(suggested_argv(do["command"]))
+        probe.assert_called_once()
+        self.ledger = Ledger(self.root)
+        parsed = self.assert_step("preview", "youtube:one", self.do())
+        self.assertEqual((0.0, 5.0), (parsed.start, parsed.end))
+
+    def test_a_range_that_somebody_chose_is_kept(self):
+        self.past_the_brief()
+        c = self.shot("one", duration_s=60.0)
+        set_segment(c, 12.5, 15.25)
+        parsed = self.assert_step("preview", "local:one", self.do())
+        self.assertEqual((12.5, 15.25), (parsed.start, parsed.end))
+
+
+class WhatIsInTheDelivery(ShotsCase):
+    """`done` speaks of the clip that the project has now, not of any file that a record names."""
+
+    def delivered(self, content=None, **record):
+        """An approved and checked shot whose delivery record is as an earlier version wrote it: path and method."""
+        c = self.shot("one", "preview", "approved", "permitted", "verified")
+        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", **record}
+        file = self.root / c["delivery"]["path"]
+        file.parent.mkdir(parents=True)
+        file.write_bytes((self.ledger.root / c["output"]["path"]).read_bytes() if content is None else content)
+        return c, file
+
+    def test_the_current_clip_is_done(self):
+        self.delivered()
+        self.assertEqual("done", self.do()["step"])
+
+    def test_the_clip_of_an_earlier_range_is_not_done(self):
+        (self.ledger.root / "clips").mkdir(exist_ok=True)
+        (self.ledger.root / "clips/one-r0.mp4").write_bytes(b"older range")
+        self.delivered(content=b"older range")
+        status = self.status()
+        self.assertEqual("deliver", status["summary"]["do"]["step"])
+        self.assertNotIn("All done", status["summary"]["next"])
+
+    def test_the_edit_of_the_person_is_their_delivery(self):
+        self.delivered(content=b"cut again by hand")
+        self.assertEqual("done", self.do()["step"])
+
+    def test_a_file_that_left_the_folder_is_not_done(self):
+        _, file = self.delivered()
+        file.unlink()
+        self.assertEqual("deliver", self.do()["step"])
+
+    def test_a_record_that_names_its_clip_is_believed(self):
+        c, _ = self.delivered(content=b"cut again by hand")
+        c["delivery"]["clip_sha256"] = c["output"]["sha256"]
+        self.assertEqual("done", self.do()["step"])
+        c["delivery"]["clip_sha256"] = "0" * 64
+        self.assertEqual("deliver", self.do()["step"])
+
+    def test_a_record_that_points_outside_the_folder_is_not_read(self):
+        for path in ("../one.mp4", "entrega/../../one.mp4", "/etc/hosts", "brolls/clips/one-r1.mp4", "entrega\\one", 7):
+            with self.subTest(path=path):
+                self.setUp()
+                c, _ = self.delivered()
+                c["delivery"]["path"] = path
+                self.assertEqual([c], status_report._undelivered(self.ledger))
+
+    def test_the_readme_counts_only_what_is_there_now(self):
+        self.shot("waiting", "preview")
+        self.delivered()
+        self.assertIn("(1 clip)", status_report._delivery_next(self.ledger, self.rules) or "")
+        other = self.shot("other", "preview", "approved", "permitted", "verified")
+        other["delivery"] = {"path": "entrega/02-other/02-other.mp4", "method": "copy"}
+        self.assertIn("(1 clip)", status_report._delivery_next(self.ledger, self.rules) or "")
+
+
+@skip_unless_ffmpeg
+class FollowingTheStepsToTheLetter(unittest.TestCase):
+    """The commands of `status`, run as they come, take a short clip from the file to the delivery, and once more."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="gb steps ")  # pylint: disable=consider-using-with
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+
+    def cli(self, *args):
+        return run_cli(*args, project=self.root)
+
+    def do(self):
+        return self.cli("status")["summary"]["do"]
+
+    def follow(self, *steps):
+        """Run each command as written; only the words of the person are filled in, and only in `approve`."""
+        for step in steps:
+            do = self.do()
+            self.assertEqual(step, do["step"], do)
+            command = do["command"]
+            if step == "approve":
+                command = command.replace("THEIR EXACT WORDS", WORDS).replace("NAME", "reviewer")
+            run_suggested(command, self.root.parent)
+
+    def test_a_short_clip_and_the_declaration_of_the_rules(self):
+        declaration = "I authorize the use of this footage in this video."
+        rules = ("init-rules", "--mode", "user_declaration", "--responsible", "reviewer teste")
+        rules += ("--declaration", declaration)
+        self.cli(*rules)
+        for name, pattern in (("a.mp4", "testsrc"), ("b.mp4", "testsrc2")):
+            synth_video(self.root / name, duration=2, pattern=pattern)
+        dropped = self.cli("resolve", "--file", self.root / "b.mp4", "--shot", "opening")["id"]
+        self.cli("preview", "--candidate", dropped, "--start", 0, "--end", 1)
+        self.cli("permit", "--candidate", dropped, "--evidence", EVIDENCE)
+        self.cli("reject", "--candidate", dropped)
+        self.assertEqual("search", self.do()["step"])
+        kept = self.cli("resolve", "--file", self.root / "a.mp4", "--shot", "opening")["id"]
+        self.follow("preview", "approve", "permit", "fetch", "deliver")
+        self.assertEqual("done", self.do()["step"])
+        rights = next(c for c in Ledger(self.root).data["items"] if c["id"] == kept)["rights"]
+        self.assertEqual(("user_declaration", "reviewer teste"), (rights["basis"], rights["responsible_person"]))
+        self.assertIn(declaration, json.dumps(rights["evidence"]))
+        # A new format, with an approval to lose: the command works, and the shot goes back to the person.
+        self.cli(*rules, "--format", "reels", "--force")
+        self.follow("format", "approve")
+        self.assertNotIn(self.do()["step"], ("format", "approve"), "the clip and its conditions still count")
+        # Another range: the delivery still has the first one until `deliver` runs again.
+        self.cli("preview", "--candidate", kept, "--start", 1, "--end", 2)
+        self.follow("approve", "fetch", "deliver")
+        self.assertEqual("done", self.do()["step"])
+
+
+if __name__ == "__main__":
+    unittest.main()

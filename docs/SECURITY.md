@@ -39,6 +39,8 @@ The review does not authenticate who clicked: the import requires a human attrib
 
 The text of a source (title, creator, license, reason) is data that somebody else wrote. The Storyboard, the contact sheet, the documents of the delivery and the output of the commands never show in it a character that nobody sees or that turns the direction of the text around, such as U+202E, which can make a title read as another one. The project keeps the text as the source gave it.
 
+What the person writes on the page can reach a command that `status` suggests: the link of another video goes into `resolve --url`. It goes as an address only, with every character that a terminal can read in its `%` form, inside quotes. The comment never goes into a command.
+
 File permissions: on macOS and Linux, getbrolls writes private files with mode 0600 and private folders with 0700. On Windows this POSIX mode has no equivalent: getbrolls applies the equivalent ACL when it creates each private file and folder, with the limits described in [Private files and folders](#private-files-and-folders).
 
 ## Where the data goes

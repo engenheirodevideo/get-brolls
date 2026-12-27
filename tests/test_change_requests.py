@@ -10,7 +10,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import suggested_argv
 from test_review_loop import exported, save_review
 
-from getbrolls import status_report
+from getbrolls import _paths, status_report
 from getbrolls.candidate_commands import approve_all, mark_rejected
 from getbrolls.cli import build_parser
 from getbrolls.ledger import Ledger
@@ -104,6 +104,43 @@ class NextStepTests(ChangeRequestCase):
                 self.assertIn("another video", do["for_human"])
                 self.assertIn(link, do["for_human"])
                 self.assertIn("`reject` this one", do["why"])
+
+    def test_a_link_with_shell_text_names_the_same_page_and_runs_nothing(self):
+        """Windows has the command in double quotes, where PowerShell and Git Bash still run `$(...)`."""
+        host = "https://example.com"
+        cases = (
+            (f"{host}/$(touch marker)/a?x=`touch marker`", f"{host}/%24%28touch%20marker%29/a?x=%60touch%20marker%60"),
+            (f"{host}/a\";touch marker;'b", f"{host}/a%22%3Btouch%20marker%3B%27b"),
+            (f"{host}/a|b<c>d^e!f", f"{host}/a%7Cb%3Cc%3Ed%5Ee%21f"),
+            (f"{host}/%PATH%/%41", f"{host}/%25PATH%25/%41"),
+            (f"{host}/\u201cfoto\u201d", f"{host}/%E2%80%9Cfoto%E2%80%9D"),
+            (f"{host}/wiki/File:Launch_(2).jpg?a=1&b=2,3#top", f"{host}/wiki/File:Launch_%282%29.jpg?a=1&b=2,3#top"),
+            ("https://v\u00eddeo.example/a", "https://xn--vdeo-vpa.example/a"),
+        )
+        for os_name in ("posix", "nt"):
+            for link, address in cases:
+                with (
+                    self.subTest(os_name=os_name, link=link),
+                    tempfile.TemporaryDirectory() as folder,
+                    patch.object(_paths, "_os_name", return_value=os_name),
+                ):
+                    self.folder = folder
+                    ledger = self.project("one")
+                    self.answer(ledger, one={"state": "alternative", "comment": "Another cup", "suggestion": link})
+                    do = self.status(ledger)["summary"]["do"]
+                    self.assertEqual(address, self.parsed(do["command"]).url)
+                    self.assertIn(f" --url {_paths.quote_arg(address)} --shot", do["command"])
+                    self.assertFalse(set("$`'\"();|<>^! ") & set(address))
+                    if any(char in address for char in "&?#,"):
+                        self.assertNotIn(f" {address} ", do["command"], "these need the quotes in a terminal")
+
+    def test_a_link_without_a_safe_form_stays_out_of_the_command(self):
+        ledger = self.project("one")
+        link = "https://" + "\u00ed" * 60 + ".example/a"
+        self.answer(ledger, one={"state": "alternative", "comment": "Another cup", "suggestion": link})
+        do = self.status(ledger)["summary"]["do"]
+        self.assertEqual("PUBLIC_URL", self.parsed(do["command"]).url)
+        self.assertIn(link, do["for_human"])
 
     def test_a_beat_that_left_the_script_does_not_go_into_the_command(self):
         ledger = self.project("one")

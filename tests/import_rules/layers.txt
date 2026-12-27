@@ -96,6 +96,7 @@ page_video 4
 stream_check 4
 social 4
 guidance 4
+guidance_shots 4
 browser 4
 venv_check 4
 reader 4

@@ -1,10 +1,13 @@
 """State of the flow of a project: `status`, `deliver`, the state of the `brief` and what comes next."""
 
 import logging
+from pathlib import PurePosixPath
 
 from . import _paths, json_read, labels, layout, logs
+from .delivery_sweep import Pristine
 from .guidance import next_action
-from .models import change_asked, now, shown_review
+from .ledger import digest
+from .models import change_asked, now, shown_review, signature
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -12,7 +15,8 @@ from .summaries import (
     STATUS_STAGES,
     _count,
     _has_preview,
-    _stage_status,
+    _is_plugin_candidate,
+    _plugin_nothing_seen,
     _status_line,
     summary_next,
 )
@@ -269,45 +273,84 @@ def _rights_mode(rules):
     return ((rules or {}).get("copyright") or {}).get("mode", "per_item_evidence")
 
 
-# Step → (does the item still lack this stage?, has it passed the stage that must come before?).
-_PENDING_STAGES = (
-    (lambda c: not STAGE_TESTS["previews"](c), lambda _c: True),
-    (lambda c: not STAGE_TESTS["permitted"](c), STAGE_TESTS["approved"]),
-    (lambda c: not STAGE_TESTS["delivered"](c), STAGE_TESTS["permitted"]),
-)
+def _approval_holds(c):
+    """Did a person approve the shot as it is now? `fetch` refuses an approval that signs anything else."""
+    signed = (c.get("approval") or {}).get("signature")
+    return STAGE_TESTS["approved"](c) and (signed is None or signed == signature(c))
 
 
-def _pending_candidate(items):
-    """First item that the next command would touch: the command comes out with a real id, not `ID`."""
-    for pending, ready in _PENDING_STAGES:
-        for c in items:
-            if ready(c) and pending(c):
-                return c["id"]
-    return None
+def _approved_step(c, refused):
+    """What an approved shot still misses: `permit`, `fetch`, `verify`, or None when it has a checked clip.
+
+    `stopped` when the command of that step would refuse it: RULES.md blocks the source now (`refused`), or the
+    source only lets people watch and has no file to give.
+    """
+    output = c.get("output") or {}
+    if STAGE_TESTS["permitted"](c) and output.get("path"):
+        return None if output.get("verified") else "verify"
+    if refused or not _gives_a_file(c):
+        return "stopped"
+    return "fetch" if STAGE_TESTS["permitted"](c) else "permit"
 
 
-def _step_candidates(items):
-    """One id per step, always of an item that really is at that stage.
+def _gives_a_file(c):
+    """False for a source that is view only: `fetch` refuses it, and so does a preview with media."""
+    return c.get("provider") == "local" or (c.get("acquisition") or {}).get("status") == "available"
+
+
+def _refused_by_rules(c, rules):
+    from .rules import blocking_rule
+
+    return rules is not None and blocking_rule(c, rules) is not None
+
+
+def _next_step(c, rules=None):
+    """The step that this shot waits for, by the same gates as the commands themselves; None when it waits for nothing.
+
+    One reading for each shot: totals put the permit of a rejected shot in the account of an approved one, and
+    the command came out for a shot that was at another step. Only the manifest is read here: a clip that is no
+    longer on disk is `_broken_clip`.
+    """
+    refused = _refused_by_rules(c, rules)
+    if _approval_holds(c):
+        return _approved_step(c, refused)
+    if STAGE_TESTS["rejected"](c) or refused:
+        # `preview` and `approve` refuse a shot that RULES.md blocks: it stays as a draft, like one nobody previewed.
+        return None
+    return "change-request" if change_asked(c) else _undecided_step(c)
+
+
+def _undecided_step(c):
+    """`approve` when the person has what to look at, `preview` when not, None when the source has nothing to show."""
+    has_range = c["segment"]["start_s"] is not None or (c.get("media") or {}).get("kind") == "image"
+    if _has_preview(c) and has_range:
+        return "approve"
+    if has_range and c.get("state") == "reference_only" and _is_plugin_candidate(c):
+        # The reference left no image file. What the source itself shows can still be approved, by its ID; with
+        # nothing to show, `approve` refuses it, and another preview would bring nothing either.
+        if _plugin_nothing_seen(c):
+            return None
+        if (c.get("preview") or {}).get("embed_url"):
+            return "approve"
+    return "preview"
+
+
+def _at_step(items, step, rules=None):
+    """The shots that wait for this step, in the order of the manifest."""
+    return [c for c in items if _next_step(c, rules) == step]
+
+
+def _step_candidates(items, rules=None):
+    """One id per step, always of a shot that really waits for that step; None when no shot does.
 
     A single "next candidate" for the whole ladder named the first item in the order of the
     manifest, and in a project with a rejected one in front the `permit` step came out with
     the id of that rejected one: the command came ready and the CLI refused it right in front
-    of the person. Each step filters by its own stage, and a rejected item does not go into
-    any of them.
+    of the person.
     """
-    alive = [c for c in items if _stage_status(c, "approval") != "rejected"]
-
-    def first(pool, test):
-        return next((c["id"] for c in pool if test(c)), None)
-
-    return {
-        "inspect": first(_uninspected(items), lambda _c: True),
-        "preview": first(_needs_preview(items), lambda _c: True),
-        "approve": first(alive, lambda c: STAGE_TESTS["pending"](c) and not change_asked(c)),
-        "permit": first(alive, lambda c: STAGE_TESTS["approved"](c) and not STAGE_TESTS["permitted"](c)),
-        "fetch": first(alive, lambda c: STAGE_TESTS["permitted"](c) and not STAGE_TESTS["delivered"](c)),
-        "verify": first(alive, lambda c: STAGE_TESTS["delivered"](c) and not STAGE_TESTS["verified"](c)),
-    }
+    chosen = {step: _at_step(items, step, rules) for step in ("preview", "approve", "permit", "fetch", "verify")}
+    chosen["inspect"] = _uninspected(items, rules)
+    return {step: shots[0]["id"] if shots else None for step, shots in chosen.items()}
 
 
 def _change_requests(items):
@@ -324,21 +367,21 @@ def _change_requests(items):
     ]
 
 
-def _requests_to_answer(items, retired):
+def _requests_to_answer(items, retired, rules=None):
     """`_change_requests` with what the command of the step needs to know about each shot."""
-    from .acquisition import fetch_only
-
     by_id = {c["id"]: c for c in items}
     rows = []
     for row in _change_requests(items):
         c = by_id[row["id"]]
+        start, end = _preview_range(c)
         rows.append(
             {
                 **row,
-                "start_s": c["segment"]["start_s"],
-                "end_s": c["segment"]["end_s"],
+                "start_s": start,
+                "end_s": end,
                 "image": (c.get("media") or {}).get("kind") == "image",
-                "fetch_only": fetch_only(c),
+                "refused": _refused_by_rules(c, rules),
+                "fetch_only": _only_a_reference(c),
                 "preview": STAGE_TESTS["pending"](c),
                 "retired": c.get("shot") in retired,
             }
@@ -346,35 +389,62 @@ def _requests_to_answer(items, retired):
     return rows
 
 
-def _uninspected(items):
+def _uninspected(items, rules=None):
     """Candidates with no known duration and no preview yet, with a public URL to analyze.
 
     This is what separates the `inspect` step from the `preview` step: without a duration, any
-    `--start/--end` is a guess, and the guess costs a request to the source. A rejected item
-    is left out: nobody spends a request to the source on a shot already discarded. A photo
-    too: it has no duration or range to find out, and it goes straight to the still preview.
+    `--start/--end` is a guess, and the guess costs a request to the source. A photo is left out: it has no
+    duration or range to find out, and it goes straight to the still preview. So is a source that already answered
+    without a duration (`media.inspected`): to ask again changes nothing.
     """
-    from .acquisition import fetch_only
-
     return [
         c
-        for c in items
+        for c in _at_step(items, "preview", rules)
         if not (c.get("media") or {}).get("duration_s")
+        and not (c.get("media") or {}).get("inspected")
         and (c.get("media") or {}).get("kind") != "image"
         and c.get("source_url")
         and not _has_preview(c)
-        and _stage_status(c, "approval") != "rejected"
-        # A source that only delivers in `fetch`: `inspect` is refused before the plugin runs.
-        and not fetch_only(c)
+        # A source with no file for the preview: `inspect` is refused before the plugin runs.
+        and not _only_a_reference(c)
     ]
 
 
-def _reference_only(items):
-    """Ids of the items with no frame whose source delivers the file only in `fetch` (plugin
-    route `stage="fetch"`): their preview is `--reference-only`, never with media."""
+def _only_a_reference(c):
+    """Is the preview of this shot `--reference-only`, never with media?
+
+    The source delivers the file only in `fetch` (plugin route `stage="fetch"`) or never (view only), or a still
+    reference without a range was all that the source gave: the same reference takes the range that is missing.
+    """
     from .acquisition import fetch_only
 
-    return [c["id"] for c in _needs_preview(items) if fetch_only(c)]
+    return fetch_only(c) or not _gives_a_file(c) or (c.get("state") == "reference_only" and _has_preview(c))
+
+
+def _reference_only(items, rules=None):
+    """Ids of the shots at the `preview` step whose preview is `--reference-only`."""
+    return [c["id"] for c in _at_step(items, "preview", rules) if _only_a_reference(c)]
+
+
+# How many seconds a ready `preview` command shows when nobody has chosen a range yet.
+FIRST_LOOK_S = 5
+
+
+def _preview_range(c):
+    """`(start, end)` of a ready `preview` command: the range already chosen, or the first seconds of the video.
+
+    Never past the end of a short video, nor over the limit of the preview: the command would be refused.
+    """
+    from .config import settings
+
+    segment = c.get("segment") or {}
+    if segment.get("start_s") is not None:
+        return segment["start_s"], segment["end_s"]
+    duration = (c.get("media") or {}).get("duration_s")
+    end = min(FIRST_LOOK_S, settings()["max_seconds"])
+    if isinstance(duration, (int, float)) and duration > 0:
+        end = min(end, duration)
+    return 0, round(end, 3)
 
 
 def serve_state(project):
@@ -443,7 +513,8 @@ def _delivery_next(ledger, rules):
     what was left pending, without promising anything that this file cannot fulfill.
     """
     items = ledger.data["items"]
-    delivered = sum(1 for c in items if (c.get("delivery") or {}).get("path"))
+    late = {c["id"] for c in _undelivered(ledger, _retired_shots(ledger.root.parent))}
+    delivered = sum(1 for c in items if (c.get("delivery") or {}).get("path") and c["id"] not in late)
     asked = sum(1 for c in items if change_asked(c))
     pending = sum(1 for c in items if STAGE_TESTS["pending"](c) and not change_asked(c))
     if delivered and (pending or asked):
@@ -463,48 +534,119 @@ def _delivery_next(ledger, rules):
     return _flow_next(ledger, rules)
 
 
-def _broken_clip(ledger):
+def _broken_clip(ledger, rules=None):
     """First clip that `fetch` has to bring back, `{id, file, state}`: `missing`, or `changed` after `verify` said so.
 
     A clip still marked as verified is only looked for on disk; the bytes are read only for the ones that did not
-    pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`.
+    pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`. One that
+    RULES.md blocks now is in `_stopped_shots`: `fetch` refuses it.
     """
     project = ledger.root.parent
     for c in ledger.data["items"]:
-        output = c.get("output") or {}
-        if not (output.get("path") and STAGE_TESTS["approved"](c) and STAGE_TESTS["permitted"](c)):
-            continue
-        state = layout.clip_state(project, output, compare=not output.get("verified"))
-        if state in ("missing", "changed"):
+        if _lost_clip(project, c) and not _refused_by_rules(c, rules):
+            output = c["output"]
+            state = layout.clip_state(project, output, compare=not output.get("verified"))
             return {"id": c["id"], "file": layout.clip_shown(project, output["path"]), "state": state}
     return None
 
 
-def _preview_is_image(items):
+def _lost_clip(project, c):
+    """Was the clip of this approved shot collected, and is it no longer in the project as it was?"""
+    output = c.get("output") or {}
+    if not (output.get("path") and _approval_holds(c) and STAGE_TESTS["permitted"](c)):
+        return False
+    return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
+
+
+def _stopped_shots(ledger, rules=None):
+    """Approved shots that no command can take further: what is missing in them is an answer of the person."""
+    project = ledger.root.parent
+    return [
+        {
+            "id": c["id"],
+            "title": c.get("title"),
+            "shot": c.get("shot"),
+            "reason": "rules" if _refused_by_rules(c, rules) else "view_only",
+        }
+        for c in ledger.data["items"]
+        if _next_step(c, rules) == "stopped" or (_refused_by_rules(c, rules) and _lost_clip(project, c))
+    ]
+
+
+def _preview_shot(items, rules=None):
+    """The shot that the `preview` step names, or None."""
+    return next(iter(_at_step(items, "preview", rules)), None)
+
+
+def _preview_is_image(items, rules=None):
     """Is the item that the `preview` step names a photo? Then the command goes without a range."""
-    chosen = _step_candidates(items)["preview"]
-    return any(c["id"] == chosen and (c.get("media") or {}).get("kind") == "image" for c in items)
+    chosen = _preview_shot(items, rules)
+    return chosen is not None and (chosen.get("media") or {}).get("kind") == "image"
 
 
-def _needs_preview(items):
-    """Items still in play and with no frame at all: a rejected item does not block the flow."""
-    return [c for c in items if not _has_preview(c) and _stage_status(c, "approval") != "rejected"]
-
-
-def _undelivered(items, retired=frozenset()):
-    """Files already verified that have not appeared in `entrega/` yet, or that were collected again after it.
+def _undelivered(ledger, retired=frozenset()):
+    """Checked clips of approved shots that are not in `entrega/` as they are now.
 
     A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
     A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
-    purpose: to count it here would leave the flow asking for `deliver` forever.
+    purpose: to count it here would leave the flow asking for `deliver` forever. So does one whose clip is no
+    longer in the project: `deliver` has nothing to put there.
     """
-    return [
+    project = ledger.root.parent
+    waiting = [
         c
-        for c in items
+        for c in ledger.data["items"]
         if STAGE_TESTS["verified"](c)
-        and not ((c.get("delivery") or {}).get("path") and (c.get("delivery") or {}).get("method"))
+        and _approval_holds(c)
         and not (retired and c.get("shot") in retired)
+        and not _lost_clip(project, c)
     ]
+    known = Pristine(_project_clips(project))
+    return [c for c in waiting if not _delivered_now(project, c, known)]
+
+
+def _project_clips(project):
+    """Every file of the clip folders, of any revision; the disk is read only when somebody asks for one."""
+    for root in layout.clip_roots(project):
+        if _paths.strict_is_dir(root):
+            yield from root.iterdir()
+
+
+def _delivered_now(project, c, known):
+    """Is the clip that this shot has now the one that its delivery record speaks of?
+
+    The record says so by itself when it holds the sha256 of the clip that went in. One of an earlier version has
+    only the path, so the file answers: a clip of an older range (`known`, the clips of the project) is not the
+    delivery. A file that is no clip of the project is the person's edit, and it stays as the delivery: `deliver`
+    never writes over it.
+    """
+    record, output = c.get("delivery") or {}, c["output"]
+    path = _delivered_file(project, record)
+    if path is None:
+        return False
+    bound = [value for key, value in record.items() if key.endswith("sha256") and key != "sheet_sha256"]
+    try:
+        if not _paths.strict_is_file(path) or (bound and output.get("sha256") not in bound):
+            return False
+        clip = layout.output_file(project, output["path"], sha256=output.get("sha256"))
+        if bound or path.samefile(clip) or digest(path) == output.get("sha256"):
+            return True
+        match = known.match(path)
+        return match is None or match[0] == clip
+    except (OSError, ValueError):
+        # What cannot be read proves nothing: the record stays as it is.
+        return True
+
+
+def _delivered_file(project, record):
+    """The media file of a delivery record; None without a finished one, or with a path outside `entrega/`."""
+    from .delivery import DELIVERY_DIR
+
+    path = record.get("path") if record.get("method") else None
+    if not isinstance(path, str) or "\\" in path:
+        return None
+    parts = PurePosixPath(path).parts
+    return project.joinpath(*parts) if parts[:1] == (DELIVERY_DIR,) and ".." not in parts else None
 
 
 def _retired_shots(project):
@@ -544,42 +686,62 @@ def _live_board_url(project):
     return f"http://127.0.0.1:{port}/review.html" if port else None
 
 
-def _flow_state(ledger, rules, counts=None, format_pending=0, brief=_UNSET):
+def _ladder_counts(items, rules, requests):
+    """Totals per stage, with the approvals that hold and the decisions that can really be taken now."""
+    counts = {key: sum(1 for c in items if test(c)) for key, test in STAGE_TESTS.items()}
+    counts["approved"] = sum(1 for c in items if _approval_holds(c))
+    counts["pending"] = len(_at_step(items, "approve", rules)) + sum(1 for row in requests if row["preview"])
+    return counts
+
+
+def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None):
     """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
+    from .acquisition import fetch_only
+
     items = ledger.data["items"]
+    retired = _retired_shots(ledger.root.parent)
+    requests = _requests_to_answer(items, retired, rules)
+    uninspected = _uninspected(items, rules)
+    preview = _preview_shot(items, rules)
     review_page = _paths.strict_is_file(ledger.root / "review.html")
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
     return {
         "project": str(ledger.root.parent),
-        "counts": counts or {key: sum(1 for c in items if test(c)) for key, test in STAGE_TESTS.items()},
+        "rules_error": rules_error,
+        "counts": _ladder_counts(items, rules, requests),
+        # How many approved shots wait for each step: never the difference between two totals.
+        "lacking": {step: len(_at_step(items, step, rules)) for step in ("permit", "fetch", "verify")},
         "format_pending": format_pending,
+        "approvals_lost": sum(1 for c in items if STAGE_TESTS["approved"](c) and _format_pending(c, rules)),
         "brief": brief_value,
         "review_page": review_page,
         # We only ask the server when there is a page for it to serve.
         "board_url": _live_board_url(ledger.root.parent) if review_page else None,
         "rights_mode": _rights_mode(rules),
-        "candidate": _pending_candidate(items),
         # One id per step: the ready command never names an item from another stage.
-        "candidates": _step_candidates(items),
-        "duration_unknown": len(_uninspected(items)),
-        "inspect_candidate": next((c["id"] for c in _uninspected(items)), None),
-        "reference_only": _reference_only(items),
-        "inspect_query": _inspect_query(items, brief_value),
-        "undelivered": len(_undelivered(items, _retired_shots(ledger.root.parent))),
-        "broken_clip": _broken_clip(ledger),
-        "pending_preview": len(_needs_preview(items)),
-        "preview_image": _preview_is_image(items),
-        "change_requests": _requests_to_answer(items, _retired_shots(ledger.root.parent)),
+        "candidates": _step_candidates(items, rules),
+        "duration_unknown": len(uninspected),
+        "inspect_candidate": uninspected[0]["id"] if uninspected else None,
+        "reference_only": _reference_only(items, rules),
+        "inspect_query": _inspect_query(uninspected, brief_value),
+        "undelivered": len(_undelivered(ledger, retired)),
+        "broken_clip": _broken_clip(ledger, rules),
+        "stopped": _stopped_shots(ledger, rules),
+        "pending_preview": len(_at_step(items, "preview", rules)),
+        "preview_image": _preview_is_image(items, rules),
+        "preview_range": _preview_range(preview) if preview else None,
+        "preview_still": bool(preview) and _only_a_reference(preview) and not fetch_only(preview),
+        "change_requests": requests,
     }
 
 
-def _inspect_query(items, brief):
+def _inspect_query(uninspected, brief):
     """Ready `--query` for the `inspect` of the step: the narration (or the target) of the beat of the candidate.
 
     Without a beat in the brief, or with the example text of the template, the place stays in UPPERCASE for whoever
     knows the line to fill in.
     """
-    first = next(iter(_uninspected(items)), None)
+    first = next(iter(uninspected), None)
     queries = (brief or {}).get("beat_queries") or {}
     return queries.get((first or {}).get("shot")) or None
 
@@ -608,7 +770,7 @@ class _StatusContext:  # pylint: disable=too-few-public-methods
         self.pending_format = pending_format
 
 
-def _status_summary(ctx, queue, review_page, brief):
+def _status_summary(ctx, queue, review_page, brief, rules_error):
     """Build the `summary` block: spoken line, next step and count of the brief."""
     ledger, rules, counts, format_pending = ctx.ledger, ctx.rules, ctx.counts, ctx.format_pending
     line = _status_line({"counts": counts})
@@ -631,9 +793,9 @@ def _status_summary(ctx, queue, review_page, brief):
     state = _flow_state(
         ledger,
         rules,
-        counts=counts,
         format_pending=format_pending,
         brief=brief,
+        rules_error=rules_error,
     )
     do = next_action(state)
     # Verdict first, as in doctor: the full JSON is still right below.
@@ -712,7 +874,7 @@ def status_report(ledger, rules=None, rules_error=None, queue=None):
     brief = brief_state(ledger.root.parent, rules, items, ledger.data)
     app_log = ledger.root / "getbrolls.log"
     return {
-        "summary": _status_summary(ctx, queue, review_page, brief),
+        "summary": _status_summary(ctx, queue, review_page, brief, rules_error),
         "project": str(ledger.root),
         "counts": counts,
         "stages": listing,

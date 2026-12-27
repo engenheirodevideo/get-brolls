@@ -132,6 +132,13 @@ class WindowsCommand(unittest.TestCase):
             argv = split_command(command)
             self.assertEqual(["verify", "--project", project], argv[2:])
 
+    def test_what_powershell_reads_as_a_list_or_a_variable_has_quotes(self):
+        for value in ("launch,pad", "@launch"):
+            with self.subTest(value=value):
+                text = command_text("search", "--query", value, os_name="nt")
+                self.assertIn(f'--query "{value}"', text)
+                self.assertEqual(["search", "--query", value], split_command(text, os_name="nt")[2:])
+
 
 class _FinishedProcess:
     pid = 4242

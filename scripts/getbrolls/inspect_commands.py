@@ -198,8 +198,8 @@ def inspect_source(ledger, args, config=None):
     is analyzed from what `resolve` read of it: the page of its origin is not requested.
 
     Read-only over decision and range on any route: with `--candidate`, the
-    only field that starts to exist in the project is `media.duration_s`; no
-    approval, segment, preview or file in `clips/`.
+    only field that starts to exist in the project is `media.duration_s` (or `media.inspected`, when
+    the source does not say its duration); no approval, segment, preview or file in `clips/`.
     """
     from .acquisition import direct_media
     from .inspecting import candidate_windows
@@ -223,6 +223,11 @@ def inspect_source(ledger, args, config=None):
     if c is not None and probe_data["duration_s"]:
         # The only effect on the project: now `set_segment` can refuse what does not fit.
         c["media"]["duration_s"] = probe_data["duration_s"]
+        ledger.save("inspect", c)
+    elif c is not None and not c["media"].get("duration_s") and not c["media"].get("inspected"):
+        # The source does not say how long it is (a live stream): without this, `status` would ask for the same
+        # `inspect` forever.
+        c["media"]["inspected"] = True
         ledger.save("inspect", c)
     logs.event(
         _log,
