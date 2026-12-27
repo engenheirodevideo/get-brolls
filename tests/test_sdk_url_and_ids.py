@@ -1,13 +1,14 @@
 """Built-in sources go back to the URL filter of 2.5.0; the broad filter of secret queries
 only applies to a URL that came from a plugin. A plugin `source_id` has only safe
-characters, and the id of a plugin candidate is quoted in a suggested command."""
+characters, and the id of a candidate is quoted in a suggested command."""
 
 import unittest
+from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
-from getbrolls import acquisition, http
+from getbrolls import _paths, acquisition, http
 from getbrolls.http import ProviderError
 from getbrolls.models import candidate
 from getbrolls.sdk import guard
@@ -71,14 +72,19 @@ class SourceIdTests(unittest.TestCase):
 
 
 class SuggestedCommandQuotingTests(unittest.TestCase):
-    def test_plugin_candidate_id_is_quoted_when_unsafe(self):
-        legacy = {"id": "inj:a1$(touch x)", "provider": "inj", "media": {"kind": "video"}}
-        message = acquisition.fetch_stage_message(legacy)
-        self.assertIn("preview --candidate 'inj:a1$(touch x)' --start", message)
+    def test_an_unsafe_id_is_quoted_whatever_its_source(self):
+        for provider, ident in (("inj", "inj:a1$(touch x)"), ("nasa", "nasa:Ultimate Saturn V:shot:space")):
+            c = {"id": ident, "provider": provider, "media": {"kind": "video"}}
+            for os_name, quoted in (("posix", f"'{ident}'"), ("nt", f'"{ident}"')):
+                with (
+                    self.subTest(provider=provider, os_name=os_name),
+                    patch.object(_paths, "_os_name", return_value=os_name),
+                ):
+                    self.assertIn(f"preview --candidate {quoted} --start", acquisition.fetch_stage_message(c))
 
-    def test_builtin_and_safe_ids_are_unchanged(self):
-        nasa = {"id": "nasa:Ultimate Saturn V:shot:space", "provider": "nasa"}
-        self.assertEqual(nasa["id"], acquisition.candidate_arg(nasa))
+    def test_a_safe_id_is_unchanged(self):
+        youtube = {"id": "youtube:a-b_C1:shot:opening", "provider": "youtube"}
+        self.assertEqual(youtube["id"], acquisition.candidate_arg(youtube))
         safe = {"id": "demo:abc-1", "provider": "demo", "media": {"kind": "image"}}
         self.assertIn("preview --candidate demo:abc-1 --reference-only", acquisition.fetch_stage_message(safe))
 

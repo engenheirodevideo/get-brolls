@@ -6,7 +6,6 @@ import json
 import logging
 import os
 import re
-import shlex
 import tempfile
 import time
 import uuid
@@ -14,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from . import effects, logs, versioning
-from ._paths import strict_is_file
+from ._paths import quote_arg, strict_is_file
 from .errors import PrerequisiteError
 from .http import DOWNLOAD_MAX_BYTES
 from .ledger import digest
@@ -181,12 +180,8 @@ def route_name(candidate):
 
 
 def candidate_arg(candidate):
-    """Id of the candidate, ready for a suggested command: a plugin candidate goes
-    through `shlex.quote` when it has an unsafe character; a built-in source comes out as always."""
-    from .providers import BUILTIN_CAPABILITIES
-
-    ident = str(candidate.get("id"))
-    return ident if candidate.get("provider") in BUILTIN_CAPABILITIES else shlex.quote(ident)
+    """Id of the candidate, ready for a suggested command: quoted for the system's terminal when it needs it."""
+    return quote_arg(str(candidate.get("id")))
 
 
 def fetch_stage_message(candidate):
