@@ -217,7 +217,8 @@ class LastSaveTests(unittest.TestCase):
         kept = {row["id"]: row for row in rows}
         items = [{**card, "state": "pending", "comment": "", **kept.get(card["id"], {})} for card in self.CARDS]
         when = "2026-01-02T00:00:00.000Z"
-        return {"type": "getbrolls-review", "project": project, "exportedAt": when, "items": items}
+        kind = {"type": "getbrolls-review", "templateVersion": 2}
+        return {**kind, "project": project, "exportedAt": when, "items": items}
 
     def _row(self, name, state="approved", **extra):
         return {"id": f"local:{name}", "state": state, "updatedAt": "2026-01-01T00:00:00.000Z", **extra}
@@ -396,7 +397,8 @@ class SaveEndpointTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
-                payload = {"type": "getbrolls-review", "items": [{"id": "local:a"}]}
+                payload = {"type": "getbrolls-review", "templateVersion": 2, "project": "p"}
+                payload["items"] = [{"id": "local:a", "signature": "s", "reviewEpoch": "e", "state": "approved"}]
                 with self._post(port, payload, server.save_token) as response:
                     self.assertEqual(200, response.status)
                     answer = _json.loads(response.read().decode("utf-8"))

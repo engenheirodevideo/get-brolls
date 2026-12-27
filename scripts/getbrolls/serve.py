@@ -34,11 +34,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import cast
 
-from . import _paths, effects, labels, logs, runtime
+from . import _paths, effects, json_read, labels, logs, runtime
 from .config import SECRET_ENV_SUFFIXES as _SECRET_ENV_SUFFIXES
 from .config import SERVE_CHILD_ENV, SERVE_CHILD_TOKEN
 from .file_locks import exclusive_lock
-from .saved_decisions import MAX_SAVE_BYTES, last_save, save_review, unseen_save
+from .saved_decisions import MAX_SAVE_BYTES, check_save, last_save, save_review, unseen_save
 from .sdk.files import refuse_link
 from .serve_port import MAX_PORT, answers, last_port
 from .serve_port import payload_in as _payload_in
@@ -50,8 +50,12 @@ TOKEN_HEADER = "X-GetBrolls-Token"  # noqa: S105 - header name, not a secret val
 SAVE_PATH = "/__save"
 # Identity of the server: whoever asks finds out whether the PID in the file is still ours.
 PING_PATH = "/__ping"
-# Same limit as `import-review`: a legitimate board does not go past it.
 DRAIN_DEADLINE_S = 5.0  # time limit to discard the body of a refused request
+# What the page shows when the body of a save is JSON that `import-review` would not read, by the reason of the reader.
+_UNREADABLE_BODY = {
+    "encoding": "A text has a broken character, such as half of an emoji, and does not fit in JSON. "
+    "Delete that character and save again.",
+}
 PID_FILE = ".serve.pid"
 # Held while `serve --background` starts: of two starts at the same time, the second waits and finds the first server.
 START_LOCK = ".serve.lock"
@@ -329,9 +333,9 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
             return
         raw = self.rfile.read(length)
         try:
-            data = json.loads(raw.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            self._refuse(400, "The body must be JSON.")
+            data = json_read.loads(raw, max_bytes=MAX_SAVE_BYTES)
+        except json_read.JsonReadError as exc:
+            self._refuse(400, _UNREADABLE_BODY.get(exc.reason, "The body must be JSON."))
             return
         if not isinstance(data, dict):
             self._refuse(400, "The body must be a JSON object.")
@@ -339,7 +343,7 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         self._save_and_answer(data)
 
     def _save_and_answer(self, data):
-        """Write the decisions and answer 200 with the path, or a JSON error.
+        """Write the decisions and answer 200 with the path, or a JSON error. What gets a 200 can be imported.
 
         A write that was refused (a link in place of the folder) or that failed (a full disk) answers
         the page with the reason; without that the connection dropped and the page had nothing to show.
@@ -348,6 +352,8 @@ class _NoCacheHandler(SimpleHTTPRequestHandler):
         try:
             with cast("_ExclusiveServer", self.server).save_lock:
                 newer = unseen_save(self.directory, self._query("seen"), data)
+                if not newer:
+                    check_save(self.directory, data)
                 path = None if newer else save_review(Path(self.directory), data)
         except ValueError as exc:
             self._refuse(409, str(exc))

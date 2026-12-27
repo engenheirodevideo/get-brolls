@@ -32,6 +32,9 @@ from _symlink import needs_symlink
 
 from getbrolls import config, env_loader, saved_decisions, serve
 
+ROW = {"id": "local:a", "signature": "s", "reviewEpoch": "e", "state": "approved", "comment": ""}
+DECISIONS = {"type": "getbrolls-review", "templateVersion": 2, "project": "p", "items": [ROW]}
+
 
 def _project_with_review(root):
     brolls = root / "brolls"
@@ -103,7 +106,7 @@ class SecurityHeadersTests(unittest.TestCase):
             root = _project_with_review(Path(tmp))
             with _serving(root) as (server, port):
                 assert server.save_token is not None
-                body = json.dumps({"items": []}).encode()
+                body = json.dumps(DECISIONS).encode()
                 request = urllib.request.Request(
                     f"http://127.0.0.1:{port}{serve.SAVE_PATH}",
                     data=body,
@@ -148,7 +151,7 @@ def _post_save(server, port):
     """POST the decisions with the session token; return (status, JSON body)."""
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        body = json.dumps({"items": []}).encode()
+        body = json.dumps(DECISIONS).encode()
         conn.request(
             "POST",
             serve.SAVE_PATH,

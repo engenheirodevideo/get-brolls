@@ -149,10 +149,13 @@ def _import_review_result(review_state):
     return "pending"
 
 
-# Limit of the decisions file: the page saves much less than this.
-_REVIEW_MAX_BYTES = 2000000
+# What the server takes from the page, and the size of the file that it writes.
+MAX_SAVE_BYTES = 2000000
+# What is read: the file that the page downloads, and the ones that versions up to 2.6.5 saved, are indented, which
+# makes them larger than what the page sent.
+MAX_REVIEW_BYTES = 2 * MAX_SAVE_BYTES
 _TOO_LARGE = (
-    "This decisions file is over the limit of 2 MB. It does not look like the one the page saved. "
+    "This decisions file is over the limit of 4 MB. It does not look like the one the page saved. "
     "Check that you pointed to the right getbrolls-review file."
 )
 
@@ -170,18 +173,18 @@ def _resolve_review_file(ledger, file):
             )
         file = found
     path = Path(file)
-    if path.stat().st_size > _REVIEW_MAX_BYTES:
+    if path.stat().st_size > MAX_REVIEW_BYTES:
         raise ValueError(_TOO_LARGE)
     return path
 
 
 def _read_review_file(path):
-    """The JSON of the decisions file through the single reader (2 MB limit, depth, NaN, surrogates).
+    """The JSON of the decisions file through the single reader (4 MB limit, depth, NaN, surrogates).
 
     Refused JSON is invalid data (`ValueError`, INVALID_DATA); a folder, FIFO or device in place of the
     file is an I/O problem (`OSError`, IO_ERROR), as the direct read already did for a folder."""
     try:
-        return json_read.read(path, max_bytes=_REVIEW_MAX_BYTES)
+        return json_read.read(path, max_bytes=MAX_REVIEW_BYTES)
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
             raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
@@ -193,9 +196,10 @@ def _read_review_file(path):
         ) from None
 
 
-def _load_review_items(ledger, path):
-    """Read and validate the whole decisions file (version, collection, schema); return the items."""
-    data = _read_review_file(path)
+def review_items(data, project):
+    """Validate a whole decisions file (version, collection, schema, identity of each shot); return the items.
+
+    The server asks the same before it saves: what it accepts can be imported."""
     supported = schemas.version("review_decisions")
     declared = data.get("templateVersion") if isinstance(data, dict) else None
     if (
@@ -215,7 +219,7 @@ def _load_review_items(ledger, path):
         or data.get("type") != "getbrolls-review"
         or type(data.get("templateVersion")) is not int
         or data.get("templateVersion") != supported
-        or data.get("project") != project_id(ledger)
+        or data.get("project") != project
     ):
         raise ValueError(
             "This decisions file belongs to another collection. Open the page of this folder "
@@ -229,6 +233,9 @@ def _load_review_items(ledger, path):
     problems = jsonschema.errors(data, schemas.load("review_decisions"))
     if problems:
         raise ValueError("This decisions file does not match the format: " + "; ".join(problems[:5]))
+    seen = set()
+    for item in items:
+        _check_item_identity(item, seen)
     return items
 
 
@@ -460,15 +467,13 @@ def import_review(ledger, file, by, rules=None):
         raise ValueError('Say who reviewed: add --by "your name" to the command.')
     file_source = "explicit" if file is not None else "latest"
     path = _resolve_review_file(ledger, file)
-    items = _load_review_items(ledger, path)
+    items = review_items(_read_review_file(path), project_id(ledger))
     logs.event(_log, logging.INFO, "review_file_selected", name=path.name, candidates=len(items))
     changes = []
     skipped = []
-    seen = set()
     applied = []
     unchanged = 0
     for item in items:
-        _check_item_identity(item, seen)
         c = copy.deepcopy(ledger.get(item["id"]))
         # An untouched shot stays exactly as it is, even if it was decided elsewhere in the meantime: what the page
         # was given is not a decision of whoever saves it.

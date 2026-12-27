@@ -28,6 +28,9 @@ from _symlink import needs_symlink
 from getbrolls import layout, serve
 
 STAMP = "20260101-000000"
+ROW = {"id": "local:a", "signature": "s", "reviewEpoch": "e", "state": "approved", "comment": ""}
+DECISIONS = {"type": "getbrolls-review", "templateVersion": 2, "project": "p", "items": [ROW]}
+BODY = json.dumps(DECISIONS).encode()
 
 
 def _project(root):
@@ -191,12 +194,12 @@ class PostRefusalTests(unittest.TestCase):
                     port,
                     "POST",
                     serve.SAVE_PATH + "?x=1",
-                    body=b'{"items": []}',
+                    body=BODY,
                     headers={serve.TOKEN_HEADER: server.save_token or ""},
                 )
             self.assertEqual(200, answer[0])
             saved = Path(json.loads(answer[1])["path"])
-            self.assertEqual({"items": []}, json.loads(saved.read_text(encoding="utf-8")))
+            self.assertEqual(DECISIONS, json.loads(saved.read_text(encoding="utf-8")))
 
     @needs_symlink
     def test_save_answers_409_for_a_planted_link_and_500_for_a_disk_error(self):
@@ -207,12 +210,12 @@ class PostRefusalTests(unittest.TestCase):
             (root / "brolls" / "reviews").symlink_to(elsewhere, target_is_directory=True)
             with _serving(root) as (server, port):
                 token = server.save_token or ""
-                self._assert_refusal(_post_save(port, token, b"{}"), 409, "is a symbolic link")
+                self._assert_refusal(_post_save(port, token, BODY), 409, "is a symbolic link")
                 self.assertEqual([], list(elsewhere.iterdir()))
                 (root / "brolls" / "reviews").unlink()
                 with patch.object(serve.os, "fdopen", side_effect=OSError(errno.ENOSPC, "No space left on device")):
                     # the open `handle` is left hanging by the simulated error: `save_review` deletes the file
-                    self._assert_refusal(_post_save(port, token, b"{}"), 500, "No space left on device")
+                    self._assert_refusal(_post_save(port, token, BODY), 500, "No space left on device")
             self.assertEqual([], list((root / "brolls" / "reviews").iterdir()))
 
 
