@@ -626,7 +626,7 @@ def exhausted_phrase(beat, allowed_sources, queries):
     where = "in every source that I can search for it" if routes else "in every source that BRIEF.md allows for it"
     return (
         f'I searched for the beat "{beat["id"]}" {where} ({", ".join(allowed_sources)}) with {asked}, and nothing '
-        "came back. Repeating the same search will not change that."
+        "new came back. Repeating the same search will not change that."
         + (f" {routes}" if routes else "")
         + " Tell me how to go on: another way to say what must appear "
         '(add it to the "queries" of the beat; I try each new search that has not come back empty '
