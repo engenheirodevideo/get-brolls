@@ -2,7 +2,7 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-09-17
+updated: 2026-12-27
 tags: [get-brolls, copy, glossary]
 ---
 
@@ -37,4 +37,4 @@ person reads: chat, Storyboard, error message, delivery README.
 
 - **Approve** (in the Storyboard or in the chat) = "I want this shot". It is not permission to use it.
 - **May use** = the license of the source allows publishing. The person checks it, always.
-- **Download** = the file goes into `brolls/clips/`. It only happens after the two things above.
+- **Download** = the file goes into `broll/` (`brolls/clips/` in a project without `project.json`). It only happens after the two things above.

@@ -2,7 +2,7 @@
 type: eval-run
 status: template
 created: 2026-09-16
-updated: 2026-09-16
+updated: 2026-12-27
 tags: [get-brolls, eval, blind-tests, template]
 ---
 
@@ -14,7 +14,7 @@ tags: [get-brolls, eval, blind-tests, template]
 
 | Field | Value |
 |---|---|
-| Version tested | <2.3.x + commit/branch> |
+| Version tested | <version + commit/branch> |
 | Executor agent/model | <name of the agent and model> |
 | Judge | <who scored> |
 | Human sampling | <who checked and how many beats> |

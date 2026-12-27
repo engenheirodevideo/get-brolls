@@ -2,7 +2,7 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-09-17
+updated: 2026-12-27
 tags: [get-brolls, rights, permit, license]
 ---
 
@@ -54,4 +54,4 @@ python3 scripts/gb.py verify --project PROJECT
 python3 scripts/gb.py deliver --project PROJECT
 ```
 
-The cut uses the reviewed bytes and keeps the origin and the creator. `brolls/credits.md` holds the origin, the creator and the decision; `entrega/` comes out with one folder per beat and an `ORIGEM.md` in each one.
+The cut uses the reviewed bytes and keeps the origin and the creator. `brolls/credits.md` holds the source, the creator, the license and the evidence; `entrega/` comes out with one folder per beat and an `ORIGEM.md` in each one, which also says who approved the shot.

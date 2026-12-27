@@ -2,7 +2,7 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-09-17
+updated: 2026-12-27
 tags: [get-brolls, copy, templates]
 ---
 
@@ -24,12 +24,15 @@ here follow the [glossary](glossary.md).
 > checkbox for "Not this video: find another one".
 >
 > When you finish, there are two ways to send me your decisions. Choose one:
-> • **On the page:** click **"Save decisions"** in the bar at the top. It saves a file;
->   come back here and tell me where you saved it.
+> • **On the page:** click **"Save decisions"** in the bar at the top. It saves in the project;
+>   come back here and say "saved".
 > • **Here in the chat:** if you approved everything, just tell me **"approved all"** and I
 >   will record it here, with no file at all.
 >
 > While you are on the page, I stop and wait. Tell me when you are done and I will continue.
+
+Only when the page cannot save in the project (the server is off, or the page was opened from disk) does the
+button download a file: then ask the person where it is and import it with `import-review --file`.
 
 Offer the chat route only when the person is really going to approve: approval is never inferred
 from silence. If they say "approved all", record exactly the IDs that you showed:
@@ -77,8 +80,8 @@ exact words.
 > origin record) that says where that shot came from, who the creator is and what you told me
 > about being able to use it. Keep it with the project: it is your proof if anyone asks.
 >
-> This folder is an organized copy; the original material stays in `brolls/`, and I can
-> rebuild `entrega/` at any time.
+> This folder is an organized copy; the original clips stay in `<broll/ or brolls/clips/>`, and I
+> can rebuild `entrega/` at any time.
 >
 > Want more shots? Call me again and say "open the folder <name>", and I will continue from where
 > we stopped.

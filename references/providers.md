@@ -2,7 +2,7 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-10-31
+updated: 2026-12-27
 tags: [get-brolls, sources, providers]
 ---
 
@@ -101,7 +101,7 @@ A single insert does not require a full script. For a full script, the editorial
 
 ## No clue to choose the range
 
-When `inspect` returns no window at all (a video with no captions, no chapters and no times written in the description), scan the whole video into a low-resolution contact sheet:
+When `inspect` returns only windows with `source: even_spacing` (a video with no captions, no chapters and no times written in the description), or none (the duration is not known either), scan the whole video into a low-resolution contact sheet:
 
 ```sh
 python3 scripts/gb.py preview --scan --candidate ID --project PROJECT
@@ -181,7 +181,7 @@ python3 scripts/gb.py permit --candidate ID --evidence "real conditions" --proje
 python3 scripts/gb.py fetch --candidate ID --project PROJECT
 ```
 
-The license that the route records appears in `rights.evidence` as extra evidence; the human `permit` is still mandatory. Plugins also have routines of their own: `x --list` shows which ones, and `x PLUGIN COMMAND --project PROJECT` runs one; they only read the project. Installing, enabling or updating a plugin is the person's decision: show the preview of `plugins --action install`, `enable` or `update` and only run it with `--yes` after their ok. `install`/`update` (and the `enable` of a `suspended` plugin, whose preview shows what changed) also ask for `--expect SHA256`, equal to the value that the preview showed.
+The license that the route records appears in `rights.evidence` as extra evidence; the human `permit` is still mandatory. Plugins also have routines of their own: `x --list` shows which ones, and `x PLUGIN COMMAND --project PROJECT` runs one; they only read the project, except for `analysis/` when the plugin has that permission. Installing, enabling or updating a plugin is the person's decision: show the preview of `plugins --action install`, `enable` or `update` and only run it with `--yes` after their ok. `install`/`update` (and the `enable` of a `suspended` plugin, whose preview shows what changed) also ask for `--expect SHA256`, equal to the value that the preview showed.
 
 ## When there is no source
 
