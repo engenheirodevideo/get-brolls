@@ -47,6 +47,24 @@ def _cpe(stderr, returncode=1):
     return subprocess.CalledProcessError(returncode, ["yt-dlp"], output="", stderr=stderr)
 
 
+# The sentence that yt-dlp puts at the end of the error of a login wall.
+COOKIES = (
+    "Use --cookies-from-browser or --cookies for the authentication. "
+    "See  https://example.org/wiki/FAQ#how-do-i-pass-cookies  for how to manually pass cookies"
+)
+# How an old yt-dlp reports that it did not solve the JavaScript of YouTube: colors, a stack and its own advice.
+PUZZLE_STACK = (
+    'WARNING: [youtube] [jsc] Error solving n challenge request using "deno" provider: Error running deno process '
+    "(returncode: 1): \x1b[0m\x1b[1m\x1b[31merror\x1b[0m: Uncaught (in promise) TypeError: a.add is not a function\n"
+    "    at new \x1b[0m\x1b[1m\x1b[3mlC\x1b[0m (eval at <anonymous> (file:///private/tmp/work/$deno$stdin.js:58:6268)\n"
+    "         input = NChallengeInput(player_url='https://example.org/base.js', challenges=['rfFpOaK1fRVRiE6A'])\n"
+    "         Please report this issue on  https://example.org/issues , filling out the appropriate issue template. "
+    "Confirm you are on the latest version using  yt-dlp -U\n"
+    "WARNING: [youtube] 1: n challenge solving failed: Some formats may be missing. For more details, refer to  "
+    "https://example.org/wiki/EJS\n"
+)
+
+
 class SocialErrorClassificationTests(unittest.TestCase):
     def _run_with_stderr(self, stderr, returncode=1, side_effect=None):
         with (
@@ -89,6 +107,120 @@ class SocialErrorClassificationTests(unittest.TestCase):
         self.assertIn("signed-in session", msg.lower())
         msg2 = self._run_with_stderr("ERROR: [debug] login flow trace for plugin xyz")
         self.assertNotIn("signed-in session", msg2.lower())
+
+    def _classified(self, stderr):
+        """`(category, message)` of a failed call of yt-dlp that wrote `stderr`."""
+        error, category = social._classify_ytdlp_error(_cpe(stderr))
+        return category, str(error)
+
+    def test_every_login_wall_stops_with_what_the_person_can_do_and_never_with_cookies(self):
+        for wall in (
+            (
+                "Instagram sent an empty media response. Check if this post is accessible in your browser without being "
+                "logged-in. If it is not, then"
+            ),
+            "You need to log in to access this content.",
+            "This post may not be comfortable for some audiences. Log in for access.",
+            "You do not have permission to view this post. Log into an account that has access.",
+            "This video is only available for registered users.",
+            "TikTok is requiring login for access to this content.",
+            (
+                "The webpage request was redirected to the login page. You have exceeded the rate-limit for accessing "
+                "posts anonymously."
+            ),
+            "Restricted Video: You must be 18 years old or over to see this video.",
+            "Sign in to confirm you're not a bot.",
+            "This content is unreachable.",  # only the advice at the end says that it is a wall
+        ):
+            with self.subTest(wall):
+                category, message = self._classified(f"ERROR: [Source] 1: {wall} {COOKIES}")
+                self.assertEqual("login_required", category)
+                self.assertIn("signed-in session", message)
+                for way_out in ("your own browser", "resolve --file FILE --source-url URL --creator NAME", "another"):
+                    self.assertIn(way_out, message)
+                self.assertNotRegex(message, r"(?i)cookie|--username|--password|--netrc|yt-dlp -U|report this")
+
+    def test_the_advice_about_cookies_does_not_turn_another_failure_into_a_login_wall(self):
+        category, message = self._classified(
+            f"ERROR: 1: Private video. Sign in if you've been granted access. {COOKIES}"
+        )
+        self.assertEqual("unavailable", category)
+        self.assertNotIn("cookies", message)
+        category, message = self._classified(f"WARNING: 1: Some formats are missing. {COOKIES}\nERROR: no space left")
+        self.assertEqual("unknown", category)
+        self.assertIn("Some formats are missing. | ERROR: no space left", message)
+
+    def test_a_secret_beside_the_dropped_advice_never_comes_out(self):
+        key = "ghp_" + "a1B2" * 9
+        _category, message = self._classified(f"ERROR: failed. Use --cookies {key}. See token={key} there {key}.")
+        self.assertNotIn(key, message)
+        self.assertNotIn(key[:12], message)
+
+    def test_the_region_block_never_comes_with_a_way_around_it(self):
+        category, message = self._classified(
+            "ERROR: This video is not available from your location due to geo restriction. "
+            "You might want to use a VPN or a proxy server (with --proxy) to workaround."
+        )
+        self.assertEqual("geo_block", category)
+        self.assertNotRegex(message, "(?i)vpn|proxy")
+
+    def test_a_word_in_a_path_or_in_a_server_error_does_not_make_the_video_private(self):
+        for stderr, expected in (
+            ("    at (file:///private/var/x.js:1:2)\nHTTP error 403 Forbidden", "forbidden"),
+            ("ERROR: unable to write /private/tmp/x: No space left on device", "unknown"),
+            ("ERROR: unable to download the page: HTTP Error 503: Service Unavailable", "unknown"),
+            ("ERROR: This video is unavailable", "unavailable"),
+            ("ERROR: Video not available, status code 10204", "unavailable"),
+            ("ERROR: This account is private", "unavailable"),
+            ("ERROR: This video has been removed by the uploader", "unavailable"),
+            ("ERROR: This video is no longer available because the account was closed", "unavailable"),
+        ):
+            with self.subTest(stderr):
+                self.assertEqual(expected, self._classified(stderr)[0])
+
+    def test_an_old_yt_dlp_names_the_command_that_updates_it(self):
+        failures = (
+            ("outdated", PUZZLE_STACK + "ERROR: Requested format is not available"),
+            ("outdated", PUZZLE_STACK + "[https @ 0x79] HTTP error 403 Forbidden\nERROR: ffmpeg exited with code 8"),
+            ("forbidden", "ERROR: unable to download video data: HTTP Error 403: Forbidden"),
+            (
+                "unknown",
+                (
+                    "ERROR: Unable to extract video data; please report this issue on  https://example.org/ , "
+                    "filling out the template. Confirm you are on the latest version using  yt-dlp -U"
+                ),
+            ),
+        )
+        update = "setup --upgrade ytdlp"
+        for source, venv, expected in (
+            ("venv", None, f"`{social._paths.cli_hint('setup', '--upgrade', 'ytdlp')}`"),
+            ("venv", Path("pinned"), "GB_VENV_PATH"),
+            ("env", None, "GB_YTDLP_PATH"),
+            ("path", None, "PATH"),
+        ):
+            for category, stderr in failures:
+                with (
+                    self.subTest(source=source, venv=venv, stderr=stderr[-60:]),
+                    patch.object(social, "ytdlp_in_use", return_value=(Path("yt-dlp"), source)),
+                    patch.object(social, "venv_override", return_value=venv),
+                    patch.object(social.shutil, "which", return_value="node"),
+                ):
+                    found, message = self._classified(stderr)
+                    self.assertEqual(category, found)
+                    self.assertIn(expected, message)
+                    # The command only reaches the yt-dlp that `setup` installed.
+                    self.assertEqual(source == "venv" and venv is None, update in message)
+                    self.assertNotRegex(message, r"\x1b|yt-dlp -U|NChallengeInput|at new")
+
+    def test_without_a_javascript_runtime_the_way_out_is_to_install_one(self):
+        with patch.object(social.shutil, "which", return_value=None):
+            _category, message = self._classified(PUZZLE_STACK + "ERROR: Requested format is not available")
+        self.assertIn("install Node.js 22 or newer", message)
+        self.assertNotIn("--upgrade", message)
+
+    def test_a_broken_pin_does_not_hide_the_failure(self):
+        with patch.object(social, "ytdlp_in_use", side_effect=ValueError("GB_YTDLP_PATH")):
+            self.assertIn("HTTP 403", self._classified("HTTP error 403 Forbidden")[1])
 
     def test_stderr_tail_is_appended_and_redacted(self):
         stderr = "\n".join([f"line {i}" for i in range(10)] + ["https://secret.example/token=abc"])
@@ -544,6 +676,20 @@ class MultilineWarningsTests(unittest.TestCase):
         self.assertIn("nsig extraction failed", warnings[0])
         self.assertIn("throttling for some formats", warnings[0])
         self.assertIn("second issue", warnings[1])
+
+    def test_the_javascript_stack_becomes_one_short_warning_with_the_way_out(self):
+        stderr = f"WARNING: first\n{PUZZLE_STACK}WARNING: \x1b[33mlast\x1b[0m. {COOKIES}\nWARNING: {COOKIES}\n"
+        with (
+            patch.object(social, "ytdlp_in_use", return_value=(Path("yt-dlp"), "venv")),
+            patch.object(social, "venv_override", return_value=None),
+            patch.object(social.shutil, "which", return_value="node"),
+        ):
+            warnings = social._extract_warnings(stderr)
+        self.assertEqual(["WARNING: first", "WARNING: last."], [warnings[0], warnings[2]])
+        self.assertEqual(3, len(warnings), "a warning that is only advice to pass cookies does not come out")
+        self.assertIn("setup --upgrade ytdlp", warnings[1])
+        self.assertLess(len(warnings[1]), 300)
+        self.assertNotIn("\x1b", "".join(warnings))
 
     def test_extract_warnings_keeps_all_lines(self):
         stderr = "WARNING: first issue\nsome noise\nWARNING: second issue\nWARNING: third issue"

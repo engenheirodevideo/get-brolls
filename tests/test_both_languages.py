@@ -202,6 +202,9 @@ SOCIAL_FAILURES = (
     ("HTTP Error 429: Too Many Requests", "rate_limit", "http_429"),
     ("Your IP address is blocked from accessing this post", "access_refused", "ip_block"),
     ("ERROR: login required", "access_refused", "login"),
+    ("ERROR: redirected to the login page. You have exceeded the rate-limit", "access_refused", "login"),
+    ("HTTP error 403 Forbidden", "access_refused", "http_403"),
+    ("WARNING: n challenge solving failed\nERROR: no formats", None, "other"),
     ("not available in your country", None, "other"),
     ("requested format is not available", None, "other"),
     ("Unsupported URL", None, "other"),
@@ -231,6 +234,15 @@ NEW_SOCIAL_MESSAGES = (
     ("the page asks for a signed-in session", "access_refused", "login"),
     (
         "The source requires a signed-in session. Use the authorized browser, following the guide for this platform.",
+        "access_refused",
+        "login",
+    ),
+    (
+        (
+            "The source requires a signed-in session, and getbrolls stops there. What you can do by hand: open the "
+            "post in your own browser to see if it still exists; bring your own copy of it with `resolve --file FILE "
+            "--source-url URL --creator NAME`; or choose another post or another source."
+        ),
         "access_refused",
         "login",
     ),

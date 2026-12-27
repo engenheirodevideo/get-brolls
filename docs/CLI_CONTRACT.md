@@ -399,7 +399,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `SOURCE_INDEX_UNREADABLE` | The index of private sources was unreadable and was treated as empty. |
 | `EMBEDDED_PLAYER_DECOY_POSSIBLE` | `resolve` of a page with an embedded player: the player script shows a sign of anti-download protection, which serves an alternative video to whoever downloads. The candidate was recorded, and the preview must be compared with the video on the page before you approve. |
 | `EMBEDDED_PLAYER_GUESSED` | `resolve` of a page with an embedded player: the player script was found only by its file name, with no player element on the page and no `/players/<id>/` folder in the path. The link may be an example link from a player library, and the preview must be compared with the video on the page before you approve. |
-| `YTDLP_WARNING` | A warning passed on from yt-dlp. |
+| `YTDLP_WARNING` | A warning passed on from yt-dlp, without its advice to pass cookies or a password. When yt-dlp cannot run YouTube's player code, one short warning takes the place of its JavaScript stack and names the command that updates yt-dlp. |
 
 `analysis --action check` also returns its own list of `problems`, each with a
 `code` (`MEDIA_ID_MISMATCH`, `MISSING_FILE`, `ORPHAN_MEDIA`,
