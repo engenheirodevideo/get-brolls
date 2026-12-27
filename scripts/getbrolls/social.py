@@ -510,6 +510,35 @@ def relevant_langs(data, langs):
     return listed[:MAX_SUBTITLE_LANGS], len(every)
 
 
+def page_creator(data):
+    """Who posted, `{name, handle, url}`, from the metadata of yt-dlp; what the page does not say is `None`.
+
+    YouTube gives the `@handle` in `uploader_id`. There, TikTok and Instagram give the number of the account: the
+    handle is the `uploader` of TikTok and the `channel` of Instagram, which comes without an address."""
+    source = str(data.get("extractor_key") or data.get("extractor") or "").lower()
+    url = data.get("uploader_url") or data.get("channel_url")
+    handle = str(data.get("uploader_id") or data.get("channel_id") or "")
+    if handle.isdigit():
+        account = str(data.get("channel" if source.startswith("instagram") else "uploader") or "")
+        handle = f"@{account}" if re.fullmatch(r"[\w.-]+", account) else ""
+        if handle and source.startswith("instagram"):
+            url = url or f"https://www.instagram.com/{account}/"
+    name = data.get("uploader") or data.get("channel")
+    return {"name": str(name) if name else None, "handle": handle or None, "url": public_url(url)}
+
+
+def _sound_only(data):
+    """The page has media and none of it has a picture: a photo post of TikTok gives only its music."""
+    formats = [v for v in data.get("formats") or [] if isinstance(v, dict)]
+    return any(v.get("acodec") not in (None, "none") for v in formats) and all(
+        v.get("vcodec") == "none" for v in formats
+    )
+
+
+# A post without a picture: `resolve` warns, `preview` refuses.
+SOUND_ONLY = "This post has only sound, without a video track, so there is nothing to preview or cut."
+
+
 def metadata(url):
     """Title, creator and duration of the page, in a single request and without downloading media.
 
@@ -534,14 +563,16 @@ def metadata(url):
     if not isinstance(data, dict):
         record_warning("YTDLP_WARNING", "no metadata came from this page: yt-dlp returned metadata that is not valid.")
         return {}
+    # Without the player code, yt-dlp may list only part of the formats: that says nothing about the post.
+    if _sound_only(data) and _puzzle_text() not in warnings:
+        record_warning("POST_WITHOUT_VIDEO", f"{SOUND_ONLY} Choose another post.")
     duration = data.get("duration")
-    # TikTok's `uploader_id` already comes as `@handle`; YouTube's is the id of the channel.
-    handle = data.get("uploader_id") or data.get("channel_id")
+    creator = page_creator(data)
     return {
         "title": data.get("title") or data.get("fulltitle") or None,
-        "creator": data.get("uploader") or data.get("channel") or None,
-        "handle": str(handle) if handle else None,
-        "creator_url": data.get("uploader_url") or data.get("channel_url") or None,
+        "creator": creator["name"],
+        "handle": creator["handle"],
+        "creator_url": creator["url"],
         "duration_s": float(duration) if isinstance(duration, (int, float)) else None,
     }
 
@@ -776,8 +807,21 @@ def cut_local(source, output, start, end):
     media_run(["ffmpeg", "-v", "error", *_local_input(output), "-f", "null", "-"], op="decode_check")
 
 
-def download_segment(url, target, start, end, referer=None):
+def _written_metadata(folder):
+    """The metadata that yt-dlp wrote next to the video (`--write-info-json`); empty when it cannot be read."""
+    for path in sorted(Path(folder).glob("*.info.json")):
+        with contextlib.suppress(OSError, ValueError):
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(data, dict):
+                return data
+    return {}
+
+
+def download_segment(url, target, start, end, referer=None, *, creator=None):  # noqa: PLR0913  # pylint: disable=too-many-arguments
     """Download `[start, end]` of a social page to `target` (without overwriting).
+
+    `creator`, an empty dictionary, receives what the page says about who posted (`page_creator`), read in the same
+    visit as the video.
 
     The delivered duration is not checked here: the caller (`acquisition`) applies the same
     range rule as for the other sources, including the `tolerant` of the scan."""
@@ -785,6 +829,8 @@ def download_segment(url, target, start, end, referer=None):
 
     # Only recognized social pages, never a user-provided command or arbitrary URL.
     via = _referer_args(referer)
+    if creator is not None:
+        via += ["--write-info-json", "--no-write-playlist-metafiles"]
     source, open_web = _ytdlp_target(url)
     if not all(math.isfinite(v) for v in (start, end)) or start < 0 or end <= start:
         raise ProviderError("The range is not valid for a social download.")
@@ -803,6 +849,8 @@ def download_segment(url, target, start, end, referer=None):
             )
         for w in warnings:
             record_warning("YTDLP_WARNING", w)
+        if creator is not None:
+            creator.update(page_creator(_written_metadata(folder)))
         if open_web:
             cut_local(fetched, output, start, end)
         else:

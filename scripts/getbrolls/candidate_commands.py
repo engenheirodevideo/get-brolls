@@ -4,7 +4,7 @@ import logging
 
 from . import logs
 from .config import CAP_EPSILON
-from .fetch_commands import _apply_fetch, preview_files, reference_poster
+from .fetch_commands import _apply_fetch, preview_files, reference_poster, warn_missing_creator
 from .inspect_commands import _validate_scan_flags, scan_candidate
 from .models import approve, empty_output, now, pending_approval, set_segment, signature
 from .rendering import render
@@ -426,6 +426,7 @@ def _apply_permit(c, args, rules):
         evidence, permit_route, permit_preset_name = _permit_via_evidence(c, args)
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"].append(evidence)
+    warn_missing_creator(c)
     return permit_route, permit_preset_name
 
 
@@ -478,6 +479,7 @@ def _apply_preview(c, args, ledger, config):
         c.pop("review", None)
         c["state"] = "awaiting_approval" if c.get("local_path") else "reference_only"
         approval_invalidated = True
+    warn_missing_creator(c)
     return preview_mode, approval_invalidated
 
 

@@ -105,7 +105,7 @@ class IntervalCacheIndexTests(unittest.TestCase):
             ledger = Ledger(project)
             c = self._candidate()
 
-            def fake_download_segment(url, target, start, end):
+            def fake_download_segment(url, target, start, end, *, creator=None):
                 Path(target).write_bytes(b"fake-video-bytes")
                 return target
 
@@ -144,7 +144,7 @@ class IntervalCacheIndexTests(unittest.TestCase):
             ledger = Ledger(project)
             c = self._candidate()
 
-            def fake_download_segment(url, target, start, end):
+            def fake_download_segment(url, target, start, end, *, creator=None):
                 Path(target).write_bytes(f"bytes-{start}-{end}".encode())
                 return target
 

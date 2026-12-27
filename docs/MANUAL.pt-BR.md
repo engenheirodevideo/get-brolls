@@ -210,6 +210,9 @@ getbrolls search --provider nasa --query "Sua busca" --intent illustrative --med
 #   link direto .m3u8/.mp4 (fonte direct_stream) ou página com player embutido (embedded_player).
 getbrolls resolve --url "URL_PUBLICA" --project /caminho/meu-video
 
+# resolve --url --creator · você diz quem fez, quando a página não diz (ou diz de outro jeito).
+getbrolls resolve --url "URL_PUBLICA" --creator "Autor" --project /caminho/meu-video
+
 # resolve --referer · no link direto, manda junto a página de origem do vídeo.
 getbrolls resolve --url "https://cdn.videos.example/lesson/master.m3u8" --referer "https://page.example/lesson" --project /caminho/meu-video
 

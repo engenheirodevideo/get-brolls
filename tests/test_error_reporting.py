@@ -56,7 +56,7 @@ COOKIES = (
 PUZZLE_STACK = (
     'WARNING: [youtube] [jsc] Error solving n challenge request using "deno" provider: Error running deno process '
     "(returncode: 1): \x1b[0m\x1b[1m\x1b[31merror\x1b[0m: Uncaught (in promise) TypeError: a.add is not a function\n"
-    "    at new \x1b[0m\x1b[1m\x1b[3mlC\x1b[0m (eval at <anonymous> (file:///private/tmp/work/$deno$stdin.js:58:6268)\n"
+    "    at new \x1b[0m\x1b[1m\x1b[3mlC\x1b[0m (eval at <anonymous> (file:///private/var/work/$deno$stdin.js:58:6268)\n"
     "         input = NChallengeInput(player_url='https://example.org/base.js', challenges=['rfFpOaK1fRVRiE6A'])\n"
     "         Please report this issue on  https://example.org/issues , filling out the appropriate issue template. "
     "Confirm you are on the latest version using  yt-dlp -U\n"
@@ -167,7 +167,7 @@ class SocialErrorClassificationTests(unittest.TestCase):
     def test_a_word_in_a_path_or_in_a_server_error_does_not_make_the_video_private(self):
         for stderr, expected in (
             ("    at (file:///private/var/x.js:1:2)\nHTTP error 403 Forbidden", "forbidden"),
-            ("ERROR: unable to write /private/tmp/x: No space left on device", "unknown"),
+            ("ERROR: unable to write /private/var/x: No space left on device", "unknown"),
             ("ERROR: unable to download the page: HTTP Error 503: Service Unavailable", "unknown"),
             ("ERROR: This video is unavailable", "unavailable"),
             ("ERROR: Video not available, status code 10204", "unavailable"),

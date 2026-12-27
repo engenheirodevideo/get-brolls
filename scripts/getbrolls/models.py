@@ -89,6 +89,11 @@ def id_stem(candidate_id):
     return hashlib.sha256(candidate_id.encode()).hexdigest()[:16]
 
 
+def undecided(c):
+    """Nobody approved, rejected or commented on this item: what the approval signs may still change."""
+    return c["approval"].get("status") == "pending" and not c.get("review")
+
+
 def empty_output():
     """Shape shared by every path that stops a manifest item pointing at a clip:
     `invalidate_approval` here, and the rejection paths in candidate_commands.py/review.py."""

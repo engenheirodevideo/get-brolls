@@ -17,8 +17,8 @@ from ._paths import quote_arg, strict_is_file
 from .errors import PrerequisiteError
 from .http import DOWNLOAD_MAX_BYTES
 from .ledger import digest
-from .media import probe
-from .models import id_stem, now
+from .media import NO_VIDEO, probe
+from .models import id_stem, now, undecided
 from .runtime import ACTIVE, force_rmtree, record_warning
 from .sdk import schemas
 
@@ -699,6 +699,14 @@ def _reused_for_range(cache, candidate, start, end):
     return True
 
 
+def _creator_wanted(candidate):
+    """The download may also tell who posted: `resolve` did not read it (Instagram) or the page did not answer it.
+
+    The approval signs the name, so it never enters an item that already has a decision."""
+    unnamed = candidate["provider"] in ("instagram", "tiktok", "youtube") and not candidate["creator"].get("name")
+    return unnamed and undecided(candidate)
+
+
 def _acquire(candidate, target, span, route_stack, source):
     """Bring the file of the source to `target`; return `(path, extension, start)`.
 
@@ -709,8 +717,11 @@ def _acquire(candidate, target, span, route_stack, source):
 
         # Only a candidate that came from a page (embedded player) carries a referer; the others call as always.
         referer = candidate["acquisition"].get("referer")
-        via = {"referer": referer} if referer else {}
+        via: dict = {"referer": referer} if referer else {}
+        if _creator_wanted(candidate):
+            via["creator"] = {}
         download_segment(candidate["source_url"], target, span[0], span[1], **via)
+        candidate["creator"].update({field: said for field, said in via.get("creator", {}).items() if said})
         return target, ".mp4", span[0]
     if method == "https":
         from .http import download_rendition
@@ -737,6 +748,19 @@ def _refuse_a_longer_segment(info, span):
         raise ProviderError("The downloaded video does not match the requested range.")
 
 
+def _probe_acquired(candidate, target):
+    """`probe(target)`; a post that has only sound says so, and what to do about it."""
+    try:
+        return probe(target)
+    except ValueError as error:
+        if str(error) != NO_VIDEO or candidate["acquisition"].get("method") != "yt-dlp":
+            raise
+        from .http import ProviderError
+        from .social import SOUND_ONLY
+
+        raise ProviderError(f"{SOUND_ONLY} Choose another post for this shot.") from None
+
+
 def _acquire_into_cache(cache, candidate, span, tolerant, source):
     """Bring the file of the source and keep it in the cache; return `(final, sha, start, probe)`.
 
@@ -746,7 +770,7 @@ def _acquire_into_cache(cache, candidate, span, tolerant, source):
     longer segment shifts nothing."""
     with effects.temp_dir(folder=cache) as work, contextlib.ExitStack() as route_stack:
         target, suffix, offset = _acquire(candidate, Path(work) / "source.mp4", span, route_stack, source)
-        info = probe(target)
+        info = _probe_acquired(candidate, target)
         if span[1] - offset > info["duration_s"] + 0.1 and not tolerant:
             raise ValueError("The original does not contain the requested range.")
         if not tolerant and candidate["acquisition"].get("method") == "yt-dlp":

@@ -690,7 +690,7 @@ def _add_resolve_args(p, name):
     p.add_argument("--title", help="Title of the asset/news story")
     p.add_argument("--captured-at", help="Capture date, ISO 8601")
     p.add_argument("--source-url", help="Original public URL of the local file")
-    p.add_argument("--creator", help="Creator given for the source")
+    p.add_argument("--creator", help="Name of who made it, when the source does not say it or you import a file")
     p.add_argument(
         "--referer",
         help="HTTPS page where the direct .m3u8/.mp4 link came from (goes to yt-dlp as the referer); only with --url",

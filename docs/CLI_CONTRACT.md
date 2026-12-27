@@ -362,6 +362,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
+| `CREATOR_MISSING` | `preview` or `permit` of footage from a source (or of a file imported with `--source-url`) that names no creator: the credits and `ORIGEM.md` will say "not provided". The message shows how to give the name. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |
 | `DELIVERY_FREEZE_FAILED` | The delivered file could not be made read-only. |
 | `DELIVERY_LINK_FAILED` | The files are intact, but `entrega/` could not be rebuilt. |
@@ -385,6 +386,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 | `PLUGIN_PATH_CHANGED` | A folder in `permissions.paths` does not match the one recorded in the pin and is ignored. |
 | `PLUGIN_SELECTION_BLOCKS` | `plugins --action install` installed and enabled the plugin, but the session selection (`plugins` in the profile or `GB_PLUGINS`) keeps it off. |
 | `PLUGIN_PIN_OUTDATED` | The pin of a plugin comes from an old version; run `plugins --action enable` again. |
+| `POST_WITHOUT_VIDEO` | `resolve` of a post whose page lists only sound (a photo post with music, for example): the link is recorded, but there is nothing to preview or cut. |
 | `PREVIEW_LIMITATION` | The preview was generated with a limitation (only a still reference, for example), or `resolve --file` recorded an HDR file, whose colors the preview does not convert. |
 | `PROVIDER_ERROR` | A source failed and the command ended in an error. |
 | `PROVIDER_FAILED` | A source failed during the search; the others went on. |
