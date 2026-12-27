@@ -235,6 +235,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "badge/agent-Codex-412991?style=flat-square",
             "badge/agent-Gemini%20CLI-4285F4?style=flat-square&logo=googlegemini",
             "badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram",
+            "github/actions/workflow/status/engenheirodevideo/get-brolls/codeql.yml?branch=main",
         )
         for readme in (portuguese, english):
             header = readme.split("</div>", 1)[0]
@@ -266,17 +267,21 @@ class RepositoryDocumentationTests(unittest.TestCase):
         """Imagem de análise independente vem do próprio site que avaliou, logo abaixo dos badges do projeto."""
         portuguese = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         english = (ROOT / "README.md").read_text(encoding="utf-8")
-        official = (
-            "https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg",
-            "https://argusic.com/badge/get-brolls.svg",
+        official = [
+            "https://skills.sh/b/engenheirodevideo/get-brolls",
             "https://www.skillsdirectory.com/api/skills/engenheirodevideo-get-brolls-get-brolls/badge",
-        )
-        for readme, title in ((portuguese, "Análises independentes"), (english, "Independent analyses")):
+            "https://argusic.com/badge/get-brolls.svg",
+            "https://viralagent.si/badge/get-brolls/featured-light.svg",
+            "https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg",
+        ]
+        titles = ("Destaques e análises independentes", "Featured and independent analyses")
+        for readme, title in zip((portuguese, english), titles, strict=True):
             header = readme.split("</div>", 1)[0]
             own_badges, analyses = header.split(f"<strong>{title}</strong>", 1)
             self.assertIn("badge/Instagram-@engenheirodevideo", own_badges)
-            for image in official:
-                self.assertIn(f'<img src="{image}"', analyses)
+            block, _ = analyses.split("</p>", 1)
+            self.assertEqual(re.findall(r'<img src="([^"]+)"', block), official)
+            self.assertLess(block.index(official[-1]), block.index("https://dedupedai.com/best/content"))
 
     def test_the_old_english_readme_address_leads_to_the_main_page(self):
         """Páginas já publicadas apontam para `README.en.md#getting-started`: endereço e âncora continuam valendo."""

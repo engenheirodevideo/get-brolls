@@ -19,6 +19,7 @@
     <img src="https://img.shields.io/badge/Playwright-browser-2EAD33?style=flat-square" alt="Playwright para fontes que pedem navegador">
     <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="Licença AGPL-3.0-only">
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Status dos testes">
+    <a href="https://github.com/engenheirodevideo/get-brolls/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/codeql.yml?branch=main&style=flat-square&label=CodeQL" alt="Status da análise de segurança CodeQL"></a>
     <img src="https://img.shields.io/badge/version-2.6.5-blue?style=flat-square" alt="Versão 2.6.5">
     <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
     <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
@@ -26,11 +27,13 @@
     <a href="https://www.instagram.com/engenheirodevideo/"><img src="https://img.shields.io/badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram do @engenheirodevideo"></a>
   </p>
   <p align="center">
-    <strong>Análises independentes</strong><br>
-    <a href="https://dedupedai.com/use-cases/engenheirodevideo-get-brolls/?utm_source=github&amp;utm_medium=badge&amp;utm_campaign=engenheirodevideo-get-brolls"><img src="https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg" alt="Use cases on Deduped" height="20"></a>
-    <a href="https://argusic.com/subject/get-brolls"><img src="https://argusic.com/badge/get-brolls.svg" alt="Tested by Argusic" height="20"></a>
-    <a href="https://www.skillsdirectory.com/skills/engenheirodevideo-get-brolls-get-brolls"><img src="https://www.skillsdirectory.com/api/skills/engenheirodevideo-get-brolls-get-brolls/badge" alt="Skills Directory security grade" height="20"></a>
-    <br><sub>9º de 33 na lista <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a> da Deduped, em dezembro de 2026.</sub>
+    <strong>Destaques e análises independentes</strong><br>
+    <a href="https://skills.sh/engenheirodevideo/get-brolls"><img src="https://skills.sh/b/engenheirodevideo/get-brolls" alt="Instalações no skills.sh" height="20" align="middle"></a>
+    <a href="https://www.skillsdirectory.com/skills/engenheirodevideo-get-brolls-get-brolls"><img src="https://www.skillsdirectory.com/api/skills/engenheirodevideo-get-brolls-get-brolls/badge" alt="Skills Directory security grade" height="20" align="middle"></a>
+    <a href="https://argusic.com/subject/get-brolls"><img src="https://argusic.com/badge/get-brolls.svg" alt="Tested by Argusic" height="20" align="middle"></a>
+    <a href="https://viralagent.si/agents/get-brolls/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://viralagent.si/badge/get-brolls/featured-dark.svg"><img src="https://viralagent.si/badge/get-brolls/featured-light.svg" alt="Destaque no Viral Agent" width="170" height="36" align="middle"></picture></a>
+    <a href="https://dedupedai.com/use-cases/engenheirodevideo-get-brolls/?utm_source=github&amp;utm_medium=badge&amp;utm_campaign=engenheirodevideo-get-brolls"><img src="https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg" alt="Use cases on Deduped" height="20" align="middle"></a>
+    <br><sub>9º de 33 na lista <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a> da Deduped, em dezembro de 2026.<br>100/100 no <a href="https://www.skillsdirectory.com/skills/engenheirodevideo-get-brolls-get-brolls">Skills Directory</a>, varredura de dezembro de 2026, e na <a href="https://argusic.com/subject/get-brolls">Argusic</a>, teste de novembro de 2026.</sub>
   </p>
   <p>
     <a href="https://engenheirodevideo.com.br/get-brolls/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=guia-visual"><img src="https://img.shields.io/badge/Abrir%20o%20guia%20visual-FF6A21?style=for-the-badge" alt="Abrir o guia visual" height="36"></a>
