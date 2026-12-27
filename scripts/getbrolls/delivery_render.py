@@ -1,11 +1,14 @@
 """`entrega/`: the text that `deliver` writes (the `ORIGEM.md` of each clip and `README.md`).
 
-It only builds text from the candidate and the delivery rows, without touching the disk (the
-`created` of a file already generated is the only read). `inert` and `evidence_line` neutralize the
+It only builds text from the candidate and the delivery rows, without touching the disk (a file already
+generated is only read, for its `created` and for its mark). The `fingerprint:` in the frontmatter is the mark: the
+sha256 of the text as it was written. While it matches, nobody changed the file, and `deliver` may write it again or
+delete it (`untouched`). `inert` and `evidence_line` neutralize the
 Markdown of a plugin: nothing from outside becomes an image, a link or emphasis. It is also where
 `rendering`, `sdk.exporters` and `sdk.resolvers` get these helpers, without depending on `delivery`.
 """
 
+import hashlib
 import re
 from datetime import date
 
@@ -25,6 +28,62 @@ EDIT_WARNING = (
     "copy a file before you change it. If you want to edit inside `entrega/`, run "
     "`deliver` with `GB_DELIVERY_COPY=1` to get independent copies."
 )
+
+
+# `type:` in the frontmatter of each text.
+ORIGIN_TYPE = "delivery-origin"
+INDEX_TYPE = "delivery-index"
+# What the text of 2.4 to 2.6.5, which has no mark, looks like: only these lines, in this order. A line that somebody
+# added, removed or moved shows; a word changed inside a value does not.
+_OLD_HEAD = r"---\ntype: {}\nstatus: current\ncreated: .*\nupdated: .*\ntags: \[get-brolls, entrega\]\n---\n\n"
+_OLD_LABELS = (
+    "Arquivo", "Candidato", "Título na fonte", "Fonte", "Autor", "Trecho usado", "Direitos", "Licença",
+    "Licença URL", "Evidência", "Aprovado por", "sha256 do arquivo coletado", "Original canônico",
+)  # fmt: skip
+_OLD_TEXTS = {
+    ORIGIN_TYPE: re.compile(
+        _OLD_HEAD.format(ORIGIN_TYPE)
+        + r"# Origem de .*\n\n"
+        + "".join(rf"- {label}: .*\n" for label in _OLD_LABELS)
+        + r"\n\*\*.*\n\nEste arquivo é gerado por `deliver`\..*\n"
+    ),
+    INDEX_TYPE: re.compile(
+        _OLD_HEAD.format(INDEX_TYPE)
+        + r"# Seus trechos\n\n.*\n\n\*\*.*\n\n(?:\|.*\n)+"
+        + r"(?:\n## Conflitos\n(?:\n|Estes trechos .*\n|- `.*\n)+)?"
+        + r"\n## Próximo passo\n\n(?:.+\n)+"
+    ),
+}
+_MARK = "fingerprint: "
+
+
+def _fingerprint(text):
+    """sha256 of the text without the lines of the frontmatter that change on their own: the dates and the mark."""
+    head, sep, body = text.partition("\n---\n")
+    lines = [line for line in head.split("\n") if not line.startswith(("created: ", "updated: ", _MARK))]
+    return hashlib.sha256(("\n".join(lines) + sep + body).encode("utf-8")).hexdigest()
+
+
+def _marked(lines):
+    """The whole text, with its mark as the last line of the frontmatter."""
+    text = "\n".join(lines)
+    return text.replace("\n---\n", f"\n{_MARK}{_fingerprint(text)}\n---\n", 1)
+
+
+def untouched(path, kind):
+    """Is `path` still the text that `deliver` wrote there? A link, a folder and a file that cannot be read are not."""
+    try:
+        # lenient: link test; a file that cannot be read is not proved to be ours, and it is kept
+        if path.is_symlink():
+            return False
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False
+    head = text.partition("\n---\n")[0].split("\n")
+    mark = next((line.removeprefix(_MARK) for line in head if line.startswith(_MARK)), None)
+    if mark is None:
+        return bool(_OLD_TEXTS[kind].fullmatch(text))
+    return f"type: {kind}" in head and mark.strip() == _fingerprint(text)
 
 
 def _frontmatter(kind, created, tags):
@@ -47,7 +106,7 @@ def created_in(path):
         for line in path.read_text(encoding="utf-8").splitlines()[:8]:
             if line.startswith("created:"):
                 return line.split(":", 1)[1].strip()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         pass
     return None
 
@@ -175,7 +234,7 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
     rights = c.get("rights") or {}
     approval = c.get("approval") or {}
     plugin = plugin_label(c)
-    lines = _frontmatter("delivery-origin", created, ["get-brolls", "entrega"])
+    lines = _frontmatter(ORIGIN_TYPE, created, ["get-brolls", "entrega"])
     # Every value that comes from the candidate goes through `one_line`: a title/license/evidence
     # with a line break (a plugin, or a ledger edited by hand) never forges another
     # "- Rights:"/"- Approved by:" line in this record. Normal text comes out identical.
@@ -207,7 +266,7 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
         ),
         "",
     ]
-    return "\n".join(lines)
+    return _marked(lines)
 
 
 # In a mixed delivery (some links, some copies), neither global note is true: one
@@ -239,7 +298,7 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
     if mixed:
         columns.append("edit")
         headers.append("Editing")
-    lines = _frontmatter("delivery-index", created, ["get-brolls", "entrega"])
+    lines = _frontmatter(INDEX_TYPE, created, ["get-brolls", "entrega"])
     lines += [
         "# Your clips",
         "",
@@ -287,4 +346,4 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
             lines += [*([""] if edited else []), "These clips were left out for the reason given on each line:", ""]
             lines += [f"- `{path}`: {note}" for path, note in other]
     lines += ["", "## Next step", "", for_human or "Nothing pending here.", ""]
-    return "\n".join(lines)
+    return _marked(lines)

@@ -5,12 +5,12 @@ import logging
 import time
 from pathlib import Path
 
-from . import _paths, effects, labels, layout, logs
+from . import _paths, delivery_sweep, effects, labels, layout, logs
 from .acquisition import candidate_arg
 from .errors import PrerequisiteError
 from .ledger import digest
 from .media import cut, probe, run
-from .models import id_stem, now, require_fetch, undecided
+from .models import cut_source, id_stem, now, require_fetch, undecided
 from .previewing import original_digest
 from .rendering import render
 from .runtime import record_warning
@@ -49,33 +49,35 @@ def _changed_clips(ledger, c):
     """Files that have the name of the clip of `c` and are not that clip: a new `fetch` moves them aside.
 
     `verify` found them changed, or a rejection took the clip out of the record and they are not it
-    (`_rejected_clip_back`). Empty while the record still says `verified` (only `verify` reports a change), and
-    when a copy has the recorded sha256 (the person put the file back): then the clip is there, and `fetch`
-    refuses as always.
+    (`_rejected_clip_back`). While the record still says `verified` (only `verify` reports a change), and
+    when a copy has the recorded sha256 (the person put the file back), the clip is there and `fetch`
+    refuses as always: only a link to a file that is gone moves aside then, because the clip is missing.
     """
     output, project = c["output"], ledger.root.parent
     if not output["path"]:
         return [path for _, path in _clips_of_the_range(project, c)]
+    found = layout.clip_copies(project, output["path"], broken_links=True)
     if output["verified"] or layout.clip_state(project, output) != "changed":
-        return []
-    return layout.clip_copies(project, output["path"])
+        return [path for path in found if not _paths.strict_exists(path)]
+    return found
 
 
 def _clips_of_the_range(project, c):
     """The files with the name that the clip of this range has, as (logical path, file), in every clip folder."""
     suffix = ".*" if c.get("media", {}).get("kind") == "image" else ".mp4"
     names = layout.existing_clips(project, id_stem(c["id"]) + f"-r{c['segment']['revision']}" + suffix)
-    return [(rel, path) for rel in names for path in layout.clip_copies(project, rel)]
+    return [(rel, path) for rel in names for path in layout.clip_copies(project, rel, broken_links=True)]
 
 
 def _rejected_clip_back(ledger, c):
     """Put back in the record the clip that a rejection took out of it; say whether it is there again.
 
     The person approved the same range again, so neither the source nor its license is used again. Only a file with
-    the recorded sha256 counts: any other one with that name is moved aside when the new clip is ready.
+    the recorded sha256 counts, cut from the file that the person approved now (a source may give another video under
+    the same address): any other one with that name is moved aside when the new clip is ready.
     """
     sha256 = c["output"]["sha256"]
-    if c["output"]["path"] or not sha256:
+    if c["output"]["path"] or not sha256 or c["output"].get("cut_from") != cut_source(c):
         return False
     for rel, path in _clips_of_the_range(ledger.root.parent, c):
         if _paths.strict_is_file(path) and digest(path) == sha256:
@@ -87,11 +89,7 @@ def _rejected_clip_back(ledger, c):
 
 def _set_aside(project, path):
     """Rename a file that has the name of a clip and is not it to `<name>-changed[-N].<ext>`, in the same folder."""
-    number, kept = 1, path.with_name(f"{path.stem}-changed{path.suffix}")
-    while _paths.strict_lexists(kept):
-        number += 1
-        kept = path.with_name(f"{path.stem}-changed-{number}{path.suffix}")
-    effects.rename(path, kept)
+    kept = effects.move_aside(path)
     record_warning(
         "CLIP_KEPT_ASIDE",
         f"`{layout.clip_label(project, path)}` is not the clip that was collected (it may be your edit), so it was "
@@ -113,10 +111,12 @@ def _delivered_copy(ledger, c, changed):
         return None
     if not changed and layout.clip_state(ledger.root.parent, c["output"], compare=False) != "missing":
         return None
-    delivered = (c.get("delivery") or {}).get("path")
-    if not isinstance(delivered, str) or not delivered:
+    delivered = delivery_sweep.delivered_name(c)
+    root = ledger.root.parent / delivery_sweep.DELIVERY_DIR
+    # Behind a folder turned into a link, the file is not in the delivery.
+    if delivered is None or not delivery_sweep.confined(root / delivered, root):
         return None
-    path = ledger.root.parent / delivered
+    path = root / delivered
     try:
         return path if _paths.strict_is_file(path) and digest(path) == c["output"]["sha256"] else None
     # A delivered file that cannot be read is not offered: the clip is collected from its source.

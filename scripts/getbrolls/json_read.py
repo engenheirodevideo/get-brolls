@@ -115,15 +115,16 @@ def _refusal(value: object, limit: int, *, lone_surrogates: bool = False) -> str
 def loads(
     raw: bytes, *, max_bytes: int | None = None, max_depth: int = MAX_DEPTH, allow_lone_surrogates: bool = False
 ) -> object:
-    """Decode `raw` (strict UTF-8) within the limits; any failure is a `JsonReadError`.
+    """Decode `raw` (strict UTF-8, with or without a BOM) within the limits; any failure is a `JsonReadError`.
 
+    A Windows editor adds the BOM to a file that a person opened and saved: it says nothing about the data.
     `allow_lone_surrogates` accepts lone `\\udcXX` escapes: only for code that writes them on purpose
     (the marker, which serializes a POSIX path with bytes outside UTF-8); the other files refuse them."""
     limit = MAX_BYTES if max_bytes is None else max_bytes
     if len(raw) > limit:
         raise JsonReadError("too_large")
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise JsonReadError("encoding") from None
     try:

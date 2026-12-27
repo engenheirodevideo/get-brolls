@@ -511,10 +511,9 @@ def _load_json(folder_name, path):
     if path.stat().st_size > MANIFEST_MAX_BYTES:
         _fail(folder_name, f"{MANIFEST_NAME} is over the limit of {MANIFEST_MAX_BYTES // 1024} KB.")
     data = path.read_bytes()[: MANIFEST_MAX_BYTES + 1]
-    if data.startswith(b"\xef\xbb\xbf"):
-        _fail(folder_name, f"{MANIFEST_NAME} starts with a BOM; save the file as UTF-8 without a BOM.")
     try:
-        return json.loads(data.decode("utf-8"), object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+        # With or without the BOM of a Windows editor; the trust in the plugin counts every byte of the file.
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
     except _ConstantError as exc:
         _fail(folder_name, f"{MANIFEST_NAME} has {exc.args[0]}, which is not valid JSON.")
     except _RepeatedKeyError as exc:

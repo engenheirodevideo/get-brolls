@@ -84,6 +84,13 @@ def strict_lexists(path):
     return _stat_or_none(path, follow_symlinks=False) is not None
 
 
+def plain_name(text) -> bool:
+    """Is `text` the name of one file or folder, on every system: no separator, no drive, no way out of its folder?
+
+    For a name that a file of the project gives: the project may have been written on another system."""
+    return isinstance(text, str) and text not in ("", ".", "..") and not any(mark in text for mark in "/\\:\0")
+
+
 def _lexical(path) -> Path:
     """`path` absolute, with `.` and `..` collapsed by text (never by following links)."""
     return Path(os.path.normpath(Path(path).absolute()))

@@ -6,7 +6,15 @@ from . import logs
 from .config import CAP_EPSILON
 from .fetch_commands import _apply_fetch, preview_files, reference_poster, warn_missing_creator
 from .inspect_commands import _validate_scan_flags, scan_candidate
-from .models import approve, reject, set_segment, signature, withdraw_decision
+from .models import (
+    approve,
+    cut_source,
+    empty_output,
+    reject,
+    set_segment,
+    signature,
+    withdraw_decision,
+)
 from .rendering import render
 from .review import approval_gate
 from .runtime import record_warning
@@ -409,9 +417,19 @@ def _reference_note(c):
     return f"Still reference only: for the moving preview, run `{command} {span}`."
 
 
+def _forget_clip_of_another_file(c, cut_before):
+    """The working file changed (a source gave other bytes for the same range): the collected clip is not of it.
+
+    The clip stays on disk under its own revision; the next `fetch` cuts the new file as the next revision.
+    """
+    if c["output"].get("sha256") and cut_source(c) != cut_before:
+        c["output"] = empty_output()
+        c["segment"]["revision"] += 1
+
+
 def _apply_preview(c, args, ledger, config):
     """Apply `preview`: generate the media (or reference), update the state, return (mode, approval_invalidated)."""
-    context_before = signature(c)
+    context_before, cut_before = signature(c), cut_source(c)
     if not args.reference_only and c["provider"] != "local" and c.get("media", {}).get("kind") == "image":
         # Remote photo (NASA, Commons): no range and no limit in seconds. The preview
         # is the poster of the photo itself, downloaded once to the private cache.
@@ -430,6 +448,7 @@ def _apply_preview(c, args, ledger, config):
         from .acquisition import prepare_source
 
         prepare_source(ledger, c, args.start, args.end)
+    _forget_clip_of_another_file(c, cut_before)
     if c.get("local_path") and not args.reference_only:
         from .previewing import prepare_preview
 

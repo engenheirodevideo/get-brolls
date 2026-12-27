@@ -154,7 +154,7 @@ def load_registry() -> dict:
     try:
         if path.stat().st_size > _REGISTRY_MAX:
             raise _invalid_registry(path, "the file is too large")
-        data = json.loads(path.read_bytes().decode("utf-8"))
+        data = json.loads(path.read_bytes().decode("utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         raise _invalid_registry(path, "it is not readable JSON") from None
     if not isinstance(data, dict):

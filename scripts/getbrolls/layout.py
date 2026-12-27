@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import effects, labels, logs, renamed, versioning
-from ._paths import strict_exists, strict_is_dir, strict_is_file, strict_lexists
+from ._paths import plain_name, strict_exists, strict_is_dir, strict_is_file, strict_lexists
 from .models import now
 from .roteiro_frontmatter import SLUG_MAX, SLUG_RE
 from .sdk import files, schemas
@@ -161,7 +161,7 @@ def load_project(project):
     if not strict_exists(path):
         return None
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")  # with or without the BOM of a Windows editor
     except UnicodeDecodeError:
         raise ValueError(f"{PROJECT_FILE} is not in UTF-8.") from None
     try:
@@ -441,15 +441,11 @@ def clip_roots(project):
 
 
 def _clip_tail(rel):
-    if (
-        not isinstance(rel, str)
-        or not rel.startswith(CLIPS_PREFIX)
-        or rel == CLIPS_PREFIX
-        or "\\" in rel
-        or ".." in Path(rel).parts
-    ):
-        raise ValueError(f"The clip path {rel!r} is not valid: it must be clips/<file>, with no .. and no backslash.")
-    return rel[len(CLIPS_PREFIX) :]
+    """The file name of `rel` (`clips/<file>`): one plain name, so the file is always inside a clip folder."""
+    tail = rel.removeprefix(CLIPS_PREFIX) if isinstance(rel, str) and rel.startswith(CLIPS_PREFIX) else ""
+    if not plain_name(tail):
+        raise ValueError(f"The clip path {rel!r} is not valid: it must be clips/<file>, one file name with no folder.")
+    return tail
 
 
 def staged_clip(final):
@@ -523,6 +519,15 @@ def clip_file(project, rel, *, for_write=False, sha256=None):
     raise logs.refusal(_log, "clip_conflict", conflict, copies=len(found), sha_known=bool(sha256))
 
 
+def is_linked_file(path):
+    """Is `path` a link in the place of a file of the project? What goes to the client or to the editor never is.
+
+    A link may lead to any file of this computer. The folder of the clips may be a link to another disk.
+    """
+    # lenient: link refusal: whoever asks opens the file afterwards, and that raises if it is locked
+    return path.is_symlink()
+
+
 def output_file(project, rel, *, sha256=None):
     """File of a logical path of the manifest (relative to `brolls/`); `clips/` goes through `clip_file`."""
     if isinstance(rel, str) and rel.startswith(CLIPS_PREFIX):
@@ -541,10 +546,12 @@ def clip_shown(project, rel):
         return clip_label(project, next(iter(clip_copies(project, rel)), clip_roots(project)[0] / _clip_tail(rel)))
 
 
-def clip_copies(project, rel):
-    """The files of the logical clip `rel` that are on disk, one for each clip folder that has it."""
-    tail = _clip_tail(rel)
-    return [root / tail for root in clip_roots(project) if strict_exists(root / tail)]
+def clip_copies(project, rel, *, broken_links=False):
+    """The files of the logical clip `rel` that are on disk, one for each clip folder that has it.
+
+    `broken_links`: also a link to a file that is gone, which is no copy of the clip but has its name."""
+    tail, there = _clip_tail(rel), strict_lexists if broken_links else strict_exists
+    return [root / tail for root in clip_roots(project) if there(root / tail)]
 
 
 def clip_state(project, output, *, compare=True):

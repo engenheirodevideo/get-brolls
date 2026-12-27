@@ -1,5 +1,6 @@
 """`inspect` and `preview --scan`: what the source says about itself, the candidate windows and the scan for ranges."""
 
+import copy
 import logging
 import re
 from pathlib import Path
@@ -431,6 +432,9 @@ def _scan_prepare_span(ledger, c, config, duration):
     if c["provider"] != "local":
         from .acquisition import prepare_source
 
+        # On a copy: the working file of the chosen range is part of what the approval signs, and a scan decides
+        # nothing. The private cache keeps the file, so a `preview` of a range of this video does not download it again.
+        c = copy.deepcopy(c)
         # `tolerant`: scanning the whole video cannot fail because the source delivered
         # a few seconds less than it announced.
         prepare_source(ledger, c, 0, span, tolerant=True, stage="scan")

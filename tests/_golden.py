@@ -8,8 +8,9 @@ variables of whoever runs it. The record of a case keeps argv, exit code, stdout
 it created, changed or deleted, and the lines it added to the logs and to the `.jsonl` diaries.
 
 The normalization replaces only what changes between runs or machines: folders, timestamps, the date
-of the run, uuids, the review epoch, milliseconds, the sha of the media that ffmpeg writes, the
-versions of Python and getbrolls, what the ffmpeg build can do and the stderr tail of a tool.
+of the run, uuids, the review epoch, milliseconds, the sha of the media that ffmpeg writes (and the
+mark of the `ORIGEM.md` that names it), the versions of Python and getbrolls, what the ffmpeg build
+can do and the stderr tail of a tool.
 Everything else counts byte for byte.
 Nothing here imports `getbrolls`: the same module records the checkout under test and the v2.5.0 tree.
 
@@ -90,6 +91,8 @@ _PY_VERSION = re.compile(r"(Python |\"python\":\s*\")\d+\.\d+\.\d+")
 _STDERR_TAIL = re.compile(r"(; stderr: )(?:[^\"\\]|\\.)*")
 # The review epoch is the sha of who approved and when: it changes in every run, like the timestamp.
 _EPOCH = re.compile(r'(reviewEpoch\\?"\s*:\s*\\?")([0-9a-f]{64})')
+# The mark of the texts of `entrega/`: the sha256 of a text that names the sha of a clip.
+_TEXT_MARK = re.compile(r"^(fingerprint: )[0-9a-f]{64}$", re.MULTILINE)
 _TRACEBACK = re.compile(r'("traceback":\s*)"(?:[^"\\]|\\.)*"')
 # Separator (`/`, `\` or `\\` escaped in JSON) + a part without a slash: the `\"` that closes the string stays.
 _TAIL = re.compile(r"(<(?:T|CODE)>)((?:(?:\\\\|\\|/)[^\"\s'\\/]+)+)")
@@ -216,6 +219,7 @@ class Normalizer:
         value = _UUID.sub(self.uuid_tag, value)
         value = _SESSION.sub(self.session_tag, value)
         value = _EPOCH.sub(self.epoch_tag, value)
+        value = _TEXT_MARK.sub(r"\1<MARK>", value)
         value = _TS.sub("<TS>", value)
         value = _STAMP.sub("<STAMP>", value)
         value = self.today.sub(TODAY, value)

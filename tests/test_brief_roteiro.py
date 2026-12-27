@@ -1,6 +1,7 @@
 """BRIEF.md in a project with ROTEIRO.md: empty beats are allowed and retired beats stay out of brief/deliver."""
 
 import copy
+import hashlib
 import json
 import shutil
 import subprocess
@@ -191,7 +192,8 @@ def fetched(source_id, title, shot):
                      "statement": "approved"}  # fmt: skip
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"] = ["Conditions checked on the source page"]
-    c["output"] = {"path": f"clips/{source_id}.mp4", "sha256": "a" * 64, "verified": True}
+    rel = f"clips/{source_id}.mp4"
+    c["output"] = {"path": rel, "sha256": hashlib.sha256(f"content of {rel}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     c["shot"] = shot
     c["id"] += ":shot:" + shot

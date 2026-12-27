@@ -69,6 +69,8 @@ class PluginDataTests(LoaderTestCase):
         self.assertEqual({}, api.config())
         (api.data_dir / "settings.json").write_text('{"folder": "/Volumes/NAS", "limit": 5}', encoding="utf-8")
         self.assertEqual({"folder": "/Volumes/NAS", "limit": 5}, api.config())
+        (api.data_dir / "settings.json").write_bytes(b'\xef\xbb\xbf{"limit": 6}')  # saved by Notepad, with a BOM
+        self.assertEqual({"limit": 6}, api.config())
 
     def test_invalid_settings_are_a_clear_error(self):
         api = self.api()

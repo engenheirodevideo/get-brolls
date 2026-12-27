@@ -125,7 +125,8 @@ class ClipThatLeavesTheBeatTests(DeliveryCase):
         delivery.build_delivery(self.tmp)
         self.assertEqual(self.expected("a", "b"), self.left_behind())
 
-    def test_notes_on_the_sheet_stay_and_the_origin_is_still_of_the_clip(self):
+    def test_notes_on_the_sheet_keep_the_clip_and_the_origin_that_are_next_to_it(self):
+        """The next clip does not come in beside the sheet of another shot: the earlier set stays, each file of it."""
         for env in ({}, COPIES):
             with self.subTest(env=env), patch.dict(os.environ, env):
                 self.setUp()
@@ -133,31 +134,36 @@ class ClipThatLeavesTheBeatTests(DeliveryCase):
                 sheet = self.folder() / "contact-sheet.jpg"
                 sheet.unlink()
                 sheet.write_bytes(b"NOTES OF THE PERSON")
+                before = self.expected("a", "b")
+                before[""] = (before[""][0], b"NOTES OF THE PERSON", before[""][2])
                 self.leaves("a")
-                message = self.refused()
-                self.assertIn("contact-sheet.jpg", message)
-                self.assertNotIn(".mp4", message)
-                wanted = self.expected("b")
-                self.assertEqual({"": (wanted[""][0], b"NOTES OF THE PERSON", "Title b")}, self.left_behind())
+                for _ in range(2):
+                    message = self.refused()
+                    self.assertIn("contact-sheet.jpg", message)
+                    self.assertNotIn(".mp4", message)
+                    self.assertEqual(before, self.left_behind())
                 table, conflicts = self.index().split("## Conflicts", 1)
-                self.assertIn(f"{self.folder().name}.mp4", table)
+                self.assertNotIn(f"{self.folder().name}.mp4", table)
                 self.assertIn(f"- `{self.folder().name}/contact-sheet.jpg`", conflicts)
                 self.assertNotIn(".mp4", conflicts)
                 sheet.rename(self.tmp / "my notes.jpg")
                 delivery.build_delivery(self.tmp)
-                self.assertEqual(wanted, self.left_behind())
+                self.assertEqual(self.expected("b"), self.left_behind())
 
-    def test_notes_on_a_sheet_that_leaves_the_plan_are_not_deleted(self):
+    def test_notes_on_a_sheet_that_leaves_the_plan_keep_its_clip_and_its_origin(self):
         with patch.dict(os.environ, COPIES):
             self.same_beat("a", "b")
             sheet = self.folder() / "contact-sheet-2.jpg"
             sheet.write_bytes(b"NOTES OF THE PERSON")
+            before = self.left_behind()
             self.leaves("b")
-            planned = delivery.build_delivery(self.tmp, dry_run=True)
-            report = delivery.build_delivery(self.tmp)
-            self.assertEqual(b"NOTES OF THE PERSON", sheet.read_bytes())
-            self.assertEqual([f"{self.folder().name}/contact-sheet-2.jpg"], report["kept"])
-            self.assertEqual((report["kept"], report["removed"]), (planned["kept"], planned["removed"]))
+            for _ in range(2):
+                message = self.refused()
+                self.assertIn("contact-sheet-2.jpg is no longer in the delivery plan", message)
+                self.assertEqual(before, self.left_behind())
+            sheet.rename(self.tmp / "my notes.jpg")  # what the message says to do
+            delivery.build_delivery(self.tmp)
+            self.assertEqual(self.expected("a"), self.left_behind())
 
 
 class DamagedOriginalTests(DeliveryCase):
@@ -243,12 +249,16 @@ class DamagedOriginalTests(DeliveryCase):
         media.write_bytes(b"the cut of the person")
         self.assertIn("it looks like your edit", self.refused())
 
-    def test_a_record_without_a_digest_says_nothing_about_the_original(self):
-        """An old or hand-written manifest: there is nothing to compare the original with."""
-        self.delivered_copy()
+    def test_a_record_without_a_digest_proves_nothing_and_stays_out(self):
+        """A manifest written by hand, or by somebody else: nothing shows that the file is the approved cut."""
+        media = self.delivered_copy()
+        kept = media.read_bytes()
         self.damage()
         _change_item(self.tmp, clip("a"), lambda c: c["output"].update(sha256=None))
-        self.assertIn("it looks like your edit", self.refused())
+        message = self.refused()
+        self.assertIn("has no sha256 in its record", message)
+        self.assertIn("run `verify` and then `fetch --candidate", message)
+        self.assertEqual(kept, media.read_bytes())
 
 
 class IndexTests(DeliveryCase):

@@ -75,7 +75,8 @@ folders that start with `.` or `_` are ignored.
 Fields of `getbrolls-plugin.json` (the published format is
 [`schemas/plugin_manifest.schema.json`](../schemas/plugin_manifest.schema.json); a manifest with the
 `sdk_api` of this version is checked against it after the checks in the code, and `SDK_API` is equal
-to the `sdk_api` of that schema):
+to the `sdk_api` of that schema). The file is JSON in UTF-8, with or without a BOM; the trust in the plugin
+counts its bytes, so saving it again in another way asks for the trust again:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -1017,7 +1018,7 @@ getbrolls plugins --action update --id <id> --commit <previous-sha>
 ## Marketplaces
 
 A marketplace is a git repository with `getbrolls-marketplace.json` at the root
-(format in `schemas/marketplace_index.schema.json`). The core reads the index only
+(format in `schemas/marketplace_index.schema.json`; JSON in UTF-8, with or without a BOM). The core reads the index only
 at the pinned commit and keeps a copy checked by sha256; no marketplace command
 runs plugin code.
 

@@ -394,8 +394,10 @@ that text; a warning with a code can come in the same list, after the texts (in 
 | `CREATOR_MISSING` | `preview` or `permit` of footage from a source (or of a file imported with `--source-url`) that names no creator: the credits and `ORIGEM.md` will say "not provided". The message shows how to give the name. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |
 | `DELIVERY_FREEZE_FAILED` | The delivered file could not be made read-only. |
+| `DELIVERY_KEPT_ASIDE` | An `ORIGEM.md` or the `README.md` of `entrega/` was changed after `deliver` wrote it. It is kept in the same folder as `ORIGEM-changed.md` or `README-changed.md` (then `-changed-2`…), and a new one is written. |
 | `DELIVERY_LINK_FAILED` | The files are intact, but `entrega/` could not be rebuilt. |
 | `DELIVERY_SWEEP_RMDIR_FAILED` | An empty folder in `entrega/` could not be deleted. |
+| `DELIVERY_SWEEP_UNLINK_FAILED` | A file in `entrega/` that is no longer in the plan could not be deleted (on Windows, a file open in an editor). It stays, with the other files of its clip, until the next `deliver`. |
 | `DEPRECATED` | Something that still works but goes away in a future version (see [Deprecation](#deprecation)). |
 | `EMPTY_STORYBOARD` | `review` generated a Storyboard with no items. |
 | `ENUM_UNKNOWN` | An open enum field (component type, level) has a value that this version does not know: that item is not used (but `recipe --action show` checks its bytes like those of the others), and everything else goes on. |

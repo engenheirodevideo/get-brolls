@@ -784,7 +784,8 @@ def _delivered_candidate(source_id, title):
     c["approval"].update({"channel": "chat", "statement": "approved"})
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"] = ["Conditions checked on the source page"]
-    c["output"] = {"path": f"clips/{source_id}.mp4", "sha256": "a" * 64, "verified": True}
+    rel = f"clips/{source_id}.mp4"
+    c["output"] = {"path": rel, "sha256": hashlib.sha256(f"content of {rel}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     return c
 

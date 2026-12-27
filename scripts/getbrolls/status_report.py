@@ -7,7 +7,7 @@ from . import _paths, json_read, labels, layout, logs
 from .delivery_sweep import Pristine
 from .guidance import next_action
 from .ledger import digest
-from .models import change_asked, now, shown_review, signature
+from .models import approval_in_force, change_asked, now, shown_review
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -273,12 +273,6 @@ def _rights_mode(rules):
     return ((rules or {}).get("copyright") or {}).get("mode", "per_item_evidence")
 
 
-def _approval_holds(c):
-    """Did a person approve the shot as it is now? `fetch` refuses an approval that signs anything else."""
-    signed = (c.get("approval") or {}).get("signature")
-    return STAGE_TESTS["approved"](c) and (signed is None or signed == signature(c))
-
-
 def _approved_step(c, refused):
     """What an approved shot still misses: `permit`, `fetch`, `verify`, or None when it has a checked clip.
 
@@ -312,7 +306,7 @@ def _next_step(c, rules=None):
     longer on disk is `_broken_clip`.
     """
     refused = _refused_by_rules(c, rules)
-    if _approval_holds(c):
+    if approval_in_force(c):
         return _approved_step(c, refused)
     if STAGE_TESTS["rejected"](c) or refused:
         # `preview` and `approve` refuse a shot that RULES.md blocks: it stays as a draft, like one nobody previewed.
@@ -553,7 +547,7 @@ def _broken_clip(ledger, rules=None):
 def _lost_clip(project, c):
     """Was the clip of this approved shot collected, and is it no longer in the project as it was?"""
     output = c.get("output") or {}
-    if not (output.get("path") and _approval_holds(c) and STAGE_TESTS["permitted"](c)):
+    if not (output.get("path") and approval_in_force(c) and STAGE_TESTS["permitted"](c)):
         return False
     return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
 
@@ -588,6 +582,7 @@ def _undelivered(ledger, retired=frozenset()):
     """Checked clips of approved shots that are not in `entrega/` as they are now.
 
     A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
+    A clip that no approval covers as it is now waits for the decision first: `deliver` leaves it out.
     A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
     purpose: to count it here would leave the flow asking for `deliver` forever. So does one whose clip is no
     longer in the project: `deliver` has nothing to put there.
@@ -597,7 +592,7 @@ def _undelivered(ledger, retired=frozenset()):
         c
         for c in ledger.data["items"]
         if STAGE_TESTS["verified"](c)
-        and _approval_holds(c)
+        and approval_in_force(c)
         and not (retired and c.get("shot") in retired)
         and not _lost_clip(project, c)
     ]
@@ -624,9 +619,9 @@ def _delivered_now(project, c, known):
     path = _delivered_file(project, record)
     if path is None:
         return False
-    bound = [value for key, value in record.items() if key.endswith("sha256") and key != "sheet_sha256"]
+    bound = record.get("sha256")
     try:
-        if not _paths.strict_is_file(path) or (bound and output.get("sha256") not in bound):
+        if not _paths.strict_is_file(path) or (bound and output.get("sha256") != bound):
             return False
         clip = layout.output_file(project, output["path"], sha256=output.get("sha256"))
         if bound or path.samefile(clip) or digest(path) == output.get("sha256"):
@@ -689,7 +684,7 @@ def _live_board_url(project):
 def _ladder_counts(items, rules, requests):
     """Totals per stage, with the approvals that hold and the decisions that can really be taken now."""
     counts = {key: sum(1 for c in items if test(c)) for key, test in STAGE_TESTS.items()}
-    counts["approved"] = sum(1 for c in items if _approval_holds(c))
+    counts["approved"] = sum(1 for c in items if approval_in_force(c))
     counts["pending"] = len(_at_step(items, "approve", rules)) + sum(1 for row in requests if row["preview"])
     return counts
 

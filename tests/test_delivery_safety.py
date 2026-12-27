@@ -29,7 +29,7 @@ from _symlink import needs_symlink
 
 from getbrolls import delivery, delivery_files, runtime
 from getbrolls.commands import mark_rejected
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 from getbrolls.models import candidate, invalidate_approval, now, set_segment
 
 # The advice of a file the person can recreate ("Rename or delete it"): never given when the file in `entrega/`
@@ -189,7 +189,9 @@ class SymlinkedDeliveryRoot(unittest.TestCase):
             token = runtime.ACTIVE.set(event)
             try:
                 with patch.object(Path, "rmdir", refuse):
-                    removed, kept = delivery._sweep(root, expected=set(), dry_run=False, owned=(), brolls_root=None)
+                    # The manifest still names a file of this folder: it is the folder of a beat, not the person's.
+                    owned = ("01-opening-target/01-opening-target.mp4",)
+                    removed, kept = delivery._sweep(root, expected=set(), dry_run=False, owned=owned, brolls_root=None)
             finally:
                 runtime.ACTIVE.reset(token)
             self.assertEqual([], removed)
@@ -513,7 +515,8 @@ class SweepKnowsEveryRevision(unittest.TestCase):
             old = Path(tmp) / first["items"][0]["path"]
             # A `fetch` of another cut writes a new `-r2`; the `-r1` stays on disk.
             (ledger.root / "clips" / "a-r2.mp4").write_bytes(b"bytes of revision 2")
-            _change_item(tmp, "clips/a-r1.mp4", lambda c: c["output"].update(path="clips/a-r2.mp4"))
+            new = digest(ledger.root / "clips" / "a-r2.mp4")
+            _change_item(tmp, "clips/a-r1.mp4", lambda c: c["output"].update(path="clips/a-r2.mp4", sha256=new))
             _brief_with_target(tmp, "Another different target")
             report = delivery.build_delivery(tmp)
             self.assertFalse(old.exists())

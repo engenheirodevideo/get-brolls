@@ -155,6 +155,42 @@ class KilledFetchTests(unittest.TestCase):
             self.assertEqual(f"clips/{stem}.mp4", item["output"]["path"])
             self.assertEqual(1, run_cli("verify", project=root)["count"])
 
+    def test_a_file_put_in_the_place_of_the_cut_is_not_overwritten_by_the_recovery(self):
+        """The file, the cut and the journal all stay until the person moves the file; then the write is finished."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root, cid, base = _prepared(tmp)
+            _fetch_killed_at(base, "after_journal")
+            clips = root / "brolls" / "clips"
+            stem = f"{id_stem(cid)}-r{_item(root, cid)['segment']['revision']}"
+            staged, final = clips / f"{stem}.staged.mp4", clips / f"{stem}.mp4"
+            cut = staged.read_bytes()
+            final.write_bytes(b"a file of the person")
+            for _ in range(2):
+                refused = run_cli("review", project=root, expect=1)
+                self.assertEqual("INVALID_DATA", refused["error_code"])
+                self.assertIn(f"`brolls/clips/{stem}.mp4`", refused["message"])
+                self.assertNotIn(tmp, refused["message"])
+                self.assertEqual(b"a file of the person", final.read_bytes())
+                self.assertEqual(cut, staged.read_bytes())
+                self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
+            final.rename(root / "mine.mp4")
+            run_cli("review", project=root)
+            self.assertEqual(cut, final.read_bytes())
+            self.assertEqual([f"{stem}.mp4"], _clip_names(root))
+            self.assertEqual(1, run_cli("verify", project=root)["count"])
+
+    def test_the_cut_already_in_its_place_finishes_the_recovery(self):
+        """A kill between the new name and the end of the provisional one leaves both, with the same bytes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root, cid, base = _prepared(tmp)
+            _fetch_killed_at(base, "after_journal")
+            stem = f"{id_stem(cid)}-r{_item(root, cid)['segment']['revision']}"
+            clips = root / "brolls" / "clips"
+            (clips / f"{stem}.mp4").write_bytes((clips / f"{stem}.staged.mp4").read_bytes())
+            run_cli("review", project=root)
+            self.assertEqual([f"{stem}.mp4"], _clip_names(root))
+            self.assertEqual(1, run_cli("verify", project=root)["count"])
+
 
 class PublishJournalTests(unittest.TestCase):
     def _journal(self, root, publish):

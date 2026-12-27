@@ -1,7 +1,6 @@
 """The `environments` kind: only the official source contributes it; the bridge output is checked (`sdk.bridges`)."""
 
 import ast
-import json
 import shutil
 import tempfile
 import unittest
@@ -97,14 +96,13 @@ class EnvironmentKindTests(unittest.TestCase):
     def test_shipped_environments_are_official(self):
         self.assertLessEqual(set(contracts.SHIPPED_ENVIRONMENTS), set(contracts.OFFICIAL_ENVIRONMENTS))
 
-    def test_a_manifest_with_bom_or_nan_says_why(self):
-        for raw, phrase in ((b"\xef\xbb\xbf" + json.dumps(BASE).encode(), "without a BOM"), (b'{"id": NaN}', "NaN")):
-            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as tmp:
-                folder = write_plugin(tmp, BASE)
-                (folder / "getbrolls-plugin.json").write_bytes(raw)
-                with self.assertRaises(ManifestError) as caught:
-                    read_manifest(folder)
-                self.assertIn(phrase, str(caught.exception))
+    def test_a_manifest_with_nan_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = write_plugin(tmp, BASE)
+            (folder / "getbrolls-plugin.json").write_bytes(b'{"id": NaN}')
+            with self.assertRaises(ManifestError) as caught:
+                read_manifest(folder)
+            self.assertIn("NaN", str(caught.exception))
 
 
 class BridgeRunTests(unittest.TestCase):

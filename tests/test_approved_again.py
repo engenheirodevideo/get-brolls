@@ -4,14 +4,16 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg, synth_image, synth_video
 from _paths import suggested_argv
 from test_review_loop import exported, save_review
 
-from getbrolls import cli
+from getbrolls import acquisition, cli
 from getbrolls.ledger import Ledger, digest
+from getbrolls.models import candidate
 
 
 @skip_unless_ffmpeg
@@ -22,8 +24,10 @@ class ApprovedAgainTests(unittest.TestCase):
     def setUpClass(cls):
         folder = tempfile.TemporaryDirectory(prefix="gb-media-")  # pylint: disable=consider-using-with
         cls.addClassCleanup(folder.cleanup)
-        cls.media = {"video": Path(folder.name) / "own.mp4", "image": Path(folder.name) / "own.png"}
+        cls.media = {name: Path(folder.name) / f"own{name[5:]}.mp4" for name in ("video", "video-2")}
+        cls.media["image"] = Path(folder.name) / "own.png"
         synth_video(cls.media["video"], duration=4)
+        synth_video(cls.media["video-2"], duration=3)
         synth_image(cls.media["image"])
 
     def setUp(self):
@@ -168,6 +172,77 @@ class ApprovedAgainTests(unittest.TestCase):
             self.run_cli("fetch", "--candidate", ident)
         self.assertFalse(clip.exists())
         self.assertEqual(1, len(self.run_cli("verify")["verified"]))
+
+    def test_the_clip_of_another_source_file_is_not_used_again(self):
+        """The bytes of the clip are intact, but the approval that covers the shot now is of another file."""
+        ident, clip = self.collected()
+        old = digest(clip)
+        self.reject_in_the_chat(ident)
+        ledger = Ledger(self.project)
+        other = self.media["video-2"]
+        ledger.get(ident).update(local_path=str(other), local_sha256=digest(other))
+        ledger.save("fixture", ledger.get(ident))
+        self.approve(ident)
+        self.follow_status("fetch", "deliver")
+        new = self.item(ident)["output"]
+        self.assertNotEqual(old, new["sha256"])
+        self.assertEqual(new["sha256"], digest(self.project / self.item(ident)["delivery"]["path"]))
+        self.assertEqual(old, digest(clip.with_name(clip.stem + "-changed.mp4")))
+
+    def remote(self):
+        """The id of a shot of a source on the internet, with no working file yet."""
+        ledger = Ledger(self.project)
+        c = ledger.add(candidate("nasa", "a", "Launch", "https://example.org/a.mp4"))
+        c["creator"]["name"] = "creator"
+        c["acquisition"] = {"status": "available", "method": "https", "evidence": []}
+        ledger.save("fixture", c)
+        return c["id"]
+
+    def preview_of(self, ident, name, *args):
+        """`preview` of 0 to 2 s when the source gives the video `name`."""
+
+        def prepare(_ledger, c, start, _end, **_options):
+            c.update(local_path=str(self.media[name]), local_sha256=digest(self.media[name]), local_start_s=start)
+            c["media"].update(width=320, height=240, fps=24)
+
+        with patch.object(acquisition, "prepare_source", prepare):
+            self.run_cli("preview", "--candidate", ident, "--start", "0", "--end", "2", *args)
+
+    def test_a_new_preview_of_another_file_forgets_the_clip_of_the_first(self):
+        """The source gave other bytes for the same address and range: the old clip stays, and it is not delivered."""
+        for rejected in (False, True):
+            with self.subTest(rejected=rejected):
+                self.setUp()
+                ident = self.remote()
+                self.preview_of(ident, "video")
+                self.approve(ident)
+                self.run_cli("permit", "--candidate", ident, "--evidence", "Own test material")
+                self.run_cli("fetch", "--candidate", ident)
+                first, clip = self.item(ident)["output"], self.clip(ident)
+                if rejected:
+                    self.reject_in_the_chat(ident)
+                self.preview_of(ident, "video-2")
+                self.assertEqual((None, None), tuple(self.item(ident)["output"][key] for key in ("path", "sha256")))
+                self.approve(ident)
+                self.follow_status("fetch", "deliver")
+                new = self.item(ident)["output"]
+                self.assertNotEqual((first["path"], first["sha256"]), (new["path"], new["sha256"]))
+                self.assertEqual(new["sha256"], digest(self.project / self.item(ident)["delivery"]["path"]))
+                self.assertEqual(first["sha256"], digest(clip))
+                self.assertEqual(1, len(self.run_cli("verify")["verified"]))
+
+    def test_a_new_line_for_the_same_file_keeps_the_clip(self):
+        ident = self.remote()
+        self.preview_of(ident, "video")
+        self.approve(ident)
+        self.run_cli("permit", "--candidate", ident, "--evidence", "Own test material")
+        self.run_cli("fetch", "--candidate", ident)
+        before = self.item(ident)["output"]
+        self.preview_of(ident, "video", "--narration", "New line")
+        self.assertEqual("pending", self.item(ident)["approval"]["status"])
+        self.approve(ident)
+        self.follow_status("deliver")
+        self.assertEqual(before, self.item(ident)["output"])
 
 
 if __name__ == "__main__":

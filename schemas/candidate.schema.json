@@ -120,7 +120,7 @@
       }
     },
     "output": {
-      "description": "The collected clip. After a rejection `path` is null and `sha256` stays: if the person approves the same range again, `fetch` uses the file that still has these bytes.",
+      "description": "The collected clip. After a rejection `path` is null, and `sha256` and `cut_from` stay: if the person approves the same range of the same file again, `fetch` uses the clip that still has these bytes.",
       "type": "object",
       "required": [
         "path",
@@ -142,6 +142,15 @@
         },
         "verified": {
           "type": "boolean"
+        },
+        "cut_from": {
+          "description": "Only after a rejection: what the clip was cut from. `fetch` uses the clip again only while the candidate has the same three values.",
+          "type": "object",
+          "properties": {
+            "local_sha256": { "type": ["string", "null"] },
+            "local_start_s": { "type": "number" },
+            "segment": { "type": "object" }
+          }
         }
       }
     },
@@ -170,6 +179,10 @@
             "planned",
             null
           ]
+        },
+        "sha256": {
+          "description": "sha256 of the cut that `deliver` put in `entrega/` (the `output.sha256` of that moment). When it is not the current `output.sha256`, the file in `entrega/` is an earlier cut and `deliver` has to run again. Absent when the item was delivered by a version up to 2.6.5, or has no recorded sha256.",
+          "type": "string"
         },
         "sheet_sha256": {
           "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",

@@ -134,6 +134,21 @@ class OneLinePerOperationTests(EffectsCase):
                 step()
                 self.assertEqual(operation, self.recorder.one()["operation"])
 
+    def test_move_new_never_replaces_what_has_the_name_with_or_without_hardlinks(self):
+        for links in (True, False):
+            broken = mock.patch.object(effects.os, "link", side_effect=OSError(errno.ENOTSUP, "no hardlinks here"))
+            with self.subTest(links=links), contextlib.nullcontext() if links else broken:
+                source, taken, free = (self.tmp / f"{name}-{links}.txt" for name in ("source", "taken", "free"))
+                source.write_text("new", encoding="utf-8")
+                taken.write_text("old", encoding="utf-8")
+                with self.assertRaises(FileExistsError):
+                    effects.move_new(source, taken)
+                self.assertEqual(("new", "old"), (source.read_text("utf-8"), taken.read_text("utf-8")))
+                self.recorder.calls.clear()
+                effects.move_new(source, free)
+                self.assertEqual("fs.rename", self.recorder.one()["operation"])
+                self.assertEqual((False, "new"), (source.exists(), free.read_text("utf-8")))
+
     def test_a_checked_process_that_fails_still_logs_its_exit_code(self):
         with self.assertRaises(subprocess.CalledProcessError):
             effects.run([sys.executable, "-c", "raise SystemExit(5)"], check=True)

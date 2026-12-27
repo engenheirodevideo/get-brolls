@@ -15,7 +15,7 @@ from getbrolls import cli, social, status_report
 from getbrolls.candidate_commands import mark_rejected
 from getbrolls.cli import build_parser
 from getbrolls.ledger import Ledger, digest
-from getbrolls.models import approve, candidate, set_segment
+from getbrolls.models import approve, candidate, set_segment, signature
 from getbrolls.rules import load_rules
 
 ASKED = {"state": "changes", "comment": "Start later", "suggestion": "", "by": "reviewer", "at": "2026-01-01"}
@@ -225,7 +225,7 @@ class ShotsThatTheRulesBlock(ShotsCase):
 
     def test_a_change_asked_for_in_a_blocked_shot_looks_for_another_one(self):
         c = self.shot("blocked", "preview", provider="youtube", url=self.BLOCKED)
-        c["review"] = {**ASKED, "signature": status_report.signature(c)}
+        c["review"] = {**ASKED, "signature": signature(c)}
         self.assertIn(" preview ", self.do()["command"])
         do = self.do_blocked()
         self.assertEqual("change-request", do["step"])
@@ -361,9 +361,9 @@ class WhatIsInTheDelivery(ShotsCase):
 
     def test_a_record_that_names_its_clip_is_believed(self):
         c, _ = self.delivered(content=b"cut again by hand")
-        c["delivery"]["clip_sha256"] = c["output"]["sha256"]
+        c["delivery"]["sha256"] = c["output"]["sha256"]
         self.assertEqual("done", self.do()["step"])
-        c["delivery"]["clip_sha256"] = "0" * 64
+        c["delivery"]["sha256"] = "0" * 64
         self.assertEqual("deliver", self.do()["step"])
 
     def test_a_record_that_points_outside_the_folder_is_not_read(self):

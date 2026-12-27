@@ -7,6 +7,7 @@ refused, a file edited by the person preserved and `verify`, which warns instead
 """
 
 import errno
+import hashlib
 import json
 import os
 import re
@@ -50,7 +51,8 @@ def fetched(source_id, title, shot=None, clip: str | None = "clips/x.mp4", sheet
     }
     c["rights"]["status"] = "permitted"
     c["rights"]["evidence"] = ["Conditions checked on the source page"]
-    c["output"] = {"path": clip, "sha256": "a" * 64, "verified": True}
+    # The bytes that `project` writes, so that the record is true.
+    c["output"] = {"path": clip, "sha256": hashlib.sha256(f"content of {clip}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     if shot:
         c["shot"] = shot
@@ -150,7 +152,7 @@ class Build(unittest.TestCase):
             origin = (beat_dir / "ORIGEM.md").read_text(encoding="utf-8")
             self.assertIn("type: delivery-origin", origin)
             self.assertIn("https://example.org/a", origin)
-            self.assertIn("a" * 64, origin)
+            self.assertIn(hashlib.sha256(b"content of clips/a.mp4").hexdigest(), origin)
             readme = (root / "README.md").read_text(encoding="utf-8")
             self.assertIn("Stage", readme)
             self.assertIn("| Beat |", readme)
