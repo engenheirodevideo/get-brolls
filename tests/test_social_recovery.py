@@ -411,7 +411,9 @@ class HelperRuntimeTests(unittest.TestCase):
             with (
                 self.subTest(present=present),
                 patch.object(social, "ytdlp_in_use", return_value=(Path("yt-dlp"), "path")),
-                patch.object(social.shutil, "which", side_effect=lambda name, p=present: name if name in p else None),
+                patch.object(
+                    social.shutil, "which", side_effect=lambda name, p=present: str(ROOT / name) if name in p else None
+                ),
             ):
                 args = social.command()
             enabled = [args[i + 1] for i, arg in enumerate(args) if arg == "--js-runtimes"]

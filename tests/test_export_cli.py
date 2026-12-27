@@ -431,7 +431,7 @@ class ExportRefusalTests(ExportCase):
     def test_dry_run_on_windows_predicts_copy_for_person_media(self):
         # On Windows there is no `cp` that clones: `place` copies, and the dry run must say the same.
         self.install()
-        with mock.patch.object(export.export_place.sys, "platform", "win32"):
+        with mock.patch.object(export.export_place, "sys", types.SimpleNamespace(platform="win32")):
             out = export.run(self.args(dry_run=True))
         methods = {m["media_id"]: m["method"] for m in out["media"]}
         self.assertEqual("copy", methods["aroll:c01"])

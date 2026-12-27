@@ -187,6 +187,32 @@ class PrePushHookTests(unittest.TestCase):
         self.git("tag", "-a", "v1.0.1", "-m", "Acme Studio")
         self.assert_refused("a private word of this machine", "v1.0.1")
 
+    def test_a_tag_of_a_tag_is_read_to_the_end(self):
+        self.commit()
+        self.receipt()
+        self.git("tag", "-a", "inner", "-m", "from /" + "Users/reviewer")
+        self.git("tag", "-a", "outer", "-m", "v1", "inner")
+        self.assert_refused("a machine path or a tool signature", "outer")
+
+    def test_the_author_of_a_commit_that_only_deletes_is_read_too(self):
+        self.private_words("acme studio\n")
+        self.commit()
+        self.git("rm", "-q", "file.txt")
+        self.git("commit", "-q", "-m", "docs: remove a file", "--author", "Acme Studio <reviewer@example.org>")
+        self.receipt()
+        self.assert_refused("a private word of this machine")
+
+    def test_the_author_of_a_merge_without_changes_of_its_own_is_read_too(self):
+        self.private_words("acme studio\n")
+        self.commit()
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("two\n")
+        self.git("checkout", "-q", "main")
+        self.env["GIT_COMMITTER_NAME"] = "Acme Studio"
+        self.git("merge", "-q", "--no-ff", "-m", "Merge the topic", "topic")
+        self.receipt()
+        self.assert_refused("a private word of this machine")
+
     def test_a_private_word_that_only_a_merge_brings_stops_the_push(self):
         self.private_words("acme studio\n")
         self.commit()

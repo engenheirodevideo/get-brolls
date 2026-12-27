@@ -155,6 +155,25 @@ class CurrentFolderTests(unittest.TestCase):
         self.assertEqual(str(self.tool), _paths.which("some-tool"))
         self.assertEqual([str(self.tool), "-v"], effects.not_from_current_folder(["some-tool", "-v"]))
 
+    @unittest.skipIf(os.name == "nt", "the empty entry is a rule of the other systems")
+    def test_an_empty_or_relative_entry_of_the_path_does_not_count(self):
+        planted = executable(self.folder / "project" / "tools" / "some-tool", "#!/bin/sh\necho planted\n")
+        shutil.copy(planted, self.folder / "project" / "some-tool")
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(self.folder / "project")
+        executable(self.tool, "#!/bin/sh\necho real\n")
+        for entry in ("", os.curdir, "tools"):
+            with (
+                self.subTest(entry=entry),
+                patch.dict(os.environ, {"PATH": f"{entry}{os.pathsep}{self.tool.parent}{os.pathsep}/bin"}),
+            ):
+                self.assertEqual(str(self.tool), _paths.which("some-tool"))
+                self.assertEqual("real\n", effects.run(["some-tool"], capture_output=True, text=True).stdout)
+            with self.subTest(only=entry), patch.dict(os.environ, {"PATH": f"{entry}{os.pathsep}/bin"}):
+                self.assertIsNone(_paths.which("some-tool"))
+                with self.assertRaises(FileNotFoundError):
+                    effects.run(["some-tool"], capture_output=True)
+
     def test_a_tool_that_only_the_current_folder_has_is_missing(self):
         self.machine(str(self.folder))
         self.assertIsNone(_paths.which("some-tool"))

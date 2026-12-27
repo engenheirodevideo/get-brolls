@@ -81,9 +81,14 @@ while read -r local_ref local_id remote_ref _remote_id; do
 
   # The whole text is read before the search: with pipefail, a `grep -q` that stops at the match fails the pipe.
   messages="$(git log --format='%B' "${NEW_COMMITS[@]}" "$local_id")" || refuse "git could not list the commits of $name."
-  if [ "$(git cat-file -t "$local_id")" = tag ]; then
-    messages+=$'\n'"$(git cat-file -p "$local_id")" || refuse "git could not read the tag $name."
-  fi
+  # A tag can point to another tag, and each one has its message.
+  object="$local_id"
+  while kind="$(git cat-file -t "$object")" || refuse "git could not read $name."; [ "$kind" = tag ]; do
+    text="$(git cat-file -p "$object")" || refuse "git could not read the tag $name."
+    messages+=$'\n'"$text"
+    object="${text#object }"
+    object="${object%%$'\n'*}"
+  done
   if has C "$messages" -e "$MESSAGE_PATTERN"; then
     refuse "a message of $name has a machine path or a tool signature."
   fi
@@ -93,9 +98,12 @@ while read -r local_ref local_id remote_ref _remote_id; do
     added="$(git log -p --text --no-color --format= "${NEW_COMMITS[@]}" "$local_id" | LC_ALL=C sed -n '/^+/p')" \
       || refuse "git could not list the changes of $name."
     # A file that only changes its name, or an empty one, has no added line.
-    names="$(git -c core.quotePath=false log --format='%an %ae %cn %ce' --name-only --no-renames --diff-filter=d \
+    names="$(git -c core.quotePath=false log --format= --name-only --no-renames --diff-filter=d \
       "${NEW_COMMITS[@]}" "$local_id")" || refuse "git could not list the files of $name."
-    if has_private_word "$remote_ref"$'\n'"$messages"$'\n'"$names"$'\n'"$added"; then
+    # In a list of its own: with a filter of files, git leaves out the commits that only delete.
+    people="$(git log --format='%an %ae %cn %ce' "${NEW_COMMITS[@]}" "$local_id")" \
+      || refuse "git could not list the authors of $name."
+    if has_private_word "$remote_ref"$'\n'"$messages"$'\n'"$people"$'\n'"$names"$'\n'"$added"; then
       refuse "the new commits of $name have a private word of this machine (list in $PRIVATE_WORDS)."
     fi
   fi

@@ -861,18 +861,14 @@ def _started_from(found: Path) -> bool:
     return str(found).lower() in {str(name).lower() for name in names}
 
 
-def in_current_folder(found: str) -> bool:
-    """Did `shutil.which` take this from the current folder? It answers with `.` and the name in that case."""
-    return found.startswith(os.curdir + os.sep)
-
-
 def which(name: str) -> str | None:
-    """`shutil.which`, but never a program of the current folder.
+    """`shutil.which`, but only from the absolute folders of the `PATH`, and always with an absolute answer.
 
-    Windows looks there before the `PATH`, and the folder of a project could hold a program with the name of a tool.
+    Windows looks in the current folder first, and an empty or relative entry of the `PATH` does the same on every
+    system: the folder of a project could hold a program with the name of a tool.
     """
     found = shutil.which(name)
-    if not found or not in_current_folder(found):
+    if not found or Path(found).is_absolute():
         return found
     endings = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if os.name == "nt" else [""]
     folders = [folder for folder in map(Path, os.get_exec_path()) if folder.is_absolute()]

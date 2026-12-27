@@ -532,10 +532,11 @@ TEXT_OUTPUT = {"capture_output": True, "text": True, "encoding": "utf-8", "error
 def not_from_current_folder(argv):
     """`argv` with the program of the `PATH` when the current folder has one with that name.
 
-    Windows starts a bare name from the current folder first, and that is often the folder of a project."""
+    The start of a bare name has the same rule as the search (see `_paths.which`), and the current folder is often
+    the one of a project."""
     name = os.fspath(argv[0])
-    here = shutil.which(name)
-    if not here or name == here or not _paths.in_current_folder(here):
+    here = None if "/" in name or "\\" in name else shutil.which(name)
+    if not here or Path(here).is_absolute():
         return argv
     found = _paths.which(name)
     if found is None:
@@ -556,7 +557,7 @@ def run(argv, *, operation="proc.run", **kwargs):
     with op(operation, target) as handle:
         # The caller chooses `check` (and every other option): this only adds the line.
         try:
-            if os.name == "nt" and isinstance(argv, (list, tuple)):
+            if isinstance(argv, (list, tuple)):
                 argv = not_from_current_folder(argv)
             completed = subprocess.run(argv, **kwargs)  # noqa: S603, PLW1510  # pylint: disable=subprocess-run-check
         except subprocess.CalledProcessError as exc:
