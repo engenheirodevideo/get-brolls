@@ -215,7 +215,7 @@ def _read_client_file(folder, slug, shown=None):
     try:
         if path.stat().st_size > _CLIENT_FILE_MAX:
             raise ValueError(f"{label} is too large.")
-        data = json.loads(path.read_bytes().decode("utf-8"))
+        data = json.loads(path.read_bytes().decode("utf-8-sig"))  # the person may edit it: an editor may add a BOM
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         raise _bad_client_file(ValueError(f"{label} is not readable JSON: fix the file or restore a copy.")) from None
     if not isinstance(data, dict):
@@ -470,8 +470,22 @@ def add(slug, root, name=None) -> dict:
         entry = {"slug": slug, "root": str(folder), "root_typed": _checked_typed(str(typed)), "added": now()}
         _write_registry([*rows, entry])
     warn_old_shape(slug, folder)
+    if not created and name is not None and name != client["name"]:
+        runtime.record_warning(
+            "CLIENT_NAME_KEPT",
+            f"The client folder already had a {CLIENT_FILE}: it was kept as it is, with its own name, and --name was "
+            f"not used. To change the name, edit `name` in {CLIENT_FILE}.",
+        )
     logs.event(_log, logging.INFO, "client_added", created=created, clients=len(rows) + 1)
     return {"client": _view(entry, client, root=str(typed)), "created": created, "registry": _shown(registry_path())}
+
+
+def _client_or_none(entry) -> dict | None:
+    """`client.json` of a registered client, or `None` when it does not work (the registry only has the folder)."""
+    try:
+        return _load_entry(entry)
+    except (ValueError, OSError):
+        return None
 
 
 def remove(slug) -> dict:
@@ -485,7 +499,7 @@ def remove(slug) -> dict:
         _write_registry([row for row in rows if row["slug"] != slug])
     logs.event(_log, logging.INFO, "client_removed", clients=len(rows) - 1)
     return {
-        "removed": _view(entry),
+        "removed": _view(entry, _client_or_none(entry)),
         "files_kept": True,
         "message": f"The client {slug} is no longer registered; its folder was not deleted.",
     }

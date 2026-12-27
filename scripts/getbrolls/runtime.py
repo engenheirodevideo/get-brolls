@@ -309,16 +309,20 @@ def internal_error_text(kind, log):
     )
 
 
+def _write_pending(project):
+    """Whether `project` has a write that began and did not finish, which the next command resumes. Never raises:
+    in a `brolls/` without permission, the EACCES must not escape from the error path."""
+    log = diagnostics_path(project) if project else None
+    return bool(log and _visible(log.parent / ".pending-transaction.json"))
+
+
 def _classify_audited_error(event, exc, log, project=None):
     """Fill the event with the classification of the exception caught by `audited`.
 
     `log` is the diagnostics.jsonl that will keep the event (the one that the message of the internal
     error names); `project`, the project whose pending write counts for `recovery_pending`."""
     event["status"] = "error"
-    project_log = diagnostics_path(project) if project else None
-    pending = project_log.parent / ".pending-transaction.json" if project_log else None
-    # In a `brolls/` without permission, the EACCES must not escape from the error path.
-    event["recovery_pending"] = bool(pending and _visible(pending))
+    event["recovery_pending"] = _write_pending(project)
     # Diagnostics survive regardless of classification, redacted like everything else here.
     event["type"] = type(exc).__name__
     event["repr"] = labels.for_log(scrub_home(redact_diagnostic(repr(exc), limit=None)), REDACT_LIMIT)
@@ -358,7 +362,7 @@ def _classify_audited_error(event, exc, log, project=None):
 
 
 def _audited_error_failure(args, event, log, app_log):
-    """Build the `OperationError` of the exception already classified by `_classify_audited_error`."""
+    """Build the `OperationError` of a failure or an interruption, already described in `event`."""
     # Traceback and repr never go to the person, in any command: they stay only in the
     # event that `audited` writes to diagnostics.jsonl.
     payload = {k: v for k, v in event.items() if k not in ("traceback", "repr", "delivery_conflicts")}
@@ -378,18 +382,12 @@ def _audited_error_failure(args, event, log, app_log):
     return OperationError(payload)
 
 
-def _audited_interrupt_failure(event, log, app_log):
-    """Build the `OperationError` of an interruption (Ctrl-C) during `audited`."""
+def _classify_interrupt(event, project):
+    """Fill the event with an interruption (Ctrl-C) during `audited`, with the same fields as an error."""
     event["status"] = "interrupted"
+    event["recovery_pending"] = _write_pending(project)
     event["error_code"] = "INTERRUPTED"
-    return OperationError(
-        {
-            **event,
-            "message": "The operation was interrupted. The next command will recover a pending write, if there is one.",
-            "log": str(log) if log else None,
-            "app_log": app_log,
-        }
-    )
+    event["message"] = "The operation was interrupted. The next command will recover a pending write, if there is one."
 
 
 def _app_log(project):
@@ -527,7 +525,8 @@ def audited(args, execute):
     except KeyboardInterrupt:
         app_log = None if fresh_init else _app_log(project)
         project, log = _failure_destination(project, fresh_init)
-        failure = _audited_interrupt_failure(event, log, app_log)
+        _classify_interrupt(event, project)
+        failure = _audited_error_failure(args, event, log, app_log)
         raise failure from None
     finally:
         event["duration_ms"] = round((time.monotonic() - started) * 1000)

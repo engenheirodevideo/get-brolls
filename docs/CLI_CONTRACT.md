@@ -370,6 +370,7 @@ what the person or the agent should know. `getbrolls.log` records only the code.
 |---|---|
 | `APPROVE_ALL_WIDE` | `approve --all` approved several candidates at once. |
 | `CACHE_UNAVAILABLE` | The local HTTP cache could not be read; the search went to the source. |
+| `CLIENT_NAME_KEPT` | `client --action add` found a `client.json` in the folder and kept it, so the `--name` given was not used. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
 | `CLIP_KEPT_ASIDE` | `fetch` brought back a clip that `verify` had found changed: the changed file was not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |

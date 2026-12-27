@@ -138,6 +138,31 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertTrue(Path(payload["log"]).is_file())
             self.assertFalse((project / "brolls").exists())
 
+    def test_an_interruption_says_when_a_write_is_pending_and_the_next_command_finishes_it(self):
+        def stopped(args):
+            with patch.object(Ledger, "_finish_transaction", side_effect=KeyboardInterrupt):
+                Ledger(args.project).save("test")
+
+        def stopped_before(_args):
+            raise KeyboardInterrupt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "proj"
+            Ledger(project).save("start")
+            args = argparse.Namespace(command="reject", project=str(project))
+            for run, pending in ((stopped_before, False), (stopped, True)):
+                with self.subTest(pending=pending):
+                    with self.assertRaises(OperationError) as ctx:
+                        audited(args, run)
+                    payload = ctx.exception.payload
+                    self.assertEqual(("INTERRUPTED", "interrupted"), (payload["error_code"], payload["status"]))
+                    self.assertEqual(pending, payload["recovery_pending"])
+                    self.assertEqual(pending, "recovery_pending=true" in payload.get("hint", ""))
+                    self.assertEqual(pending, (project / "brolls" / ".pending-transaction.json").exists())
+            result = audited(args, lambda _args: {"recovered": Ledger(project).recovered})
+            self.assertTrue(result["recovered"])
+            self.assertFalse((project / "brolls" / ".pending-transaction.json").exists())
+
     def test_traceback_keeps_the_frame_that_raised(self):
         # The end of the traceback (the frame that raised and the `KeyError: …` line) is what matters
         # to find the bug; a cut that kept the start of the text threw away exactly that part.
