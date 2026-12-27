@@ -50,9 +50,9 @@ OPEN_WEB_TIMEOUT_S = 900
 SEGMENT_FORMAT = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
 # The size limit is in the order (`-S`), not in the selectors: `[height<=1080]` measures the long side of a vertical
 # video and refuses its 1080x1920. yt-dlp's `res` is the short side: `res:1080` takes the largest up to 1080, or the
-# smallest above it when the source has only larger ones. `lang` stays first, as in the default order of yt-dlp: a dubbed
-# version never wins by its size. `hdr:SDR` comes second: with the same size in both, SDR wins
-# (the previews and the cut do not convert HDR colors), and a source that exists only in HDR still comes.
+# smallest above it when the source has only larger ones. `lang` stays first, as in the default order of yt-dlp: a
+# dubbed version never wins by its size. `hdr:SDR` comes last: with the same size in both, SDR wins (the previews and
+# the cut do not convert HDR colors), and a source that exists only in HDR still comes.
 FORMAT_SORT = "lang,res:1080,hdr:SDR"
 
 LAYOUTS = ("Scripts/yt-dlp.exe", "Scripts/yt-dlp", "bin/yt-dlp")

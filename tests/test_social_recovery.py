@@ -322,8 +322,8 @@ class SegmentFormatTests(unittest.TestCase):
 
     @unittest.skipUnless(YT_DLP, "yt-dlp required")
     def test_the_original_language_wins_over_a_larger_dubbed_version(self):
-        original, dubbed = format_table((720, 1080), vertical=False, separate_audio=False)
-        formats = [{**original, "language_preference": 10}, {**dubbed, "language_preference": -1}]
+        table = format_table((720, 1080), vertical=False, separate_audio=False)
+        formats = [{**table[0], "language_preference": 10}, {**table[1], "language_preference": -1}]
         for open_web in (False, True):
             with self.subTest(open_web=open_web):
                 self.assertEqual("1280x720", self.selected(formats, open_web=open_web))
