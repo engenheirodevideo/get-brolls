@@ -27,7 +27,7 @@ import uuid
 from pathlib import Path
 
 from . import effects, json_read, labels, layout, logs, roteiro_frontmatter, versioning
-from ._paths import strict_exists
+from ._paths import quote_arg, strict_exists
 from .errors import LockedError
 from .memory import load_references
 from .models import now
@@ -571,7 +571,7 @@ def learn_from_candidate(project, ident, shot=None):
     if not references:
         raise ValueError(
             "This candidate has no decision recorded in the project memory yet. "
-            "Run `remember --candidate " + ident + " --decision approved --reason "
+            "Run `remember --candidate " + quote_arg(ident) + " --decision approved --reason "
             '"…" --by NAME --project PROJECT` (or `--decision rejected`) before you save it to the library.'
         )
     reference = references[-1]
