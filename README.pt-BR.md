@@ -25,6 +25,13 @@
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram de Bruno Moreira, @zbrunomoreira"></a>
     <a href="https://www.instagram.com/engenheirodevideo/"><img src="https://img.shields.io/badge/Instagram-@engenheirodevideo-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram do @engenheirodevideo"></a>
   </p>
+  <p align="center">
+    <strong>Análises independentes</strong><br>
+    <a href="https://dedupedai.com/use-cases/engenheirodevideo-get-brolls/?utm_source=github&amp;utm_medium=badge&amp;utm_campaign=engenheirodevideo-get-brolls"><img src="https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg" alt="Use cases on Deduped" height="20"></a>
+    <a href="https://argusic.com/subject/get-brolls"><img src="https://argusic.com/badge/get-brolls.svg" alt="Tested by Argusic" height="20"></a>
+    <a href="https://www.skillsdirectory.com/skills/engenheirodevideo-get-brolls-get-brolls"><img src="https://www.skillsdirectory.com/api/skills/engenheirodevideo-get-brolls-get-brolls/badge" alt="Skills Directory security grade" height="20"></a>
+    <br><sub>9º de 33 na lista <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a> da Deduped, em dezembro de 2026.</sub>
+  </p>
   <p>
     <a href="https://engenheirodevideo.com.br/get-brolls/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=guia-visual"><img src="https://img.shields.io/badge/Abrir%20o%20guia%20visual-FF6A21?style=for-the-badge" alt="Abrir o guia visual" height="36"></a>
     <br><sub>Cada passo com telas, demonstração ao vivo e todos os comandos. Comece por lá e volte aqui para instalar.</sub>

@@ -262,6 +262,22 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertEqual(len(section), 2)
             self.assertIn("utm_content=versao-comunidade", section[1].split("\n## ", 1)[0])
 
+    def test_readme_headers_show_the_official_third_party_badges(self):
+        """Imagem de análise independente vem do próprio site que avaliou, logo abaixo dos badges do projeto."""
+        portuguese = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
+        english = (ROOT / "README.md").read_text(encoding="utf-8")
+        official = (
+            "https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg",
+            "https://argusic.com/badge/get-brolls.svg",
+            "https://www.skillsdirectory.com/api/skills/engenheirodevideo-get-brolls-get-brolls/badge",
+        )
+        for readme, title in ((portuguese, "Análises independentes"), (english, "Independent analyses")):
+            header = readme.split("</div>", 1)[0]
+            own_badges, analyses = header.split(f"<strong>{title}</strong>", 1)
+            self.assertIn("badge/Instagram-@engenheirodevideo", own_badges)
+            for image in official:
+                self.assertIn(f'<img src="{image}"', analyses)
+
     def test_the_old_english_readme_address_leads_to_the_main_page(self):
         """Páginas já publicadas apontam para `README.en.md#getting-started`: endereço e âncora continuam valendo."""
         old = (ROOT / "README.en.md").read_text(encoding="utf-8")
