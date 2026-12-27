@@ -462,7 +462,7 @@ def ensure_tools() -> dict:
         _log_part(entry, started)
         return entry
     # `which` finds `npm.cmd` on Windows (PATHEXT); its argv is constant (`_NPM_ARGS`).
-    npm, node = shutil.which("npm"), shutil.which("node")
+    npm, node = _paths.which("npm"), _paths.which("node")
     if not npm or not node:
         message = (NPM_MISSING if node else NODE_MISSING).format(major=MIN_NODE_MAJOR)
         entry.update(status="skipped", error=message, hint=system_hint("node"))

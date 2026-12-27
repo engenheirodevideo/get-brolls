@@ -861,13 +861,32 @@ def _started_from(found: Path) -> bool:
     return str(found).lower() in {str(name).lower() for name in names}
 
 
+def in_current_folder(found: str) -> bool:
+    """Did `shutil.which` take this from the current folder? It answers with `.` and the name in that case."""
+    return found.startswith(os.curdir + os.sep)
+
+
+def which(name: str) -> str | None:
+    """`shutil.which`, but never a program of the current folder.
+
+    Windows looks there before the `PATH`, and the folder of a project could hold a program with the name of a tool.
+    """
+    found = shutil.which(name)
+    if not found or not in_current_folder(found):
+        return found
+    endings = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if os.name == "nt" else [""]
+    folders = [folder for folder in map(Path, os.get_exec_path()) if folder.is_absolute()]
+    tools = (shutil.which(str(folder / (name + ending))) for folder in folders for ending in endings)
+    return next(filter(None, tools), None)
+
+
 def _console_script_is_ours(os_name: str | None = None) -> bool:
     """`getbrolls` from PATH only counts if it is the script of this same interpreter.
 
     On Windows the `getbrolls.exe` that started this process also counts: `uv tool` puts the
     executable in a folder of its own in PATH, far from the python of the tool's environment.
     """
-    found = shutil.which("getbrolls")
+    found = which("getbrolls")
     if not found:
         return False
     found_path = Path(found).resolve()

@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import effects, instagram_common, labels, logs
+from . import _paths, effects, instagram_common, labels, logs
 from .instagram_common import CollectError, die
 from .instagram_urls import curl_config_input, parse_curl_config, resolve_config_output
 from .runtime import stderr_tail
@@ -39,7 +39,7 @@ OE_SKEW_S = 300  # a fast local clock: an `oe` that expired less than this ago c
 
 def ensure_tool(name: str) -> None:
     """Exit with an error if the external tool is not in the PATH."""
-    if shutil.which(name) is None:
+    if _paths.which(name) is None:
         die(f"required command not found: {name}")
 
 

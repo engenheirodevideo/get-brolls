@@ -5,11 +5,17 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from test_launchers import POSIX_BASH, RUNTIME_SH, LauncherCase, executable
+
+from getbrolls import _paths, effects
 
 CLI = "node_modules/.bin/playwright-cli"
 
@@ -121,6 +127,51 @@ class ToolInUseTests(LauncherCase):
         self.assertEqual("stale", doctor["venv"]["status"])
         self.assertIn("venv", missing)
         self.assertIn("ytdlp", check["summary"]["missing"])
+
+
+class CurrentFolderTests(unittest.TestCase):
+    """Windows looks in the current folder before the `PATH`: a tool never comes from the folder of a project."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        ending = ".EXE" if os.name == "nt" else ""
+        self.tool = executable(self.folder / "bin" / f"some-tool{ending}", "#!/bin/sh\n")
+        self.planted = os.curdir + os.sep + self.tool.name
+        self.search = shutil.which
+
+    def machine(self, path):
+        """The search of Windows: a bare name is found in the current folder first."""
+
+        def windows(name, *args, **kwargs):
+            return self.planted if name == "some-tool" else self.search(name, *args, **kwargs)
+
+        stack = self.enterContext(ExitStack())
+        stack.enter_context(patch("shutil.which", side_effect=windows))
+        stack.enter_context(patch.dict(os.environ, {"PATH": os.pathsep.join(("", os.curdir, path)), "PATHEXT": ".EXE"}))
+
+    def test_the_tool_of_the_path_is_the_one_used(self):
+        self.machine(str(self.tool.parent))
+        self.assertEqual(str(self.tool), _paths.which("some-tool"))
+        self.assertEqual([str(self.tool), "-v"], effects.not_from_current_folder(["some-tool", "-v"]))
+
+    def test_a_tool_that_only_the_current_folder_has_is_missing(self):
+        self.machine(str(self.folder))
+        self.assertIsNone(_paths.which("some-tool"))
+        with self.assertRaises(FileNotFoundError):
+            effects.not_from_current_folder(["some-tool"])
+
+    def test_a_program_given_by_its_path_or_absent_stays_as_it_is(self):
+        for argv in ([str(self.tool), "-v"], ["gb-no-such-tool"], (sys.executable, "-V")):
+            self.assertIs(argv, effects.not_from_current_folder(argv))
+
+    def test_no_module_searches_the_path_by_itself(self):
+        searching = {
+            path.name
+            for path in (ROOT / "scripts/getbrolls").rglob("*.py")
+            if "shutil.which(" in path.read_text(encoding="utf-8")
+        }
+        self.assertEqual({"_paths.py", "effects.py", "export_place.py"}, searching)
 
 
 @unittest.skipUnless(POSIX_BASH, "scripts/install.sh is for macOS/Linux")

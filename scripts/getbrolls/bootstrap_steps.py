@@ -91,9 +91,8 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         if os.name == "nt":
             # A taskkill that hangs or is missing must not hide the error of the step: the `kill` below ends the child.
             with contextlib.suppress(subprocess.TimeoutExpired, OSError):
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False, timeout=30
-                )
+                taskkill = effects.not_from_current_folder(["taskkill", "/F", "/T", "/PID", str(proc.pid)])
+                subprocess.run(taskkill, capture_output=True, check=False, timeout=30)
         else:
             killpg = getattr(os, "killpg", None)
             if killpg is not None:

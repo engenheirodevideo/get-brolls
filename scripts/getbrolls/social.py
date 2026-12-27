@@ -162,7 +162,7 @@ def ytdlp_in_use():
     local = local_ytdlp()
     if local:
         return Path(local), "venv"
-    found = shutil.which("yt-dlp")
+    found = _paths.which("yt-dlp")
     return (Path(found), "path") if found else (None, None)
 
 
@@ -194,7 +194,7 @@ def command():
         str(high),
     ]
     # yt-dlp enables Deno by default and prefers it when it supports that version; Node has to be enabled.
-    if shutil.which("node"):
+    if _paths.which("node"):
         args += ["--js-runtimes", "node"]
     return args
 
@@ -723,7 +723,7 @@ def doctor():
         "installed": exe is not None,
         "executable": str(exe) if exe is not None else None,
         "source": source,
-        "javascript_runtime": "deno" if shutil.which("deno") else "node" if shutil.which("node") else None,
+        "javascript_runtime": "deno" if _paths.which("deno") else "node" if _paths.which("node") else None,
         "youtube_api_key_required": False,
         "instagram": "Browser/Playwright → video+audio configs → " + _instagram_pairs_command(),
         "scope": "Availability of the executables; it does not prove a live extraction or the EJS version/runtime.",

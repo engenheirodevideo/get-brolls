@@ -68,6 +68,7 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 - `urllib3` 2.8.1, `idna` 3.22 and `pip` 26.3.1 in the managed runtime.
 - The text that comes from a source is always written as text in the credits and in the delivery files, and never becomes a link or an image.
 - Hostile captions, descriptions and answers from a site no longer slow the command down.
+- On Windows, a program in the current folder with the name of a tool (ffmpeg, yt-dlp, node, git) is never run in place of the one on the `PATH`.
 
 ## 2.6.5 (2026-12-27)
 

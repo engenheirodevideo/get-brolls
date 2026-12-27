@@ -1,7 +1,7 @@
 """Check the `requires` of the manifest against this installation, without installing or running anything.
 
 Python packages are read from the distribution metadata (`importlib.metadata`), the
-executables are only looked up in the `PATH` (`shutil.which`, never run) and the runtime
+executables are only looked up in the `PATH` (`_paths.which`, never run) and the runtime
 `python` is compared with the current interpreter. Other runtimes and the services stay
 as declared. Something missing never stops the plugin from loading: `doctor` and
 `plugins --action check` show what is missing, with the command to install it.
@@ -9,7 +9,6 @@ as declared. Something missing never stops the plugin from loading: `doctor` and
 
 import platform
 import re
-import shutil
 import sys
 from importlib import metadata
 
@@ -71,7 +70,7 @@ def report(manifest: dict) -> dict:
                 "ok": version is not None and _in_range(version, spec),
             }
         )
-    binaries = [{"name": name, "found": shutil.which(name) is not None} for name in requires.get("binaries", [])]
+    binaries = [{"name": name, "found": _paths.which(name) is not None} for name in requires.get("binaries", [])]
     runtimes = []
     for name, spec in requires.get("runtimes", {}).items():
         if name == "python":

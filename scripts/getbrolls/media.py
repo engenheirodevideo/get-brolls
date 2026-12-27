@@ -8,7 +8,6 @@ import logging
 import math
 import os
 import re
-import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -111,7 +110,7 @@ def _cache_dir():
 def _drawtext_cache_path(ffmpeg_path):
     """Keyed by ffmpeg path + mtime so a replaced binary invalidates the cache."""
     # Without a pin the name is only `ffmpeg`: the key needs the file that it resolves to on the PATH.
-    ffmpeg_path = shutil.which(ffmpeg_path) or ffmpeg_path
+    ffmpeg_path = _paths.which(ffmpeg_path) or ffmpeg_path
     try:
         mtime = Path(ffmpeg_path).stat().st_mtime
     # lenient: cache key only: an ffmpeg it cannot stat gets mtime 0 and a fresh probe

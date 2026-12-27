@@ -3,7 +3,6 @@ and the human verdict. There is only one probe (`readiness_probe`), so that both
 
 import os
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -81,7 +80,7 @@ def doctor_resolved(overrides):
         if name == "playwright-cli":
             found = playwright_in_use()[0]
         else:
-            found = overrides.get(TOOL_PATH_KEYS.get(name) or "") or shutil.which(name)
+            found = overrides.get(TOOL_PATH_KEYS.get(name) or "") or _paths.which(name)
         resolved[name] = str(Path(found).resolve()) if found else None
     return resolved
 
@@ -157,7 +156,7 @@ def readiness_probe():
     _judge_ytdlp(social)
     executables = _doctor_executables(overrides, social)
     problems = {}
-    node = shutil.which("node") if executables.get("node") else None
+    node = _paths.which("node") if executables.get("node") else None
     if node:
         problem = _node_version_problem(node)
         if problem:
@@ -287,7 +286,7 @@ def playwright_in_use():
         local = _local_playwright()
         if local:
             return local, part.source
-    found = shutil.which("playwright-cli")
+    found = _paths.which("playwright-cli")
     return (Path(found), "path") if found else (None, None)
 
 
@@ -296,7 +295,7 @@ def _doctor_executables(overrides, social):
     from getbrolls.config import TOOL_PATH_KEYS
 
     executables = {
-        name: bool(overrides.get(TOOL_PATH_KEYS.get(name) or "") or shutil.which(name)) for name in PROBED_EXECUTABLES
+        name: bool(overrides.get(TOOL_PATH_KEYS.get(name) or "") or _paths.which(name)) for name in PROBED_EXECUTABLES
     }
     executables["yt-dlp"] = social["installed"]
     executables["playwright-cli"] = playwright_in_use()[0] is not None

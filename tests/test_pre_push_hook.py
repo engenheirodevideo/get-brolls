@@ -11,7 +11,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import ROOT
 
 HOOK = ROOT / "scripts/pre-push.sh"
-TOOLS = ("bash", "git", "grep", "sed")
+TOOLS = ("bash", "git", "grep", "iconv", "sed")
 
 
 @unittest.skipIf(os.name == "nt", "the hook is checked by the Unix jobs")
@@ -129,16 +129,66 @@ class PrePushHookTests(unittest.TestCase):
                 self.assert_refused("a machine path or a tool signature")
 
     def test_a_private_word_in_a_new_commit_stops_the_push(self):
-        (self.repo / ".git/info").mkdir(exist_ok=True)
-        (self.repo / ".git/info/private-words").write_text("acme (tv|studio)\n", encoding="utf-8")
+        self.private_words("acme (tv|studio)\n")
         self.commit("Footage of Acme Studio\n")
         self.commit("Footage\n")  # a later commit that removes the word does not take it out of the history
         self.receipt()
         self.assert_refused("a private word of this machine")
 
-    def test_a_private_word_that_only_a_merge_brings_stops_the_push(self):
+    def private_words(self, text):
         (self.repo / ".git/info").mkdir(exist_ok=True)
-        (self.repo / ".git/info/private-words").write_text("acme studio\n", encoding="utf-8")
+        (self.repo / ".git/info/private-words").write_text(text, encoding="utf-8")
+
+    def test_an_accented_private_word_is_found_in_capital_letters(self):
+        self.private_words("estúdio são joão\n")
+        self.commit("Footage of ESTÚDIO SÃO JOÃO\n")
+        self.receipt()
+        self.assert_refused("a private word of this machine")
+
+    def test_bytes_that_are_not_text_neither_hide_a_word_nor_stop_a_clean_push(self):
+        self.private_words("estúdio\n")
+        (self.repo / "frame.bin").write_bytes(b"\xff\xfe\x00\x9f\n\xc3\n")
+        self.commit()
+        self.receipt()
+        self.git("push", "origin", "main:clean")
+        self.git("push", "origin", "--delete", "clean")
+        (self.repo / "frame.bin").write_bytes(b"\xff\xfe \xc3\x89 EST\xc3\x9aDIO \x9f\n")
+        self.commit("two\n")
+        self.receipt()
+        self.assert_refused("a private word of this machine")
+
+    def test_a_private_word_in_a_name_stops_the_push(self):
+        self.private_words("acme studio\nespaço\n")
+        self.commit()
+        cases = {
+            "renamed": lambda: self.git("mv", "file.txt", "acme studio.txt"),
+            "empty": (self.repo / "Acme Studio.txt").touch,
+            "accented": (self.repo / "ESPAÇO.txt").touch,
+        }
+        for case, change in cases.items():
+            with self.subTest(case=case):
+                self.git("checkout", "-q", "-b", case, "main")
+                change()
+                self.git("add", "-A")
+                self.git("commit", "-q", "-m", "docs: rename a file")
+                self.receipt()
+                self.assert_refused("a private word of this machine", case)
+        self.git("checkout", "-q", "main")
+        self.private_words("acme.studio\n")
+        self.receipt()
+        self.assert_refused("a private word of this machine", "main:refs/heads/acme-studio")
+
+    def test_the_message_of_a_tag_is_read_too(self):
+        self.commit()
+        self.receipt()
+        self.git("tag", "-a", "v1.0.0", "-m", "from /" + "Users/reviewer")
+        self.assert_refused("a machine path or a tool signature", "v1.0.0")
+        self.private_words("acme studio\n")
+        self.git("tag", "-a", "v1.0.1", "-m", "Acme Studio")
+        self.assert_refused("a private word of this machine", "v1.0.1")
+
+    def test_a_private_word_that_only_a_merge_brings_stops_the_push(self):
+        self.private_words("acme studio\n")
         self.commit()
         self.git("checkout", "-q", "-b", "topic")
         self.commit("two\n")
@@ -149,8 +199,7 @@ class PrePushHookTests(unittest.TestCase):
         self.assert_refused("a private word of this machine")
 
     def test_a_private_list_that_grep_cannot_read_stops_the_push(self):
-        (self.repo / ".git/info").mkdir(exist_ok=True)
-        (self.repo / ".git/info/private-words").write_text("acme (studio\n", encoding="utf-8")
+        self.private_words("acme (studio\n")
         self.commit()
         self.receipt()
         self.assert_refused("a search failed")

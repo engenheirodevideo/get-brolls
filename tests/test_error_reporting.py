@@ -321,7 +321,7 @@ class DrawtextCacheTests(unittest.TestCase):
             with (
                 self.subTest(expected=expected),
                 patch.object(media, "tool_path", return_value="ffmpeg"),
-                patch.object(media.shutil, "which", return_value=str(found)),
+                patch("shutil.which", return_value=str(found)),
                 patch.object(media, "run", return_value=filters),
             ):
                 self.assertEqual(expected, media.drawtext_available())

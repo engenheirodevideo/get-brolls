@@ -529,6 +529,20 @@ def batch(operation, target, **extra) -> Iterator[Op]:
 TEXT_OUTPUT = {"capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace"}
 
 
+def not_from_current_folder(argv):
+    """`argv` with the program of the `PATH` when the current folder has one with that name.
+
+    Windows starts a bare name from the current folder first, and that is often the folder of a project."""
+    name = os.fspath(argv[0])
+    here = shutil.which(name)
+    if not here or name == here or not _paths.in_current_folder(here):
+        return argv
+    found = _paths.which(name)
+    if found is None:
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
+    return [found, *argv[1:]]
+
+
 def run(argv, *, operation="proc.run", **kwargs):
     """`subprocess.run(argv, **kwargs)`, logged with `exit`; `outcome` says whether it ran.
 
@@ -542,6 +556,8 @@ def run(argv, *, operation="proc.run", **kwargs):
     with op(operation, target) as handle:
         # The caller chooses `check` (and every other option): this only adds the line.
         try:
+            if os.name == "nt" and isinstance(argv, (list, tuple)):
+                argv = not_from_current_folder(argv)
             completed = subprocess.run(argv, **kwargs)  # noqa: S603, PLW1510  # pylint: disable=subprocess-run-check
         except subprocess.CalledProcessError as exc:
             handle.set(exit=exc.returncode)  # `check=True`: the line still says how it exited

@@ -14,14 +14,13 @@ import errno
 import logging
 import os
 import re
-import shutil
 import subprocess
 import time
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
-from .. import effects, labels, logs
+from .. import _paths, effects, labels, logs
 from .._paths import strict_is_dir, strict_is_file
 from ..runtime import force_rmtree, stderr_tail
 from .files import is_link
@@ -386,7 +385,7 @@ def has_core_ssh_command(env):
     resolves `[include]`/`[includeIf]` of the global config; without it, a `core.sshCommand` kept in an included file
     would go unnoticed. It runs in the neutral folder of `_neutral_cwd`, like `run_git` without `cwd`: an
     `includeIf "gitdir:..."` does not see the repository in which the person is."""
-    git = shutil.which("git")
+    git = _paths.which("git")
     if not git:
         return False
     started = time.monotonic()
@@ -489,7 +488,7 @@ def run_git(args, cwd=None, ssh=False, binary=False, local=False):
     `GIT_CEILING_DIRECTORIES` set to the folder above: it never finds or reads the repository in which the person is
     (a `url.<x>.insteadOf` or `core.sshCommand` from there would change the fetch). Whoever passes a path in `args`
     passes it absolute."""
-    git = shutil.which("git")
+    git = _paths.which("git")
     if not git:
         raise _refused(
             "git_missing", ValueError("git was not found in PATH. Install git, or use --source with a local folder.")
