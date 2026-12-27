@@ -622,7 +622,7 @@ def move_new(src, dst, *, operation="fs.rename", target=None):
         except FileExistsError:
             raise
         except (OSError, NotImplementedError):
-            if os.path.lexists(dst):
+            if os.path.lexists(dst):  # lenient: only the disks without hardlinks; the rename after it raises the rest
                 raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst)) from None
             src.rename(dst)
         else:

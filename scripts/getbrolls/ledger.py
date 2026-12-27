@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from . import effects, json_read, versioning
-from ._paths import strict_exists, strict_is_file, strict_lexists
+from ._paths import plain_name, strict_exists, strict_is_file, strict_lexists
 from .models import id_stem, now, undecided
 from .sdk import jsonschema, schemas
 
@@ -38,14 +38,8 @@ def _published_name(name):
     """`clips/<file>` of a final clip: a single folder, without `..` and without the provisional mark."""
     from .layout import CLIPS_PREFIX, STAGED_CLIP_MARK
 
-    tail = name[len(CLIPS_PREFIX) :] if isinstance(name, str) and name.startswith(CLIPS_PREFIX) else ""
-    return (
-        bool(tail)
-        and tail not in (".", "..")
-        and tail == Path(tail).name
-        and "\\" not in tail
-        and STAGED_CLIP_MARK not in tail
-    )
+    tail = name.removeprefix(CLIPS_PREFIX) if isinstance(name, str) and name.startswith(CLIPS_PREFIX) else ""
+    return plain_name(tail) and STAGED_CLIP_MARK not in tail
 
 
 _INVALID_MANIFEST = (
@@ -122,6 +116,8 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
             ):
                 if not isinstance(c.get(field), dict):
                     raise TypeError
+            if not isinstance(c.get("delivery"), (dict, type(None))):
+                raise TypeError
             for field in ("start_s", "end_s", "revision"):
                 if field not in c["segment"]:
                     raise ValueError

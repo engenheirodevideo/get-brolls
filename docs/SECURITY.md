@@ -35,6 +35,8 @@ Do not commit `.env`, originals, private manifests or clients' review exports. R
 
 Projects/JSON are trusted local data. Do not run the skill as a public service that accepts arbitrary URLs, paths or manifests. The internal HTTP transport for APIs/downloads resolves and checks every IP before the connection, connects to the checked IPs without a second resolution, keeps the HTTPS certificate/hostname check and blocks redirects. It does not use automatic proxies from the environment/system. This protection is not network isolation for external processes such as yt-dlp, FFmpeg or the browser.
 
+The place of a collected clip and of a delivered file comes from the project manifest, which may arrive with the folder of another person. There, a clip is one file name inside a clip folder, and a delivery is one file inside a folder of `entrega/`: any other path (a parent folder, an absolute path, a drive, a folder turned into a link) is not read, written or renamed.
+
 The review does not authenticate who clicked: the import requires a human attribution with `--by`, which records who made the attribution and does not authenticate anyone. The importer checks the signature of the content and the version of the decision (`reviewEpoch`), so that old exports do not replace later decisions. Files without a decision version must be generated again by the Storyboard; do not edit the JSON to get around a refusal.
 
 File permissions: on macOS and Linux, getbrolls writes private files with mode 0600 and private folders with 0700. On Windows this POSIX mode has no equivalent: getbrolls applies the equivalent ACL when it creates each private file and folder, with the limits described in [Private files and folders](#private-files-and-folders).

@@ -16,11 +16,13 @@ from collections import namedtuple
 from pathlib import Path
 
 from . import effects, labels, logs
-from ._paths import strict_is_dir
+from ._paths import plain_name, strict_is_dir
 from .runtime import record_warning
 
 log = logs.get("delivery")
 
+# Derived folder, at the project root: next to `brolls/`, never inside it.
+DELIVERY_DIR = "entrega"
 INDEX = "README.md"
 # Only what the generator writes can be deleted when it becomes an orphan.
 GENERATED = re.compile(r"^(ORIGEM(-\d+)?\.md|contact-sheet(-\d+)?\.[a-z0-9]+)$")
@@ -152,6 +154,19 @@ def _ours(rel, path, owned, brolls_root):
     if path.is_symlink():
         return _symlink_targets_brolls(path, brolls_root)
     return True
+
+
+def delivered_name(c):
+    """`<beat folder>/<file>`: where the record of `c` says that its media is inside `entrega/`; otherwise `None`.
+
+    Only the shape that `deliver` writes counts: a record that leads anywhere else (a manifest written by hand, or that
+    came with the folder of another person) names nothing that may be read, kept or removed.
+    """
+    record = c.get("delivery")
+    value = record.get("path") if isinstance(record, dict) else None
+    top, _, rel = value.partition("/") if isinstance(value, str) else ("", "", "")
+    folder, _, name = rel.partition("/")
+    return rel if top == DELIVERY_DIR and plain_name(folder) and plain_name(name) else None
 
 
 def confined(path, real_root):

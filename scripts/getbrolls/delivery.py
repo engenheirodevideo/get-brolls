@@ -28,7 +28,7 @@ from pathlib import Path
 
 from . import delivery_files, delivery_render, delivery_sweep, effects, labels, logs
 from ._paths import quote_arg, strict_exists, strict_is_dir, strict_is_file
-from .delivery_sweep import INDEX, Pristine, confined
+from .delivery_sweep import DELIVERY_DIR, INDEX, Pristine, confined, delivered_name
 from .delivery_sweep import sweep as _sweep
 from .delivery_sweep import unlink_keeping_mode as _unlink_keeping_mode
 from .runtime import one_line, record_delivery_conflicts
@@ -54,8 +54,6 @@ render_index = delivery_render.render_index
 
 log = logs.get("delivery")
 
-# Derived folder, at the project root: next to `brolls/`, never inside it.
-DELIVERY_DIR = "entrega"
 # Where the collected clips that no beat claimed go.
 NO_BEAT = "00-sem-beat"
 ORIGIN = "ORIGEM.md"
@@ -631,10 +629,9 @@ def _record_delivery(c, media_rel, method, sheet_sha, changed):
 
 def _delivered_files(root, c):
     """Paths (relative to `entrega/`) of what was already delivered of this item: media, ORIGEM and contact sheet."""
-    recorded = (c.get("delivery") or {}).get("path") or ""
-    if not recorded.startswith(DELIVERY_DIR + "/"):
+    media = delivered_name(c)
+    if media is None:
         return set()
-    media = recorded[len(DELIVERY_DIR) + 1 :]
     folder, _, name = media.rpartition("/")
     stem = Path(name).stem
     tail = stem[len(folder) :] if folder and stem.startswith(folder) else ""
@@ -737,11 +734,7 @@ def _deliver_process_groups(ctx, groups, acc):
 
 def _deliver_owned_paths(items):
     """Paths relative to `entrega/` that the manifest itself already says were delivered."""
-    return {
-        (c.get("delivery") or {}).get("path", "")[len(DELIVERY_DIR) + 1 :]
-        for c in items
-        if (c.get("delivery") or {}).get("path", "").startswith(DELIVERY_DIR + "/")
-    }
+    return {delivered_name(c) for c in items} - {None}
 
 
 def _clip_link_roots(ledger):
