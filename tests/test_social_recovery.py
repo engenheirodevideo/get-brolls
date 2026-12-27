@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -17,6 +18,32 @@ from getbrolls.commands import _local_playwright
 from getbrolls.http import ProviderError
 from getbrolls.ledger import Ledger
 from getbrolls.media import probe
+
+YT_DLP = shutil.which("yt-dlp")
+SHORT_SIDES = (144, 240, 360, 480, 720, 1080, 1440, 2160)
+
+
+def format_table(short_sides, *, vertical, separate_audio=True):
+    """A synthetic format list of yt-dlp: one 16:9 (or 9:16) MP4 for each short side, and one audio track."""
+    formats = []
+    for quality, short in enumerate(short_sides):
+        width, height = (short, short * 16 // 9) if vertical else (short * 16 // 9, short)
+        formats.append(
+            {
+                "format_id": f"v{short}",
+                "url": f"https://cdn.videos.example/{short}.mp4",
+                "ext": "mp4",
+                "protocol": "https",
+                "vcodec": "avc1.640028",
+                "acodec": "none" if separate_audio else "mp4a.40.2",
+                "width": width,
+                "height": height,
+                "quality": quality,
+                "tbr": short * 2,
+            }
+        )
+    audio = {"format_id": "a", "url": "https://cdn.videos.example/a.m4a", "ext": "m4a", "protocol": "https"}
+    return [*formats, *([{**audio, "vcodec": "none", "acodec": "mp4a.40.2"}] if separate_audio else [])]
 
 
 class SocialRecoveryTests(unittest.TestCase):
@@ -227,7 +254,93 @@ def ytdlp_delivering(duration):
     return download
 
 
+class SegmentFormatTests(unittest.TestCase):
+    """The size of the download is limited by the short side, so a vertical video is not cut down to 480 pixels."""
+
+    def test_no_selector_limits_the_height_and_both_routes_sort_by_the_short_side(self):
+        for open_web in (False, True):
+            with self.subTest(open_web=open_web):
+                arguments = social.segment_arguments(0, 2, "out.mp4", open_web)
+                self.assertNotIn("height", arguments[arguments.index("-f") + 1])
+                self.assertIn("res:1080", arguments[arguments.index("-S") + 1].split(","))
+
+    def selected(self, formats, *, open_web, show="%(width)sx%(height)s"):
+        """What the installed yt-dlp picks from `formats` with the arguments of the download, without a network."""
+        info = {
+            "id": "x",
+            "title": "x",
+            "extractor": "generic",
+            "extractor_key": "Generic",
+            "webpage_url": "https://cdn.videos.example/v/x.mp4",
+            "formats": formats,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.info.json"
+            path.write_text(json.dumps(info), encoding="utf-8")
+            argv = [str(YT_DLP), "--ignore-config", "--simulate", "--print", show, "--load-info-json", str(path)]
+            argv += social.segment_arguments(0, 2, Path(tmp) / "out.mp4", open_web)
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return done.stdout.strip()
+
+    @unittest.skipUnless(YT_DLP, "yt-dlp required")
+    def test_a_vertical_source_comes_in_the_best_size_up_to_1080_on_the_short_side(self):
+        for top, expected in ((2160, "1080x1920"), (720, "720x1280")):
+            sizes = [short for short in SHORT_SIDES if short <= top]
+            for open_web, separate_audio in ((False, True), (False, False), (True, False)):
+                with self.subTest(top=top, open_web=open_web, separate_audio=separate_audio):
+                    formats = format_table(sizes, vertical=True, separate_audio=separate_audio)
+                    self.assertEqual(expected, self.selected(formats, open_web=open_web))
+
+    @unittest.skipUnless(YT_DLP, "yt-dlp required")
+    def test_a_landscape_source_still_comes_in_1080_or_the_best_size_below_it(self):
+        for top, expected in ((2160, "1920x1080"), (720, "1280x720")):
+            sizes = [short for short in SHORT_SIDES if short <= top]
+            for open_web, separate_audio in ((False, True), (False, False), (True, False)):
+                with self.subTest(top=top, open_web=open_web, separate_audio=separate_audio):
+                    formats = format_table(sizes, vertical=False, separate_audio=separate_audio)
+                    self.assertEqual(expected, self.selected(formats, open_web=open_web))
+
+    @unittest.skipUnless(YT_DLP, "yt-dlp required")
+    def test_a_source_with_only_larger_sizes_comes_in_the_smallest_of_them(self):
+        for vertical, expected in ((True, "1440x2560"), (False, "2560x1440")):
+            for open_web, separate_audio in ((False, True), (True, False)):
+                with self.subTest(vertical=vertical, open_web=open_web):
+                    formats = format_table((1440, 2160), vertical=vertical, separate_audio=separate_audio)
+                    self.assertEqual(expected, self.selected(formats, open_web=open_web))
+
+
 class HelperRuntimeTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
+    def test_fetch_helper_asks_for_the_same_format_as_the_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            helpers = root / "scripts/getbrolls/tools/youtube"
+            shutil.copytree(ROOT / "scripts/getbrolls/tools/youtube", helpers)
+            bindir = root / "bin"
+            bindir.mkdir()
+            for name in ("dirname", "mkdir"):
+                real = shutil.which(name)
+                assert real, name
+                (bindir / name).symlink_to(real)
+            fake = bindir / "yt-dlp"
+            fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
+            fake.chmod(0o755)
+            result = subprocess.run(
+                ["/bin/bash", str(helpers / "fetch.sh"), "abcdefghijk", "00:00-00:02", "clip", str(root / "out")],
+                env={"PATH": str(bindir)},
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sent = result.stdout.splitlines()
+        cli = social.segment_arguments(0, 2, "clip.mp4")
+        for flag in ("-f", "-S"):
+            with self.subTest(flag=flag):
+                self.assertEqual(cli[cli.index(flag) + 1], sent[sent.index(flag) + 1])
+
     @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_original_helper_enables_node_without_deno(self):
 
