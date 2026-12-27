@@ -39,6 +39,8 @@ from getbrolls import _paths as install_paths
 REQUIRED = os.environ.get("GB_REQUIRE_WHEEL_TESTS") == "1"
 SUPPLIED_DIST = os.environ.get("GB_TEST_WHEEL_DIST")
 BUILD_TIMEOUT = 600
+# The same pinned build tools as the workflows.
+BUILD_PINS = ("--build-constraints", str(ROOT / "packaging" / "build-constraints.txt"), "--require-hashes")
 RUN_TIMEOUT = 120
 # What the sdist may carry besides the pyproject allowlist: metadata that hatchling generates.
 LOCATE_PACKAGE = "import getbrolls, pathlib; print(pathlib.Path(getbrolls.__file__).parent)"
@@ -167,7 +169,7 @@ class WheelInstallTests(unittest.TestCase):
         source, cls.dist = cls.tmp / "src", cls.tmp / "dist"
         _export_tracked_tree(source)
         built = subprocess.run(
-            [uv, "build", "-o", str(cls.dist), str(source)],
+            [uv, "build", *BUILD_PINS, "-o", str(cls.dist), str(source)],
             capture_output=True,
             text=True,
             encoding="utf-8",
