@@ -334,6 +334,14 @@ class HelperRuntimeTests(unittest.TestCase):
         self.assertIn("textfile=", args)
 
     @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
+    def test_contact_helper_writes_the_title_as_plain_text(self):
+        """The numbers of the cells need `%{n}`; the title is any text, a percent sign included."""
+        _, _, _, args = self.run_contact()
+        cells, title = args.split("textfile=")
+        self.assertNotIn("expansion=none", cells)
+        self.assertIn(":expansion=none", title)
+
+    @unittest.skipIf(os.name == "nt", "Bash helpers are optional on native Windows.")
     def test_contact_helper_accepts_only_numbers_for_the_interval_and_the_columns(self):
         for grid in (("1.5",), (".5",), ("2", "4"), ("0.5", "10")):
             with self.subTest(grid=grid):

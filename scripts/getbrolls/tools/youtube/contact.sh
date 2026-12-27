@@ -67,7 +67,7 @@ trap 'rm -f "$tf"' EXIT
 printf '%s\n[%s]  %s  window %s-%s' "$title" "$id" "" "$start" "$end" > "$tf"
 
 cell="drawtext=fontfile=${FONT}:text='%{n}':x=8:y=8:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6,"
-banner=",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile=${FONT}:textfile=${tf}:x=16:y=12:fontsize=26:fontcolor=white:line_spacing=8"
+banner=",pad=iw:ih+72:0:72:color=0x0b0b0b,drawtext=fontfile=${FONT}:textfile=${tf}:x=16:y=12:fontsize=26:fontcolor=white:line_spacing=8:expansion=none"
 
 ffmpeg -y -hide_banner -loglevel error -ss "$ss" -i "$url" -t "$dur" \
   -vf "fps=${fps},scale=480:-2,${cell}tile=${cols}x${rows}:padding=10:margin=10:color=0x111111${banner}" \
