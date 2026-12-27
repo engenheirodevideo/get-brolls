@@ -277,15 +277,13 @@ def _error_hint(command, event):
 
 
 def provider_error_message(text):
-    """`ProviderError` message for the person: a built-in one still gets the usual " Check
-    docs/RULES.md."; a plugin error gets a plugin hint (or none, when it already
-    brings its own), with the sentence closed first."""
-    if not _PLUGIN_ERROR_RE.match(text):
-        return text + " Check docs/RULES.md."
-    if text.startswith("Source "):
+    """`ProviderError` message for the person, with the sentence closed before the hint: a built-in one gets
+    "Check docs/RULES.md."; a plugin error gets a plugin hint (or none, when it already brings its own)."""
+    if text.startswith("Source ") and _PLUGIN_ERROR_RE.match(text):
         return text
+    hint = PLUGIN_ERROR_HINT if _PLUGIN_ERROR_RE.match(text) else "Check docs/RULES.md."
     closed = text if text.rstrip().endswith((".", "!", "?")) else text.rstrip() + "."
-    return f"{closed} {PLUGIN_ERROR_HINT}"
+    return f"{closed} {hint}"
 
 
 def _classify_audited_error(event, exc, log, project=None):

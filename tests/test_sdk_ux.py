@@ -357,12 +357,14 @@ class PluginErrorHintTests(LoaderTestCase):
         error = _unavailable("demo")
         self.assertEqual(str(error), self._message(error))
 
-    def test_builtin_message_is_unchanged(self):
+    def test_builtin_message_closes_its_sentence_before_the_hint(self):
 
-        self.assertEqual(
-            "Could not resolve the address of the source Check docs/RULES.md.",
-            self._message(ProviderError("Could not resolve the address of the source")),
-        )
+        for text, closed in (
+            ("Could not resolve the address of the source", "Could not resolve the address of the source."),
+            ("The source did not answer in time.", "The source did not answer in time."),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(f"{closed} Check docs/RULES.md.", self._message(ProviderError(text)))
 
 
 BUILTIN_LIVE = ("commons", "nasa", "pexels", "pixabay", "youtube")
