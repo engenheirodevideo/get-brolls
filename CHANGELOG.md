@@ -37,7 +37,9 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - A rejection made in the chat keeps nothing of the old approval in the record of the shot. The history (`events.jsonl`) keeps what was replaced.
 - `scan` no longer ends the approval of a shot.
 - A change request written on the page is the next step in `status`, with the shot, your words and the command to run. `approve --all` leaves those shots out, and a request that you typed but did not confirm is never lost.
+- A change request with a link moves on: first the link is recorded, then the preview of the new shot, then the old one leaves. A new video format keeps the change requests and the comments that you wrote.
 - The Storyboard can be open in more than one tab or browser. When the same shot was decided differently in two of them, the page shows both and you choose.
+- A choice that you changed on the page after you saved, and that was not imported, is shown next to the one on record. It used to disappear without a word.
 - Undo keeps the comment that you wrote after a decision, a double click on a card counts once, the keyboard focus follows the shot, and saving twice from the same tab works.
 - What stops a save stands out in red and shows on phones too. Each decisions file that the page downloads has the date and the time in its name.
 - Long text without spaces no longer makes the page or its PDF wider than the paper.
@@ -65,13 +67,16 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - The clip, the contact sheet and the credits of a shot change together. If one of them cannot be replaced, because it is open in another program for example, the earlier set stays whole and the other clips are delivered.
 - `deliver` and `export` take only the exact clip that was collected. If the file changed, the message names the command that brings the clip back, and your changed file is kept.
 - A shot with a change request, or with a new narration after the approval, leaves the delivery until you approve it again. The collected clip stays in the project.
+- `status` asks for `deliver` while `entrega/` still holds the clip of a shot that you rejected, or of a part that left the script. It used to say that all was done.
 - A shot that was rejected and then approved again can be collected and delivered, and its clip is used again only if it was cut from the same source file.
 - A `fetch` that was interrupted never overwrites a file that you put in the place of the clip. When a new preview gets a different source file for the same range, `fetch` cuts the clip again.
 - When the clip in the project is damaged or missing, `deliver` says that the file in `entrega/` is the good copy and how to put the clip back. `verify` and `status` name the one command that brings a clip back.
 - A clip that you cut again after `deliver` shows as not delivered until you run `deliver` again.
+- The `README.md` of the delivery counts only the clips that are in the folder.
 - An own video that moved, or whose project folder was renamed, is reconnected by running `resolve --file` again with the new path. The approval stays.
+- When your own video changes after you approved it, `status` asks what to do with the old version instead of repeating a `fetch` that always failed.
 - `credits.md` gives the real path of each clip, and running `permit` twice no longer repeats a sentence.
-- NASA items are credited to the author that the archive names, with the NASA center beside it. An Instagram Reel brings the name of who posted it, and a TikTok clip the `@handle` of the account.
+- NASA items are credited to the author that the archive names, with the NASA center beside it, and an “N/A” of the archive is not a name. The card of the Storyboard shows the credit once. An Instagram Reel brings the name of who posted it, and a TikTok clip the `@handle` of the account.
 - The license address of Commons files published with `http://` is no longer missing.
 - The texts and the diagram agree on the folder of the editor: import from `broll/`; `entrega/` is to check and to send.
 
@@ -82,7 +87,7 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - YouTube works again where it failed now and then: `setup` installs yt-dlp 2026.12.12 and EJS 0.9.0. When yt-dlp is out of date, the message names the command that updates it.
 - When Instagram, TikTok or YouTube asks for a login, the message says so and what you can do by hand. It never suggests passing cookies.
 - When Wikimedia Commons is too busy to answer, the search says so. It used to say that nothing was found, and the plan stopped looking there. Its Ogg videos (`.ogv`) are accepted.
-- "Man still walking", "footprints in the sand" or "video only, no photos" search for a video, not for an image.
+- "Man still walking", "footprints in the sand", "woman holding a photo" or "video only, no photos" search for a video, not for an image.
 - A search that brings only shots that you already rejected counts as an empty one, so the next step moves on to another source.
 - `inspect` and the library look for the topic of your words, and `inspect` of a file of yours no longer reads the page in `--source-url`.
 - `search --provider` with a source that does not exist lists the ones that do, and a missing Pexels or Pixabay key says where to put it.
