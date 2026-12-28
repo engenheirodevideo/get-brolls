@@ -39,15 +39,20 @@ def _sha256_prefix(value):
     return value[:12] if isinstance(value, str) and value else None
 
 
-def _fetch_local_source(c):
-    """Confirm that the imported local original still matches the recorded hash."""
-    if original_digest(c) != c["local_sha256"]:
+def _refuse_changed_original(c, sha256):
+    """Refuse when `sha256` is not the one of the local original that the person approved."""
+    if sha256 != c["local_sha256"]:
         raise ValueError(
             "The local original changed. If the new version is the one to use, record it with `resolve --file`, "
             "generate its preview, approve it, and then run "
             f"`reject --candidate {candidate_arg(c)}` for the old one. If not, put the file that was approved back in "
             "its place and run `fetch` again."
         )
+
+
+def _fetch_local_source(c):
+    """Confirm that the imported local original still matches the recorded hash."""
+    _refuse_changed_original(c, original_digest(c))
     return c["local_path"]
 
 
@@ -289,7 +294,15 @@ def _fetch_image_output(ledger, c, source):
     finally:
         if temp:
             effects.unlink(temp, missing_ok=True)
-    c["output"] = {"path": rel, "sha256": digest(staged), "verified": True}
+    sha256 = digest(staged)
+    if c.get("local_path"):
+        # The copy, and not only its source: the file can change after `_fetch_local_source` read it.
+        try:
+            _refuse_changed_original(c, sha256)
+        except ValueError:
+            effects.unlink(staged, missing_ok=True)
+            raise
+    c["output"] = {"path": rel, "sha256": sha256, "verified": True}
     c["state"] = "verified"
     return staged, dest
 

@@ -28,7 +28,7 @@ from _paths import (  # noqa: F401  (import effect: puts scripts/ on sys.path)  
     suggested_argv,
 )
 
-from getbrolls import cli, http, providers
+from getbrolls import cli, http, media, providers
 from getbrolls.commands import _flow_state
 from getbrolls.guidance import next_action
 from getbrolls.ledger import Ledger
@@ -372,6 +372,23 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         with self.assertRaises(Exception) as caught:
             self.gb("fetch", "--candidate", cid)
         self.assertIn("The local original changed", str(caught.exception))
+
+    def test_a_working_copy_that_changes_while_it_is_copied_is_refused(self):
+        cid, cached = self.previewed_and_permitted()
+        before = Ledger(self.project).get(cid)
+        copy = media.copy_image
+
+        def changed_first(src, dst):
+            cached.write_bytes(self.png)
+            return copy(src, dst)
+
+        with (
+            patch.object(media, "copy_image", changed_first),
+            self.assertRaisesRegex(OperationError, "The local original changed"),
+        ):
+            self.gb("fetch", "--candidate", cid)
+        self.assertEqual(before, Ledger(self.project).get(cid))
+        self.assertEqual([], [path.name for path in (self.project / "brolls" / "clips").iterdir()])
 
     def test_a_photo_cached_as_mp4_by_2_5_0_is_collected_as_jpg(self):
         item = self.found("nasa")
