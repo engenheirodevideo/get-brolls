@@ -2,8 +2,8 @@
 
 import hashlib
 import os
+import re
 import stat
-from pathlib import PureWindowsPath
 
 from . import delivery_plan, layout
 from .models import approval_in_force
@@ -12,6 +12,7 @@ from .models import approval_in_force
 # `status` goes by what the manifest says.
 QUICK_TO_READ = 64 * 1024 * 1024
 _BLOCK = 1024 * 1024
+_WINDOWS_DISK = re.compile(r"[A-Za-z]:[\\/](?![\\/])")
 # `O_NONBLOCK`: a FIFO in the place of the file is refused at once, and `status` never waits for one.
 _READ_FLAGS = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
 
@@ -76,13 +77,21 @@ def _reason(c, versions, read):
     return "original_changed" if there in versions else "original_edited"
 
 
+def _on_this_computer(path, windows=os.name == "nt"):
+    """Can `path` only lead to a disk of this computer? On Windows that is a letter, a colon and a slash: every other
+    form (`\\\\server`, `\\\\?\\UNC`, `\\??\\UNC`, a path with no drive) can make the system sign in to a server."""
+    if windows:
+        return _WINDOWS_DISK.match(path) is not None
+    return not path.replace("\\", "/").startswith(("//", "/??/"))
+
+
 def _now(path):
     """The sha256 of the file, `missing`, or None for one that `status` does not read.
 
     That is a file that is large, that is not a regular file, that the system does not let anybody read, or that is on
     another computer (`\\\\server\\folder`): a project that came from somebody else must not make `status` call it.
     """
-    if PureWindowsPath(path).drive.startswith("\\\\"):
+    if not _on_this_computer(path):
         return None
     try:
         file = os.open(path, _READ_FLAGS)

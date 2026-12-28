@@ -11,6 +11,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _cli import run_cli, run_suggested
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import suggested_argv
+from _posix import POSIX_OS
 from _symlink import needs_symlink
 from test_brief import VALID, write_brief
 
@@ -460,19 +461,35 @@ class TheFileThatFetchNeeds(ShotsCase):
         with patch.object(shot_source, "QUICK_TO_READ", 1):
             self.assert_step("fetch", "local:mine", self.do())
 
+    SERVERS = (
+        r"\\server\folder\mine.jpg", "//server/folder/mine.jpg", r"\/server\folder\mine.jpg",
+        r"\\?\UNC\server\folder\mine.jpg", r"\\.\UNC\server\folder\mine.jpg",
+        r"\??\UNC\server\folder\mine.jpg", "/??/UNC/server/folder/mine.jpg",
+    )  # fmt: skip
+
+    def test_on_windows_only_a_path_with_a_drive_letter_is_read(self):
+        def on_disk(path):
+            return shot_source._on_this_computer(path, windows=True)
+
+        for path in ("C:\\video\\mine.jpg", "d:/video/mine.jpg"):
+            self.assertTrue(on_disk(path), path)
+        for path in (*self.SERVERS, "mine.jpg", r"\video\mine.jpg", "C:mine.jpg", r"C:\\server\mine.jpg", "GLOBALROOT"):
+            self.assertFalse(on_disk(path), path)
+
     def test_a_path_that_is_no_common_file_never_holds_status(self):
         """The manifest may come from somebody else: a FIFO, a folder or a server is left for `fetch` to refuse."""
         c, file = self.original()
         file.unlink()
         if hasattr(os, "mkfifo"):
-            os.mkfifo(file)
+            POSIX_OS.mkfifo(file)
             self.assert_step("fetch", "local:mine", self.do())
             file.unlink()
         file.mkdir()
         self.assert_step("fetch", "local:mine", self.do())
-        c["local_path"] = r"\\server\folder\mine.jpg"
         with patch.object(shot_source.os, "open", side_effect=AssertionError("status called another computer")):
-            self.assertEqual({}, shot_source.lost_sources(self.ledger))
+            for value in self.SERVERS:
+                c["local_path"] = value
+                self.assertEqual({}, shot_source.lost_sources(self.ledger), value)
         for value in (7, ["mine.jpg"], ""):
             c["local_path"] = value
             self.assertEqual({}, shot_source.lost_sources(self.ledger))
