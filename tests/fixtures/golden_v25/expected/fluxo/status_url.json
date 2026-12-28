@@ -15,6 +15,7 @@
  "stderr": null,
  "stdout": {
   "json": {
+   "change_requests": [],
    "counts": {
     "approved": 1,
     "candidates": 2,
@@ -42,7 +43,7 @@
       "start_s": 0.5
      },
      "source_url": null,
-     "state": "approved",
+     "state": "verified",
      "title": "original.mp4"
     },
     {
@@ -65,14 +66,14 @@
     }
    ],
    "journal": {
-    "events": 10,
+    "events": 9,
     "last": {
      "at": "<TS>",
      "id": "youtube:aaaaaaaaaaa",
      "operation": "resolve",
      "revision": 0,
      "state": "candidate",
-     "transaction": "<UUID:11>:0"
+     "transaction": "<UUID:10>:0"
     },
     "recovered_write": false
    },

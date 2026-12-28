@@ -254,7 +254,7 @@
    "id": "doctor-ready-install",
    "list": "doctor-ready-install",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "071160512734b202b3ac06e70f97880b0a2610accaabece229cc1bb243ffeae6",
+   "differences_sha256": "2388a5b470ba077ed5c5c5478f2a0840e9df90b5baef20191d690c16d17a007f",
    "match": [
     {
      "case": "fluxo/doctor",
@@ -315,7 +315,7 @@
    "id": "brief-md",
    "list": "brief-md",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "c2e137bc8c2efe827863588a1f4776e75bacaf1d15f48f35e8da0da9146e268a",
+   "differences_sha256": "12d4c87c45590168b0238a1a7280f4d4c5de0b7f480d11363acecd4671746adf",
    "match": [
     {
      "case": "fluxo/init_brief",
@@ -727,7 +727,7 @@
    "id": "delivery-sheet-sha256",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "0e8146579ed26dc5e854e149b635a5501565f6a1ae0ec6ff1213add0ae311f17",
+   "differences_sha256": "13a882f85551758fe43d61f1894437da41be67ce4919f969ebed5562d3761fac",
    "match": [
     {
      "case": "fluxo/verify",
@@ -786,15 +786,15 @@
    "id": "storyboard-reason",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "1c4ebf9d427a7ce7b1a6c37ea7b14e7222c39f674db8f50f9548b4e595407585",
+   "differences_sha256": "7e583f9913961cfefee6219392f7f07d57aba1c41923540773e05bd8b4a3e9f0",
    "match": [
     {
      "case": "fluxo/preview",
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83015,
-      "sha256": "aa217bce81cca5b54dc4a8bb0cc3a3959b2387ee88de894b77fd219817d959d8"
+      "bytes": 99821,
+      "sha256": "6cc620d98ee633048b6df22a8c2c09e94f142d1a3aed29de76ad5a16c0810315"
      }
     },
     {
@@ -802,8 +802,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83016,
-      "sha256": "5a461b94e36c1a94bebecc0436efbc67f405bf8ea27de31831c4e3ec66c1febc"
+      "bytes": 99822,
+      "sha256": "6bd243f2c558e24ce6f71dd3f54c4edc6a079226a69b18a6cfa48c4f59de161a"
      }
     },
     {
@@ -811,17 +811,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83030,
-      "sha256": "4ada6c9b37200bfaf10f73a557baf54072950583f653a80cdbac01101fcafe24"
-     }
-    },
-    {
-     "case": "fluxo/import_review",
-     "where": "files/*brolls/review.html",
-     "kind": "changed",
-     "new": {
-      "bytes": 83182,
-      "sha256": "27a4c074f4b6a1bd8dbdeccb7074003ba5fd5f6b28cff5ef918230f62955ddfb"
+      "bytes": 99836,
+      "sha256": "48668a969452861cbc02d55a61cd93f9220fd6a0c86de8581850ae21ae722b23"
      }
     },
     {
@@ -829,8 +820,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 86509,
-      "sha256": "94c4126f2ae2849acd03b31d429bb4d46b1007aab7825dac0be0f0b2f09f2e28"
+      "bytes": 103250,
+      "sha256": "8f1d0ecab19bb7afce98cc16ac6025778af494e757f90e2926896d831d3bbfa5"
      }
     },
     {
@@ -838,8 +829,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83032,
-      "sha256": "01d5f0b08b44682afb7177ef743260c7304b0e88c72799cec1f8bd5d726ed33b"
+      "bytes": 99838,
+      "sha256": "ac9988364df54cdb276413d47ab44da17589f7c308aaee6ce52d34225dd21de9"
      }
     }
    ]
@@ -862,7 +853,7 @@
    "id": "op-lines-in-log",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "555bd5d31e90f68983a04a558b59a81d03148c809907762be903067bafd793f7",
+   "differences_sha256": "f948a0d5af428e330cb9891350b582255151841072101bb6854d25305eced06e",
    "match": [
     {
      "case": [
@@ -961,7 +952,7 @@
    "id": "sample-beat-opening",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "1172e4efb5d6bfba71401198592463235f5e7119bd0b85084c0d59cf56e55c1e",
+   "differences_sha256": "865990ebeab78f639cdeb8536d1c392c6afc1d8525fd1bf4e08a7c01e81f8539",
    "match": [
     {
      "case": [
@@ -1362,7 +1353,7 @@
    "id": "english-text",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "4cae1a099f853855ffc84a7e499ee1e2c4244345b2287782abac9fffda416939",
+   "differences_sha256": "d3142b7563ea8f2ff17c3a08da6d82e0a4a453aee6971d864bd639dfae5675a1",
    "match": [
     {
      "case": [
@@ -1643,6 +1634,147 @@
     {
      "case": "fluxo/resolve_url",
      "where": "stdout/json/warnings/*/message",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "link-of-an-archive",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "b2442ea66de7d719e95ffa4697665c531dd174ce36b818f76b1dc9cc54f87dec",
+   "match": [
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/providers/*/resolve_url",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/providers",
+     "where": "stdout/json/*/resolve_url",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "change-requests-in-status",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "49e8149b684f4ad136af8384c4abb3ef663a474d334ff45879211353a3037ffd",
+   "match": [
+    {
+     "case": [
+      "fluxo/status_*",
+      "layout0/l0_status*"
+     ],
+     "where": "stdout/json/change_requests",
+     "kind": "added"
+    }
+   ]
+  },
+  {
+   "id": "rejection-keeps-the-old-approval-in-the-history",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "f31b00c8794ca4883eabbaec489d8c3b5202815898856e3daa09dcf70ccc10a1",
+   "match": [
+    {
+     "case": "fluxo/reject",
+     "where": "appends/work/proj/brolls/events.jsonl/0/replaced_approval/*",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/approval/*"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/rejection/invalidated_review",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "rejected-clip-can-be-used-again",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "b6bb49e158eb3401a50bb74bdd8b869fcdb6dc22a6ee4d87f75cd33b9644a97a",
+   "match": [
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/delivery/sha256",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/output/*"
+    }
+   ]
+  },
+  {
+   "id": "time-of-a-new-preview",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "65ec424c670cdcdaf0ca4efe975a254f1de40a39412fd8ef9b47d82f30610bad",
+   "match": [
+    {
+     "case": "fluxo/preview",
+     "where": "stdout/json/approval/at",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "decision-already-on-record",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "ff5b5dd5bba9a2feb3bc8df8d8c9768be631c5e5f39d789ac9cb4d4ed382fb1e",
+   "match": [
+    {
+     "case": "fluxo/import_review",
+     "where": "*"
+    },
+    {
+     "case": "fluxo/deliver",
+     "where": "files/work/proj/entrega/README.md",
+     "kind": "removed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/rows/0/state",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/remember",
+     "where": "appends/work/proj/brolls/events.jsonl/0/state",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/remember",
+      "fluxo/resolve_url",
+      "fluxo/reject"
+     ],
+     "where": "appends/work/proj/brolls/events.jsonl/0/transaction",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/items/0/state",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/journal/*",
      "kind": "changed"
     }
    ]

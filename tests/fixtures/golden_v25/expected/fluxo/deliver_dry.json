@@ -42,7 +42,7 @@
      "method": "planned",
      "narration": "Paste the exact line for this beat here, or leave null.",
      "rights": "permitted",
-     "state": "approved",
+     "state": "verified",
      "target": "What must appear on screen in this beat"
     }
    ],

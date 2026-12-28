@@ -10,6 +10,8 @@
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=preview read_only=False options=candidate,project,start,end,narration",
    "level=INFO logger=getbrolls.effects event=op operation=fs.mkdir target=brolls/previews outcome=ok duration_ms=<MS> error_code=- error=- command=preview",
+   "level=INFO logger=getbrolls.effects event=op operation=proc.run target=ffprobe outcome=ok duration_ms=<MS> error_code=- error=- command=preview exit=0",
+   "level=INFO logger=getbrolls.media event=subprocess tool=ffprobe op=probe_packets ms=<MS> status=ok exit=0 duration_ms=<MS>",
    "level=INFO logger=getbrolls.effects event=op operation=proc.run target=ffmpeg outcome=ok duration_ms=<MS> error_code=- error=- command=preview exit=0",
    "level=INFO logger=getbrolls.media event=subprocess tool=ffmpeg op=ffmpeg ms=<MS> status=ok exit=0 duration_ms=<MS>",
    "level=INFO logger=getbrolls.effects event=op operation=proc.run target=ffmpeg outcome=ok duration_ms=<MS> error_code=- error=- command=preview exit=0",
@@ -53,7 +55,7 @@
  "exit": 0,
  "files": {
   "work/proj/brolls/candidates/a4460786097b5b2c.json": {
-   "bytes": 2157,
+   "bytes": 2159,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -139,7 +141,7 @@
     "  \"approval\": {",
     "    \"status\": \"pending\",",
     "    \"by\": null,",
-    "    \"at\": null,",
+    "    \"at\": \"<TS>\",",
     "    \"revision\": null",
     "  },",
     "  \"output\": {",
@@ -164,7 +166,7 @@
     "  \"narration\": \"Linha um\"",
     "}"
    ],
-   "sha256": "98d7553ae7eadbb7e5a84d9290a6ff0188fe7d29e1b0968b71b8512c8ded52bd"
+   "sha256": "75a804aa45aff9d9f6690f409dc976dbb6f66fd76034ce11dd38bf208dbdae3b"
   },
   "work/proj/brolls/credits.md": {
    "bytes": 122,
@@ -182,7 +184,7 @@
    "sha256": "2c8833f0fbe54586053d81f8796206c8b47855b3cbd7d058a4776a9fabb5396b"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 2661,
+   "bytes": 2663,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -271,7 +273,7 @@
     "      \"approval\": {",
     "        \"status\": \"pending\",",
     "        \"by\": null,",
-    "        \"at\": null,",
+    "        \"at\": \"<TS>\",",
     "        \"revision\": null",
     "      },",
     "      \"output\": {",
@@ -299,7 +301,7 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "44743c31e91779d9d051eba43dbc6f8f82845ef20f3ed8173a7517f7a3cdce6d"
+   "sha256": "91d5eebc829ad7d6b3caba1c58067e546e402ac399df99c1f06a9b1acc938248"
   },
   "work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-poster.jpg": {
    "binary": true
@@ -311,8 +313,8 @@
    "binary": true
   },
   "work/proj/brolls/review.html": {
-   "bytes": 83015,
-   "sha256": "aa217bce81cca5b54dc4a8bb0cc3a3959b2387ee88de894b77fd219817d959d8"
+   "bytes": 99821,
+   "sha256": "6cc620d98ee633048b6df22a8c2c09e94f142d1a3aed29de76ad5a16c0810315"
   }
  },
  "stderr": null,
@@ -324,7 +326,7 @@
     "status": "available"
    },
    "approval": {
-    "at": null,
+    "at": "<TS>",
     "by": null,
     "revision": null,
     "status": "pending"

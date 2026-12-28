@@ -15,7 +15,7 @@
     "download": true,
     "embed": false,
     "env_key": null,
-    "resolve_url": false,
+    "resolve_url": true,
     "search": true,
     "seek": "unsupported",
     "transport": "commons"
@@ -70,7 +70,7 @@
     "download": true,
     "embed": false,
     "env_key": null,
-    "resolve_url": false,
+    "resolve_url": true,
     "search": true,
     "seek": "unsupported",
     "transport": "nasa"

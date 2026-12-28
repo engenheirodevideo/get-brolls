@@ -37,7 +37,7 @@
    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "work/layout0/proj/brolls/candidates/61dd9e68d8fe00a4.json": {
-   "bytes": 2885,
+   "bytes": 2963,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -161,14 +161,15 @@
     "  \"delivery\": {",
     "    \"path\": \"entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4\",",
     "    \"method\": \"copy\",",
+    "    \"sha256\": \"<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\",",
     "    \"sheet_sha256\": \"<SHA:work/layout0/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg>\"",
     "  }",
     "}"
    ],
-   "sha256": "866f66ebe4df0ac9499458c51fc0d2b68f958646f384857d71e5e6c9873b48f6"
+   "sha256": "a63327eb0d79d342f2cb96e690c04c4065017b581d8ecc59a9c7d24e0291eb34"
   },
   "work/layout0/proj/brolls/manifest.json": {
-   "bytes": 3457,
+   "bytes": 3539,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -295,6 +296,7 @@
     "      \"delivery\": {",
     "        \"path\": \"entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4\",",
     "        \"method\": \"copy\",",
+    "        \"sha256\": \"<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\",",
     "        \"sheet_sha256\": \"<SHA:work/layout0/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg>\"",
     "      }",
     "    }",
@@ -302,10 +304,10 @@
     "  \"project_id\": \"<UUID:3>\"",
     "}"
    ],
-   "sha256": "4532be7da9f7371091b47ddfe572443e2287b7a2d52194de9820ff1e1336f717"
+   "sha256": "163b2462bd7009a210634759be04e8d1f7220e43ccef224af3602b78d56af98c"
   },
   "work/layout0/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/ORIGEM.md": {
-   "bytes": 1130,
+   "bytes": 1150,
    "lines": [
     "---",
     "type: delivery-origin",
@@ -313,6 +315,7 @@
     "created: 2000-01-01",
     "updated: <TODAY>",
     "tags: [get-brolls, entrega]",
+    "fingerprint: <MARK>",
     "---",
     "",
     "# Origin of 01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4",
@@ -335,10 +338,10 @@
     "",
     "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is the collected original."
    ],
-   "sha256": "fe05daa13a34fc782dce2f6239e12027fb0872e9ef51dae950da1192cf0251f5"
+   "sha256": "28602720df339a20c117971d1f720ea5f4d1595972a7f2ff02d2c4fee99e7a69"
   },
   "work/layout0/proj/entrega/README.md": {
-   "bytes": 1021,
+   "bytes": 1194,
    "lines": [
     "---",
     "type: delivery-index",
@@ -346,11 +349,12 @@
     "created: 2000-01-01",
     "updated: <TODAY>",
     "tags: [get-brolls, entrega]",
+    "fingerprint: <MARK>",
     "---",
     "",
     "# Your clips",
     "",
-    "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` into your editor; the `ORIGEM.md` next to it says where it came from and what you said about being allowed to use it.",
+    "Each folder is one part of the video, in the order of BRIEF.md: use it to check and to send. In the editor, import the collected clips themselves (`broll/` in a project made with `init`), because these folders are renumbered when the order changes. The `ORIGEM.md` next to each clip says where it came from and what you said about being allowed to use it.",
     "",
     "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not allow a link). Edit it freely: the collected original does not change. Running `deliver` again does not touch a copy that you edited: it stops and tells you its name.",
     "",
@@ -362,7 +366,7 @@
     "",
     "All done: every approved shot is collected, permitted, checked and organized in `entrega/`."
    ],
-   "sha256": "d2efc3ea04e63e201ee3944d021a045e2a6149e9aa771f635f526f4a04b3958d"
+   "sha256": "9415a21665300a21eb75528bec9b03e38a0ccc58a1e32272cdca9141df193086"
   }
  },
  "stderr": null,

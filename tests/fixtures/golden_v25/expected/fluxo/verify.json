@@ -35,7 +35,7 @@
  "exit": 0,
  "files": {
   "work/proj/brolls/candidates/a4460786097b5b2c.json": {
-   "bytes": 2861,
+   "bytes": 2931,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -159,14 +159,15 @@
     "  \"delivery\": {",
     "    \"path\": \"entrega/01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4\",",
     "    \"method\": \"hardlink\",",
+    "    \"sha256\": \"<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>\",",
     "    \"sheet_sha256\": \"<SHA:work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg>\"",
     "  }",
     "}"
    ],
-   "sha256": "a0f0abd53a5a5ce059ba5584f96fa580a4d8da045194de1bc9f3194819a3e723"
+   "sha256": "d254824da2f892769d2c369cd2e20e206973e0f6e222dbe6e713b05a62c9a90c"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 3433,
+   "bytes": 3507,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -293,6 +294,7 @@
     "      \"delivery\": {",
     "        \"path\": \"entrega/01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4\",",
     "        \"method\": \"hardlink\",",
+    "        \"sha256\": \"<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>\",",
     "        \"sheet_sha256\": \"<SHA:work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg>\"",
     "      }",
     "    }",
@@ -300,13 +302,13 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "5f14c48ddfea7dd88bcab434f29fb2111000950b8fd7b419f7a19e6ad258dd30"
+   "sha256": "387d9760af013351c5682fae072fd8b466930d7eee839aeabdd1d87c78184bfa"
   },
   "work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4": {
    "binary": true
   },
   "work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/ORIGEM.md": {
-   "bytes": 1148,
+   "bytes": 1168,
    "lines": [
     "---",
     "type: delivery-origin",
@@ -314,6 +316,7 @@
     "created: <TODAY>",
     "updated: <TODAY>",
     "tags: [get-brolls, entrega]",
+    "fingerprint: <MARK>",
     "---",
     "",
     "# Origin of 01-opening-what-must-appear-on-screen-in-this-beat.mp4",
@@ -336,13 +339,13 @@
     "",
     "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is the collected original."
    ],
-   "sha256": "cd7b95af59997edcfd7f43a4063ca00f8e2df4e0a230b49512a5755bb8eead03"
+   "sha256": "498f01583b85d0104183db9af59df965769dd4113dfe3baaabce4aa02663e0b9"
   },
   "work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/contact-sheet.jpg": {
    "binary": true
   },
   "work/proj/entrega/README.md": {
-   "bytes": 1047,
+   "bytes": 1220,
    "lines": [
     "---",
     "type: delivery-index",
@@ -350,11 +353,12 @@
     "created: <TODAY>",
     "updated: <TODAY>",
     "tags: [get-brolls, entrega]",
+    "fingerprint: <MARK>",
     "---",
     "",
     "# Your clips",
     "",
-    "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` into your editor; the `ORIGEM.md` next to it says where it came from and what you said about being allowed to use it.",
+    "Each folder is one part of the video, in the order of BRIEF.md: use it to check and to send. In the editor, import the collected clips themselves (`broll/` in a project made with `init`), because these folders are renumbered when the order changes. The `ORIGEM.md` next to each clip says where it came from and what you said about being allowed to use it.",
     "",
     "**Editing here is editing the original.** These files are the collected originals under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
     "",
@@ -366,7 +370,7 @@
     "",
     "All done: every approved shot is collected, permitted, checked and organized in `entrega/`."
    ],
-   "sha256": "648d349f20671a5269d68b9a6e53888d63744a1eb8f1405db8f036715cccab59"
+   "sha256": "6e939c7d88bdba1e6d63cff4d2e676db8a526928db021685d0018fae0ff43c7f"
   }
  },
  "stderr": null,

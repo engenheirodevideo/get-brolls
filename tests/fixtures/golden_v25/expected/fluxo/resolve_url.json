@@ -4,7 +4,7 @@
    "{\"at\": \"<TS>\", \"operation\": \"resolve\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [{\"code\": \"YTDLP_WARNING\", \"message\": \"no metadata came from this page: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>\"}], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
-   "{\"transaction\": \"<UUID:11>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"youtube:aaaaaaaaaaa\", \"revision\": 0, \"state\": \"candidate\"}"
+   "{\"transaction\": \"<UUID:10>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"youtube:aaaaaaaaaaa\", \"revision\": 0, \"state\": \"candidate\"}"
   ],
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=resolve read_only=False options=url,project",
@@ -102,7 +102,7 @@
    "sha256": "39916a9efd339450b5b3b33fdc932267e5629a92b8ad094e1952993974b87a94"
   },
   "work/proj/brolls/manifest.json": {
-   "bytes": 5246,
+   "bytes": 5098,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -196,8 +196,8 @@
     "        \"by\": \"Fixture humano\",",
     "        \"at\": \"<TS>\",",
     "        \"revision\": 1,",
-    "        \"channel\": \"storyboard\",",
-    "        \"statement\": null,",
+    "        \"channel\": \"chat\",",
+    "        \"statement\": \"Aprovo este trecho para o vídeo.\",",
     "        \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "      },",
     "      \"output\": {",
@@ -205,7 +205,7 @@
     "        \"sha256\": \"<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>\",",
     "        \"verified\": true",
     "      },",
-    "      \"state\": \"approved\",",
+    "      \"state\": \"verified\",",
     "      \"errors\": [],",
     "      \"local_path\": \"<T>/work/media/original.mp4\",",
     "      \"local_sha256\": \"<SHA:work/media/original.mp4>\",",
@@ -229,15 +229,8 @@
     "      \"delivery\": {",
     "        \"path\": \"entrega/01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4\",",
     "        \"method\": \"hardlink\",",
+    "        \"sha256\": \"<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>\",",
     "        \"sheet_sha256\": \"<SHA:work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg>\"",
-    "      },",
-    "      \"review\": {",
-    "        \"state\": \"approved\",",
-    "        \"comment\": \"\",",
-    "        \"suggestion\": \"\",",
-    "        \"by\": \"Fixture humano\",",
-    "        \"at\": \"<TS>\",",
-    "        \"signature\": \"1583158e447262a7a468450586ba32b3ee09b8d773d577f3045883d3a9a51bb3\"",
     "      }",
     "    },",
     "    {",
@@ -311,7 +304,7 @@
     "  \"project_id\": \"<UUID:4>\"",
     "}"
    ],
-   "sha256": "6b888f467741b0c6cea9632b2b0853b348088a2b5bd3c160944e8f6a8577df00"
+   "sha256": "1dc97983149d935359a6d95a183b742da361af2a5c41f80e7073a30869b4a62f"
   }
  },
  "stderr": null,

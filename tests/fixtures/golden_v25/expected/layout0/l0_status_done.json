@@ -15,6 +15,7 @@
  "stderr": null,
  "stdout": {
   "json": {
+   "change_requests": [],
    "counts": {
     "approved": 1,
     "candidates": 1,

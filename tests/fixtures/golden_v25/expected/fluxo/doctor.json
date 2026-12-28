@@ -113,7 +113,7 @@
     "runtime": {
      "explicit": true,
      "shas": {
-      "tools": "1be4af3bda148bd9",
+      "tools": "0c98cf97bc05fe1e",
       "venv": "297cf4d1dab00b59"
      },
      "tools": {
@@ -151,7 +151,7 @@
      "download": true,
      "embed": false,
      "env_key": null,
-     "resolve_url": false,
+     "resolve_url": true,
      "search": true,
      "seek": "unsupported",
      "transport": "commons"
@@ -206,7 +206,7 @@
      "download": true,
      "embed": false,
      "env_key": null,
-     "resolve_url": false,
+     "resolve_url": true,
      "search": true,
      "seek": "unsupported",
      "transport": "nasa"
@@ -307,7 +307,7 @@
       "note": "The Playwright CLI cannot be installed or run without it"
      },
      {
-      "fix": "bash \"<CODE>/scripts/install.sh\" (or \"<CODE>/scripts/install.ps1\" on Windows)",
+      "fix": "bash <CODE>/scripts/install.sh",
       "item": "playwright-cli",
       "note": "Instagram is not available without it"
      }

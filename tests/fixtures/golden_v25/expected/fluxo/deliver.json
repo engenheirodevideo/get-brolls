@@ -21,68 +21,7 @@
  ],
  "case": "deliver",
  "exit": 0,
- "files": {
-  "work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/ORIGEM.md": {
-   "bytes": 1154,
-   "lines": [
-    "---",
-    "type: delivery-origin",
-    "status: current",
-    "created: <TODAY>",
-    "updated: <TODAY>",
-    "tags: [get-brolls, entrega]",
-    "---",
-    "",
-    "# Origin of 01-opening-what-must-appear-on-screen-in-this-beat.mp4",
-    "",
-    "- File: `01-opening-what-must-appear-on-screen-in-this-beat.mp4`",
-    "- Candidate: `local:f6c96bb15a4f7e25:shot:opening`",
-    "- Title at the source: original.mp4",
-    "- Source: local original",
-    "- Creator: not provided",
-    "- Range used: 0.5 s → 1.5 s",
-    "- Rights: permitted",
-    "- License: see the evidence",
-    "- License URL: not provided",
-    "- Evidence: Vídeo sintético de teste gerado localmente",
-    "- Approved by: Fixture humano (storyboard)",
-    "- sha256 of the collected file: `<SHA:work/proj/brolls/clips/a4460786097b5b2c-r1.mp4>`",
-    "- Canonical original: `brolls/clips/a4460786097b5b2c-r1.mp4`",
-    "",
-    "**Editing here is editing the original.** These files are the collected originals under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
-    "",
-    "This file is written by `deliver`. The whole `entrega/` folder can be deleted and rebuilt: what counts is the collected original."
-   ],
-   "sha256": "ef3b6d596e809fbf416363190c46bc3a1727261bcda4d5c2955a342ad8363959"
-  },
-  "work/proj/entrega/README.md": {
-   "bytes": 1047,
-   "lines": [
-    "---",
-    "type: delivery-index",
-    "status: current",
-    "created: <TODAY>",
-    "updated: <TODAY>",
-    "tags: [get-brolls, entrega]",
-    "---",
-    "",
-    "# Your clips",
-    "",
-    "Each folder is one part of the video, in the order of BRIEF.md. Just drag the `.mp4` into your editor; the `ORIGEM.md` next to it says where it came from and what you said about being allowed to use it.",
-    "",
-    "**Editing here is editing the original.** These files are the collected originals under another name (hardlinks), and that is why they are read-only: copy a file before you change it. If you want to edit inside `entrega/`, run `deliver` with `GB_DELIVERY_COPY=1` to get independent copies.",
-    "",
-    "| Beat | Narration | Target | File | State | Rights |",
-    "|---|---|---|---|---|---|",
-    "| opening | Paste the exact line for this beat here, or leave null. | What must appear on screen in this beat | 01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4 | approved | permitted |",
-    "",
-    "## Next step",
-    "",
-    "All done: every approved shot is collected, permitted, checked and organized in `entrega/`."
-   ],
-   "sha256": "f5519b06e78bf99ba0aea541ff63744790a304612e216e4166b4f6012e7632e0"
-  }
- },
+ "files": {},
  "stderr": null,
  "stdout": {
   "json": {
@@ -106,7 +45,7 @@
      "method": "hardlink",
      "narration": "Paste the exact line for this beat here, or leave null.",
      "rights": "permitted",
-     "state": "approved",
+     "state": "verified",
      "target": "What must appear on screen in this beat"
     }
    ],
