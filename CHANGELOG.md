@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 tags: [get-brolls, documentation]
 ---
 
@@ -10,7 +10,7 @@ tags: [get-brolls, documentation]
 
 What changed for the people who use GET B-ROLLS, newest version first. The files of each version are in the [releases](https://github.com/engenheirodevideo/get-brolls/releases).
 
-## 2.6.6 (2026-12-27)
+## 2.6.6 (2026-12-28)
 
 A Storyboard page made by an earlier version keeps its old script until you run `review` once in the project. In an older project where `scan` ran on a video from the internet after you approved it, `deliver` asks you to approve that shot once more.
 
