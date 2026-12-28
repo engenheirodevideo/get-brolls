@@ -63,14 +63,8 @@ TRACKED_TOP_LEVEL = frozenset(
         "NOTICE",
         "PLUGIN_EXCEPTION.md",
         "README.en.md",
-        "README.es.md",
-        "README.ja.md",
-        "README.ko.md",
         "README.md",
         "README.pt-BR.md",
-        "README.ru.md",
-        "README.vi.md",
-        "README.zh-CN.md",
         "SKILL.md",
         "THIRD_PARTY_NOTICES.md",
         "TRADEMARKS.md",
@@ -94,7 +88,7 @@ TRACKED_TOP_LEVEL = frozenset(
         "skills",
         "tests",
     }
-)
+) | {f"README.{language}.md" for language in ("es", "ja", "ko", "ru", "vi", "zh-CN")}
 
 
 def github_slug(heading):
