@@ -784,8 +784,40 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     return None
 
 
+# What `status_report._broken_clip` found: (why, the sentence for the person).
+BROKEN_CLIP_TEXTS = {
+    "missing": (
+        "The collected clip `{name}` is missing from the project: `fetch` brings it back.",
+        (
+            "The clip `{name}` is no longer in the project. I will bring it back now. If you have the file somewhere "
+            "else and prefer it, put it back in its place first."
+        ),
+    ),
+    "changed": (
+        (
+            "The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
+            "changed file next to it, under another name."
+        ),
+        (
+            "The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
+            "back? Your file stays next to it, under another name."
+        ),
+    ),
+    "another": (
+        (
+            "The collected photo `{name}` is not the one that was approved: `fetch` collects the approved photo and "
+            "keeps the other one next to it, under another name."
+        ),
+        (
+            "The photo `{name}` is not the one that you approved: the source gave another file for it. I will collect "
+            "the approved one now. The other one stays next to it, under another name."
+        ),
+    ),
+}
+
+
 def _check_action(state):
-    """Step for the collected clips: `verify`, or `fetch` for one that is missing or that `verify` found changed."""
+    """Step for the collected clips: `verify`, or `fetch` for one that is missing, changed or not the approved one."""
     broken = state.get("broken_clip")
     if not broken:
         return _action(
@@ -795,26 +827,15 @@ def _check_action(state):
             state,
         )
     # `verify` has already said it, or would say it, and has nothing else to offer: `fetch` brings the clip back.
-    name, changed = broken["file"], broken["state"] == "changed"
+    why, for_human = (text.format(name=broken["file"]) for text in BROKEN_CLIP_TEXTS[broken["state"]])
     return _action(
         "fetch",
-        (
-            f"The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
-            "changed file next to it, under another name."
-            if changed
-            else f"The collected clip `{name}` is missing from the project: `fetch` brings it back."
-        ),
-        (
-            f"The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
-            "back? Your file stays next to it, under another name."
-            if changed
-            else f"The clip `{name}` is no longer in the project. I will bring it back now. If you have the file "
-            "somewhere else and prefer it, put it back in its place first."
-        ),
+        why,
+        for_human,
         state,
         command=command_for("fetch", state["project"], broken["id"]),
         # A changed file may be the person's work: the choice is theirs.
-        blocking_human=changed,
+        blocking_human=broken["state"] == "changed",
     )
 
 

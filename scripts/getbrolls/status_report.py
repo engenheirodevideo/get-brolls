@@ -565,7 +565,8 @@ def _delivery_next(ledger, rules):
 
 
 def _broken_clip(ledger, rules=None):
-    """First clip that `fetch` has to bring back, `{id, file, state}`: `missing`, or `changed` after `verify` said so.
+    """First clip that `fetch` has to bring back, `{id, file, state}`: `missing`, `changed` after `verify` said so, or
+    `another`, a photo as it was collected that is not the approved one.
 
     A clip still marked as verified is only looked for on disk; the bytes are read only for the ones that did not
     pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`. One that
@@ -576,8 +577,7 @@ def _broken_clip(ledger, rules=None):
         if _lost_clip(project, c) and not _refused_by_rules(c, rules) and c["id"] not in gone:
             output = c["output"]
             state = layout.clip_state(project, output, compare=not output.get("verified"))
-            # `_lost_clip` said yes to a file that is as it was collected: it is a photo that nobody approved.
-            state = "changed" if state == "intact" else state
+            state = "another" if state == "intact" else state
             return {"id": c["id"], "file": layout.clip_shown(project, output["path"]), "state": state}
     return None
 

@@ -392,7 +392,7 @@ that text; a warning with a code can come in the same list, after the texts (in 
 | `CLIENT_NAME_KEPT` | `client --action add` found a `client.json` in the folder and kept it, so the `--name` given was not used. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
-| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip (`verify` had found it changed, or the shot was rejected and approved again): it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
+| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip (`verify` had found it changed, the shot was rejected and approved again, or the source had given another photo than the approved one): it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
 | `CREATOR_MISSING` | `preview` or `permit` of footage from a source (or of a file imported with `--source-url`) that names no creator: the credits and `ORIGEM.md` will say "not provided". The message shows how to give the name. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |

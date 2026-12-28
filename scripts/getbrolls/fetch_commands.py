@@ -108,9 +108,9 @@ def _set_aside(project, path):
     kept = effects.move_aside(path)
     record_warning(
         "CLIP_KEPT_ASIDE",
-        f"`{layout.clip_label(project, path)}` is not the clip that was collected (it may be your edit), so it was "
-        f"not overwritten: it is now `{layout.clip_label(project, kept)}`, and the clip was collected again under "
-        "its own name.",
+        f"`{layout.clip_label(project, path)}` is not the clip of this shot (it may be your edit, or another "
+        f"file that the source gave), so it was not overwritten: it is now `{layout.clip_label(project, kept)}`, and "
+        "the clip was collected again under its own name.",
     )
 
 
