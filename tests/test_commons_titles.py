@@ -1,0 +1,147 @@
+"""The title of a Wikimedia Commons file is its name for people: no `File:` and no extension.
+
+The address, the credit link and each new request still use the real page, and an item that was recorded with the
+name of the page keeps that title, because the approval signs it.
+"""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _media import skip_unless_ffmpeg
+from test_remote_images import COMMONS_MEDIA, RemoteImageFlowBase
+
+from getbrolls import cli, providers
+from getbrolls.export_plan import _clip_credit
+from getbrolls.ledger import Ledger
+from getbrolls.models import approval_in_force
+
+PAGE = "https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg"
+OLD, NEW = "File:FullMoon2010.jpg", "FullMoon2010"
+
+
+def as_in_2_6_6():
+    """Record the name of the page as the title, as version 2.6.6 did."""
+    return patch.object(providers, "_commons_title", lambda page: page)
+
+
+class TitleTests(unittest.TestCase):
+    def test_the_title_has_no_prefix_and_no_extension(self):
+        for page, title in {
+            "File:Apollo 11 bootprint.jpg": "Apollo 11 bootprint",
+            "File:Riding on a Sounding Rocket.webm": "Riding on a Sounding Rocket",
+            "File:St. Mark's Sq. 1.5 km (2010).JPEG": "St. Mark's Sq. 1.5 km (2010)",
+            "File:Feira São João – 東京.ogv": "Feira São João – 東京",
+            "File:Archive.tar.png": "Archive.tar",
+            "File:Dr. Smith": "Dr. Smith",
+            "File:.jpg": ".jpg",
+            "File:": "File:",
+            "Moon.jpg": "Moon.jpg",
+        }.items():
+            with self.subTest(page=page):
+                self.assertEqual(title, providers._commons_title(page))  # pylint: disable=protected-access
+
+    def test_only_a_commons_item_is_read_this_way(self):
+        for provider, title, shown in (("commons", OLD, NEW), ("commons", NEW, NEW), ("nasa", OLD, OLD)):
+            with self.subTest(provider=provider, title=title):
+                item = providers.candidate(provider, "1", title, PAGE)
+                self.assertEqual(shown, providers.shown_title(item))
+                self.assertEqual(title, item["title"])
+
+
+class CommandTests(RemoteImageFlowBase):
+    def stored(self, cid):
+        return Ledger(self.project).get(cid)
+
+    def approved(self):
+        """A photo that was previewed, approved and permitted; return its id."""
+        cid = self.found("commons")["id"]
+        self.gb("preview", "--candidate", cid)
+        self.approve_and_permit(cid, "commons")
+        return cid
+
+    def test_search_and_resolve_show_the_title_and_keep_the_page(self):
+        found = self.gb("search", "--provider", "commons", "--query", "moon", "--media", "image", "--limit", "1")
+        self.assertEqual("1 candidate: FullMoon2010.", found["summary"]["line"])
+        resolved = self.gb("resolve", "--url", PAGE)
+        for item in (found["items"][0], resolved, self.stored(resolved["id"])):
+            self.assertEqual((NEW, PAGE), (item["title"], item["source_url"]))
+
+    def test_a_request_uses_the_page_or_its_number_and_never_the_title(self):
+        item = self.found("commons")
+        with patch.object(providers, "get_json", wraps=providers.get_json) as asked:
+            providers.resolve(PAGE)
+            fresh = providers.refresh(item)
+        params = [call.args[1] for call in asked.call_args_list]
+        self.assertEqual((OLD, "11901243"), (params[0]["titles"], params[1]["pageids"]))
+        self.assertEqual(COMMONS_MEDIA, fresh["media_url"])
+
+    def test_a_refusal_names_the_file_as_its_page_does(self):
+        with (
+            patch.object(providers, "get_json", return_value={"query": {"pages": {"-1": {"missing": ""}}}}),
+            self.assertRaisesRegex(providers.ProviderError, "does not have the file 'File:Not here.jpg'"),
+        ):
+            providers.resolve("https://commons.wikimedia.org/wiki/File:Not_here.jpg")
+
+    @skip_unless_ffmpeg
+    def test_the_storyboard_and_the_credits_have_the_title_and_the_link_of_the_page(self):
+        cid = self.approved()
+        self.gb("fetch", "--candidate", cid)
+        self.gb("deliver")
+        self.gb("review")
+        page = (self.project / "brolls" / "review.html").read_text(encoding="utf-8")
+        origin = next((self.project / "entrega").rglob("ORIGEM.md")).read_text(encoding="utf-8")
+        for text in (page, origin):
+            self.assertIn(NEW, text)
+            self.assertNotIn(OLD, text.replace(PAGE, ""))
+            self.assertIn(PAGE, text)
+        self.assertEqual(f"{NEW} — commons ({PAGE})", _clip_credit(self.stored(cid)))
+
+    @skip_unless_ffmpeg
+    def test_an_item_of_2_6_6_keeps_its_title_and_its_approval(self):
+        with as_in_2_6_6():
+            cid = self.approved()
+        before = self.stored(cid)
+        self.assertEqual(OLD, before["title"])
+        found = self.gb("search", "--provider", "commons", "--query", "moon", "--media", "image", "--limit", "1")
+        self.assertEqual("1 candidate: FullMoon2010.", found["summary"]["line"])
+        self.assertEqual([(cid, NEW)], [(item["id"], item["title"]) for item in found["items"]])
+        self.assertEqual((cid, NEW), tuple(self.gb("resolve", "--url", PAGE)[key] for key in ("id", "title")))
+        self.assertEqual(before, self.stored(cid))
+        self.assertTrue(approval_in_force(self.stored(cid)))
+        self.assertTrue(self.gb("fetch", "--candidate", cid)["output"]["verified"])
+
+    def test_another_file_under_the_same_number_is_still_refused(self):
+        with as_in_2_6_6():
+            cid = self.found("commons")["id"]
+        manifest = self.project / "brolls" / "manifest.json"
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        data["items"][0]["title"] = "File:Another photo.jpg"
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(Exception, "different metadata"):
+            self.gb("resolve", "--url", PAGE)
+        self.assertEqual("File:Another photo.jpg", self.stored(cid)["title"])
+
+
+class InspectTests(unittest.TestCase):
+    def test_the_analysis_of_an_old_item_shows_the_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            cli.main(["init", "--project", str(project)])
+            ledger = Ledger(project)
+            item = providers.candidate("commons", "7", "File:Rocket.webm", PAGE)
+            item["media"].update(kind="video", duration_s=12.0)
+            item["media_url"] = "https://upload.wikimedia.org/rocket.webm"
+            item["acquisition"].update(status="available", method="https")
+            ledger.save("fixture", ledger.add(item))
+            shown = cli.main(["inspect", "--project", str(project), "--candidate", "commons:7"])
+            self.assertEqual(("Rocket", 12.0), (shown["title"], shown["duration_s"]))
+            self.assertEqual("File:Rocket.webm", Ledger(project).get("commons:7")["title"])
+
+
+if __name__ == "__main__":
+    unittest.main()

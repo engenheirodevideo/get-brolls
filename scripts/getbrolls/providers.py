@@ -391,9 +391,25 @@ def _commons(query, limit, media="any"):
     return out
 
 
+def _commons_title(page):
+    """The title for people of a Commons page: the name of its file, without `File:` and without the extension."""
+    name = page.removeprefix("File:")
+    stem, _dot, extension = name.rpartition(".")
+    if name == page or not stem or not extension.isalnum():
+        return name or page
+    return stem.strip()
+
+
+def shown_title(item):
+    """The title of `item` for people. Up to version 2.6.6, a Commons file was recorded with the name of its page,
+    and the approval signs that title: it stays in the project, and only what is shown changes."""
+    title = item.get("title")
+    return _commons_title(title) if item.get("provider") == "commons" and isinstance(title, str) else title
+
+
 def _commons_item(row, info):
     """A Commons file becomes a candidate: the same reading in the search and on its own page."""
-    item = _base("commons", row["pageid"], row["title"], info.get("descriptionurl"))
+    item = _base("commons", row["pageid"], _commons_title(row["title"]), info.get("descriptionurl"))
     metadata = info.get("extmetadata", {})
 
     def field(key, metadata=metadata):
