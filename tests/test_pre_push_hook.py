@@ -128,6 +128,21 @@ class PrePushHookTests(unittest.TestCase):
                 self.receipt()
                 self.assert_refused("a machine path or a tool signature")
 
+    def test_a_machine_path_in_a_file_is_not_a_message(self):
+        """The content of the files is for gitleaks and the private list: this rule itself has such a text."""
+        self.commit("/" + "Users/reviewer/notes.txt\nCo-Authored-By: tool\n")
+        self.receipt()
+        self.git("push", "origin", "main")
+
+    def test_a_commit_that_removes_a_private_word_goes_out(self):
+        self.commit("Footage of Acme Studio\n")
+        self.receipt()
+        self.git("push", "origin", "main")
+        self.private_words("acme studio\n")
+        self.commit("Footage\n")
+        self.receipt()
+        self.git("push", "origin", "main")
+
     def test_a_private_word_in_a_new_commit_stops_the_push(self):
         self.private_words("acme (tv|studio)\n")
         self.commit("Footage of Acme Studio\n")

@@ -20,8 +20,9 @@ COMMON="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
 PRIVATE_WORDS="$COMMON/info/private-words"
 MESSAGE_PATTERN='^co-authored-by:|generated with|/(users|home)/[a-z]'
 
-# `--remerge-diff` shows what a merge commit changed by itself; without it, git shows nothing for a merge.
-NEW_COMMITS=(--remerge-diff --not --remotes="$REMOTE" --not)
+# The commits that the remote does not have yet. `--remerge-diff` shows what a merge commit changed by itself
+# (without it, git shows nothing for a merge) and prints every change too: messages and authors go without it.
+NEW_COMMITS=(--not --remotes="$REMOTE" --not)
 
 refuse() {
   printf 'pre-push: refused, %s\n' "$1" >&2
@@ -80,7 +81,7 @@ while read -r local_ref local_id remote_ref _remote_id; do
     || refuse "$name did not pass the checks: with that commit checked out and nothing uncommitted, run bash scripts/check.sh"
 
   # The whole text is read before the search: with pipefail, a `grep -q` that stops at the match fails the pipe.
-  messages="$(git log --format='%B' "${NEW_COMMITS[@]}" "$local_id")" || refuse "git could not list the commits of $name."
+  messages="$(git log --no-patch --format='%B' "${NEW_COMMITS[@]}" "$local_id")" || refuse "git could not list the commits of $name."
   # A tag can point to another tag, and each one has its message.
   object="$local_id"
   while kind="$(git cat-file -t "$object")" || refuse "git could not read $name."; [ "$kind" = tag ]; do
@@ -95,13 +96,13 @@ while read -r local_ref local_id remote_ref _remote_id; do
 
   if [ -s "$PRIVATE_WORDS" ]; then
     # Only what goes in: a commit that removes a word is welcome.
-    added="$(git log -p --text --no-color --format= "${NEW_COMMITS[@]}" "$local_id" | LC_ALL=C sed -n '/^+/p')" \
+    added="$(git log -p --remerge-diff --text --no-color --format= "${NEW_COMMITS[@]}" "$local_id" | LC_ALL=C sed -n '/^+/p')" \
       || refuse "git could not list the changes of $name."
     # A file that only changes its name, or an empty one, has no added line.
-    names="$(git -c core.quotePath=false log --format= --name-only --no-renames --diff-filter=d \
-      "${NEW_COMMITS[@]}" "$local_id")" || refuse "git could not list the files of $name."
+    names="$(git -c core.quotePath=false log --remerge-diff --format= --name-only \
+      --no-renames --diff-filter=d "${NEW_COMMITS[@]}" "$local_id")" || refuse "git could not list the files of $name."
     # In a list of its own: with a filter of files, git leaves out the commits that only delete.
-    people="$(git log --format='%an %ae %cn %ce' "${NEW_COMMITS[@]}" "$local_id")" \
+    people="$(git log --no-patch --format='%an %ae %cn %ce' "${NEW_COMMITS[@]}" "$local_id")" \
       || refuse "git could not list the authors of $name."
     if has_private_word "$remote_ref"$'\n'"$messages"$'\n'"$people"$'\n'"$names"$'\n'"$added"; then
       refuse "the new commits of $name have a private word of this machine (list in $PRIVATE_WORDS)."
