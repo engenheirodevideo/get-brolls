@@ -30,8 +30,8 @@ This version changes how `deliver` tells your files from its own. The first `del
 ### Fixed: delivery
 
 - `deliver` keeps what you put in `entrega/` also when it holds a clip of the project: two files that you swapped, one copied over another, or a link in the place of a file. It names each one and finishes the rest.
-- A beat folder that you replaced by a link or by a file gets nothing, wherever the link leads, and the message names it. So does the message about a folder in the place of a clip or of a contact sheet.
-- A beat folder that you duplicated inside `entrega/` under another name keeps all its files. Its texts and contact sheets used to be removed. A folder of yours that has a copy of a clip keeps it too.
+- A beat folder that you replaced by a link or by a file gets nothing, wherever the link leads, and the message names it. A folder or a pipe that has the name of a file that `deliver` writes is named too.
+- A beat folder that you duplicated inside `entrega/` under another name keeps all its files. Its texts and contact sheets used to be removed. A folder of yours that has a copy of a clip, or a download that is still running, keeps them too.
 - When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it, also when you wrote in its `ORIGEM.md` or removed that file.
 - A photo that is not the one you approved is left out of `deliver` and `export`, and `status` names the `fetch` that collects the right one.
 - `deliver` makes sure that it can save its record before it puts a new clip in `entrega/`.
@@ -41,7 +41,7 @@ This version changes how `deliver` tells your files from its own. The first `del
 - When a file of yours is in the way of `deliver`, `status` says which one and what to do. It used to ask for the same `deliver` again.
 - `fetch` says that the file is gone when a folder or a pipe is in its place. It used to wait for the pipe without end.
 - What a killed `deliver` left in the project is deleted by the next one.
-- `status` says `fetch` only when `fetch` can collect the shot. If the file that you gave was moved or edited, it asks you about it, after showing you the new version when there is one that you have not seen. If the downloaded file is gone, as in a project folder that you moved, the step is `preview`, which downloads it again.
+- `status` says `fetch` only when `fetch` can collect the shot. If the file that you gave was moved or edited, it asks you about it, after showing you what the file has now, when you have not seen it. If the downloaded file is gone, as in a project folder that you moved, the step is `preview`, which downloads it again.
 
 ### Fixed: search and sources
 

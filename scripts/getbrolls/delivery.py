@@ -103,6 +103,8 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
         self.previews = Pristine([path for path in (_sheet_file(ledger, c) for c in items) if path])
         # Which of the files that are there now are not as `deliver` left them, whatever their bytes.
         self.left = Left(root, self.link_roots, items, functools.partial(_sheet_file, ledger))
+        # {id: the beat folders that `deliver` made for this item}, also read before the records change.
+        self.folders = {c["id"]: delivery_slot.made_folders(c) for c in items}
 
 
 class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
@@ -331,12 +333,13 @@ def _check(ctx, entry):
     entry.in_place = _check_media(ctx, entry)
     if not entry.in_place:
         _check_neighbors(ctx, entry)
-        if copies_forced():
-            delivery_files.refuse_part_folder(ctx.root / entry.media)
+    if blocked := delivery_files.in_the_way(ctx.root / entry.origin):
+        raise blocked
+    delivery_files.refuse_part_folder(entry.source, ctx.root / entry.media, entry.in_place, copies_forced())
     if entry.sheet:
         try:
-            if not _sheet_there(ctx, entry):
-                delivery_files.refuse_part_folder(ctx.root / entry.sheet_to)
+            there = _sheet_there(ctx, entry)
+            delivery_files.refuse_part_folder(entry.sheet, ctx.root / entry.sheet_to, there, forced=True)
             _read_sheet(entry)
         except ValueError as exc:
             raise _NeighborError(
@@ -525,6 +528,8 @@ def _write_text(target, kind, files, text, created=None):
 
 def _write_origin(ctx, entry, files, created):
     """Write the ORIGEM.md of this item: it always describes the media next to it."""
+    if delivery_files.in_the_way(ctx.root / entry.origin):
+        return  # the conflict of this clip says it, and the clip was already in its place: the earlier text stays
     _write_text(
         ctx.root / entry.origin,
         delivery_render.ORIGIN_TYPE,
@@ -554,7 +559,8 @@ def _record_delivery(entry, changed):
     not the current cut. A record of an earlier version has none.
     """
     c = entry.c
-    record = {"path": f"{DELIVERY_DIR}/{entry.media}", "method": entry.method}
+    old = {key: value for key, value in (c.get("delivery") or {}).items() if key == delivery_slot.OLD_FOLDERS}
+    record = {"path": f"{DELIVERY_DIR}/{entry.media}", "method": entry.method, **old}
     if c["output"].get("sha256"):
         record["sha256"] = c["output"]["sha256"]
     if entry.sheet_sha:
@@ -616,9 +622,13 @@ def _unresolved_conflicts(ctx, skipped, held):
 CONFLICT_NEXT = "Resolve the conflicts listed above, then run `deliver` again."
 
 
-def _deliver_write_index(root, for_human, acc):
+def _deliver_write_index(ctx, for_human, acc):
     """Write the index (README) of the delivery, with the next step already reflecting the new state."""
-    index = root / INDEX
+    index = ctx.root / INDEX
+    if blocked := delivery_files.in_the_way(index):
+        acc["conflicts"].append(str(blocked))
+    if blocked or ctx.dry_run:
+        return
     # The "next step" is read now, with `c["delivery"]` already filled in: otherwise the
     # index would tell the person to run exactly the command that just ran.
     text = for_human() if callable(for_human) else for_human
@@ -643,30 +653,34 @@ def _deliver_write_index(root, for_human, acc):
         acc["conflicts"].append(str(exc))
 
 
-def _deliver_forget_retired(items, retired, changed):
-    """Delete the delivery record of the items of retired beats, so that reactivating one asks for `deliver` again."""
+def _deliver_forget_retired(ctx, retired, changed):
+    """Reactivating a beat asks for `deliver` again. The record goes when its folder does: it says who made it."""
     gone = {entry["id"] for entry in retired}
-    for c in items:
-        if c["id"] in gone and "delivery" in c:
+    for c in (c for c in ctx.ledger.data["items"] if c["id"] in gone and c.get("delivery")):
+        stays = any(strict_is_dir(ctx.root / name) for name in ctx.folders[c["id"]])
+        if not stays:
             del c["delivery"]
+        if not stays or delivery_sweep.out_of_date(c):
             _note_change(changed, c)
 
 
-def _deliver_forget_swept(items, removed, listed, changed):
+def _deliver_forget_swept(ctx, removed, acc):
     """Delete the delivery record of every item whose media the sweep just removed from `entrega/`.
 
     Without this, a delivered item that stopped counting (no longer verified, rejected) kept the record of
     a file that no longer exists, and the flow never offered `deliver` for it again. The same goes for a
-    name that another clip of the beat (`listed`) has taken. The file that stayed (the person's edit) is
-    not in `removed`, and its record stays.
+    name that another clip of the beat has taken. The file that stayed (the person's edit) is
+    not in `removed`, and its record stays, with the earlier beat folders that still have something in them.
     """
     gone = {f"{DELIVERY_DIR}/{rel}" for rel in removed}
-    taken = {entry["path"]: entry["id"] for entry in listed}
-    for c in items:
+    taken = {entry["path"]: entry["id"] for entry in acc["listed"]}
+    for c in ctx.ledger.data["items"]:
         path = (c.get("delivery") or {}).get("path")
         if path in gone or taken.get(path, c["id"]) != c["id"]:
             del c["delivery"]
-            _note_change(changed, c)
+            _note_change(acc["changed"], c)
+    for c in delivery_slot.remember_folders(ctx, acc["expected"]):
+        _note_change(acc["changed"], c)
 
 
 def _must_wait(entry, held):
@@ -781,8 +795,10 @@ def _report(ctx, entry, acc):
 
 
 def _deliver_owned_paths(ctx, items):
-    """Paths relative to `entrega/` that the manifest says that were delivered, now or before: media and sheets."""
-    return {delivered_name(c) for c in items} - {None} | set(ctx.delivered) | ctx.sheets_at
+    """Paths relative to `entrega/` that the manifest says that were delivered, now or before: media, sheets and the
+    folders of an earlier name of the beat (`<folder>/`)."""
+    folders = {f"{folder}/" for made in ctx.folders.values() for folder in made}
+    return {delivered_name(c) for c in items} - {None} | set(ctx.delivered) | ctx.sheets_at | folders
 
 
 def _clip_link_roots(ledger):
@@ -956,13 +972,11 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     # The sweep comes before the index: the edited copy that it preserves goes into "Conflicts".
     removed, kept = _deliver_sweep(ctx, items, acc)
     if not dry_run:
-        # The folder of the retired beat was just swept: its delivery record is removed
-        # too, otherwise the beat reactivated later would never ask for `deliver` again.
-        _deliver_forget_retired(items, retired, acc["changed"])
-        _deliver_forget_swept(items, removed, acc["listed"], acc["changed"])
+        _deliver_forget_retired(ctx, retired, acc["changed"])
+        _deliver_forget_swept(ctx, removed, acc)
         effects.mkdir(root, parents=True, exist_ok=True)
-        # The index comes last: it says how many clips the folder holds now.
-        _deliver_write_index(root, for_human, acc)
+    # The index comes last: it says how many clips the folder holds now.
+    _deliver_write_index(ctx, for_human, acc)
     if acc["changed"]:
         ledger.save_many("deliver", acc["changed"])
     if acc["conflicts"] and not dry_run:

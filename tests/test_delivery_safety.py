@@ -579,7 +579,7 @@ class LeftoverPartFiles(unittest.TestCase):
             first = delivery.build_delivery(tmp)
             media = Path(tmp) / first["items"][0]["path"]
             planned = media.with_name(media.name + ".part")
-            planned.write_bytes(b"half")
+            planned.write_bytes(media.read_bytes()[:4])
             sheet_part = media.parent / "contact-sheet.jpg.part"
             sheet_part.write_bytes(b"half")
             _brief_with_target(tmp, "Another different target")
@@ -591,7 +591,7 @@ class LeftoverPartFiles(unittest.TestCase):
             # Inside a folder that is still in the plan, the leftover goes away too.
             current = Path(tmp) / report["items"][0]["path"]
             leftover = current.with_name(current.name + ".part")
-            leftover.write_bytes(b"half")
+            leftover.write_bytes(current.read_bytes()[:4])
             again = delivery.build_delivery(tmp)
             self.assertFalse(leftover.exists())
             self.assertEqual([], again["kept"])

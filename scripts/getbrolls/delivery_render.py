@@ -10,6 +10,7 @@ Markdown of a plugin: nothing from outside becomes an image, a link or emphasis.
 
 import hashlib
 import re
+import stat
 from datetime import date
 
 from .models import shown_title
@@ -56,6 +57,8 @@ _OLD_TEXTS = {
     ),
 }
 _MARK = "fingerprint: "
+# Far more than any of these texts has: a longer file is another thing, and it is not read.
+_LONGEST_TEXT = 16 * 1024 * 1024
 
 
 def _fingerprint(text):
@@ -71,14 +74,25 @@ def _marked(lines):
     return text.replace("\n---\n", f"\n{_MARK}{_fingerprint(text)}\n---\n", 1)
 
 
-def untouched(path, kind):
-    """Is `path` still the text that `deliver` wrote there? A link, a folder and a file that cannot be read are not."""
+def _text_of(path):
+    """The text of the file `path`; None for a link, a folder, a pipe, a file that is no text or that nobody can read.
+
+    Such a file is not proved to be ours, and it is kept. So is one that is too long to be a text of `deliver`.
+    """
     try:
-        # lenient: link test; a file that cannot be read is not proved to be ours, and it is kept
-        if path.is_symlink():
-            return False
-        text = path.read_text(encoding="utf-8-sig")
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > _LONGEST_TEXT:
+            return None
+        return path.read_text(encoding="utf-8-sig")
+    # lenient: a file that cannot be read, or that is no text, is not proved to be ours, and it is kept
     except (OSError, UnicodeDecodeError):
+        return None
+
+
+def untouched(path, kind):
+    """Is `path` still the text that `deliver` wrote there?"""
+    text = _text_of(path)
+    if text is None:
         return False
     head = text.partition("\n---\n")[0].split("\n")
     mark = next((line.removeprefix(_MARK) for line in head if line.startswith(_MARK)), None)
@@ -92,13 +106,7 @@ _MEDIA = re.compile(r"^- (?:File|Arquivo): `(.*)`$", re.MULTILINE)
 
 def media_named(path):
     """The file that an `ORIGEM.md` describes, also when the person changed the text; None when it says none."""
-    try:
-        # lenient: link test; a text that cannot be read says nothing
-        if path.is_symlink():
-            return None
-        found = _MEDIA.search(path.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError):
-        return None
+    found = _MEDIA.search(_text_of(path) or "")
     return found and found[1]
 
 
@@ -115,11 +123,8 @@ def origin_facts(path):
 
     `marked` tells whether its own mark proves that: the text of an earlier version has none.
     """
-    if not untouched(path, ORIGIN_TYPE):
-        return {}
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeDecodeError):
+    text = _text_of(path)
+    if text is None or not untouched(path, ORIGIN_TYPE):
         return {}
     found = {name: label.search(text) for name, label in _FACTS.items()}
     marked = f"\n{_MARK}" in text.partition("\n---\n")[0]
@@ -142,12 +147,9 @@ def _frontmatter(kind, created, tags):
 
 def created_in(path):
     """Keep the `created` of a file already generated: running again does not change the history."""
-    try:
-        for line in path.read_text(encoding="utf-8").splitlines()[:8]:
-            if line.startswith("created:"):
-                return line.split(":", 1)[1].strip()
-    except (OSError, UnicodeDecodeError):
-        pass
+    for line in (_text_of(path) or "").splitlines()[:8]:
+        if line.startswith("created:"):
+            return line.split(":", 1)[1].strip()
     return None
 
 

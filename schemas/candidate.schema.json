@@ -196,6 +196,11 @@
         "sheet_sha256": {
           "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
           "type": "string"
+        },
+        "old_folders": {
+          "description": "Names of earlier beat folders of this item in `entrega/` that still have something in them, because a file of the person stopped `deliver` there. The next `deliver` takes away what it left in them. Absent when there is none.",
+          "type": "array",
+          "items": { "type": "string" }
         }
       }
     },

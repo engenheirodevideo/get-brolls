@@ -9,7 +9,6 @@ a link is one that `deliver` made. A file that fails the proof is never deleted,
 with it. Last, the physical place inside `entrega/` is checked before any `unlink`/`rmdir`.
 """
 
-import functools
 import logging
 import os
 import re
@@ -157,6 +156,16 @@ def slot_of(rel):
     return (folder, found.group(1) or "") if found else None
 
 
+def out_of_date(c):
+    """Take the `method` out of the delivery record: `status` asks for `deliver` again. Returns whether it changed.
+
+    How the file in `entrega/` was made still says which link in its place is from `deliver` (`last_method`).
+    """
+    made = c["delivery"].get("method")
+    c["delivery"].update({"method": None, **({"last_method": made} if made else {})})
+    return bool(made)
+
+
 def delivered_name(c):
     """`<beat folder>/<file>`: where the record of `c` says that its media is inside `entrega/`; otherwise `None`.
 
@@ -225,10 +234,21 @@ class Pristine:
         """Is `path` another name of a collected file, on the same inode?"""
         try:
             info = path.stat()
-        # lenient: a file it cannot stat proves nothing
+        # lenient: without its inode the file is not proved to be ours, and the sweep keeps it
         except OSError:
             return False
         return any(os.path.samestat(info, other) for _source, other in self._known())
+
+    def starts(self, path):
+        """Is `path` the beginning of a collected file, as a copy that was cut short leaves it?"""
+        try:
+            info = path.lstat()
+            return stat.S_ISREG(info.st_mode) and any(
+                other.st_size >= info.st_size and _same_start(path, source) for source, other in self._known()
+            )
+        # lenient: a file without read permission is not proved to be ours, and it is kept
+        except OSError:
+            return False
 
     def match(self, path):
         """`(original, same_inode)` of the collected file that `path` still is; otherwise `None`."""
@@ -251,7 +271,16 @@ class Pristine:
             return None
 
 
-# `owned`: what the manifest says that was delivered, media and contact sheets.
+def _same_start(part, whole):
+    """Does `whole` begin with all the bytes of `part`?"""
+    with part.open("rb") as left, whole.open("rb") as right:
+        while block := left.read(1024 * 1024):
+            if block != right.read(len(block)):
+                return False
+    return True
+
+
+# `owned`: what the manifest says that was delivered: media, contact sheets, and earlier beat folders (`<folder>/`).
 # `known_sheet(path)`: is it a contact sheet that `deliver` left there?
 # `left`: which files are not the ones that `deliver` left there (`delivery_left.Left`), or `None`.
 # `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
@@ -267,34 +296,42 @@ def _whole(rel):
     return text if text != rel and is_origin(text) else rel.removesuffix(OLD_SUFFIX).removesuffix(PART_SUFFIX)
 
 
-def _made_folders(paths, named, proved):
+def _made_folders(paths, named, pristine):
     """The beat folders of `deliver`: the ones that the plan or the records name, and the ones with a proof inside.
 
-    A proof is an `ORIGEM.md` about a file of that same folder, a file that `deliver` did not finish, or a media file
-    that is a link to a clip (`proved`). A folder that the person duplicated and renamed (`01-opening-backup`) has the
-    same texts and sheets, and its `ORIGEM.md` is about a file of the other one: everything in it is theirs. So is a
-    clip that they copied into a folder of theirs, whatever the names.
+    The proof is for a run that was cut short and for an earlier version, which left no record of the folder
+    (`_proof`). A folder that the person duplicated and renamed (`01-opening-backup`) has the same texts and sheets,
+    and its `ORIGEM.md` is about a file of the other one: everything in it is theirs, whatever else is there. So is a
+    clip that they copied into a folder of theirs.
     """
     named, made, theirs = {rel.partition("/")[0] for rel in named}, set(), set()
     for path, rel in paths:
         slot = slot_of(_whole(rel))
         if not slot or slot[0] in named:
             continue
-        if is_origin(rel):
-            media = delivery_render.media_named(path)
-            if media:
-                (made if slot_of(f"{slot[0]}/{media}") else theirs).add(slot[0])
-        elif _whole(rel) != rel or (not is_sheet(rel) and proved(path)):
+        media = delivery_render.media_named(path) if is_origin(rel) else None
+        if media and slot_of(f"{slot[0]}/{media}") != slot:
+            theirs.add(slot[0])
+        elif _proof(path, rel, pristine):
             made.add(slot[0])
     return (made - theirs) | named
 
 
-def _leads_to_a_clip(pristine, left, brolls_root, path):
-    """Is `path` a hardlink of a collected clip, or a link that `deliver` made? A copy is no proof: people make them."""
+def _proof(path, rel, pristine):
+    """Does this file show that `deliver` made the folder where it is?
+
+    An `ORIGEM.md` as `deliver` wrote it, a file that it did not finish, or a hardlink of a clip. Not a copy, a
+    symbolic link or an edited text: duplicating a folder makes them too. Nor a `.part` that is not the start of a
+    clip: it can be a download.
+    """
+    if _whole(rel) != rel:
+        # An empty one is the start of anything, so it shows nothing.
+        copying = not rel.endswith((TEXT_SUFFIX, OLD_SUFFIX))
+        return not copying or (pristine.starts(path) and path.stat().st_size > 0)
+    if is_origin(rel):
+        return delivery_render.untouched(path, delivery_render.ORIGIN_TYPE)
     # lenient: link test of a file that the caller found there
-    if path.is_symlink():
-        return left.link(path) if left else targets_brolls(path, brolls_root)
-    return pristine.same_file(path)
+    return not is_sheet(rel) and not path.is_symlink() and pristine.same_file(path)
 
 
 def _is_empty(path, rel, ctx):
@@ -364,8 +401,8 @@ def _verdict(path, rel, ctx):
     if path.is_symlink():
         ours = _our_link(path, whole, ctx)
     elif copying:
-        # A copy or a text that did not finish: deleting loses nothing.
-        ours = True
+        # A text or a copy that did not finish: deleting loses nothing. Any other `.part` can be a download.
+        ours = is_origin(whole) or is_sheet(whole) or ctx.pristine.starts(path)
     elif is_origin(whole):
         ours, changed = delivery_render.untouched(path, delivery_render.ORIGIN_TYPE), "kept"
     elif is_sheet(whole):
@@ -467,7 +504,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
         left,
         {},
         set(),
-        _made_folders(paths, (*expected, *owned), functools.partial(_leads_to_a_clip, pristine, left, brolls_root)),
+        _made_folders(paths, (*expected, *owned), pristine),
     )
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)

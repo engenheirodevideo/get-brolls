@@ -11,6 +11,7 @@ It only reads, once per slot and before the first change, so the answer is about
 import re
 
 from . import delivery_render, delivery_sweep
+from .ledger import digest
 from .models import id_stem
 from .runtime import one_line
 
@@ -25,8 +26,6 @@ def _method(record):
 
 def _digest(path):
     """sha256 of `path`, or `None` when it cannot be read (a link to a file that is gone, a permission)."""
-    from .ledger import digest
-
     try:
         return digest(path)
     except OSError:
@@ -68,7 +67,11 @@ class Left:
 
     def never_linked(self, path):
         """Was the clip under this name delivered as a hardlink or a copy? A link there now is not from `deliver`."""
-        return _method(self._owner(path)[1]) in ("hardlink", "copy")
+        c, record = self._owner(path)
+        if _method(record) not in ("hardlink", "copy"):
+            return False
+        # Without a `method`, a run on another disk may have put its link there before it was cut short.
+        return bool(record.get("method")) or not self._made(path, c, record)
 
     def foreign(self, path, clip=None):
         """Did the person put `path` there? It is not what `deliver` left, also when its bytes are of the project.
@@ -97,8 +100,6 @@ class Left:
 
         Up to 2.6.6 the sheet was a hardlink of the preview, and a change made in it is in both.
         """
-        from .ledger import digest
-
         if not left or digest(path) == left:
             return False
         return not preview or path.samefile(preview) or digest(path) != digest(preview)
@@ -106,14 +107,17 @@ class Left:
     def _made(self, path, c, record):
         """Does the link lead to the file that `deliver` linked there? By the end of the path: the project may move."""
         sheet = delivery_sweep.is_sheet(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
-        preview = f"brolls/{(c.get('preview') or {}).get('contact_sheet_path')}"
-        rel = preview if sheet else self._origin(path).get("original")
+        preview, clip = (
+            (c.get(key) or {}).get(name) for key, name in (("preview", "contact_sheet_path"), ("output", "path"))
+        )
+        known = (f"brolls/{preview}",) if sheet else (self._origin(path).get("original"), f"brolls/{clip}")
         target = path.readlink().as_posix()
-        if rel and target.endswith(f"/{rel}"):
+        if any(rel and target.endswith(f"/{rel}") for rel in known):
             return True
-        # The clip of any revision of this very shot, in the clip folder of a project.
-        clip = rf"(?:.*/)?(?:brolls/clips|broll)/{id_stem(c['id'])}-r\d+\.\w+"
-        if not sheet and re.fullmatch(clip, target):
+        # The clip, or the preview, of any revision of this very shot, in the folders of a project.
+        stem = re.escape(id_stem(c["id"]))
+        name = rf"brolls/previews/{stem}-r\d+-[^/]+" if sheet else rf"(?:brolls/clips|broll)/{stem}-r\d+\.\w+"
+        if re.fullmatch(rf"(?:.*/)?{name}", target):
             return True
         # The preview may have another name now: the earlier one is still the sheet of the record, or it is gone.
         in_project = sheet and delivery_sweep.targets_brolls(path, self._link_roots)
@@ -126,8 +130,8 @@ class Left:
         c, record = self._owner(path)
         if c is None:
             c, record = self._recorded(path)
-        # Up to 2.6.6, `fetch` took the method out of the record and left nothing in its place.
-        moved = c is not None and _method(record) in ("symlink", None) and self._made(path, c, record)
+        # `fetch` takes the method out of the record.
+        moved = c is not None and record.get("method") in ("symlink", None) and self._made(path, c, record)
         return moved or delivery_sweep.targets_brolls(path, self._link_roots)
 
     def last_copy(self, path, held):

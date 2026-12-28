@@ -12,9 +12,12 @@ import os
 from pathlib import Path
 
 from . import delivery_files, delivery_sweep, effects, labels, logs
-from ._paths import quote_arg, strict_exists, strict_is_dir
+from ._paths import quote_arg, strict_exists, strict_is_dir, strict_is_file
 
 log = logs.get("delivery")
+
+# In the record of an item: the beat folders where it was before, while something is still in them.
+OLD_FOLDERS = "old_folders"
 
 
 def id_arg(c):
@@ -181,6 +184,34 @@ def delivered_slot(c):
     return delivery_sweep.slot_of(rel) if rel else None
 
 
+def made_folders(c):
+    """The beat folders that `deliver` made for `c`, by its record: the one of now, and the earlier ones still there."""
+    slot, record = delivered_slot(c), c.get("delivery")
+    old = record.get(OLD_FOLDERS) if isinstance(record, dict) else None
+    named = {name for name in old if isinstance(name, str)} if isinstance(old, list) else set()
+    return {name for name in named if delivery_sweep.BEAT_DIR_RE.fullmatch(name)} | ({slot[0]} if slot else set())
+
+
+def remember_folders(ctx, expected):
+    """Keep in the record of each item the earlier beat folders that are still there. Returns the items that changed.
+
+    A file of the person stops the sweep in a folder, and the record names the new one from then on. What `deliver`
+    left in the old folder goes away in a later run only because the record says who made it.
+    """
+    planned, changed = {rel.partition("/")[0] for rel in expected}, []
+    for c in ctx.ledger.data["items"]:
+        record, slot = c.get("delivery"), delivered_slot(c)
+        if not record:
+            continue
+        old = ctx.folders[c["id"]] - planned - ({slot[0]} if slot else set())
+        old = sorted(name for name in old if strict_is_dir(ctx.root / name))
+        if old != record.get(OLD_FOLDERS, []):
+            record.pop(OLD_FOLDERS, None)
+            record.update({OLD_FOLDERS: old} if old else {})
+            changed.append(c)
+    return changed
+
+
 def slot_files(root, slot):
     """Paths (relative to `entrega/`) of the generated files that are in this slot now."""
     folder = root / slot[0]
@@ -212,7 +243,8 @@ class Replacement:
         try:
             # lenient: leftover of a killed run; a locked folder fails in the rename below
             if os.path.lexists(old):
-                if ours(old):
+                # lenient: link test; strict_is_file raises for a locked folder
+                if (old.is_symlink() or strict_is_file(old)) and ours(old):
                     delivery_sweep.thaw_unlink(old)
                 else:
                     effects.move_aside(old)

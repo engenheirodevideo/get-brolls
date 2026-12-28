@@ -3,6 +3,7 @@
 # pylint: disable=missing-function-docstring,too-many-branches,missing-class-docstring
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
+import errno
 import hashlib
 import json
 import uuid
@@ -16,6 +17,9 @@ from .sdk import jsonschema, schemas
 
 
 def digest(path):
+    # lenient: the test for a pipe, which would wait for ever; opening the file raises for everything else
+    if Path(path).is_fifo():
+        raise OSError(errno.EINVAL, "It is a pipe, not a file", str(path))
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):

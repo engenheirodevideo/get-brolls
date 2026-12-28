@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from . import delivery_sweep, effects, labels
-from ._paths import strict_exists, strict_is_dir
+from ._paths import strict_exists, strict_is_dir, strict_is_file
 from .runtime import record_warning
 
 # A folder name that still fits in Finder/Explorer without an ellipsis.
@@ -171,7 +171,7 @@ def _copy_whole(src, dest, editable=True, linked=None):
     that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`).
     """
     dest = Path(dest)
-    part = refuse_part_folder(dest)
+    part = _part(dest)
     # lenient(2): leftover .part of a killed run; if its folder is locked, copy2 below raises the EACCES
     if part.is_symlink() or part.exists():
         delivery_sweep.thaw_unlink(part)
@@ -310,28 +310,59 @@ class LinkInPlaceError(EditedError):
 
 
 class FolderInPlaceError(ValueError):
-    """A folder has the name of a file that `deliver` writes: it never takes the folder away."""
+    """A folder (or a pipe, or a link) has the name of a file that `deliver` writes: it never takes that away."""
 
     kind = "file_is_folder"
 
-    def __init__(self, folder):
-        self.note = f"`{folder.name}` is a folder: move it, or give it another name"
+    def __init__(self, path, what):
+        self.note = f"`{path.name}` is {what}: move it, or give it another name"
         super().__init__(
-            f"{labels.shown(folder)} is a folder, and `deliver` needs that name for a file. Move the folder, or give "
-            "it another name, and run `deliver` again."
+            f"{labels.shown(path)} is {what}, and `deliver` needs that name for a file. Move it, or give it another "
+            "name, and run `deliver` again."
         )
 
 
 def _refuse_folder(path):
-    if strict_is_dir(path) and not path.is_symlink():
-        raise FolderInPlaceError(path)
+    # lenient: link test; strict_is_dir raises for a locked folder
+    if path.is_symlink():
+        return
+    if strict_is_dir(path):
+        raise FolderInPlaceError(path, "a folder")
+    if strict_exists(path) and not strict_is_file(path):
+        raise FolderInPlaceError(path, "a pipe or a device, not a file")
 
 
-def refuse_part_folder(dest):
+def _part(dest):
     """The unfinished file through which a copy gets to `dest`; a folder with that name is the person's."""
     part = dest.with_name(dest.name + ".part")
     _refuse_folder(part)
     return part
+
+
+def in_the_way(target):
+    """The error for what the person has in the place of the unfinished file of the text `target`; None when it is free.
+
+    Writing through a link would write over the file behind it.
+    """
+    unfinished = target.with_name(target.name + delivery_sweep.TEXT_SUFFIX)
+    # lenient: link test; what is behind the link is of no matter
+    if unfinished.is_symlink():
+        return FolderInPlaceError(unfinished, "a link")
+    try:
+        _refuse_folder(unfinished)
+    except FolderInPlaceError as exc:
+        return exc
+    return None
+
+
+def refuse_part_folder(src, dest, there, forced):
+    """Refuse a folder in the place of the unfinished file of `dest`, when `deliver` is going to write `dest`.
+
+    Always, and not only when the disk ends up needing a copy: nothing but writing says that. When `src` is already
+    `there`, only a copy that was asked for (`forced`) replaces a hardlink of it.
+    """
+    if not there or (forced and _compared(_same_file, dest, src)):
+        _part(dest)
 
 
 def refuse_if_edited(src, dest):
