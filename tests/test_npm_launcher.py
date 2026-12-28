@@ -417,13 +417,17 @@ class RealUvxTests(unittest.TestCase):
             "UV_CACHE_DIR": str(self.tmp / "cache"),
             "UV_TOOL_DIR": str(self.tmp / "tools"),
             "UV_PYTHON_DOWNLOADS": "never",
+            # Only the wheel of `links`; an older uv does not know `UV_NO_INDEX`.
             "UV_NO_INDEX": "1",
+            "UV_OFFLINE": "1",
             "UV_NO_CONFIG": "1",
             "UV_FIND_LINKS": str(self.links),
             "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+            "PATHEXT": os.environ.get("PATHEXT", ""),
         }
+        # `--system`: `uvx` does not use the Python of a virtual environment, even of the one that runs this suite.
         found = subprocess.run(
-            [UV or "uv", "python", "find", "3.13"],
+            [UV or "uv", "python", "find", "--system", "3.13"],
             capture_output=True,
             text=True,
             encoding="utf-8",

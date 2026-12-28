@@ -34,6 +34,8 @@ if (Get-Command gitleaks -ErrorAction SilentlyContinue) {
 }
 Invoke-Step 'gen_skill_mirror --check' 'python' @('scripts/gen_skill_mirror.py', '--check')
 Invoke-Step 'check_anchors' 'python' @('scripts/check_anchors.py')
+# First what depends on the network: a service that is down shows before the long suite.
+Invoke-Step 'unittest (PyPI, npm and YouTube)' 'python' @('tests/run_suite.py', 'network')
 Invoke-Step 'unittest' 'python' @('-m', 'unittest', 'discover', '-s', 'tests')
 
 Write-Host 'OK'

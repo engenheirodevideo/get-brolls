@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 tags: [get-brolls, documentation]
 ---
 
@@ -46,7 +46,7 @@ bash scripts/check.sh
 
 `pyproject.toml` sets `py-version = "3.11"`, but `pylint` infers stdlib signatures from the interpreter that runs the lint, not from that field: for a change that touches platform-conditional code, also run `bash scripts/check.sh` under Python 3.11.
 
-On Windows, `./scripts/check.ps1` runs the same checks. Both run, in order, `ruff check`, `ruff format --check`, `pyright` for Linux and for Windows, `pylint scripts plugins/examples`, `pylint` on the tests (with `PYTHONPATH=scripts:tests` and `--rcfile tests/pylintrc`), gitleaks over every commit if it is installed (the `quality` job of CI always runs it; a value in a test that only looks like a key goes through `joined` of `tests/_fake_secrets.py`), `python3 scripts/gen_skill_mirror.py --check` (the mirror of the skill in `skills/get-brolls/SKILL.md` is generated from the root `SKILL.md`; never edit the mirror by hand), `python3 scripts/check_anchors.py` and the test suite.
+On Windows, `./scripts/check.ps1` runs the same checks. Both run, in order, `ruff check`, `ruff format --check`, `pyright` for Linux and for Windows, `pylint scripts plugins/examples`, `pylint` on the tests (with `PYTHONPATH=scripts:tests` and `--rcfile tests/pylintrc`), gitleaks over every commit if it is installed (the `quality` job of CI always runs it; a value in a test that only looks like a key goes through `joined` of `tests/_fake_secrets.py`), `python3 scripts/gen_skill_mirror.py --check` (the mirror of the skill in `skills/get-brolls/SKILL.md` is generated from the root `SKILL.md`; never edit the mirror by hand), `python3 scripts/check_anchors.py`, the tests that ask YouTube, PyPI and npm for real (they need the network) and the test suite.
 
 No commit leaves the machine unchecked: `scripts/pre-push.sh` is a git hook that refuses a push when gitleaks finds something, when `check.sh` did not pass on that exact content, or when a new commit has a machine path or a word of the private list of the machine (`info/private-words` in the git folder). Install it once per clone:
 
@@ -57,6 +57,8 @@ install -m 755 scripts/pre-push.sh "$(git rev-parse --git-common-dir)/hooks/pre-
 On Windows, `ruff` does not apply EXE001/EXE002 (a shebang without the executable bit, and the opposite), and a new file enters git as `100644`. The suite checks this on all three systems (`tests/test_repository.py`), by the mode recorded in the index: a `.py` with `#!` on the first line needs `git update-index --chmod=+x <file>`, and one without a shebang needs `--chmod=-x`.
 
 `tests/test_storyboard_browser.py` opens the Storyboard in an installed Chrome, Chromium or Edge, headless, and clicks through it. Without a browser it is skipped. `GB_TEST_BROWSER` points to another executable, and `GB_REQUIRE_BROWSER_TESTS=1` turns the skip into a failure, as one CI job does.
+
+Some tests run the real `yt-dlp` and `uvx`, and are skipped when these are not on the `PATH`. CI runs the suite through `python tests/run_suite.py run REPORT.json`, which is `python -m unittest discover -s tests -v` plus the list of what ran, and its last job, `every test runs`, fails when no job ran a test. An exception goes in `ONLY_BEFORE_A_PUSH`, in `tests/run_suite.py`, with the reason.
 
 When the recorded output of the CLI or the page changes on purpose, record it again with `GB_UPDATE_GOLDEN=1 python3 -m unittest discover -s tests -p test_golden_v25.py` and read the difference: `fluxo/doctor.json` (key of the venv) and the clip hash in `fluxo/fetch.json` depend on the machine and go back to what they were. A difference against v2.5.0 also needs its item in `accepted.json`.
 

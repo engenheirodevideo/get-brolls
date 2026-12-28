@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-13
+updated: 2026-12-28
 tags: [get-brolls, quality, qa, evidence]
 ---
 
@@ -12,9 +12,10 @@ This document says how the quality of the current version is checked: the automa
 
 ## Automatic gates
 
-The current version is measured by automatic gates, all offline and without an API key:
+The current version is measured by automatic gates, without an API key and, apart from the tests named under [Real runs](#real-runs), offline:
 
 - **The whole suite on Python 3.11 and 3.14.** `python3 -m unittest discover -s tests`, with `GB_HOME` in a temporary folder. Both versions must pass. CI runs the same suite on macOS, Windows and Linux, with Python 3.11, 3.13 and 3.14, following the matrix in `.github/workflows/test.yml`.
+- **No test that never runs.** A test that does not apply to a system is skipped there. Each job of CI writes down which tests ran, and the job `every test runs` fails and names a test that every one of them skipped.
 - **Lint and types at zero errors.** `ruff check`, `ruff format --check`, `pyright`, `pylint scripts plugins/examples` and `pylint tests` (rules in `tests/pylintrc`). `bash scripts/check.sh` runs all the checks.
 - **Mirror and anchors.** `scripts/gen_skill_mirror.py --check` confirms that `skills/get-brolls/SKILL.md` mirrors the root `SKILL.md`, and `scripts/check_anchors.py` confirms that every anchor and relative link in the documents resolves.
 - **The 2.5 golden.** `tests/test_golden_v25.py` repeats, byte for byte, the matrix of outputs recorded from 2.5; only the closed list of accepted differences passes. So people who do not migrate see no change outside that list.
@@ -36,7 +37,7 @@ Each run produces a report from [eval/runs/TEMPLATE.md](../eval/runs/TEMPLATE.md
 
 A run against a real source (YouTube, Instagram, TikTok, stock libraries) stays outside the default suite and outside the skill folder: it records the public URL, the version used, the result, the dimensions and duration, and the limits of the run. A dated run does not certify the whole platform or future versions, and a URL or session failure is not proof of permanent unavailability.
 
-- **Opt-in network.** `tests/test_inspect_network.py` requests a real video from YouTube and only runs with `GB_EVAL_NETWORK=1`; without the variable, the suite's yt-dlp is an offline substitute (`tests/_offline.py`).
+- **Tests with the network.** `tests/test_inspect_network.py` requests a real video from YouTube, with `GB_EVAL_NETWORK=1`; `tests/test_setup_real.py` installs from PyPI and npm, with `GB_REAL_SETUP_TESTS=1`. `scripts/check.sh` runs both before each push, in a step of their own (`python tests/run_suite.py network`), with the yt-dlp that this version installs; YouTube refuses a download now and then, so it gets three tries. CI runs only the second one, on the three systems, because YouTube often refuses the addresses of its machines. Without the variables, the suite's yt-dlp is an offline substitute (`tests/_offline.py`).
 - **`doctor --live`** makes limited searches and refreshes on the configured sources and may use quota; it does not test Instagram or TikTok capture.
 - **Known limits.** The pacing and the batch cooldown of Instagram are covered only by mocks. Windows is exercised by the CI matrix, not by a real machine. Automatic discovery of the skill in new agent sessions depends on the installation of the receiving agent.
 

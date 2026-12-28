@@ -59,7 +59,8 @@ class RealSetupTests(unittest.TestCase):
 
             started = time.monotonic()
             again = _setup(home)
-            self.assertLess(time.monotonic() - started, 15)
+            # Far from what an installation takes; a busy computer needs some of it only to start Python and Node.
+            self.assertLess(time.monotonic() - started, 60)
             venv = next(e for e in json.loads(again.stdout)["installed"] if e["part"] == "venv")
             self.assertEqual("already", venv["status"], venv)
             if tools["status"] == "installed":

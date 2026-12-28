@@ -229,6 +229,8 @@ ignore = ["E501", "RUF001", "RUF002", "RUF003", "PLC0415"]
 # The coverage gate runs the suite and the `coverage` combine with argv as a list (no shell) and
 # prints the summary and the gaps: that is its interface.
 "scripts/check_coverage.py" = ["S603", "T201"]
+# Runs the suite in CI and prints the tests that no job runs.
+"tests/run_suite.py" = ["T201"]
 
 # Modules that received code from another module in 2.6.0. Each one inherits only the ignores of the module
 # that the code came from, so that moving code does not trade a rule for a suppression on the line. A module

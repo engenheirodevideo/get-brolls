@@ -324,7 +324,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         # The advisories of uv up to GHSA-hq85-5cpj-mr62 and GHSA-vjvj-3m3f-fgmm are all fixed in 0.13.11.
         texts = [WORKFLOW.read_text(encoding="utf-8"), TESTS_WORKFLOW.read_text(encoding="utf-8")]
         pins = [re.findall(r'pip install "uv==(\d+)\.(\d+)\.(\d+)"', text) for text in texts]
-        self.assertEqual([2, 1], [len(found) for found in pins])
+        self.assertEqual([2, 2], [len(found) for found in pins])
         self.assertEqual(1, len({*pins[0], *pins[1]}))
         self.assertGreaterEqual(tuple(int(part) for part in pins[0][0]), (0, 13, 11))
 

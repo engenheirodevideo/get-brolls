@@ -149,7 +149,7 @@ class WheelInstallTests(unittest.TestCase):
         uv = shutil.which("uv")
         if not uv:
             _unavailable(
-                "uv not on PATH (only the package job installs it; there it is an error with GB_REQUIRE_WHEEL_TESTS=1)"
+                "uv not on PATH (the package job of CI installs it; there it is an error with GB_REQUIRE_WHEEL_TESTS=1)"
             )
         if SUPPLIED_DIST:
             # The files are checked before any temporary folder: the given one is never deleted.

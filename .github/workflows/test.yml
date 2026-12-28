@@ -94,6 +94,17 @@ jobs:
         if: runner.os == 'Windows' && matrix.python-version != '3.11'
         shell: pwsh
         run: ./scripts/install.ps1
+      - name: Put the installed yt-dlp on the PATH of the tests
+        shell: bash
+        run: |
+          # Only the program: the folder it comes from also has a `python`, which would replace the one of this job.
+          YT_DLP="$GB_RUNTIME_DIR/.venv/bin/yt-dlp"; [ -x "$YT_DLP" ] || YT_DLP="$GB_RUNTIME_DIR/.venv/Scripts/yt-dlp.exe"
+          mkdir "$RUNNER_TEMP/test-tools"
+          cp "$YT_DLP" "$RUNNER_TEMP/test-tools/"
+          echo "$RUNNER_TEMP/test-tools" >> "$GITHUB_PATH"
+      - name: Install uv (the test of the npm launcher runs the real uvx, with Python 3.13)
+        if: matrix.python-version == '3.13'
+        run: python -m pip install "uv==0.13.11"
       - name: Exercise PowerShell launcher
         if: runner.os == 'Windows'
         shell: pwsh
@@ -103,7 +114,21 @@ jobs:
         env:
           # The macOS image has Chrome: there, a Storyboard page that cannot be tested is a failure, not a skip.
           GB_REQUIRE_BROWSER_TESTS: ${{ matrix.os == 'macos-latest' && '1' || '' }}
-        run: python -m unittest discover -s tests -v
+          # The real `setup`, from PyPI and npm: once per system.
+          GB_REAL_SETUP_TESTS: ${{ matrix.python-version == '3.14' && '1' || '' }}
+        run: |
+          mkdir "${{ runner.temp }}/suite"
+          python tests/run_suite.py run "${{ runner.temp }}/suite/report.json"
+      - name: Keep the list of the tests that ran
+        if: ${{ !matrix.coverage }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-checkout-${{ matrix.os }}-${{ matrix.python-version }}
+          path: ${{ runner.temp }}/suite/
+          if-no-files-found: error
+          # "Re-run failed jobs" uploads the same name again.
+          overwrite: true
+          retention-days: 7
       - name: Run the test suite under the coverage gate
         if: ${{ matrix.coverage }}
         run: |
@@ -213,6 +238,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/install.ps1
+      - name: Put the installed yt-dlp on the PATH of the tests
+        shell: bash
+        run: |
+          # Only the program: the folder it comes from also has a `python`, which would replace the one of this job.
+          YT_DLP="$GB_RUNTIME_DIR/.venv/bin/yt-dlp"; [ -x "$YT_DLP" ] || YT_DLP="$GB_RUNTIME_DIR/.venv/Scripts/yt-dlp.exe"
+          mkdir "$RUNNER_TEMP/test-tools"
+          cp "$YT_DLP" "$RUNNER_TEMP/test-tools/"
+          echo "$RUNNER_TEMP/test-tools" >> "$GITHUB_PATH"
       - name: Wheel smoke
         shell: bash
         env:
@@ -233,4 +266,35 @@ jobs:
           GB_TEST_CLI: wheel
           GB_REQUIRE_WHEEL_TESTS: '1'
           GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist
-        run: python -m unittest discover -s tests
+        run: |
+          mkdir "$RUNNER_TEMP/suite"
+          python tests/run_suite.py run "$RUNNER_TEMP/suite/report.json"
+      - name: Keep the list of the tests that ran
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-package-${{ matrix.os }}-${{ matrix.python-version }}
+          path: ${{ runner.temp }}/suite/
+          if-no-files-found: error
+          # "Re-run failed jobs" uploads the same name again.
+          overwrite: true
+          retention-days: 7
+
+  every-test-runs:
+    # A test that every job above skips checks nothing, and the jobs are green all the same: this one names it.
+    name: every test runs
+    needs: [test, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Read the lists of every job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: suite-*
+          path: ${{ runner.temp }}/suites
+      - run: python tests/run_suite.py check "$RUNNER_TEMP/suites"

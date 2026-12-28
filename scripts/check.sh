@@ -44,6 +44,10 @@ python3 scripts/gen_skill_mirror.py --check
 echo "==> check_anchors"
 python3 scripts/check_anchors.py
 
+# First what depends on the network: a service that is down shows before the long suite.
+echo "==> unittest (PyPI, npm and YouTube)"
+python3 tests/run_suite.py network
+
 echo "==> unittest"
 python3 -m unittest discover -s tests
 
