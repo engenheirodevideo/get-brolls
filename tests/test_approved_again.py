@@ -231,6 +231,32 @@ class ApprovedAgainTests(unittest.TestCase):
                 self.assertEqual(first["sha256"], digest(clip))
                 self.assertEqual(1, len(self.run_cli("verify")["verified"]))
 
+    def test_the_size_and_length_of_a_clip_leave_the_record_with_it(self):
+        """A new range or another file: the record has no clip, and says nothing about one."""
+        for change in ("another range", "another file"):
+            with self.subTest(change=change):
+                self.setUp()
+                ident = self.remote()
+                self.preview_of(ident, "video")
+                self.approve(ident)
+                self.run_cli("permit", "--candidate", ident, "--evidence", "Own test material")
+                self.run_cli("fetch", "--candidate", ident)
+                self.assertEqual(2, round(self.item(ident)["output_media"]["duration_s"]))
+                if change == "another file":
+                    self.preview_of(ident, "video-2")
+                else:
+                    self.run_cli("preview", "--candidate", ident, "--start", "0", "--end", "1", "--reference-only")
+                self.assertEqual((None, None), tuple(self.item(ident)["output"][key] for key in ("path", "sha256")))
+                self.assertNotIn("output_media", self.item(ident))
+
+    def test_a_rejected_clip_keeps_its_size_and_length_while_it_can_come_back(self):
+        ident, _ = self.collected()
+        before = self.item(ident)["output_media"]
+        self.reject_in_the_chat(ident)
+        self.approve(ident)
+        self.run_cli("fetch", "--candidate", ident)
+        self.assertEqual(before, self.item(ident)["output_media"])
+
     def test_a_new_line_for_the_same_file_keeps_the_clip(self):
         ident = self.remote()
         self.preview_of(ident, "video")

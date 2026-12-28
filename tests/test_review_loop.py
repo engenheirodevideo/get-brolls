@@ -165,7 +165,7 @@ class PartialImportTests(unittest.TestCase):
 class NothingImportedTests(unittest.TestCase):
     """The message has a limit; the list of the shots that were skipped has none."""
 
-    NAMES = [f"shot-{number:02}" for number in range(20)]
+    NAMES = tuple(f"shot-{number:02}" for number in range(20))
 
     def refused(self, folder, ledger, payload):
         path = save_review(ledger, payload)

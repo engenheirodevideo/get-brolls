@@ -263,7 +263,8 @@ def _correct_type(old, new):
             said = f"What the person asked for on the Storyboard was about the {was}: the comment is kept. " + said
     old.update(asset_type=new["asset_type"], media=new["media"], preview=new["preview"])
     old["segment"] = {**new["segment"], "revision": old["segment"]["revision"] + 1}
-    old.pop("scan", None)
+    for measured in ("scan", "output_media"):
+        old.pop(measured, None)
     record_warning(
         "FILE_TYPE_CORRECTED",
         f"{old['id']} is a {kind}, and version 2.6.5 or older recorded it as a {was}. The record was corrected. {said}",

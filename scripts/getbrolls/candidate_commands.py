@@ -9,7 +9,7 @@ from .inspect_commands import _validate_scan_flags, scan_candidate
 from .models import (
     approve,
     cut_source,
-    empty_output,
+    forget_clip,
     reject,
     set_segment,
     signature,
@@ -423,7 +423,7 @@ def _forget_clip_of_another_file(c, cut_before):
     The clip stays on disk under its own revision; the next `fetch` cuts the new file as the next revision.
     """
     if c["output"].get("sha256") and cut_source(c) != cut_before:
-        c["output"] = empty_output()
+        forget_clip(c)
         c["segment"]["revision"] += 1
 
 

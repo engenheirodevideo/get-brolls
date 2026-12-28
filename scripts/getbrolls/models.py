@@ -137,8 +137,16 @@ def undecided(c):
 
 def empty_output():
     """Shape shared by every path that stops a manifest item pointing at a clip:
-    `invalidate_approval` and `rejected_output` here."""
+    `forget_clip` and `rejected_output` here."""
     return {"path": None, "sha256": None, "verified": False}
+
+
+def forget_clip(c):
+    """Take the clip of `c` out of the record, with the size and the length that `fetch` measured in it.
+
+    The file stays on disk. A rejection keeps both (`rejected_output`): the same clip may come back."""
+    c["output"] = empty_output()
+    c.pop("output_media", None)
 
 
 def cut_source(c):
@@ -173,7 +181,7 @@ def invalidate_approval(c, bump_revision=False):
     c.pop("review", None)
     # `rejection` exists if and only if the approval was rejected: going back to pending undoes it.
     c.pop("rejection", None)
-    c["output"] = empty_output()
+    forget_clip(c)
     c["state"] = "awaiting_approval"
     if bump_revision:
         c["segment"]["revision"] += 1
