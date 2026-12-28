@@ -45,7 +45,7 @@ class ReadingTests(unittest.TestCase):
         self.assertIsNone(self.seconds(None))
 
     def test_a_number_that_is_too_long_is_a_very_long_wait(self):
-        self.assertGreater(self.seconds("9" * 5000), 10**9)
+        self.assertGreater(self.seconds("9" * 5000) or 0, 10**9)
 
     def test_the_three_forms_of_a_date_are_read(self):
         for text in ("Fri, 06 Nov 2026 08:50:37 GMT", "Friday, 06-Nov-26 08:50:37 GMT", "Fri Nov  6 08:50:37 2026"):
@@ -74,7 +74,7 @@ class ReadingTests(unittest.TestCase):
                 self.assertIsNone(self.seconds(text))
 
     def test_a_year_of_two_digits_is_at_most_50_years_ahead(self):
-        self.assertGreater(self.seconds("Wednesday, 06-Nov-69 08:49:37 GMT"), 10**9)
+        self.assertGreater(self.seconds("Wednesday, 06-Nov-69 08:49:37 GMT") or 0, 10**9)
         self.assertEqual(0, self.seconds("Sunday, 06-Nov-94 08:49:37 GMT"))
 
     def test_a_leap_second_is_the_next_minute(self):

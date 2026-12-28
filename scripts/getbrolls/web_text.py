@@ -21,7 +21,7 @@ from typing import NamedTuple
 
 from . import __version__, effects, http_quota, logs
 from .errors import ProviderError, UnreachableError
-from .http import _asked_pause, _host_of, _network_url, _PinnedHTTPSHandler, public_url
+from .http import _asked_pause, _declared_length, _host_of, _network_url, _PinnedHTTPSHandler, public_url
 
 _logger = logs.get("http")
 
@@ -147,11 +147,12 @@ def _read_body(response, max_bytes, deadline, head_only=False) -> bytes:
     """Body of the response in blocks, with a limit of `max_bytes` and the total time limit of `deadline` (`_Deadline`).
 
     A block cut by the time limit (the timer dropped the socket) does not pass for a whole response: it ends
-    in the time limit refusal. With `head_only` (`peek`), it reads only up to `max_bytes` and stops, without refusing.
+    in the time limit refusal. Neither does a body shorter than the length that the response gives. With `head_only`
+    (`peek`), it reads only up to `max_bytes` and stops, without refusing.
     """
     too_big = ProviderError(f"The page is over the read limit of {max_bytes // 1024} KB")
-    length = response.headers.get("Content-Length")
-    if not head_only and length and length.isdigit() and int(length) > max_bytes:
+    length = None if head_only else _declared_length(response)
+    if length is not None and length > max_bytes:
         raise too_big
     wanted = max_bytes if head_only else max_bytes + 1
     chunks, size = [], 0
@@ -171,15 +172,17 @@ def _read_body(response, max_bytes, deadline, head_only=False) -> bytes:
     raw = b"".join(chunks)
     if not head_only and len(raw) > max_bytes:
         raise too_big
+    if length is not None and len(raw) < length:
+        raise http.client.IncompleteRead(raw, length - len(raw))
     return raw
 
 
 def _decode(raw, charset):
-    """The body as text in the charset of the response; an unknown or hostile charset (`idna`, which refuses
-    `errors="replace"` with `UnicodeError`) falls back to UTF-8 with replacement."""
+    """The body as text in the charset of the response; a charset that Python does not know, or cannot use (`idna`
+    refuses `errors="replace"`, and a name with a NUL is a `ValueError`), falls back to UTF-8 with replacement."""
     try:
         return raw.decode(charset or "utf-8", errors="replace")
-    except (LookupError, UnicodeError):
+    except (LookupError, ValueError):
         return raw.decode("utf-8", errors="replace")
 
 
@@ -202,6 +205,13 @@ def _request(url, max_bytes, head_only):
         headers["Range"] = f"bytes=0-{max_bytes - 1}"
     # The opener checks the destination in `https_open` (`_safe_network`), before connecting.
     return urllib.request.Request(url, headers=headers)  # noqa: S310
+
+
+def _status_refusal(error):
+    """The refusal of a page that answered with an HTTP error, with the pause that it asks for."""
+    _asked, wait = _asked_pause(error)
+    pause = f" and asks you to wait {http_quota.wait_text(wait)} before you try again" if wait else ""
+    return ProviderError(f"The page answered HTTP {error.code}{pause}")
 
 
 def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
@@ -240,9 +250,7 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
             raise _late() from None
         if error.code in REDIRECT_CODES and location:
             return _Answer(b"", "", None, urllib.parse.urljoin(url, location.strip()))
-        _asked, wait = _asked_pause(error)
-        pause = f" and asks you to wait {http_quota.wait_text(wait)} before you try again" if wait else ""
-        raise ProviderError(f"The page answered HTTP {error.code}{pause}") from None
+        raise _status_refusal(error) from None
     except ProviderError:
         raise
     except ValueError:
