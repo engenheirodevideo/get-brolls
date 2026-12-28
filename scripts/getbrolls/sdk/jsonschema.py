@@ -5,6 +5,7 @@ this module covers only the keywords in `SUPPORTED` and refuses the others:
 validating by halves would be worse than refusing.
 """
 
+import functools
 import json
 import re
 
@@ -75,10 +76,25 @@ def _same(a, b):
     return type(a) is type(b) and a == b
 
 
+# An escaped character, a `[…]` class or a `$`: only the last one is the end of the text. A class that never closes
+# goes to the end of the pattern, read once, and `re` refuses it.
+_PATTERN_PARTS = re.compile(r"\\.|\[\^?\]?(?:\\.|[^\]\\])*+(?:\]|\\?\Z)|\$", re.DOTALL)
+
+
+def ends_of_text(pattern):
+    """`pattern` as JSON Schema reads it: `$` is only the end of the text; in Python it also matches before a `\\n`."""
+    return _PATTERN_PARTS.sub(lambda part: r"\Z" if part[0] == "$" else part[0], pattern)
+
+
+@functools.cache
+def _compiled(pattern):
+    return re.compile(ends_of_text(pattern))
+
+
 def _check_scalar(value, schema, path):
     found = []
     if isinstance(value, str):
-        if "pattern" in schema and not re.search(schema["pattern"], value):
+        if "pattern" in schema and not _compiled(schema["pattern"]).search(value):
             found.append(f"{path}: does not match the pattern {schema['pattern']}")
         if "minLength" in schema and len(value) < schema["minLength"]:
             found.append(f"{path}: shorter than {schema['minLength']} characters")
