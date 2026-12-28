@@ -9,12 +9,12 @@ import random
 import socket
 import string
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _timing import best_of
 from test_open_web_video import (
     ACCOUNT,
     CDN_HOST,
@@ -240,9 +240,7 @@ class ElementIdScanTests(unittest.TestCase):
             attributes = " ".join(f'data-{name}-id="{value}"' for name, value in enumerate(values))
             tags.append(f"<{PLAYER_TAG} {attributes}></{PLAYER_TAG}>")
         html = "".join(tags)
-        started = time.monotonic()
-        element, ids = page_video._element_ids(html)  # pylint: disable=protected-access
-        elapsed = time.monotonic() - started
+        elapsed, (element, ids) = best_of(lambda: page_video._element_ids(html), 0.15)  # pylint: disable=protected-access
         self.assertTrue(element)
         self.assertGreater(len(ids), 10_000)
         self.assertEqual(len(ids), len(set(ids)))

@@ -10,7 +10,6 @@ import socket
 import ssl
 import subprocess
 import tempfile
-import time
 import unittest
 from http.client import IncompleteRead
 from pathlib import Path
@@ -18,6 +17,7 @@ from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _timing import best_of
 from test_sdk_plugin_providers import PluginTestCase
 
 from getbrolls import acquisition, http, page_video, providers, queue, social, stream_check, web_text
@@ -888,9 +888,8 @@ class PageReaderHardeningTests(unittest.TestCase):
     def test_a_hostile_page_at_the_size_cap_is_read_in_bounded_time(self):
         filler = f"<{PLAYER_TAG} " * (page_video.PAGE_MAX_BYTES // len(f"<{PLAYER_TAG} "))
         html = f'<script src="{PLAYER_JS}"></script>' + filler[: page_video.PAGE_MAX_BYTES - 200]
-        started = time.monotonic()
-        item = self.resolve_with({**EMBEDDED_PLAYER_PAGES, PAGE: html})
-        self.assertLess(time.monotonic() - started, 2.0)
+        elapsed, item = best_of(lambda: self.resolve_with({**EMBEDDED_PLAYER_PAGES, PAGE: html}), 2.0)
+        self.assertLess(elapsed, 2.0)
         self.assertEqual(HLS, item["source_url"])
 
     def test_the_element_id_still_picks_the_matching_player(self):

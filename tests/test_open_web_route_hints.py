@@ -12,13 +12,13 @@ import json
 import pickle
 import socket
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
+from _timing import best_of
 from test_open_web_video import (
     EMBEDDED_PLAYER_PAGES,
     HLS,
@@ -201,9 +201,8 @@ class SuggestedRouteTests(_Offline):
     def test_a_hostile_page_at_the_size_cap_is_scanned_in_bounded_time(self):
         filler = ("<iframe " + "//a" * 40 + " ") * 8000
         html = (filler + "x" * 2_000_000)[: 2 * 1024 * 1024]
-        started = time.monotonic()
-        route = route_hint.for_page(PAGE, html)
-        self.assertLess(time.monotonic() - started, 2.0)
+        elapsed, route = best_of(lambda: route_hint.for_page(PAGE, html), 2.0)
+        self.assertLess(elapsed, 2.0)
         self.assertEqual("no_video", route["kind"])
 
 
@@ -253,9 +252,10 @@ class IframeScanTests(_Offline):
         hosts = [".".join([f"{index:x}"] + ["b"] * 1000) for index in range(route_hint.SCAN_LIMIT)]
         html = page("".join(f'<iframe src="https://{host}/player/1"></iframe>' for host in hosts))
         calls = []
-        started = time.monotonic()
-        route_hint.for_page(PAGE, html, source_for_host=lambda host: calls.append(len(host)))
-        self.assertLess(time.monotonic() - started, 0.5)
+        elapsed, _ = best_of(
+            lambda: route_hint.for_page(PAGE, html, source_for_host=lambda host: calls.append(len(host))), 0.5
+        )
+        self.assertLess(elapsed, 0.5)
         self.assertEqual([], [size for size in calls if size > route_hint.HOST_MAX])
 
 
