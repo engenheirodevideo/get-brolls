@@ -11,7 +11,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _offline import OFFLINE_YTDLP
-from _paths import command_text, suggested_argv
+from _paths import suggested_argv
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
@@ -60,14 +60,11 @@ class PluginCommandCliTests(LoaderTestCase):
 
     def test_list_shows_the_help_that_each_command_registers(self):
         out = run_cli("x", "--list", env=self.env())
+        first = out["commands"][0]
+        self.assertEqual(["x", "demo", "count"], suggested_argv(first.pop("run")))
         self.assertEqual(
-            {
-                "plugin": "demo",
-                "command": "count",
-                "help": "Counts the candidates of the project",
-                "run": command_text("x", "demo", "count"),
-            },
-            out["commands"][0],
+            {"plugin": "demo", "command": "count", "help": "Counts the candidates of the project"},
+            first,
         )
         self.assertEqual("Always fails", out["commands"][1]["help"])
 

@@ -105,11 +105,19 @@ class LoadBriefJsonBlockTests(unittest.TestCase):
             self.assertEqual(BRIEF_MISSING, str(context.exception))
 
     def test_json_that_python_alone_refuses_raises_the_syntax_message(self):
-        for text in ("[" * 100_000, "1" * 5000, '{"a": NaN}', '{"a": "\\ud800"}'):
+        plain = BRIEF_SYNTAX.replace("{where}", "")
+        # Python 3.14 may read a deep block to its end, where the brackets that close it are missing: it knows the line.
+        with_line = BRIEF_SYNTAX.replace("{where}", " near line 2")
+        for text, messages in (
+            ("[" * 100_000, (plain, with_line)),
+            ("1" * 5000, (plain,)),
+            ('{"a": NaN}', (plain,)),
+            ('{"a": "\\ud800"}', (plain,)),
+        ):
             write(self.path, f"```json\n{text}\n```\n")
             with self.subTest(text=text[:12]), self.assertRaises(ValueError) as context:
                 self._load()
-            self.assertEqual(BRIEF_SYNTAX.replace("{where}", ""), str(context.exception))
+            self.assertIn(str(context.exception), messages)
 
     def test_invalid_json_raises_syntax_message(self):
         """With the line of the file, not the one inside the block."""
