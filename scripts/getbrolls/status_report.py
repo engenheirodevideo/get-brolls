@@ -750,23 +750,45 @@ def _review_page(ledger):
     return {"review_page": there, "board_url": _live_board_url(ledger.root.parent) if there else None}
 
 
-def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None):
-    """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
-    from .acquisition import fetch_only
-
-    items = ledger.data["items"]
+def _held_shots(ledger, rules):
+    """`(ids, keys of the state)` of the approved shots that `fetch` cannot collect as they are."""
     lost = lost_sources(ledger)
     stopped = _stopped_shots(ledger, rules, lost)
     copies = _lost_copies(ledger, lost, stopped)
     held = {row["id"] for row in (*stopped, *copies)}
+    return held, {
+        "broken_clip": _broken_clip(ledger, held),
+        "stopped": stopped,
+        "lost_copy": copies[0] if copies else None,
+    }
+
+
+def _drafts_state(drafts, rules, brief):
+    """What `inspect` and `preview` need to know of the shots that nobody has seen yet."""
+    from .acquisition import fetch_only
+
+    uninspected = _uninspected(drafts, rules)
+    preview = _preview_shot(drafts, rules)
+    return {
+        "duration_unknown": len(uninspected),
+        "inspect_candidate": uninspected[0]["id"] if uninspected else None,
+        "inspect_query": _inspect_query(uninspected, brief),
+        "preview_image": _preview_is_image(drafts, rules),
+        "preview_range": _preview_range(preview) if preview else None,
+        "preview_still": bool(preview) and _only_a_reference(preview) and not fetch_only(preview),
+    }
+
+
+def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None):
+    """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
+    items = ledger.data["items"]
+    held, held_state = _held_shots(ledger, rules)
     retired = _retired_shots(ledger.root.parent)
     requests = _requests_to_answer(items, retired, rules)
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
     open_beats, unseen = _beats_to_decide(items, brief_value, rules)
     # What `inspect` and `preview` look at: the drafts of a beat that already has its shot come last.
     drafts = unseen or items
-    uninspected = _uninspected(drafts, rules)
-    preview = _preview_shot(drafts, rules)
     return {
         "project": str(ledger.root.parent),
         "rules_error": rules_error,
@@ -782,18 +804,11 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "candidates": _step_candidates(items, rules, drafts, held),
         "open_beats": open_beats,
         "unseen_beats": sorted({c["shot"] for c in unseen}),
-        "duration_unknown": len(uninspected),
-        "inspect_candidate": uninspected[0]["id"] if uninspected else None,
+        **_drafts_state(drafts, rules, brief_value),
         "reference_only": _reference_only(items, rules),
-        "inspect_query": _inspect_query(uninspected, brief_value),
         **_delivery_state(ledger, retired, rules),
-        "broken_clip": _broken_clip(ledger, held),
-        "stopped": stopped,
-        "lost_copy": copies[0] if copies else None,
+        **held_state,
         "pending_preview": len(_at_step(items, "preview", rules)),
-        "preview_image": _preview_is_image(drafts, rules),
-        "preview_range": _preview_range(preview) if preview else None,
-        "preview_still": bool(preview) and _only_a_reference(preview) and not fetch_only(preview),
         "change_requests": requests,
     }
 

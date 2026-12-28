@@ -379,7 +379,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets)
 
     def test_no_job_runs_the_project_and_can_also_sign_or_publish(self):
-        """A test, or a tool that a job installs, must not reach the release or the identity that signs and publishes."""
+        """A test, or a tool that a job installs, must not reach the release or the identity that signs and uploads."""
         runs_code = re.compile(
             r"unittest|--test\b|pip install|apt-get|npm (?:ci|install|pack)|uv build|npx |bash scripts/|scripts/\w+\.py"
         )
