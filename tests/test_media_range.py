@@ -14,7 +14,7 @@ import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import file_type, media, social
+from getbrolls import file_type, media, social, source_clock
 
 RATE = 10
 # The brightness of each frame is its number: 20, 21, 22... (it starts again after 200 frames).
@@ -23,7 +23,9 @@ H264 = ("-c:v", "libx264", "-g", "250", "-bf", "3", "-sc_threshold", "0", "-qp",
 
 
 def ffmpeg(*args):
-    return subprocess.run(["ffmpeg", "-v", "error", *map(str, args)], check=True, capture_output=True).stdout
+    return subprocess.run(
+        ["ffmpeg", "-nostdin", "-y", "-v", "error", *map(str, args)], check=True, capture_output=True
+    ).stdout
 
 
 def numbered(path, *codec, seconds=12, rate=RATE, sound=True):
@@ -399,7 +401,7 @@ class PictureGuardTests(RangeCase):
 
     def test_a_clip_that_lost_its_start_is_refused(self):
         clip = self.late("clip.mp4", seconds=1, delay=2)
-        window = media._Window(0.0, 0.0, 3.0)
+        window = source_clock.Window(0.0, 0.0, 3.0)
         with self.assertRaisesRegex(ValueError, "does not cover the approved range"):
             media.check_picture(clip, window)
 
@@ -408,12 +410,12 @@ class PictureGuardTests(RangeCase):
         picture = numbered(self.root / "picture.mp4", *H264, seconds=1, sound=False)
         ffmpeg("-i", picture, *tone, "-map", "0:v", "-map", "1:a", "-c:v", "copy", self.root / "clip.mp4")
         with self.assertRaisesRegex(ValueError, "does not cover the approved range"):
-            media.check_picture(self.root / "clip.mp4", media._Window(0.0, 0.0, 3.0))
+            media.check_picture(self.root / "clip.mp4", source_clock.Window(0.0, 0.0, 3.0))
 
     def test_a_cut_that_loses_the_start_leaves_no_file(self):
         """Whatever the reason of the loss is: here, a seek that lands after the keyframe."""
         source = numbered(self.root / "a.ts", *H264, "-c:a", "aac")
-        lost = media._Window(4.6, 0.0, 6.0)
+        lost = source_clock.Window(4.6, 0.0, 6.0)
         with (
             patch.object(media, "_window", return_value=lost),
             self.assertRaisesRegex(ValueError, "does not cover the approved range"),

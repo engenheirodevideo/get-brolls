@@ -55,6 +55,15 @@ def file_kind(path):
     return "image" if found in SNIFFED_IMAGE_SUFFIXES and found != ".gif" else "video"
 
 
+def refuse_photo_as_video(c, path):
+    """Stop at a photo that an earlier version recorded as a video, from its name: it has no range to cut."""
+    if c["provider"] == "local" and file_kind(path) == "image":
+        raise ValueError(
+            "This item was recorded as a video, but its file is a photo. "
+            "Run `resolve --file` again with the same options, and then make its preview and approve it again."
+        )
+
+
 def name_mismatch(path):
     """What to tell the person when the name of their file says one type and the content is another, or `None`."""
     named, found = format_suffix(path), sniff_suffix(path, None)
@@ -291,7 +300,7 @@ def _jpg_unfinished(data):
 
 
 def _webp_unfinished(data):
-    """True when there are zeros in place of a chunk, or of the end of the picture."""
+    """True when a part of the file is not there, or when there are zeros in place of a chunk or of the end."""
     at, kind, end = 12, b"", 0
     while at + 8 <= len(data):
         kind = data[at : at + 4]
@@ -299,7 +308,11 @@ def _webp_unfinished(data):
             return True
         end = at + 8 + int.from_bytes(data[at + 4 : at + 8], "little")
         at = end + end % 2
-    return kind in (b"VP8 ", b"VP8L", b"ALPH", b"ANMF") and _ends_in_zeros(data[:end])
+    # The size in the header may be one more than the file, for a last byte that only fills the chunk.
+    says = int.from_bytes(data[4:8], "little") + 8
+    return max(end, says - 1) > len(data) or (
+        kind in (b"VP8 ", b"VP8L", b"ALPH", b"ANMF") and _ends_in_zeros(data[:end])
+    )
 
 
 _UNFINISHED = {".gif": _gif_unfinished, ".png": _png_unfinished, ".jpg": _jpg_unfinished, ".webp": _webp_unfinished}
