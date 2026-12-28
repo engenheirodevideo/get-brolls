@@ -11,7 +11,7 @@ from . import delivery_slot, labels, logs
 from ._paths import strict_exists
 from .delivery_files import beat_dir_name, slug
 from .delivery_render import inert, plugin_label
-from .models import approval_in_force
+from .models import approval_in_force, shown_title
 
 log = logs.get("delivery")
 
@@ -164,13 +164,14 @@ def _plan_beat_group(position, beat_id, beat, collected):
         return None
     target = beat.get("target") or members[0].get("title") or beat_id
     # The README table takes the target already inert, by the rules of who wrote it: the brief, or the source of the
-    # title (the folder still comes from the original text, through `slug`).
+    # title. It shows the title as people see it; the folder still comes from the recorded one, so that an earlier
+    # delivery keeps its names.
     from_title = not beat.get("target") and members[0].get("title")
     return {
         "beat": beat_id,
         "narration": beat.get("narration"),
         "target": target,
-        "target_label": inert(target, plugin_label(members[0]) if from_title else None),
+        "target_label": inert(shown_title(members[0]), plugin_label(members[0])) if from_title else inert(target, None),
         # The target is human text (from the brief, or the candidate's title when the beat
         # has no target): "AC/DC live" has a slash and is not a path. The folder comes from the
         # slug; the real text stays in `target` and in ORIGEM.md.

@@ -9,7 +9,7 @@ import json
 from .file_type import refuse_photo_as_video
 from .ledger import digest
 from .media import image_preview, review_preview
-from .models import id_stem
+from .models import id_stem, shown_title
 
 
 def original_digest(c):
@@ -83,7 +83,7 @@ def prepare_preview(ledger, c, start, end, config):
             config,
             # Labels and cell times in source time, not in the time of the working file.
             label={
-                "title": c.get("title"),
+                "title": shown_title(c),
                 "id": c["id"],
                 "offset": c["segment"]["start_s"] - start,
                 "duration": c["media"].get("duration_s"),

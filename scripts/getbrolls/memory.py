@@ -7,7 +7,7 @@ import json
 
 from . import effects, json_read, versioning
 from ._paths import strict_exists
-from .models import now, signature
+from .models import now, shown_title, signature
 from .sdk import jsonschema, schemas
 
 REFERENCES_FILE = "references.json"
@@ -49,7 +49,7 @@ def remember(ledger, c, decision, reason, by):
         "id": c["id"],
         "signature": signature(c),
         "source_url": c["source_url"],
-        "title": c["title"],
+        "title": shown_title(c),
         "asset_type": c.get("asset_type", "video"),
         "format": c.get("format", {}),
         "narration": c.get("narration"),

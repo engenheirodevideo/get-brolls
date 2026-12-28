@@ -13,11 +13,15 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg
+from test_delivery import fetched
+from test_delivery import project as write_project
 from test_remote_images import COMMONS_MEDIA, RemoteImageFlowBase
 
-from getbrolls import cli, delivery_render, models, providers
+from getbrolls import cli, delivery, delivery_render, models, previewing, providers
+from getbrolls.config import settings
 from getbrolls.export_plan import _clip_credit
 from getbrolls.ledger import Ledger
+from getbrolls.memory import load_references, remember
 from getbrolls.models import approval_in_force
 
 PAGE = "https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg"
@@ -139,6 +143,14 @@ class CommandTests(RemoteImageFlowBase):
         self.assertEqual((OLD, before["approval"]), tuple(self.stored(cid)[key] for key in ("title", "approval")))
 
     @skip_unless_ffmpeg
+    def test_the_references_show_the_title_of_an_item_of_2_6_6(self):
+        with as_in_2_6_6():
+            cid = self.approved()
+        ledger = Ledger(self.project)
+        remember(ledger, ledger.get(cid), "approved", "Good light.", "reviewer")
+        self.assertEqual([NEW], [row["title"] for row in load_references(ledger.root)["items"]])
+
+    @skip_unless_ffmpeg
     def test_the_answer_of_the_approval_names_an_item_of_2_6_6_by_its_title(self):
         with as_in_2_6_6():
             cid = self.found("commons")["id"]
@@ -158,7 +170,33 @@ class CommandTests(RemoteImageFlowBase):
         self.assertEqual("File:Another photo.jpg", self.stored(cid)["title"])
 
 
+class DeliveryIndexTests(unittest.TestCase):
+    def test_a_beat_with_no_target_shows_the_title_and_its_folder_keeps_the_name(self):
+        item = fetched("7", OLD, shot="opening") | {"provider": "commons"}
+        with tempfile.TemporaryDirectory() as tmp:
+            write_project(tmp, [item])
+            row = delivery.build_delivery(tmp)["rows"][0]
+            self.assertEqual((NEW, "01-opening-file-fullmoon2010-jpg"), (row["target"], row["file"].split("/")[0]))
+            index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
+            self.assertIn(f"| {NEW} |", index)
+            self.assertNotIn(OLD, index)
+
+
 class InspectTests(unittest.TestCase):
+    def test_the_contact_sheet_of_an_old_item_has_the_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            item = providers.candidate("commons", "7", "File:Rocket.webm", PAGE)
+            item.update(local_path="rocket.webm", local_sha256="sha")
+            item["media"].update(kind="video", duration_s=12.0)
+            models.set_segment(item, 0, 2)
+            with (
+                patch.object(previewing, "digest", return_value="sha"),
+                patch.object(previewing, "original_digest", return_value="sha"),
+                patch.object(previewing, "review_preview", return_value={}) as drawn,
+            ):
+                previewing.prepare_preview(Ledger(tmp), item, 0, 2, settings() | {"scope": "broll"})
+            self.assertEqual("Rocket", drawn.call_args.kwargs["label"]["title"])
+
     def test_the_analysis_of_an_old_item_shows_the_title(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "project"
