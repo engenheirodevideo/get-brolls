@@ -674,6 +674,13 @@ def _delivery_stopped(project, rules=None):
         return None
 
 
+def _delivery_state(ledger, retired, rules):
+    """What `deliver` has to do, and what stops it; the folder is only looked at when there is something to do."""
+    undelivered, outdated = len(_undelivered(ledger, retired)), _outdated(ledger, retired)
+    stopped = _delivery_stopped(ledger.root.parent, rules) if undelivered or outdated else None
+    return {"undelivered": undelivered, "outdated": outdated, "delivery_stopped": stopped}
+
+
 def _project_clips(project):
     """Every file of the clip folders, of any revision; the disk is read only when somebody asks for one."""
     for root in layout.clip_roots(project):
@@ -782,7 +789,6 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
     drafts = unseen or items
     uninspected = _uninspected(drafts, rules)
     preview = _preview_shot(drafts, rules)
-    undelivered, outdated = len(_undelivered(ledger, retired)), _outdated(ledger, retired)
     return {
         "project": str(ledger.root.parent),
         "rules_error": rules_error,
@@ -802,9 +808,7 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "inspect_candidate": uninspected[0]["id"] if uninspected else None,
         "reference_only": _reference_only(items, rules),
         "inspect_query": _inspect_query(uninspected, brief_value),
-        "undelivered": undelivered,
-        "outdated": outdated,
-        "delivery_stopped": _delivery_stopped(ledger.root.parent, rules) if undelivered or outdated else None,
+        **_delivery_state(ledger, retired, rules),
         "broken_clip": _broken_clip(ledger, rules),
         "stopped": _stopped_shots(ledger, rules),
         "pending_preview": len(_at_step(items, "preview", rules)),
