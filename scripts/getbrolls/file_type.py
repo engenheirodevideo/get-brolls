@@ -48,7 +48,7 @@ _READERS = {
 
 def photo_reader(path):
     """The options that make FFmpeg take a `%` in the path of a photo as a character of its name, or none."""
-    found = _READERS.get(sniff_suffix(path, None)) if "%" in str(path) else None
+    found = _READERS.get(sniff_suffix(path, None) or "") if "%" in str(path) else None
     return ("-f", found) if found else ()
 
 
