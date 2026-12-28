@@ -657,6 +657,23 @@ def _outdated(ledger, retired=frozenset()):
     return sum(1 for path in files if path and _paths.strict_lexists(path) and known(path))
 
 
+def _delivery_stopped(project, rules=None):
+    """What makes `deliver` fail now, in its own words, or None: it would say the same until somebody changes it.
+
+    A dry run looks at the folder and writes nothing: a file of the person in the way, or `entrega/` as a link.
+    """
+    from .delivery import build_delivery
+
+    try:
+        with logs.handled():
+            return " ".join(build_delivery(project, dry_run=True, rules=rules).get("conflicts") or []) or None
+    except ValueError as exc:
+        return labels.message_of(exc, project=project)
+    except OSError:
+        # A folder that cannot be read may open in a minute: `deliver` says it when it runs.
+        return None
+
+
 def _project_clips(project):
     """Every file of the clip folders, of any revision; the disk is read only when somebody asks for one."""
     for root in layout.clip_roots(project):
@@ -765,6 +782,7 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
     drafts = unseen or items
     uninspected = _uninspected(drafts, rules)
     preview = _preview_shot(drafts, rules)
+    undelivered, outdated = len(_undelivered(ledger, retired)), _outdated(ledger, retired)
     return {
         "project": str(ledger.root.parent),
         "rules_error": rules_error,
@@ -784,8 +802,9 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "inspect_candidate": uninspected[0]["id"] if uninspected else None,
         "reference_only": _reference_only(items, rules),
         "inspect_query": _inspect_query(uninspected, brief_value),
-        "undelivered": len(_undelivered(ledger, retired)),
-        "outdated": _outdated(ledger, retired),
+        "undelivered": undelivered,
+        "outdated": outdated,
+        "delivery_stopped": _delivery_stopped(ledger.root.parent, rules) if undelivered or outdated else None,
         "broken_clip": _broken_clip(ledger, rules),
         "stopped": _stopped_shots(ledger, rules),
         "pending_preview": len(_at_step(items, "preview", rules)),

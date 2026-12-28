@@ -850,7 +850,10 @@ def _approved_chain_action(state, counts):
         return _check_action(state)
     if state.get("undelivered") or state.get("outdated"):
         why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"))
-        return _action("deliver", why, for_human, state)
+        stopped = state.get("delivery_stopped")
+        if stopped:
+            why, for_human = stopped, f"The delivery cannot be finished yet. {stopped}"
+        return _action("deliver", why, for_human, state, blocking_human=bool(stopped))
     if state.get("stopped"):
         # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
         why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
