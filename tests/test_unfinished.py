@@ -1,5 +1,6 @@
 """A killed `preview`, `inspect` or `fetch` leaves its temporary folder; the next one deletes it, and nothing else."""
 
+import contextlib
 import json
 import os
 import subprocess
@@ -11,12 +12,31 @@ from pathlib import Path
 import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_video
-from _paths import CLI_ARGV
+from _paths import CLI_ARGV, ROOT, WHEEL_MODE
 from _symlink import needs_symlink
 
 from getbrolls import effects, unfinished
 
 CLIP = "0123456789abcdef-r1"
+# The CLI, except that a preview stops after its first picture and waits for the file of the first argument. A fast
+# computer makes the whole preview in less time than the next command takes to start.
+HELD_CLI = """
+import sys, time
+from pathlib import Path
+from getbrolls import cli, media
+
+go_on, make = Path(sys.argv.pop(1)), media.run
+
+def hold(argv, *args, **kwargs):
+    done = make(argv, *args, **kwargs)
+    limit = time.monotonic() + 120
+    while str(argv[-1]).endswith("poster.jpg") and not go_on.exists() and time.monotonic() < limit:
+        time.sleep(0.01)
+    return done
+
+media.run = hold
+sys.exit(cli.entrypoint())
+"""
 
 
 class SweepTests(unittest.TestCase):
@@ -104,67 +124,56 @@ class SweepTests(unittest.TestCase):
 
 @skip_unless_ffmpeg
 class KilledPreviewTests(unittest.TestCase):
-    def test_the_next_preview_cleans_what_a_killed_one_left(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            project, video = Path(tmp) / "project", Path(tmp) / "a.mp4"
-            synth_video(video, size="1280x720", duration=9, rate=25)
-            ident = run_cli("resolve", "--file", video, project=project)["id"]
-            asked = [
-                *CLI_ARGV,
-                "preview",
-                "--candidate",
-                ident,
-                "--start",
-                "0",
-                "--end",
-                "9",
-                "--project",
-                str(project),
-            ]
-            previews = project / "brolls" / "previews"
-            with subprocess.Popen(asked, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as running:
-                limit = time.monotonic() + 60
-                while not list(previews.glob("*/poster.jpg")) and time.monotonic() < limit:
-                    self.assertIsNone(running.poll(), "the preview ended before it could be stopped")
-                    time.sleep(0.01)
-                running.kill()
-            left = [path.name for path in previews.iterdir() if path.is_dir()]
-            self.assertEqual(1, len(left))
+    def setUp(self):
+        # The life cycle covers the whole test; `enterContext` cleans up.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))  # pylint: disable=consider-using-with
+        self.project, self.go_on, video = root / "project", root / "go_on", root / "a.mp4"
+        synth_video(video, size="320x180", duration=9, rate=25)
+        self.ident = run_cli("resolve", "--file", video, project=self.project)["id"]
+        self.previews = self.project / "brolls" / "previews"
 
-            busy = run_cli("status", project=project)
-            self.assertTrue(busy)
-            self.assertEqual(left, [path.name for path in previews.iterdir() if path.is_dir()])
-            run_cli("preview", "--candidate", ident, "--start", 1, "--end", 2, project=project)
-            self.assertEqual([], [path.name for path in previews.iterdir() if path.is_dir()])
+    @contextlib.contextmanager
+    def preview_in_the_middle(self):
+        """A `preview` of 0 to 9 s that made its first picture and goes on only when `go_on` exists."""
+        asked = ["preview", "--candidate", self.ident, "--start", "0", "--end", "9", "--project", str(self.project)]
+        env = os.environ if WHEEL_MODE else {**os.environ, "PYTHONPATH": str(ROOT / "scripts")}
+        python = [CLI_ARGV[0], "-P"] if WHEEL_MODE else [CLI_ARGV[0]]
+        held = [*python, "-c", HELD_CLI, str(self.go_on), *asked]
+        with subprocess.Popen(held, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env) as running:
+            try:
+                limit = time.monotonic() + 60
+                while not list(self.previews.glob("*/poster.jpg")) and time.monotonic() < limit:
+                    self.assertIsNone(running.poll(), "the preview ended before its first picture")
+                    time.sleep(0.01)
+                yield running
+            finally:
+                self.go_on.touch()
+
+    def folders(self):
+        return [path.name for path in self.previews.iterdir() if path.is_dir()]
+
+    def test_the_next_preview_cleans_what_a_killed_one_left(self):
+        with self.preview_in_the_middle() as running:
+            running.kill()
+            running.communicate(timeout=60)
+        left = self.folders()
+        self.assertEqual(1, len(left))
+
+        self.assertTrue(run_cli("status", project=self.project))
+        self.assertEqual(left, self.folders())
+        run_cli("preview", "--candidate", self.ident, "--start", 1, "--end", 2, project=self.project)
+        self.assertEqual([], self.folders())
 
     def test_a_preview_that_is_running_is_not_touched_by_another(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            project, video = Path(tmp) / "project", Path(tmp) / "a.mp4"
-            synth_video(video, size="1280x720", duration=9, rate=25)
-            ident = run_cli("resolve", "--file", video, project=project)["id"]
-            asked = [
-                *CLI_ARGV,
-                "preview",
-                "--candidate",
-                ident,
-                "--start",
-                "0",
-                "--end",
-                "9",
-                "--project",
-                str(project),
-            ]
-            previews = project / "brolls" / "previews"
-            with subprocess.Popen(asked, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as running:
-                limit = time.monotonic() + 60
-                while not list(previews.glob("*/poster.jpg")) and time.monotonic() < limit:
-                    self.assertIsNone(running.poll(), "the preview ended before the second one")
-                    time.sleep(0.01)
-                refused = run_cli("preview", "--candidate", ident, "--start", 1, "--end", 2, project=project, expect=1)
-                self.assertEqual("LOCKED", refused["error_code"])
-                out, err = running.communicate(timeout=120)
-            self.assertEqual(0, running.returncode, err)
-            self.assertEqual(9.0, json.loads(out)["segment"]["end_s"])
+        with self.preview_in_the_middle() as running:
+            again = ("preview", "--candidate", self.ident, "--start", 1, "--end", 2)
+            refused = run_cli(*again, project=self.project, expect=1)
+            self.assertEqual("LOCKED", refused["error_code"])
+            self.assertEqual(1, len(self.folders()))
+            self.go_on.touch()
+            out, err = running.communicate(timeout=120)
+        self.assertEqual(0, running.returncode, err)
+        self.assertEqual(9.0, json.loads(out)["segment"]["end_s"])
 
 
 if __name__ == "__main__":
