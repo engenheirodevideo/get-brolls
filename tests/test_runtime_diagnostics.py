@@ -74,7 +74,7 @@ class WarningsOfTheResultTests(unittest.TestCase):
 
         def execute(args):
             if args.command == "export":
-                runtime.ACTIVE.get()["warnings_in_result"] = True
+                (runtime.ACTIVE.get() or {})["warnings_in_result"] = True
             return {"warnings": ["the key is missing"]}
 
         with (

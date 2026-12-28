@@ -99,7 +99,7 @@ def page_of(c):
 def render_hostile(text, url):
     """The page of the item with `url` in every field, and the page of the project with what the manifest takes.
 
-    The manifest refuses a local path outside `previews/` and `clips/`: only the page builder gets it in those fields."""
+    The manifest refuses a local path outside `previews/` and `clips/`: only the page builder gets it there."""
     c = hostile_candidate(text, url)
     built = render_page([story_item(c)])
     c["preview"].update(dict.fromkeys(LOCAL_PATHS))
