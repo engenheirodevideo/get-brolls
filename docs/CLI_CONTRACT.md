@@ -434,6 +434,7 @@ that text; a warning with a code can come in the same list, after the texts (in 
 | `REFERENCE_POSTER_MISSING` | The reference has no poster image. |
 | `RULES_LAYER_IGNORED` | A layer of `RULES.md` was ignored. |
 | `RULES_UNAVAILABLE` | `queue` (`add`, `mark`, `resume`, `status`) went on without `RULES.md` for the pacing; `queue next` refuses (see "Queue"). |
+| `SMALLER_VERSION` | `inspect`, `preview` or `fetch`: the file that came is smaller than the best one of the source. The largest version is over the download limit and the next one was used (NASA), or the photo came smaller than the size recorded for it; the message gives both sizes. |
 | `SOURCE_CACHE_STALE` | The source cache of a candidate has a different sha and was not reused. |
 | `SOURCE_INDEX_UNREADABLE` | The index of private sources was unreadable and was treated as empty. |
 | `EMBEDDED_PLAYER_DECOY_POSSIBLE` | `resolve` of a page with an embedded player: the player script shows a sign of anti-download protection, which serves an alternative video to whoever downloads. The candidate was recorded, and the preview must be compared with the video on the page before you approve. |
