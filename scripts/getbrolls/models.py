@@ -5,6 +5,7 @@
 import hashlib
 import json
 import math
+import re
 from datetime import UTC, datetime
 
 from . import vocab
@@ -113,6 +114,20 @@ def signature(c):
 
 def id_stem(candidate_id):
     return hashlib.sha256(candidate_id.encode()).hexdigest()[:16]
+
+
+# What a URL, a Markdown link or a file system of any computer reads as something other than a part of a name.
+_UNSAFE_IN_NAME = r'\\%?#;:*<>"|/\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff'
+_MEDIA_PATH = re.compile(rf"(?:previews|clips)(?:/(?![. ])[^{_UNSAFE_IN_NAME}]+(?<! ))+")
+MEDIA_NAME_RULE = (
+    "A name cannot start with a dot or a space, end with a space, or have a line break or any of these characters: "
+    '\\ % ? # ; : * < > " |'
+)
+
+
+def is_media_path(value):
+    """Can the Storyboard show the file at `value`: named files inside `previews/` or `clips/`, and nothing else?"""
+    return isinstance(value, str) and _MEDIA_PATH.fullmatch(value) is not None
 
 
 def undecided(c):

@@ -6,24 +6,24 @@
 
 import html
 from datetime import date
-from pathlib import Path
+from urllib.parse import quote
 
 from . import layout, logs
-from .models import shown_review, signature
+from .models import is_media_path, shown_review, signature
 from .redaction import one_line, visible
 from .review import decided_at, review_epoch
+from .storyboard import render_page
 
 
 def safe_preview_url(value):
+    """The URL of an image or a clip for the page: a public `https://` one, or a file of the project, encoded."""
     from .http import public_url
 
     if not isinstance(value, str):
         return None
     if value.startswith("https://"):
         return public_url(value)
-    if value.startswith(("previews/", "clips/")) and ".." not in Path(value).parts:
-        return value
-    return None
+    return quote(value) if is_media_path(value) else None
 
 
 # Three buttons: "another source" became an option inside "Ask for changes". The exported value
@@ -219,8 +219,8 @@ def _credit_path(ledger, c):
     In layout 0 it is the recorded path, which starts next to credits.md. In layout 1 the clips are outside
     `brolls/`, so it is the real path from the project folder, the same one that `ORIGEM.md` gives.
     """
-    path, project = safe_preview_url(c["output"]["path"]), ledger.root.parent
-    if not path:
+    path, project = c["output"]["path"], ledger.root.parent
+    if not is_media_path(path):
         return None
     try:
         with logs.handled():
@@ -401,7 +401,6 @@ def render(ledger):
         credits_lines += credit_lines
     from .ledger import atomic_write
     from .review import enhance
-    from .storyboard import render_page
 
     page = enhance(render_page(story_items), ledger, records)
     atomic_write(ledger.root / "review.html", _with_file_notice(page, ledger))

@@ -15,7 +15,7 @@ import _paths  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # 
 from _cli import run_cli
 
 from getbrolls.ledger import Ledger, validate_manifest
-from getbrolls.models import approve, candidate, set_segment, signature
+from getbrolls.models import approve, candidate, id_stem, set_segment, signature
 
 _DROP = object()
 
@@ -88,6 +88,34 @@ class ManifestCandidateValidationTests(unittest.TestCase):
                     Ledger(self.project)
                 self.assertEqual(raw, self.manifest.read_text(encoding="utf-8"))
                 self.assertEqual([], list((self.root / "candidates").iterdir()))
+
+    def test_the_record_and_the_field_with_a_name_no_page_can_show_are_said(self):
+        """A `#`, a `?` or a `%` in a URL is not part of the name, and Windows keeps no file with the others."""
+        fields = {
+            "preview.poster_path": ("preview__poster_path", "previews/"),
+            "preview.gif_path": ("preview__gif_path", "previews/"),
+            "output.path": ("output__path", "clips/"),
+        }
+        for field, (key, folder) in fields.items():
+            for name in ("shot #1.mp4", "50%.mp4", "a?.mp4", "a:b.mp4", ".hidden.mp4", " a.mp4", "a.mp4 ", "a\nb.mp4"):
+                with self.subTest(field=field, name=name):
+                    raw = json.dumps({"schema_version": 1, "items": [_item(**{key: folder + name})]})
+                    self.manifest.write_text(raw, encoding="utf-8")
+                    refused = run_cli("status", project=self.project, expect=1)
+                    self.assertEqual("INVALID_DATA", refused["error_code"])
+                    self.assertIn(f"in the record 'local:a', `{field}` is ", refused["error"])
+                    self.assertIn("A name cannot start with a dot or a space", refused["error"])
+                    self.assertEqual(raw, self.manifest.read_text(encoding="utf-8"))
+
+    def test_the_names_that_the_commands_write_are_accepted(self):
+        stem = id_stem("local:a")
+        item = _item(
+            preview__poster_path=f"previews/{stem}-ref-poster.jpg",
+            preview__contact_sheet_path=f"previews/{stem}-r1-0a1b2c3d-sheet.jpg",
+            preview__gif_path=f"previews/{stem}-r1-0a1b2c3d.gif",
+            output__path=f"clips/{stem}-r1.jpeg",
+        )
+        validate_manifest({"schema_version": 1, "items": [item]})
 
 
 class AddTests(unittest.TestCase):
