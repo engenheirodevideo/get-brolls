@@ -9,7 +9,6 @@
 # and is still reachable here (`http.ProviderError`, the same class).
 
 import contextlib
-import email.utils
 import hashlib
 import http.client
 import ipaddress
@@ -25,7 +24,7 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import __version__, effects, labels, logs
+from . import __version__, effects, http_quota, labels, logs
 from .config import cache_root
 from .errors import ProviderError, UnreachableError
 from .redaction import strict_secret_key as _strict_secret_key
@@ -421,25 +420,48 @@ RETRY_AFTER_CAP_S = 60
 LAST_ATTEMPT_INDEX = 2
 
 
-def _retry_after_seconds(value, cap: int | None = RETRY_AFTER_CAP_S):
-    """Retry-After as whole seconds (delta or HTTP-date), capped; None when absent/unparsable."""
-    if value is None:
+def _retry_after_seconds(value, cap: int | None = RETRY_AFTER_CAP_S, sent=None):
+    """Retry-After as whole seconds (delta or HTTP-date), capped; None when absent/unparsable.
+
+    `sent` is the `Date` of the same answer (`http_quota.asked_seconds`)."""
+    wait = http_quota.asked_seconds(value, datetime.now(UTC), sent)
+    return wait if wait is None or cap is None else min(wait, cap)
+
+
+def _asked_pause(error):
+    """`(asked, seconds)` of an HTTP refusal: whether it has a `Retry-After`, and the wait (`None` if unreadable)."""
+    headers = getattr(error, "headers", None) or {}
+    value = headers.get("Retry-After")
+    if not str(value or "").strip():
+        return False, None
+    return True, _retry_after_seconds(value, cap=None, sent=headers.get("Date"))
+
+
+def _pause_before_repeating(code, wait, attempt, left):
+    """The seconds until the next attempt after a refusal that asks for `wait`; `None` to stop here.
+
+    `left` is how long this request may still wait: the source is never asked again before the time that it gave."""
+    if wait is None or wait > left or attempt == LAST_ATTEMPT_INDEX:
         return None
-    text = str(value).strip()
-    if not text:
+    return wait if code == http_quota.TOO_MANY_REQUESTS else max(wait, 0.5 * (2**attempt))
+
+
+def _declared_length(response):
+    """`Content-Length` in bytes; `None` when it is absent, is not a number or does not count (an answer in chunks)."""
+    if getattr(response, "chunked", False):
         return None
-    limit = (lambda n: n) if cap is None else (lambda n: min(n, cap))
-    if text.isdigit():
-        return limit(int(text))
+    return http_quota.whole_number(str(response.headers.get("Content-Length") or "").strip())
+
+
+def _parsed(raw, response):
+    """The JSON of an answer. When it is not valid because the answer was cut short, the transport failed."""
     try:
-        moment = email.utils.parsedate_to_datetime(text)
-    except (TypeError, ValueError, IndexError):
-        # Since Python 3.10 an unparsable date raises here instead of returning None.
-        return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    delta = (moment - datetime.now(UTC)).total_seconds()
-    return limit(max(0, int(delta + 0.999)))
+        return json.loads(raw)
+    except ValueError:
+        missing = (_declared_length(response) or 0) - len(raw)
+        if missing > 0:
+            raise http.client.IncompleteRead(raw, missing) from None
+        raise
 
 
 _NO_CACHE = object()  # sentinel: tells "no usable cache" apart from a cached value equal to None
@@ -530,7 +552,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
     cache_mode = "miss" if cache_ttl else "off"
     request_headers = _get_json_request_headers(headers)
     opener = _opener()
-    waited_for_quota = False
+    wait_left = RETRY_AFTER_CAP_S
     data = None
     status_code = None
     raw_len = 0
@@ -546,11 +568,11 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                 status_code = getattr(response, "status", None)
                 raw_len = len(raw)
                 fetching.set(bytes=raw_len)
-                data = _scrub(json.loads(raw), keep_signed, strict_scrub)
+                data = _scrub(_parsed(raw, response), keep_signed, strict_scrub)
                 break
         except urllib.error.HTTPError as error:
             code = error.code
-            retry_after = (getattr(error, "headers", None) or {}).get("Retry-After")
+            asked, wait = _asked_pause(error)
             body = b""
             with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
                 body = error.read(300)
@@ -582,15 +604,15 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                     "The source refused the request because of authentication, "
                     f"permission or quota (HTTP {code}){suffix}"
                 ) from None
-            if code == 429:  # noqa: PLR2004 - HTTP 429 Too Many Requests
-                # Honour a short Retry-After once; never sleep past the CLI budget.
-                wait = _retry_after_seconds(retry_after, cap=None) if retry_after else None
-                if wait is not None and wait <= RETRY_AFTER_CAP_S and not waited_for_quota:
-                    waited_for_quota = True
+            if http_quota.is_pause(code, asked):
+                # Honour a short Retry-After, a 429 only once; never sleep past the CLI budget.
+                pause = _pause_before_repeating(code, wait, attempt, wait_left)
+                if pause is not None:
+                    wait_left = -1 if code == http_quota.TOO_MANY_REQUESTS else wait_left - pause
                     logs.event(
-                        _logger, logging.WARNING, "retry", host=host, attempt=attempt + 1, wait_s=wait, reason=429
+                        _logger, logging.WARNING, "retry", host=host, attempt=attempt + 1, wait_s=pause, reason=code
                     )
-                    time.sleep(wait)
+                    time.sleep(pause)
                     continue
                 logs.event(
                     _logger,
@@ -604,11 +626,7 @@ def get_json(  # noqa: C901, PLR0912, PLR0913, PLR0915, PLR0917
                     cache=cache_mode,
                     attempt=attempt + 1,
                 )
-                if wait is not None:
-                    raise ProviderError(
-                        f"Quota reached (HTTP 429); the source asks you to wait {wait} s before you try again"
-                    ) from None
-                raise ProviderError("Quota reached (HTTP 429); wait for the source's limit to pass") from None
+                raise ProviderError(http_quota.refusal_text(code, wait)) from None
             # 500: first of the provider-side 5xx statuses
             if code < 500 or attempt == LAST_ATTEMPT_INDEX:  # noqa: PLR2004
                 logs.event(
@@ -819,9 +837,9 @@ def download(  # noqa: C901, PLR0912, PLR0915
         )
         with effects.op("net.download", url) as fetching, _opener().open(request, timeout=30) as response:
             status_code = getattr(response, "status", None)
-            length = response.headers.get("Content-Length")
-            if length and int(length) > max_bytes:
-                raise too_big(int(length))
+            length = _declared_length(response)
+            if length is not None and length > max_bytes:
+                raise too_big(length)
             try:
                 output = target.open("xb")
             except OSError as error:
@@ -834,7 +852,7 @@ def download(  # noqa: C901, PLR0912, PLR0915
                 fetching.set(bytes=received_bytes)
                 if not received_bytes:
                     raise ProviderError("The media is empty")
-                if length and received_bytes != int(length):
+                if length is not None and received_bytes != length:
                     raise ProviderError("The download is incomplete")
         success = True
         logs.event(
@@ -863,6 +881,10 @@ def download(  # noqa: C901, PLR0912, PLR0915
             # part of the credential (e.g. a fake AWSAccessKeyId in a bucket's 403), so
             # it never reaches the message in that case.
             detail = stderr_tail(body.decode("utf-8", errors="replace"))
+        asked, wait = _asked_pause(error)
+        if http_quota.is_pause(error.code, asked):
+            # A download is one request: it never waits and repeats, so the person has to know when to try again.
+            detail = http_quota.download_text(wait)
         suffix = f": {detail}" if detail else ""
         logs.event(
             _logger,

@@ -448,11 +448,11 @@ class RetryAfterTests(unittest.TestCase):
             self.assertIn("429", str(error.exception))
             sleep.assert_not_called()
             self.assertEqual(1, builder.return_value.open.call_count)
-            wrapped.assert_called_once_with("600", cap=None)
+            wrapped.assert_called_once_with("600", cap=None, sent=None)
         self.assertEqual(60, http._retry_after_seconds("Wed, 17 Sep 2036 12:00:00 GMT", cap=60))
         self.assertIsNone(http._retry_after_seconds("garbage"))
         self.assertIsNone(http._retry_after_seconds(None))
-        self.assertEqual(0, http._retry_after_seconds("Wed, 17 Sep 2006 12:00:00 GMT"))
+        self.assertEqual(0, http._retry_after_seconds("Sun, 17 Sep 2006 12:00:00 GMT"))
 
     @patch.object(http.time, "sleep")
     @patch.object(http, "_safe_network")

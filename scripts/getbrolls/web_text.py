@@ -19,9 +19,9 @@ import urllib.parse
 import urllib.request
 from typing import NamedTuple
 
-from . import __version__, effects, logs
+from . import __version__, effects, http_quota, logs
 from .errors import ProviderError, UnreachableError
-from .http import _host_of, _network_url, _PinnedHTTPSHandler, public_url
+from .http import _asked_pause, _host_of, _network_url, _PinnedHTTPSHandler, public_url
 
 _logger = logs.get("http")
 
@@ -240,7 +240,9 @@ def _text_once(url, max_bytes, deadline_at, head_only=False) -> _Answer:
             raise _late() from None
         if error.code in REDIRECT_CODES and location:
             return _Answer(b"", "", None, urllib.parse.urljoin(url, location.strip()))
-        raise ProviderError(f"The page answered HTTP {error.code}") from None
+        _asked, wait = _asked_pause(error)
+        pause = f" and asks you to wait {http_quota.wait_text(wait)} before you try again" if wait else ""
+        raise ProviderError(f"The page answered HTTP {error.code}{pause}") from None
     except ProviderError:
         raise
     except ValueError:

@@ -303,12 +303,24 @@ class GetJsonEdgeTests(unittest.TestCase):
         self.assertEqual({"query": {}}, self.get(FakeResponse(good), cache_ttl=3600))
         self.assertEqual({"query": {}}, self.get(cache_ttl=3600), "the good answer comes from the cache")
 
-    def test_a_429_with_retry_after_on_the_last_attempt_ends_without_data(self):
+    def test_a_429_with_retry_after_on_the_last_attempt_ends_with_the_wait_asked_for(self):
         steps = (http_error(500), http_error(500), http_error(429, retry_after="1"))
-        with self.assertRaisesRegex(ProviderError, "did not answer"):
+        with self.assertRaisesRegex(ProviderError, "asks you to wait 1 s"):
             self.get(*steps)
         self.assertEqual(3, self.opener.calls)
-        self.assertEqual([1], [call.args[0] for call in self.sleep.call_args_list][-1:])
+        self.assertEqual([0.5, 1.0], [call.args[0] for call in self.sleep.call_args_list])
+
+    def test_an_answer_cut_short_is_asked_again(self):
+        def cut():
+            return FakeResponse(b'{"items": [1, 2', headers={"Content-Length": "500"})
+
+        self.assertEqual({"items": []}, self.get(cut(), FakeResponse(b'{"items": []}')))
+        with self.assertRaisesRegex(ProviderError, r"after three attempts \(IncompleteRead"):
+            self.get(cut(), cut(), cut())
+        self.assertEqual(3, self.opener.calls)
+
+    def test_a_whole_answer_with_a_wrong_length_is_used(self):
+        self.assertEqual({"a": 1}, self.get(FakeResponse(b'{"a": 1}', headers={"Content-Length": "500"})))
 
 
 class DownloadEdgeTests(unittest.TestCase):
@@ -333,6 +345,18 @@ class DownloadEdgeTests(unittest.TestCase):
     def test_a_body_shorter_than_content_length_is_refused_and_leaves_no_file(self):
         with self.assertRaisesRegex(ProviderError, "The download is incomplete"):
             self.download(FakeResponse(b"12345", headers={"Content-Length": "10"}))
+        self.assertFalse(self.target.exists())
+
+    def test_a_length_that_is_not_a_number_does_not_count(self):
+        for length in ("\u00b2", "1e9", "-5", "0" * 5000 + "5"):
+            with self.subTest(length=length[:8]):
+                self.download(FakeResponse(b"12345", headers={"Content-Length": length}))
+                self.assertEqual(b"12345", self.target.read_bytes())
+                self.target.unlink()
+
+    def test_a_length_that_is_too_long_is_over_the_limit(self):
+        with self.assertRaisesRegex(http.DownloadTooLargeError, "over the download limit"):
+            self.download(FakeResponse(b"12345", headers={"Content-Length": "9" * 5000}))
         self.assertFalse(self.target.exists())
 
     def test_an_http_error_with_a_broken_body_still_gives_its_status(self):
