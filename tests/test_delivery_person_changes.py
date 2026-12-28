@@ -10,15 +10,17 @@ import os
 import shutil
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _cli import run_cli
 from _delivery_modes import COPY, HARDLINK, MODES, SYMLINK, delivery_mode
 from _portable import unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_right_file import DeliveryCase, clip
 from test_delivery_safety import SUGGESTS_DELETING
 
-from getbrolls import delivery, delivery_render
+from getbrolls import delivery, delivery_render, delivery_sweep
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
 from getbrolls.models import id_stem
@@ -348,6 +350,23 @@ class LinksOfThePersonTests(PersonCase):
                 delivery.build_delivery(self.tmp)
                 self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
 
+    def test_a_link_to_an_edit_of_the_person_is_a_conflict_whatever_its_name(self):
+        """An editor names the export after the clip that it opened. `fetch` keeps how the file there was made."""
+        for folder, end in (("my edits", "-r1-graded.mp4"), ("my edits", "-r1.mp4"), ("broll", "-r1 copy.mp4")):
+            for world in self.each("a", "b", change=("nothing", "fetch", "other beat")):
+                with world as (mode, change), self.subTest(end=end):
+                    if change == "fetch":
+                        self.change("a", lambda c, mode=mode: c["delivery"].update(method=None, last_method=mode))
+                    target = self.tmp / folder / f"{id_stem(self.item('a')['id'])}{end}"
+                    target.parent.mkdir()
+                    target.write_bytes(b"graded")
+                    path = self.path("")
+                    self.take_away(path)
+                    path.symlink_to(target)
+                    self.after("nothing" if change == "fetch" else change)
+                    self.assertIn(path.name, self.all_refused())
+                    self.assertEqual(target, path.readlink())
+
     def test_a_link_in_the_place_of_a_text_is_never_deleted(self):
         for world in self.each("a", "b"):
             with world:
@@ -458,8 +477,83 @@ class LastCopyTests(PersonCase):
                     self.assertNotRegex(message, SUGGESTS_DELETING)
                     self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
 
+    def test_no_message_about_a_changed_file_suggests_deleting_it(self):
+        """A record of 2.6.5 has no sha256, and with a note in `ORIGEM.md` nothing says that it is the last copy."""
+        for world in self.each("a", "b", modes=(HARDLINK, COPY), change=("rejected", "new cut")):
+            with world as (_mode, change):
+                self.of_an_earlier_version()
+                self.add_a_note()
+                unlink_frozen(self.tmp / "brolls" / clip("a"))
+                self.after(change)
+                self.assertNotRegex(self.all_refused(), SUGGESTS_DELETING)
+                self.assertNotRegex(self.index().partition("## Conflicts")[2], SUGGESTS_DELETING)
+
 
 class WhatStaysOfAnotherRunTests(PersonCase):
+    def test_nothing_of_the_old_folder_stays_after_the_way_out_of_a_conflict(self):
+        for what in ("edited", "a link"):
+            for world in self.each("a", "b", change=("other beat", "rejected")):
+                with world as (_mode, change), self.subTest(what=what):
+                    old = self.folder()
+                    media = self.put("", b"edit of the person")
+                    if what == "a link":
+                        media.unlink()
+                        media.symlink_to(self.tmp / "mine.mp4")
+                    self.after(change)
+                    self.assertIn(media.name, self.all_refused())
+                    media.rename(self.tmp / "kept by the person")
+                    self.assertEqual([], delivery.build_delivery(self.tmp)["kept"])
+                    self.assertEqual(change == "rejected", old.exists())
+                    self.assertEqual(1 if change == "rejected" else 2, len(list(self.folder().glob("ORIGEM*.md"))))
+
+    def test_a_text_or_a_sheet_that_could_not_be_deleted_goes_in_the_next_run(self):
+        remove = delivery_sweep.thaw_unlink
+        for world in self.each("a", "b", name=("ORIGEM.md", "contact-sheet.jpg")):
+            with world as (_mode, name):
+                old = self.folder()
+                self.move_to_other_beat()
+
+                def refuse(path, name=name):
+                    if path.name == name:
+                        raise PermissionError(13, "open in another program", str(path))
+                    remove(path)
+
+                with patch.object(delivery_sweep, "thaw_unlink", refuse):
+                    delivery.build_delivery(self.tmp)
+                self.assertIn(name, [path.name for path in old.iterdir()])
+                delivery.build_delivery(self.tmp)
+                self.assertFalse(old.exists())
+
+    def test_what_a_killed_run_left_goes_in_the_next_one(self):
+        for world in self.each("a", "b"):
+            with world:
+                old = self.folder()
+                (old / "ORIGEM-2.md").rename(old / "ORIGEM-2.md.tmp")
+                work = self.tmp / "brolls" / ".getbrolls-work-0a1b2c"
+                work.mkdir()
+                (work / "manifest.json").write_bytes(b" ")
+                self.move_to_other_beat()
+                run_cli("deliver", "--dry-run", project=self.tmp)
+                self.assertTrue(work.exists() and old.exists())
+                run_cli("deliver", project=self.tmp)
+                self.assertFalse(work.exists() or old.exists())
+
+    def test_a_clip_that_the_person_copied_into_a_folder_of_theirs_is_theirs(self):
+        for world in self.each("a", "b", change=("nothing", "other beat")):
+            with world as (_mode, change):
+                folder, root = self.folder(), self.tmp / "entrega"
+                mine = root / "05-favorites" / "05-favorites.mp4"
+                mine.parent.mkdir()
+                shutil.copy2(self.tmp / "brolls" / clip("a"), mine)
+                copy = root / "06-backup"
+                shutil.copytree(folder, copy)
+                (copy / f"{folder.name}.mp4").rename(copy / "06-backup.mp4")
+                before = sorted(path for path in root.rglob("*") if folder not in (path, path.parent))
+                self.after(change)
+                kept = delivery.build_delivery(self.tmp)["kept"]
+                self.assertIn("05-favorites/05-favorites.mp4", kept)
+                self.assertEqual([], [path for path in before if not path.exists()])
+
     def test_the_file_put_aside_by_a_run_that_was_killed_is_taken_away(self):
         for world in self.each("a", "b", change=("nothing", "new cut", "rejected")):
             with world as (_mode, change):
@@ -583,9 +677,9 @@ class RecordTests(PersonCase):
                 folder.mkdir(exist_ok=True)
                 sheet, media = folder / "contact-sheet.jpg", folder / f"{folder.name}.mp4"
                 sheet.write_bytes(b"a sheet whose preview is gone")
-                self.assertEqual([f"{folder.name}/{sheet.name}"], delivery.build_delivery(self.tmp)["kept"])
                 media.write_bytes(b"a clip that is not in the project")
-                self.assertIn(media.name, self.all_refused())
+                named = [f"{folder.name}/{path.name}" for path in (media, sheet)]
+                self.assertEqual(named, sorted(delivery.build_delivery(self.tmp)["kept"]))
                 self.assertTrue(sheet.is_file() and media.is_file())
 
 

@@ -562,6 +562,6 @@ def execute(args):
     # manifest, not even indirectly.
     if cmd not in READ_ONLY_CONSULTS and not dry_run:
         sync_formats(ledger, rules, confirm=getattr(args, "confirm_format_change", False))
-    if cmd in unfinished.COMMANDS:
+    if cmd in unfinished.COMMANDS and not dry_run:
         unfinished.sweep(ledger.root)
     return _execute_project_command(cmd, args, config, rules, ledger)

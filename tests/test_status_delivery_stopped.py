@@ -15,7 +15,13 @@ class DeliveryStoppedTests(unittest.TestCase):
     def setUp(self):
         # pylint: disable-next=consider-using-with
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve() / "video"
-        project(self.root, [fetched("a", "Stage", shot="opening")])
+        project(
+            self.root,
+            [
+                fetched(name, "Stage", shot="opening", clip=f"clips/{name}.mp4", sheet=f"previews/{name}.jpg")
+                for name in ("a", "b")
+            ],
+        )
 
     def summary(self):
         return run_cli("status", project=self.root)["summary"]
@@ -62,6 +68,7 @@ class DeliveryStoppedTests(unittest.TestCase):
                 do = self.summary()["do"]
                 self.assertEqual(("deliver", True), (do["step"], do["blocking_human"]))
                 self.assertIn(refused, do["why"])
+                self.assertEqual(1, do["why"].count("needs a folder with that name"))
                 self.assertEqual(b"a file of the person", place.read_bytes())
                 place.unlink()
         run_cli("deliver", project=self.root)

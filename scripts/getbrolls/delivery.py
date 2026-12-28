@@ -539,7 +539,8 @@ def _write_origin(ctx, entry, files, created):
 
 def _add_conflict(acc, message, name, note=None):
     """A conflict for the error of the command (`message`) and for the README (`name` of the file and the reason)."""
-    acc["conflicts"].append(message)
+    if message not in acc["conflicts"]:  # the same folder can be in the way of all the clips of a beat
+        acc["conflicts"].append(message)
     acc["conflicted"].append((name, note) if note else name)
 
 

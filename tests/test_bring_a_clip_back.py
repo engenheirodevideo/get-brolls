@@ -15,6 +15,7 @@ from _cli import run_cli, run_suggested
 from _media import skip_unless_ffmpeg, synth_image, synth_video
 
 from getbrolls.ledger import digest
+from getbrolls.sdk import jsonschema, schemas
 
 EDIT = b"the edit of the person"
 
@@ -295,8 +296,13 @@ class DeliverAfterANewCollection(unittest.TestCase):
             run_cli("preview", "--candidate", cid, "--start", 1, "--end", 2, project=root)
             run_cli("approve", "--candidate", cid, "--by", "reviewer", "--statement", "Yes.", project=root)
             run_cli("fetch", "--candidate", cid, project=root)
+            waiting = _item(root)
+            self.assertIsNone(waiting["delivery"]["method"])
+            self.assertEqual(item["delivery"]["method"], waiting["delivery"]["last_method"])
+            self.assertEqual([], jsonschema.errors(waiting, schemas.load("candidate")))
             self.assertEqual("deliver", _next_step(root)["do"]["step"])
             run_cli("deliver", project=root)
+            self.assertNotIn("last_method", _item(root)["delivery"])
             self.assertEqual("done", _next_step(root)["do"]["step"])
             self.assertEqual(_item(root)["output"]["sha256"], digest(root / item["delivery"]["path"]))
 

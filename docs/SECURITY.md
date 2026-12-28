@@ -132,7 +132,7 @@ code does. Only enable plugins whose code you have read and that you trust.
 
 Plugin routes bring the file, but the core decides the rest: the route writes only to the
 work folder that the core creates in `.getbrolls-sources/` (and deletes at the end, or in
-the next `preview`, `inspect` or `fetch` if the run was killed), and the
+the next `preview`, `inspect`, `fetch` or `deliver` if the run was killed), and the
 file it returns is refused if it is outside that folder, is a symbolic link, is empty, is
 larger than 512 MB or cannot be read by `ffprobe`. A route that consumes a license or quota
 (`stage="fetch"`) never runs in `inspect`, `preview` or a sweep: only in

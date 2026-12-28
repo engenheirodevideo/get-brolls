@@ -155,7 +155,7 @@
       }
     },
     "delivery": {
-      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts with `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original; `null` when `fetch` collected the clip again after that delivery, so `deliver` has to run again.",
+      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts with `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original; `null` when `fetch` collected the clip again after that delivery, so `deliver` has to run again, and `last_method` keeps the earlier value.",
       "type": [
         "object",
         "null"
@@ -178,6 +178,15 @@
             "copy",
             "planned",
             null
+          ]
+        },
+        "last_method": {
+          "description": "The `method` of the last delivery, while `method` is `null`: it says whether a link in `entrega/` can be the one that `deliver` made. Absent after a `deliver`.",
+          "enum": [
+            "hardlink",
+            "symlink",
+            "copy",
+            "planned"
           ]
         },
         "sha256": {

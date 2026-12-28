@@ -87,6 +87,21 @@ def untouched(path, kind):
     return f"type: {kind}" in head and mark.strip() == _fingerprint(text)
 
 
+_MEDIA = re.compile(r"^- (?:File|Arquivo): `(.*)`$", re.MULTILINE)
+
+
+def media_named(path):
+    """The file that an `ORIGEM.md` describes, also when the person changed the text; None when it says none."""
+    try:
+        # lenient: link test; a text that cannot be read says nothing
+        if path.is_symlink():
+            return None
+        found = _MEDIA.search(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError):
+        return None
+    return found and found[1]
+
+
 # What `Left` reads back from an `ORIGEM.md`, under the labels of today and the ones of 2.4 to 2.6.5.
 _FACTS = {
     "candidate": re.compile(r"^- (?:Candidate|Candidato): `(.*)`$", re.MULTILINE),
@@ -364,7 +379,7 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
                 (
                     "These clips were not rebuilt because the file in `entrega/` differs from the "
                     "collected original: it looks like your edit, so it was not overwritten. "
-                    "Rename or delete the file and run `deliver` again:"
+                    "Rename the file, or move it out of `entrega/`, and run `deliver` again:"
                 ),
                 "",
             ]

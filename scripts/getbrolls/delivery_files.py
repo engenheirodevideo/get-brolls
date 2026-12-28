@@ -291,7 +291,7 @@ def edited(dest):
     """The error for a `dest` that the person changed: the same text in the real run and in the dry run."""
     return EditedError(
         f"{labels.shown(dest)} already exists and differs from the collected file: it looks like your edit, "
-        "so it was not overwritten. Rename or delete it and run `deliver` again."
+        "so it was not overwritten. Rename it, or move it out of `entrega/`, and run `deliver` again."
     )
 
 

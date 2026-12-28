@@ -371,6 +371,9 @@ def _publish_clip(ledger, c, staged, changed=()):
     exist. If it stops before the journal, the manifest does not know the cut and the provisional file goes away.
     """
     if c.get("delivery"):
+        # How the file there was made still says which link in its place is from `deliver`.
+        if made := c["delivery"].get("method"):
+            c["delivery"]["last_method"] = made
         c["delivery"]["method"] = None
     try:
         for path in changed:

@@ -18,6 +18,11 @@ from .runtime import one_line
 _KEPT_ASIDE = re.compile(r"-changed(-\d+)?$")
 
 
+def _method(record):
+    """How `deliver` made the file of this record; None when nothing says it."""
+    return record.get("method") or record.get("last_method")
+
+
 def _digest(path):
     """sha256 of `path`, or `None` when it cannot be read (a link to a file that is gone, a permission)."""
     from .ledger import digest
@@ -63,7 +68,7 @@ class Left:
 
     def never_linked(self, path):
         """Was the clip under this name delivered as a hardlink or a copy? A link there now is not from `deliver`."""
-        return self._owner(path)[1].get("method") in ("hardlink", "copy")
+        return _method(self._owner(path)[1]) in ("hardlink", "copy")
 
     def foreign(self, path, clip=None):
         """Did the person put `path` there? It is not what `deliver` left, also when its bytes are of the project.
@@ -78,8 +83,7 @@ class Left:
             return False  # on its way out: it was checked under its own name
         # lenient: link test of a file that the caller found there
         if path.is_symlink():
-            linked = record.get("method") == "symlink"
-            return not self._made(path, c, record) if linked else self.never_linked(path)
+            return not self._made(path, c, record) if _method(record) == "symlink" else self.never_linked(path)
         if delivery_sweep.is_sheet(f"{path.parent.name}/{path.name}"):
             return self._another_sheet(path, record.get("sheet_sha256"), self._sheet_of(c))
         if clip and _KEPT_ASIDE.search(clip.stem) and path.samefile(clip):
@@ -104,11 +108,13 @@ class Left:
         sheet = delivery_sweep.is_sheet(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
         preview = f"brolls/{(c.get('preview') or {}).get('contact_sheet_path')}"
         rel = preview if sheet else self._origin(path).get("original")
-        target = path.readlink()
-        if rel and target.as_posix().endswith(f"/{rel}"):
+        target = path.readlink().as_posix()
+        if rel and target.endswith(f"/{rel}"):
             return True
-        if target.name.startswith(f"{id_stem(c['id'])}-r"):
-            return True  # a file of this very shot, of any revision: nobody else gives it that name
+        # The clip of any revision of this very shot, in the clip folder of a project.
+        clip = rf"(?:.*/)?(?:brolls/clips|broll)/{id_stem(c['id'])}-r\d+\.\w+"
+        if not sheet and re.fullmatch(clip, target):
+            return True
         # The preview may have another name now: the earlier one is still the sheet of the record, or it is gone.
         in_project = sheet and delivery_sweep.targets_brolls(path, self._link_roots)
         return in_project and _digest(path) in (None, record.get("sheet_sha256"))
@@ -120,8 +126,8 @@ class Left:
         c, record = self._owner(path)
         if c is None:
             c, record = self._recorded(path)
-        # `fetch` takes the method out of the record when it collects another clip.
-        moved = c is not None and record.get("method") in ("symlink", None) and self._made(path, c, record)
+        # Up to 2.6.6, `fetch` took the method out of the record and left nothing in its place.
+        moved = c is not None and _method(record) in ("symlink", None) and self._made(path, c, record)
         return moved or delivery_sweep.targets_brolls(path, self._link_roots)
 
     def last_copy(self, path, held):

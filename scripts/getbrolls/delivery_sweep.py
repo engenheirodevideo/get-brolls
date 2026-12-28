@@ -9,6 +9,7 @@ a link is one that `deliver` made. A file that fails the proof is never deleted,
 with it. Last, the physical place inside `entrega/` is checked before any `unlink`/`rmdir`.
 """
 
+import functools
 import logging
 import os
 import re
@@ -36,6 +37,8 @@ PART_SUFFIX = ".part"
 # The old file while the new one is put in its place (`delivery_slot`). One that a killed run left has the same proof
 # to pass as under its own name: the person may have saved it at that very moment.
 OLD_SUFFIX = ".old" + PART_SUFFIX
+# What `effects.write_atomic` writes a text under, before it has its name.
+TEXT_SUFFIX = ".tmp"
 # Only on Windows does a link have its own read-only attribute that blocks `unlink`; on POSIX its mode does not count.
 LINK_ATTRIBUTES = os.name == "nt"
 
@@ -218,6 +221,15 @@ class Pristine:
     def __call__(self, path):
         return self.match(path) is not None
 
+    def same_file(self, path):
+        """Is `path` another name of a collected file, on the same inode?"""
+        try:
+            info = path.stat()
+        # lenient: a file it cannot stat proves nothing
+        except OSError:
+            return False
+        return any(os.path.samestat(info, other) for _source, other in self._known())
+
     def match(self, path):
         """`(original, same_inode)` of the collected file that `path` still is; otherwise `None`."""
         from .ledger import digest
@@ -249,18 +261,40 @@ _SweepContext = namedtuple(
 )
 
 
-def _made_folders(rels, named):
-    """The beat folders of `deliver`: the ones that the plan or the records name, or with media that has their name.
+def _whole(rel):
+    """The name that this file has, or will have when it is whole: `deliver` writes some under another one first."""
+    text = rel.removesuffix(TEXT_SUFFIX)
+    return text if text != rel and is_origin(text) else rel.removesuffix(OLD_SUFFIX).removesuffix(PART_SUFFIX)
 
-    A folder that the person duplicated and renamed (`01-opening-backup`) has the same texts and sheets inside, and
-    everything in it is theirs.
+
+def _made_folders(paths, named, proved):
+    """The beat folders of `deliver`: the ones that the plan or the records name, and the ones with a proof inside.
+
+    A proof is an `ORIGEM.md` about a file of that same folder, a file that `deliver` did not finish, or a media file
+    that is a link to a clip (`proved`). A folder that the person duplicated and renamed (`01-opening-backup`) has the
+    same texts and sheets, and its `ORIGEM.md` is about a file of the other one: everything in it is theirs. So is a
+    clip that they copied into a folder of theirs, whatever the names.
     """
-    folders = {rel.partition("/")[0] for rel in named}
-    for rel in rels:
-        slot = slot_of(rel.removesuffix(OLD_SUFFIX).removesuffix(PART_SUFFIX))
-        if slot and not is_origin(rel) and not is_sheet(rel):
-            folders.add(slot[0])
-    return folders
+    named, made, theirs = {rel.partition("/")[0] for rel in named}, set(), set()
+    for path, rel in paths:
+        slot = slot_of(_whole(rel))
+        if not slot or slot[0] in named:
+            continue
+        if is_origin(rel):
+            media = delivery_render.media_named(path)
+            if media:
+                (made if slot_of(f"{slot[0]}/{media}") else theirs).add(slot[0])
+        elif _whole(rel) != rel or (not is_sheet(rel) and proved(path)):
+            made.add(slot[0])
+    return (made - theirs) | named
+
+
+def _leads_to_a_clip(pristine, left, brolls_root, path):
+    """Is `path` a hardlink of a collected clip, or a link that `deliver` made? A copy is no proof: people make them."""
+    # lenient: link test of a file that the caller found there
+    if path.is_symlink():
+        return left.link(path) if left else targets_brolls(path, brolls_root)
+    return pristine.same_file(path)
 
 
 def _is_empty(path, rel, ctx):
@@ -320,9 +354,8 @@ def _our_link(path, whole, ctx):
 
 def _verdict(path, rel, ctx):
     """A file outside the plan, reading only: `"remove"`, `"kept"` (the person's) or `"edited"` (ours, but changed)."""
-    whole = rel.removesuffix(OLD_SUFFIX)
-    copying = whole == rel and rel.endswith(PART_SUFFIX)
-    whole = whole.removesuffix(PART_SUFFIX)
+    whole = _whole(rel)
+    copying = whole != rel and not rel.endswith(OLD_SUFFIX)
     slot = slot_of(whole)
     if not (rel in ctx.owned or (slot and slot[0] in ctx.folders)) or not confined(path, ctx.real_root):
         return "kept"
@@ -331,7 +364,7 @@ def _verdict(path, rel, ctx):
     if path.is_symlink():
         ours = _our_link(path, whole, ctx)
     elif copying:
-        # A copy that did not finish: deleting loses nothing.
+        # A copy or a text that did not finish: deleting loses nothing.
         ours = True
     elif is_origin(whole):
         ours, changed = delivery_render.untouched(path, delivery_render.ORIGIN_TYPE), "kept"
@@ -382,10 +415,12 @@ def _remove(path, rel, ctx):
 
 
 def _delete(paths, verdicts, ctx):
-    """Delete what may go, the media of each clip first: when it cannot be deleted, its origin and its sheet stay."""
+    """Delete what may go, the media of each clip first: when it cannot be deleted, its origin and its sheet stay.
+
+    The `ORIGEM.md` goes last: while one file of the clip is there, it says that `deliver` made the folder."""
     files = [(path, rel) for path, rel in paths if verdicts.get(rel) == "remove"]
     stuck = set()
-    for path, rel in sorted(files, key=lambda item: is_sheet(item[1]) or is_origin(item[1])):
+    for path, rel in sorted(files, key=lambda item: 2 * is_origin(item[1]) + is_sheet(item[1])):
         slot = slot_of(rel)
         verdicts[rel] = "kept" if slot and slot in stuck else _remove(path, rel, ctx)
         if verdicts[rel] == "kept":
@@ -420,18 +455,19 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
         return removed, kept
     paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
     expected = {*expected, *_in_other_letters(root, paths, expected)}
+    pristine = Pristine(sources)
     ctx = _SweepContext(
         expected,
         dry_run,
         set(owned),
         brolls_root,
         root.resolve(),
-        Pristine(sources),
+        pristine,
         known_sheet,
         left,
         {},
         set(),
-        _made_folders((rel for _, rel in paths), (*expected, *owned)),
+        _made_folders(paths, (*expected, *owned), functools.partial(_leads_to_a_clip, pristine, left, brolls_root)),
     )
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)

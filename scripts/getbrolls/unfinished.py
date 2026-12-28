@@ -1,6 +1,6 @@
-"""What a killed `preview`, `inspect` or `fetch` leaves in the project: the next of these commands deletes it.
+"""What a killed `preview`, `inspect`, `fetch` or `deliver` leaves in the project: the next of them deletes it.
 
-The three run with the lock of the project, so what is found here never belongs to a command that is still running.
+They run with the lock of the project, so what is found here never belongs to a command that is still running.
 """
 
 import contextlib
@@ -11,7 +11,7 @@ from pathlib import Path
 from . import effects, layout, private_files
 from .sdk import files
 
-COMMANDS = ("preview", "inspect", "fetch")
+COMMANDS = ("preview", "inspect", "fetch", "deliver")
 
 # The names that versions before 2.6.6 gave: the ones of `tempfile`, and the folder of a plugin route (as now).
 _OLD_WORK = re.compile(r"tmp[a-z0-9_]{8}")
@@ -65,7 +65,11 @@ def sweep(root):
     stops the command: a folder that is absent, or that the command cannot use, is for the command to refuse.
     """
     root = Path(root)
-    folders = [(root / "previews", _DOWNLOAD, False), (root.parent / ".getbrolls-sources", None, True)]
+    folders = [
+        (root, None, False),
+        (root / "previews", _DOWNLOAD, False),
+        (root.parent / ".getbrolls-sources", None, True),
+    ]
     with contextlib.suppress(OSError, ValueError):
         folders += [(folder, _CLIP, False) for folder in layout.clip_roots(root.parent)]
     for folder, provisional, private in folders:
