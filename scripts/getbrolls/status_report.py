@@ -657,16 +657,19 @@ def _outdated(ledger, retired=frozenset()):
     return sum(1 for path in files if path and _paths.strict_lexists(path) and known(path))
 
 
-def _delivery_stopped(project, rules=None):
+def _delivery_stopped(ledger, rules=None):
     """What makes `deliver` fail now, in its own words, or None: it would say the same until somebody changes it.
 
     A dry run looks at the folder and writes nothing: a file of the person in the way, or `entrega/` as a link.
+    `deliver` itself asks this for its index before it writes the manifest: the records in memory are what counts.
     """
     from .delivery import build_delivery
 
+    project = ledger.root.parent
     try:
         with logs.handled():
-            return " ".join(build_delivery(project, dry_run=True, rules=rules).get("conflicts") or []) or None
+            planned = build_delivery(project, dry_run=True, ledger=ledger, rules=rules)
+            return " ".join(planned.get("conflicts") or []) or None
     except ValueError as exc:
         return labels.message_of(exc, project=project)
     except OSError:
@@ -677,7 +680,7 @@ def _delivery_stopped(project, rules=None):
 def _delivery_state(ledger, retired, rules):
     """What `deliver` has to do, and what stops it; the folder is only looked at when there is something to do."""
     undelivered, outdated = len(_undelivered(ledger, retired)), _outdated(ledger, retired)
-    stopped = _delivery_stopped(ledger.root.parent, rules) if undelivered or outdated else None
+    stopped = _delivery_stopped(ledger, rules) if undelivered or outdated else None
     return {"undelivered": undelivered, "outdated": outdated, "delivery_stopped": stopped}
 
 
