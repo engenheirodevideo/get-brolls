@@ -226,6 +226,7 @@ ignore = ["E501", "RUF001", "RUF002", "RUF003", "PLC0415"]
 "scripts/gen_skill_mirror.py" = ["T201"]
 "scripts/gen_official_pins.py" = ["T201"]
 "scripts/check_anchors.py" = ["T201"]
+"scripts/check_pins.py" = ["T201"]
 # The coverage gate runs the suite and the `coverage` combine with argv as a list (no shell) and
 # prints the summary and the gaps: that is its interface.
 "scripts/check_coverage.py" = ["S603", "T201"]
