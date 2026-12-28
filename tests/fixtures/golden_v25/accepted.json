@@ -786,7 +786,7 @@
    "id": "storyboard-reason",
    "list": "addition",
    "accepted_at": "2026-12-28",
-   "differences_sha256": "9034c7b6404953bdef74e03b278fc8527bd86b1b5369733e253b5f76f2379835",
+   "differences_sha256": "f0750284a5f6e7dc3714eacd06db0274e9408da83924db04aefd41ce236a4304",
    "match": [
     {
      "case": "fluxo/preview",
@@ -794,7 +794,7 @@
      "kind": "changed",
      "new": {
       "bytes": 99840,
-      "sha256": "a420dfd139f6b337e50db3a19bed11657d75c8c34302a1f6c90b39bfcdf05502"
+      "sha256": "d1867aaba579387d57947cb47efba0a1efa5bb4f1c4904f734d564c318759460"
      }
     },
     {
@@ -803,7 +803,7 @@
      "kind": "changed",
      "new": {
       "bytes": 99841,
-      "sha256": "459a25e37c0962daeaf418143703ab84cabdec47c64689102a8481a96cd67286"
+      "sha256": "de1ac2804229b998079f883c0bfc668c33e0a118e1ae33139f21c1d424792a3b"
      }
     },
     {
@@ -812,7 +812,7 @@
      "kind": "changed",
      "new": {
       "bytes": 99855,
-      "sha256": "71df12a14febc8d2951442113af8b853f8ff0a6ba487273e39fff7fd37d2ab62"
+      "sha256": "34b2cc0e9b17b00724319eb32b94d68615f171764c36c639a4883613c514fcd4"
      }
     },
     {
@@ -821,7 +821,7 @@
      "kind": "changed",
      "new": {
       "bytes": 103269,
-      "sha256": "313128c791009a661d0bf231744ca4b3b5089ba0bdab4cc06bc3e09051863db5"
+      "sha256": "5505f6b5379b4a4b375cfc0535f43c4d9158380f1bd61801170bcec07712d3e1"
      }
     },
     {
@@ -830,7 +830,7 @@
      "kind": "changed",
      "new": {
       "bytes": 99857,
-      "sha256": "38ea80de0f9e34843e4095021b7b007abcc3e2e6df1090109600f7bcb0ec178d"
+      "sha256": "a25d4aaed49fe3b0539475a5d31ad87108cb416ee5c037ae78f5d93387dc2643"
      }
     }
    ]

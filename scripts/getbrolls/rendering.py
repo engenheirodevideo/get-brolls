@@ -69,7 +69,7 @@ def segment_label(c):
         return f"{timecode(c['segment']['start_s'])}–{timecode(c['segment']['end_s'])}"
     if is_still(c):
         return "Still image"
-    return "whole video"
+    return "Whole video"
 
 
 def source_domain(url):
@@ -88,6 +88,16 @@ def no_image_text(c, source):
     """What the source card says in the place of its image. It only sends the person to a link that is there."""
     text = "No preview yet." if is_still(c) or not source else "No moving preview."
     return text + (" See the original at the link." if source else "")
+
+
+def starts_a_line(text):
+    """`text` with a capital first letter, for a line of its own; in the middle of a sentence it stays as it is.
+
+    A first word that is a name or an address (`iPhone`, `https://…`) keeps its letters.
+    """
+    text = str(text or "")
+    first = text.split(maxsplit=1)[0].rstrip(".,;:!?") if text.strip() else ""
+    return text[:1].upper() + text[1:] if first.isalpha() and first.islower() else text
 
 
 def source_card(c, source, sheet, poster, esc):
@@ -112,7 +122,7 @@ def source_card(c, source, sheet, poster, esc):
         f'<code title="Internal id of this shot">{esc(c["id"])}</code>',
     ]
     if c["segment"]["start_s"] is not None:
-        details.append(f"<p>{esc(cut_label(c))}</p>")
+        details.append(f"<p>{esc(starts_a_line(cut_label(c)))}</p>")
         duration = c.get("media", {}).get("duration_s")
         if duration:
             left = max(0.0, min(100.0, 100 * c["segment"]["start_s"] / duration))
@@ -125,11 +135,14 @@ def source_card(c, source, sheet, poster, esc):
         details.append(f"<p>Creator: {esc(c['creator']['name'])}</p>")
     if c.get("captured_at"):
         details.append(f"<p>Captured on: {esc(c['captured_at'])}</p>")
-    details.append(f"<p>Why this one: {esc(c.get('match', {}).get('reason') or 'not recorded yet')}</p>")
+    reason = c.get("match", {}).get("reason") or "not recorded yet"
+    details.append(f"<p>Why this one: {esc(starts_a_line(reason))}</p>")
     credit = c["rights"].get("attribution")
     if credit and credit != c.get("creator", {}).get("name"):
         details.append(f"<p>Credit: {esc(credit)}</p>")
-    details.append(f"<p>Can you use it? {esc(usage)}. You check the source's license before you publish.</p>")
+    details.append(
+        f"<p>Can you use it? {esc(starts_a_line(usage))}. You check the source's license before you publish.</p>"
+    )
     info = '<div class="source-link-info">'
     if source:
         info += f'<span class="source-domain">{esc(source_domain(source))}</span>'
