@@ -47,10 +47,10 @@ def brief_beats(project, rules=None):
 
 
 RETIRED_REASON = "beat retired by the script"
-# `deliverable`: a photo that is not the one that was approved. `fetch` collects again only what is not there.
+# `deliverable`: a photo that is not the one that was approved. `fetch` moves it aside and collects the approved one.
 OTHER_FILE_REASON = (
-    "the collected photo `{name}` is not the one that was approved: the source gave another file for it. Move "
-    "`{name}` out of the project and run `fetch --candidate {id}` to collect the approved photo."
+    "the collected photo `{name}` is not the one that was approved: the source gave another file for it. Run "
+    "`fetch --candidate {id}` to collect the approved photo."
 )
 
 

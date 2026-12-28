@@ -3,7 +3,7 @@
 import logging
 from pathlib import PurePosixPath
 
-from . import _paths, json_read, labels, layout, logs
+from . import _paths, delivery_plan, json_read, labels, layout, logs
 from .delivery_sweep import Pristine
 from .guidance import next_action
 from .guidance_shots import same_video
@@ -576,15 +576,19 @@ def _broken_clip(ledger, rules=None):
         if _lost_clip(project, c) and not _refused_by_rules(c, rules) and c["id"] not in gone:
             output = c["output"]
             state = layout.clip_state(project, output, compare=not output.get("verified"))
+            # `_lost_clip` said yes to a file that is as it was collected: it is a photo that nobody approved.
+            state = "changed" if state == "intact" else state
             return {"id": c["id"], "file": layout.clip_shown(project, output["path"]), "state": state}
     return None
 
 
 def _lost_clip(project, c):
-    """Was the clip of this approved shot collected, and is it no longer in the project as it was?"""
+    """Was the clip of this approved shot collected, and is it no longer in the project as it was approved?"""
     output = c.get("output") or {}
     if not (output.get("path") and approval_in_force(c) and STAGE_TESTS["permitted"](c)):
         return False
+    if delivery_plan.of_another_file(c):
+        return True
     return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
 
 

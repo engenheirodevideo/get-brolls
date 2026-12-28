@@ -5,7 +5,7 @@ import logging
 import time
 from pathlib import Path
 
-from . import _paths, delivery_sweep, effects, labels, layout, logs
+from . import _paths, delivery_plan, delivery_sweep, effects, labels, layout, logs
 from .acquisition import candidate_arg, record_photo_size
 from .errors import PrerequisiteError
 from .file_type import refuse_photo_as_video
@@ -62,12 +62,15 @@ def _changed_clips(ledger, c):
     `verify` found them changed, or a rejection took the clip out of the record and they are not it
     (`_rejected_clip_back`). While the record still says `verified` (only `verify` reports a change, but anybody sees
     a link), and when a copy has the recorded sha256 (the person put the file back), the clip is there and `fetch`
-    refuses as always: only a link to a file that is gone moves aside then, because the clip is missing.
+    refuses as always: only a link to a file that is gone moves aside then, because the clip is missing. A photo that
+    is not the approved one is never the clip, whatever the record says.
     """
     output, project = c["output"], ledger.root.parent
     if not output["path"]:
         return [path for _, path in _clips_of_the_range(project, c)]
     found = layout.clip_copies(project, output["path"], broken_links=True)
+    if delivery_plan.of_another_file(c):
+        return found
     if layout.clip_state(project, output, compare=not output["verified"]) != "changed":
         return [path for path in found if not _paths.strict_exists(path)]
     return found
@@ -89,6 +92,8 @@ def _rejected_clip_back(ledger, c):
     """
     sha256 = c["output"]["sha256"]
     if c["output"]["path"] or not sha256 or c["output"].get("cut_from") != cut_source(c):
+        return False
+    if delivery_plan.of_another_file(c):
         return False
     for rel, path in _clips_of_the_range(ledger.root.parent, c):
         if _paths.strict_is_file(path) and digest(path) == sha256:
@@ -118,7 +123,7 @@ def _taken(ledger, rel, changed):
 
 def _delivered_copy(ledger, c, changed):
     """The file of `entrega/` that still has the bytes recorded for this clip, when the clip is missing or `changed`."""
-    if not c["output"]["path"]:
+    if not c["output"]["path"] or delivery_plan.of_another_file(c):
         return None
     if not changed and layout.clip_state(ledger.root.parent, c["output"], compare=False) != "missing":
         return None

@@ -228,6 +228,56 @@ class BringAClipBack(unittest.TestCase):
         self.assertEqual(EDIT, clip.read_bytes())
         self.assertEqual([clip.name], [path.name for path in clip.parent.iterdir()])
 
+    def of_another_file(self):
+        """A project whose record has another photo than the approved one, as versions up to 2.6.5 could leave it.
+
+        Returns the id, the place of the photo and the bytes of the other file."""
+        cid, item = _collected(self.root, photo=True)
+        clip = self.clip(item)
+        synth_image(self.elsewhere / "other.png", "blue")
+        other = (self.elsewhere / "other.png").read_bytes()
+        _write_over(clip, other)
+        path = self.root / "brolls" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["items"][0]["output"]["sha256"] = digest(clip)
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        return cid, clip, other
+
+    def assert_the_approved_photo_is_collected(self, clip, other):
+        self.assertEqual((self.root / "photo.png").read_bytes(), clip.read_bytes())
+        self.assertEqual(other, clip.with_name(clip.stem + "-changed.png").read_bytes())
+
+    def test_the_steps_of_status_collect_and_deliver_the_approved_photo(self):
+        cid, clip, other = self.of_another_file()
+        skipped = run_cli("deliver", project=self.root)["skipped"]
+        self.assertEqual([cid], [row["id"] for row in skipped])
+        summary = _next_step(self.root)
+        self.assertEqual("fetch", summary["do"]["step"])
+        self.assertIn(clip.name, summary["next"])
+        self.assertEqual(["fetch", "deliver"], list(self.follow_status()))
+        self.assert_the_approved_photo_is_collected(clip, other)
+        self.assertEqual([], run_cli("deliver", project=self.root)["skipped"])
+
+    def test_the_other_photo_does_not_come_back_after_a_rejection(self):
+        cid, clip, other = self.of_another_file()
+        run_cli("reject", "--candidate", cid, "--reason", "Let me look again.", project=self.root)
+        run_cli("approve", "--candidate", cid, "--by", "reviewer", "--statement", "Yes.", project=self.root)
+        run_cli("fetch", "--candidate", cid, project=self.root)
+        self.assert_the_approved_photo_is_collected(clip, other)
+
+    def test_a_copy_of_the_other_photo_in_the_delivery_is_not_used(self):
+        cid, clip, other = self.of_another_file()
+        path = self.root / "brolls" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        delivered = self.root / "entrega" / "01-photo" / f"01-photo{clip.suffix}"
+        delivered.parent.mkdir(parents=True)
+        delivered.write_bytes(other)
+        relative = delivered.relative_to(self.root).as_posix()
+        manifest["items"][0]["delivery"] = {"path": relative, "method": "copy", "sha256": digest(delivered)}
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        run_cli("fetch", "--candidate", cid, project=self.root)
+        self.assert_the_approved_photo_is_collected(clip, other)
+
 
 @skip_unless_ffmpeg
 class DeliverAfterANewCollection(unittest.TestCase):
