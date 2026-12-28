@@ -31,6 +31,12 @@ from . import _paths
 from .redaction import visible
 
 
+class TrustedHtml(str):
+    """HTML that its builder already escaped: the only text that `render_page` puts on the page as it is."""
+
+    __slots__ = ()
+
+
 def brand_logo():
     encoded = base64.b64encode(_paths.data_path("assets", "brand-logo.png").read_bytes()).decode("ascii")
     return f'<img class="brand-logo" src="data:image/png;base64,{encoded}" alt="Engenheiro de vídeo">'
@@ -79,6 +85,9 @@ def render_page(
         )
 
     for i, item in enumerate(items):
+        content = item.get("content")
+        if not isinstance(content, TrustedHtml):
+            raise TypeError("`content` goes to the page as it is: escape it and mark it with TrustedHtml.")
         name = esc(item["title"])
         time = esc(item.get("time"))
         label = esc(item.get("presenterLabel", "Recording"))
@@ -99,7 +108,7 @@ def render_page(
         has_preview = bool(presenter) and not item.get("no_preview")
         caption = f'<div class="caption-content"><blockquote>“{narration}”</blockquote></div>' if narration else ""
         templates.append(
-            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{label}</span><span>{"" if time == label else time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{item["content"]}</section>{caption}</template>"""  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
+            f"""<template data-shot id="shot-{i}" data-preview="{"1" if has_preview else "0"}"><figure class="pane presenter"><figcaption><span>{label}</span><span>{"" if time == label else time}</span></figcaption><div class="image-box">{left}</div>{views}</figure><section class="pane material">{content}</section>{caption}</template>"""  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
         )
         if item.get("gif"):
             thumbnail = f'<img loading="lazy" src="{esc(presenter)}" data-still="{esc(presenter)}" data-animated-thumb="{esc(item["gif"])}" alt="{name}">'  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long

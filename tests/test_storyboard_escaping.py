@@ -13,7 +13,7 @@ import _paths  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # 
 from getbrolls.ledger import Ledger, validate_manifest
 from getbrolls.models import candidate, set_segment
 from getbrolls.rendering import _render_item, render, safe_preview_url
-from getbrolls.storyboard import render_page
+from getbrolls.storyboard import TrustedHtml, render_page
 
 TEXT_PAYLOADS = (
     "<script>alert(1)</script>",
@@ -322,6 +322,40 @@ class HostileUrlTest(unittest.TestCase):
         self.assertNotIn('" onerror="', page)
         for _, name, _ in attributes(page):
             self.assertFalse(name.startswith("on"))
+
+
+class TrustedContentTest(unittest.TestCase):
+    """`render_page` only takes a `content` that its builder marked as escaped."""
+
+    def test_plain_string_content_is_refused(self):
+        with self.assertRaises(TypeError):
+            render_page([{"title": "t", "content": "<p>x</p>"}])
+
+    def test_missing_content_is_refused(self):
+        with self.assertRaises(TypeError):
+            render_page([{"title": "t"}])
+
+    def test_trusted_content_is_interpolated_verbatim(self):
+        page = render_page([{"title": "t", "content": TrustedHtml("<p>x</p>")}])
+        self.assertIn('<section class="pane material"><p>x</p></section>', page)
+
+    def test_every_key_render_page_reads_is_escaped(self):
+        c = hostile_candidate("plain title", "https://www.youtube.com/watch?v=abc")
+        c["preview"].update(poster_path="previews/a.jpg", gif_path="previews/a.gif")
+        keys = {*story_item(c), "title", "time", "narration", "presenter", "presenterLabel", "gif", "poster", "person"}
+        keys.discard("content")
+        for payload in TEXT_PAYLOADS:
+            with self.subTest(payload=payload):
+                item = {**dict.fromkeys(keys, payload), "content": TrustedHtml("")}
+                page = render_page([item], title=payload, subtitle=payload, note=payload)
+                for marker in RAW_MARKERS:
+                    self.assertNotIn(marker, page)
+                for tag, name, _ in attributes(page):
+                    self.assertFalse(name.startswith("on"), f"<{tag} {name}>")
+
+    def test_builder_returns_trusted_content(self):
+        c = hostile_candidate("plain title", "https://www.youtube.com/watch?v=abc")
+        self.assertIsInstance(story_item(c)["content"], TrustedHtml)
 
 
 if __name__ == "__main__":

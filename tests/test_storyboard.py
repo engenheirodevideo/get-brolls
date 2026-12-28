@@ -10,7 +10,7 @@ from _paths import ROOT
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
 from getbrolls.rendering import REVIEW_PANEL, render
-from getbrolls.storyboard import render_page
+from getbrolls.storyboard import TrustedHtml, render_page
 
 
 class StoryboardTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class StoryboardTest(unittest.TestCase):
             [
                 {
                     "title": "Shot <1>",
-                    "content": "<p>Verified source</p>",
+                    "content": TrustedHtml("<p>Verified source</p>"),
                     "narration": "Line & context",
                     "time": "2–8 s",
                 }
@@ -366,7 +366,7 @@ class ReviewFlowTest(unittest.TestCase):
             self.assertIn(f'data-decision="{state}" data-key="{key}" aria-keyshortcuts="{key}"', page)
 
     def test_the_selector_says_the_position(self):
-        page = render_page([{"title": "One", "content": ""}, {"title": "Two", "content": ""}])
+        page = render_page([{"title": name, "content": TrustedHtml("")} for name in ("One", "Two")])
         self.assertIn('<option value="0">1 of 2 · One</option>', page)
         self.assertIn('<option value="1">2 of 2 · Two</option>', page)
 
@@ -430,7 +430,7 @@ class GalleryThumbnailFallbackTest(unittest.TestCase):
     """Without an image, the thumbnail says only that; the long sentence stays in the detail."""
 
     def test_the_gallery_fallback_is_short_and_the_panel_keeps_the_long_one(self):
-        page = render_page([{"title": "No image", "content": "<p>x</p>", "no_preview": True}])
+        page = render_page([{"title": "No image", "content": TrustedHtml("<p>x</p>"), "no_preview": True}])
         self.assertIn('<div class="thumbs"><span class="placeholder">no preview yet</span></div>', page)
         # There is no image to say "image only" about.
         self.assertNotIn("image only", page)

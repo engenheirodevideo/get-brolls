@@ -12,7 +12,7 @@ from . import layout, logs
 from .models import is_media_path, shown_review, signature
 from .redaction import one_line, visible
 from .review import decided_at, review_epoch
-from .storyboard import render_page
+from .storyboard import TrustedHtml, render_page
 
 
 def safe_preview_url(value):
@@ -290,7 +290,7 @@ def _render_item_content(c, esc):
             + "</p>"
         )
     # The decision comes last: `review.js` pins it to the bottom of the screen, always at hand.
-    return (
+    return TrustedHtml(
         script_bubble(c.get("narration"), esc)
         + f'<section class="review-source"><h2>Source</h2>{content}</section>'
         + REVIEW_PANEL
