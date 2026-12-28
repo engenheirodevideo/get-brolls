@@ -2,7 +2,7 @@
 
 `brolls/` stays canonical: nothing here deletes, renames or moves what is there. This
 layer is derived and can be rebuilt: each file of `clips/` appears in `entrega/` by
-hardlink (or symlink, or copy, in that order), with the contact sheet next to it and
+hardlink (or symlink, or copy, in that order), with a copy of the contact sheet next to it and
 an `ORIGEM.md` saying where it came from. What goes in is the file that `fetch` collected, with
 the recorded sha256, of a shot that an approval covers now.
 
@@ -58,6 +58,7 @@ slug = delivery_files.slug
 beat_dir_name = delivery_files.beat_dir_name
 copies_forced = delivery_files.copies_forced
 link_or_copy = delivery_files.link_or_copy
+copy_sheet = delivery_files.copy_sheet
 COPY_NOTE = delivery_render.COPY_NOTE
 EDIT_WARNING = delivery_render.EDIT_WARNING
 MIXED_NOTE = delivery_render.MIXED_NOTE
@@ -340,13 +341,39 @@ def _check(ctx, entry):
     if not entry.in_place:
         _check_neighbors(ctx, entry)
     if entry.sheet:
-        dest = ctx.root / entry.sheet_to
         try:
-            _there(ctx, entry.sheet, dest, _old_sheet)
+            _sheet_there(ctx, entry)
+            _read_sheet(entry)
         except ValueError as exc:
             raise _NeighborError(
                 str(exc), getattr(exc, "note", None), getattr(exc, "kind", None), entry.sheet_to
             ) from exc
+
+
+def _sheet_there(ctx, entry):
+    """`_there` of the contact sheet, which is a file of its own: a link to the preview gives way to a copy of it."""
+    dest = ctx.root / entry.sheet_to
+    there = _there(ctx, entry.sheet, dest, _old_sheet)
+    # lenient: link test of a file that was just compared
+    if there and dest.is_symlink():
+        return False
+    # Up to 2.6.6 it was a hardlink of the preview: what the person changed in one is in both.
+    if there and entry.sheet.samefile(dest) and ctx.left.foreign(dest):
+        raise delivery_files.edited(dest)
+    return there
+
+
+def _read_sheet(entry):
+    """sha256 of the contact sheet that goes in; one that cannot be read is a conflict of the item."""
+    from .ledger import digest
+
+    try:
+        return digest(entry.sheet)
+    except OSError as exc:
+        raise ValueError(
+            f"Could not read the contact sheet {labels.shown(entry.sheet)} ({labels.reason(exc)}). Check the "
+            "permissions and that the file is available, and run `deliver` again."
+        ) from exc
 
 
 def _inside_delivery(ctx, dest):
@@ -443,27 +470,21 @@ def _place_media(ctx, entry, files):
 
 
 def _place_sheet(ctx, entry, files):
-    """`link_or_copy` of the contact sheet; the sheet that `deliver` left there gives way. Returns its sha256.
+    """A copy of the contact sheet; the sheet that `deliver` left there gives way. Returns its sha256.
 
-    `preview` rewrites the sheet at the same path (new inode) when the range changes; what
-    was in `entrega/` is only the old preview while it still has the bytes that a
-    `deliver` left there. The sheet is not frozen for the same reason.
+    People write notes on it, and `preview` makes the one of the project again: with a link, a note would change that
+    one too, and the next `preview` would lose it. What was in `entrega/` is only the old preview while it still has
+    the bytes that a `deliver` left there.
     """
-    from .ledger import digest
-
     dest = ctx.root / entry.sheet_to
-    there = _there(ctx, entry.sheet, dest, _old_sheet)
+    there = _sheet_there(ctx, entry)
     # lenient: a link in the way counts as a file; the check above raised for a folder that cannot be read
     if not there and os.path.lexists(dest):
         files.make_room(dest, "the new contact sheet", functools.partial(_old_sheet, ctx))
-    link_or_copy(entry.sheet, dest)
+    copy_sheet(entry.sheet, dest)
     if not there:
         files.placed(dest, None)
-    try:
-        return digest(entry.sheet)
-    except OSError:
-        # Without the sha256 in the record, the next change of the sheet becomes a conflict: the safe side.
-        return None
+    return _read_sheet(entry)
 
 
 def _clip_source(ctx, c):

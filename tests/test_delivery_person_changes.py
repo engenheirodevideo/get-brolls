@@ -160,6 +160,61 @@ class PersonCase(DeliveryCase):
                 (sheet.symlink_to if mode == SYMLINK else sheet.hardlink_to)(preview)
 
 
+class ContactSheetTests(PersonCase):
+    """The sheet is where people write notes: it is a file of its own, never another name of the preview."""
+
+    def test_notes_on_a_sheet_never_reach_the_project_and_survive_a_new_preview(self):
+        for world in self.each("a", "b"):
+            with world:
+                sheet, preview = self.path("contact-sheet.jpg"), self.tmp / "brolls" / "previews" / "a.jpg"
+                sheet.write_bytes(b"NOTES OF THE PERSON")
+                self.assertEqual(b"content of previews/a.jpg", preview.read_bytes())
+                for _ in range(2):
+                    self.assertIn(sheet.name, self.all_refused())
+                    self.assertEqual(b"NOTES OF THE PERSON", sheet.read_bytes())
+                    self.new_preview("a")
+                sheet.rename(sheet.with_name("notes.jpg"))  # what the message says to do
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(b"new preview", sheet.read_bytes())
+
+    def test_a_sheet_that_an_earlier_version_linked_becomes_a_copy(self):
+        for world in self.each("a", "b", change=("nothing", "other beat", "rejected", "new preview")):
+            with world as (mode, change):
+                self.link_the_sheets(mode)
+                self.after(change)
+                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                delivery.build_delivery(self.tmp)
+                for sheet in (self.tmp / "entrega").rglob("contact-sheet*"):
+                    self.assertFalse(sheet.is_symlink())
+                    self.assertEqual(1, sheet.stat().st_nlink)
+                self.assertEqual(b"new preview" if change == "new preview" else b"content of previews/a.jpg",
+                                 (self.tmp / "brolls" / "previews" / "a.jpg").read_bytes())  # fmt: skip
+
+    def test_notes_on_a_sheet_that_shares_the_file_of_the_preview_are_a_conflict(self):
+        for world in self.each("a", "b", modes=(HARDLINK,), change=("nothing", "other beat", "rejected")):
+            with world as (_mode, change):
+                self.link_the_sheets(HARDLINK)
+                sheet = self.path("contact-sheet.jpg")
+                sheet.write_bytes(b"NOTES OF THE PERSON")
+                self.after(change)
+                self.assertIn(sheet.name, self.all_refused())
+                self.assertEqual(b"NOTES OF THE PERSON", sheet.read_bytes())
+
+    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a file it cannot read")
+    def test_a_preview_that_cannot_be_read_is_a_conflict_and_the_record_stays(self):
+        for world in self.each("a", "b"):
+            with world:
+                before, preview = self.item("a")["delivery"], self.tmp / "brolls" / "previews" / "a.jpg"
+                preview.chmod(0)
+                message = self.all_refused()
+                preview.chmod(0o644)
+                self.assertIn("Could not", message)
+                self.assertIn("contact", message)
+                self.assertEqual(before, self.item("a")["delivery"])
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected("a", "b"), self.left_behind())
+
+
 class SwappedFilesTests(PersonCase):
     CHANGES = ("nothing", "other beat", "rejected")
 
@@ -356,6 +411,38 @@ class LastCopyTests(PersonCase):
 
 class RecordTests(PersonCase):
     EARLIER = ("other beat", "rejected", "new cut", "new preview")
+
+    def older_manifest(self, change, notes=b""):
+        """The manifest from before the last delivery is back; `notes` go into the sheets and the texts first."""
+        manifest = self.tmp / "brolls" / "manifest.json"
+        earlier = manifest.read_bytes()
+        self.after(change)
+        delivery.build_delivery(self.tmp)
+        for path in [*self.folder().glob("*.jpg"), *self.folder().glob("*.md")] if notes else []:
+            path.write_bytes(path.read_bytes() + notes)
+        manifest.write_bytes(earlier)
+
+    def test_an_older_manifest_put_back_needs_nothing_from_the_person(self):
+        for world in self.each("a", "b", change=self.EARLIER):
+            with world as (_mode, change):
+                self.older_manifest(change)
+                for _ in range(2):
+                    self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                    self.assertEqual(2, len(delivery.build_delivery(self.tmp)["items"]))
+
+    def test_an_older_manifest_put_back_loses_no_notes(self):
+        for world in self.each("a", "b", change=self.EARLIER):
+            with world as (_mode, change):
+                self.older_manifest(change, b"\nNOTES OF THE PERSON")
+                notes = len(self.notes())
+                self.assertGreater(notes, 0)
+                self.assertIn("contact-sheet.jpg", self.all_refused())
+                self.assertEqual(notes, len(self.notes()))
+
+    def notes(self):
+        return [
+            p for p in (self.tmp / "entrega").rglob("*") if p.is_file() and b"NOTES OF THE PERSON" in p.read_bytes()
+        ]
 
     @unittest.skipIf(
         os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder it cannot write to"

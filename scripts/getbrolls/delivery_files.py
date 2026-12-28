@@ -389,3 +389,11 @@ def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_cop
         f"Could not link or copy {labels.shown(src)} to {labels.shown(dest)}. Check the disk space and the "
         "write permission of the project folder."
     )
+
+
+def copy_sheet(src, dest):
+    """Put a copy of `src` at `dest`, never a link: `dest` is free, already has the bytes, or is a hardlink of `src`."""
+    src, dest = Path(src), Path(dest)
+    if _settle_existing(src, dest, read_only=False, forced=True, editable=True) is None:
+        effects.mkdir(dest.parent, parents=True, exist_ok=True)
+        _copy_whole(src, dest)

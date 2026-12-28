@@ -205,25 +205,19 @@ class TextsWithNotesTests(WholeSetCase):
 class TogetherOrNotAtAllTests(WholeSetCase):
     def test_a_failure_halfway_gives_the_earlier_set_back(self):
         """The disk fills up between the media and the sheet, or at the text: nothing of the next clip stays."""
-        real = delivery.link_or_copy
 
-        def no_sheet(src, dest, **options):
-            if dest.name.startswith("contact-sheet"):
-                raise OSError(28, "No space left on device")
-            return real(src, dest, **options)
-
-        def no_text(*_args, **_options):
+        def disk_is_full(*_args, **_options):
             raise OSError(28, "No space left on device")
 
         for env in BOTH:
-            for name, broken in (("link_or_copy", no_sheet), ("render_origin", no_text)):
+            for name in ("copy_sheet", "render_origin"):
                 with self.subTest(env=env, name=name), patch.dict(os.environ, env):
                     self.setUp()
                     self.same_beat("a", "b")
                     files = {path.name: path.read_bytes() for path in self.folder().iterdir()}
                     record = [c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]]
                     self.leaves("a")
-                    with patch.object(delivery, name, broken), self.assertRaises(OSError):
+                    with patch.object(delivery, name, disk_is_full), self.assertRaises(OSError):
                         delivery.build_delivery(self.tmp)
                     self.assertEqual(files, {path.name: path.read_bytes() for path in self.folder().iterdir()})
                     kept = [c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]]
