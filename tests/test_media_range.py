@@ -3,6 +3,7 @@
 import bisect
 import itertools
 import json
+import math
 import subprocess
 import tempfile
 import unittest
@@ -85,9 +86,12 @@ def cell_codes(path, count, side, gap, columns=4):
     dots = ffmpeg("-i", path, "-vf", "format=gray", "-f", "rawvideo", "-")
     columns, square = min(columns, count), side // 4
     width = columns * (side + gap) + gap
+    # The title is above the cells when this FFmpeg can write text.
+    title = len(dots) // width - (math.ceil(count / columns) * (side + gap) + gap)
     found = []
     for at in range(count):
         left, top = (gap + place * (side + gap) + square // 2 for place in (at % columns, at // columns))
+        top += title
         places = ((top + bit // 4 * square) * width + left + bit % 4 * square for bit in range(16))
         found.append(sum((dots[place] > WHITE) << bit for bit, place in enumerate(places)))
     return found

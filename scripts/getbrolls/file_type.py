@@ -35,6 +35,23 @@ def sniff_suffix(path, default):
     return default
 
 
+# What FFmpeg calls the reader of one file of each of these formats.
+_READERS = {
+    ".jpg": "jpeg_pipe",
+    ".png": "png_pipe",
+    ".webp": "webp_pipe",
+    ".gif": "gif",
+    ".tif": "tiff_pipe",
+    ".bmp": "bmp_pipe",
+}
+
+
+def photo_reader(path):
+    """The options that make FFmpeg take a `%` in the path of a photo as a character of its name, or none."""
+    found = _READERS.get(sniff_suffix(path, None)) if "%" in str(path) else None
+    return ("-f", found) if found else ()
+
+
 # Photos recognized by their signature: only these get an extension in `clips/`.
 SNIFFED_IMAGE_SUFFIXES = (".jpg", ".png", ".webp", ".gif", ".tif", ".bmp")
 

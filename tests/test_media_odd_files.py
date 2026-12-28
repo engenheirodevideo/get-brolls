@@ -10,7 +10,7 @@ from _media import skip_unless_ffmpeg
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 from test_media_range import H264, RATE, RangeCase, cell_codes, coded, codes, ffmpeg, frames, numbered, shown_times
 
-from getbrolls import file_type, media
+from getbrolls import effects, file_type, media
 
 CONFIG = {
     "mode": "gif",
@@ -230,6 +230,7 @@ class LengthTests(OddFileCase):
 class FolderNameTests(OddFileCase):
     def test_a_percent_sign_in_the_folder_is_only_a_character(self):
         source, photo = coded(self.root / "a.mp4"), coded(self.root / "a.png", "-frames:v", "1", "-update", "1")
+        moving = coded(self.root / "moving.gif", "-c:v", "gif")
         for name in ("promo 50%desconto", "Google%20drive", "take %03d", "100%"):
             with self.subTest(name=name):
                 folder = self.root / name / "previews"
@@ -244,6 +245,26 @@ class FolderNameTests(OddFileCase):
                 made = {path.name for path in folder.iterdir()}
                 pictures = {"video-poster.jpg", "video-sheet.jpg", "video.gif", "video-scan.jpg", "photo-poster.jpg"}
                 self.assertEqual(pictures | {"small.jpg", "copy.png"}, made)
+                animation = folder.parent / "moving.gif"
+                animation.write_bytes(moving.read_bytes())
+                self.assertEqual(6, round(media.probe(animation)["duration_s"]))
+                self.assertEqual(list(range(10, 20)), codes(self.cut(animation, 1, 2)))
+                animation.unlink()
+                (self.root / "clip-moving.gif-1-2.mp4").unlink()
+
+    def test_the_format_of_a_photo_is_said_only_when_its_path_has_a_percent_sign(self):
+        """FFmpeg 8 reads `%d` in the path of a photo as the number of a picture, unless it knows the format."""
+        photo = coded(self.root / "a.png", "-frames:v", "1", "-update", "1").read_bytes()
+        for folder, said in (("50%desconto", ["-f", "png_pipe"]), ("plain", [])):
+            with self.subTest(folder=folder), patch.object(effects, "run", wraps=effects.run) as ran:
+                here = self.root / folder / "photo.jpg"
+                here.parent.mkdir()
+                here.write_bytes(photo)
+                media.probe(here)
+                media.decode_photo(here)
+                asked, decoded = (call.args[0] for call in ran.call_args_list)
+                self.assertEqual(["json", *said, str(here)], asked[-2 - len(said) :])
+                self.assertEqual([*said, "-i", str(here)], decoded[decoded.index("-i") - len(said) :][: 2 + len(said)])
 
 
 @skip_unless_ffmpeg

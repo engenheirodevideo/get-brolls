@@ -26,6 +26,7 @@ from .file_type import (  # pylint: disable=unused-import
     ends_in_zeros,
     file_kind,
     image_suffix,  # noqa: F401 -- reexported: the SDK documents it here
+    photo_reader,
     sniff_suffix,
 )
 from .runtime import record_warning, stderr_tail
@@ -83,10 +84,21 @@ def _logged(tool, label, started, code, *, ok):
     )
 
 
+def _one_file_each(args):
+    """`args` with the format of each photo that has a `%` in its path. Without it, FFmpeg 8 and older read the `%d` of
+    `50%desconto` as the number of a picture in a series, and find no file."""
+    if args[0] == "ffprobe":
+        return [*args[:-1], *photo_reader(args[-1]), args[-1]]
+    said = []
+    for arg, following in itertools.zip_longest(args, args[1:]):
+        said += [*(photo_reader(following) if arg == "-i" else ()), arg]
+    return said
+
+
 def run(args, *, op=None):
     name = args[0]
     label = op or name
-    args = [tool_path(name), *args[1:]]
+    args = [tool_path(name), *_one_file_each(args)[1:]]
     started = time.monotonic()
     try:
         result = effects.run(
@@ -720,7 +732,8 @@ def review_preview(  # noqa: PLR0913, PLR0917 - existing size; one field per inp
             filt = (
                 # The second `trim`: `fps` repeats the last frame up to the end that the file declares, which may be
                 # hours later, and the GIF ends with the range.
-                f"[{_PICTURE}]{trim}fps={fps},trim=duration={ffmpeg_time(end - start)},"
+                # `pass`: FFmpeg 9.0 and older leave out the only frame of a range shorter than half a step of `fps`.
+                f"[{_PICTURE}]{trim}fps={fps}:eof_action=pass,trim=duration={ffmpeg_time(end - start)},"
                 f"{SQUARE_PIXELS},scale='min({w},iw)':-2:flags=lanczos,split[a][b];"
                 f"[a]palettegen=max_colors={colors}:stats_mode=full[p];"
                 "[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle"

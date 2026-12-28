@@ -42,7 +42,7 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - A choice that you changed on the page after you saved, and that was not imported, is shown next to the one on record. It used to disappear without a word.
 - Undo keeps the comment that you wrote after a decision, a double click on a card counts once, the keyboard focus follows the shot, and saving twice from the same tab works.
 - What stops a save stands out in red and shows on phones too. Each decisions file that the page downloads has the date and the time in its name.
-- Long text without spaces no longer makes the page or its PDF wider than the paper.
+- Long text without spaces no longer makes the page or its PDF wider than the paper. On a narrow phone with wide letters, the buttons at the top stay side by side and leave room for the shot.
 - `serve` goes back to the last port of the project, so the choices that you had not saved are still there. The port is kept in your own folder of getbrolls, so a project that came from somebody else does not choose the address. A project folder that moved starts at the usual port. `serve --background` leaves nothing running when the start fails.
 - When the page says that your choices are saved, `import-review` can read them. A page with too much text to save says so, and downloads the file instead.
 
@@ -61,7 +61,8 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - A broken photo or video, or one that was cut short, is refused when it is imported, with a plain sentence. So is a file whose end is empty, as in an interrupted download.
 - A song with a cover is no longer imported as a video, and a GIF of one picture is refused with what to do.
 - The preview of a transparent logo has a grey background, so a dark one no longer disappears.
-- Previews work in a project whose folder has a `%` in its name.
+- Previews work in a project whose folder has a `%` in its name, for videos and for photos, with FFmpeg 8 too.
+- The preview of a very short range works with FFmpeg 8 and 9.0. It used to fail when the GIF had no picture.
 - The type of a file comes from its content. Photos named `.jfif`, `.jif`, `.jpe` or `.tif` are photos; HEIC, AVIF and camera RAW are refused with what to do. A file that an earlier version recorded with the wrong type is corrected when you import it again, and its approval is asked for again.
 - A range shorter than two frames is refused with the shortest length that works, and a range over a damaged part of a video says so.
 - What a killed `preview`, `inspect` or `fetch` left in the project is deleted by the next one.
