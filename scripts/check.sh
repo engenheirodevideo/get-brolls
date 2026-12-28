@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The same quality checks that CI runs in the `quality` job, and the suite on two versions of Python, to run before a
 # commit. The suite runs on `python3` and, at the same time, on the oldest Python that the package accepts, with the
-# coverage targets, as in CI.
+# coverage targets, as in CI. For a receipt, `python3` is the newest Python that CI uses.
 # Install the tools once, for each Python: python3 -m pip install -r requirements-dev.txt
 set -euo pipefail
 
@@ -12,6 +12,15 @@ content() {
   if [ -z "$(git status --porcelain)" ]; then git rev-parse 'HEAD^{tree}'; fi
 }
 CHECKED="$(content)"
+
+NEWEST="3.14"
+case "$(python3 --version)" in
+  "Python $NEWEST."*) ;;
+  *)
+    echo "==> python3 is $(python3 --version), not Python $NEWEST: this run leaves no receipt"
+    CHECKED=""
+    ;;
+esac
 
 OLDEST="python3.11"
 if ! "$OLDEST" -c 'import coverage' >/dev/null 2>&1; then
@@ -92,5 +101,5 @@ if [ -n "$CHECKED" ] && [ "$CHECKED" = "$(content)" ]; then
   { python3 --version && "$OLDEST" --version; } >"$RECEIPTS/$CHECKED"
   echo "OK"
 else
-  echo "OK, with no receipt: scripts/pre-push.sh needs committed content, gitleaks and python3.11 with coverage"
+  echo "OK, with no receipt: scripts/pre-push.sh needs committed content, gitleaks, Python $NEWEST as python3, and python3.11 with coverage"
 fi

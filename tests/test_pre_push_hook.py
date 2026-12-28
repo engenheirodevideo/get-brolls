@@ -266,6 +266,7 @@ class CheckReceiptTests(unittest.TestCase):
     # Each stand-in writes down its call and answers with the code of `<name>.exit`, when that file exists.
     STAND_IN = """#!{bash}
 printf '%s\\n' "$*" >> "{base}/$(basename "$0").calls"
+case "$*" in --version) cat "{base}/$(basename "$0").version" 2>/dev/null || echo 'Python 3.14.2'; exit 0;; esac
 case "$*" in '-c import coverage') exit "$(cat "{base}/$(basename "$0").import" 2>/dev/null || echo 0)";; esac
 case "$*" in *unittest*|*check_coverage*) printf 'output of %s\\n' "$(basename "$0")";; esac
 exit "$(cat "{base}/$(basename "$0").exit" 2>/dev/null || echo 0)"
@@ -350,6 +351,15 @@ exit "$(cat "{base}/$(basename "$0").exit" 2>/dev/null || echo 0)"
             self.assertIn("python3.11 -m pip install -r requirements-dev.txt", output)
             self.assertIn("no receipt", output.splitlines()[-1])
 
+    def test_a_python3_that_is_not_the_newest_leaves_no_receipt(self):
+        for version in ("3.11.9", "3.13.7", "3.1.4"):
+            with self.subTest(version=version):
+                (self.base / "python3.version").write_text(f"Python {version}\n", encoding="utf-8")
+                code, output, receipts = self.check()
+                self.assertEqual((0, 0), (code, receipts), output)
+                self.assertIn(f"python3 is Python {version}, not Python 3.14", output)
+                self.assertIn("no receipt", output.splitlines()[-1])
+
     def test_uncommitted_files_a_missing_gitleaks_or_a_change_during_the_run_leave_no_receipt(self):
         (self.repo / "new.txt").write_text("x", encoding="utf-8")
         self.assertEqual((0, 0), self.check()[::2])
@@ -359,7 +369,7 @@ exit "$(cat "{base}/$(basename "$0").exit" 2>/dev/null || echo 0)"
         check = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
         self.assertIn('[ "$CHECKED" = "$(content)" ]', check)
 
-    def test_the_oldest_python_is_the_one_that_the_package_declares_and_that_ci_measures(self):
+    def test_the_two_pythons_are_the_ends_of_what_ci_runs_and_the_oldest_is_the_one_that_the_package_declares(self):
         check = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
         found = re.search(r'(?m)^OLDEST="python(3\.\d+)"$', check)
         assert found is not None
@@ -367,6 +377,10 @@ exit "$(cat "{base}/$(basename "$0").exit" 2>/dev/null || echo 0)"
         self.assertTrue(project["requires-python"].startswith(f">={found.group(1)},"))
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         self.assertIn(f"python-version: '{found.group(1)}'\n            coverage: true\n", workflow)
+        newest = re.search(r'(?m)^NEWEST="(3\.\d+)"$', check)
+        assert newest is not None
+        in_ci = {int(minor) for minor in re.findall(r"python-version: '3\.(\d+)'", workflow)}
+        self.assertEqual([found.group(1), newest.group(1)], [f"3.{end(in_ci)}" for end in (min, max)])
 
 
 if __name__ == "__main__":
