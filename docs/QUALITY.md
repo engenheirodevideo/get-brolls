@@ -6,7 +6,7 @@ updated: 2026-12-28
 tags: [get-brolls, quality, qa, evidence]
 ---
 
-# Quality and evidence: GET B-ROLLS 2.6.6
+# Quality and evidence: GET B-ROLLS 2.6.7
 
 This document says how the quality of the current version is checked: the automatic gates, the guarantees they cover, what they leave out and where the real runs are kept. A live result is a dated record, not a promise of future availability or an editorial approval.
 

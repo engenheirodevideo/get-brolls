@@ -53,7 +53,7 @@ macOS、Windows、Linuxで動作します。Python 3.11〜3.14、`drawtext` が�
 次の2行を貼り付けます。
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7
 /plugin install get-brolls@engenheirodevideo
 ```
 

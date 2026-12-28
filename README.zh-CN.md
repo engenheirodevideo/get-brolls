@@ -53,7 +53,7 @@
 粘贴下面两行：
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7
 /plugin install get-brolls@engenheirodevideo
 ```
 

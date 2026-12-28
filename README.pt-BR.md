@@ -21,7 +21,7 @@
     <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="Licença AGPL-3.0-only">
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Status dos testes">
     <a href="https://github.com/engenheirodevideo/get-brolls/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/codeql.yml?branch=main&style=flat-square&label=CodeQL" alt="Status da análise de segurança CodeQL"></a>
-    <img src="https://img.shields.io/badge/version-2.6.6-blue?style=flat-square" alt="Versão 2.6.6">
+    <img src="https://img.shields.io/badge/version-2.6.7-blue?style=flat-square" alt="Versão 2.6.7">
     <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
     <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram de Bruno Moreira, @zbrunomoreira"></a>
@@ -116,7 +116,7 @@ O GET B-ROLLS cria as pastas e deixa onde estão os arquivos que você já tem; 
 Cole estas duas linhas:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -267,7 +267,7 @@ Os exemplos deste README usam o comando `getbrolls …`. Num clone, sem instalar
 #### Como skill (Codex, Claude Code e outros agentes)
 
 ```sh
-git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
+git clone --branch v2.6.7 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
 cd get-brolls
 ```
 

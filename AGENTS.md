@@ -17,7 +17,7 @@ This file is the central index for agents and contributors: everything an agent 
 | Operate the skill (collect, preview, review, deliver) | [SKILL.md](SKILL.md): operating contract and canonical source. In the Claude Code plugin, the skill that is discovered is the mirror [skills/get-brolls/SKILL.md](skills/get-brolls/SKILL.md). |
 | Install in Codex | Clone the repository, hide the two plugin folders as [README](README.md#as-a-skill-codex-claude-code-and-other-agents) shows, present it through [agents/openai.yaml](agents/openai.yaml) and call it with `$get-brolls`. |
 | Install in Claude Code as a skill | Clone the repository into the agent's skills folder and call it with `/get-brolls`. |
-| Install in Claude Code as a plugin | `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6` and `/plugin install get-brolls@engenheirodevideo`, call it with `/get-brolls:get-brolls` and set up the environment with [`/get-brolls:get-brolls-setup`](commands/get-brolls-setup.md). |
+| Install in Claude Code as a plugin | `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7` and `/plugin install get-brolls@engenheirodevideo`, call it with `/get-brolls:get-brolls` and set up the environment with [`/get-brolls:get-brolls-setup`](commands/get-brolls-setup.md). |
 | Install in Gemini CLI | [GEMINI.md](GEMINI.md): the `@` import snippet that the person adds to their own `GEMINI.md`. |
 | Documentation index, by audience (users and technical reference) | [docs/README.md](docs/README.md) |
 | Operating guide (installation, sources, browser, Storyboard, `status`) | [GUIDE.md](docs/GUIDE.md) |

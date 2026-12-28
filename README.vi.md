@@ -53,7 +53,7 @@ Chạy trên macOS, Windows và Linux. Cần Python 3.11 đến 3.14, FFmpeg có
 Dán hai dòng này:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7
 /plugin install get-brolls@engenheirodevideo
 ```
 

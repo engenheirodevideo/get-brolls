@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls profile toml v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/profile_toml.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/profile_toml.schema.json",
   "description": "The getbrolls.toml file of the workspace, read with tomllib and checked as this object. The person writes the file; getbrolls never writes it. The code (scripts/getbrolls/profile.py) is the authority for the messages: an unknown field gets the closest name as a suggestion or, without one, the accepted names, a folder path is non-empty text without ~, a tool is an absolute path, and plugins and marketplaces are lists of ids without repeats. This schema checks the same shape after the code. An absent schema_version counts as 1; any other value is refused (USAGE_ERROR).",
   "type": "object",
   "additionalProperties": false,

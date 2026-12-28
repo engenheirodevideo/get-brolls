@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls marketplace index v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/marketplace_index.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/marketplace_index.schema.json",
   "description": "The getbrolls-marketplace.json file at the root of the repository of a plugin marketplace, read at the commit pinned by plugins --action marketplace-add. This schema is the strict form, the one that whoever builds the index writes. getbrolls reads with tolerance: an unknown key at the top level is ignored, and an entry that it does not understand is left out, with the warning MARKETPLACE_ENTRY_INCOMPATIBLE. The id of an official plugin (hyperframes, davinci, asr, ...) and the prefix <official>_ are refused in any tier and in renames: an official plugin comes only from the getbrolls installation. The version lives in schema (getbrolls.marketplace_index/<n>): a number higher than the supported one is refused. The validator of the core (scripts/getbrolls/sdk/marketplace_index.py) is the authority and also checks what this schema does not express: unique ids, contributes in order, renames without a cycle and with a target in plugins, and the manifest's rules for permissions, requires and requires_getbrolls.",
   "type": "object",
   "additionalProperties": false,

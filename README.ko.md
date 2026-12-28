@@ -53,7 +53,7 @@ macOS, Windows, Linux에서 동작합니다. Python 3.11~3.14, `drawtext`를 지
 아래 두 줄을 붙여 넣으세요.
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7
 /plugin install get-brolls@engenheirodevideo
 ```
 

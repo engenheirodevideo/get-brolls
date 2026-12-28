@@ -10,6 +10,56 @@ tags: [get-brolls, documentation]
 
 What changed for the people who use GET B-ROLLS, newest version first. The files of each version are in the [releases](https://github.com/engenheirodevideo/get-brolls/releases).
 
+## 2.6.7 (2026-12-28)
+
+This version changes how `deliver` tells your files from its own. The first `deliver` over a folder made by 2.6.5 or older cannot know which files you swapped there, and puts them back. Move them out of `entrega/` first if you want to keep them.
+
+### Changed
+
+- **The contact sheet in `entrega/` is always a copy.** You can write notes on it, and they no longer reach the preview of the project.
+- **The title of a Wikimedia Commons file is its name**, without `File:` and without the extension. The link and the credits still go to the page of the file. An item that you already have shows the clean title too, and its approval stays.
+- `status` counts as delivered and verified only the shots whose approval still holds, as `deliver` does.
+- For whoever develops a fork: the check that comes before a push also runs the tests on Python 3.11, with the coverage targets.
+
+### Added
+
+- Short README pages in Spanish, Japanese, Korean, Chinese, Russian and Vietnamese.
+- `preview` and `fetch` warn when a photo comes smaller than the source said, or when the largest version is over the download limit and a smaller one was used. It used to happen without a word.
+- When `import-review` records nothing, its error has the whole `skipped` list, with the reason of each shot.
+
+### Fixed: delivery
+
+- `deliver` keeps what you put in `entrega/` also when it holds a clip of the project: two files that you swapped, one copied over another, or a link in the place of a file. It names each one and finishes the rest.
+- A beat folder that you replaced by a link gets nothing, wherever the link leads, and the message names the link.
+- When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it.
+- A photo that is not the one you approved is left out of `deliver` and `export`, and `status` names the `fetch` that collects the right one.
+- `deliver` makes sure that it can save its record before it puts a new clip in `entrega/`.
+- On a disk that ignores upper and lower case, a clip collected again as `.MP4` instead of `.mp4` stays in the delivery.
+- A project delivered with symbolic links can be moved or copied without false conflicts.
+- `export` names each clip that it leaves out, with the reason, and shows the warnings that came before it.
+- When a file of yours is in the way of `deliver`, `status` says which one and what to do. It used to ask for the same `deliver` again.
+
+### Fixed: search and sources
+
+- When a source asks for a pause, GET B-ROLLS waits at least that long, up to 60 seconds. For a longer pause it stops and says how long to wait. A source that was not available used to be asked again after half a second.
+- A download or a page that the source refuses for now says how long to wait. The message used to show a piece of the error page.
+- An answer that arrives cut short is asked for again, and a web page that arrives cut short is refused. The page used to be read as if it were whole.
+- `fetch` compares the copy of a photo with the file that you approved, also when the file changes during the copy.
+
+### Fixed: the Storyboard and the messages
+
+- Every answer on the card of the Storyboard, and every label of the gallery, starts with a capital letter.
+- The size and the length of a clip leave the record together with it. The export of a corrected photo could take those of the old video.
+- The same warning is shown once, and the warnings of `export` are always text.
+- A name in the manifest that no page can show, such as one with a line break or a `%`, is refused with the record and the field. A name with spaces or accents works in every page.
+- An id, a date or a digest that ends in a hidden line break is no longer accepted.
+
+### Security
+
+- `npx getbrolls` starts the program with a `PATH` without the npm folders of the project, the current folder and relative entries. A tool that only the project has is never used in place of yours.
+- The release tests, signs and publishes in separate jobs: a job that runs the tests or installs tools cannot sign or publish anything.
+- A weekly check looks for published advisories about the pinned versions, and for a yt-dlp that is more than 60 days old.
+
 ## 2.6.6 (2026-12-28)
 
 A Storyboard page made by an earlier version keeps its old script until you run `review` once in the project. In an older project where `scan` ran on a video from the internet after you approved it, `deliver` asks you to approve that shot once more.
