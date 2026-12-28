@@ -32,12 +32,20 @@ from pathlib import Path
 
 from . import delivery_files, delivery_plan, delivery_render, delivery_slot, delivery_sweep, effects, labels, logs
 from ._paths import strict_exists, strict_is_file
-from .delivery_slot import ClipChangedError, ClipMissingError, ClipUnprovenError, GoodCopyError, WaitingError
+from .delivery_slot import (
+    ClipChangedError,
+    ClipMissingError,
+    ClipUnprovenError,
+    GoodCopyError,
+    LinkedFolderError,
+    WaitingError,
+)
 from .delivery_sweep import DELIVERY_DIR, INDEX, Pristine, confined, delivered_name
 from .delivery_sweep import sweep as _sweep
 from .layout import is_linked_file
 from .models import approval_in_force
 from .runtime import one_line, record_delivery_conflicts, record_warning
+from .sdk.files import is_link
 
 # Names that used to live here and still work (the same function, the same object): whoever calls
 # `delivery.link_or_copy` and the like does not change, and a test that replaces the name here replaces what
@@ -310,6 +318,9 @@ class _NeighborError(ValueError):
 
 def _check(ctx, entry):
     """Everything that stops this clip from getting its names, reading only: nothing changes before all of it passes."""
+    folder = ctx.root / entry.slot[0]
+    if is_link(folder) or not _inside_delivery(ctx, ctx.root / entry.media):
+        raise LinkedFolderError(labels.shown(folder))
     _check_clip(ctx, entry)
     entry.in_place = _check_media(ctx, entry)
     if not entry.in_place:
@@ -320,12 +331,6 @@ def _check(ctx, entry):
             _there(ctx, entry.sheet, dest, _old_sheet)
         except ValueError as exc:
             raise _NeighborError(str(exc), None, None, entry.sheet_to) from exc
-    if not _inside_delivery(ctx, ctx.root / entry.media):
-        folder = labels.shown(ctx.root / entry.slot[0])
-        raise ValueError(
-            f"{folder} leads out of the delivery folder (it is a link), so nothing was written there. Delete the "
-            "link, or give it another name, and run `deliver` again."
-        )
 
 
 def _inside_delivery(ctx, dest):

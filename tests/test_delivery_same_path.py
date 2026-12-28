@@ -372,14 +372,14 @@ class SymlinkedBeatFolderKeepsWhatIsBehindIt(unittest.TestCase):
     def test_a_contact_sheet_behind_a_symlinked_beat_folder_is_never_deleted(self):
         for mine in (b"MY OWN SHEET", b"content of previews/a.jpg"):
             with self.subTest(sheet=mine), tempfile.TemporaryDirectory() as tmp:
-                _media, outside = self._behind_a_link(tmp, lambda _media, data=mine: {"contact-sheet.jpg": data})
+                media, outside = self._behind_a_link(tmp, lambda _media, data=mine: {"contact-sheet.jpg": data})
                 # `preview` wrote the sheet again: the one there no longer matches the current preview.
                 staged = Path(tmp) / "brolls" / "previews" / "stage.jpg"
                 staged.write_bytes(b"rewritten sheet")
                 staged.replace(Path(tmp) / "brolls" / "previews" / "a.jpg")
                 with self.assertRaises(ValueError) as caught:
                     delivery.build_delivery(tmp)
-                self.assertIn("contact-sheet.jpg", str(caught.exception))
+                self.assertIn(f"{media.parent.name} is a link", str(caught.exception))
                 self.assertEqual(mine, (outside / "contact-sheet.jpg").read_bytes())
                 self.assertFalse((outside / "ORIGEM.md").exists())
 
@@ -395,7 +395,7 @@ class SymlinkedBeatFolderKeepsWhatIsBehindIt(unittest.TestCase):
             _new_revision(tmp)
             with self.assertRaises(ValueError) as caught:
                 delivery.build_delivery(tmp)
-            self.assertIn(media.name, str(caught.exception))
+            self.assertIn(f"{media.parent.name} is a link", str(caught.exception))
             self.assertEqual(b"content of clips/a.mp4", (outside / media.name).read_bytes())
 
 

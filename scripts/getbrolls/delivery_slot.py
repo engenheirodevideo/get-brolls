@@ -89,6 +89,19 @@ class GoodCopyError(ValueError):
         )
 
 
+class LinkedFolderError(ValueError):
+    """The beat folder is a link: what is behind it belongs to the person, also when that is inside `entrega/`."""
+
+    kind = "folder_is_link"
+
+    def __init__(self, folder):
+        self.note = "the beat folder is a link, so nothing was written there: delete the link, or give it another name"
+        super().__init__(
+            f"{folder} is a link, so nothing was written there. Delete the link, or give it another name, and run "
+            "`deliver` again."
+        )
+
+
 class WaitingError(ValueError):
     """The names of the clip in `entrega/` still belong to another clip, which is in conflict."""
 

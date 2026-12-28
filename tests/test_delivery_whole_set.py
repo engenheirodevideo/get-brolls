@@ -114,7 +114,8 @@ class FilesOfThePersonTests(WholeSetCase):
         except OSError:
             self.skipTest("this system does not create symlinks")
         before = {path.name: path.stat().st_mtime_ns for path in elsewhere.iterdir()}
-        self.assertIn("leads out of the delivery folder", self.refused())
+        self.assertIn(f"{folder.name} is a link, so nothing was written there", self.refused())
+        self.assertIn("the beat folder is a link", self.index())
         self.assertEqual(before, {path.name: path.stat().st_mtime_ns for path in elsewhere.iterdir()})
         folder.unlink()  # what the message says to do
         delivery.build_delivery(self.tmp)

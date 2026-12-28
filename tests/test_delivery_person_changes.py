@@ -12,11 +12,13 @@ import unittest
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _delivery_modes import COPY, MODES, SYMLINK, delivery_mode
 from _portable import unlink_frozen
+from _symlink import needs_symlink
 from test_delivery_right_file import DeliveryCase, clip
 
 from getbrolls import delivery, delivery_render
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
+from getbrolls.runtime import force_rmtree
 
 # What `ORIGEM.md` looked like up to 2.6.5: other labels, and no mark.
 OLD_ORIGIN = """---
@@ -153,6 +155,30 @@ class PersonCase(DeliveryCase):
             if mode != COPY and sheet.exists():
                 sheet.unlink()
                 (sheet.symlink_to if mode == SYMLINK else sheet.hardlink_to)(preview)
+
+
+@needs_symlink
+class LinksOfThePersonTests(PersonCase):
+    """A link holds no bytes, but somebody put it there: only the one that `deliver` made gives way."""
+
+    def test_a_beat_folder_that_is_a_link_gets_nothing_wherever_it_leads(self):
+        for where in ("entrega/mine", "outside", "nowhere"):
+            for world in self.each("a", "b", change=("nothing", "new cut")):
+                with world as (_mode, change), self.subTest(where=where):
+                    folder, target = self.folder(), self.tmp / where
+                    if where == "nowhere":
+                        force_rmtree(folder)
+                    else:
+                        folder.rename(target)
+                    folder.symlink_to(target, target_is_directory=True)
+                    before = sorted(target.rglob("*")), [p.read_bytes() for p in sorted(target.rglob("*.mp4"))]
+                    if change == "new cut":
+                        self.new_cut("a")
+                    self.assertIn(f"{folder.name} is a link", self.all_refused())
+                    self.assertEqual(
+                        before, (sorted(target.rglob("*")), [p.read_bytes() for p in sorted(target.rglob("*.mp4"))])
+                    )
+                    self.assertTrue(folder.is_symlink())
 
 
 class RecordTests(PersonCase):
