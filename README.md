@@ -62,8 +62,8 @@ The same path in eight steps, like an editing workflow: ingest, selection, clien
 
 You see the scene before you cut it: the B-roll and you together, with the script line, the source and the credits of every shot on one page, the Storyboard:
 
-<p align="center"><img src="docs/images/storyboard.en.jpg" alt="GET B-ROLLS Storyboard: one shot open with the assembled scene, the B-roll on top and the presenter below, next to the script line, the source, the creator, the exact time range and the frames of the clip; under it, one bar with previous, reject, ask for changes, approve and next, and three more scenes waiting for a decision" width="820"></p>
-<p align="center"><sub>A real collection, made by GET B-ROLLS for a video by <a href="https://www.instagram.com/zbrunomoreira/">@zbrunomoreira</a>.<br>B-roll: ACS / SIU on <a href="https://www.youtube.com/watch?v=YQywN1VuMKU">YouTube</a>; <a href="https://commons.wikimedia.org/wiki/File:Plastic_bottles_for_recycling.jpg">bottles</a> by Radulf del Maresme, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</sub></p>
+<p align="center"><img src="docs/images/storyboard.en.jpg" alt="GET B-ROLLS Storyboard: one shot open with the assembled scene, a NASA rocket launch on top and the presenter below, next to the script line, the source, the creator, the exact time range and the frames of the clip; under it, one bar with previous, reject, ask for changes, approve and next, and three more scenes waiting for a decision" width="820"></p>
+<p align="center"><sub>A collection made with GET B-ROLLS. The rocket comes from the search in <a href="#first-b-roll-in-5-minutes">First B-roll in 5 minutes</a>.<br>B-roll: NASA (<a href="https://images.nasa.gov/details/Artemis%20I%20Launch%202022%20CU%20tracking%20from%20Press%20Site_compressed">Artemis I launch</a>, <a href="https://images.nasa.gov/details/art002e021278">Earthset</a>, <a href="https://images.nasa.gov/details/as17-147-22526">lunar rover</a>) and Wikimedia Commons (<a href="https://commons.wikimedia.org/wiki/File:Apollo_11_bootprint.jpg">Apollo 11 footprint</a>, NASA / Buzz Aldrin, public domain).</sub></p>
 
 ## The best of 2.6: eight things that change your editing day
 
@@ -325,6 +325,8 @@ getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /path/my-video
 getbrolls review --project /path/my-video
 getbrolls serve --background --project /path/my-video
 ```
+
+For the rocket of the Storyboard at the top of this page, take the ID of “Artemis I Launch (Press Site)” and use `--start 56 --end 60`.
 
 Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ (reject), **Ask for changes** and ✓ (approve). Click ✓ on the shot you previewed, then **Save decisions**. Leave the other results without a decision: they have no range yet, and only a shot with a preview can be approved. Always open it through the link: over `file://` saving may not work.
 

@@ -62,8 +62,8 @@ O mesmo caminho em oito passos, como num fluxo de edição: ingest, seleção, a
 
 Você vê a cena antes de cortar: o B-roll e você juntos, com a fala, a fonte e os créditos de cada trecho numa página só, o Storyboard:
 
-<p align="center"><img src="docs/images/storyboard.jpg" alt="Storyboard do GET B-ROLLS: um trecho aberto com a cena montada, o B-roll em cima e o apresentador embaixo, ao lado da fala do roteiro, da fonte, do autor, do trecho exato e dos quadros do clipe; embaixo, uma barra com anterior, reprovar, pedir ajuste, aprovar e próximo, e mais três cenas esperando decisão" width="820"></p>
-<p align="center"><sub>Uma coleta de verdade, feita pelo GET B-ROLLS para um vídeo de <a href="https://www.instagram.com/zbrunomoreira/">@zbrunomoreira</a>. A interface é em inglês.<br>B-roll: ACS / SIU no <a href="https://www.youtube.com/watch?v=YQywN1VuMKU">YouTube</a>; <a href="https://commons.wikimedia.org/wiki/File:Plastic_bottles_for_recycling.jpg">garrafas</a> de Radulf del Maresme, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</sub></p>
+<p align="center"><img src="docs/images/storyboard.jpg" alt="Storyboard do GET B-ROLLS: um trecho aberto com a cena montada, o lançamento de um foguete da NASA em cima e o apresentador embaixo, ao lado da fala do roteiro, da fonte, do autor, do trecho exato e dos quadros do clipe; embaixo, uma barra com anterior, reprovar, pedir ajuste, aprovar e próximo, e mais três cenas esperando decisão" width="820"></p>
+<p align="center"><sub>Uma coleta feita com o GET B-ROLLS. O foguete vem da busca do <a href="#primeiro-b-roll-em-5-minutos">Primeiro B-roll em 5 minutos</a>. A interface é em inglês.<br>B-roll: NASA (<a href="https://images.nasa.gov/details/Artemis%20I%20Launch%202022%20CU%20tracking%20from%20Press%20Site_compressed">lançamento da Artemis I</a>, <a href="https://images.nasa.gov/details/art002e021278">a Terra se pondo</a>, <a href="https://images.nasa.gov/details/as17-147-22526">jipe lunar</a>) e Wikimedia Commons (<a href="https://commons.wikimedia.org/wiki/File:Apollo_11_bootprint.jpg">pegada da Apollo 11</a>, NASA / Buzz Aldrin, domínio público).</sub></p>
 
 ## O melhor da 2.6: oito coisas que mudam o seu dia de edição
 
@@ -325,6 +325,8 @@ getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-vi
 getbrolls review --project /caminho/meu-video
 getbrolls serve --background --project /caminho/meu-video
 ```
+
+Para o foguete do Storyboard do começo desta página, pegue o ID de “Artemis I Launch (Press Site)” e use `--start 56 --end 60`.
 
 Abra o link que o `serve` devolveu. A barra de baixo tem as setas nas pontas e a decisão no meio: ✕ reprova, **Ask for changes** pede ajuste e ✓ aprova. Clique em ✓ no trecho que tem prévia e depois em **Save decisions** (salvar decisões). Deixe os outros resultados sem decisão: eles ainda não têm intervalo, e só dá para aprovar um trecho com prévia. Abra sempre pelo link: por `file://` o salvamento pode não funcionar.
 
