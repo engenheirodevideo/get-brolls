@@ -1,7 +1,8 @@
 """The `run:` blocks of `.github/workflows/release.yml`, executed with a fake `gh` and a fake `curl`.
 
-Each scenario runs the two jobs in the order of the runner (it stops at the first step that fails, as
-Actions does) with one `RUNNER_TEMP` per job, `GITHUB_ENV` passed on between steps and the same
+Each scenario runs the jobs up to the published release in the order of the runner (it stops at the first step that
+fails, as Actions does) with one `RUNNER_TEMP` per job, `GITHUB_ENV` passed on between steps, the artifacts and the
+outputs passed on between jobs and the same
 `bash --noprofile --norc -eo pipefail` as the runner. The build is replaced with synthetic files
 that carry the names of the version; the other shell steps run as they are. It also runs in the bash of
 the system (3.2 on macOS), where expanding an empty array under `set -u` fails.
@@ -16,11 +17,12 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 from _fake_gh import asset_dir, load_state, save_state
 from _paths import ROOT
-from _workflow import Step, workflow_steps
+from _workflow import Step, carry_artifact, job_map, job_text, workflow_steps
 
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 TESTS_WORKFLOW = ROOT / ".github" / "workflows" / "test.yml"
@@ -47,6 +49,8 @@ VERIFY_STEP = "Verify the release assets"
 # Before bash 4, `"${a[@]}"` with an empty array fails under `set -u`.
 BASH_WITH_SAFE_EMPTY_ARRAYS = 4
 PUBLISH_STEP = "Publish the release"
+CHECK_STEP = "Check the tested files"
+JOBS_OF_THE_RELEASE = ("release", "build", "attest", "assets")
 
 
 def _names(version: str) -> tuple[str, str]:
@@ -71,7 +75,7 @@ def _bash_major(shell: str) -> int:
 
 
 class Run:
-    """One run of the workflow (the two jobs) against the state of the fake `gh`."""
+    """One run of the workflow, up to the published release, against the state of the fake `gh`."""
 
     def __init__(self, base: Path, shell: str, tag: str = TAG, version: str = VERSION):
         self.base = base
@@ -107,6 +111,16 @@ class Run:
             merged[key] = re.sub(r"\$\{\{\s*runner\.temp\s*\}\}", str(runner_temp), val)
         return merged
 
+    def _job_env(self, job: str) -> dict[str, str]:
+        """The `env:` of a job, which here only takes outputs of the jobs before it."""
+        env = {}
+        for key, expression in job_map(WORKFLOW, job, "env").items():
+            found = re.fullmatch(r"\$\{\{ needs\.(\w+)\.outputs\.(\w+) \}\}", expression)
+            assert found is not None, expression
+            written = (self.base / f"outputs-{found.group(1)}").read_text(encoding="utf-8").splitlines()
+            env[key] = dict(line.split("=", 1) for line in written)[found.group(2)]
+        return env
+
     def _job(self, job: str, built: dict[str, bytes]) -> bool:
         runner_temp = Path(tempfile.mkdtemp(prefix=f"runner-{job}-", dir=self.base))
         github_env = runner_temp / "github_env"
@@ -118,20 +132,17 @@ class Run:
             "FAKE_GH_STATE": str(self.state),
             "GITHUB_REF_NAME": self.tag,
             "GITHUB_SHA": "a" * 40,
-            "GITHUB_OUTPUT": str(self.base / "job-output"),
+            "GITHUB_OUTPUT": str(runner_temp / "github_output"),
             "GITHUB_SERVER_URL": "https://github.example",
             "GITHUB_REPOSITORY": "example/getbrolls",
             "GITHUB_ENV": str(github_env),
             "RUNNER_TEMP": str(runner_temp),
+            **self._job_env(job),
         }
-        output = self.base / "job-output"
-        if job == "release":
-            output.write_text("", encoding="utf-8")
-        else:
-            env["RELEASE_ID"] = dict(
-                line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line
-            )["release_id"]
+        (runner_temp / "github_output").touch()
         for step in workflow_steps(WORKFLOW)[job]:
+            if "-artifact@" in step.uses:
+                carry_artifact(step, runner_temp, self.base / "artifacts")
             if step.uses or step.name in NOT_SIMULATED:
                 continue
             if step.name == BUILD_STEP:
@@ -158,13 +169,21 @@ class Run:
                 env[key] = val
             if done.returncode != 0:
                 return False
+        shutil.copyfile(runner_temp / "github_output", self.base / f"outputs-{job}")
         return True
 
-    def workflow(self, built: dict[str, bytes] | None = None) -> bool:
-        """The jobs `release` and `assets`, in order; `assets` only runs if `release` passed."""
+    def workflow(
+        self, built: dict[str, bytes] | None = None, after_build: Callable[[Path], object] | None = None
+    ) -> bool:
+        """The jobs in order; each one only runs if the previous one passed. `after_build` gets the built artifact."""
         self.results = []
         built = built if built is not None else self.files()
-        return self._job("release", built) and self._job("assets", built)
+        for job in JOBS_OF_THE_RELEASE:
+            if not self._job(job, built):
+                return False
+            if job == "build" and after_build is not None:
+                after_build(self.base / "artifacts" / "release-dist")
+        return True
 
     # -- state of the fake gh ----------------------------------------------------------
 
@@ -254,7 +273,7 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 
     def test_release_workflow_pins_python_and_scopes_the_token(self):
         release = WORKFLOW.read_text(encoding="utf-8")
-        release_job = release.split("\n  assets:\n", 1)[0]
+        release_job = release.split("\n  build:\n", 1)[0]
         # The suite of the preflight runs on the Python pinned by setup-python, not on the system Python of the runner.
         setup = release_job.find("actions/setup-python@")
         self.assertNotEqual(-1, setup, "job release without actions/setup-python")
@@ -330,31 +349,64 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 
     def test_release_workflow_smoke_tests_the_files_it_publishes(self):
         """The smoke test installs the files of the build; the same set is attested, uploaded and checked."""
-        release = WORKFLOW.read_text(encoding="utf-8")
-        assets_job = release.split("\n  assets:\n", 1)[1]
-        steps = assets_job.split("\n      - ")[1:]
-        (smoke,) = (step for step in steps if "test_wheel_install.py" in step)
+        build, attest, assets = (job_text(WORKFLOW, job) for job in ("build", "attest", "assets"))
+        (smoke,) = (step for step in build.split("\n      - ")[1:] if "test_wheel_install.py" in step)
         self.assertIn("GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist", smoke)
         self.assertIn("GB_REQUIRE_WHEEL_TESTS: '1'", smoke)
-        self.assertEqual(1, assets_job.count("uv build"))
-        self.assertIn('--require-hashes -o "$RUNNER_TEMP/dist" .', assets_job)
+        self.assertEqual(1, WORKFLOW.read_text(encoding="utf-8").count("uv build"))
+        self.assertIn('--require-hashes -o "$RUNNER_TEMP/dist" .', build)
         # No other installation of the wheel outside the smoke test itself.
-        self.assertNotIn("uv pip install", assets_job)
-        self.assertNotIn("GB_TEST_WHEEL_PYTHON", assets_job)
+        self.assertNotIn("uv pip install", build)
+        self.assertNotIn("GB_TEST_WHEEL_PYTHON", build)
+        # The outputs come from the step before the tests: what runs later cannot change them.
+        for name in ("sdist_sha256", "wheel_sha256"):
+            self.assertEqual(f"${{{{ steps.built.outputs.{name} }}}}", job_map(WORKFLOW, "build", "outputs")[name])
         order = [
-            assets_job.index('sha256sum "$SDIST_NAME" "$WHEEL_NAME"'),
-            assets_job.index("test_wheel_install.py"),
-            assets_job.index('sha256sum -c "$RUNNER_TEMP/dist.sha256"'),
-            assets_job.index("actions/attest-build-provenance@"),
-            assets_job.index("https://uploads.github.com/"),
+            build.index("id: built"),
+            build.index("test_wheel_install.py"),
+            build.index('sha256sum -c "$RUNNER_TEMP/dist.sha256"'),
+            build.index("actions/upload-artifact@"),
         ]
         self.assertEqual(sorted(order), order)
-        # It attests only the two checked files, by the recorded sha256: a glob of the output folder of the build
-        # would also take the `.gitignore` that `uv build` writes there.
-        self.assertIn("subject-checksums: ${{ runner.temp }}/dist.sha256", assets_job)
-        self.assertNotIn("subject-path", assets_job)
-        self.assertIn('for name in "$SDIST_NAME" "$WHEEL_NAME"', assets_job)
-        self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets_job)
+        # It attests only the two checked files, by the recorded sha256.
+        self.assertIn("subject-checksums: ${{ runner.temp }}/dist.sha256", attest)
+        self.assertNotIn("subject-path", attest)
+        self.assertIn("needs: [release, build, attest]", assets)
+        self.assertIn('for name in "$SDIST_NAME" "$WHEEL_NAME"', assets)
+        self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets)
+
+    def test_no_job_runs_the_project_and_can_also_sign_or_publish(self):
+        """A test, or a tool that a job installs, must not reach the identity that signs and publishes."""
+        runs_code = re.compile(
+            r"unittest|--test\b|pip install|apt-get|npm (?:ci|install|pack)|uv build|npx |bash scripts/|scripts/\w+\.py"
+        )
+        signs = {}
+        for job, steps in workflow_steps(WORKFLOW).items():
+            permissions = job_map(WORKFLOW, job, "permissions")
+            can_sign = "write" in (permissions.get("id-token"), permissions.get("attestations"))
+            signs[job] = can_sign
+            # `permissions: {}` is on the line of the key; no job goes without its own list.
+            self.assertTrue(permissions or "    permissions: {}\n" in job_text(WORKFLOW, job), job)
+            if can_sign:
+                self.assertFalse([step.uses for step in steps if step.uses.startswith("actions/checkout@")], job)
+                self.assertFalse([step.name for step in steps if runs_code.search(step.run)], job)
+                self.assertTrue([step.name for step in steps if "sha256sum -c" in step.run], job)
+        self.assertEqual({"attest", "pypi", "npm"}, {job for job, can_sign in signs.items() if can_sign})
+        for job in ("release", "build", "launcher", "smoke"):
+            self.assertTrue([step for step in workflow_steps(WORKFLOW)[job] if runs_code.search(step.run)], job)
+        self.assertEqual({"contents": "read"}, job_map(WORKFLOW, "build", "permissions"))
+        self.assertEqual({"contents": "read"}, job_map(WORKFLOW, "launcher", "permissions"))
+        self.assertEqual({"contents": "write"}, job_map(WORKFLOW, "assets", "permissions"))
+
+    def test_the_files_are_checked_the_same_way_before_the_signature_and_before_the_release(self):
+        steps = workflow_steps(WORKFLOW)
+        checks = [step.run for job in ("attest", "assets") for step in steps[job] if step.name == CHECK_STEP]
+        self.assertEqual(2, len(checks))
+        self.assertEqual(checks[0], checks[1])
+        self.assertEqual(
+            ["actions/download-artifact", "", "actions/attest-build-provenance"],
+            [step.uses.split("@", 1)[0] for step in steps["attest"]],
+        )
 
 
 class CheckWorkflowsTests(unittest.TestCase):
@@ -415,7 +467,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
                 if re.search(r"(^|\s)gh\s", step.run):
                     self.assertNotIn(step.name, NOT_SIMULATED, f"{job}: {step.name}")
                     self.assertNotEqual(BUILD_STEP, step.name)
-        names = [step.name for step in steps["release"] + steps["assets"]]
+        names = [step.name for job in JOBS_OF_THE_RELEASE for step in steps[job]]
         for name in (*NOT_SIMULATED, BUILD_STEP, UPLOAD_STEP, VERIFY_STEP, PUBLISH_STEP):
             self.assertIn(name, names)
 
@@ -667,6 +719,23 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
             self.assertEqual([], run.calls("upload"))
             self.assertTrue(run.gh_state()["releases"][0]["draft"])
 
+    def test_files_that_are_not_the_tested_ones_are_neither_signed_nor_attached(self):
+        sdist, wheel = _names(VERSION)
+        changes = {
+            "another content": lambda dist: (dist / wheel).write_bytes(b"other\n"),
+            "a missing file": lambda dist: (dist / sdist).unlink(),
+            "an extra file": lambda dist: (dist / "notes.txt").write_bytes(b"x\n"),
+        }
+        for index, (change, apply) in enumerate(changes.items()):
+            with self.subTest(change=change):
+                base = self.tmp / f"changed-{index}"
+                base.mkdir()
+                run = Run(base, _shells()[0])
+                self.assertFalse(run.workflow(after_build=apply))
+                self.assertEqual(("attest", CHECK_STEP), run.results[-1][:2])
+                self.assertEqual([], run.calls("upload"))
+                self.assertTrue(run.gh_state()["releases"][0]["draft"])
+
     def test_publish_refuses_without_the_verification(self):
         steps = {step.name: step for step in workflow_steps(WORKFLOW)["assets"]}
         for run in self.each_shell():
@@ -772,6 +841,7 @@ class ReleaseTagOnMainTests(unittest.TestCase):
         # The other jobs only run after this one.
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("\n    needs: release\n", workflow)
+        self.assertIn("\n    needs: [release, build, attest]\n", workflow)
         self.assertIn("\n    needs: [release, assets]\n", workflow)
 
 

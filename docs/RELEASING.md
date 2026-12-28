@@ -34,7 +34,7 @@ The workflow cannot protect itself: a tag runs the workflow file of its own comm
 2. Open the pull request. Merge it only after every check is green.
 3. Wait for the Tests workflow of the merge commit on `main`, about an hour. The release stops if this run has not passed. Until step 4, the install commands on `main` name a version that does not exist yet: merge only when you can stay for the tag.
 4. Tag that commit and push only that tag: `git tag vX.Y.Z COMMIT`, then `git push origin vX.Y.Z`.
-5. The release workflow checks the tag, drafts the release, builds and tests the files, attests them and publishes the GitHub release.
+5. The release workflow checks the tag, drafts the release, builds and tests the files, attests them and publishes the GitHub release. Tests, signature and publication are separate jobs: a job that runs code of the project or installs tools cannot sign anything or publish to PyPI and npm, and the jobs that can only take the tested files, check their SHA-256 and send them.
 6. Approve the `pypi` environment. The job uploads the tested files and checks what PyPI serves.
 7. Approve the `npm` environment. The job publishes the launcher and checks its provenance.
 8. The last job runs `npx getbrolls@X.Y.Z` on Linux, macOS and Windows.
@@ -44,7 +44,7 @@ The workflow cannot protect itself: a tag runs the workflow file of its own comm
 
 | What happened | What to do |
 |---|---|
-| A job failed for an outside reason (network, registry, a missing setting) | Fix the reason and use "Re-run failed jobs". Each job skips what is already published and refuses different content under the same version. |
+| A job failed for an outside reason (network, registry, a missing setting) | Fix the reason and use "Re-run failed jobs". Each job skips what is already published and refuses different content under the same version. GitHub allows this for 30 days, and the tested files stay with the run for that time. |
 | The tag points to the wrong commit, or the code of the tag is broken | Leave the tag. Fix it on `main` and release the next number. A version on PyPI or npm can never be replaced. |
 | A published version is broken | Do all three: yank it on PyPI (Manage → Releases → Options), run `npm deprecate getbrolls@X.Y.Z "Use A.B.C"`, and move npm back with `npm dist-tag add getbrolls@A.B.C latest`. A yank alone is not enough: the launcher asks for one exact version, and PyPI still serves a yanked file to whoever asks for it by number. |
 | A published version is dangerous | The same, but delete the files on PyPI instead of the yank. Then release a fixed version and publish an advisory in the Security tab of the repository. |
