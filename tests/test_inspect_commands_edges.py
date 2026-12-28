@@ -92,12 +92,16 @@ class InspectTargetTests(unittest.TestCase):
 
 
 class ScanDurationTests(unittest.TestCase):
-    def test_a_known_or_local_duration_is_returned_without_a_probe(self):
+    def test_a_known_duration_is_returned_without_a_probe_and_a_local_file_is_measured_here(self):
         known = _candidate(provider="youtube", media={"duration_s": 61.0})
-        local_unknown = _candidate()
-        with patch.object(social, "probe_remote") as remote:
+        local_known = _candidate(media={"duration_s": 7.0}, local_path="/p/a.webm")
+        local_unknown = _candidate(local_path="/p/a.webm")
+        measured = patch.object(inspect_commands, "probe", return_value={"duration_s": 40.0})
+        with patch.object(social, "probe_remote") as remote, measured as local:
             self.assertEqual(61.0, inspect_commands._scan_known_duration(None, known))  # pylint: disable=protected-access
-            self.assertIsNone(inspect_commands._scan_known_duration(None, local_unknown))  # pylint: disable=protected-access
+            self.assertEqual(7.0, inspect_commands._scan_known_duration(None, local_known))  # pylint: disable=protected-access
+            local.assert_not_called()
+            self.assertEqual(40.0, inspect_commands._scan_known_duration(None, local_unknown))  # pylint: disable=protected-access
         remote.assert_not_called()
 
     def test_a_remote_page_is_probed_and_the_duration_is_kept_on_the_candidate(self):

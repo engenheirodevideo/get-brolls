@@ -241,6 +241,37 @@ class BrokenFileTests(ImportCase):
         self.assertEqual(media.UNREADABLE, self.refused(self.cut_at(whole, whole.stat().st_size // 2)))
 
 
+class LengthNotSaidTests(ImportCase):
+    """The recording of a browser is a WebM that does not say how long it is."""
+
+    def live(self):
+        path = self.root / "recording.webm"
+        whole = ("ffmpeg", "-v", "error", "-i", self.video("a.mp4"), "-c:v", "libvpx", "-f", "webm", "-live", "1", "-")
+        path.write_bytes(subprocess.run(whole, check=True, capture_output=True).stdout)
+        return path
+
+    def test_it_is_measured_so_the_scan_works_and_no_range_goes_past_the_end(self):
+        item = self.resolve(self.live())
+        self.assertAlmostEqual(6, item["media"]["duration_s"], delta=0.2)
+        scan = run_cli("preview", "--candidate", item["id"], "--scan", project=self.project)["scan"]
+        self.assertAlmostEqual(6, scan["end_s"], delta=0.2)
+        late = ("--start", "5", "--end", "9")
+        error = run_cli("preview", "--candidate", item["id"], *late, project=self.project, expect=1)["error"]
+        self.assertIn("goes past the end of the video", error)
+
+    def test_a_record_of_an_earlier_version_without_the_length_works_too(self):
+        ident = self.resolve(self.live())["id"]
+        ledger = Ledger(self.project)
+        item = ledger.get(ident)
+        item["media"]["duration_s"] = 0.0
+        ledger.save("resolve", item)
+        run_cli("preview", "--candidate", ident, "--scan", project=self.project)
+        for start in ("5", "20"):
+            late = ("--start", start, "--end", str(int(start) + 4))
+            error = run_cli("preview", "--candidate", ident, *late, project=self.project, expect=1)["error"]
+            self.assertRegex(error, r"goes past the end of the video, which has 6\.\d s")
+
+
 class NameAndContentTests(ImportCase):
     def test_a_jpg_with_another_of_its_names_is_a_photo(self):
         for suffix in (".jfif", ".jif", ".jpe", ".JFIF"):
@@ -380,6 +411,24 @@ class TypeFromTheNameTests(ImportCase):
         self.assertEqual(("pending", "For the opening"), (shown["state"], shown["comment"]))
         self.assertIn("The approval that it had was about the video, and no longer counts", said)
         self.assertEqual((item, ""), self.again())
+
+    def test_every_step_says_how_to_repair_the_record(self):
+        """`status` asks for the next step of a video, which a photo never passes."""
+        item = self.recorded()
+        approve(item, "reviewer", "chat", "yes")
+        self.recorded(**{field: item[field] for field in ("approval", "state")})
+        run_cli("permit", "--candidate", item["id"], "--evidence", "own photo", project=self.project)
+        for command in (("fetch",), ("preview", "--start", "0", "--end", "1"), ("preview", "--scan")):
+            with self.subTest(command=command):
+                name, *options = command
+                error = run_cli(name, "--candidate", item["id"], *options, project=self.project, expect=1)["error"]
+                self.assertIn("recorded as a video, but its file is a photo", error)
+                self.assertIn("`resolve --file` again with the same options", error)
+        self.again()
+        run_cli("preview", "--candidate", item["id"], project=self.project)
+        run_cli("approve", "--candidate", item["id"], *APPROVE, project=self.project)
+        run_cli("permit", "--candidate", item["id"], "--evidence", "own photo", project=self.project)
+        self.assertTrue(run_cli("fetch", "--candidate", item["id"], project=self.project)["output"]["verified"])
 
     def test_a_rejection_stays_as_it_was_given(self):
         given = {"status": "rejected", "by": "reviewer", "at": "2026-01-02T03:04:05+00:00", "revision": None}

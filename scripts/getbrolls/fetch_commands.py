@@ -8,6 +8,7 @@ from pathlib import Path
 from . import _paths, delivery_sweep, effects, labels, layout, logs
 from .acquisition import candidate_arg
 from .errors import PrerequisiteError
+from .file_type import refuse_photo_as_video
 from .ledger import digest
 from .media import cut, probe, run
 from .models import cut_source, id_stem, now, require_fetch, undecided
@@ -380,6 +381,7 @@ def _fetch_video_output(ledger, c, source):
         raise ValueError(_already_collected(rel))
     staged = _staged_clip(dest)
     try:
+        refuse_photo_as_video(c, src)
         offset = c.get("local_start_s", 0)
         start = c["segment"]["start_s"] - offset
         end = c["segment"]["end_s"] - offset

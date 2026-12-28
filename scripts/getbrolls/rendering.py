@@ -299,7 +299,8 @@ def _render_item_content(c, esc):
 
 def _render_item_record(c, source, p, context):
     """The record (`records[]`) of this item for the Storyboard, review state included."""
-    review = {**shown_review(c), "decided_at": decided_at(c)}
+    when = decided_at(c)
+    review = shown_review(c) | ({"decided_at": when} if when else {})
     return {
         "id": c["id"],
         "signature": signature(c),

@@ -6,6 +6,7 @@
 import hashlib
 import json
 
+from .file_type import refuse_photo_as_video
 from .ledger import digest
 from .media import image_preview, review_preview
 from .models import id_stem
@@ -48,6 +49,7 @@ def prepare_preview(ledger, c, start, end, config):
         raise ValueError("The local original changed: import it again.")
     _check_auxiliary_files(c)
     if c.get("media", {}).get("kind") != "image":
+        refuse_photo_as_video(c, src)
         start -= c.get("local_start_s", 0)
         end -= c.get("local_start_s", 0)
     scope = config["scope"]

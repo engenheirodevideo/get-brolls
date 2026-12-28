@@ -9,6 +9,7 @@ from . import logs
 from .acquisition import candidate_arg
 from .config import CAP_EPSILON
 from .fetch_commands import preview_files
+from .file_type import refuse_photo_as_video
 from .media import probe
 from .models import id_stem
 from .rendering import render
@@ -405,7 +406,11 @@ def _scan_note(start, end, duration, ceiling, has_segment=False):
 def _scan_known_duration(ledger, c):
     """Known duration of the candidate, asking the source if it was not inspected yet."""
     duration = c["media"].get("duration_s")
-    if duration or c["provider"] == "local":
+    if c["provider"] == "local":
+        refuse_photo_as_video(c, c["local_path"])
+        # An earlier version did not measure a file that does not say its length.
+        return duration or probe(c["local_path"])["duration_s"]
+    if duration:
         return duration
     from .acquisition import direct_media
 
@@ -514,6 +519,11 @@ def scan_candidate(ledger, c, config):
             f"`preview --candidate {candidate_arg(c)}`, without `--start` and `--end`."
         )
     duration = _scan_known_duration(ledger, c)
+    if not duration and c["provider"] == "local":
+        raise ValueError(
+            "The length of this file is not known. Choose a range with `--start` and `--end`, "
+            "or convert the file to MP4 and import it again."
+        )
     if not duration:
         raise ValueError(
             "The duration is not known: run `inspect --candidate " + candidate_arg(c) + "` before you scan."

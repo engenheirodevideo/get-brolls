@@ -487,8 +487,8 @@ class WhatIsInTheDelivery(ShotsCase):
     def test_a_clip_of_a_beat_that_left_the_script_is_not_done_either(self):
         c, _ = self.delivered()
         c["shot"] = "gone"
-        self.assertEqual(1, status_report._outdated(self.ledger, {"gone"}))
-        self.assertEqual(0, status_report._outdated(self.ledger, {"other"}))
+        self.assertEqual(1, status_report._outdated(self.ledger, frozenset({"gone"})))
+        self.assertEqual(0, status_report._outdated(self.ledger, frozenset({"other"})))
 
     def test_the_edit_of_the_person_in_a_rejected_shot_asks_for_nothing(self):
         c, _ = self.delivered(content=b"cut again by hand")
