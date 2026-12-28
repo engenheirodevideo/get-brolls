@@ -141,12 +141,19 @@ class SizeCapFallsBackToASmallerRendition(unittest.TestCase):
             "media_url": IMAGE_BASE + "~orig.jpg",
             "media_url_fallbacks": [IMAGE_BASE + "~large.jpg", IMAGE_BASE + "~medium.jpg"],
         }
-        with tempfile.TemporaryDirectory() as tmp, patch.object(http, "_opener", Opener):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(http, "_opener", Opener),
+            patch.object(http, "record_warning") as warned,
+        ):
             target = Path(tmp) / "out.part"
             used = http.download_rendition(fresh, target)
             self.assertEqual(body, target.read_bytes())
         self.assertEqual(IMAGE_BASE + "~large.jpg", used)
         self.assertEqual([IMAGE_BASE + "~orig.jpg", IMAGE_BASE + "~large.jpg"], asked)
+        warned.assert_called_once()
+        self.assertEqual("SMALLER_VERSION", warned.call_args.args[0])
+        self.assertIn("over the download limit of 512 MB", warned.call_args.args[1])
 
     def test_without_fallbacks_the_cap_error_is_kept(self):
 

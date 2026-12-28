@@ -747,7 +747,8 @@ def download_rendition(fresh, target, **kwargs):
     """Download `media_url`; over the limit, try the smaller versions of `media_url_fallbacks`.
 
     Only a source that publishes versions of the same media (a NASA photo or video) brings fallbacks; for
-    the others, the limit error comes out the same as in `download`. Return the URL used.
+    the others, the limit error comes out the same as in `download`. Return the URL used, and warn when it is not the
+    first one (`SMALLER_VERSION`).
     """
     *larger, last = [fresh["media_url"], *(fresh.get("media_url_fallbacks") or [])]
     for url in larger:
@@ -756,9 +757,18 @@ def download_rendition(fresh, target, **kwargs):
         except DownloadTooLargeError:
             logs.event(_logger, logging.INFO, "download_fallback", host=_host_of(url), reason="size_cap")
             continue
-        return url
-    # The smallest version: if it is over the limit too, the limit error goes up to the caller.
-    download(last, target, **kwargs)
+        last = url
+        break
+    else:
+        # The smallest version: if it is over the limit too, the limit error goes up to the caller.
+        download(last, target, **kwargs)
+    if last != fresh["media_url"]:
+        cap = kwargs.get("max_bytes", DOWNLOAD_MAX_BYTES) / (1024 * 1024)
+        record_warning(
+            "SMALLER_VERSION",
+            f"The largest version of this file is over the download limit of {cap:.0f} MB, so a smaller version that "
+            "the source also publishes was downloaded. Check that its picture is good enough for your video.",
+        )
     return last
 
 

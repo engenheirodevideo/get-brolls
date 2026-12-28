@@ -408,6 +408,51 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         self.assertEqual(self.jpeg, (self.project / "brolls" / fetched["output"]["path"]).read_bytes())
 
 
+class PhotoSizeTests(RemoteImageFlowBase):
+    """A photo that comes smaller than the source says never passes without a word."""
+
+    def setUp(self):
+        super().setUp()
+        self.info = _commons_info()
+        answer = {"query": {"pages": {"11901243": {"pageid": 11901243, "title": "File:FullMoon2010.jpg"}}}}
+        answer["query"]["pages"]["11901243"]["imageinfo"] = [self.info]
+        api = patch.object(providers, "get_json", return_value=answer)
+        api.start()
+        self.addCleanup(api.stop)
+
+    def smaller(self, shown):
+        return [w["message"] for w in shown.get("warnings", []) if w["code"] == "SMALLER_VERSION"]
+
+    def size(self, cid):
+        found = Ledger(self.project).get(cid)["media"]
+        return found["width"], found["height"]
+
+    def test_the_preview_and_the_fetch_say_that_the_photo_came_smaller(self):
+        self.info.update(width=3000, height=2250)
+        for reference in (False, True):
+            with self.subTest(reference=reference):
+                self.project = self.project.parent / f"{self.project.name}-{reference}"
+                self.addCleanup(shutil.rmtree, self.project, True)
+                cid = self.found("commons")["id"]
+                first = self.gb("preview", "--candidate", cid, *(["--reference-only"] if reference else []))
+                self.approve_and_permit(cid, "commons")
+                second = self.gb("fetch", "--candidate", cid)
+                told, quiet = (second, first) if reference else (first, second)
+                self.assertEqual([], self.smaller(quiet))
+                self.assertRegex(self.smaller(told)[0], "in 64x48, smaller than the 3000x2250 recorded for it")
+                self.assertEqual((64, 48), self.size(cid))
+
+    def test_a_photo_in_its_own_size_or_lying_on_its_side_has_no_warning(self):
+        for number, (width, height) in enumerate(((64, 48), (48, 64), (32, 24), (None, None))):
+            with self.subTest(width=width, height=height):
+                self.project = self.project.parent / f"{self.project.name}-{number}"
+                self.addCleanup(shutil.rmtree, self.project, True)
+                self.info.update(width=width, height=height)
+                cid = self.found("commons")["id"]
+                self.assertEqual([], self.smaller(self.gb("preview", "--candidate", cid)))
+                self.assertEqual((64, 48), self.size(cid))
+
+
 class RemoteImageGuidanceTests(RemoteImageFlowBase):
     """`status` said to inspect the photo forever; `inspect` and `--scan` never got anywhere."""
 

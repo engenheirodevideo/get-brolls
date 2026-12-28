@@ -648,6 +648,21 @@ def _cached_suffix(candidate, path):
     return image_suffix(path)
 
 
+def record_photo_size(c, path):
+    """Write in `c` the size of the photo that came, and warn when it is smaller than the source said."""
+    info = probe(path)
+    said, came = c["media"], (info["width"], info["height"])
+    # Areas: the source may give the size of a photo lying on its side.
+    if came[0] * came[1] < (said.get("width") or 0) * (said.get("height") or 0):
+        record_warning(
+            "SMALLER_VERSION",
+            f"The source delivered this photo in {came[0]}x{came[1]}, smaller than the "
+            f"{said['width']}x{said['height']} recorded for it. Look at the picture before you go on; if it is too "
+            "small for your video, choose another candidate.",
+        )
+    c["media"].update(width=came[0], height=came[1])
+
+
 def prepare_image_source(ledger, candidate, *, stage="preview"):
     """Bring the whole remote photo to the private cache: the photo is the working media.
 
@@ -663,9 +678,8 @@ def prepare_image_source(ledger, candidate, *, stage="preview"):
             raise ValueError("The working media changed; import it again before you review.")
         return
     final = cache_direct_media(ledger, c, stage=stage)
-    info = probe(final)
+    record_photo_size(c, final)
     c.update(local_path=str(Path(final).resolve()), local_sha256=digest(final))
-    c["media"].update(width=info["width"], height=info["height"])
 
 
 def _ready_locally(candidate, start, end):

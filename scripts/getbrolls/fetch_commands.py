@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from . import _paths, delivery_sweep, effects, labels, layout, logs
-from .acquisition import candidate_arg
+from .acquisition import candidate_arg, record_photo_size
 from .errors import PrerequisiteError
 from .file_type import refuse_photo_as_video
 from .ledger import digest
@@ -302,6 +302,8 @@ def _fetch_image_output(ledger, c, source):
         except ValueError:
             effects.unlink(staged, missing_ok=True)
             raise
+    else:
+        record_photo_size(c, staged)
     c["output"] = {"path": rel, "sha256": sha256, "verified": True}
     c["state"] = "verified"
     return staged, dest
