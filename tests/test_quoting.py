@@ -97,6 +97,13 @@ class QuoteTests(unittest.TestCase):
                 self.assertEqual("\r" not in value, _paths.quotes_keep(value, "posix"))
         self.assertFalse(_paths.quotes_keep(HOSTILE[-1], "posix"))
 
+    def test_the_control_characters_that_leave_a_line_are_these_and_no_other(self):
+        """Every one of them but the tab and the line break, which are safe between single quotes."""
+        control = {*range(0x20), *range(0x7F, 0xA0)} - {0x09, 0x0A}
+        every = [chr(code) for code in range(sys.maxunicode + 1)]
+        gone = {ord(char) for char in every if quoting.without_active(char, "", windows=False) != char}
+        self.assertEqual(control, gone)
+
     def test_the_two_letters_of_a_percent_form_count_only_as_the_name_of_a_real_variable(self):
         with patch.dict(os.environ, {"DB": "secret"}):
             self.assertTrue(_paths.quotes_keep("https://example.com/%C3%A9", "nt"))

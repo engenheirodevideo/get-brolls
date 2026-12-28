@@ -9,6 +9,7 @@ There, what one of them would read as its own never goes into the command.
 import os
 import re
 import shlex
+import unicodedata
 
 # On Windows, only what no shell (Git Bash, PowerShell, cmd) reinterprets goes without quotes.
 _NT_SAFE = frozenset("_-.:/=+")
@@ -22,8 +23,11 @@ _NT_BEFORE = re.compile(r"\$(?![ .,;)%=]|\Z)|!(?![ =]|\Z)")
 # `%NAME%` and `%NAME:~0,3%` in cmd. The name is looked at without taking the second `%`, which may open another one.
 _NT_VARIABLE = re.compile(r"%(?=([A-Za-z_][\w().-]*)(?::[^%]*)?%)")
 _HEX_PAIR = re.compile(r"[0-9A-Fa-f]{2}")
-# Control characters do nothing good in a line to paste. A line break and a tab are safe between single quotes.
-_POSIX_READS = re.compile("[\u0000-\u0008\u000b-\u001f\u007f-\u009f]")
+
+
+def _posix_reads(char: str) -> bool:
+    """Control characters do nothing good in a line to paste. A line break and a tab are safe between single quotes."""
+    return unicodedata.category(char) == "Cc" and char not in "\t\n"
 
 
 def _names_a_variable(name: str) -> bool:
@@ -36,7 +40,7 @@ def _names_a_variable(name: str) -> bool:
 def without_active(value: str, instead: str, *, windows: bool) -> str:
     """`value` with `instead` in place of each character that a terminal of that system could read as its own."""
     if not windows:
-        return _POSIX_READS.sub(lambda _: instead, value)
+        return "".join(instead if _posix_reads(char) else char for char in value)
     value = _NT_VARIABLE.sub(lambda found: instead if _names_a_variable(found[1]) else "%", value)
     return _NT_BEFORE.sub(lambda _: instead, _NT_ALWAYS.sub(lambda _: instead, value))
 
