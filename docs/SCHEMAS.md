@@ -382,6 +382,11 @@ file):
 Media roles (`role`): `aroll`, `broll`, `footage`, `music`, `sfx`,
 `narration`, `title`, `animation` and `unknown`.
 
+### `pattern`
+
+`$` in a `pattern` is only the end of the text, as JSON Schema defines it. A value with a line break after its last
+character is refused, and the message names the field.
+
 ### Component license
 
 `<name>.licenca.json`, next to the component, is read with the keys in Portuguese
