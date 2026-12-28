@@ -84,10 +84,10 @@ _BEARER_PATTERN = redaction._BEARER_PATTERN  # pylint: disable=protected-access
 
 
 def record_warning(code, message):
-    """Add the warning `code`/`message` to the running command's event, once, and log only its code."""
-    current, warning = ACTIVE.get(), {"code": code, "message": message}
-    if current is not None and warning not in current["warnings"]:
-        current["warnings"].append(warning)
+    """Add the warning `code`/`message` to the running command's event and log only its code."""
+    current = ACTIVE.get()
+    if current is not None:
+        current["warnings"].append({"code": code, "message": message})
     # Only the code: warning messages are prose written for the person and may
     # quote what they typed (an approver's name, a reason). The full message is
     # already in the command's JSON output; the log only needs to correlate.
@@ -375,6 +375,7 @@ def _classify_audited_error(event, exc, log, project=None):
 
 def _audited_error_failure(args, event, log, app_log):
     """Build the `OperationError` of a failure or an interruption, already described in `event`."""
+    _say_once(event)
     # Traceback and repr never go to the person, in any command: they stay only in the
     # event that `audited` writes to diagnostics.jsonl.
     payload = {k: v for k, v in event.items() if k not in ("traceback", "repr", "delivery_conflicts")}
@@ -452,6 +453,11 @@ def _append_diagnostic_line(log, line):
     # effect-exempt: audit log writes diagnostics.jsonl itself; an op line per audit line would log the logger
     with log.open("a", encoding="utf-8", newline="\n") as stream:
         stream.write(line + "\n")
+
+
+def _say_once(event):
+    """Leave one of each warning that a command recorded more than once, in the order they came."""
+    event["warnings"] = list({(row["code"], row["message"]): row for row in event["warnings"]}.values())
 
 
 def _with_recorded(own, recorded):
@@ -554,6 +560,7 @@ def audited(args, execute):
             if not getattr(args, "project_not_operated", False):
                 _surface_layout_shape(args.command, project, getattr(args, "project_typed", None))
             result = execute(args)
+            _say_once(event)
             event["status"] = "success"
             # A command that already put the warnings of the event in its own list (`export`) marks the event;
             # the warnings stay in the event, and so in diagnostics.jsonl.
