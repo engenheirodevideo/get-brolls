@@ -176,12 +176,13 @@ def copy_texts(lost):
     return (
         (
             f"The file downloaded for the approved shot {lost['id']} is no longer in `.getbrolls-sources/` (the "
-            "project was moved, or that folder was cleaned): `preview` brings it again, and then `fetch` collects the shot."
+            "project was moved, or that folder was cleaned): `preview` brings it again, and then `fetch` collects "
+            "the shot."
         ),
         (
             f"The file that I had downloaded for {shot_name(lost)} is no longer there: the project folder may have "
-            "been moved. I will download it again and then collect the shot that you approved. If the source gives another "
-            "file now, I will show it to you again first."
+            "been moved. I will download it again and then collect the shot that you approved. If the source gives "
+            "another file now, I will show it to you again first."
         ),
     )
 

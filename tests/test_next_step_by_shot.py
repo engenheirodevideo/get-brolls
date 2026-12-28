@@ -1,6 +1,7 @@
 """The next step is chosen from the shots that wait for it, and its command runs as written on that shot."""
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -421,8 +422,8 @@ class AnOriginalThatChanged(ShotsCase):
 class TheFileThatFetchNeeds(ShotsCase):
     """`fetch` is the step only while it can work: a file that is gone or edited becomes a question to the person."""
 
-    def original(self, name="mine", *stages, kind="video"):
-        c = self.shot(name, *(stages or ("preview", "approved", "permitted")), kind=kind)
+    def original(self, name="mine", stages=("preview", "approved", "permitted"), kind="video"):
+        c = self.shot(name, *stages, kind=kind)
         file = self.root / f"{name}.jpg"
         file.write_text(name, encoding="utf-8")
         c.update(local_path=str(file), local_sha256=digest(file))
@@ -459,6 +460,23 @@ class TheFileThatFetchNeeds(ShotsCase):
         with patch.object(shot_source, "QUICK_TO_READ", 1):
             self.assert_step("fetch", "local:mine", self.do())
 
+    def test_a_path_that_is_no_common_file_never_holds_status(self):
+        """The manifest may come from somebody else: a FIFO, a folder or a server is left for `fetch` to refuse."""
+        c, file = self.original()
+        file.unlink()
+        if hasattr(os, "mkfifo"):
+            os.mkfifo(file)
+            self.assert_step("fetch", "local:mine", self.do())
+            file.unlink()
+        file.mkdir()
+        self.assert_step("fetch", "local:mine", self.do())
+        c["local_path"] = r"\\server\folder\mine.jpg"
+        with patch.object(shot_source.os, "open", side_effect=AssertionError("status called another computer")):
+            self.assertEqual({}, shot_source.lost_sources(self.ledger))
+        for value in (7, ["mine.jpg"], ""):
+            c["local_path"] = value
+            self.assertEqual({}, shot_source.lost_sources(self.ledger))
+
     def test_the_earlier_version_put_back_is_the_one_to_collect(self):
         """The bytes on disk decide, not the last record: the person kept the version that they had approved first."""
         _c, file = self.original()
@@ -470,14 +488,14 @@ class TheFileThatFetchNeeds(ShotsCase):
         self.assert_step("fetch", "local:mine", self.do())
 
     def test_a_photo_that_is_not_the_approved_one_is_not_sent_to_fetch_without_its_original(self):
-        c, file = self.original("mine", "preview", "approved", "permitted", "verified", kind="image")
+        c, file = self.original(stages=("preview", "approved", "permitted", "verified"), kind="image")
         self.assert_step("fetch", "local:mine", self.do())
         file.unlink()
         self.assert_stopped("`mine.jpg` is no longer where it was")
         self.assertTrue(c["output"]["path"])
 
     def test_a_missing_clip_still_comes_back_from_the_delivery(self):
-        c, file = self.original("mine", "preview", "approved", "permitted", "verified")
+        c, file = self.original(stages=("preview", "approved", "permitted", "verified"))
         clip = self.ledger.root / c["output"]["path"]
         delivered = self.root / "entrega/01-one/01-one.mp4"
         delivered.parent.mkdir(parents=True)
@@ -489,7 +507,7 @@ class TheFileThatFetchNeeds(ShotsCase):
         self.assert_stopped("`mine.jpg` is no longer where it was")
 
     def test_a_clip_that_verify_refused_is_not_checked_again_without_its_original(self):
-        c, file = self.original("mine", "preview", "approved", "permitted", "collected")
+        c, file = self.original(stages=("preview", "approved", "permitted", "collected"))
         (self.ledger.root / c["output"]["path"]).write_bytes(b"edited")
         file.unlink()
         self.assert_stopped("`mine.jpg` is no longer where it was")
@@ -501,7 +519,7 @@ class TheFileThatFetchNeeds(ShotsCase):
         self.assert_step("fetch", "local:other", self.do())
 
     def test_a_downloaded_file_that_is_gone_is_downloaded_again(self):
-        """A moved project has no working copy at the recorded path: `preview` brings it, and nothing is approved again."""
+        """A moved project has no working copy at the recorded path: `preview` brings it, and the approval holds."""
         for kind, span in (("video", (1.0, 3.0)), ("image", (None, None))):
             with self.subTest(kind=kind):
                 self.setUp()

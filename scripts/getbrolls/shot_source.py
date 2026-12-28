@@ -1,14 +1,19 @@
 """Is the file that `fetch` would collect an approved shot from still there? `status` asks it before it says `fetch`."""
 
-from pathlib import Path
+import hashlib
+import os
+import stat
+from pathlib import PureWindowsPath
 
-from . import delivery_plan, layout, logs
-from .ledger import digest
+from . import delivery_plan, layout
 from .models import approval_in_force
 
 # Up to this size the bytes are compared, which takes a moment. A larger file is left for `fetch` to read, and
 # `status` goes by what the manifest says.
 QUICK_TO_READ = 64 * 1024 * 1024
+_BLOCK = 1024 * 1024
+# `O_NONBLOCK`: a FIFO in the place of the file is refused at once, and `status` never waits for one.
+_READ_FLAGS = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
 
 
 def clip_lost(project, c):
@@ -31,7 +36,7 @@ def lost_sources(ledger):
 
     recorded, read, lost = _recorded(ledger.data["items"]), {}, {}
     for c in ledger.data["items"]:
-        if not (c.get("local_path") and approval_in_force(c)):
+        if not (_file(c) and approval_in_force(c)):
             continue
         if (c.get("output") or {}).get("path") and not clip_lost(ledger.root.parent, c):
             continue
@@ -41,12 +46,18 @@ def lost_sources(ledger):
     return lost
 
 
+def _file(c):
+    """The path of the working file of `c`, or None: the manifest may have been edited by hand."""
+    path = c.get("local_path")
+    return path if isinstance(path, str) and path else None
+
+
 def _recorded(items):
     """`{path: sha256 of each shot of that file}`, in the order of the manifest."""
     recorded = {}
     for c in items:
-        if c.get("local_path"):
-            recorded.setdefault(c["local_path"], []).append(c.get("local_sha256"))
+        if path := _file(c):
+            recorded.setdefault(path, []).append(c.get("local_sha256"))
     return recorded
 
 
@@ -66,11 +77,35 @@ def _reason(c, versions, read):
 
 
 def _now(path):
-    """The sha256 of the file, `missing`, or None for one that is large or that the system does not let anybody read."""
+    """The sha256 of the file, `missing`, or None for one that `status` does not read.
+
+    That is a file that is large, that is not a regular file, that the system does not let anybody read, or that is on
+    another computer (`\\\\server\\folder`): a project that came from somebody else must not make `status` call it.
+    """
+    if PureWindowsPath(path).drive.startswith("\\\\"):
+        return None
     try:
-        with logs.handled():
-            return digest(path) if Path(path).stat().st_size <= QUICK_TO_READ else None
+        file = os.open(path, _READ_FLAGS)
     except (FileNotFoundError, NotADirectoryError):
         return "missing"
     except (OSError, ValueError):
         return None
+    try:
+        return _digest_if_quick(file)
+    except OSError:
+        return None
+    finally:
+        os.close(file)
+
+
+def _digest_if_quick(file):
+    """The sha256 of the open `file`, or None when it is not a regular file or has more bytes than `QUICK_TO_READ`."""
+    if not stat.S_ISREG(os.fstat(file).st_mode):
+        return None
+    found, left = hashlib.sha256(), QUICK_TO_READ
+    while block := os.read(file, _BLOCK):
+        left -= len(block)
+        if left < 0:
+            return None
+        found.update(block)
+    return found.hexdigest()
