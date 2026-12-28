@@ -47,6 +47,11 @@ def brief_beats(project, rules=None):
 
 
 RETIRED_REASON = "beat retired by the script"
+# `deliverable`: a photo that is not the one that was approved. `fetch` collects again only what is not there.
+OTHER_FILE_REASON = (
+    "the collected photo `{name}` is not the one that was approved: the source gave another file for it. Move "
+    "`{name}` out of the project and run `fetch --candidate {id}` to collect the approved photo."
+)
 
 
 def _drop_retired(project, collected, retired=None, log_event="deliver_skipped"):
@@ -82,6 +87,16 @@ def _undecided(c):
     ), "not_approved"
 
 
+def _of_another_file(c):
+    """Is the collected photo another one than the photo that was approved? It is copied whole, so the bytes tell.
+
+    A source may give another file for the same address, and up to 2.6.5 the photo collected before stayed in the
+    record. The clip of a video is a cut, and never has the bytes of its source.
+    """
+    collected, shown = c["output"].get("sha256"), c.get("local_sha256")
+    return (c.get("media") or {}).get("kind") == "image" and bool(collected and shown) and collected != shown
+
+
 def deliverable(project, items, retired=None, log_event="deliver_skipped"):
     """(deliverable clips in manifest order, skipped ones with the reason): the predicate of `deliver`.
 
@@ -91,11 +106,11 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
 
     Left out: a clip without `output.path`, a clip that no approval in force covers (rejected, or its range,
     narration or source changed after the decision: the file stays collected), a clip with the key `output.verified`
-    present with a falsy value (`False`, `0`, `None`: a sha256 check that
-    failed or never ran). `reject` already clears `output`; the check here is an extra defense. An item without the key
-    `verified` (old manifest) is still delivered as usual, by the same rule that
-    `STAGE_TESTS["verified"]` uses in `summaries.py`. `log_event` names the log
-    event of each skip (`deliver_skipped` in `deliver`, `export_skipped` in the export).
+    present with a falsy value (`False`, `0`, `None`: a sha256 check that failed or never ran), a photo that is not the
+    one that was approved. `reject` already clears `output`; the check here is an extra defense. An item without the key
+    `verified` (old manifest) is still delivered as usual, by the same rule that `STAGE_TESTS["verified"]` uses in
+    `summaries.py`. `log_event` names the log event of each skip (`deliver_skipped` in `deliver`, `export_skipped` in
+    the export).
     """
     collected, skipped = [], []
     for c in items:
@@ -119,6 +134,12 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                 }
             )
             logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
+            continue
+        if _of_another_file(c):
+            name = output["path"].rpartition("/")[2]
+            reason = OTHER_FILE_REASON.format(name=name, id=delivery_slot.id_arg(c))
+            skipped.append({"id": c["id"], "reason": reason})
+            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="other_file")
             continue
         collected.append(c)
     return _drop_retired(project, collected, retired, log_event), skipped
