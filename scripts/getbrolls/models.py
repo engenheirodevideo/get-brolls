@@ -306,8 +306,8 @@ def commons_title(page):
     """The title for people of a Commons page: the name of its file, without `File:` and without the extension."""
     name = page.removeprefix("File:")
     stem, _dot, extension = name.rpartition(".")
-    if name == page or not stem or not extension.isalnum():
-        return name or page
+    if name == page or not stem.strip() or not extension.isalnum():
+        return name.strip() or page
     return stem.strip()
 
 

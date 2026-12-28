@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from . import delivery_sweep, effects, labels
-from ._paths import strict_exists
+from ._paths import strict_exists, strict_is_dir
 from .runtime import record_warning
 
 # A folder name that still fits in Finder/Explorer without an ellipsis.
@@ -171,7 +171,7 @@ def _copy_whole(src, dest, editable=True, linked=None):
     that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`).
     """
     dest = Path(dest)
-    part = dest.with_name(dest.name + ".part")
+    part = refuse_part_folder(dest)
     # lenient(2): leftover .part of a killed run; if its folder is locked, copy2 below raises the EACCES
     if part.is_symlink() or part.exists():
         delivery_sweep.thaw_unlink(part)
@@ -266,6 +266,7 @@ def _settle_existing(src, dest, read_only, forced, editable):
         return None
     if not strict_exists(dest):
         return None
+    _refuse_folder(dest)
     if _compared(_same_file, dest, src):
         if not forced:
             if read_only:
@@ -308,6 +309,31 @@ class LinkInPlaceError(EditedError):
         )
 
 
+class FolderInPlaceError(ValueError):
+    """A folder has the name of a file that `deliver` writes: it never takes the folder away."""
+
+    kind = "file_is_folder"
+
+    def __init__(self, folder):
+        self.note = f"`{folder.name}` is a folder: move it, or give it another name"
+        super().__init__(
+            f"{labels.shown(folder)} is a folder, and `deliver` needs that name for a file. Move the folder, or give "
+            "it another name, and run `deliver` again."
+        )
+
+
+def _refuse_folder(path):
+    if strict_is_dir(path) and not path.is_symlink():
+        raise FolderInPlaceError(path)
+
+
+def refuse_part_folder(dest):
+    """The unfinished file through which a copy gets to `dest`; a folder with that name is the person's."""
+    part = dest.with_name(dest.name + ".part")
+    _refuse_folder(part)
+    return part
+
+
 def refuse_if_edited(src, dest):
     """The verdict of `link_or_copy` on `dest`, only reading: is `src` already there (`True`) or is the name free?
 
@@ -321,6 +347,7 @@ def refuse_if_edited(src, dest):
         return True
     if not strict_exists(dest):
         return False
+    _refuse_folder(dest)
     if _compared(_same_file, dest, src) or _compared(_same_bytes, dest, src):
         return True
     raise edited(dest)

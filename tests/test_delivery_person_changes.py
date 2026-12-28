@@ -524,6 +524,24 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                 delivery.build_delivery(self.tmp)
                 self.assertFalse(old.exists())
 
+    def test_a_folder_in_the_place_of_a_file_is_named_and_the_rest_goes_in(self):
+        for world in self.each("a", "b", name=("", "contact-sheet.jpg", ".part", "contact-sheet.jpg.part")):
+            with world as (mode, name):
+                path = self.path(name.removesuffix(".part"))
+                self.take_away(path)
+                path = path.with_name(path.name + ".part") if name.endswith(".part") else path
+                path.mkdir()
+                (path / "mine.txt").write_text("mine", encoding="utf-8")
+                self.new_cut("b")
+                if name == ".part" and mode != COPY:
+                    delivery.build_delivery(self.tmp)  # a link needs no unfinished file
+                else:
+                    self.assertIn(f"{path.name} is a folder", self.all_refused())
+                self.assertEqual(b"new cut of b", self.path("-2").read_bytes())
+                path.rename(self.tmp / "kept by the person")
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(b"content of clips/a.mp4", self.path("").read_bytes())
+
     def test_what_a_killed_run_left_goes_in_the_next_one(self):
         for world in self.each("a", "b"):
             with world:

@@ -43,6 +43,7 @@ class TitleTests(unittest.TestCase):
             "File:Archive.tar.png": "Archive.tar",
             "File:Dr. Smith": "Dr. Smith",
             "File:.jpg": ".jpg",
+            "File:  .png": ".png",
             "File:": "File:",
             "Moon.jpg": "Moon.jpg",
         }.items():

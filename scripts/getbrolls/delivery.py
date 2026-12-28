@@ -331,9 +331,12 @@ def _check(ctx, entry):
     entry.in_place = _check_media(ctx, entry)
     if not entry.in_place:
         _check_neighbors(ctx, entry)
+        if copies_forced():
+            delivery_files.refuse_part_folder(ctx.root / entry.media)
     if entry.sheet:
         try:
-            _sheet_there(ctx, entry)
+            if not _sheet_there(ctx, entry):
+                delivery_files.refuse_part_folder(ctx.root / entry.sheet_to)
             _read_sheet(entry)
         except ValueError as exc:
             raise _NeighborError(
