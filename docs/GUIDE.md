@@ -214,7 +214,7 @@ GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg getbrolls doctor
 Instead of a script that exports `GB_HOME`, `GB_CACHE_DIR`, `GB_VENV_PATH`, `GB_YTDLP_PATH`, `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_PLUGINS`, a `getbrolls.toml` in the workspace root pins the same values for whoever works there:
 
 ```toml
-requires = "==2.6.6"
+requires = "==2.6.7"
 home = ".getbrolls"
 cache_dir = ".cache/getbrolls"
 plugins = []
@@ -240,7 +240,7 @@ The threat model (who can trust, where trust is stored, what child processes inh
 
 ### Codex, Claude Code and other agents
 
-Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. In a clone for Codex, also run `git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'` in the cloned folder: these two folders belong to the Claude Code plugin, and with them Codex lists the skill twice. Run the installer in the final destination; do not move a venv between folders:
+Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.7 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. In a clone for Codex, also run `git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'` in the cloned folder: these two folders belong to the Claude Code plugin, and with them Codex lists the skill twice. Run the installer in the final destination; do not move a venv between folders:
 
 | Agent | Personal | Project | How to call it |
 |---|---|---|---|
@@ -310,7 +310,7 @@ An update that changes the dependencies makes `setup` use a new folder in `$GB_H
 The repository is also a Claude Code plugin marketplace (`.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`). Installation takes two commands in the Claude Code session:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.7
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -458,7 +458,7 @@ Diagnostics: `getbrolls providers`. A credential failure does not trigger scrapi
 
 ## Source: Wikimedia Commons
 
-The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file, with the address of the license as `https://`. An Ogg video (`.ogv`) counts as a video; Ogg sound does not. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. The title is the name of the file without `File:` and without the extension; the link and the credits keep the address of the page. A project of version 2.6.6 or older keeps the title that it has, because the approval signs it. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
+The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file, with the address of the license as `https://`. An Ogg video (`.ogv`) counts as a video; Ogg sound does not. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. The title is the name of the file without `File:` and without the extension; the link and the credits keep the address of the page. An item recorded by version 2.6.6 or older shows the same title; its manifest keeps the recorded one, because the approval signs it. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
 
 Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
