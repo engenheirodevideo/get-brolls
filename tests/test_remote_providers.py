@@ -239,11 +239,14 @@ class ProvidersTests(unittest.TestCase):
         cases = (
             ({"photographer": "Rocket Lab", "center": "KSC"}, "Rocket Lab (KSC)"),
             ({"secondary_creator": "NASA/JPL-Caltech", "center": "JPL"}, "NASA/JPL-Caltech"),
-            ({"photographer": "NASA/Bill Ingalls ", "center": "HQ"}, "NASA/Bill Ingalls (HQ)"),
+            ({"photographer": "NASA/One ", "center": "HQ"}, "NASA/One (HQ)"),
             ({"photographer": "One", "secondary_creator": "Two", "center": "GSFC"}, "Two, One (GSFC)"),
             ({"photographer": "NASA/One", "secondary_creator": "NASA", "center": "GSFC"}, "NASA/One (GSFC)"),
             ({"photographer": "SpaceX", "secondary_creator": "SpaceX"}, "SpaceX"),
             ({"photographer": " ", "secondary_creator": None, "center": "JSC"}, "JSC"),
+            ({"photographer": "NASA/One", "secondary_creator": "N/A", "center": "MSFC"}, "NASA/One (MSFC)"),
+            ({"photographer": "n/a", "secondary_creator": "Third Party"}, "Third Party"),
+            ({"photographer": "Unknown", "secondary_creator": "none", "center": "HQ"}, "HQ"),
             ({}, None),
         )
         for given, expected in cases:

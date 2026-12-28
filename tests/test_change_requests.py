@@ -16,6 +16,7 @@ from getbrolls.cli import build_parser
 from getbrolls.ledger import Ledger
 from getbrolls.models import approve, candidate, set_segment
 from getbrolls.review import import_review
+from getbrolls.rules import load_rules, sync_formats
 from getbrolls.summaries import with_summary
 
 LATER = "Start one second later;\n$(it) starts too early"
@@ -182,6 +183,81 @@ class NextStepTests(ChangeRequestCase):
         self.assertIn("1 shot has a change that you asked for", text)
 
 
+class TheOtherOneIsOnRecord(ChangeRequestCase):
+    """The person asked for another video: the step moves on with what the project already has of it."""
+
+    def asked(self, link=LINK):
+        ledger = self.project("one", "two")
+        self.answer(ledger, one={"state": "alternative", "comment": "Another cup", "suggestion": link})
+        return ledger
+
+    def other(self, ledger, *, ident="other", url=LINK, preview=False, shot="beat-one"):
+        c = candidate("demo", ident, "The other one", url)
+        c["shot"] = shot
+        c["acquisition"].update(status="available", method="plugin:demo")
+        if preview:
+            set_segment(c, 1.0, 4.0)
+            c["preview"]["contact_sheet_path"] = "previews/other.jpg"
+        ledger.add(c)
+        return c
+
+    def step(self, ledger):
+        do = self.status(ledger)["summary"]["do"]
+        self.assertEqual("change-request", do["step"])
+        args = self.parsed(do["command"])
+        named = args.candidate if isinstance(args.candidate, str) or args.candidate is None else args.candidate[0]
+        return args.command, named, do["why"]
+
+    def test_the_link_is_recorded_once_then_previewed_and_then_the_first_one_leaves(self):
+        ledger = self.asked()
+        self.assertEqual("resolve", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
+        c = self.other(ledger)
+        command, named, why = self.step(ledger)
+        self.assertEqual(("preview", "demo:other"), (command, named))
+        self.assertIn("already on record as demo:other", why)
+        set_segment(c, 1.0, 4.0)
+        c["preview"]["contact_sheet_path"] = "previews/other.jpg"
+        self.assertEqual(("reject", "local:one"), self.step(ledger)[:2])
+        mark_rejected(ledger.get("local:one"))
+        self.assertEqual([], self.status(ledger)["change_requests"])
+
+    def test_a_video_is_known_by_the_id_of_its_source(self):
+        ident = "dQw4w9WgXcQ"
+        ledger = self.asked(f"https://youtu.be/{ident}?si=abc")
+        self.other(ledger, ident=ident, url=f"https://www.youtube.com/watch?v={ident}")
+        self.assertEqual(("preview", f"demo:{ident}"), self.step(ledger)[:2])
+
+    def test_a_shot_approved_after_the_request_answers_it_whatever_its_link(self):
+        ledger = self.asked("")
+        c = self.other(ledger, url="https://example.com/found", preview=True)
+        self.assertEqual("search", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
+        approve(c, "reviewer", "chat", "this one")
+        self.assertEqual(("reject", "local:one"), self.step(ledger)[:2])
+        c["approval"]["at"] = "2020-01-01T00:00:00+00:00"
+        self.assertEqual("search", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
+
+    def test_what_does_not_answer_the_request(self):
+        for name, change in (
+            ("another beat", {"shot": "beat-two"}),
+            ("another page", {"url": "https://example.com/other"}),
+            ("no page", {"url": None}),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as self.folder:
+                ledger = self.asked()
+                self.other(ledger, **change)
+                self.assertEqual("resolve", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
+        with tempfile.TemporaryDirectory() as self.folder:
+            ledger = self.asked()
+            mark_rejected(self.other(ledger, preview=True))
+            self.assertEqual("resolve", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
+
+    def test_a_link_to_the_same_video_asks_for_another_range_of_it(self):
+        ledger = self.project("one", "two")
+        ledger.get("local:one")["source_url"] = "https://example.com/watch"
+        self.answer(ledger, one={"state": "alternative", "comment": "The end of it", "suggestion": LINK})
+        self.assertEqual(("preview", "local:one"), self.step(ledger)[:2])
+
+
 class AnsweredTests(ChangeRequestCase):
     """What takes the request out of the list."""
 
@@ -206,6 +282,26 @@ class AnsweredTests(ChangeRequestCase):
                 self.assertEqual([], status["change_requests"])
                 self.assertNotIn("already asked", status["summary"]["line"])
                 self.assertEqual("approve", status["summary"]["do"]["step"])
+
+    def test_a_new_format_does_not_answer_it(self):
+        """The new format takes approvals away, after the yes of the person: what they wrote is not an approval."""
+        ledger = self.asked()
+        later = {"state": "changes", "comment": "Later"}
+        self.answer(ledger, one=later, two={"state": "pending", "comment": "Only the cup"})
+        said = {name: dict(ledger.get(f"local:{name}")["review"]) for name in ("one", "two")}
+        sync_formats(ledger, {**load_rules(self.folder), "video_format": "reels"})
+        status = self.status(Ledger(self.folder))
+        self.assertEqual(["Later"], [row["comment"] for row in status["change_requests"]])
+        self.assertEqual("change-request", status["summary"]["do"]["step"])
+        for name, before in said.items():
+            now = Ledger(self.folder).get(f"local:{name}")["review"]
+            self.assertEqual({**before, "signature": now["signature"]}, now)
+
+    def test_a_new_format_does_not_bring_back_a_request_about_an_earlier_range(self):
+        ledger = self.asked()
+        ledger.get("local:one")["review"]["signature"] = "of an earlier range"
+        sync_formats(ledger, {**load_rules(self.folder), "video_format": "reels"})
+        self.assertEqual([], self.status(ledger)["change_requests"])
 
     def test_the_batch_without_ids_does_not_approve_what_was_sent_back(self):
         ledger = self.asked()

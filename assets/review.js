@@ -68,6 +68,23 @@
     if (!decisions[id].updatedAt && !same(decisions[id], record)) decisions[id].updatedAt = new Date().toISOString();
     if (!decisions[id].updatedAt && decisions[id] !== record) untimed.add(id);
     held[id] = new Set(["", decisions[id].updatedAt]);
+    const later = overtaken(item, record, decisions[id]);
+    if (later) rivals.set(id, { item, theirs: later, overtaken: true });
+  }
+  // A choice made on this same shot before an import gave it a new place, and that the import did not have: it is newer
+  // than the decision on record. `null` when there is none, or when the record already says the same.
+  function overtaken(item, record, ours) {
+    const { signature, reviewEpoch } = item,
+      onRecord = read(item, { ...item.review, signature, reviewEpoch, updatedAt: item.review?.decided_at }).updatedAt;
+    let newest = null;
+    for (const from of Object.values(atLoad)) {
+      if (from?.signature !== signature || from.reviewEpoch === reviewEpoch) continue;
+      const kept = read(item, { ...from, reviewEpoch });
+      if (kept.updatedAt > (newest?.updatedAt || "")) newest = kept;
+    }
+    if (!newest || record.state === "pending" || newest.updatedAt <= onRecord || newest.updatedAt <= ours.updatedAt)
+      return null;
+    return newest.state !== ours.state || loses(newest, ours) ? newest : null;
   }
   const select = document.querySelector("#select"),
     viewer = document.querySelector("#viewer"),
@@ -259,7 +276,9 @@
     for (const item of data.items) {
       const rival = rivals.get(item.id),
         ours = decisions[item.id],
-        kept = rival && !rival.project && rival.theirs.updatedAt > ours.updatedAt ? rival.theirs : ours;
+        // A choice that an import overtook stays in its own place, until the person answers.
+        other = rival && !rival.project && !rival.overtaken,
+        kept = other && rival.theirs.updatedAt > ours.updatedAt ? rival.theirs : ours;
       if (kept.updatedAt) all[placeOf(item)] = kept;
     }
     try {
@@ -325,17 +344,19 @@
       text.textContent = "";
       return;
     }
-    const { item, theirs, project } = rival,
+    const { item, theirs, project, overtaken: later } = rival,
       ours = decisions[item.id],
+      both = later
+        ? "the one on record and a later one, which was not imported"
+        : "one made here and one " + (project ? "already saved from another window" : "made in another tab"),
       asked =
-        `${nameOf(item)} has two decisions: one made here and one ` +
-        (project ? "already saved from another window" : "made in another tab") +
-        `. Which one counts?${rivals.size > 1 ? ` (question 1 of ${rivals.size})` : ""}`;
+        `${nameOf(item)} has two decisions: ${both}. ` +
+        `Which one counts?${rivals.size > 1 ? ` (question 1 of ${rivals.size})` : ""}`;
     // The same text again would be read again.
     if (text.textContent !== asked) text.textContent = asked;
     for (const [side, label] of [
-      ["here", "Here: " + describe(ours, theirs)],
-      ["there", (project ? "Saved: " : "Other tab: ") + describe(theirs, ours)],
+      ["here", (later ? "On record: " : "Here: ") + describe(ours, theirs)],
+      ["there", (later ? "Later: " : project ? "Saved: " : "Other tab: ") + describe(theirs, ours)],
     ]) {
       const button = question.querySelector(`[data-keep="${side}"]`);
       button.textContent = label.length > 160 ? label.slice(0, 159) + "…" : label;

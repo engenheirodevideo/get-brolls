@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from . import _paths, effects, labels, logs, versioning, vocab
 from .brief import read_json_block
 from .errors import PrerequisiteError
-from .models import invalidate_approval
+from .models import invalidate_approval, signature
 from .queue import validate_pacing_block
 
 TYPES = {"video", "image", "news_screenshot", "web_screenshot"}
@@ -514,8 +514,13 @@ def sync_formats(ledger, rules, confirm=False):
             c["format"] = new
             changed.append(c)
         elif old != new["target"]:
+            said = c.get("review") or {}
+            standing = c["approval"].get("status") != "approved" and said.get("signature") == signature(c)
             invalidate_approval(c, bump_revision=True)
             c["format"] = new
+            if standing:
+                # A request or a comment is about the footage: it waits for its answer in the new format too.
+                c["review"] = {**said, "signature": signature(c)}
             changed.append(c)
             logs.event(
                 log,

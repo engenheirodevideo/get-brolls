@@ -10,11 +10,13 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _cli import run_cli, run_suggested
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import suggested_argv
+from _symlink import needs_symlink
 from test_brief import VALID, write_brief
 
-from getbrolls import cli, social, status_report
+from getbrolls import cli, fetch_commands, social, status_report
 from getbrolls.candidate_commands import mark_rejected
 from getbrolls.cli import build_parser
+from getbrolls.delivery import build_delivery
 from getbrolls.ledger import Ledger, digest
 from getbrolls.models import approve, candidate, set_segment, signature
 from getbrolls.rules import load_rules
@@ -378,6 +380,42 @@ class ABeatWithNoShot(ShotsCase):
         self.assertIn("No shot was approved for `crowd-reaction` of BRIEF.md.", do["for_human"])
 
 
+class AnOriginalThatChanged(ShotsCase):
+    """The file of an approved shot was replaced on disk, and its new version was recorded as another shot."""
+
+    def version(self, name, *stages):
+        c = self.shot(name, *stages)
+        c.update(local_path=str(self.root / "orig.mp4"), local_sha256=name * 8)
+        if "approved" in stages:
+            approve(c, "reviewer")
+        return c
+
+    def test_the_new_version_goes_on_and_the_old_one_becomes_a_question(self):
+        old = self.version("old", "preview", "approved", "permitted")
+        self.assert_step("fetch", "local:old", self.do())
+        self.version("new", "preview", "approved", "permitted")
+        self.assert_step("fetch", "local:new", self.do())
+        self.shot("done", "preview", "approved", "permitted", "verified")
+        new = self.ledger.get("local:new")
+        new["output"] = dict(self.ledger.get("local:done")["output"])
+        self.ledger.data["items"].remove(self.ledger.get("local:done"))
+        with patch.object(status_report, "_undelivered", return_value=[]):
+            do = self.do()
+            self.assertEqual(("approved-stopped", True), (do["step"], do["blocking_human"]))
+            self.assertIn("changed on your computer after you approved it", do["for_human"])
+            self.assertIn("Shall I take it out and keep the new version?", do["for_human"])
+            mark_rejected(old)
+            self.assertEqual("done", self.do()["step"])
+
+    def test_a_clip_already_collected_from_the_old_version_still_counts(self):
+        self.version("old", "preview", "approved", "permitted", "verified")
+        self.version("new")
+        self.assertEqual("deliver", self.do()["step"])
+        clip = self.ledger.root / "clips/old-r1.mp4"
+        clip.unlink()
+        self.assertEqual("approved-stopped", self.do()["step"])
+
+
 class WhatIsInTheDelivery(ShotsCase):
     """`done` speaks of the clip that the project has now, not of any file that a record names."""
 
@@ -425,6 +463,59 @@ class WhatIsInTheDelivery(ShotsCase):
                 c, _ = self.delivered()
                 c["delivery"]["path"] = path
                 self.assertEqual([c], status_report._undelivered(self.ledger))
+
+    def test_a_clip_of_a_rejected_shot_still_in_the_folder_is_not_done(self):
+        for others in (True, False):
+            with self.subTest(others=others):
+                self.setUp()
+                c, file = self.delivered()
+                if others:
+                    kept = self.shot("kept", "preview", "approved", "permitted", "verified")
+                    kept["delivery"] = {"path": "entrega/02-kept/02-kept.mp4", "method": "copy"}
+                    (self.root / "entrega/02-kept").mkdir()
+                    clip = self.ledger.root / kept["output"]["path"]
+                    (self.root / kept["delivery"]["path"]).write_bytes(clip.read_bytes())
+                    self.assertEqual("done", self.do()["step"])
+                mark_rejected(c, "no")
+                do = self.do()
+                self.assertEqual("deliver", do["step"])
+                self.assertIn("still has a clip that you did not keep", do["for_human"])
+                build_delivery(self.root, ledger=self.ledger)
+                self.assertFalse(file.exists())
+                self.assertEqual("done" if others else "search", self.do()["step"])
+
+    def test_a_clip_of_a_beat_that_left_the_script_is_not_done_either(self):
+        c, _ = self.delivered()
+        c["shot"] = "gone"
+        self.assertEqual(1, status_report._outdated(self.ledger, {"gone"}))
+        self.assertEqual(0, status_report._outdated(self.ledger, {"other"}))
+
+    def test_the_edit_of_the_person_in_a_rejected_shot_asks_for_nothing(self):
+        c, _ = self.delivered(content=b"cut again by hand")
+        mark_rejected(c, "no")
+        self.assertEqual("search", self.do()["step"])
+
+    def test_the_readme_written_by_the_same_run_does_not_count_the_clip_that_left(self):
+        c, _ = self.delivered()
+        set_segment(c, 0.0, 2.0)
+        build_delivery(self.root, ledger=self.ledger, for_human=lambda: status_report._delivery_next(self.ledger, None))
+        text = (self.root / "entrega/README.md").read_text(encoding="utf-8")
+        self.assertIn("no clip delivered yet", text)
+        self.assertNotIn("The delivery is ready", text)
+
+    @needs_symlink
+    def test_a_link_in_the_place_of_the_clip_goes_back_to_fetch(self):
+        for verified in ("verified", "collected"):
+            with self.subTest(verified):
+                self.setUp()
+                c = self.shot("one", "preview", "approved", "permitted", verified)
+                clip = self.ledger.root / c["output"]["path"]
+                clip.rename(self.root / "elsewhere.mp4")
+                clip.symlink_to(self.root / "elsewhere.mp4")
+                self.assert_step("fetch", "local:one", self.do())
+                self.assertEqual([clip], fetch_commands._changed_clips(self.ledger, c))
+                failure = fetch_commands._verify_one_clip(self.ledger, c)[1]
+                self.assertIn("is a link now", str(failure))
 
     def test_the_readme_counts_only_what_is_there_now(self):
         self.shot("waiting", "preview")

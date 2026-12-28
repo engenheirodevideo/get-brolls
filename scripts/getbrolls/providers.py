@@ -447,12 +447,23 @@ def _commons_file(title):
     return _commons_item(row, info)
 
 
+# What the archive writes in a field that names nobody.
+_NOBODY = frozenset(("n/a", "na", "none", "unknown", "-"))
+
+
+def _nasa_name(raw):
+    text = _text(raw)
+    return "" if text.casefold() in _NOBODY else text
+
+
 def _nasa_creator(meta):
     """Who the archive credits for the item, with the NASA center that publishes it: `Author (CENTER)`.
 
     The center alone is not the author: the archive also keeps material of other people (`photographer`,
     `secondary_creator`), which has its own conditions of use."""
-    creator, photographer, center = (_text(meta.get(key)) for key in ("secondary_creator", "photographer", "center"))
+    creator, photographer, center = (
+        _nasa_name(meta.get(key)) for key in ("secondary_creator", "photographer", "center")
+    )
     if names_part(photographer, creator):
         author = photographer
     else:

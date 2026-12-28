@@ -133,7 +133,7 @@ class ProgramTests(unittest.TestCase):
             return _paths.cli_prefix_text(os_name)
 
     def test_the_name_of_the_folder_of_the_program_is_not_read_by_the_terminal(self):
-        plain = "/Users/me/it's fine/gb.py"
+        plain = "/opt/it's fine/gb.py"
         self.assertEqual(f'python3 "{plain}"', self.prefix(plain, "posix"))
         for name in ("we$HOME ird", "ap`touch marker`p", "q $(touch marker) z", "wow!dir", 'a"b', "a\\b"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:

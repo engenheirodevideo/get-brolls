@@ -137,19 +137,19 @@ def _plan_group_order(project, collected, rules=None):
 
 
 def _plan_beat_group(position, beat_id, beat, collected):
-    """Group of one beat: members, target (inert when it is a title from a source) and folder; None if empty."""
+    """Group of one beat: members, target and folder; None if empty."""
     members = [c for c in collected if c.get("shot") == beat_id]
     if not members:
         return None
     target = beat.get("target") or members[0].get("title") or beat_id
-    # A target that came from the title in the source is made inert in the README table
-    # (the folder still comes from the original text, through `slug`).
+    # The README table takes the target already inert, by the rules of who wrote it: the brief, or the source of the
+    # title (the folder still comes from the original text, through `slug`).
     from_title = not beat.get("target") and members[0].get("title")
     return {
         "beat": beat_id,
         "narration": beat.get("narration"),
         "target": target,
-        "target_label": inert(target, plugin_label(members[0])) if from_title else target,
+        "target_label": inert(target, plugin_label(members[0]) if from_title else None),
         # The target is human text (from the brief, or the candidate's title when the beat
         # has no target): "AC/DC live" has a slash and is not a path. The folder comes from the
         # slug; the real text stays in `target` and in ORIGEM.md.

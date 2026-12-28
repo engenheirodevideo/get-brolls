@@ -917,14 +917,13 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     # The sweep comes before the index: the edited copy that it preserves goes into "Conflicts".
     removed, kept = _deliver_sweep(ctx, items, acc)
     if not dry_run:
-        effects.mkdir(root, parents=True, exist_ok=True)
-        _deliver_write_index(root, for_human, acc)
-    if not dry_run and retired:
         # The folder of the retired beat was just swept: its delivery record is removed
         # too, otherwise the beat reactivated later would never ask for `deliver` again.
         _deliver_forget_retired(items, retired, acc["changed"])
-    if not dry_run:
         _deliver_forget_swept(items, removed, acc["listed"], acc["changed"])
+        effects.mkdir(root, parents=True, exist_ok=True)
+        # The index comes last: it says how many clips the folder holds now.
+        _deliver_write_index(root, for_human, acc)
     if acc["changed"]:
         ledger.save_many("deliver", acc["changed"])
     if acc["conflicts"] and not dry_run:
