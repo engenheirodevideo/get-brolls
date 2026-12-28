@@ -39,6 +39,7 @@ from .delivery_slot import (
     ClipMissingError,
     ClipUnprovenError,
     GoodCopyError,
+    LastCopyError,
     LinkedFolderError,
     WaitingError,
 )
@@ -169,7 +170,8 @@ def _delivered_sheet(c):
 def _good_copy(ctx, path, shown):
     """`GoodCopyError` when `path` is the intact copy of a clip that is missing or changed in the project, or `None`.
 
-    Of any item: a clip that left the plan may have its last good copy under a name that another clip takes.
+    Of any item: a clip that left the plan may have its last good copy under a name that another clip takes. One that
+    no record names now (rejected, or an earlier cut) and that is not in the project either is a `LastCopyError`.
     """
     from .ledger import digest
 
@@ -189,6 +191,8 @@ def _good_copy(ctx, path, shown):
                 return GoodCopyError(_clip_label(ctx, c, source), shown, True, missing)
         except (OSError, ValueError):
             continue
+    if ctx.left.last_copy(path, held) and not ctx.pristine(path):
+        return LastCopyError(shown)
     return None
 
 

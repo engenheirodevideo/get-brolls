@@ -89,6 +89,21 @@ class GoodCopyError(ValueError):
         )
 
 
+class LastCopyError(ValueError):
+    """The file is as `deliver` left it, but the clip that it was made from is no longer in the project."""
+
+    kind = "clip_missing"
+
+    def __init__(self, delivered):
+        self.note = (
+            "the clip that this file was made from is no longer in the project: keep it, it may be the only copy"
+        )
+        super().__init__(
+            f"{delivered} is an earlier clip whose original is no longer in the project. This file may be the only "
+            "copy, so it was not touched. Move it out of `entrega/` and run `deliver` again."
+        )
+
+
 class LinkedFolderError(ValueError):
     """The beat folder is a link: what is behind it belongs to the person, also when that is inside `entrega/`."""
 

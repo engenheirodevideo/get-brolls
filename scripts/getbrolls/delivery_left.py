@@ -104,3 +104,8 @@ class Left:
         c, record = self._owner(path)
         moved = c is not None and record.get("method") == "symlink" and self._made(path, c, record)
         return moved or delivery_sweep.targets_brolls(path, self._link_roots)
+
+    def last_copy(self, path, held):
+        """Is `path`, with the sha256 `held`, still the clip that `deliver` left there?"""
+        # lenient: link test of a file that the caller just read
+        return not path.is_symlink() and held == self._origin(path).get("sha256")

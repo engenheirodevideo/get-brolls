@@ -16,6 +16,7 @@ from _delivery_modes import COPY, HARDLINK, MODES, SYMLINK, delivery_mode
 from _portable import unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_right_file import DeliveryCase, clip
+from test_delivery_safety import SUGGESTS_DELETING
 
 from getbrolls import delivery, delivery_render
 from getbrolls.commands import mark_rejected
@@ -328,6 +329,29 @@ class LinksOfThePersonTests(PersonCase):
                         before, (sorted(target.rglob("*")), [p.read_bytes() for p in sorted(target.rglob("*.mp4"))])
                     )
                     self.assertTrue(folder.is_symlink())
+
+
+class LastCopyTests(PersonCase):
+    """The clip is no longer in the project, and the file in `entrega/` may be all that is left of it."""
+
+    def test_the_only_copy_of_a_clip_is_never_deleted_nor_offered_for_it(self):
+        changes = ("nothing", "other beat", "rejected", "new cut")
+        for old in (False, True):
+            for world in self.each("a", "b", modes=(HARDLINK, COPY), change=changes):
+                with world as (_mode, change), self.subTest(earlier_version=old):
+                    if old:
+                        self.of_an_earlier_version()
+                    media, original = self.path(""), self.tmp / "brolls" / clip("a")
+                    unlink_frozen(original)
+                    self.after(change)
+                    for _ in range(2):
+                        message = self.all_refused()
+                        self.assertNotRegex(message, SUGGESTS_DELETING)
+                        self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
+                    self.assertNotRegex(self.index().partition("## Conflicts")[2], SUGGESTS_DELETING)
+                    shutil.copy2(media, original)
+                    delivery.build_delivery(self.tmp)  # the clip is in the project again: nothing is in the way
+                    self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
 
 
 class RecordTests(PersonCase):
