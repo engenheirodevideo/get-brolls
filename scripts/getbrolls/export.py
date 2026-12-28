@@ -378,15 +378,17 @@ def run(args):
         result = _run(args, name, project)
     except OSError as exc:
         raise _os_error(exc, project) from exc
-    # A warning recorded in the middle of the export (an unregistered client, for example) goes into the
-    # text list of the export itself. The event still has all the warnings (and the codes) for the
-    # diagnostics; `warnings_in_result` only tells `audited` that the output already carries the list.
-    folded = []
+    # The warnings of the command go into the text list of the export itself: before it the ones from before (a setting
+    # that is ignored, a recipe that changed), after it the ones recorded in the middle (an unregistered client), each
+    # text once. The event still has all the warnings (and the codes) for the diagnostics; `warnings_in_result` only
+    # tells `audited` that the output already carries the list.
+    before, during = drift, []
     if event is not None:
-        folded = [row["message"] for row in event["warnings"][start:]]
+        said = [row["message"] for row in event["warnings"]]
+        before, during = said[:start], said[start:]
         event["warnings_in_result"] = True
-    if drift or folded:
-        result = {**result, "warnings": [*drift, *result.get("warnings", []), *folded]}
+    if before or during:
+        result = {**result, "warnings": list(dict.fromkeys([*before, *result.get("warnings", []), *during]))}
     return result
 
 
