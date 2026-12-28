@@ -8,6 +8,7 @@ of the same shot. The rules that say what may be replaced are in `delivery`, whi
 
 import contextlib
 import os
+from pathlib import Path
 
 from . import delivery_files, delivery_sweep, effects, labels
 from ._paths import quote_arg, strict_is_dir
@@ -99,6 +100,21 @@ class WaitingError(ValueError):
             f"`{c['id']}` was not delivered: `{name}` still belongs to `{other}`, which is in conflict and keeps its "
             "earlier files. Solve that conflict, then run `deliver` again."
         )
+
+
+def prove_the_record_can_be_saved(ctx, entries):
+    """Write in `brolls/`, and take away, as much as the record of this delivery will need there.
+
+    The manifest is saved at the end. If its folder takes no file (no permission, a full disk), the error comes now,
+    before a new clip is in `entrega/` with no record of it. With no new clip to place, there is nothing to prove.
+    """
+    if ctx.dry_run or all(entry.conflict or entry.in_place for entry in entries):
+        return
+    ledger = ctx.ledger
+    # The journal of the write holds the manifest once more, and both stand there at the same time.
+    size = 2 * ledger.path.stat().st_size
+    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=ledger.root) as folder:
+        effects.write_bytes(Path(folder) / "manifest.json", b" " * size, target=ledger.root)
 
 
 def delivered_slot(c):

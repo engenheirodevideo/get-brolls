@@ -6,6 +6,7 @@ gives works. What `deliver` did leave still gives way without a question, also i
 """
 
 import contextlib
+import os
 import unittest
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
@@ -152,6 +153,45 @@ class PersonCase(DeliveryCase):
             if mode != COPY and sheet.exists():
                 sheet.unlink()
                 (sheet.symlink_to if mode == SYMLINK else sheet.hardlink_to)(preview)
+
+
+class RecordTests(PersonCase):
+    EARLIER = ("other beat", "rejected", "new cut", "new preview")
+
+    @unittest.skipIf(
+        os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder it cannot write to"
+    )
+    def test_nothing_new_is_delivered_while_the_record_cannot_be_saved(self):
+        for world in self.each("a", "b", change=("other beat", "new cut")):
+            with world as (_mode, change):
+                self.after(change)
+                before = {path: path.read_bytes() for path in (self.tmp / "entrega").rglob("*") if path.is_file()}
+                state = self.tmp / "brolls"
+                state.chmod(0o555)
+                try:
+                    with self.assertRaises(PermissionError):
+                        delivery.build_delivery(self.tmp)
+                finally:
+                    state.chmod(0o755)
+                after = {path: path.read_bytes() for path in (self.tmp / "entrega").rglob("*") if path.is_file()}
+                self.assertEqual(before, after)
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(
+                    [], [path.name for path in state.iterdir() if path.name.startswith(".getbrolls-work-")]
+                )
+                self.assertEqual(2, len(self.left_behind()))
+
+    @unittest.skipIf(
+        os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder it cannot write to"
+    )
+    def test_a_delivery_with_nothing_to_change_needs_no_room_for_the_record(self):
+        for world in self.each("a", "b"):
+            with world:
+                (self.tmp / "brolls").chmod(0o555)
+                try:
+                    self.assertEqual(2, len(delivery.build_delivery(self.tmp)["items"]))
+                finally:
+                    (self.tmp / "brolls").chmod(0o755)
 
 
 class SameNameInOtherLettersTests(PersonCase):

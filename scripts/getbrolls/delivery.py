@@ -686,6 +686,7 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
     while waiting := [entry for entry in entries if _must_wait(entry, held)]:
         for entry in waiting:
             _attempt(ctx, entry, _place, acc, held)  # it only says why: nothing is placed while it has to wait
+    delivery_slot.prove_the_record_can_be_saved(ctx, entries)
     for entry in _placing_order(entries):
         # A clip that is already in its place stays delivered when the problem is only its contact sheet.
         if entry.conflict and not (entry.in_place and _inside_delivery(ctx, ctx.root / entry.media)):
