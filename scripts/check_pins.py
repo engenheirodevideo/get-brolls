@@ -17,6 +17,7 @@ could not be read, so nothing is known.
 from __future__ import annotations
 
 import dataclasses
+import http.client
 import json
 import os
 import re
@@ -110,7 +111,7 @@ def fetch_json(url: str, body: dict | None = None) -> Any:
         try:
             with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310 - the same
                 return json.load(answer)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, http.client.HTTPException) as exc:
             if attempt == ATTEMPTS:
                 raise CheckError(f"{url} did not answer: {exc}") from exc
             time.sleep(5 * attempt)

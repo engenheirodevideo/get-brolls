@@ -1,6 +1,7 @@
 """`scripts/check_pins.py` and the workflow that runs it, with stand-ins for OSV, GitHub and PyPI."""
 
 import contextlib
+import http.client
 import io
 import re
 import shutil
@@ -147,15 +148,17 @@ class PinsTests(unittest.TestCase):
 
     def test_a_service_that_fails_is_asked_again_before_the_error(self):
         answers = [urllib.error.URLError("down"), io.BytesIO(b"busy"), io.BytesIO(b'{"info": {}}')]
+        cut_short = http.client.IncompleteRead(b'{"info"')
         with (
             patch.object(check_pins.time, "sleep"),
             patch.object(check_pins.urllib.request, "urlopen", side_effect=answers) as urlopen,
         ):
             self.assertEqual({"info": {}}, check_pins.fetch_json(check_pins.OSV, {"queries": []}))
             self.assertEqual(b'{"queries": []}', urlopen.call_args.args[0].data)
-            urlopen.side_effect = urllib.error.URLError("down")
-            with self.assertRaises(check_pins.CheckError):
-                check_pins.fetch_json(check_pins.NEWEST_YTDLP)
+            for failure in (urllib.error.URLError("down"), cut_short):
+                urlopen.side_effect = failure
+                with self.assertRaises(check_pins.CheckError):
+                    check_pins.fetch_json(check_pins.NEWEST_YTDLP)
 
     def test_only_github_gets_the_token_and_no_redirect_carries_it(self):
         with (
