@@ -127,7 +127,7 @@ class QuoteTests(unittest.TestCase):
     def test_a_value_that_zsh_reads_as_a_program_is_quoted(self):
         for value in ("=ls", "=word", "="):
             self.assertEqual(f"'{value}'", _paths.quote_arg(value, "posix"))
-            self.assertEqual([value], split_command(_paths.quote_arg(value, "posix")))
+            self.assertEqual([value], split_command(_paths.quote_arg(value, "posix"), "posix"))
         self.assertEqual("a=b", _paths.quote_arg("a=b", "posix"))
 
 
@@ -189,7 +189,9 @@ class SuggestedCommandTests(unittest.TestCase):
             commands = self.commands(narration=line)
         self.assertTrue(commands["preview"].endswith(" --narration NARRATION"), commands["preview"])
         self.assertIn('--query "He said (touch marker) and left"', commands["inspect"])
-        self.assertTrue(self.commands(narration="A plain line")["preview"].endswith("'A plain line'"))
+        for os_name, quoted in (("posix", "'A plain line'"), ("nt", '"A plain line"')):
+            with patch.object(_paths, "_os_name", return_value=os_name):
+                self.assertTrue(self.commands(narration="A plain line")["preview"].endswith(f" {quoted}"))
 
     def test_a_line_that_starts_with_a_hyphen_is_not_read_as_an_option(self):
         """A line of dialogue: the command that is suggested runs as written."""

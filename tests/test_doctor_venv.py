@@ -227,8 +227,10 @@ class DoctorVenvTests(unittest.TestCase):
             self.assertEqual("stale", payload["venv"]["status"])
             [entry] = [e for e in payload["summary"]["missing"] if e["item"] == "venv"]
             self.assertIn(f"certifi 2026.7.22 (pinned {pinned_version('certifi')})", entry["note"])
-            # The fix is the installer of this installation: `install.sh` in the checkout, `setup` in the package.
-            installer = "getbrolls setup" if WHEEL_MODE else str(ROOT / "scripts" / "install.sh")
+            # The fix is the installer of this installation: the script of the system in the checkout, `setup` in the
+            # package.
+            script = "install.ps1" if os.name == "nt" else "install.sh"
+            installer = "getbrolls setup" if WHEEL_MODE else str(ROOT / "scripts" / script)
             self.assertIn(installer, entry["fix"])
             self.assertIn(installer, payload["summary"]["do"])
             if WHEEL_MODE:

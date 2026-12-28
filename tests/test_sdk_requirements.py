@@ -88,7 +88,7 @@ class PythonRequirementTests(unittest.TestCase):
 class BinaryAndRuntimeTests(unittest.TestCase):
     def test_binary_presence_uses_which_and_never_runs_it(self):
         def found(name):
-            return "/bin/x" if name == "node" else None
+            return sys.executable if name == "node" else None  # a whole path, as each system writes it
 
         with (
             patch("shutil.which", side_effect=found) as which,

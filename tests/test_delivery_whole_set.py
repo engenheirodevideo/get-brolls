@@ -25,6 +25,7 @@ from test_export_plan import fake_probe, min_project
 from getbrolls import delivery, delivery_render, delivery_slot, delivery_sweep, export_plan
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
+from getbrolls.runtime import force_rmtree
 from getbrolls.status_report import status_report
 
 BOTH = ({}, COPIES)
@@ -355,7 +356,7 @@ class OnlyTheCollectedBytesTests(WholeSetCase):
 
     def test_another_file_with_the_name_of_the_clip_is_not_delivered(self):
         self.same_beat("a", "b")
-        shutil.rmtree(self.tmp / "entrega")
+        force_rmtree(self.tmp / "entrega")
         ledger = Ledger(self.tmp)
         for c in ledger.data["items"]:
             del c["delivery"]

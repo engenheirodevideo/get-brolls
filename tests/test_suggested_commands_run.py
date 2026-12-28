@@ -4,6 +4,7 @@ The shell reads the text exactly as the person would paste it: the program is th
 argument is quoted, and the project is the real one.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -58,7 +59,8 @@ class PastedInAShellTests(unittest.TestCase):
 
     def test_init_on_an_old_project_suggests_a_migrate_that_runs(self):
         for name in self.odd_names():
-            with self.subTest(name=name):
+            # From a folder beside it: on Windows, a path relative to another disk does not exist.
+            with self.subTest(name=name), contextlib.chdir(self.elsewhere):
                 project = self.tmp / name
                 (project / "brolls").mkdir(parents=True)
                 (project / "brolls" / "manifest.json").write_text('{"candidates": []}', encoding="utf-8")

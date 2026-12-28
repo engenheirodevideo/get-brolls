@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT
+from _paths import ROOT, suggested_argv
 from _schemas import close
 from _symlink import needs_symlink
 
@@ -310,7 +310,11 @@ class SealTests(RecipeCase):
 
     def test_the_summary_hint_creates_the_project_by_client_and_slug(self):
         line = self.seal()["summary"]["line"]
-        self.assertIn(f"init --client {OWNER} --recipe reels-split@1 --slug PROJECT_SLUG --tema TOPIC", line)
+        command = line.partition("To use it: ")[2].removesuffix(".")
+        self.assertEqual(
+            f"init --client {OWNER} --recipe reels-split@1 --slug PROJECT_SLUG --tema TOPIC".split(),
+            suggested_argv(command),
+        )
 
 
 class ShowAndListTests(RecipeCase):

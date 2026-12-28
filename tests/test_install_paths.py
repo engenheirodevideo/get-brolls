@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -400,8 +400,10 @@ class CliInvocationTests(unittest.TestCase):
         self.assertNotIn("x", paths.cli_argv())
 
     def test_checkout_prefix_is_byte_identical_on_posix(self):
-        self.assertEqual(f'python3 "{GB}"', paths.cli_prefix_text("posix"))
-        self.assertEqual(["python3", str(GB)], paths.cli_command("posix"))
+        script = PurePosixPath("/opt/my skills/get-brolls/scripts/gb.py")  # the same text on every system
+        with patch.object(paths, "_gb_script", return_value=script):
+            self.assertEqual(f'python3 "{script}"', paths.cli_prefix_text("posix"))
+            self.assertEqual(["python3", str(script)], paths.cli_command("posix"))
 
     def test_windows_prefix_uses_python(self):
         self.assertEqual(f'python "{GB}"', paths.cli_prefix_text("nt"))

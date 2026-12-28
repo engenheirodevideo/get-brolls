@@ -103,7 +103,7 @@ class DoctorVerdictTests(unittest.TestCase):
     def test_missing_playwright_names_installer_and_impact(self):
         summary = doctor_summary({"playwright-cli": False, "ffmpeg": True})
         entry = next(e for e in summary["missing"] if e["item"] == "playwright-cli")
-        self.assertIn("install.sh", entry["fix"])
+        self.assertIn("install.ps1" if os.name == "nt" else "install.sh", entry["fix"])
         self.assertIn("Instagram is not available without it", entry["note"])
         self.assertIn("ffmpeg", summary["ok"])
 

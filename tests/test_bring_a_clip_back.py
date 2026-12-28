@@ -185,7 +185,7 @@ class BringAClipBack(unittest.TestCase):
         target.write_bytes(EDIT)
         for gone in (False, True):
             with self.subTest(target_gone=gone):
-                clip.replace(self.elsewhere / clip.name)
+                clip.replace(self.elsewhere / f"collected-{gone}.mp4")
                 try:
                     clip.symlink_to(target)
                 except OSError:
