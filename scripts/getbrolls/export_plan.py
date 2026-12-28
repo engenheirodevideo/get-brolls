@@ -267,11 +267,21 @@ class _Collector:
             return f"not a file of {root.relative_to(self.project).as_posix()}/"
         return None
 
+    def _deliverable(self, items):
+        """The clips that `deliver` would take; each one that it leaves out becomes a warning with the same reason."""
+        retired: list[dict] = []
+        collected, skipped = delivery.deliverable(self.project, items, retired, log_event="export_skipped")
+        shots = {c["id"]: c.get("shot") for c in items}
+        for row in skipped + retired:
+            self.warnings.append(
+                f"{shots[row['id']] or 'no beat'}: clip {row['id']} left out of the export ({row['reason']})"
+            )
+        return collected
+
     def clips_by_beat(self, items):
         """{beat: [clip ids]} in the order of the manifest: first the ones that exist, then the ones that changed."""
-        collected, _ = delivery.deliverable(self.project, items, log_event="export_skipped")
         good, changed = {}, {}
-        for c in collected:
+        for c in self._deliverable(items):
             media_id = f"clip:{c['id']}"
             shot = c.get("shot")
             if not valid_media_id(media_id):
