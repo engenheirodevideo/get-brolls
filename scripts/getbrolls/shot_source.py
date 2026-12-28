@@ -5,6 +5,7 @@ import math
 import os
 import re
 import stat
+from collections import namedtuple
 from datetime import datetime
 from pathlib import Path
 
@@ -24,6 +25,13 @@ _MISSING, _NO_FILE = "missing", "not a file"
 _CLOCK_STEP_S = 2
 # A file that is only in the cloud (macOS): reading it would download it.
 _ONLY_IN_THE_CLOUD = 0x40000000
+# On Windows `st_ctime` is when the file was created: an older file moved to the place of this one has no newer time.
+_TIMES_SHOW_A_MOVE = os.name != "nt"
+
+# `lost`: {id: reason} of the approved shots that `fetch` would refuse because the file that it needs is gone.
+# `now`: {id: sha256} of what the file of each of them has now.
+# `older`: ids of the drafts whose file has another recorded version now, so that `preview` would refuse them.
+Sources = namedtuple("Sources", "lost now older")
 
 
 def clip_lost(project, c):
@@ -36,31 +44,41 @@ def clip_lost(project, c):
     return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
 
 
-def lost_sources(ledger, turn_of):
-    """`{id: reason}` of the approved shots that `fetch` would refuse because the file that it needs is gone.
+def read_sources(ledger, turn_of):
+    """`Sources` of the shots of the project.
 
-    The reasons are `original_missing`, `original_edited` and `original_changed` (another shot has the new version)
-    for a file of the person; `copy_missing` and `copy_changed` for the one that `preview` brought from a source.
+    The reasons of `lost` are `original_missing`, `original_edited` and `original_changed` (another shot has the new
+    version) for a file of the person; `copy_missing` and `copy_changed` for the one that `preview` brought from a
+    source.
 
-    `turn_of(c)` names the step that would send this shot to `fetch`, or None. The first shot of each step is read
-    until there is no doubt, because the command comes out with its id. The others are read up to `READ_AT_MOST`.
+    `turn_of(c)` names the step that this shot waits for, or None. The first approved shot of each step is read until
+    there is no doubt, because the command comes out with its id. The others are read up to `READ_AT_MOST`.
     """
     from .fetch_commands import reads_the_source
 
-    recorded, files, lost, sure = _recorded(ledger.data["items"]), _Files(), {}, set()
+    recorded, files, found, sure = _recorded(ledger.data["items"]), _Files(), Sources({}, {}, set()), set()
     for c in ledger.data["items"]:
+        turn = turn_of(c) if _file(c) else None
+        if turn == "preview" and _replaced(c, recorded[c["local_path"]], files):
+            found.older.add(c["id"])
         if not (_file(c) and approval_in_force(c)):
             continue
         if (c.get("output") or {}).get("path") and not clip_lost(ledger.root.parent, c):
             continue
-        turn = turn_of(c)
         versions = recorded[c["local_path"]]
-        reason = _reason(c, versions, files.now(c["local_path"], versions[-1], bool(turn) and turn not in sure))
+        now = files.now(c["local_path"], versions[-1], bool(turn) and turn not in sure)
+        reason = _reason(c, versions, now)
         if not (reason and reads_the_source(ledger, c)):
             sure.add(turn)
         else:
-            lost[c["id"]] = reason
-    return lost
+            found.lost[c["id"]], found.now[c["id"]] = reason, now
+    return found
+
+
+def _replaced(c, versions, files):
+    """Does the file of this draft have another recorded version now? Only a file with two of them is looked at."""
+    others = {sha for sha, _at in versions} - {c.get("local_sha256")}
+    return c["provider"] == "local" and bool(others) and files.now(c["local_path"], versions[-1], True) in others
 
 
 def limit_to_raise(shot):
@@ -143,7 +161,9 @@ class _Files:  # pylint: disable=too-few-public-methods
         """`_look` of a file that is there. A small one is read when it is its turn, whatever its times say."""
         small = info.st_size <= (READ_AT_MOST if certain else self._left)
         untouched = _untouched(info, since)
-        if getattr(info, "st_flags", 0) & _ONLY_IN_THE_CLOUD or (certain and untouched and not small):
+        if getattr(info, "st_flags", 0) & _ONLY_IN_THE_CLOUD:
+            return None, True
+        if certain and untouched and not small and _TIMES_SHOW_A_MOVE:
             return None, True
         if not certain and (untouched or not small):
             return None, False
@@ -152,7 +172,8 @@ class _Files:  # pylint: disable=too-few-public-methods
 
 
 def _untouched(info, since):
-    """Did nothing touch the file since that time? The system changes one of the two times in every edit or move."""
+    """Did nothing touch the file since that time? The system changes one of the two times in every edit or move
+    (`_TIMES_SHOW_A_MOVE`)."""
     try:
         return max(info.st_mtime, info.st_ctime) + _CLOCK_STEP_S < datetime.fromisoformat(since).timestamp()
     except (TypeError, ValueError, OverflowError, OSError):

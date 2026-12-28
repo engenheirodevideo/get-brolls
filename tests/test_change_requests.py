@@ -178,7 +178,7 @@ class NextStepTests(ChangeRequestCase):
     def test_a_shot_that_is_ready_does_not_hide_the_request_in_the_delivery_index(self):
         ledger = self.project("one", "two", "three")
         self.answer(ledger, one={"state": "changes", "comment": "Too dark"})
-        ledger.get("local:three")["delivery"] = {"path": "entrega/x.mp4"}
+        ledger.get("local:three")["delivery"] = {"path": "entrega/x.mp4", "method": "hardlink"}
         text = str(status_report._delivery_next(ledger, None))
         self.assertIn("2 previews without a decision", text)
         self.assertIn("1 shot has a change that you asked for", text)

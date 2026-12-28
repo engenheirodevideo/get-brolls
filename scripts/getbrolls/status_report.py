@@ -10,7 +10,7 @@ from .guidance import next_action
 from .guidance_shots import same_video
 from .ledger import digest
 from .models import approval_in_force, change_asked, shown_review, shown_title
-from .shot_source import clip_lost, limit_to_raise, lost_sources
+from .shot_source import clip_lost, limit_to_raise, read_sources
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -267,9 +267,8 @@ def _refused_by_rules(c, rules):
 def _next_step(c, rules=None):
     """The step that this shot waits for, by the same gates as the commands themselves; None when it waits for nothing.
 
-    One reading for each shot: totals put the permit of a rejected shot in the account of an approved one, and
-    the command came out for a shot that was at another step. Only the manifest is read here: a clip that is no
-    longer on disk is `_broken_clip`, and a file that `fetch` needs and that is gone is in `lost_sources`.
+    One reading for each shot, never a difference between totals. Only the manifest is read here: a clip that is no
+    longer on disk is `_broken_clip`, and a file that `fetch` needs and that is gone is in `read_sources`.
     """
     refused = _refused_by_rules(c, rules)
     if approval_in_force(c):
@@ -301,13 +300,10 @@ def _at_step(items, step, rules=None):
 
 
 def _step_candidates(items, rules=None, drafts=None, held=()):
-    """One id per step, always of a shot that really waits for that step; None when no shot does.
+    """One id per step, always of a shot that really waits for that step: any other one is refused by the command.
 
-    A single "next candidate" for the whole ladder named the first item in the order of the
-    manifest, and in a project with a rejected one in front the `permit` step came out with
-    the id of that rejected one: the command came ready and the CLI refused it right in front
-    of the person. `drafts`: the candidates that the `inspect` and `preview` steps look at (all of them without it).
-    `held`: the ids of the approved shots that wait for something else first.
+    None when no shot waits for it. `drafts`: the candidates that the `inspect` and `preview` steps look at (all of
+    them without it). `held`: the ids of the approved shots that wait for something else first.
     """
     drafts = items if drafts is None else drafts
     free = [c for c in items if c["id"] not in held]
@@ -378,10 +374,9 @@ def _the_other_one(items, c, rules):
 def _uninspected(items, rules=None):
     """Candidates with no known duration and no preview yet, with a public URL to analyze.
 
-    This is what separates the `inspect` step from the `preview` step: without a duration, any
-    `--start/--end` is a guess, and the guess costs a request to the source. A photo is left out: it has no
-    duration or range to find out, and it goes straight to the still preview. So is a source that already answered
-    without a duration (`media.inspected`): to ask again changes nothing.
+    They go to `inspect` before `preview`: without a duration, any `--start/--end` is a guess, and it costs a request
+    to the source. A photo is left out, because it has no duration or range to find out. So is a source that already
+    answered without a duration (`media.inspected`): to ask again changes nothing.
     """
     return [
         c
@@ -502,7 +497,7 @@ def _delivery_next(ledger, rules):
     """
     items = ledger.data["items"]
     late = {c["id"] for c in _undelivered(ledger, _retired_shots(ledger.root.parent))}
-    delivered = sum(1 for c in items if (c.get("delivery") or {}).get("path") and c["id"] not in late)
+    delivered = sum(1 for c in items if (c.get("delivery") or {}).get("method") and c["id"] not in late)
     asked = sum(1 for c in items if change_asked(c))
     pending = sum(1 for c in items if STAGE_TESTS["pending"](c) and not change_asked(c))
     if delivered and (pending or asked):
@@ -548,7 +543,7 @@ def _lost_clip(project, c):
 def _stopped_shots(ledger, rules, lost):
     """Approved shots that no command can take further: what is missing in them is an answer of the person.
 
-    `lost` is `lost_sources`: the shots whose file is gone, and why."""
+    `lost`: the shots whose file is gone, and why (`shot_source.Sources`)."""
     project = ledger.root.parent
     rows = []
     for c in ledger.data["items"]:
@@ -575,11 +570,11 @@ def _named_preview(c):
     return {**row, "limit_s": limit_to_raise(row)}
 
 
-def _newer_version(ledger, rules, stopped):
-    """The new version of an original that changed, when nobody has seen it yet: the person decides after seeing it."""
+def _newer_version(items, rules, stopped, now):
+    """What the file of a changed original has `now`, when nobody has seen it yet: the person decides after that."""
     changed = {row["id"] for row in stopped if row["reason"] == "original_changed"}
-    files = {c["local_path"] for c in ledger.data["items"] if c["id"] in changed}
-    newer = [c for c in _at_step(ledger.data["items"], "preview", rules) if c.get("local_path") in files]
+    files = {(c["local_path"], now[c["id"]]) for c in items if c["id"] in changed}
+    newer = [c for c in _at_step(items, "preview", rules) if (c.get("local_path"), c.get("local_sha256")) in files]
     return _named_preview(newer[-1]) if newer else None
 
 
@@ -764,22 +759,27 @@ def _review_page(ledger):
     return {"review_page": there, "board_url": _live_board_url(ledger.root.parent) if there else None}
 
 
+def _turn(project, c, rules):
+    """The step whose command may come out with the id of this shot; `clip` when `fetch` has to bring its clip back."""
+    if _refused_by_rules(c, rules):
+        return None
+    return "clip" if _lost_clip(project, c) else _next_step(c, rules)
+
+
 def _held_shots(ledger, rules):
-    """`(ids, keys of the state)` of the approved shots that `fetch` cannot collect as they are."""
-    project = ledger.root.parent
-    lost = lost_sources(
-        ledger,
-        lambda c: "fetch" if _next_step(c, rules) == "fetch" else "clip" if _lost_clip(project, c) else None,
-    )
-    stopped = _stopped_shots(ledger, rules, lost)
-    copies = _lost_copies(ledger, lost, stopped)
+    """`(ids, items, keys of the state)`: the approved shots that `fetch` cannot collect as they are, and the items
+    without the drafts that `preview` would refuse, because their file has another version now."""
+    items, sources = ledger.data["items"], read_sources(ledger, lambda c: _turn(ledger.root.parent, c, rules))
+    stopped = _stopped_shots(ledger, rules, sources.lost)
+    copies = _lost_copies(ledger, sources.lost, stopped)
     held = {row["id"] for row in (*stopped, *copies)}
-    return held, {
+    state = {
         "broken_clip": _broken_clip(ledger, held),
         "stopped": stopped,
-        "newer_version": _newer_version(ledger, rules, stopped),
+        "newer_version": _newer_version(items, rules, stopped, sources.now),
         "lost_copy": copies[0] if copies else None,
     }
+    return held, [c for c in items if c["id"] not in sources.older], state
 
 
 def _drafts_state(drafts, rules, brief):
@@ -801,13 +801,13 @@ def _drafts_state(drafts, rules, brief):
 def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None):
     """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
     items = ledger.data["items"]
-    held, held_state = _held_shots(ledger, rules)
+    held, current, held_state = _held_shots(ledger, rules)
     retired = _retired_shots(ledger.root.parent)
     requests = _requests_to_answer(items, retired, rules)
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
-    open_beats, unseen = _beats_to_decide(items, brief_value, rules)
+    open_beats, unseen = _beats_to_decide(current, brief_value, rules)
     # What `inspect` and `preview` look at: the drafts of a beat that already has its shot come last.
-    drafts = unseen or items
+    drafts = unseen or current
     return {
         "project": str(ledger.root.parent),
         "rules_error": rules_error,
@@ -824,10 +824,10 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "open_beats": open_beats,
         "unseen_beats": sorted({c["shot"] for c in unseen}),
         **_drafts_state(drafts, rules, brief_value),
-        "reference_only": _reference_only(items, rules),
+        "reference_only": _reference_only(current, rules),
         **_delivery_state(ledger, retired, rules),
         **held_state,
-        "pending_preview": len(_at_step(items, "preview", rules)),
+        "pending_preview": len(_at_step(current, "preview", rules)),
         "change_requests": requests,
     }
 

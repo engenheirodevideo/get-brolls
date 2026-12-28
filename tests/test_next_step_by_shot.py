@@ -423,6 +423,29 @@ class AnOriginalThatChanged(ShotsCase):
         mark_rejected(self.ledger.get("local:new"), "no")
         self.assertEqual("approved-stopped", self.do()["step"])
 
+    def test_only_the_version_that_the_file_has_now_is_offered(self):
+        """A draft of a version that is gone: its preview would be refused every time, so the person is asked."""
+        first = self.version("first", "preview", "approved", "permitted")
+        self.version("second")
+        self.assert_step("preview", "local:second", self.do())
+        self.version("third", "preview", "approved", "permitted", "verified")
+        with patch.object(status_report, "_undelivered", return_value=[]):
+            self.assertEqual(("approved-stopped", None), (self.do()["step"], self.do()["command"]))
+            (self.root / "orig.mp4").write_text("second", encoding="utf-8")
+            self.assert_step("preview", "local:second", self.do())
+            (self.root / "orig.mp4").write_text("third", encoding="utf-8")
+            mark_rejected(first, "no")
+            self.assertEqual("done", self.do()["step"])
+
+    def test_an_older_draft_does_not_hold_the_new_version_of_its_file(self):
+        self.past_the_brief()
+        self.version("first")
+        self.assert_step("preview", "local:first", self.do())
+        self.version("second")
+        self.assert_step("preview", "local:second", self.do())
+        (self.root / "orig.mp4").write_text("first", encoding="utf-8")
+        self.assert_step("preview", "local:first", self.do())
+
 
 class TheFileThatFetchNeeds(ShotsCase):
     """`fetch` is the step only while it can work: a file that is gone or edited becomes a question to the person."""
@@ -461,7 +484,10 @@ class TheFileThatFetchNeeds(ShotsCase):
         self.assert_stopped("`mine.jpg` changed on your computer", "Shall I record the new version")
 
     def later(self, *items):
-        """The shots were recorded after anything touched their files."""
+        """The shots were recorded after anything touched their files, on a system whose times show it."""
+        patcher = patch.object(shot_source, "_TIMES_SHOW_A_MOVE", True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         for c in items:
             c["collected_at"] = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
 
@@ -473,6 +499,28 @@ class TheFileThatFetchNeeds(ShotsCase):
             self.later(c)  # nothing touched it since: it is not read
             with patch.object(shot_source, "_digest", side_effect=AssertionError("read again")):
                 self.assert_step("fetch", "local:mine", self.do())
+            with patch.object(shot_source, "_TIMES_SHOW_A_MOVE", False):
+                self.assert_stopped("`mine.jpg` changed on your computer")
+
+    def test_a_large_file_that_was_edited_is_found_at_each_step_that_would_name_its_shot(self):
+        """Also after a shot that RULES.md blocks, which no command names."""
+        for stages in ((), ("permitted",), ("permitted", "collected"), ("permitted", "verified")):
+            for blocked in (False, True):
+                with self.subTest(stages=stages, blocked=blocked):
+                    self.setUp()
+                    names = ("blocked", "mine") if blocked else ("mine",)
+                    for name in names:
+                        c, file = self.original(name, ("preview", "approved", *stages))
+                        if c["output"].get("path"):
+                            (self.ledger.root / c["output"]["path"]).unlink()
+                        if name == "blocked":
+                            c["source_url"] = "https://blocked.example/a"
+                            approve(c, "reviewer")
+                    file.write_text("edited", encoding="utf-8")
+                    with patch.object(shot_source, "READ_AT_MOST", 1):
+                        do = self.do(blocked_domains=["blocked.example"])
+                    self.assertEqual(("approved-stopped", None), (do["step"], do["command"]), do)
+                    self.assertIn("`mine.jpg` changed on your computer", do["for_human"])
 
     def test_the_files_that_wait_their_turn_cost_a_limited_read(self):
         shots = [self.original(f"n{number}") for number in range(6)]
@@ -539,10 +587,10 @@ class TheFileThatFetchNeeds(ShotsCase):
         with patch.object(shot_source, "Path", side_effect=AssertionError("status called another computer")):
             for value in self.SERVERS:
                 c["local_path"] = value
-                self.assertEqual({}, shot_source.lost_sources(self.ledger, lambda _c: "fetch"), value)
+                self.assertEqual({}, shot_source.read_sources(self.ledger, lambda _c: "fetch").lost, value)
         for value in (7, ["mine.jpg"], ""):
             c["local_path"] = value
-            self.assertEqual({}, shot_source.lost_sources(self.ledger, lambda _c: "fetch"))
+            self.assertEqual({}, shot_source.read_sources(self.ledger, lambda _c: "fetch").lost)
 
     def test_the_earlier_version_put_back_is_the_one_to_collect(self):
         """The bytes on disk decide, not the last record: the person kept the version that they had approved first."""
