@@ -57,8 +57,8 @@ This version changes how `deliver` tells your files from its own. The first `del
 ### Security
 
 - `npx getbrolls` starts the program with a `PATH` without the npm folders of the project, the current folder and relative entries. A tool that only the project has is never used in place of yours.
-- The release tests, signs and publishes in separate jobs: a job that runs the tests or installs tools cannot sign or publish anything.
-- A weekly check looks for published advisories about the pinned versions, and for a yt-dlp that is more than 60 days old.
+- The release tests, signs and publishes in separate jobs: a job that runs the tests or installs tools can only read.
+- A weekly check looks for published advisories about the pinned versions, and for a yt-dlp that is more than 60 days behind the newest release.
 
 ## 2.6.6 (2026-12-28)
 
