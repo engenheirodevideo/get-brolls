@@ -960,10 +960,9 @@ def _ladder_after_candidates(state, counts):
 def next_action(state):
     """The only step that makes sense now, with the sentence to pass on without paraphrasing.
 
-    `state` = {project, counts, lacking, candidates, stopped, format_pending, brief, review_page, board_url,
-    rights_mode, rules_error, duration_unknown, inspect_candidate, preview_range}, as `status` reads it
-    (`status_report._flow_state`). `board_url` only
-    comes filled in when the Storyboard server is up. `brief` is None
+    `state` is what `status_report._flow_state` reads from the project, which names every key. `project` and `counts`
+    are always there; a state without one of the others (made by hand, or for another command) goes by the totals.
+    `board_url` only comes filled in when the Storyboard server is up. `brief` is None
     when the file does not even exist, `{"error": "..."}` when it exists but does not pass
     validation, and {beats, covered, missing[{id, search}], conflicts[], template[]} when
     it is valid.
